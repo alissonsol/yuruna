@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a11720-948f-47cf-8739-5beedf5f7176
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,7 +31,7 @@ $script:FailureClassEnum = @(
     'bootstrap_sync', 'plan_invalid', 'elevation_required', 'project_access_denied',
     'host_network_degraded', 'ip_not_discovered', 'payload_unavailable',
     'pool_storage_full', 'dhcp_identity_unbounded', 'lab_dependency_down', 'input_lost',
-    'hypervisor_unresponsive', 'source_integrity',
+    'hypervisor_unresponsive', 'source_integrity', 'image_media_required',
     # Distinct from wait_timeout and instrumentation_failure: a guest that ignored
     # a shutdown and a run its supervisor could not account for are fixed by a
     # power-off from the host and a restore, where those two classes are retried

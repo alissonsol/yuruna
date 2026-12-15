@@ -57,7 +57,7 @@ func TestRefreshRetriesStaleProxyContentDirectly(t *testing.T) {
 			a := newTestAgent(t, Options{PoolDir: t.TempDir(), Transport: direct})
 			var hits atomic.Int64
 			a.proxyBytes = staleProxyClient(t, tc.stale, &hits)
-			id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily}
+			id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily}
 			flight, started := a.startRefresh(id, false)
 			if !started {
 				t.Fatal("refresh did not start")
@@ -94,7 +94,7 @@ func TestRefreshRetriesStaleProxyContentDirectly(t *testing.T) {
 func TestInvalidDirectRetryKeepsThePreviousGeneration(t *testing.T) {
 	good := []byte("known good artifact")
 	a := newTestAgent(t, Options{PoolDir: t.TempDir(), Transport: ubuntuFixture(t, good, true, 0)})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily}
 	if err := a.refreshNow(context.Background(), id, &Progress{}); err != nil {
 		t.Fatal(err)
 	}

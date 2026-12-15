@@ -85,7 +85,7 @@ fields. Environment variables use `SCREAMING_SNAKE_CASE`.
 ## PowerShell verbs and module namespaces
 
 - `Test-` is a **validation predicate** and nothing else: it answers a
-  question, it does not run work. `Test-Config.ps1` validates; the thing that
+  question, it does not run work. `Test-RunnerConfig.ps1` validates; the thing that
   *runs* a sequence is `Debug-TestSequence.ps1`.
 - `Invoke-` runs something to completion and returns; `Start-` launches a
   long-running process that owns the host until it is stopped -- whether it
@@ -104,16 +104,16 @@ rather than for the file they came from. "pool" unqualified means the host
 fleet; the NAS that fleet shares is **pool storage**
 (`poolStorageNetworkPath`), which is what the code calls it.
 
-Only the current spellings are accepted. `test/Test-Config.ps1` fails a config
+Only the current spellings are accepted. `test/Test-RunnerConfig.ps1` fails a config
 carrying a retired key and names the replacement;
-`pwsh tools/Update-TestConfigNaming.ps1` converts a whole file, values and
+`pwsh tools/Convert-RunnerConfig.ps1` converts a whole file, values and
 nesting included. The retired-key table lives in
 [`test/modules/Test.ConfigNaming.psm1`](../../test/modules/Test.ConfigNaming.psm1),
 which is what both of those read.
 
 ## Test-VM names
 
-`<testVmNamePrefix><guestKey>[-<hostID8>]-<NN>`, with the guest key **verbatim**
+`<testVMNamePrefix><guestKey>[-<hostID8>]-<NN>`, with the guest key **verbatim**
 -- `test-guest.ubuntu.server.24-01`. See
 [host/README.md](../../host/README.md) for what a host implementation may
 assume about it.
@@ -184,7 +184,7 @@ from the right column when invoking a command or reading a record.
 | Git branch or tag | `-YurunaBranch` or `YURUNA_BRANCH` |
 | Pin the current release | `-PinVersion`, `--pin-version` or `PIN_VERSION=1` selects the release in `VERSION` |
 | Git reference resolver | `Resolve-YurunaRef` or `resolve_yuruna_ref` |
-| Configuration subdirectory | `ConfigSubfolder` or `config_subfolder` selects the cloud configuration |
+| Configuration subdirectory | `ConfigSubfolder` or `ConfigSubfolder` selects the cloud configuration |
 | Validation success | `Success` and `OK` expose the same Boolean. `Reason` carries the diagnostic. |
 | Source image filename | `Filename` in provenance and `LocalFilename` in the request fingerprint, before disk conversion |
 | Base image source URL | `Url` in provenance and `SourceUrl` in the request fingerprint |
@@ -264,6 +264,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 [Architecture](../architecture.md) | [Design overview](README.md)

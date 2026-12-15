@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 420efd99-6729-46c3-ac64-111d2e331431
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -75,7 +75,7 @@ BeforeAll {
         .SYNOPSIS
             Builds a step failure record from the live failure slots.
         #>
-        return (New-SequenceFailureRecord -Reason step -VMName 'never-a-real-vm' -GuestKey 'guest.fixture' -HostType 'host.fixture' -SequencePath (Join-Path $TestDrive 'fixture.yml') -LogDir $env:YURUNA_LOG_DIR -TotalSteps 1)
+        return (New-SequenceFailureRecord -Reason step -VMName 'never-a-real-vm' -GuestKey 'guest.fixture' -HostPlatform 'host.fixture' -SequencePath (Join-Path $TestDrive 'fixture.yml') -LogDir $env:YURUNA_LOG_DIR -TotalSteps 1)
     }
 }
 
@@ -233,7 +233,7 @@ Describe 'the engine hooks register secrets' {
     }
 
     It 'registers a variable named like a secret when the scope is built' {
-        $null = New-SequenceVariableScope -VMName 'never-a-real-vm' -HostType 'host.fixture' -GuestKey 'guest.fixture' `
+        $null = New-SequenceVariableScope -VMName 'never-a-real-vm' -HostPlatform 'host.fixture' -GuestKey 'guest.fixture' `
             -SequenceVariables ([ordered]@{ currentPassword = 'fixture-secret'; note = 'xxxx' }) -EffectiveVariables $null
         Assert-True (Test-SequenceSecretText -Text 'fixture-secret') 'the password variable was not registered'
         Assert-False (Test-SequenceSecretText -Text 'xxxx') 'a variable not named like a secret was registered'

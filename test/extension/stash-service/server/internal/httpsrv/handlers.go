@@ -46,19 +46,19 @@ func (s *Server) routes() http.Handler {
 	// `GET /{id}` short-redirect below on specificity, so the short URLs are
 	// untouched -- see the mount test.
 	mux.HandleFunc("POST /mcp", s.mcpServer().Handler())
-	mux.HandleFunc("GET /api/stashes/{hostId}/{year}/{month}/{day}/{id}", s.handleGetMeta)
-	mux.HandleFunc("GET /api/stashes/{hostId}/{year}/{month}/{day}/{id}/archive", s.handleArchive)
-	mux.HandleFunc("GET /raw/{hostId}/{year}/{month}/{day}/{id}", s.handleRaw)
-	mux.HandleFunc("GET /download/{hostId}/{year}/{month}/{day}/{id}", s.handleDownload)
+	mux.HandleFunc("GET /api/stashes/{hostID}/{year}/{month}/{day}/{id}", s.handleGetMeta)
+	mux.HandleFunc("GET /api/stashes/{hostID}/{year}/{month}/{day}/{id}/archive", s.handleArchive)
+	mux.HandleFunc("GET /raw/{hostID}/{year}/{month}/{day}/{id}", s.handleRaw)
+	mux.HandleFunc("GET /download/{hostID}/{year}/{month}/{day}/{id}", s.handleDownload)
 	// The gate (gate.go). Its own three routes stay open -- they are how a
 	// credential is presented, so gating them would leave the prompt with no way
 	// to be answered -- and every delete route sits behind it.
 	mux.HandleFunc("GET /api/session", s.handleSession)
 	mux.HandleFunc("POST /api/login", s.handleLogin)
 	mux.HandleFunc("POST /api/unlock-proof", s.handleUnlockProof)
-	mux.HandleFunc("DELETE /api/stashes/{hostId}/{year}/{month}/{day}/{id}", s.gate.Require(s.handleDelete))
+	mux.HandleFunc("DELETE /api/stashes/{hostID}/{year}/{month}/{day}/{id}", s.gate.Require(s.handleDelete))
 	mux.HandleFunc("POST /api/stashes/delete", s.gate.Require(s.handleDeleteBatch))
-	// Local short-alias routes (https://yuruna.link/429e934f-0014): the hostId wildcard is omitted and
+	// Local short-alias routes (https://yuruna.link/429e934f-0014): the hostID wildcard is omitted and
 	// defaults to this host in parsePathKey, so /s/<y>/<m>/<d>/<id> works.
 	mux.HandleFunc("GET /api/stashes/{year}/{month}/{day}/{id}", s.handleGetMeta)
 	mux.HandleFunc("GET /api/stashes/{year}/{month}/{day}/{id}/archive", s.handleArchive)
@@ -71,7 +71,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /s/", s.servePage("stash.html"))
 	mux.HandleFunc("GET /{$}", s.servePage("index.html"))
 	// Short URLs: /<id> (and the explicit /v/<id> alias) 302-redirect to the
-	// canonical /s/<hostId>/<y>/<m>/<d>/<id>. The bare /{id} is a single-
+	// canonical /s/<hostID>/<y>/<m>/<d>/<id>. The bare /{id} is a single-
 	// segment wildcard; the literal routes above (/new, /healthz, /assets/,
 	// /s/, /{$}) are more specific and still win, and a non-id segment just
 	// 404s -- so this is the catch-all of last resort.
@@ -135,8 +135,8 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// pathKey pulls the {hostId}/{year}/{month}/{day}/{id} wildcards and
-// validates them: hostId is hostId-shaped, date numeric, id 4 alnum. Rejects
+// pathKey pulls the {hostID}/{year}/{month}/{day}/{id} wildcards and
+// validates them: hostID is hostID-shaped, date numeric, id 4 alnum. Rejects
 // any traversal (".." can't pass the shape checks). Returns the cleaned
 // parts and the UTC date.
 type pathKey struct {
@@ -147,14 +147,14 @@ type pathKey struct {
 }
 
 func (s *Server) parsePathKey(r *http.Request) (pathKey, bool) {
-	return s.newPathKey(r.PathValue("hostId"), r.PathValue("year"), r.PathValue("month"), r.PathValue("day"), r.PathValue("id"))
+	return s.newPathKey(r.PathValue("hostID"), r.PathValue("year"), r.PathValue("month"), r.PathValue("day"), r.PathValue("id"))
 }
 
 // newPathKey is the validator itself, split out so a stash named in a REQUEST
 // BODY (the bulk delete) passes exactly the checks one named in the URL does.
 // A second, laxer parser for the batch route is how a traversal gets in.
 func (s *Server) newPathKey(hostID, yS, mS, dS, id string) (pathKey, bool) {
-	// The short-alias routes (/s/<y>/<m>/<d>/<id>, https://yuruna.link/429e934f-0014) omit the hostId
+	// The short-alias routes (/s/<y>/<m>/<d>/<id>, https://yuruna.link/429e934f-0014) omit the hostID
 	// wildcard; default it to this host, so the alias resolves to a local
 	// stash exactly like the canonical full permalink.
 	if hostID == "" {
@@ -162,7 +162,7 @@ func (s *Server) newPathKey(hostID, yS, mS, dS, id string) (pathKey, bool) {
 	}
 	// hostID only needs to be a safe single path segment (no traversal): the
 	// local-vs-remote branch in resolve keys on == localHostID, and a bogus
-	// remote hostId simply 404s. Requiring a hostId SHAPE here would wrongly
+	// remote hostID simply 404s. Requiring a hostID SHAPE here would wrongly
 	// 400 the dev/local-fallback host (whose id is "share-local", not hex).
 	if !safeSegment(hostID) || !validID(id) {
 		return pathKey{}, false
@@ -190,7 +190,7 @@ func validID(id string) bool {
 
 // safeSegment accepts a single path segment that cannot traverse out of its
 // parent dir: nonempty, no separators, and no "." / ".." (so a crafted
-// hostId can't escape stashRoot in resolve's filepath.Join). A NUL or other
+// hostID can't escape stashRoot in resolve's filepath.Join). A NUL or other
 // control character names no folder the stash writes, and would reach the
 // file system calls only to come back as an error naming share paths.
 func safeSegment(s string) bool {
@@ -677,7 +677,7 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleDeleteBatch(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Stashes []struct {
-			HostID string `json:"hostId"`
+			HostID string `json:"hostID"`
 			Year   string `json:"year"`
 			Month  string `json:"month"`
 			Day    string `json:"day"`
@@ -699,7 +699,7 @@ func (s *Server) handleDeleteBatch(w http.ResponseWriter, r *http.Request) {
 
 	type result struct {
 		ID     string `json:"id"`
-		HostID string `json:"hostId"`
+		HostID string `json:"hostID"`
 		OK     bool   `json:"ok"`
 		Error  string `json:"error,omitempty"`
 		Code   string `json:"code,omitempty"`
@@ -746,7 +746,7 @@ func (s *Server) handleHostResolve(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":           true,
-		"hostId":       hostID,
+		"hostID":       hostID,
 		"local":        hostID == s.localHostID,
 		"stashBaseUrl": s.resolveStashBaseURL(r.Context(), hostID),
 	})
@@ -762,7 +762,7 @@ func (s *Server) respondCreate(w http.ResponseWriter, r *http.Request, res *sshs
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":        true,
 		"id":        res.ID,
-		"hostId":    s.localHostID,
+		"hostID":    s.localHostID,
 		"buffered":  res.Buffered,
 		"permalink": permalink(s.localHostID, y, int(mo), d, res.ID),
 	})

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f363d0-c7d5-4dcc-941a-c4422523b7e4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -57,7 +57,7 @@ BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     $script:RepoRoot   = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     $script:LocateSh   = Join-Path $script:RepoRoot 'automation/yuruna-host-locate.sh'
-    $script:LocatePs   = Join-Path $script:RepoRoot 'automation/yuruna-host-locate.ps1'
+    $script:LocatePs   = Join-Path $script:RepoRoot 'automation/Resolve-YurunaHostAddress.ps1'
     $script:BeaconPsm  = Join-Path $script:RepoRoot 'test/modules/Test.HostAddressBeacon.psm1'
 
     # The shell library is driven through bash against fixture files: it is the
@@ -258,10 +258,10 @@ yuruna_host_locate; echo "rc=$?"; echo "now=$YURUNA_SYZYGY_SERVICE_IP:$YURUNA_SY
         $fx = New-LocateFixture
         try {
             $cases = @(
-                @{ Body = '{"configured":true,"reachable":true,"hostId":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","baseUrl":"http://192.0.2.10:8081","activeExtensions":[],"extensionTargets":{"stash":{"baseUrl":"http://192.0.2.99:8080"}}}'; Expected = 'http://192.0.2.10:8081' }
-                @{ Body = '{"configured":true,"reachable":true,"hostId":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","baseUrl":"http://192.0.2.10:8081","activeExtensions":[],"extensionTargets":{}}'; Expected = 'rc=1' }
-                @{ Body = '{"configured":true,"reachable":false,"hostId":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","baseUrl":"http://192.0.2.10:8081","activeExtensions":[],"extensionTargets":{}}'; Expected = 'rc=1' }
-                @{ Body = '{"configured":true,"reachable":true,"hostId":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","baseUrl":"","activeExtensions":[],"extensionTargets":{"stash":{"baseUrl":"http://192.0.2.99:8080"}}}'; Expected = 'rc=1' }
+                @{ Body = '{"configured":true,"reachable":true,"hostID":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","baseUrl":"http://192.0.2.10:8081","activeExtensions":[],"extensionTargets":{"stash":{"baseUrl":"http://192.0.2.99:8080"}}}'; Expected = 'http://192.0.2.10:8081' }
+                @{ Body = '{"configured":true,"reachable":true,"hostID":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","baseUrl":"http://192.0.2.10:8081","activeExtensions":[],"extensionTargets":{}}'; Expected = 'rc=1' }
+                @{ Body = '{"configured":true,"reachable":false,"hostID":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","baseUrl":"http://192.0.2.10:8081","activeExtensions":[],"extensionTargets":{}}'; Expected = 'rc=1' }
+                @{ Body = '{"configured":true,"reachable":true,"hostID":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","baseUrl":"","activeExtensions":[],"extensionTargets":{"stash":{"baseUrl":"http://192.0.2.99:8080"}}}'; Expected = 'rc=1' }
             )
             foreach ($case in $cases) {
                 [IO.File]::WriteAllText((Join-Path $fx 'syzygy.json'), $case.Body)
@@ -273,18 +273,18 @@ yuruna_host_locate; echo "rc=$?"; echo "now=$YURUNA_SYZYGY_SERVICE_IP:$YURUNA_SY
         } finally { Remove-YurunaTestTempDir $fx }
     }
 
-    It 'parses one host out of a multi-host pool-status body by hostId' {
+    It 'parses one host out of a multi-host pool-status body by hostID' {
         # The compatibility leg: no jq on a bootstrapping guest, so the body is
         # split on '{' and both keys must land on one fragment. A nested status
-        # object repeating hostId is exactly what that split exists to survive.
+        # object repeating hostID is exactly what that split exists to survive.
         $fx = New-LocateFixture
         try {
             $body = '{"pool":"default","hosts":[' +
-                    '{"hostId":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","currentIp":"10.0.0.1","baseUrl":"http://10.0.0.1:8080","status":{"hostId":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}},' +
-                    '{"hostId":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","currentIp":"10.0.0.2","baseUrl":"http://10.0.0.2:8080","status":{"hostId":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}]}'
+                    '{"hostID":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","currentIp":"10.0.0.1","baseUrl":"http://10.0.0.1:8080","status":{"hostID":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}},' +
+                    '{"hostID":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","currentIp":"10.0.0.2","baseUrl":"http://10.0.0.2:8080","status":{"hostID":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}]}'
             $body | Set-Content -LiteralPath (Join-Path $fx 'pool.json')
             $parse = @"
-printf '%s' "`$(cat '$fx/pool.json')" | tr '{' '\n' | grep -F '"hostId":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"' | sed -n 's/.*"baseUrl":"\([^"]*\)".*/\1/p' | head -n 1
+printf '%s' "`$(cat '$fx/pool.json')" | tr '{' '\n' | grep -F '"hostID":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"' | sed -n 's/.*"baseUrl":"\([^"]*\)".*/\1/p' | head -n 1
 "@
             (& bash -c $parse 2>&1) -join '' | Should -Be 'http://10.0.0.2:8080'
         } finally { Remove-YurunaTestTempDir $fx }
@@ -296,7 +296,7 @@ Describe 'Windows guest resolver origin validation' {
 
     It 'accepts only literal, reachable IPv4 origins with valid ports' {
         foreach ($good in @('http://10.99.99.5:8080', 'https://192.0.2.10/', 'http://192.0.2.10')) {
-            Test-YhlPlausibleBaseUrl -BaseUrl $good | Should -BeTrue -Because "'$good' is a valid origin"
+            Test-HostServiceBaseUrl -BaseUrl $good | Should -BeTrue -Because "'$good' is a valid origin"
         }
         foreach ($bad in @(
             'http://example.com:8080', 'http://127.0.0.1:8080', 'http://169.254.9.9:8080',
@@ -305,7 +305,7 @@ Describe 'Windows guest resolver origin validation' {
             'http://10.99.99.5:8080?query', 'http://user@10.99.99.5:8080',
             'ftp://10.99.99.5:8080'
         )) {
-            Test-YhlPlausibleBaseUrl -BaseUrl $bad | Should -BeFalse -Because "'$bad' must never become a guest coordinate"
+            Test-HostServiceBaseUrl -BaseUrl $bad | Should -BeFalse -Because "'$bad' must never become a guest coordinate"
         }
     }
 }
@@ -356,18 +356,18 @@ Describe 'host beacon (Test.HostAddressBeacon.psm1)' {
 Describe 'host beacon directory lookup (Resolve-HostAddressBeaconDirectory)' {
 
     BeforeAll {
-        # The real resolver lives in Test.CachingProxyService, which a beacon
+        # The real resolver lives in Test.CachingProxy, which a beacon
         # gets from its host driver. A stand-in is enough to mock: these cases
         # are about when the beacon asks and what it keeps, not how it probes.
-        $script:StubbedSeedUrl = -not (Get-Command -Name 'Get-PoolAggregatorServiceSeedUrl' -ErrorAction SilentlyContinue)
+        $script:StubbedSeedUrl = -not (Get-Command -Name 'Get-PoolAggregatorSeedUrl' -ErrorAction SilentlyContinue)
         if ($script:StubbedSeedUrl) {
-            function global:Get-PoolAggregatorServiceSeedUrl { '' }
+            function global:Get-PoolAggregatorSeedUrl { '' }
         }
     }
 
     AfterAll {
         if ($script:StubbedSeedUrl) {
-            Remove-Item -LiteralPath 'Function:\Get-PoolAggregatorServiceSeedUrl' -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath 'Function:\Get-PoolAggregatorSeedUrl' -ErrorAction SilentlyContinue
         }
     }
 
@@ -377,28 +377,28 @@ Describe 'host beacon directory lookup (Resolve-HostAddressBeaconDirectory)' {
     }
 
     It 'announces to the address it was started with and never looks one up' {
-        Mock -ModuleName Test.HostAddressBeacon Get-PoolAggregatorServiceSeedUrl { 'https://10.1.2.3:9400' }
+        Mock -ModuleName Test.HostAddressBeacon Get-PoolAggregatorSeedUrl { 'https://10.1.2.3:9400' }
         Resolve-HostAddressBeaconDirectory -Pinned ' 10.9.9.9 ' | Should -Be '10.9.9.9'
-        Should -Invoke -ModuleName Test.HostAddressBeacon Get-PoolAggregatorServiceSeedUrl -Times 0 -Exactly
+        Should -Invoke -ModuleName Test.HostAddressBeacon Get-PoolAggregatorSeedUrl -Times 0 -Exactly
     }
 
     It 'adopts the first aggregator that answers when started without one, and keeps it' {
         # The regression: a beacon spawned while the cache VM was still being
         # built started with no directory and never announced the host.
-        Mock -ModuleName Test.HostAddressBeacon Get-PoolAggregatorServiceSeedUrl { 'https://10.1.2.3:9400' }
+        Mock -ModuleName Test.HostAddressBeacon Get-PoolAggregatorSeedUrl { 'https://10.1.2.3:9400' }
         Resolve-HostAddressBeaconDirectory -Pinned '' | Should -Be '10.1.2.3'
         # Expire the lookup interval, so only the adoption can explain a
         # second call that does not ask again.
         InModuleScope Test.HostAddressBeacon { $script:LastDirectoryLookupUtc = [datetime]::MinValue }
         Resolve-HostAddressBeaconDirectory -Pinned '' | Should -Be '10.1.2.3' -Because 'an adopted directory is kept, as a pinned one is'
-        Should -Invoke -ModuleName Test.HostAddressBeacon Get-PoolAggregatorServiceSeedUrl -Times 1 -Exactly
+        Should -Invoke -ModuleName Test.HostAddressBeacon Get-PoolAggregatorSeedUrl -Times 1 -Exactly
     }
 
     It 'asks at most once per interval while no aggregator answers' {
-        Mock -ModuleName Test.HostAddressBeacon Get-PoolAggregatorServiceSeedUrl { '' }
+        Mock -ModuleName Test.HostAddressBeacon Get-PoolAggregatorSeedUrl { '' }
         Resolve-HostAddressBeaconDirectory -Pinned '' | Should -Be ''
         Resolve-HostAddressBeaconDirectory -Pinned '' | Should -Be ''
-        Should -Invoke -ModuleName Test.HostAddressBeacon Get-PoolAggregatorServiceSeedUrl -Times 1 -Exactly
+        Should -Invoke -ModuleName Test.HostAddressBeacon Get-PoolAggregatorSeedUrl -Times 1 -Exactly
     }
 
     It 'announces on the tick right after adopting, not a beacon period later' {
@@ -408,14 +408,14 @@ Describe 'host beacon directory lookup (Resolve-HostAddressBeaconDirectory)' {
             # would otherwise hold the first real announce back a whole period.
             $null = Invoke-HostAddressBeaconTick -RuntimeDir $rt -CurrentAddress '10.0.0.9' -CacheAddress '' -Confirm:$false
             (Get-HostAddressBeaconState).LastAnnouncedAddress | Should -Be '10.0.0.9'
-            Mock -ModuleName Test.HostAddressBeacon Get-PoolAggregatorServiceSeedUrl { 'https://10.1.2.3:9400' }
+            Mock -ModuleName Test.HostAddressBeacon Get-PoolAggregatorSeedUrl { 'https://10.1.2.3:9400' }
             Resolve-HostAddressBeaconDirectory -Pinned '' | Should -Be '10.1.2.3'
             (Get-HostAddressBeaconState).LastAnnouncedAddress | Should -Be ''
         } finally { Remove-YurunaTestTempDir $rt }
     }
 
     It 'treats a failing lookup as no directory yet' {
-        Mock -ModuleName Test.HostAddressBeacon Get-PoolAggregatorServiceSeedUrl { throw 'probe exploded' }
+        Mock -ModuleName Test.HostAddressBeacon Get-PoolAggregatorSeedUrl { throw 'probe exploded' }
         Resolve-HostAddressBeaconDirectory -Pinned '' | Should -Be ''
     }
 }
@@ -429,7 +429,7 @@ Describe 'coordinate names are one contract across seeds and both resolvers' {
 
         $shell = Get-Content -Raw $script:LocateSh
         $ps    = Get-Content -Raw $script:LocatePs
-        $winBs = Get-Content -Raw (Join-Path $script:RepoRoot 'automation/windows-guest-bootstrap.ps1')
+        $winBs = Get-Content -Raw (Join-Path $script:RepoRoot 'automation/Initialize-WindowsGuest.ps1')
         foreach ($k in $keys) {
             $shell | Should -Match ([regex]::Escape($k)) -Because "the shell resolver must know '$k'"
             $winBs | Should -Match ([regex]::Escape($k)) -Because "the Windows bootstrap must seed '$k'"
@@ -475,7 +475,7 @@ Describe 'coordinate names are one contract across seeds and both resolvers' {
         $shText = Get-Content -Raw $script:LocateSh
         $shCode = ($shText -split "`n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
 
-        foreach ($pair in @(@{ Name = 'yuruna-host-locate.ps1'; Code = $psCode },
+        foreach ($pair in @(@{ Name = 'Resolve-YurunaHostAddress.ps1'; Code = $psCode },
                             @{ Name = 'yuruna-host-locate.sh';  Code = $shCode })) {
             $pair.Code | Should -Not -Match '/go/host' -Because "$($pair.Name) must not request a control proof"
             $pair.Code | Should -Match '/api/v1/host-address'
@@ -504,7 +504,7 @@ __yhl_http_get() {
       n="${1##*nonce=}"
       if [ "$SERVER_MODE" = noproof ]; then printf '{"ok":true,"service":"yuruna-host-service"}'; return 0; fi
       p="$(printf 'yuruna-livecheck/1\n%s\n%s' "$SERVER_HOST_ID" "$n" | openssl dgst -sha256 -hmac "$SERVER_KEY" | awk '{ print $NF }')"
-      printf '{"ok":true,"service":"yuruna-host-service","time":"t","hostId":"%s","proof":"%s"}' "$SERVER_HOST_ID" "$p" ;;
+      printf '{"ok":true,"service":"yuruna-host-service","time":"t","hostID":"%s","proof":"%s"}' "$SERVER_HOST_ID" "$p" ;;
     *"/livecheck") printf '{"ok":true}' ;;
     *) return 1 ;;
   esac
@@ -559,7 +559,7 @@ __yhl_http_get() {
         $shellProof = (Invoke-LocateShell -Fixture ([IO.Path]::GetTempPath()) -Body "__yhl_channel_proof '$($script:GuestKey)' '$($script:ChannelHostID)' '$nonce'").Trim()
         $shellProof | Should -BeExactly $hostProof
         . $script:LocatePs
-        Get-YhlChannelProof -Key $script:GuestKey -HostID $script:ChannelHostID -Nonce $nonce | Should -BeExactly $hostProof
+        Get-HostChannelProof -Key $script:GuestKey -HostID $script:ChannelHostID -Nonce $nonce | Should -BeExactly $hostProof
         Get-YurunaGuestChannelProof -Key $script:GuestKey -HostID $script:ChannelHostID -Nonce $nonce -Scope 'archive-digest' | Should -Not -Be $hostProof
     }
 
@@ -568,18 +568,18 @@ __yhl_http_get() {
         $keyFile = Join-Path $TestDrive 'guest-channel.key'
         Set-Content -LiteralPath $keyFile -Value $script:GuestKey
         foreach ($case in @(
-                @{ Key = $script:GuestKey; HostId = $script:ChannelHostID; Expect = $true }
-                @{ Key = $script:OtherKey; HostId = $script:ChannelHostID; Expect = $false }
-                @{ Key = $script:GuestKey; HostId = '42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'; Expect = $false })) {
+                @{ Key = $script:GuestKey; HostID = $script:ChannelHostID; Expect = $true }
+                @{ Key = $script:OtherKey; HostID = $script:ChannelHostID; Expect = $false }
+                @{ Key = $script:GuestKey; HostID = '42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'; Expect = $false })) {
             $script:Server = $case
-            function Get-YhlHttpString {
-                param([string]$Uri, [int]$TimeoutSec)
-                [void]$TimeoutSec
+            function Get-DirectHttpResponseText {
+                param([string]$Uri, [int]$TimeoutSeconds)
+                [void]$TimeoutSeconds
                 $nonce = ($Uri -split 'nonce=')[1]
-                $proof = Get-YurunaGuestChannelProof -Key $script:Server.Key -HostID $script:Server.HostId -Nonce $nonce
-                return (@{ ok = $true; hostId = $script:Server.HostId; proof = $proof } | ConvertTo-Json -Compress)
+                $proof = Get-YurunaGuestChannelProof -Key $script:Server.Key -HostID $script:Server.HostID -Nonce $nonce
+                return (@{ ok = $true; hostID = $script:Server.HostID; proof = $proof } | ConvertTo-Json -Compress)
             }
-            Test-YhlLivecheck -BaseUrl 'http://10.99.99.99:8080' -KeyPath $keyFile -HostID $script:ChannelHostID | Should -Be $case.Expect
+            Test-HostServiceIdentity -BaseUrl 'http://10.99.99.99:8080' -KeyPath $keyFile -HostID $script:ChannelHostID | Should -Be $case.Expect
         }
     }
 
@@ -614,7 +614,7 @@ Describe 'the host side of the guest channel' {
     }
 
     It 'answers /livecheck?nonce= with the proof, and a probe without a nonce as before' {
-        $runtime = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'test/service/Invoke-HostServiceRuntime.ps1') -Raw
+        $runtime = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'test/service/Start-HostServiceListener.ps1') -Raw
         $route = $runtime.Substring($runtime.IndexOf('# --- REGION: /livecheck'))
         $route = $route.Substring(0, $route.IndexOf('# --- REGION: /ca.crt'))
         $route | Should -Match ([regex]::Escape("`$nonce = [string]`$req.QueryString['nonce']"))

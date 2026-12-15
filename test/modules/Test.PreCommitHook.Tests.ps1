@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42cf4f7f-3c33-488c-8cc6-1cb70b8f8836
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -119,7 +119,7 @@ function New-HookRepository {
     if (-not $IsWindows) { [IO.File]::SetUnixFileMode($hook, [IO.UnixFileMode]493) }
     # SBOM generator tests cover content; these stubs isolate the other hook passes.
     Write-FixtureFile -Path (Join-Path $root 'tools/Sync-Sbom.py') -Text "raise SystemExit(0)`n"
-    foreach ($tool in 'Test-AsciiNoBom', 'Test-SourceMetadata', 'Invoke-CatalogEmbed', 'Test-SuiteBaseline') {
+    foreach ($tool in 'Test-AsciiNoBom', 'Test-SourceMetadata', 'Update-EmbeddedCatalog', 'Test-SuiteBaseline') {
         Write-FixtureFile -Path (Join-Path $root "tools/$tool.ps1") -Text (Get-StubText -Name $tool)
     }
     # The Pester 6.x answer comes from a flag file. A child pwsh cannot be shown a
@@ -132,7 +132,7 @@ exit 0
     # The compiler exits 0 when it is done, whether or not it wrote; a file
     # beside the repository replaces what it prints and stands for a refused
     # source, which exits 1.
-    Write-FixtureFile -Path (Join-Path $root 'tools/Invoke-CatalogCompile.ps1') -Text (Get-StubText -Name 'Invoke-CatalogCompile' -Behavior @'
+    Write-FixtureFile -Path (Join-Path $root 'tools/Build-MessageCatalog.ps1') -Text (Get-StubText -Name 'Build-MessageCatalog' -Behavior @'
 $scripted = Join-Path $base 'compile-output.txt'
 if ([IO.File]::Exists($scripted)) { [IO.File]::ReadAllText($scripted).TrimEnd("`n") -split "`n" | ForEach-Object { Write-Output $_ }; exit 1 }
 $writes = Join-Path $base 'compile-writes.txt'
@@ -149,7 +149,7 @@ if ([IO.File]::Exists($writes)) {
 Write-Output "PASS; wrote $count artifact(s)."
 exit 0
 '@)
-    Write-FixtureFile -Path (Join-Path $root 'tools/Invoke-DomainInventory.ps1') -Text (Get-StubText -Name 'Invoke-DomainInventory' -Behavior @'
+    Write-FixtureFile -Path (Join-Path $root 'tools/Get-TranslationInventory.ps1') -Text (Get-StubText -Name 'Get-TranslationInventory' -Behavior @'
 $stale = Join-Path $base 'inventory-stale'
 if ($args -contains '-Update') {
     $path = Join-Path $root 'globalization/manifests/domain-inventory.json'
@@ -162,7 +162,7 @@ if ([IO.File]::Exists($stale)) { Write-Output 'census: STALE'; exit 1 }
 exit 0
 '@)
     if ($Drafter) { Write-FixtureFile -Path (Join-Path $root $script:DrafterRelative) -Text (Get-StubText -Name 'New-Translation' -Behavior $Drafter) }
-    if ($PrivateRunner) { Write-FixtureFile -Path (Join-Path $root 'dev-only/tools/Invoke-DevOnlyTests.ps1') -Text (Get-StubText -Name 'Invoke-DevOnlyTests') }
+    if ($PrivateRunner) { Write-FixtureFile -Path (Join-Path $root 'dev-only/tools/Invoke-PrivateTestSuite.ps1') -Text (Get-StubText -Name 'Invoke-PrivateTestSuite') }
     Write-FixtureFile -Path (Join-Path $root 'globalization/catalogs/en-US/demo.json') -Text "{ `"schema`": `"yuruna.catalog/v1`", `"domain`": `"demo`", `"locale`": `"en-US`", `"messages`": {} }`n"
     Write-FixtureFile -Path (Join-Path $root 'README.md') -Text "# Fixture`n"
     Write-FixtureFile -Path (Join-Path $project 'README.md') -Text "# Project fixture`n"
@@ -220,7 +220,7 @@ Describe 'the commit hook' {
     It 'disables shared startup JIT profiles in every parallel hook gate' {
         $fixture = New-HookRepository -Name 'startup-profile'
         Set-EnglishCatalog -Fixture $fixture
-        foreach ($name in 'Test-AsciiNoBom','Test-SourceMetadata','Invoke-CatalogCompile','Invoke-CatalogEmbed','Invoke-DomainInventory') {
+        foreach ($name in 'Test-AsciiNoBom','Test-SourceMetadata','Build-MessageCatalog','Update-EmbeddedCatalog','Get-TranslationInventory') {
             $path = Join-Path $fixture.Root "tools/$name.ps1"
             $body = [IO.File]::ReadAllText($path)
             [IO.File]::WriteAllText($path, "if (`$env:DOTNET_MultiCoreJitProfile -cne '(D)') { exit 79 }`n" + $body)
@@ -235,8 +235,8 @@ Describe 'the commit hook' {
         Set-EnglishCatalog -Fixture $fixture
         $run = Invoke-HookCommit -Fixture $fixture
         $run.Code | Should -Be 0 -Because $run.Text
-        $order = @($run.Tools | Where-Object { $_ -in 'Invoke-CatalogCompile', 'Invoke-CatalogEmbed', 'Invoke-DomainInventory' })
-        $order | Should -Be @('Invoke-CatalogCompile', 'Invoke-CatalogEmbed', 'Invoke-DomainInventory')
+        $order = @($run.Tools | Where-Object { $_ -in 'Build-MessageCatalog', 'Update-EmbeddedCatalog', 'Get-TranslationInventory' })
+        $order | Should -Be @('Build-MessageCatalog', 'Update-EmbeddedCatalog', 'Get-TranslationInventory')
         $run.Text | Should -Not -Match 'New-Translation'
         $run.Tools | Should -Not -Contain 'New-Translation'
     }
@@ -249,7 +249,7 @@ Describe 'the commit hook' {
         $call = @($run.Calls | Where-Object { $_.tool -eq 'Test-SourceMetadata' })
         $call.Count | Should -Be 1
         @($call[0].args) | Should -Be @('-Staged', '-Quiet')
-        [Array]::IndexOf($run.Tools, 'Test-SourceMetadata') | Should -BeLessThan ([Array]::IndexOf($run.Tools, 'Invoke-CatalogCompile'))
+        [Array]::IndexOf($run.Tools, 'Test-SourceMetadata') | Should -BeLessThan ([Array]::IndexOf($run.Tools, 'Build-MessageCatalog'))
     }
 
     It 'refuses the commit when the source-metadata gate fails, before the generators spend their time' {
@@ -262,7 +262,7 @@ Describe 'the commit hook' {
         $run.Text | Should -Match 'FAIL  new\.sh  \[copyright\]'
         $run.Text | Should -Match 'source-metadata gate failed'
         $run.Text | Should -Match 'tools/source-metadata\.exemptions\.json'
-        $run.Tools | Should -Not -Contain 'Invoke-CatalogCompile'
+        $run.Tools | Should -Not -Contain 'Build-MessageCatalog'
         Invoke-FixtureGit -Repository $fixture.Root -Argument @('rev-parse', 'HEAD') | Should -Be $head
     }
 
@@ -273,7 +273,7 @@ Describe 'the commit hook' {
         $run = Invoke-HookCommit -Fixture $fixture
         $run.Code | Should -Be 0 -Because $run.Text
         $run.Tools | Should -Not -Contain 'Test-SourceMetadata'
-        $run.Tools | Should -Contain 'Invoke-CatalogCompile'
+        $run.Tools | Should -Contain 'Build-MessageCatalog'
     }
 
     It 'does not start the drafter when no English catalog is staged' {
@@ -283,15 +283,15 @@ Describe 'the commit hook' {
         $run = Invoke-HookCommit -Fixture $fixture
         $run.Code | Should -Be 0 -Because $run.Text
         $run.Tools | Should -Not -Contain 'New-Translation'
-        $run.Tools | Should -Not -Contain 'Invoke-CatalogCompile'
-        $run.Tools | Should -Not -Contain 'Invoke-CatalogEmbed'
-        $run.Tools | Should -Contain 'Invoke-DomainInventory'
+        $run.Tools | Should -Not -Contain 'Build-MessageCatalog'
+        $run.Tools | Should -Not -Contain 'Update-EmbeddedCatalog'
+        $run.Tools | Should -Contain 'Get-TranslationInventory'
     }
 
     It 'runs both catalog generators for staged sources, generators, and generated destinations' {
         $cases = @(
             @{ Name = 'kernel'; Path = 'globalization/kernel/yuruna.i18n.js' }
-            @{ Name = 'generator'; Path = 'tools/Invoke-CatalogEmbed.ps1' }
+            @{ Name = 'generator'; Path = 'tools/Update-EmbeddedCatalog.ps1' }
             @{ Name = 'compiled'; Path = 'globalization/generated/browser/en-US.demo.js' }
             @{ Name = 'runtime'; Path = 'test/status/pt-BR.status.js' }
             @{ Name = 'go-runtime'; Path = 'test/extension/pool-control-service/server/internal/catalog/registry.go' }
@@ -305,8 +305,8 @@ Describe 'the commit hook' {
             $null = Invoke-FixtureGit -Repository $fixture.Root -Argument @('add', '--', $case.Path)
             $run = Invoke-HookCommit -Fixture $fixture
             $run.Code | Should -Be 0 -Because "$($case.Path): $($run.Text)"
-            $order = @($run.Tools | Where-Object { $_ -in 'Invoke-CatalogCompile', 'Invoke-CatalogEmbed' })
-            $order | Should -Be @('Invoke-CatalogCompile', 'Invoke-CatalogEmbed')
+            $order = @($run.Tools | Where-Object { $_ -in 'Build-MessageCatalog', 'Update-EmbeddedCatalog' })
+            $order | Should -Be @('Build-MessageCatalog', 'Update-EmbeddedCatalog')
         }
     }
 
@@ -314,7 +314,7 @@ Describe 'the commit hook' {
         $fixture = New-HookRepository -Name 'embed-removes'
         $leftover = 'test/extension/pool-control-service/server/internal/catalog/ptBR_status.go'
         Write-FixtureFile -Path (Join-Path $fixture.Root $leftover) -Text "// generated`n"
-        Write-FixtureFile -Path (Join-Path $fixture.Root 'tools/Invoke-CatalogEmbed.ps1') -Text (Get-StubText -Name 'Invoke-CatalogEmbed' -Behavior @"
+        Write-FixtureFile -Path (Join-Path $fixture.Root 'tools/Update-EmbeddedCatalog.ps1') -Text (Get-StubText -Name 'Update-EmbeddedCatalog' -Behavior @"
 [IO.File]::Delete((Join-Path `$root '$leftover'))
 Write-Output '${leftover}: removed'
 exit 0
@@ -324,7 +324,7 @@ exit 0
         Set-EnglishCatalog -Fixture $fixture
         $run = Invoke-HookCommit -Fixture $fixture
         $run.Code | Should -Be 0 -Because $run.Text
-        $run.Tools | Should -Contain 'Invoke-CatalogEmbed'
+        $run.Tools | Should -Contain 'Update-EmbeddedCatalog'
         Get-HeadName -Fixture $fixture | Should -Not -Contain $leftover
         Invoke-FixtureGit -Repository $fixture.Root -Argument @('status', '--porcelain', '--', $leftover) | Should -BeNullOrEmpty
     }
@@ -337,7 +337,7 @@ exit 0
         $drafter = @($run.Calls | Where-Object { $_.tool -eq 'New-Translation' })
         $drafter.Count | Should -Be 1
         @($drafter[0].args) | Should -Be @('-Staged', '-SupportedOnly', '-CopyEnglish', '-MaxRows', '0')
-        [Array]::IndexOf($run.Tools, 'New-Translation') | Should -BeLessThan ([Array]::IndexOf($run.Tools, 'Invoke-CatalogCompile'))
+        [Array]::IndexOf($run.Tools, 'New-Translation') | Should -BeLessThan ([Array]::IndexOf($run.Tools, 'Build-MessageCatalog'))
     }
 
     It 'commits what the drafter staged' {
@@ -362,7 +362,7 @@ exit 0
         $run = Invoke-HookCommit -Fixture $fixture -Environment @{ YURUNA_TRANSLATE = '0' }
         $run.Code | Should -Be 0 -Because $run.Text
         $run.Tools | Should -Not -Contain 'New-Translation'
-        $run.Tools | Should -Contain 'Invoke-CatalogCompile'
+        $run.Tools | Should -Contain 'Build-MessageCatalog'
     }
 
     It 'never fails the commit when the drafter fails' {
@@ -489,7 +489,7 @@ exit 0
         $run.Code | Should -Be 1 -Because $run.Text
         $run.Text | Should -Match 'the translation-surface census no longer reproduces from this tree'
         $run.Text | Should -Match ([regex]::Escape('(automatic regeneration needs this checkout clean apart from the index and the project checkout clean; stage or stash the rest.)'))
-        @($run.Calls | Where-Object { $_.tool -eq 'Invoke-DomainInventory' -and $_.args -contains '-Update' }).Count | Should -Be 0
+        @($run.Calls | Where-Object { $_.tool -eq 'Get-TranslationInventory' -and $_.args -contains '-Update' }).Count | Should -Be 0
         Invoke-FixtureGit -Repository $fixture.Root -Argument @('rev-parse', 'HEAD') | Should -Be $head
     }
 
@@ -530,7 +530,7 @@ exit 0
         Write-FixtureFile -Path (Join-Path $fixture.Root 'README.md') -Text "# Fixture, edited`n"
         $run = Invoke-HookCommit -Fixture $fixture -Path @('README.md')
         $run.Code | Should -Be 1 -Because $run.Text
-        @($run.Calls | Where-Object { $_.tool -eq 'Invoke-DomainInventory' -and $_.args -contains '-Update' }).Count | Should -Be 0
+        @($run.Calls | Where-Object { $_.tool -eq 'Get-TranslationInventory' -and $_.args -contains '-Update' }).Count | Should -Be 0
     }
 
     It 'warns when a private test changes without its baseline' {
@@ -558,7 +558,7 @@ exit 0
         $call.Count | Should -Be 1
         @($call[0].args) | Should -Be @('-Quiet')
         # It runs with the read-only gates, ahead of the passes that write.
-        [Array]::IndexOf($run.Tools, 'Test-PrivateNameLeak') | Should -BeLessThan ([Array]::IndexOf($run.Tools, 'Invoke-DomainInventory'))
+        [Array]::IndexOf($run.Tools, 'Test-PrivateNameLeak') | Should -BeLessThan ([Array]::IndexOf($run.Tools, 'Get-TranslationInventory'))
     }
 
     It 'says nothing about the private repository name when no staged file would publish it' {

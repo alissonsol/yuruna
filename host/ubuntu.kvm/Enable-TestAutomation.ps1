@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4202d0ff-c419-4c17-bf82-ec1f841f72c7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,7 +31,7 @@
 
 .PARAMETER SkipPoolStorage
     Settings-only run: skip the interactive networkStorage questionnaire at the
-    end. install/setup.ps1 configures storage itself, in its own order, and
+    end. install/Invoke-YurunaSetup.ps1 configures storage itself, in its own order, and
     would otherwise ask the same questions twice.
 
 .PARAMETER NoOperatorPrompt
@@ -299,7 +299,7 @@ if ($missingPkgs.Count -gt 0) {
                 $libvirtReady = ($missingCrit.Count -eq 0)
                 if ($missingPkgs.Count -eq 0) { Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_0a3b7c8ba926d7e8') }
             } else {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_20cc4b8c9d8b0a89' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE"; aptLine = "$aptLine" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_20cc4b8c9d8b0a89' -Arguments @{ lastExitCode = "$LASTEXITCODE"; aptLine = "$aptLine" })
             }
         }
     }
@@ -382,7 +382,7 @@ if (Test-Path -LiteralPath $statusConfigPath) {
 # this elevated setup adds. The port, default included, is the one the runner
 # starts that service on.
 $configPort = (Resolve-ConfigServiceStart -Config $statusTc).Port
-Import-Module (Join-Path $RepoRoot 'test/modules/Test.StatusFirewall.psm1') -Force
+Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostServiceFirewall.psm1') -Force
 Invoke-Step -Description "Allow inbound TCP :$hostServicePort (host service) through the host firewall (ufw)" -Action {
     $fwResult = Set-YurunaStatusFirewallRule -Port $hostServicePort -NonInteractive:$NoOperatorPrompt
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_5bd7d6a7c4fb4e88' -Arguments @{ message = "$($fwResult.Message)" })
@@ -449,7 +449,7 @@ if (Test-Path -LiteralPath $cfgPath) {
                 } catch {
                     $grp = (& id -gn).Trim()
                     if (-not (Invoke-HostSudo -Argument @('install', '-d', '-o', "$env:USER", '-g', $grp, $mountPoint))) {
-                        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_dc167ec9eaab1852' -Arguments @{ mountPoint = "$mountPoint"; uSER = "$env:USER"; grp = "$grp" })
+                        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_dc167ec9eaab1852' -Arguments @{ mountPoint = "$mountPoint"; user = "$env:USER"; grp = "$grp" })
                     }
                 }
             }
@@ -473,7 +473,7 @@ if (-not $libvirtReady) {
 } elseif (-not $haveLibvirtQemu) {
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_20e79763dcd1fd23')
 } else {
-    Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_00bc8834800bb544' -Arguments @{ hOME = "$HOME" })
+    Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_00bc8834800bb544' -Arguments @{ home = "$HOME" })
 }
 
 # --- REGION: GNOME idle / lock / dim
@@ -524,9 +524,9 @@ foreach ($grp in @('libvirt','kvm','systemd-journal')) {
         # leaves the host broken for no reason.
         Invoke-Step -Description "usermod -aG $grp $env:USER" -Action {
             if (Invoke-HostSudo -Argument @('usermod', '-aG', $grp, "$env:USER")) {
-                Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_a5c2b328548a1dd1' -Arguments @{ uSER = "$env:USER"; grp = "$grp" })
+                Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_a5c2b328548a1dd1' -Arguments @{ user = "$env:USER"; grp = "$grp" })
             } else {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_0a2c942a7a5d733a' -Arguments @{ grp = "$grp"; uSER = "$env:USER" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_0a2c942a7a5d733a' -Arguments @{ grp = "$grp"; user = "$env:USER" })
                 $Script:Unmet.Add("$env:USER not in group '$grp'")
             }
         }
@@ -602,7 +602,7 @@ Invoke-Step -Description "Deploy the host controller and register $controllerUni
     if ($NoOperatorPrompt) {
         # Verified, never registered: the controller running this update is
         # the one a restart of the unit would end.
-        $deployment = Test-HostUpdateControllerDeployment -RepoRoot $RepoRoot -Definition $unitText -InstalledDefinition $installedText
+        $deployment = Get-HostUpdateControllerDeploymentState -RepoRoot $RepoRoot -Definition $unitText -InstalledDefinition $installedText
         $enabled = "$(& systemctl is-enabled $controllerUnit 2>$null)".Trim()
         if ($deployment -eq 'ready' -and $enabled -ne 'enabled') { $deployment = 'not-enabled' }
         if ($deployment -ne 'ready') {

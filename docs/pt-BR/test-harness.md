@@ -19,16 +19,16 @@ arquitetura de todo o projeto e [Executor de testes do Yuruna](../../test/README
 |--------|------------|
 | `Start-TestRunner.ps1`                             | Laço contínuo de testes (o executor usado no dia a dia) |
 | `New-LocalTestUser.ps1`                            | Criar um usuário local do sistema operacional (Windows / macOS / Ubuntu), opcionalmente com senha e direitos de administrador da máquina, e registrá-lo no `users.yml` da autenticação padrão |
-| `Remove-TestVMFiles.ps1`                           | Eliminar VMs de teste e os artefatos de cada VM |
-| `service/Repair-CachingProxyServiceForwarder.ps1`  | macOS/UTM: verificar se a VM de cache está acessível na LAN e atualizar o arquivo de estado `yuruna-caching-proxy-service` |
-| `service/Start-CachingProxyServiceVM.ps1` / `service/Stop-CachingProxyServiceVM.ps1` | Expor a VM do Squid a clientes remotos |
+| `Remove-TestVM.ps1`                           | Eliminar VMs de teste e os artefatos de cada VM |
+| `service/Repair-CachingProxyForwarder.ps1`  | macOS/UTM: verificar se a VM de cache está acessível na LAN e atualizar o arquivo de estado `yuruna-caching-proxy-service` |
+| `service/Start-CacheVM.ps1` / `service/Stop-CacheVM.ps1` | Expor a VM do Squid a clientes remotos |
 | `service/Start-HostService.ps1` / `service/Stop-HostService.ps1` | Interface HTTP de status em processo independente |
-| `Test-CachingProxyService.ps1`                            | Verificação prévia de um cache local ou remoto |
-| `Test-Config.ps1`                                  | Validar `test.config.yml` + envio opcional de notificação |
-| `Invoke-TestProject.ps1`                                 | Variante de execução única: executar um único ciclo do executor, cujo executor interno substitui `<RepoRoot>/project` por um clone novo |
+| `Test-CachingProxy.ps1`                            | Verificação prévia de um cache local ou remoto |
+| `Test-RunnerConfig.ps1`                                  | Validar `test.config.yml` + envio opcional de notificação |
+| `Invoke-ProjectCycle.ps1`                                 | Variante de execução única: executar um único ciclo do executor, cujo executor interno substitui `<RepoRoot>/project` por um clone novo |
 | `Debug-TestSequence.ps1`                                 | Auxiliar de desenvolvimento: uma única sequência, com qualquer etapa inicial ou final |
-| `check/Test-TesseractOcr.ps1`                      | Verificação de OCR com Tesseract (código aberto; independente de WinRT) |
-| `check/Test-WinRtOcr.ps1`                          | Verificação de OCR com WinRT -- também demonstra o problema de "acesso fechado" do pwsh moderno |
+| `check/Invoke-TesseractOcrProbe.ps1`                      | Verificação de OCR com Tesseract (código aberto; independente de WinRT) |
+| `check/Invoke-WinRtOcrProbe.ps1`                          | Verificação de OCR com WinRT -- também demonstra o problema de "acesso fechado" do pwsh moderno |
 
 O próprio `test/` contém os sete pontos de entrada que o operador usa no dia a dia. Os
 demais são agrupados pelo que controlam: `test/lab/` (montagem de um laboratório neste
@@ -44,20 +44,20 @@ verificação de codificação de todo o repositório fica em `tools/Test-AsciiN
 (`test/modules/Test.Prelude.psm1`) retorna o conjunto canônico de caminhos
 (`$TestRoot`, `$RepoRoot`, `$ModulesDir`, `$SequencesDir`, `$StatusDir`,
 `$ConfigPath`) de que cada script de ponto de entrada precisa, para que `Start-TestRunner`,
-`Invoke-TestRunnerInnerLoop`, `Debug-TestSequence` e `Invoke-TestProject`
+`Invoke-InnerRunner`, `Debug-TestSequence` e `Invoke-ProjectCycle`
 tenham sempre os mesmos caminhos, e um futuro ponto de entrada não precise
 copiar o código repetitivo de `$PSScriptRoot`/`Split-Path`/`Join-Path` para
 calculá-los. Sem `-ConfigPath`, `$ConfigPath` usa o caminho publicado pelo
 ponto de entrada que o iniciou em `YURUNA_CONFIG_PATH` ou, na falta dele,
 `<RepoRoot>/config/current/test.config.yml`. Assim, o serviço do hospedeiro,
-a inicialização de uma VM de serviço e a barreira de configuração leem o
+a inicialização de uma VM de serviço e a verificação de configuração antes do ciclo leem o
 mesmo arquivo que o processo pai recebeu. `Initialize-YurunaEntryPointModuleSet` se recusa a
 iniciar um ponto de entrada cujo conjunto de módulos esteja incompleto
 (`runner.entry_point_module_missing`) e, nesse caso, não importa nada.
 **Contrato dos códigos de saída:** `0` significa sucesso; falhas na
 verificação prévia usam `1`; `2` significa que uma barreira não conseguiu produzir
 um veredito (a admissão de VMs não consegue determinar se há outros convidados em execução),
-e `Invoke-TestProject` informa o código de saída do ciclo que despachou, ou `2`
+e `Invoke-ProjectCycle` informa o código de saída do ciclo que despachou, ou `2`
 quando o ciclo não foi executado (um grupo drenado ou pausado, uma operação do
 hospedeiro, Ctrl+C).
 Falhas distintas na verificação prévia aparecem no texto da faixa `Stop-WithReason`
@@ -79,14 +79,14 @@ Cada iteração de `Start-TestRunner.ps1`:
    convidado. O projeto usa um novo clone validado separadamente, portanto
    suas atualizações também não dependem da ancestralidade do Git.
 2. A cada 7 dias na configuração fornecida (configurável): atualiza as imagens
-   base com `Get-Image.ps1`. Quando a configuração está ausente, o valor de fallback é 24h.
+   base com `Initialize-GuestImage.ps1`. Quando a configuração está ausente, o valor de fallback é 24h.
 3. Para cada convidado do plano de ciclo resolvido a partir de `test/test.runner.yml` no
    repositório do projeto (`guestSequence` é o fallback, lido apenas quando esse
    arquivo não fornece um plano):
    - Verifica se `host/<short-host>/<guestKey>/` existe -- uma pasta ausente é uma
      falha desse convidado; os demais ainda são executados, exceto quando `cycle.stopOnFailure` está ativo.
    - Limpa a VM de teste anterior.
-   - `New-VM.ps1` -> `Start-VM` -> consulta até estar em execução -> pontos de
+   - `New-GuestVM.ps1` -> `Start-YurunaVM` -> consulta até estar em execução -> pontos de
      captura de tela -> sequências YAML despachadas pelo planejador de ciclos.
 4. Em caso de falha: limpa a VM de teste, exceto quando `cycle.stopOnFailure` está ativo,
    continua com os demais convidados quando permitido e informa a falha do ciclo.
@@ -156,7 +156,7 @@ ciclo executa:
 | `Test.SequenceEngine`  | Controlador do mecanismo: o laço de etapas, `Wait-ForText` e callbacks de contexto para os manipuladores registrados -- consulte [Camadas do mecanismo de sequências](#sequence-engine-layering) |
 | `Test.SequenceHandler` | Catálogo de scriptblocks Handler dos verbos integrados |
 | `Test.WebHandler`      | Scriptblocks Handler dos sete verbos de página (webOpen a webClose), importado por último por Test.SequenceHandler |
-| `Test.SequenceAction`  | Registro de metadados por verbo (FailureLabel, requisitos de capacidade, sinalizadores de comportamento do mecanismo), consumido pelo mecanismo e pela barreira de capacidades |
+| `Test.Action`  | Registro de metadados por verbo (FailureLabel, requisitos de capacidade, sinalizadores de comportamento do mecanismo), consumido pelo mecanismo e pela barreira de capacidades |
 | `Test.SequenceVariable`| Substituição de `${var}` e `${ext:area.Method(...)}` no texto das etapas |
 | `Test.SequenceResolve` | Analisa o YAML de uma sequência e resolve um nome de sequência para um arquivo no caminho plano de busca |
 | `Test.StepPhrase`     | Lê as bibliotecas `_phrases.yml` e transforma uma sentença de etapa em etapas de ação |
@@ -169,7 +169,7 @@ ciclo executa:
 | `Test.WorkloadRuntime` | A posse do runtime por uma sessão de carga de trabalho: a concessão, o ciclo proprietário e o processo filho de reexecução |
 | `Test.WorkloadSequenceFile` | O texto de uma sequência salva e sua publicação sem sobrescrita |
 | `Test.Orchestrator`    | Executa as sequências internas de uma sequência de orquestração no mesmo processo, sob um único ciclo de `status.json` |
-| `Test.Start-GuestOS` / `Test.Start-GuestWorkload` | Os dois blocos do executor: o planejador percorre cada cadeia de dependências de nível superior, envia as sequências `start.*` para o primeiro e todas as demais para o segundo |
+| `Test.GuestStartup` / `Test.GuestWorkload` | Os dois blocos do executor: o planejador percorre cada cadeia de dependências de nível superior, envia as sequências `start.*` para o primeiro e todas as demais para o segundo |
 | `Test.Capability`      | [Matriz de capacidades](#42d38664-000f) e barreira do plano de ciclo (recusa ciclos cujas sequências precisam de um backend de E/S do hospedeiro não conectado) |
 | `Test.WarmResume`      | Para quais classes de falha uma retomada no mesmo local é correta, além do checkpoint que indica em qual etapa retomar |
 | `Test.Backoff`         | Cálculo compartilhado de atraso entre consultas (exponencial, com variação aleatória) para todos os laços que esperam por estado no sistema de arquivos |
@@ -181,8 +181,8 @@ buscas no código e links da interface de status cheguem ao ponto de entrada exp
 
 | Módulo | Finalidade |
 |--------|---------|
-| `Test.HostIO`          | Registro de provedores de E/S por hospedeiro para `Send-Key` / `Send-Text` / `Send-Click` -- consulte [Registro de E/S do hospedeiro](../host-io.md) |
-| `Test.HostIO.{HyperV,Kvm,Utm}` | Conexão apenas por registro: associa cada tipo de hospedeiro a seus backends. Sem lógica |
+| `Test.HostIO`          | Registro de provedores de E/S por hospedeiro para `Send-VMKey` / `Send-VMText` / `Send-VMClick` -- consulte [Registro de E/S do hospedeiro](../host-io.md) |
+| `Test.HostIO.{HyperV,Kvm,Utm}` | Conexão apenas por registro: associa cada plataforma de hospedeiro a seus backends. Sem lógica |
 | `Test.Transport`       | As implementações dos backends -- scancodes PS/2, VNC/RFB, AppleScript/CGEvent -- e as janelas de estabilização de que precisam |
 | `Test.KeyCodeRegistry` | Tabelas de códigos de tecla e caracteres por transporte, consultadas pelos transportes |
 | `Test.VncProvider`     | Registro de conexões VNC + `Repair-VncConnection`, que obriga o próximo envio de teclas a refazer o handshake depois que um identificador em cache fica obsoleto e informa `{ Attempted, Effective, Mechanism }` |
@@ -198,7 +198,7 @@ buscas no código e links da interface de status cheguem ao ponto de entrada exp
 | Módulo | Finalidade |
 |--------|---------|
 | `Test.HostContract`    | Fachada fina que reexporta os quatro módulos irmãos `Test.Host*`; código novo importa o módulo irmão diretamente |
-| `Test.HostDetection`   | Descoberta do tipo de hospedeiro, mapeamento de pastas de hospedeiro, derivação de nomes de VM de teste, verificações de requisitos mínimos |
+| `Test.HostDetection`   | Descoberta da plataforma de hospedeiro, mapeamento de pastas de hospedeiro, derivação de nomes de VM de teste, verificações de requisitos mínimos |
 | `Test.HostBootstrap`   | `Initialize-YurunaHost` -- importa o driver `Yuruna.Host` correspondente para a sessão do executor |
 | `Test.HostCondition` (+ `.Mac`, `.Windows`, `.Linux`) | Fachada + trios Set/Assert/AssertMinimum por plataforma -- consulte [Registro de condições do hospedeiro](#host-condition-registry) |
 | `Test.SourceSelection` | Configurações de origem do hospedeiro lidas antes da primeira atualização, URLs de origem sem credenciais, a seleção de origem instalada e o portão de origem do git |
@@ -213,13 +213,13 @@ buscas no código e links da interface de status cheguem ao ponto de entrada exp
 | `Test.HostIdentitySeed` | `Resolve-SeededHostID` -- a semente derivada do hardware para um novo `host.uuid`, derivada apenas quando necessária, com alternativa aleatória quando o hardware não está disponível ou `YURUNA_HOST_ID_SEED` é `random` |
 | `Test.HostAddressBeacon` | Parte de envio da descoberta de endereços: anuncia novamente este hospedeiro quando seu endereço muda, em vez de esperar pela consulta do agregador |
 | `Test.VMUtility`       | Auxiliares de VM entre hospedeiros, compartilhados por todos os drivers Yuruna.Host |
-| `Test.ServiceVm`       | Relação de VMs de serviço e a sondagem de acessibilidade que as traz de volta após uma reinicialização do hospedeiro; a política Preserve/Repair que decide o significado de um estado desconhecido (`Test-YurunaServiceVMRunning`), e a restauração que contém o motivo de cada sondagem, ignora um serviço parado pelo operador e verifica o endpoint do consumidor dentro de um prazo compartilhado |
+| `Test.ServiceGuest`       | Relação de VMs de serviço e a sondagem de acessibilidade que as traz de volta após uma reinicialização do hospedeiro; a política Preserve/Repair que decide o significado de um estado desconhecido (`Get-ServiceGuestRuntimeState`), e a restauração que contém o motivo de cada sondagem, ignora um serviço parado pelo operador e verifica o endpoint do consumidor dentro de um prazo compartilhado |
 | `Test.ServiceCensus`   | Inventário passivo de VMs de serviço gravado pelo sinalizador de endereço sem nenhuma chamada a Apple Events, as intenções de parada/início publicadas pelos scripts de serviço, bloqueios de operação por chave de serviço e as linhas de identidade capturadas pelo reparo do hospedeiro antes de interromper qualquer coisa |
 | `Test.SingleFlightLock` | Bloqueio exclusivo entre processos baseado em um bloqueio de arquivo do sistema operacional mantido aberto durante toda a operação, não apenas na gravação de seus metadados: esperas limitadas, ordem de bloqueios (HostOperation, depois ServiceKey e depois um de Admission, CensusMerge ou Gate), exclusão verificada pelo próprio mecanismo e verificações de qualificação do estado, propriedade e sistema de arquivos |
 | `Test.HostRepair`     | Worker de reparo do hospedeiro e suas partes independentes de hospedeiro: a declaração de nível de reparo (`Get-VirtualizationRepairRung`, disponível apenas onde existe executor e a plataforma é qualificada), o orçamento de 915 segundos e suas fases, a tabela de vereditos e códigos de saída, a projeção pública `host-repair.state.json` e seu publicador de heartbeat, o resumo de capacidades e o vetor de argumentos do worker. Não importa drivers, para que o serviço do hospedeiro possa carregá-lo |
 | `Test.HostOperationJournal` | O diário de solicitações de operações do hospedeiro (um registro crítico na raiz privada): admissão sob seu próprio bloqueio, reivindicação, nova tentativa e abandono, registros de recuperação e as obrigações que um reparo precisa cumprir, a reserva para início de ciclo e os sujeitos registrados da concessão de automação |
-| `Test.HostRepairAuth` | Autorização de reparo remoto do hospedeiro: criação e verificação de provas versionadas com relógio e tolerância de desvio explícitos, armazenamento e verificações da chave verificadora por hospedeiro (apenas proprietário, sem links, correspondência do hospedeiro), a camada `Test-YurunaHostRepairAuthorization` do listener, o resumo do estado remoto e as primitivas de provisionamento por trás de `test/lab/Set-HostRepairCredential.ps1`, incluindo `ConvertTo-YurunaHostRepairHostKeyLine`, que formata uma chave verificadora do hospedeiro como seu segredo de uma linha. Importa apenas `Yuruna.Globalization`; sua suíte fixa os vetores compartilhados com o verificador Go |
-| `Test.StatusFirewall`  | Regra de permissão por sistema operacional que torna a porta do host-service acessível pela LAN |
+| `Test.HostOperationAuthorization` | Autorização de reparo remoto do hospedeiro: criação e verificação de provas versionadas com relógio e tolerância de desvio explícitos, armazenamento e verificações da chave verificadora por hospedeiro (apenas proprietário, sem links, correspondência do hospedeiro), a camada `Test-YurunaHostRepairAuthorization` do listener, o resumo do estado remoto e as primitivas de provisionamento por trás de `test/lab/Set-HostRepairCredential.ps1`, incluindo `ConvertTo-YurunaHostRepairHostKeyLine`, que formata uma chave verificadora do hospedeiro como seu segredo de uma linha. Importa apenas `Yuruna.Globalization`; sua suíte fixa os vetores compartilhados com o verificador Go |
+| `Test.HostServiceFirewall`  | Regra de permissão por sistema operacional que torna a porta do host-service acessível pela LAN |
 | `Test.RootArtifact`    | Encontra e limpa o estado pertencente ao root deixado por uma execução de um ponto de entrada com `sudo` (apenas Unix) |
 
 **Ciclo de vida do executor** -- iniciar, supervisionar e recuperar o laço:
@@ -227,32 +227,32 @@ buscas no código e links da interface de status cheguem ao ponto de entrada exp
 | Módulo | Finalidade |
 |--------|---------|
 | `Test.Prelude`         | O conjunto canônico de caminhos, inicialização do conjunto de módulos e contrato dos códigos de saída usados por todo ponto de entrada |
-| `Test.RunnerOuterLoop` | O laço permanente -- consulte [Laço externo do executor](../runner-outer-loop.md) |
-| `Test.RunnerInnerLoop` | Auxiliares por ciclo conduzidos ao longo de um ciclo pelo executor interno |
+| `Test.OuterRunner` | O laço permanente -- consulte [Executor externo](../runner-outer-loop.md) |
+| `Test.InnerRunner` | Auxiliares por ciclo conduzidos ao longo de um ciclo pelo executor interno |
 | `Test.RunnerWatchdog`  | Watchdog de heartbeat de etapas em processo separado; encerra um processo interno travado |
 | `Test.RunnerHeartbeat` | Um temporizador no pool de threads mantém o heartbeat do processo atualizado enquanto o runspace está bloqueado |
 | `Test.FaultInjection` | Pontos de falha nomeados que os testes de caos disparam dentro do laço composto, armados apenas por `YURUNA_FAULT_POINTS` mais um marcador na pasta de runtime |
 | `Test.RunnerState`     | Máquina de estados explícita do executor externo, com estado persistido + eventos de transição NDJSON |
-| `Test.RunnerAttemptHistory` | Diretórios de evidências por tentativa em `runner-attempts/`, artefatos de falha do laço externo e o índice limitado do histórico, reconstruído a partir das evidências retidas (`Update-RunnerAttemptHistory`) |
+| `Test.RunnerAttemptHistory` | Diretórios de evidências por tentativa em `runner-attempts/`, artefatos de falha do executor externo e o índice limitado do histórico, reconstruído a partir das evidências retidas (`Update-RunnerAttemptHistory`) |
 | `Test.RunnerElevation` | Contrato de elevação no lançamento: resolvê-la uma vez enquanto um operador está presente, ou recusar o início |
 | `Test.PrivateStateRepair` | `Repair-YurunaStartupPrivateState` -- recupera as permissões do estado privado na inicialização do executor ou do host-service; eleva privilégios apenas sob solicitação interativa explícita e nunca solicita nada a um chamador não assistido |
 | `Test.SingleInstance`  | Proteção por pidfile compartilhada pelo trio de executores (`Get-RunnerInstanceState`, `Stop-StaleRunner`); o construtor da tabela de processos e o classificador de identidades que decidem quais processos executores um reparo pode parar, a barreira do executor que suspende novas criações durante um reparo, o token de transferência e a confirmação de prontidão que trazem o executor de volta, e o registro persistido de lançamento do qual parte um executor retomado |
-| `Test.InnerSpawn`      | `New-InnerRunnerArgList` -- construtor de argv para `pwsh -Command` que preserva tipos na criação do processo externo->interno; `Start-YurunaDetachedProcess`, que inicia um worker que sobrevive ao processo que o lançou e o confirma com um handshake |
+| `Test.InnerSpawn`      | `New-InnerRunnerArgumentList` -- construtor de argv para `pwsh -Command` que preserva tipos na criação do processo externo->interno; `Start-YurunaDetachedProcess`, que inicia um worker que sobrevive ao processo que o lançou e o confirma com um handshake |
 | `Test.Recovery`        | Varredura na inicialização que detecta e arquiva cada classe de estado obsoleto deixada por um ciclo que travou; seu modo de preservação durante a transferência mantém os controles do operador e os registros do executor recuperado quando um reparo reinicia o executor |
 | `Test.HostRepairTrigger` | Política de reparo automático do hospedeiro: evidências de tempo limite do hipervisor por ciclo, a contagem persistida, o orçamento de tentativas por dia UTC e a decisão de reparo pós-ciclo do executor residente -- consulte [cycle.automaticHostRepairStallThreshold](../test-config.md) |
-| `Test.OuterLog`        | Gravador de `outer.log` com carimbo de data/hora, compartilhado pelo laço externo e pelo worker de reparo do hospedeiro; nunca lança exceção quando o diretório de execução não está definido |
+| `Test.OuterLog`        | Gravador de `outer.log` com carimbo de data/hora, compartilhado pelo executor externo e pelo worker de reparo do hospedeiro; nunca lança exceção quando o diretório de execução não está definido |
 
 **Configuração**:
 
 | Módulo | Finalidade |
 |--------|---------|
 | `Test.Config`          | Leitor YAML com cache (`Read-TestConfig`, `Get-TestConfigValue`), usado por todos os executores / pontos de entrada |
-| `Test.ConfigValidator` | `Test-AgainstSchema`, `Test-IsSet`, `Test-RepoFreshness` -- a camada de regras, reutilizável por qualquer script de verificação |
-| `Test.ConfigPreflight` | `Invoke-ConfigGate` -- barreira de `Test-Config.ps1` antes do ciclo, compartilhada por todos os pontos de entrada |
-| `Test.ConfigSync`      | Reconciliação de `test.config.yml` ativo <-> modelo fornecido no início do ciclo |
+| `Test.ConfigValidator` | `Test-AgainstSchema`, `Test-NonBlankValue`, `Test-RepoFreshness` -- a camada de regras, reutilizável por qualquer script de verificação |
+| `Test.ConfigPreflight` | `Invoke-PreCycleConfigCheck` -- barreira de `Test-RunnerConfig.ps1` antes do ciclo, compartilhada por todos os pontos de entrada |
+| `Test.TemplateReconciliation`      | Reconciliação de `test.config.yml` ativo <-> modelo fornecido no início do ciclo |
 | `Test.ConfigNaming`    | A tabela de chaves aposentadas: caminho pontuado antigo -> novo caminho + fator de unidade, compartilhada pelo validador e pelo regravador |
-| `Test.ConfigServiceSync` | Copia a configuração de um hospedeiro de referência do grupo para este hospedeiro, convertendo os valores específicos do tipo de hospedeiro |
-| `Test.ConfigServiceCA` | CA de configuração por hospedeiro (mTLS) que sustenta o serviço de configuração: um certificado de servidor, um certificado de cliente por VM |
+| `Test.HostConfigSync` | Copia a configuração de um hospedeiro de referência do grupo para este hospedeiro, convertendo os valores específicos da plataforma de hospedeiro |
+| `Test.ConfigurationServiceCA` | CA de configuração por hospedeiro (mTLS) que sustenta o serviço de configuração: um certificado de servidor, um certificado de cliente por VM |
 | `Test.LogLevel`        | Cascata canônica de níveis de log (`Resolve-LogLevel`, `Use-LogLevelFromEnv`) -- consulte [Cascata de níveis de log](../loglevels.md) |
 
 **Logs, status e telemetria**:
@@ -260,22 +260,22 @@ buscas no código e links da interface de status cheguem ao ponto de entrada exp
 | Módulo | Finalidade |
 |--------|---------|
 | `Test.Log`             | Responsável pelo sistema de arquivos do ciclo: pasta do ciclo, subpastas por convidado, `cycle.events.ndjson`, `manifest.json` |
-| `Test.Output`          | Contagem PASS/FAIL/WARN por script + faixa `Write-Summary`, reutilizada em `Test-Config` e nos scripts de verificação |
+| `Test.Output`          | Contagem PASS/FAIL/WARN por script + faixa `Write-Summary`, reutilizada em `Test-RunnerConfig` e nos scripts de verificação |
 | `Test.LogRotation`     | Rotação de N arquivos limitada por bytes para arquivos que só recebem acréscimos e não dependem do ciclo |
-| `Test.YurunaDir`       | Resolve e cria `$env:YURUNA_LOG_DIR` / `$env:YURUNA_RUNTIME_DIR` |
+| `Test.YurunaDirectory`       | Resolve e cria `$env:YURUNA_LOG_DIR` / `$env:YURUNA_RUNTIME_DIR` |
 | `Test.Status`          | Ciclo de vida de `status.json`, incluindo o bloqueio de ciclos aninhados |
 | `Test.EventSchema`     | Valida cada registro NDJSON no ponto de emissão, para que um erro de digitação de campo seja detectado antes de chegar ao disco |
 | `Test.Message`         | O envelope de mensagem versionado que atravessa um limite de processo, persistência ou rede: um código com namespace, argumentos tipados seguros para JSON e um detalhe limitado e com dados sensíveis ocultados (`New-MessageEnvelope`, `Test-MessageEnvelope`), mais o único conversor para campos legados |
 | `Test.Locale`          | Decisões de localidade: o manifesto de localidades suportadas, tags canônicas, seleção por `Accept-Language` e o contexto imutável de um ciclo, comando ou solicitação (`New-LocaleContext`) |
 | `Test.Catalog`         | Renderiza uma chave de mensagem a partir dos catálogos compilados em uma localidade resolvida, com categorias de plural e formatação numérica da localidade (`Format-CatalogMessage`) |
-| `Test.Perf`            | Uma linha JSONL de desempenho por execução de etapa, um arquivo por ciclo; linhas de fase (fases do preâmbulo, encerramento, atrasos, pausa após falha, ciclos inteiros) por dia UTC, e o orçamento de tempo de ciclo aprendido |
-| `Test.PerfAggregate`   | Agrupa linhas de desempenho por invocação de sequência, contando uma única vez o trabalho envolvente, e associa um checkpoint à sua execução (`ConvertTo-PerfSequenceAggregate`, `Find-PerfCheckpoint`) |
-| `Test.Provenance`      | Lê o arquivo auxiliar de proveniência da imagem base gravado por `Get-Image.ps1` |
+| `Test.Performance`            | Uma linha JSONL de desempenho por execução de etapa, um arquivo por ciclo; linhas de fase (fases do preâmbulo, encerramento, atrasos, pausa após falha, ciclos inteiros) por dia UTC, e o orçamento de tempo de ciclo aprendido |
+| `Test.PerformanceAggregate`   | Agrupa linhas de desempenho por invocação de sequência, contando uma única vez o trabalho envolvente, e associa um checkpoint à sua execução (`ConvertTo-PerfSequenceAggregate`, `Find-PerfCheckpoint`) |
+| `Test.Provenance`      | Lê o arquivo auxiliar de proveniência da imagem base gravado por `Initialize-GuestImage.ps1` |
 | `Test.FrameworkSource` | De qual snapshot do framework uma VM de serviço foi construída e se o convidado recorreu ao espelho público |
 | `Test.PortOwner`       | `Get-PortListenerPid` (HTTP.sys do Windows + lsof do Unix) + `Resolve-PortOrphan` para a porta do host-service |
 | `Test.Notify`          | Despachante fino para as extensões de notificação ativas (`Send-Notification -EventCode -EventMessage -EventNote`); a extensão padrão entrega e-mails pelo Resend |
-| `Test.StatusControlRoute` | Auxiliares sem driver por trás das rotas de reparo do hospedeiro, início de ciclo e diagnóstico do hospedeiro do serviço do hospedeiro: leitor limitado do corpo da solicitação, validação da solicitação, respostas de admissão e o resumo `repair` em `/control/control-status` |
-| `Invoke-StartCycleWorker.ps1` / `Invoke-HostDiagnosticWorker.ps1` | Workers independentes que o serviço do hospedeiro lança para *Save and start cycle* e para o diagnóstico do hospedeiro, para que uma limpeza lenta ou uma sondagem travada nunca bloqueie o listener |
+| `Test.HostControlRoute` | Auxiliares sem driver por trás das rotas de reparo do hospedeiro, início de ciclo e diagnóstico do hospedeiro do serviço do hospedeiro: leitor limitado do corpo da solicitação, validação da solicitação, respostas de admissão e o resumo `repair` em `/control/control-status` |
+| `Invoke-CycleRequestWorker.ps1` / `Invoke-HostDiagnosticWorker.ps1` | Workers independentes que o serviço do hospedeiro lança para *Save and start cycle* e para o diagnóstico do hospedeiro, para que uma limpeza lenta ou uma sondagem travada nunca bloqueie o listener |
 
 **Classificação de falhas e recuperação**:
 
@@ -298,7 +298,7 @@ buscas no código e links da interface de status cheguem ao ponto de entrada exp
 
 | Módulo | Finalidade |
 |--------|---------|
-| `Test.PoolSync`        | Obtém a configuração do grupo (associação + configuredState) e a reconcilia no laço externo |
+| `Test.PoolSync`        | Obtém a configuração do grupo (associação + configuredState) e a reconcilia no executor externo |
 | `Test.PoolPlanner`     | Lê o manifesto do grupo -- os repositórios de framework e projeto do grupo -- para o executor |
 | `Test.PoolAdmin`       | Auxiliares por trás da CLI pool-admin; cada alteração é validada por esquema antes de ser confirmada |
 | `Test.PoolStorage`     | Compartilhamento SMB3 opcional como camada durável para a saída dos ciclos, com replicação para o armazenamento do grupo para confirmar ciclos e recuperar espaço |
@@ -314,9 +314,9 @@ buscas no código e links da interface de status cheguem ao ponto de entrada exp
 |--------|---------|
 | `Test.Extension`       | Carregador das áreas de extensão intercambiáveis em `test/extension/<area>/`, além de `Get-ExtensionHostAddress` -- onde uma área de serviço é acessível para este hospedeiro -- consulte [API de extensões](../extensions-api.md) |
 | `Test.ExtensionService`| O manifesto `service:` declarado por uma área sobre si mesma e o marcador em tempo de execução que indica que este hospedeiro a executa |
-| `Test.DownloadAgentService` | Ciclo de vida do agente de download no hospedeiro: o marcador, a sondagem de prontidão, o endereço publicado |
-| `Test.CachingProxyService` | Estado da VM de cache entre ciclos (senha de administrador + IP) -- consulte [Cache](../caching.md) |
-| `Test.CachingProxyServiceLock` | Bloqueio de serialização ao redor de reconstrução do proxy de cache / gravações de mapas de portas e a decisão de adotar se saudável |
+| `Test.DownloadAgent` | Ciclo de vida do agente de download no hospedeiro: o marcador, a sondagem de prontidão, o endereço publicado |
+| `Test.CachingProxy` | Estado da VM de cache entre ciclos (senha de administrador + IP) -- consulte [Cache](../caching.md) |
+| `Test.CachingProxyLock` | Bloqueio de serialização ao redor de reconstrução do proxy de cache / gravações de mapas de portas e a decisão de adotar se saudável |
 
 **Primitivas compartilhadas** -- módulos folha sem dependências da infraestrutura de testes:
 
@@ -343,7 +343,7 @@ Três dos módulos `Test.Config*` da tabela se dividem por função:
 `Test.Config` é o leitor YAML com cache baseado em mtime (a camada de dados);
 `Test.ConfigValidator` contém as primitivas de esquema + atualidade (a
 camada de regras), reutilizáveis entre chamadores; `Test.ConfigPreflight` é a
-barreira antes do ciclo que inicia `Test-Config.ps1` e recusa o ciclo diante de
+barreira antes do ciclo que inicia `Test-RunnerConfig.ps1` e recusa o ciclo diante de
 itens FAIL (a camada de política).
 
 <a id="42d38664-0007"></a>
@@ -353,29 +353,29 @@ itens FAIL (a camada de política).
 ### Contrato Yuruna.Host
 
 `Initialize-YurunaHost` (em `Test.HostContract`) importa o driver correspondente
-com base no tipo de hospedeiro:
+com base na plataforma de hospedeiro:
 
-| Tipo de hospedeiro | Driver |
+| Plataforma de hospedeiro | Driver |
 |-----------|--------|
 | `host.windows.hyper-v` | [`host/windows.hyper-v/modules/Yuruna.Host.psm1`](../../host/windows.hyper-v/modules/Yuruna.Host.psm1) (real) |
 | `host.macos.utm`       | [`host/macos.utm/modules/Yuruna.Host.psm1`](../../host/macos.utm/modules/Yuruna.Host.psm1) (real) |
 | `host.ubuntu.kvm`      | [`host/ubuntu.kvm/modules/Yuruna.Host.psm1`](../../host/ubuntu.kvm/modules/Yuruna.Host.psm1) (real) |
 
 O driver exporta um conjunto fixo de funções de contrato que cobre o ciclo de
-vida de VMs (`New-VM`, `Start-VM`, `Stop-VM`, `Stop-VMForce`, `Remove-VM`,
-`Rename-VM`, `Get-VMState`), inventário de VMs (`Get-VMName`), gerenciamento de
+vida de VMs (`New-YurunaVM`, `Start-YurunaVM`, `Stop-YurunaVM`, `Stop-YurunaVMForce`, `Remove-YurunaVM`,
+`Rename-YurunaVM`, `Get-VMState`), inventário de VMs (`Get-VMName`), gerenciamento de
 snapshots (`Save-VMDiskSnapshot`, `Restore-VMDiskSnapshot`, `Test-VMDiskSnapshot`, `Get-VMDiskSnapshotState`),
 console de VM (`Test-VMConsoleOpen`, `Restart-VMConsole`), busca de imagens
-(`Get-Image`, `Get-ImagePath`), E/S de VM (`Send-Text`, `Send-Key`, `Send-Click`,
+(`Save-YurunaVMImage`, `Get-YurunaVMImagePath`), E/S de VM (`Send-VMText`, `Send-VMKey`, `Send-VMClick`,
 `Get-VMScreenshot`, `Get-VMConsoleHandle`), descoberta (`Wait-VMIP`, `Get-VMIP`,
-`Get-VMMac`, `Update-GuestNeighborCache`), rede (`Get-ExternalNetwork`,
+`Get-VMMacAddress`, `Update-GuestNeighborCache`), rede (`Get-ExternalNetwork`,
 `New-ExternalNetwork`, `Test-CacheVMOnExternalNetwork`), mapas de portas e
-endereços do hospedeiro (`Add-PortMap`, `Remove-PortMap`, `Get-BestHostIP`,
-`Get-GuestReachableHostIP`), proxy de cache (`Test-CachingProxyServiceAvailable`,
-`Get-CachingProxyServiceVMIP`), proxy no hospedeiro (`Set-HostProxy`,
+endereços do hospedeiro (`Add-PortForwarding`, `Remove-PortForwarding`, `Get-BestHostIP`,
+`Get-GuestReachableHostIP`), proxy de cache (`Resolve-CachingProxyUrl`,
+`Get-CacheVMIP`), proxy no hospedeiro (`Set-HostProxy`,
 `Clear-HostProxy`, `Remove-HostProxy`, `Get-HostProxyBackupPath`), verificações de virtualização
 (`Assert-Virtualization`) e reparo de virtualização
-(`Test-VirtualizationResponsive`, uma sondagem limitada e somente de leitura do
+(`Invoke-VirtualizationProbe`, uma sondagem limitada e somente de leitura do
 canal de controle do hipervisor, e `Start-VirtualizationServiceIfStopped`, que
 inicia um serviço de hipervisor apenas diante de evidência positiva de que está parado).
 `Test.HostDriverContractParity` verifica se os três drivers definem, exportam e
@@ -396,7 +396,7 @@ nível superior, percorre o mapa `guestPrerequisites` de cada sequência por sis
 operacional do convidado para obter a cadeia de dependências e despacha cada entrada da
 cadeia por [`modules/Test.SequenceEngine.psm1`](../../test/modules/Test.SequenceEngine.psm1).
 Sequências cujo nome começa com `start.` executam durante a etapa
-Start-GuestOS do executor; as demais executam durante Start-GuestWorkload. O planejador de
+Invoke-GuestOSSequence do executor; as demais executam durante Invoke-GuestWorkloadSequence. O planejador de
 ciclos as reúne percorrendo cada cadeia de dependências de nível superior; nenhum código de integração
 `.ps1` por sistema operacional é necessário. Arquitetura completa:
 [Módulos de teste](../../test/modules/README.md).
@@ -411,7 +411,7 @@ ciclos as reúne percorrendo cada cadeia de dependências de nível superior; ne
 test/
 +-- sequences/
 |   +-- actions.yml             Action catalog (YAML, machine-readable)
-|   +-- _snippets.yml           Shared step snippets
+|   +-- _snippets.yml           Shared snippets
 |   +-- _phrases.yml            Step sentence phrases
 |   +-- <name>[.ssh].yml        Flat sequence files (SSH variant = .ssh.yml suffix)
 +-- schemas/                    JSON Schema files (YAML-encoded) for extension/* configs + vault
@@ -422,7 +422,7 @@ test/
 +-- screenshots/<guestKey>/     [Optional -- operator-populated; absent by default]
 |   +-- schedule.json           Capture checkpoints + thresholds (create if using screenshot validation)
 |   +-- reference/*.png         Trained reference screenshots (commit manually per checkpoint)
-+-- status/                     Status dashboard + cycle runtime state
++-- status/                     Status page + cycle runtime state
     +-- index.html, diagnostics.html, config.html, yuruna.common.{css,js},
     |                           status.json.template     (committed UI)
     +-- runtime/                $env:YURUNA_RUNTIME_DIR -- pids,
@@ -549,7 +549,7 @@ execução, inclusive depois de um encerramento por tempo limite ou por cancelam
 e a pasta principal da execução é removida nesse momento; uma pasta que resiste à
 remoção é indicada em um aviso. O executor também define
 `DOTNET_EnableDiagnostics=0`, para que um processo de suíte encerrado à força não deixe pipes de
-depurador nem soquete de diagnóstico do .NET. `tools/_InvokeOneSuite.ps1` faz o mesmo
+depurador nem soquete de diagnóstico do .NET. `tools/Invoke-SingleTestSuite.ps1` faz o mesmo
 por conta própria quando é executado diretamente. Depois da última suíte, o executor aplica a
 mesma limpeza de arquivos temporários que um ciclo.
 
@@ -690,12 +690,12 @@ sabe que falta uma ferramenta. A execução registra `skipGrowthAllowed`, e a
 evidência de versão recusa essa execução.
 
 Programas de teste escritos em outras linguagens só executam quando uma suíte os
-cita, porque o executor descobre apenas arquivos `*.Tests.ps1`. `Test.TestPrograms`
+cita, porque o executor descobre apenas arquivos `*.Tests.ps1`. `Test.ToolPrograms`
 executa os programas Python, de contrato PowerShell e Node ao lado das ferramentas,
 cada um com o número de testes que ainda deve informar, e sua verificação falha em
 qualquer programa de teste versionado ou não versionado (`test_*.py`, `*.test.js`,
 `*.test.cjs`, `*.test.mjs`, `*_contracts.*`, `test/shell/test-*.sh`)
-que nenhuma suíte cite. A suíte privada `Test-OntologyTests` executa os testes
+que nenhuma suíte cite. A suíte privada `Test-Ontology` executa os testes
 da própria ontologia com `YURUNA_ONTOLOGY_PYTHON` ou, na ausência dele, com
 `dev-only/ontology/.venv` ou, na ausência de ambos, com um `python3` que importe
 os pacotes necessários (consulte `dev-only/ontology/README.md`). O gate entre repositórios executa os
@@ -733,7 +733,7 @@ Linux e no macOS, esses processos remanescentes são encontrados pela pasta
 temporária da própria suíte em seu ambiente. Um trabalhador que falha informa sua
 suíte como incompleta (rc 126), e a execução conclui as demais suítes, em vez de
 interrompê-las no meio com seus processos ainda em execução. O shim de suíte
-única (`tools/_InvokeOneSuite.ps1`) deixa para a suíte apenas sua
+única (`tools/Invoke-SingleTestSuite.ps1`) deixa para a suíte apenas sua
 `$PesterPreference`; as variáveis do próprio shim são privadas, portanto um mock
 que lê um nome não definido encontra o mesmo vazio, quer o shim execute sozinho,
 quer sob o executor.
@@ -874,10 +874,10 @@ qualquer caminho da mesma forma. Uma suíte nunca abre só o arquivo raiz, entã
 código pode mudar entre a raiz e suas partes sem quebrar as suítes que o leem.
 
 A inicialização de um serviço de extensão é lida da mesma forma.
-`Start-StashServiceVM.ps1`, `Start-PoolControlServiceVM.ps1` e
-`Start-DownloadAgentServiceVM.ps1` executam o script compartilhado
+`Start-StashVM.ps1`, `Start-PoolControlVM.ps1` e
+`Start-DownloadAgentVM.ps1` executam o script compartilhado
 `test/service/Start-ExtensionService.ps1`, que executa no lugar a parte de
-prontidão do serviço, `Start-ExtensionService.<key>.ps1`;
+prontidão do serviço, `Invoke-*Service.ps1`;
 [`Test.ServiceStartSource.psm1`](../../test/modules/Test.ServiceStartSource.psm1)
 lê o que uma inicialização executa como um único texto ou árvore de sintaxe, o
 script compartilhado com a parte daquele serviço onde o script a carrega, de modo
@@ -920,7 +920,7 @@ padrão de âncora global protegido contra descarte, mas é implementado manualm
 - [Provedores OCR](../ocr.md) -- `Register-OcrProvider`
 - [Registro de E/S do hospedeiro](../host-io.md) -- `Register-HostIOProvider`
 - Ações de sequência -- `Register-SequenceAction` (consulte
-  [`Test.SequenceAction.psm1`](../../test/modules/Test.SequenceAction.psm1))
+  [`Test.Action.psm1`](../../test/modules/Test.Action.psm1))
 - [Login de registro de componentes](../authentication.md#component-registry-login) -- `Register-CredentialProvider`
 - [Registro de condições do hospedeiro](#host-condition-registry) -- `Register-HostConditionProvider`
 
@@ -939,7 +939,7 @@ O ciclo de vida do executor é observável pela
 [máquina de estados do executor](../runner-outer-loop.md#runner-state-machine) (`Set-RunnerState` em cada
 limite de ciclo; eventos NDJSON `runner_state_transition`). O
 laço do executor externo e seu watchdog de heartbeat estão divididos
-em [Test.RunnerOuterLoop](../runner-outer-loop.md) e
+em [Test.OuterRunner](../runner-outer-loop.md) e
 [Test.RunnerWatchdog](../runner-outer-loop.md#module-testrunnerwatchdog), para que os dois possam ser testados unitariamente
 independentemente do script de ponto de entrada.
 
@@ -955,7 +955,7 @@ A renderização de seeds do cloud-init passa pelo
 
 Três módulos compartilham a interface do motor de sequências:
 
-- `Test.SequenceAction.psm1` -- a primitiva de registro
+- `Test.Action.psm1` -- a primitiva de registro
   (`Register-SequenceAction`, FailureLabel + metadados de capacidade por verbo).
 - `Test.SequenceHandler.psm1` -- o catálogo de scriptblocks Handler dos verbos
   integrados. Adicionar um verbo exige uma edição local aqui, sem concentrar
@@ -1008,7 +1008,7 @@ Expõe três registros subjacentes:
 ---------------------------------------------------------
 Yuruna capability matrix (host.windows.hyper-v)
 ---------------------------------------------------------
-  Host I/O:   Send-Click, Send-Key, Send-Text
+  Host I/O:   Send-VMClick, Send-VMKey, Send-VMText
   OCR:        winrt, tesseract
   Recovery:   VNC reconnect (built-in (clear cached handle)), screenshot (legacy capture)
   Extensions:
@@ -1036,7 +1036,7 @@ Depois de imprimir o banner, o executor interno chama
 1. Percorre cada sequência do plano de ciclo (incluindo blocos `retry`
    aninhados) e coleta os verbos de ação usados e as etapas que os usam.
 2. Para cada verbo, consulta seus requisitos por meio de
-   [`Test.SequenceAction\Get-SequenceActionRequirementMap`](../../test/modules/Test.SequenceAction.psm1) --
+   [`Test.Action\Get-SequenceActionRequirementMap`](../../test/modules/Test.Action.psm1) --
    cada verbo declara quais ações de E/S do hospedeiro precisa, quais comandos
    do hospedeiro seu handler executa, quais motores de OCR seu handler chama
    pelo nome e se OCR é necessário.
@@ -1055,7 +1055,7 @@ Quando uma ação de E/S do hospedeiro exigida está ausente, o ciclo é abortad
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   CAPABILITY GATE FAILED -- cycle aborted on 'host.your.new.host'.
   Sequences reference host I/O actions this host has no backend for:
-    - Send-Click
+    - Send-VMClick
   Wire a backend via Register-HostIOProvider in Test.SequenceEngine.psm1,
   or drop the requiring action from the cycle's sequence YAMLs.
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -1110,7 +1110,7 @@ cada motor de OCR ausente com as etapas que precisam dele.
 ### Ações desconhecidas geram avisos
 
 Quando uma sequência referencia um verbo não registrado em
-`Test.SequenceAction`, a barreira emite um `Write-Warning` que lista os
+`Test.Action`, a barreira emite um `Write-Warning` que lista os
 verbos desconhecidos, mas NÃO aborta o ciclo. O switch de ações do motor em
 [`Test.SequenceEngine.psm1`](../../test/modules/Test.SequenceEngine.psm1)
 lança uma exceção em tempo de execução; o aviso revela o erro de digitação /
@@ -1128,19 +1128,19 @@ Atualmente (consulte as chamadas a `Register-SequenceAction` em
 
 | Verbo                    | HostIO exigido            | Comandos do hospedeiro | OCR exigido  |
 |--------------------------|---------------------------|------------------------|--------------|
-| `pressKey`               | `Send-Key`                | _(nenhum)_             | não          |
-| `inputText`              | `Send-Text`               | _(nenhum)_             | não          |
-| `typeTextAndPressEnter`      | `Send-Text`, `Send-Key`   | _(nenhum)_             | não          |
-| `tapOn`                  | `Send-Click`              | _(nenhum)_             | sim          |
+| `pressKey`               | `Send-VMKey`                | _(nenhum)_             | não          |
+| `inputText`              | `Send-VMText`               | _(nenhum)_             | não          |
+| `typeTextAndPressEnter`      | `Send-VMText`, `Send-VMKey`   | _(nenhum)_             | não          |
+| `tapOn`                  | `Send-VMClick`              | _(nenhum)_             | sim          |
 | `waitForText`            | _(nenhum)_                | _(nenhum)_             | sim          |
-| `waitForTextWithNudge`   | `Send-Key`                | _(nenhum)_             | sim          |
-| `waitForAndEnter`        | `Send-Text`, `Send-Key`   | _(nenhum)_             | sim          |
-| `passwdPrompt`           | `Send-Text`, `Send-Key`   | _(nenhum)_             | sim          |
-| `fetchAndExecute`        | `Send-Text`, `Send-Key`   | _(nenhum)_             | sim          |
-| `networkRelease`         | `Send-Text`, `Send-Key`   | _(nenhum)_             | não          |
+| `waitForTextWithNudge`   | `Send-VMKey`                | _(nenhum)_             | sim          |
+| `waitForAndEnter`        | `Send-VMText`, `Send-VMKey`   | _(nenhum)_             | sim          |
+| `passwdPrompt`           | `Send-VMText`, `Send-VMKey`   | _(nenhum)_             | sim          |
+| `fetchAndExecute`        | `Send-VMText`, `Send-VMKey`   | _(nenhum)_             | sim          |
+| `networkRelease`         | `Send-VMText`, `Send-VMKey`   | _(nenhum)_             | não          |
 | `sshExec` / `sshFetchAndExecute` / `sshWaitReady` | _(nenhum)_ | `ssh`, `ssh-keygen` | não |
 | `webOpen` / `webClick` / `webFill` / `webSelect` / `webPress` / `webExpect` / `webClose` | _(nenhum)_ | `ssh`, `ssh-keygen` | não |
-| `startVm` / `stopVm` / `saveDiskSnapshot` / `loadDiskSnapshot` / `saveGuestClockSnapshot` / `saveSystemDiagnostic` / `takeScreenshot` / `breakpoint` / `callExtension` / `recoverFromSnapshot` / `retry` / `waitForSeconds` | _(nenhum)_ | _(nenhum)_ | não |
+| `startVM` / `stopVM` / `saveDiskSnapshot` / `loadDiskSnapshot` / `saveGuestClockSnapshot` / `saveSystemDiagnostic` / `takeScreenshot` / `breakpoint` / `callExtension` / `recoverFromSnapshot` / `retry` / `waitForSeconds` | _(nenhum)_ | _(nenhum)_ | não |
 
 Os verbos ssh executam `ssh-keygen` por meio da verificação da chave do ambiente
 de testes na primeira chamada ssh de cada processo do executor.
@@ -1182,8 +1182,8 @@ A matriz pode ser consultada programaticamente:
 Import-Module test/modules/Test.Capability.psm1 -Global -Force
 Import-Module test/modules/Test.SequenceEngine.psm1 -Global -Force   # populates the registries
 
-$matrix = Get-HostCapabilityMatrix -HostType 'host.windows.hyper-v'
-$matrix.hostIO        # @('Send-Key','Send-Text','Send-Click')
+$matrix = Get-HostCapabilityMatrix -HostPlatform 'host.windows.hyper-v'
+$matrix.hostIO        # @('Send-VMKey','Send-VMText','Send-VMClick')
 $matrix.ocr           # @('winrt','tesseract')
 $matrix.extensions    # ordered dict: area -> [active...]
 ```
@@ -1206,7 +1206,7 @@ expõe o mesmo contrato de três métodos:
 - `Assert-<Platform>HostConditionSet` -- condiciona cada ciclo à
   permanência dessas configurações em vigor.
 - `Test-<Platform>HostMinimum` -- verificação rápida para auxiliares pontuais
-  do operador (`Remove-TestVMFiles.ps1`, `Remove-OrphanedVMFiles.ps1`,
+  do operador (`Remove-TestVM.ps1`, `Remove-OrphanedVMArtifact.ps1`,
   ...) em que o Assert completo indicaria um falso positivo durante
   a manutenção interativa.
 
@@ -1235,18 +1235,18 @@ exige uma chamada a `Register-HostConditionProvider`. Os chamadores mantêm
 
 | Função | Usada por |
 |---|---|
-| `Register-HostConditionProvider -HostType -Assert -AssertMinimum [-RequiresElevation] [-Display] [-DisplayTeardown] [-ClockSync] [-NetworkHealth] [-MetricsExporter] [-Failure]` | Carregador da fachada; plugins externos de hospedeiro |
-| `Get-HostConditionProvider -HostType` | Despachadores; introspecção |
+| `Register-HostConditionProvider -HostPlatform -Assert -AssertMinimum [-RequiresElevation] [-Display] [-DisplayTeardown] [-ClockSync] [-NetworkHealth] [-MetricsExporter] [-Failure]` | Carregador da fachada; plugins externos de hospedeiro |
+| `Get-HostConditionProvider -HostPlatform` | Despachadores; introspecção |
 | `Get-HostConditionProviderMatrix` | Matriz de capacidades na inicialização |
 | `Clear-HostConditionProvider` | Somente testes |
-| `Get-HostConditionVerdict -HostType` | Preâmbulo e barreira por ciclo do executor interno: `Passed`, a `Condition` recusada e `Detail`, a `FailureClass` e a `Message` do registro de falha |
-| `Assert-HostConditionSet -HostType` | Apenas o `Passed` do veredito (`Debug-TestSequence`) |
-| `Get-HostClockSkew` / `Get-HostClockSkewLimit` | Medição do relógio do hospedeiro (NTP direto por UDP) |
-| `Write-HostClockDriftWarning -HostType` | `Assert` de cada plataforma -- mede uma vez por processo e avisa |
+| `Get-HostConditionVerdict -HostPlatform` | Preâmbulo e barreira por ciclo do executor interno: `Passed`, a `Condition` recusada e `Detail`, a `FailureClass` e a `Message` do registro de falha |
+| `Assert-HostConditionSet -HostPlatform` | Apenas o `Passed` do veredito (`Debug-TestSequence`) |
+| `Get-HostClockSkew` / `Get-HostClockSkewLimitSeconds` | Medição do relógio do hospedeiro (NTP direto por UDP) |
+| `Write-HostClockDriftWarning -HostPlatform` | `Assert` de cada plataforma -- mede uma vez por processo e avisa |
 | `Reset-HostClockReport` | Somente testes (rearma a trava que permite uma execução por processo) |
-| `Sync-HostClock -HostType` | Oferta de correção de `Test-Config`; `Enable-TestAutomation.ps1` -- nunca um ciclo em execução |
-| `Test-ElevationRequired -HostType` | Auxiliares de limpeza ([`Test.HostDetection`](../../test/modules/Test.HostDetection.psm1)) |
-| `Test-HostRequirement -HostType [-Quiet]` | Auxiliares pontuais do operador ([`Test.HostDetection`](../../test/modules/Test.HostDetection.psm1)) |
+| `Sync-HostClock -HostPlatform` | Oferta de correção de `Test-RunnerConfig`; `Enable-TestAutomation.ps1` -- nunca um ciclo em execução |
+| `Test-ElevationRequired -HostPlatform` | Auxiliares de limpeza ([`Test.HostDetection`](../../test/modules/Test.HostDetection.psm1)) |
+| `Test-HostRequirement -HostPlatform [-Quiet]` | Auxiliares pontuais do operador ([`Test.HostDetection`](../../test/modules/Test.HostDetection.psm1)) |
 
 <a id="42d38664-0018"></a>
 
@@ -1258,20 +1258,20 @@ Cada registro contém um dicionário ordenado de dez campos:
 
 ```
 @{
-    HostType          = 'host.windows.hyper-v'
-    Assert            = { param([string]$HostType) ... [bool] }
+    HostPlatform          = 'host.windows.hyper-v'
+    Assert            = { param([string]$HostPlatform) ... [bool] }
     AssertMinimum     = { param() ... [bool] }
     RequiresElevation = $true   # consumed by Test-ElevationRequired
     Display           = { param() ... }   # optional: per-cycle display-surface ensure (e.g. attach a virtual monitor on headless Hyper-V); $null when unneeded. Invoked by Initialize-HostDisplay.
     DisplayTeardown   = { param() ... }   # optional inverse: tear the surface down; $null when unneeded. Invoked by Remove-HostDisplay.
     ClockSync         = { param() ... @{ Succeeded; Message } }   # optional: put this host's clock back under NTP discipline. Invoked by Sync-HostClock from the operator-facing paths only -- it needs privileges an unattended cycle cannot obtain.
-    NetworkHealth     = { param([string]$HostType) ... }   # optional: can this host still put a guest on a working network? $null for a host with no way to answer. Invoked by Test-HostGuestNetworkHealth.
+    NetworkHealth     = { param([string]$HostPlatform) ... }   # optional: can this host still put a guest on a working network? $null for a host with no way to answer. Invoked by Get-HostGuestNetworkHealth.
     MetricsExporter   = { param() ... @{ Status; Reason } }   # optional: per-cycle convergence of this host's metrics exporter; $null for a host where that repair would have to ask for its privilege. Invoked by Initialize-HostMetricsExporter.
     Failure           = { param() ... @{ Condition; Detail } }   # optional: the condition the last Assert refused on, $null after a pass. Read by Get-HostConditionVerdict; a refusal it cannot attribute is filed as 'unnamed'.
 }
 ```
 
-`Assert` recebe `-HostType` e pode ser chamado várias vezes por ciclo. Suas
+`Assert` recebe `-HostPlatform` e pode ser chamado várias vezes por ciclo. Suas
 sondagens são limitadas, e uma sondagem que não conseguiu responder é uma recusa
 que nomeia a sondagem, nunca uma aprovação: o registro de falha de um ciclo
 recusado traz a condição (`elevation` é registrada como `elevation_required`, e
@@ -1287,7 +1287,7 @@ durante a manutenção interativa.
 
 ### As três plataformas atuais
 
-| HostType | RequiresElevation | Condições exigidas por `Assert` | `ClockSync` |
+| HostPlatform | RequiresElevation | Condições exigidas por `Assert` | `ClockSync` |
 |---|---|---|---|
 | `host.windows.hyper-v` | `$true` | Elevação de Administrador, serviço vmms, tempo limite da tela, tela de bloqueio | W32Time -> Automático + iniciado + `w32tm /resync /force` |
 | `host.macos.utm` | `$false` | Concessões TCC de Acessibilidade + Gravação de Tela, repouso da tela, bloqueio de tela | `systemsetup -setusingnetworktime on` + `sntp -sS` |
@@ -1326,8 +1326,8 @@ ciclos por causa do relógio não executaria nenhum até alguém perceber.
 
 | Nível | O que acontece |
 |-------|--------------|
-| `Write-HostClockDriftWarning`, no `Assert` de cada plataforma | Mede **uma vez por processo** (um processo novo executa cada ciclo, portanto uma vez por ciclo) e avisa quando ultrapassa `Get-HostClockSkewLimit` (120s), explicando o sintoma. O ciclo continua. Um relógio **impossível de medir** não gera mensagem -- um laboratório isolado não tem rota para um servidor de horário e é uma implantação normal. |
-| `Test-Config.ps1` | Informa o desvio e oferece a correção -- somente a um console que pode responder. A aceitação prepara o cache de credenciais sudo (`Initialize-SudoCache`) antes de `Sync-HostClock`, porque a sincronização de todas as plataformas usa `sudo -n` e, sem isso, falharia mesmo após a resposta recém-dada. |
+| `Write-HostClockDriftWarning`, no `Assert` de cada plataforma | Mede **uma vez por processo** (um processo novo executa cada ciclo, portanto uma vez por ciclo) e avisa quando ultrapassa `Get-HostClockSkewLimitSeconds` (120s), explicando o sintoma. O ciclo continua. Um relógio **impossível de medir** não gera mensagem -- um laboratório isolado não tem rota para um servidor de horário e é uma implantação normal. |
+| `Test-RunnerConfig.ps1` | Informa o desvio e oferece a correção -- somente a um console que pode responder. A aceitação prepara o cache de credenciais sudo (`Initialize-SudoCache`) antes de `Sync-HostClock`, porque a sincronização de todas as plataformas usa `sudo -n` e, sem isso, falharia mesmo após a resposta recém-dada. |
 | `Set-*HostConditionSet` / `Enable-TestAutomation.ps1` | A correção duradoura: habilitar o serviço de horário da plataforma para mantê-lo sincronizado. |
 
 `Get-HostClockSkew` fala NTP diretamente por UDP em vez de invocar o cliente de
@@ -1349,7 +1349,7 @@ e expõe wrappers finos em torno de `Register` / `Get` / `GetMatrix` /
 `Clear`. As entradas de provedores sobrevivem às reimportações da fachada
 com `-Force` porque o armazenamento subjacente fica ancorado em
 `$global:YurunaHostConditionProviders` -- o mesmo padrão de proteção contra
-remoção usado por `Test.HostIO`, `Test.SequenceAction` e `Test.CredentialProvider`.
+remoção usado por `Test.HostIO`, `Test.Action` e `Test.CredentialProvider`.
 Portanto, `Assert-HostConditionSet`, `Test-ElevationRequired` e
 `Test-HostRequirement` são consultas puras ao registro.
 
@@ -1360,24 +1360,24 @@ Portanto, `Assert-HostConditionSet`, `Test-ElevationRequired` e
 ### Adição de um novo hospedeiro
 
 1. Implemente as três funções para sua plataforma:
-   - `Set-<Platform>HostConditionSet -HostType <id>`
-   - `Assert-<Platform>HostConditionSet -HostType <id>`
+   - `Set-<Platform>HostConditionSet -HostPlatform <id>`
+   - `Assert-<Platform>HostConditionSet -HostPlatform <id>`
    - `Test-<Platform>HostMinimum`
 2. Adicione um módulo irmão em `test/modules/Test.HostCondition.<Platform>.psm1`
    e exporte o trio.
 3. Adicione o módulo irmão ao bloco `Import-Module` da fachada; adicione a linha
-   `Register-IfAvailable` que lista o novo HostType + nomes de funções +
+   `Register-IfAvailable` que lista o novo HostPlatform + nomes de funções +
    `RequiresElevation`. Adicione `-ClockSyncFn` apontando para um
    `Sync-<Platform>HostClock` que retorne `@{ Succeeded; Message }`
    -- sem ele, a plataforma informa um relógio com desvio, mas não oferece ao
    operador uma forma de corrigi-lo.
-4. Adicione o token `HostType` correspondente à descoberta `Get-HostType` de
+4. Adicione o token `HostPlatform` correspondente à descoberta `Get-HostPlatform` de
    [`Test.HostDetection`](../../test/modules/Test.HostDetection.psm1)
    para que a nova plataforma possa ser detectada.
 5. Forneça um driver de hospedeiro em
    `host/<short>/modules/Yuruna.Host.psm1`
-   que corresponda ao contrato de `Yuruna.Host` (`New-VM`, `Start-VM`,
-   `Stop-VM`, `Remove-VM`, `Get-VMState`, ...).
+   que corresponda ao contrato de `Yuruna.Host` (`New-YurunaVM`, `Start-YurunaVM`,
+   `Stop-YurunaVM`, `Remove-YurunaVM`, `Get-VMState`, ...).
 6. A matriz de capacidades da inicialização reconhece a nova entrada
    automaticamente.
 
@@ -1489,9 +1489,9 @@ Estrutura do valor por convidado (compatível com versões anteriores):
 | `{ status, stepDurationsSeconds, [failureArtifacts], [errorMessage], [failureClass] }` | Forma atual. |
 
 - `stepDurationsSeconds` é um mapa de segundos de tempo real por etapa, com
-  uma entrada para cada etapa na lista de etapas do convidado (`New-VM`, `Start-VM`,
-  `Start-GuestOS`, `New-VM.Resource` e, opcionalmente, `Screenshots` /
-  `Start-GuestWorkload`). Permite analisar tendências p50/p95 no histórico
+  uma entrada para cada etapa na lista de etapas do convidado (`New-YurunaVM`, `Start-YurunaVM`,
+  `Invoke-GuestOSSequence`, `New-YurunaVM.Resource` e, opcionalmente, `Screenshots` /
+  `Invoke-GuestWorkloadSequence`). Permite analisar tendências p50/p95 no histórico
   sem pesquisar os logs com grep.
 - `failureArtifacts` está presente somente quando existe uma pasta de
   depuração, para manter compacto o conteúdo dos ciclos em que tudo passou.
@@ -1574,7 +1574,7 @@ plausivelmente nosso. Proprietários desconhecidos (servidor de desenvolvimento,
 outra ferramenta) recebem um erro claro, e a inicialização é interrompida.
 Manter o auxiliar em `Test.PortOwner.psm1` torna o despacho reutilizável por
 futuros chamadores (verificação de saúde, `Stop-HostService`,
-`Test-CachingProxyService`) sem carregar o módulo completo do serviço do hospedeiro.
+`Test-CachingProxy`) sem carregar o módulo completo do serviço do hospedeiro.
 
 <a id="42d38664-0021"></a>
 
@@ -1588,7 +1588,7 @@ que não são de loopback, a menos que exista uma regra de permissão -- portant
 localhost responde enquanto um cliente da LAN (o agregador do grupo, o
 navegador de um operador) esgota o tempo limite. Um hospedeiro com essa lacuna
 desaparece do painel de grupos e perde seu link direto para o extension-host.
-`Test.StatusFirewall.psm1` centraliza a lógica de regras de permissão por SO,
+`Test.HostServiceFirewall.psm1` centraliza a lógica de regras de permissão por SO,
 usada TANTO na configuração elevada do hospedeiro feita uma única vez
 (`Set-WindowsHostConditionSet` / `host/ubuntu.kvm/Enable-TestAutomation.ps1`)
 quanto na autocorreção de melhor esforço em cada início do host-service.
@@ -1599,7 +1599,7 @@ aplicativos do macOS (com escopo por aplicativo, não por porta -- a porta não
 
 A porta do serviço de configuração (`configurationService.port`, 8443 por padrão)
 passa pelo mesmo auxiliar: é nela que os convidados de serviço buscam sua
-credencial do NAS em `test/service/Start-ConfigService.ps1`. No Ubuntu KVM,
+credencial do NAS em `test/service/Start-ConfigurationService.ps1`. No Ubuntu KVM,
 `host/ubuntu.kvm/Enable-TestAutomation.ps1` adiciona a regra do ufw para ela
 ao lado da regra da porta de status, com a porta em que o executor inicia o
 serviço, e `host/ubuntu.kvm/Disable-TestAutomation.ps1` remove as duas
@@ -1736,7 +1736,7 @@ condição de corrida "half-up sshd", com a porta 22 aberta, mas o sshd ainda
 estabelecendo o vínculo).
 `Wait-SshReady` consulta um handshake real `echo yuruna-ssh-ready` e resolve
 novamente `Get-GuestAddress` a cada iteração, para que uma entrada KVP que se
-estabelece tarde no vSwitch External do Hyper-V seja reconhecida automaticamente.
+estabelece tarde no comutador externo do Hyper-V seja reconhecida automaticamente.
 Ao esgotar o tempo limite, os níveis SSH são ignorados, e a alternativa de
 console pode usar o orçamento restante.
 
@@ -1770,7 +1770,7 @@ do hipervisor zera a contagem. Há no máximo uma tentativa automática por dia
 UTC; ela nunca ocorre com o pool pausado ou em drenagem e nunca força a parada
 do UTM ou de seus auxiliares. A ação só é executada em plataformas que passaram
 pela qualificação nativa. Nas demais, o executor registra a evidência e o motivo
-para não agir, e Test-Config emite um aviso. A configuração cycle do pool
+para não agir, e Test-RunnerConfig emite um aviso. A configuração cycle do pool
 prevalece, inclusive quando define 0.
 
 O watchdog externo não é um segundo orçamento de etapa: runner.stepHeartbeat é
@@ -1833,6 +1833,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Voltar para [Yuruna](../../README.md)

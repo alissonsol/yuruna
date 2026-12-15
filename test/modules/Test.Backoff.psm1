@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f8c915-1577-4dd3-8cb2-c71d9cbe26ce
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@
 
 .DESCRIPTION
     Centralizes the poll-delay math used by Invoke-Sequence (step-pause,
-    break-wait), Invoke-TestRunnerInnerLoop (cycle-pause), and
+    break-wait), Invoke-InnerRunner (cycle-pause), and
     Test.SequenceHandler (break-wait inside the break handler). One
     definition here means a tuning change lands once for all three call
     sites instead of having to be kept in sync across copies.
@@ -36,7 +36,7 @@
 #>
 
 
-function Get-PollDelay {
+function Get-PollDelayMs {
     <#
     .SYNOPSIS
         Returns the next poll delay in milliseconds for an exponential-
@@ -56,6 +56,8 @@ function Get-PollDelay {
     .OUTPUTS
         [int] Delay in milliseconds, ready to pass to Start-Sleep -Milliseconds.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
+        Justification = 'Ms specifies the unit of one duration.')]
     [OutputType([int])]
     param([int]$Attempt = 1)
     # Cap the exponent so 2^exp never exceeds Int32.MaxValue. Cast to
@@ -77,4 +79,4 @@ function Get-PollDelay {
     return ($base * 1000) - $jitter
 }
 
-Export-ModuleMember -Function Get-PollDelay
+Export-ModuleMember -Function Get-PollDelayMs

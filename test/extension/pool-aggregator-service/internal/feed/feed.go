@@ -95,21 +95,25 @@ func (s Sender) Queue(client *http.Client, lokiURL string, payload map[string]an
 }
 
 // CycleTransitionPayload snapshots one cycle-status transition for Loki. Labels are strictly
-// {pool,hostId,cycleStartTimeUtc} (low cardinality); the variable fields -- including the
+// {pool,hostID,cycleStartTimeUtc} (low cardinality); the variable fields -- including the
 // CURRENT baseURL for the dashboard's drill-down deep-link -- live in the line.
 // The value timestamp is the proxy-side INGEST clock, not the host cycleStartTimeUtc.
 func CycleTransitionPayload(pool string, st *hostStatus, baseURL string, ingest time.Time) map[string]any {
 	// hostname is omitted (pool view is hostname-free). cycleFolderUrl IS carried:
 	// the /go/cycle redirect resolves a PAST cycle's results folder by time off this
 	// line (the in-memory view only knows the current cycle). The folder name is the
-	// opaque hostId (Format-CycleFolderBaseName), so the line stays hostname-free;
+	// opaque hostID (Format-CycleFolderBaseName), so the line stays hostname-free;
 	// baseUrl is the host IP at transition time (the drill-down fallback for a host
 	// that has since aged out of the live view).
 	m := map[string]string{
-		"hostId": st.HostId, "hostType": st.Host,
+		"hostID": st.HostID, "hostPlatform": st.Host,
 		"cycleStartTimeUtc": st.CycleStartTimeUTC, "overallStatus": st.OverallStatus,
 		"startedAt": st.StartedAt, "finishedAt": st.FinishedAt,
 		"baseUrl": baseURL, "cycleFolderUrl": st.CycleFolderUrl,
+	}
+	if hostpoll.IsTerminal(st.OverallStatus) {
+		m["degraded"] = strconv.FormatBool(st.Degraded)
+		m["quarantinedGuestCount"] = strconv.Itoa(st.QuarantinedGuestCount)
 	}
 	if st.OverallStatus == "fail" {
 		// failureClass is carried on the fail transition so the startup restore
@@ -118,7 +122,7 @@ func CycleTransitionPayload(pool string, st *hostStatus, baseURL string, ingest 
 	}
 	line, _ := json.Marshal(m)
 	return map[string]any{"streams": []map[string]any{{
-		"stream": map[string]string{"pool": pool, "hostId": st.HostId, "cycleStartTimeUtc": st.CycleStartTimeUTC, "src": "cycle"},
+		"stream": map[string]string{"pool": pool, "hostID": st.HostID, "cycleStartTimeUtc": st.CycleStartTimeUTC, "src": "cycle"},
 		"values": [][]string{{fmt.Sprintf("%d", ingest.UnixNano()), string(line)}},
 	}}}
 }
@@ -146,10 +150,10 @@ func LinePayload(stream map[string]string, line []byte, now time.Time) map[strin
 	}}}
 }
 
-// PushPresence records a host's last-known address in Loki under {pool,hostId,
+// PushPresence records a host's last-known address in Loki under {pool,hostID,
 // src=presence} when it is first discovered or its IP changes -- on change, not
 // per poll -- so a restart can re-seed the host view from it (rehydrate's
-// Reader.Presence). Hostname-free: hostId and baseUrl only. The line goes
+// Reader.Presence). Hostname-free: hostID and baseUrl only. The line goes
 // through Queue: the outbox holds it when the collector has one, else it is
 // sent directly. A line that cannot be held or sent is dropped; presence is
 // pushed again only when the host's address changes.
@@ -158,12 +162,12 @@ func (s Sender) PushPresence(client *http.Client, lokiURL, pool, hostID, baseURL
 	if lokiURL == "" || hostID == "" || baseURL == "" {
 		return
 	}
-	line, _ := json.Marshal(map[string]string{"hostId": hostID, "baseUrl": baseURL})
-	_ = s.Queue(client, lokiURL, LinePayload(map[string]string{"pool": pool, "hostId": hostID, "src": "presence"}, line, now), "presence push")
+	line, _ := json.Marshal(map[string]string{"hostID": hostID, "baseUrl": baseURL})
+	_ = s.Queue(client, lokiURL, LinePayload(map[string]string{"pool": pool, "hostID": hostID, "src": "presence"}, line, now), "presence push")
 }
 
 // PushAnnounce records one accepted extension-presence announce, or goodbye, in
-// Loki under {pool,hostId,src=announce}; every accepted hello is pushed, so the
+// Loki under {pool,hostID,src=announce}; every accepted hello is pushed, so the
 // freshest line's age is the entry's age. The caller passes the collector's own
 // pool label, the one the startup restore queries. Not best-effort: the error is
 // returned for the handler to answer with.
@@ -172,16 +176,16 @@ func PushAnnounce(client *http.Client, lokiURL, pool, hostID, area, target strin
 	if lokiURL == "" || hostID == "" {
 		return nil
 	}
-	line, _ := json.Marshal(map[string]any{"hostId": hostID, "area": area, "target": target, "active": active})
+	line, _ := json.Marshal(map[string]any{"hostID": hostID, "area": area, "target": target, "active": active})
 	return PushStream(client, lokiURL, "announce",
-		map[string]string{"pool": pool, "hostId": hostID, "src": "announce"}, line, now)
+		map[string]string{"pool": pool, "hostID": hostID, "src": "announce"}, line, now)
 }
 
 // hostnameEventKeys are the NDJSON event fields scrubbed from each forwarded
 // event line: the literal `hostname`, and `cycleFolder`. New cycle folders are
-// named with the opaque hostId, so cycleFolder is hostname-free at the source;
+// named with the opaque hostID, so cycleFolder is hostname-free at the source;
 // scrubbing it is defense-in-depth that also covers a legacy folder name (created
-// before a host adopted hostId naming, which embedded the hostname). Keeps the
+// before a host adopted hostID naming, which embedded the hostname). Keeps the
 // unauthenticated Yuruna hosts dashboard's event drill-down hostname-free; the host's own
 // status page keeps the full detail.
 var hostnameEventKeys = []string{"hostname", "cycleFolder"}
@@ -216,7 +220,7 @@ func RedactEventLine(ln string) string {
 }
 
 // PushEvents ships NDJSON event lines for one host to Loki under
-// {pool,hostId,src=event}. Each Loki entry timestamp is the event's own
+// {pool,hostID,src=event}. Each Loki entry timestamp is the event's own
 // `timestamp` field, so re-pushing an identical line is an exact-duplicate no-op
 // (idempotent across collector restarts). Within-second events share a Loki
 // timestamp (distinct lines, both retained) -- second resolution is fine for
@@ -233,7 +237,7 @@ func (s Sender) PushEvents(client *http.Client, lokiURL, pool, hostID string, li
 }
 
 // PushEventsAt ships NDJSON event lines for one host to Loki under
-// {pool,hostId,src=event}, each at the Loki timestamp stamps holds for it, index
+// {pool,hostID,src=event}, each at the Loki timestamp stamps holds for it, index
 // for index.
 func (s Sender) PushEventsAt(client *http.Client, lokiURL, pool, hostID string, lines []string, stamps []int64) error {
 	if len(lines) == 0 {
@@ -244,7 +248,7 @@ func (s Sender) PushEventsAt(client *http.Client, lokiURL, pool, hostID string, 
 		values = append(values, []string{strconv.FormatInt(stamps[i], 10), ln})
 	}
 	payload := map[string]any{"streams": []map[string]any{{
-		"stream": map[string]string{"pool": pool, "hostId": hostID, "src": "event"},
+		"stream": map[string]string{"pool": pool, "hostID": hostID, "src": "event"},
 		"values": values,
 	}}}
 	return s.Queue(client, lokiURL, payload, "event push")
@@ -296,8 +300,8 @@ const ObservedEmitter = "pool-aggregator-service"
 
 // ObservedEventPayload builds one event line the collector writes from what it
 // observed of a host itself -- runner_lost, host_unreachable, host_dropped --
-// stamped with the poll's clock: fields, plus event, timestamp, hostId and pool.
-// The stream is {pool,hostId,src=event,emitter}, which every query of the host's
+// stamped with the poll's clock: fields, plus event, timestamp, hostID and pool.
+// The stream is {pool,hostID,src=event,emitter}, which every query of the host's
 // event stream still selects; the extra label keeps the line out of the stream
 // the event tail writes, whose head it would otherwise move to now. Loki refuses
 // an entry more than about an hour older than the newest of its stream, so a line
@@ -308,13 +312,13 @@ func ObservedEventPayload(pool, hostID, event string, fields map[string]any, now
 	for k, v := range fields {
 		rec[k] = v
 	}
-	rec["event"], rec["timestamp"], rec["hostId"], rec["pool"] = event, now.UTC().Format(time.RFC3339), hostID, pool
+	rec["event"], rec["timestamp"], rec["hostID"], rec["pool"] = event, now.UTC().Format(time.RFC3339), hostID, pool
 	line, _ := json.Marshal(rec)
-	return LinePayload(map[string]string{"pool": pool, "hostId": hostID, "src": "event", "emitter": ObservedEmitter}, line, now)
+	return LinePayload(map[string]string{"pool": pool, "hostID": hostID, "src": "event", "emitter": ObservedEmitter}, line, now)
 }
 
 // PushIncident ships one incident lifecycle line to Loki under
-// {pool,hostId,src=incident} -- the feed behind the dashboard incident strip.
+// {pool,hostID,src=incident} -- the feed behind the dashboard incident strip.
 func (s Sender) PushIncident(client *http.Client, lokiURL, pool string, ev incidentEvent) {
 	stream, line := incident.StreamLine(pool, ev)
 	payload := map[string]any{"streams": []map[string]any{{
@@ -331,7 +335,7 @@ func PushHostAnnounce(client *http.Client, lokiURL, pool, hostID, baseURL string
 	if lokiURL == "" || hostID == "" {
 		return nil
 	}
-	line, _ := json.Marshal(map[string]any{"hostId": hostID, "baseUrl": baseURL})
+	line, _ := json.Marshal(map[string]any{"hostID": hostID, "baseUrl": baseURL})
 	return PushStream(client, lokiURL, "presence",
-		map[string]string{"pool": pool, "hostId": hostID, "src": "presence"}, line, now)
+		map[string]string{"pool": pool, "hostID": hostID, "src": "presence"}, line, now)
 }

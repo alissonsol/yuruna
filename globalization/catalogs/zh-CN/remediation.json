@@ -97,8 +97,8 @@
       "message": "如果重新连接失败两次，则转入operator_intervention_required处理"
     },
     "remediation.operator_daf1c9bf1f1bad50": {
-      "sourceHash": "4410634762d19e3d970c2da9abb1f9feedd6832bd6f30ed6c3d97d3d22991533",
-      "message": "删除共享位置hosts/<hostId>/cycles/下的旧周期归档，这些文件夹不可变，因此可以安全地整夹删除",
+      "sourceHash": "a9033f84259e48aabeec6a71642f3ae64561332155fb7e2ae8f46390b596097c",
+      "message": "删除共享位置hosts/<hostID>/cycles/下的旧周期归档，这些文件夹不可变，因此可以安全地整夹删除",
       "origin": "machine"
     },
     "remediation.operator_db0130b0bf3d4958": {
@@ -163,9 +163,9 @@
       "message": "{vmName}发生snapshot_restore_failed：快照子系统本身已损坏。没有可用的还原原语，自动恢复就无法继续。"
     },
     "remediation.operator_efc4491d25c27bc3": {
-      "sourceHash": "c0e4bdc2c7e035a6a27b1ecddaa13364dda1e2d9e614a3ccf8e7bc7e67338f88",
+      "sourceHash": "fbe79a7072fa027e95a6c104273295b2d6bb22259920edab0d7562a1bafa8328",
       "origin": "machine",
-      "message": "  拒绝启动，以免周期在缺少状态仪表板或断点控件的情况下运行。\n  请停止该进程（它可能属于其他用户），或在config/current/test.config.yml中\n  为hostService.port设置其他端口，然后重新运行。"
+      "message": "  拒绝启动，以免周期在缺少状态页或断点控件的情况下运行。\n  请停止该进程（它可能属于其他用户），或在config/current/test.config.yml中\n  为hostService.port设置其他端口，然后重新运行。"
     },
     "remediation.operator_f0a29d5f6e38b4ec": {
       "sourceHash": "2615c3e912289d5d34c8c8245a3183b62ee304586d9bc624bd99776950223f5a",
@@ -293,7 +293,7 @@
       "message": "在新的VM上运行该序列；内核已卡死的客户机无法恢复"
     },
     "remediation.kernel_stall_action_family": {
-      "sourceHash": "e2a3feb409c0b4ce6e61bfefcf9400aa63b6d6d38cc23d4a8bf8b024f556e05b",
+      "sourceHash": "7417a5ec2c2ded87455521b5b1dbab0f2ec39553ddeecd4f83838939806750f2",
       "message": "在ARM64 Hyper-V主机上，阅读docs/host-hyperv.md中关于客户机内核卡死的章节（https://yuruna.link/42dc5bb9-0014），以确定卡死发生的时间并判断其形态"
     },
     "remediation.ocr_timeout_kernel_stall_rationale": {
@@ -370,8 +370,8 @@
       "message": "确认指定的快照存在且状态一致"
     },
     "remediation.operator_2fa001ad26748ebc": {
-      "sourceHash": "f38d5cdd0dcdaaea22c90846dfe9ad30a432f37014c81b2c3fae5afcef0984d6",
-      "message": "等待5-30 s，并加入随机抖动（参见Get-PollDelay）"
+      "sourceHash": "3e907753f60968a99b5d7602c03f1daa185883af293536a5651e5e18b528e559",
+      "message": "等待5-30 s，并加入随机抖动（参见Get-PollDelayMs）"
     },
     "remediation.operator_31b3d0d03fc33e59": {
       "sourceHash": "58742480d4f3b389ad2515ac94cc4748aa56576e6a72905911e86420f3617d78",
@@ -633,8 +633,8 @@
       "message": "lsof -nP -iTCP:{port}（任意状态）-> 空"
     },
     "remediation.operator_abd632fb4ee5d5b1": {
-      "sourceHash": "c8b9c5c23123b250b1e9b37921f1e6313c56445c5d0eec2d07003d7817eb03c8",
-      "message": "{vmName}发生host_io_blocked：Send-Key / Send-Text / Send-Click无法向客户机传递输入。传输句柄（VNC套接字、Hyper-V键盘CIM）可能已失效。"
+      "sourceHash": "581f5a78a645932b84be29e8ea4e087644d2afebb636e4f719383287d180d3a9",
+      "message": "{vmName}发生host_io_blocked：Send-VMKey / Send-VMText / Send-VMClick无法向客户机传递输入。传输句柄（VNC套接字、Hyper-V键盘CIM）可能已失效。"
     },
     "remediation.operator_ae1a107543e2b1da": {
       "sourceHash": "5a5ff57ffec095197497dc8efb28fb5e47dd113851b50fd4fbedef4a715762e1",
@@ -746,6 +746,10 @@
       "sourceHash": "a0b153ba81d5e39ad1edf6b83e5055b55997ea899c746373607b95405d75aa9e",
       "message": "当生命周期命令再次响应后恢复运行器；下一个周期会在构建任何内容之前探测控制通道"
     },
+    "remediation.image_media_required_action": {
+      "sourceHash": "dc167ca042f1be256da7c583732cc0b69ba173817ebeef84ebf52226539ef957",
+      "message": "从发布方下载适用于指定架构的 ISO 文件。将其复制到列出的文件夹，并在隔离结束后确认来宾可以运行。"
+    },
     "remediation.source_integrity_rationale": {
       "sourceHash": "45447a5b7c3491544e1cc8846e649d814321c90d08a3278c630ae2d7c9ded6e0",
       "message": "source_integrity：来源验证失败。请保留已安装的检出目录，并在重试前检查证据。{detail}"
@@ -763,8 +767,8 @@
       "message": "{vmName}始终未进入该步骤等待的停止状态：客户机忽略了关机请求，再次等待无法改变这一点。从宿主机将其关闭则可以。"
     },
     "remediation.vm_not_stopped_action_power": {
-      "sourceHash": "399b9963fefc5899d338efe0f266d9c5ea82915ff4f0464948ee714849948360",
-      "message": "从宿主机关闭该虚拟机（序列中带forceOnTimeout: true的stopVm步骤会这样做，或从虚拟机监控程序关闭它），然后再次运行该步骤。"
+      "sourceHash": "d7509cb50dbc728c907f0155efea93ff4ac5f4c14299c6e121221b3c1dc02eb8",
+      "message": "从宿主机关闭该虚拟机（序列中带forceOnTimeout: true的stopVM步骤会这样做，或从虚拟机监控程序关闭它），然后再次运行该步骤。"
     },
     "remediation.vm_not_stopped_action_inspect": {
       "sourceHash": "15879774c917340e974da8827f0752cbe47da1a3c47659d751689a71d933031b",

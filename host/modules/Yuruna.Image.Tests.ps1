@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42fd17d5-cc0b-4b81-94e7-4b54d311a679
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -179,7 +179,7 @@ Describe 'A missing entry and an unreachable publisher are different answers' {
         $dir = New-ImageTestDirectory
         try {
             $r = Get-PublishedChecksumBody -ChecksumUrl "http://127.0.0.1:$port/SHA256SUMS" `
-                -DestinationPath (Join-Path $dir 'SHA256SUMS') -MaxAttempts 1 -TimeoutSec 5
+                -DestinationPath (Join-Path $dir 'SHA256SUMS') -MaxAttempts 1 -TimeoutSeconds 5
             Assert-StringEqual -Expected 'unreachable' -Actual $r.State
             Assert-True ($r.Status -eq 0) 'a refused connection carries no HTTP status'
             Assert-True ($r.Detail -ne '') 'and the reason survives into the result'
@@ -267,7 +267,7 @@ Describe 'The download policy is permissive by default and strict only on reques
 
     It 'keeps the file when the publisher lists no entry for it' {
         # The module default must stay permissive: the AL2023 bring-ups on all
-        # three host types reach a no-checksum branch whenever the release
+        # three host platforms reach a no-checksum branch whenever the release
         # directory publishes no sidecar, and a strict default would fail them.
         $dir   = New-ImageTestDirectory
                 $bound = Start-ChecksumResponder -ImageBody 'bytes' `
@@ -373,19 +373,19 @@ Describe 'A checksum signature that cannot be checked is refused where it could 
 
     It 'proceeds on the hash alone on a host without gpg' {
         Mock -ModuleName Yuruna.Image Get-Command { $null } -ParameterFilter { $Name -eq 'gpg' }
-        Test-PublishedChecksumSignature -ChecksumUrl 'http://127.0.0.1:9/SHA256SUMS' -ChecksumFilePath $script:SumsPath |
+        Get-PublishedChecksumSignatureStatus -ChecksumUrl 'http://127.0.0.1:9/SHA256SUMS' -ChecksumFilePath $script:SumsPath |
             Should -BeExactly 'unverified'
     }
 
     It 'calls a signature it could not fetch unavailable, not unverified' -Skip:(-not (Get-Command gpg -ErrorAction SilentlyContinue)) {
         Mock -ModuleName Yuruna.Image Invoke-WebRequest { throw 'connection refused' }
-        Test-PublishedChecksumSignature -ChecksumUrl 'http://127.0.0.1:9/SHA256SUMS' -ChecksumFilePath $script:SumsPath |
+        Get-PublishedChecksumSignatureStatus -ChecksumUrl 'http://127.0.0.1:9/SHA256SUMS' -ChecksumFilePath $script:SumsPath |
             Should -BeExactly 'unavailable'
     }
 
     It 'calls a fetched signature gpg cannot verify unavailable' -Skip:(-not (Get-Command gpg -ErrorAction SilentlyContinue)) {
         Mock -ModuleName Yuruna.Image Invoke-WebRequest { [System.IO.File]::WriteAllText($OutFile, 'not a signature') }
-        Test-PublishedChecksumSignature -ChecksumUrl 'http://127.0.0.1:9/SHA256SUMS' -ChecksumFilePath $script:SumsPath |
+        Get-PublishedChecksumSignatureStatus -ChecksumUrl 'http://127.0.0.1:9/SHA256SUMS' -ChecksumFilePath $script:SumsPath |
             Should -BeExactly 'unavailable'
     }
 
@@ -424,7 +424,7 @@ Describe 'image preparation returns only its boolean outcome' {
     BeforeEach {
         $script:AgentOutcome = 'downloaded'
         $script:FixtureImage = @{
-            HostType = 'host.windows.hyper-v'; Arch = 'amd64'; SourceUrl = 'https://example.invalid/image.img'
+            HostPlatform = 'host.windows.hyper-v'; Arch = 'amd64'; SourceUrl = 'https://example.invalid/image.img'
             ChecksumUrl = 'https://example.invalid/SHA256SUMS'; DownloadDir = $TestDrive
             BaseImageName = 'fixture-extension'; BaseImageFile = (Join-Path $TestDrive 'fixture-extension.vhdx')
             OriginFile = (Join-Path $TestDrive 'fixture-extension.txt'); Format = 'vhdx'
@@ -513,7 +513,7 @@ Describe 'image preparation returns only its boolean outcome' {
         Mock -ModuleName Yuruna.Image Request-DownloadAgentImage { @{
             outcome = 'unavailable'; unsupported = $true; manualFallbackFolder = '//nas/media/yuruna.images/manual'
         } }
-        $result = Invoke-DownloadAgentFirst -HostType 'ubuntu.kvm' -ImageKey 'guest.windows.11' -Arch 'amd64' -StagingPath (Join-Path $TestDrive 'manual.iso')
+        $result = Invoke-DownloadAgentFirst -HostPlatform 'ubuntu.kvm' -ImageKey 'guest.windows.11' -Arch 'amd64' -StagingPath (Join-Path $TestDrive 'manual.iso')
         $result.Result.manualFallbackFolder | Should -Be '//nas/media/yuruna.images/manual'
     }
 
@@ -582,8 +582,8 @@ Describe 'The Windows 11 ISO is fetched on the resumable download engine' {
     # to fetch, and with BITS and Invoke-WebRequest stood in by functions that
     # refuse, so the staged bytes can only have come through Save-CachedHttpUri.
     It 'stages the ISO through Save-CachedHttpUri on <Driver>' -ForEach @(
-        @{ Driver = 'windows.hyper-v'; Script = 'host/windows.hyper-v/guest.windows.11/Get-Image.ps1' }
-        @{ Driver = 'macos.utm';       Script = 'host/macos.utm/guest.windows.11/Get-Image.ps1' }
+        @{ Driver = 'windows.hyper-v'; Script = 'host/windows.hyper-v/guest.windows.11/Initialize-GuestImage.ps1' }
+        @{ Driver = 'macos.utm';       Script = 'host/macos.utm/guest.windows.11/Initialize-GuestImage.ps1' }
     ) {
         $source = Get-Content -Raw -LiteralPath (Join-Path $ImageRepoRoot $Script)
         $notice = $source.IndexOf("-Key 'host.operator_26d58e13fc858352')", [StringComparison]::Ordinal)

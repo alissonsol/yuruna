@@ -23,7 +23,7 @@ import (
 )
 
 // TestProofGolden pins the cross-language control-proof format against the same
-// vector the aggregator (Go) and Test.ConfigServiceSync\Get-YurunaControlProof
+// vector the aggregator (Go) and Test.HostConfigSync\Get-YurunaControlProof
 // (PowerShell) hold. A proof this package mints is verified by the PowerShell
 // side on every host, so a drift in the HMAC key/data, the base64 flavor or the
 // "<expiry>.<proof>" framing would refuse pool-wide control everywhere at once
@@ -151,7 +151,7 @@ func TestApplyWithoutProofSendsNothing(t *testing.T) {
 // actions from the operator.
 func TestRefusalReasonBecomesTheFix(t *testing.T) {
 	cases := map[string]string{
-		"host-token-missing": "Set-LabToken",
+		"host-token-missing": "Register-LabHost",
 		"proof-invalid":      "different internal authentication key",
 		"proof-expired":      "clock",
 	}

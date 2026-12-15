@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42904e1e-c247-4036-a38b-fb377e975d26
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -53,7 +53,7 @@ function Get-SequenceStepRecord {
 # iterate them are fed by the file-scope case list below; this run-phase copy
 # exists only so the fixture-sanity It can assert the glob still matches.
 $script:guestScript = @(
-    Get-ChildItem -Path (Join-Path $repoRoot 'host') -Include 'New-VM.ps1', 'New-UbuntuServerVM.ps1' -Recurse -File |
+    Get-ChildItem -Path (Join-Path $repoRoot 'host') -Include 'New-GuestVM.ps1', 'New-UbuntuServerVM.ps1' -Recurse -File |
         Where-Object { (Get-Content -Raw -LiteralPath $_.FullName) -match 'HOSTNAME_PLACEHOLDER' }
 )
 
@@ -78,9 +78,9 @@ function Invoke-DispatcherFixture {
         $lines = @("param($($declared -join ', '))") +
             @($Declare | ForEach-Object { "Write-Output ""$_=`$$_""" }) +
             @('Write-Output "undeclared=$($args -join '' '')"')
-        Set-Content -LiteralPath (Join-Path $guestDir 'New-VM.ps1') -Value $lines
+        Set-Content -LiteralPath (Join-Path $guestDir 'New-GuestVM.ps1') -Value $lines
         $relayed = $null
-        $emitted = @(Invoke-PerGuestNewVM -HostSubdir 'fixture.host' -GuestKey 'guest.fixture' -RepoRoot $root -VMName 'vm-fixture' @Bind `
+        $emitted = @(Invoke-GuestVMBuilder -HostSubdir 'fixture.host' -GuestKey 'guest.fixture' -RepoRoot $root -VMName 'vm-fixture' @Bind `
                 -Confirm:$false -Verbose -InformationVariable relayed 4>&1)
         return @{
             Result  = @($emitted | Where-Object { $_ -is [hashtable] })[0]
@@ -100,7 +100,7 @@ function Invoke-DispatcherFixture {
 $discoveryRepoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSCommandPath))
 
 $guestCase = @(
-    Get-ChildItem -Path (Join-Path $discoveryRepoRoot 'host') -Include 'New-VM.ps1', 'New-UbuntuServerVM.ps1' -Recurse -File |
+    Get-ChildItem -Path (Join-Path $discoveryRepoRoot 'host') -Include 'New-GuestVM.ps1', 'New-UbuntuServerVM.ps1' -Recurse -File |
         Where-Object { (Get-Content -Raw -LiteralPath $_.FullName) -match 'HOSTNAME_PLACEHOLDER' } |
         ForEach-Object { @{ name = (Split-Path -Leaf $_.Directory.FullName); path = $_.FullName } }
 )
@@ -108,7 +108,7 @@ $guestCase = @(
 # Per-release wrappers that hand their parameters to the host's shared Ubuntu builder. The hostname
 # logic lives in the shared builder cases above; a wrapper must still declare and forward the parameter.
 $wrapperCase = @(
-    Get-ChildItem -Path (Join-Path $discoveryRepoRoot 'host') -Filter 'New-VM.ps1' -Recurse -File |
+    Get-ChildItem -Path (Join-Path $discoveryRepoRoot 'host') -Filter 'New-GuestVM.ps1' -Recurse -File |
         Where-Object { (Get-Content -Raw -LiteralPath $_.FullName) -match 'New-UbuntuServerVM\.ps1' } |
         ForEach-Object { @{ name = ((Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $_.FullName))) + '/' + (Split-Path -Leaf $_.Directory.FullName)); path = $_.FullName } }
 )
@@ -174,10 +174,10 @@ $allFrameworkSequenceFile = @(Get-ChildItem -Path (Join-Path $discoveryRepoRoot 
 
 # A glob that stops matching would silently retire its whole Describe, so an
 # empty list fails the file outright instead of going quiet.
-if ($guestCase.Count -lt 3) { throw "Expected several hostname-templating New-VM.ps1 scripts under $(Join-Path $discoveryRepoRoot 'host'), found $($guestCase.Count). The discovery glob is pointed at the wrong folder." }
+if ($guestCase.Count -lt 3) { throw "Expected several hostname-templating New-GuestVM.ps1 scripts under $(Join-Path $discoveryRepoRoot 'host'), found $($guestCase.Count). The discovery glob is pointed at the wrong folder." }
 if ($metaCase.Count  -lt 1) { throw "Expected at least one *.meta-data template with HOSTNAME_PLACEHOLDER under $(Join-Path $discoveryRepoRoot 'host/vmconfig'), found none." }
 if ($seqCase.Count   -lt 1) { throw "Expected at least one sequence .yml under $(Join-Path $discoveryRepoRoot 'test/sequences'), found none." }
-if ($wrapperCase.Count -lt 1) { throw "Expected at least one per-release New-VM.ps1 wrapper of New-UbuntuServerVM.ps1 under $(Join-Path $discoveryRepoRoot 'host'), found none." }
+if ($wrapperCase.Count -lt 1) { throw "Expected at least one per-release New-GuestVM.ps1 wrapper of New-UbuntuServerVM.ps1 under $(Join-Path $discoveryRepoRoot 'host'), found none." }
 
 Describe 'guest-hostname -- variables.hostname reaches cloud-init local-hostname' {
     It 'finds the templating guest scripts at all (fixture sanity)' {
@@ -188,14 +188,14 @@ Describe 'guest-hostname -- variables.hostname reaches cloud-init local-hostname
         param($name, $path)
         $src = Get-Content -Raw -LiteralPath $path
         Assert-True ($src -match '(?m)^\s*\[string\]\$Hostname\s*=\s*''''') `
-            "$name templates a hostname but has no [string]`$Hostname = '' parameter; Invoke-PerGuestNewVM would drop the cascade to Verbose"
+            "$name templates a hostname but has no [string]`$Hostname = '' parameter; Invoke-GuestVMBuilder would drop the cascade to Verbose"
     }
 
     It 'a wrapper declares -Hostname so the dispatcher forwards it: <name>' -TestCases $wrapperCase {
         param($name, $path)
         $src = Get-Content -Raw -LiteralPath $path
         Assert-True ($src -match '(?m)^\s*\[string\]\$Hostname\s*=\s*''''') `
-            "$name has no [string]`$Hostname = '' parameter; Invoke-PerGuestNewVM would drop the cascade to Verbose"
+            "$name has no [string]`$Hostname = '' parameter; Invoke-GuestVMBuilder would drop the cascade to Verbose"
     }
 
     It 'a wrapper hands every bound parameter to the shared builder: <name>' -TestCases $wrapperCase {
@@ -245,7 +245,7 @@ Describe 'guest-hostname -- the dispatcher forwards under the declare-or-drop ru
         $run = Invoke-DispatcherFixture -Bind @{ Hostname = 'node-a' }
         Assert-True $run.Result.success "a guest script that does not declare -Hostname must still run: $($run.Result.errorMessage)"
         Assert-True ($run.Child -ccontains 'undeclared=') `
-            "Invoke-PerGuestNewVM must probe for -Hostname before forwarding; the guest script was handed: $($run.Child -join ' | ')"
+            "Invoke-GuestVMBuilder must probe for -Hostname before forwarding; the guest script was handed: $($run.Child -join ' | ')"
         Assert-True (@($run.Verbose | Where-Object { $_ -cmatch "^Cascaded -Hostname 'node-a' NOT forwarded: .* does not declare a -Hostname parameter\.$" }).Count -eq 1) `
             'a dropped -Hostname must be reported on the Verbose stream'
     }
@@ -315,11 +315,11 @@ Describe 'agetty periodic redraw -- Ubuntu cold installs keep one wait deadline'
 
         $sequence = Read-SequenceFile -Path $path -NoCache
         $topSteps = @($sequence['steps'])
-        $retry = @($topSteps | Where-Object { $_['action'] -eq 'retry' -and $_['restartVmBeforeRetry'] -eq 'coldPowerCycle' }) | Select-Object -First 1
+        $retry = @($topSteps | Where-Object { $_['action'] -eq 'retry' -and $_['restartVMBeforeRetry'] -eq 'coldPowerCycle' }) | Select-Object -First 1
         Assert-True ($null -ne $retry) "$name must retain the bounded pre-login retry"
-        Assert-Equal -Expected 'coldPowerCycle' -Actual ([string]$retry['restartVmBeforeRetry']) `
+        Assert-Equal -Expected 'coldPowerCycle' -Actual ([string]$retry['restartVMBeforeRetry']) `
             -Because "$name must opt into bounded recovery on every supported host"
-        $restartStep = @($retry['stepsAfterVmRestart'])[0]
+        $restartStep = @($retry['stepsAfterVMRestart'])[0]
         Assert-True ([bool]$restartStep['noSegmentMatch']) "$name must use bounded matching for the restarted login check too"
         Assert-Equal -Expected 'waitForAndEnter' -Actual ([string]$restartStep['action']) `
             -Because "$name must re-answer the live ISO after a cold restart"
@@ -337,7 +337,7 @@ Describe 'agetty periodic redraw -- Ubuntu cold installs keep one wait deadline'
             'start: subiquity/Install/install'
             'start: subiquity/Mirror/cmd-apt-config: curtin command apt-config'
         )
-        $nestedSteps = @($topSteps | ForEach-Object { @($_['steps']) + @($_['stepsAfterVmRestart']) })
+        $nestedSteps = @($topSteps | ForEach-Object { @($_['steps']) + @($_['stepsAfterVMRestart']) })
         $confirmSteps = @(@($topSteps) + $nestedSteps | Where-Object {
             $_ -and $_['action'] -eq 'waitForAndEnter' -and @($_['pattern']) -contains 'Continue with autoinstall?'
         })
@@ -447,7 +447,7 @@ Describe 'credential rotation -- persist only after a confirmed shell login' {
             })
         $loginRetries = @($records | Where-Object {
                 $_.Depth -eq 0 -and $_.Step['action'] -eq 'retry' -and
-                @($_.Step['stepsAfterVmRestart'] | Where-Object {
+                @($_.Step['stepsAfterVMRestart'] | Where-Object {
                         $_ -is [System.Collections.IDictionary] -and $_['action'] -eq 'waitForAndEnter'
                     }).Count -eq 1 -and
                 @($_.Step['steps'] | Where-Object { $_['action'] -eq 'waitForTextWithNudge' }).Count -eq 1
@@ -478,7 +478,7 @@ Describe 'credential rotation -- persist only after a confirmed shell login' {
                 -Because "$name must replay the complete uncommitted prompt flow from login"
             Assert-Equal -Expected 2 -Actual $newPasswordPrompts.Count -Because "$name must retain its new/retype-password rotation"
             $rotation = $rotationRetries[0].Step
-            Assert-Equal -Expected 'coldPowerCycle' -Actual ([string]$rotation.restartVmBeforeRetry) `
+            Assert-Equal -Expected 'coldPowerCycle' -Actual ([string]$rotation.restartVMBeforeRetry) `
                 -Because "$name must use the evidence-first recovery that refuses an input-phase failure"
             Assert-Equal -Expected 3 -Actual ([int]$rotation.maxAttempts) -Because "$name must keep first-login recovery bounded"
             Assert-Equal -Expected 'pressKey,waitForSeconds,waitForTextWithNudge,passwdPrompt,passwdPrompt,passwdPrompt,passwdPrompt,passwdPrompt' `
@@ -492,10 +492,10 @@ Describe 'credential rotation -- persist only after a confirmed shell login' {
 
             $postRetry = $postProvisionRetries[0].Step
             Assert-Equal -Expected 3 -Actual ([int]$postRetry['maxAttempts']) `
-                -Because "$name must bound post-provision boot recovery"
-            Assert-Equal -Expected 'coldPowerCycle' -Actual ([string]$postRetry['restartVmBeforeRetry']) `
+                -Because "$name must bound post-provision startup recovery"
+            Assert-Equal -Expected 'coldPowerCycle' -Actual ([string]$postRetry['restartVMBeforeRetry']) `
                 -Because "$name must recover post-provision startup on every supported host"
-            Assert-Equal -Expected 'waitForSeconds' -Actual (@($postRetry['stepsAfterVmRestart'] | ForEach-Object { [string]$_['action'] }) -join ',') `
+            Assert-Equal -Expected 'waitForSeconds' -Actual (@($postRetry['stepsAfterVMRestart'] | ForEach-Object { [string]$_['action'] }) -join ',') `
                 -Because "$name must only settle the console after a post-provision cold restart"
             Assert-Equal -Expected 'waitForTextWithNudge' -Actual (@($postRetry['steps'] | ForEach-Object { [string]$_['action'] }) -join ',') `
                 -Because "$name must retry only the installed login wait, never provisioning or credentials"
@@ -625,7 +625,7 @@ Describe 'Windows answer-file computer names' {
             )) { @{ Platform = $platform; Name = $case.Name; Expected = $case.Expected } }
         }
     ) {
-        $source = Join-Path $repoRoot "host/$Platform/guest.windows.11/New-VM.ps1"
+        $source = Join-Path $repoRoot "host/$Platform/guest.windows.11/New-GuestVM.ps1"
         $ast = [Management.Automation.Language.Parser]::ParseFile($source, [ref]$null, [ref]$null)
         $assignment = $ast.Find({
             param($node)

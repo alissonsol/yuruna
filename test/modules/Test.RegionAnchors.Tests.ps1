@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a1c8e3-5b47-4f60-9d2a-7e83b415cc09
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
     Every published `docs/` heading is a public address: a REGION pointer in
     the source names a slug and an anchor, and readers follow it from
     yuruna.link. Renaming a heading breaks those links silently, which is
-    what tools/Test-RegionAnchors.ps1 exists to catch.
+    what tools/Test-RegionAnchor.ps1 exists to catch.
 
     The gate reads its slug-to-document map from a sibling checkout, and for
     a long time it warned and exited 0 when that map was absent. On a host
@@ -48,7 +48,7 @@ $here = Split-Path -Parent $PSCommandPath
 Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
-$script:Gate = Join-Path $script:RepoRoot 'tools' | Join-Path -ChildPath 'Test-RegionAnchors.ps1'
+$script:Gate = Join-Path $script:RepoRoot 'tools' | Join-Path -ChildPath 'Test-RegionAnchor.ps1'
 
 function Copy-AnchorPrelude {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -108,8 +108,8 @@ Describe 'document anchor history survives partial updates and deletions' {
         foreach ($dir in @('tools', 'test/modules', 'docs/pt-BR', 'globalization/manifests')) {
             $null = New-Item -ItemType Directory -Path (Join-Path $fixture $dir) -Force
         }
-        $generator = Join-Path $fixture 'tools/Invoke-DocAnchor.ps1'
-        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Invoke-DocAnchor.ps1') -Destination $generator
+        $generator = Join-Path $fixture 'tools/Sync-DocumentAnchor.ps1'
+        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Sync-DocumentAnchor.ps1') -Destination $generator
         Copy-AnchorPrelude -Root $fixture
         $readme = Join-Path $fixture 'README.md'
         $translation = Join-Path $fixture 'docs/pt-BR/README.md'
@@ -145,8 +145,8 @@ Describe 'document anchor history survives partial updates and deletions' {
         foreach ($dir in @('tools', 'test/modules', 'docs/pt-BR', 'globalization/manifests')) {
             $null = New-Item -ItemType Directory -Path (Join-Path $fixture $dir) -Force
         }
-        $generator = Join-Path $fixture 'tools/Invoke-DocAnchor.ps1'
-        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Invoke-DocAnchor.ps1') -Destination $generator
+        $generator = Join-Path $fixture 'tools/Sync-DocumentAnchor.ps1'
+        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Sync-DocumentAnchor.ps1') -Destination $generator
         Copy-AnchorPrelude -Root $fixture
         $readme = Join-Path $fixture 'README.md'
         $translation = Join-Path $fixture 'docs/pt-BR/README.md'
@@ -186,8 +186,8 @@ Describe 'document anchor history survives partial updates and deletions' {
         foreach ($dir in @('tools', 'test/modules', 'docs/pt-BR', 'globalization/manifests')) {
             $null = New-Item -ItemType Directory -Path (Join-Path $fixture $dir) -Force
         }
-        $generator = Join-Path $fixture 'tools/Invoke-DocAnchor.ps1'
-        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Invoke-DocAnchor.ps1') -Destination $generator
+        $generator = Join-Path $fixture 'tools/Sync-DocumentAnchor.ps1'
+        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Sync-DocumentAnchor.ps1') -Destination $generator
         Copy-AnchorPrelude -Root $fixture
         $readme = Join-Path $fixture 'README.md'
         $translation = Join-Path $fixture 'docs/pt-BR/README.md'
@@ -222,8 +222,8 @@ Describe 'document anchor history survives partial updates and deletions' {
         foreach ($dir in @('tools', 'docs', 'globalization/manifests')) {
             $null = New-Item -ItemType Directory -Path (Join-Path $fixture $dir) -Force
         }
-        $generator = Join-Path $fixture 'tools/Invoke-DocAnchor.ps1'
-        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Invoke-DocAnchor.ps1') -Destination $generator
+        $generator = Join-Path $fixture 'tools/Sync-DocumentAnchor.ps1'
+        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Sync-DocumentAnchor.ps1') -Destination $generator
         $null = New-Item -ItemType Directory -Path (Join-Path $fixture 'test/modules') -Force
         Copy-AnchorPrelude -Root $fixture
         $manifest = Join-Path $fixture 'globalization/manifests/doc-anchors.json'
@@ -258,8 +258,8 @@ Describe 'document anchor history survives partial updates and deletions' {
         foreach ($dir in @('tools', 'test/modules', 'docs/pt-BR', 'globalization/manifests')) {
             $null = New-Item -ItemType Directory -Path (Join-Path $fixture $dir) -Force
         }
-        $generator = Join-Path $fixture 'tools/Invoke-DocAnchor.ps1'
-        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Invoke-DocAnchor.ps1') -Destination $generator
+        $generator = Join-Path $fixture 'tools/Sync-DocumentAnchor.ps1'
+        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Sync-DocumentAnchor.ps1') -Destination $generator
         Copy-AnchorPrelude -Root $fixture
         $readme = Join-Path $fixture 'README.md'
         $translation = Join-Path $fixture 'docs/pt-BR/README.md'
@@ -305,7 +305,7 @@ Describe 'the anchor gate says which of the three things happened' {
         $fileID = [regex]::Match($sbom, '(?m)^<a id="(42[0-9a-f]{6})-[0-9a-f]{4}"></a>').Groups[1].Value
         Assert-True ([bool]$fileID) 'the framework SBOM document carries no stable anchor for the fixture map to publish'
         $script:FrameworkMap = New-LinkMap -Name 'framework-only.json' -Entry @(
-            , @($fileID, 'Software bill of materials',
+            , @($fileID, 'SBOM',
                 'https://github.com/alissonsol/yuruna/blob/main/docs/sbom/README.md'))
     }
 
@@ -461,7 +461,7 @@ Describe 'the anchor gate says which of the three things happened' {
     }
 
     It 'passes the selected project root from cross-repository orchestration' {
-        $crossRepo = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'tools/Invoke-CrossRepoGate.ps1'))
+        $crossRepo = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'tools/Invoke-CrossRepositoryGate.ps1'))
         $pattern = '(?s)\$anchorArgs\s*=\s*@\(.*?''-ProjectRoot'',\s*\$ProjectRoot\)'
         Assert-Match -Pattern $pattern `
             -Actual $crossRepo `
@@ -470,7 +470,7 @@ Describe 'the anchor gate says which of the three things happened' {
 
     It 'asks the region-anchor leaf for the heading check from cross-repository orchestration' {
         $ast = [Management.Automation.Language.Parser]::ParseFile(
-            (Join-Path $script:RepoRoot 'tools/Invoke-CrossRepoGate.ps1'), [ref]$null, [ref]$null)
+            (Join-Path $script:RepoRoot 'tools/Invoke-CrossRepositoryGate.ps1'), [ref]$null, [ref]$null)
         $assignment = $ast.Find({ param($node)
                 $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -ceq '$anchorArgs' }, $true)
         Assert-True ($null -ne $assignment) 'the gate no longer builds the region-anchor arguments'
@@ -563,7 +563,7 @@ Describe 'the anchor gate discovers supported sibling layouts' {
         foreach ($directory in @('tools', 'test/modules', 'automation', 'docs')) {
             $null = New-Item -ItemType Directory -Path (Join-Path $framework $directory) -Force
         }
-        foreach ($relative in @('tools/Test-RegionAnchors.ps1', 'tools/Markdown.LocalAnchors.psm1')) {
+        foreach ($relative in @('tools/Test-RegionAnchor.ps1', 'tools/Markdown.LocalAnchors.psm1')) {
             Copy-Item -LiteralPath (Join-Path $script:RepoRoot $relative) -Destination (Join-Path $framework $relative)
         }
         Copy-AnchorPrelude -Root $framework
@@ -591,7 +591,7 @@ Describe 'the anchor gate discovers supported sibling layouts' {
         }
         $map = New-LinkMap -Name ([Guid]::NewGuid().ToString('n') + '.json') -Entry @(
             , @('fixture-doc', 'Fixture', 'https://github.com/alissonsol/yuruna/blob/main/docs/source-consistency.md'))
-        $argv = @('-NoProfile', '-File', (Join-Path $framework 'tools/Test-RegionAnchors.ps1'),
+        $argv = @('-NoProfile', '-File', (Join-Path $framework 'tools/Test-RegionAnchor.ps1'),
             '-Path', $selected, '-LinkMap', $map, '-AnchorManifest',
             (Join-Path $script:RepoRoot 'globalization/manifests/doc-anchors.json'))
         if ($Scenario -eq 'duplicate-explicit-root') { $argv += @('-AdditionalSourceRoot', $source) }
@@ -622,7 +622,7 @@ Describe 'local Markdown targets across workspace repositories' {
         foreach ($directory in @('tools', 'test/modules', 'automation')) {
             $null = New-Item -ItemType Directory -Path (Join-Path $framework $directory) -Force
         }
-        foreach ($relative in @('tools/Test-RegionAnchors.ps1', 'tools/Markdown.LocalAnchors.psm1')) {
+        foreach ($relative in @('tools/Test-RegionAnchor.ps1', 'tools/Markdown.LocalAnchors.psm1')) {
             Copy-Item -LiteralPath (Join-Path $script:RepoRoot $relative) -Destination (Join-Path $framework $relative)
         }
         Copy-AnchorPrelude -Root $framework
@@ -640,7 +640,7 @@ Describe 'local Markdown targets across workspace repositories' {
             '# See https://yuruna.link/' + 'local-guide#install')
         $map = New-LinkMap -Name ([Guid]::NewGuid().ToString('n') + '.json') -Entry @(
             , @('local-guide', 'Local guide', "https://github.com/alissonsol/$Repository/blob/main/README.md$Query"))
-        $output = & pwsh -NoProfile -File (Join-Path $framework 'tools/Test-RegionAnchors.ps1') `
+        $output = & pwsh -NoProfile -File (Join-Path $framework 'tools/Test-RegionAnchor.ps1') `
             -Path $source -LinkMap $map 2>&1 | Out-String
         $expected = if ($Scenario -eq 'valid') { 0 } else { 1 }
         Assert-Equal $expected $LASTEXITCODE $output
@@ -707,7 +707,7 @@ Describe 'published nonlocalized SBOM anchor authority' {
             $null = New-Item -ItemType Directory -Path (Join-Path $script:SbomRepo $directory) -Force
         }
         $null = New-Item -ItemType Directory -Path (Join-Path $script:SbomProject 'docs/sbom') -Force
-        foreach ($relative in @('tools/Test-RegionAnchors.ps1', 'tools/Update-LinkCatalog.ps1',
+        foreach ($relative in @('tools/Test-RegionAnchor.ps1', 'tools/Update-LinkCatalog.ps1',
                 'tools/Markdown.LocalAnchors.psm1')) {
             Copy-Item -LiteralPath (Join-Path $script:RepoRoot $relative) -Destination (Join-Path $script:SbomRepo $relative)
         }
@@ -734,7 +734,7 @@ Describe 'published nonlocalized SBOM anchor authority' {
         [IO.File]::WriteAllText($script:SbomConsumer,
             $script:SbomPointerPrefix + '42abcdef-0001 and ' + $script:SbomPointerPrefix + '42fedcba-0001')
         $before = [IO.File]::ReadAllText($script:SbomManifest)
-        $output = & pwsh -NoProfile -File (Join-Path $script:SbomRepo 'tools/Test-RegionAnchors.ps1') `
+        $output = & pwsh -NoProfile -File (Join-Path $script:SbomRepo 'tools/Test-RegionAnchor.ps1') `
             -ProjectRoot $script:SbomProject -Path $script:SbomConsumer -LinkMap $script:SbomCatalog -Quiet 2>&1 | Out-String
         Assert-Equal 0 $LASTEXITCODE $output
         Assert-StringEqual $before ([IO.File]::ReadAllText($script:SbomManifest)) 'local validation does not enroll SBOM documents'
@@ -756,7 +756,7 @@ Describe 'published nonlocalized SBOM anchor authority' {
                 [IO.File]::WriteAllText($script:SbomCatalog, (ConvertTo-Json -InputObject $rows -Depth 6))
             }
         }
-        $output = & pwsh -NoProfile -File (Join-Path $script:SbomRepo 'tools/Test-RegionAnchors.ps1') `
+        $output = & pwsh -NoProfile -File (Join-Path $script:SbomRepo 'tools/Test-RegionAnchor.ps1') `
             -ProjectRoot $script:SbomProject -Path $script:SbomConsumer -LinkMap $script:SbomCatalog -Quiet 2>&1 | Out-String
         Assert-Equal 1 $LASTEXITCODE $output
         Assert-Match '42abcdef-000[12]' $output
@@ -847,7 +847,7 @@ Describe 'implementation-note headings name the region their pointer sits in' {
         # read the fixture links as pointers into the real documents.
         $script:FixtureLink = 'https://yuruna.link/'
         $toolAst = [Management.Automation.Language.Parser]::ParseFile(
-            (Join-Path $script:RepoRoot 'tools/Invoke-DocAnchor.ps1'), [ref]$null, [ref]$null)
+            (Join-Path $script:RepoRoot 'tools/Sync-DocumentAnchor.ps1'), [ref]$null, [ref]$null)
         foreach ($name in 'Get-HeadingHome', 'Get-PointerRegion', 'Find-HeadingRegionMismatch') {
             $definition = $toolAst.Find({ param($n)
                 $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq $name }, $true)
@@ -863,7 +863,7 @@ Describe 'implementation-note headings name the region their pointer sits in' {
 
     It 'reads a heading home from a <Form> heading' -TestCases @(
         @{ Form = 'path-prefixed'; Line = @('## test/modules/Run.ps1: Resolve paths', '', 'Body.'); Repo = $null; Path = 'test/modules/Run.ps1'; Name = 'Resolve paths' },
-        @{ Form = 'root-file'; Line = @('## setup.ps1: 5. Storage'); Repo = $null; Path = 'setup.ps1'; Name = '5. Storage' },
+        @{ Form = 'root-file'; Line = @('## Invoke-YurunaSetup.ps1: 5. Storage'); Repo = $null; Path = 'Invoke-YurunaSetup.ps1'; Name = '5. Storage' },
         @{ Form = 'backticked path line'; Line = @('### Resolve paths', '', '`yuruna/test/Run.ps1`', '', 'Body.'); Repo = 'yuruna'; Path = 'test/Run.ps1'; Name = 'Resolve paths' }
     ) {
         param($Line, $Repo, $Path, $Name)
@@ -922,8 +922,8 @@ Describe 'implementation-note headings name the region their pointer sits in' {
         foreach ($dir in @('tools', 'test/modules', 'docs', 'globalization/manifests', 'src')) {
             $null = New-Item -ItemType Directory -Path (Join-Path $fixture $dir) -Force
         }
-        $generator = Join-Path $fixture 'tools/Invoke-DocAnchor.ps1'
-        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Invoke-DocAnchor.ps1') -Destination $generator
+        $generator = Join-Path $fixture 'tools/Sync-DocumentAnchor.ps1'
+        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Sync-DocumentAnchor.ps1') -Destination $generator
         Copy-AnchorPrelude -Root $fixture
         [IO.File]::WriteAllText((Join-Path $fixture 'docs/notes.md'), ((@(
             '<a id="42aaaaaa-0001"></a>', '', '# Notes', '',
@@ -978,8 +978,8 @@ Describe 'implementation-note headings name the region their pointer sits in' {
         foreach ($dir in @('tools', 'test/modules', 'docs', 'globalization/manifests')) {
             $null = New-Item -ItemType Directory -Path (Join-Path $fixture $dir) -Force
         }
-        $generator = Join-Path $fixture 'tools/Invoke-DocAnchor.ps1'
-        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Invoke-DocAnchor.ps1') -Destination $generator
+        $generator = Join-Path $fixture 'tools/Sync-DocumentAnchor.ps1'
+        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Sync-DocumentAnchor.ps1') -Destination $generator
         Copy-AnchorPrelude -Root $fixture
         # Headings whose home is amisad.dev code, in the backticked-path form.
         [IO.File]::WriteAllText((Join-Path $fixture 'docs/notes.md'), ((@(
@@ -1029,8 +1029,8 @@ Describe 'implementation-note headings name the region their pointer sits in' {
         foreach ($dir in @('tools', 'test/modules', 'docs', 'globalization/manifests')) {
             $null = New-Item -ItemType Directory -Path (Join-Path $fixture $dir) -Force
         }
-        $generator = Join-Path $fixture 'tools/Invoke-DocAnchor.ps1'
-        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Invoke-DocAnchor.ps1') -Destination $generator
+        $generator = Join-Path $fixture 'tools/Sync-DocumentAnchor.ps1'
+        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Sync-DocumentAnchor.ps1') -Destination $generator
         Copy-AnchorPrelude -Root $fixture
         [IO.File]::WriteAllText((Join-Path $fixture 'docs/notes.md'), ((@(
             '<a id="42aaaaaa-0001"></a>', '', '# Notes', '',
@@ -1063,7 +1063,7 @@ Describe 'implementation-note headings name the region their pointer sits in' {
         foreach ($dir in @('tools', 'test/modules', 'automation', 'docs', 'globalization/manifests', 'src')) {
             $null = New-Item -ItemType Directory -Path (Join-Path $framework $dir) -Force
         }
-        foreach ($relative in @('tools/Test-RegionAnchors.ps1', 'tools/Invoke-DocAnchor.ps1', 'tools/Markdown.LocalAnchors.psm1')) {
+        foreach ($relative in @('tools/Test-RegionAnchor.ps1', 'tools/Sync-DocumentAnchor.ps1', 'tools/Markdown.LocalAnchors.psm1')) {
             Copy-Item -LiteralPath (Join-Path $script:RepoRoot $relative) -Destination (Join-Path $framework $relative)
         }
         Copy-AnchorPrelude -Root $framework
@@ -1074,14 +1074,14 @@ Describe 'implementation-note headings name the region their pointer sits in' {
         [IO.File]::WriteAllText((Join-Path $framework 'globalization/manifests/doc-anchors.json'),
             (([ordered]@{ schema = 'yuruna.doc-anchors/v1'; files = @($record) } | ConvertTo-Json -Depth 8) + "`n"))
         & git init --quiet $framework 2>&1 | Out-Null
-        $null = & pwsh -NoProfile -File (Join-Path $framework 'tools/Invoke-DocAnchor.ps1') -Update -Quiet 2>&1
+        $null = & pwsh -NoProfile -File (Join-Path $framework 'tools/Sync-DocumentAnchor.ps1') -Update -Quiet 2>&1
         $map = New-LinkMap -Name ([Guid]::NewGuid().ToString('n') + '.json') -Entry @(
             , @('42aaaaaa', 'Notes', 'https://github.com/alissonsol/yuruna/blob/main/docs/notes.md'))
         $source = Join-Path $framework 'src/run.ps1'
         # Only the fixture source is scanned: the copied tools carry pointers into the real documents.
         $runGate = {
             param([string[]]$Extra)
-            $argv = @('-NoProfile', '-File', (Join-Path $framework 'tools/Test-RegionAnchors.ps1'),
+            $argv = @('-NoProfile', '-File', (Join-Path $framework 'tools/Test-RegionAnchor.ps1'),
                 '-Path', (Join-Path $framework 'src'), '-LinkMap', $map) + $Extra
             $text = (& pwsh @argv 2>&1 | Out-String) -replace '\e\[[0-9;?]*[A-Za-z]', ''
             return @{ Output = $text; ExitCode = $LASTEXITCODE }
@@ -1105,7 +1105,7 @@ Describe 'implementation-note headings name the region their pointer sits in' {
         foreach ($dir in @('tools', 'test/modules', 'automation', 'docs', 'globalization/manifests', 'src')) {
             $null = New-Item -ItemType Directory -Path (Join-Path $framework $dir) -Force
         }
-        foreach ($relative in @('tools/Test-RegionAnchors.ps1', 'tools/Invoke-DocAnchor.ps1', 'tools/Markdown.LocalAnchors.psm1')) {
+        foreach ($relative in @('tools/Test-RegionAnchor.ps1', 'tools/Sync-DocumentAnchor.ps1', 'tools/Markdown.LocalAnchors.psm1')) {
             Copy-Item -LiteralPath (Join-Path $script:RepoRoot $relative) -Destination (Join-Path $framework $relative)
         }
         Copy-AnchorPrelude -Root $framework
@@ -1117,7 +1117,7 @@ Describe 'implementation-note headings name the region their pointer sits in' {
         [IO.File]::WriteAllText((Join-Path $framework 'globalization/manifests/doc-anchors.json'),
             (([ordered]@{ schema = 'yuruna.doc-anchors/v1'; files = @($record) } | ConvertTo-Json -Depth 8) + "`n"))
         & git init --quiet $framework 2>&1 | Out-Null
-        $generator = Join-Path $framework 'tools/Invoke-DocAnchor.ps1'
+        $generator = Join-Path $framework 'tools/Sync-DocumentAnchor.ps1'
         $null = & pwsh -NoProfile -File $generator -Update -Quiet 2>&1
         # The project the gate is given, which is not the sibling of this framework.
         $project = Join-Path $script:Sandbox ('heading-elsewhere-' + [Guid]::NewGuid().ToString('n') + '/project')
@@ -1135,7 +1135,7 @@ Describe 'implementation-note headings name the region their pointer sits in' {
 
         $map = New-LinkMap -Name ([Guid]::NewGuid().ToString('n') + '.json') -Entry @(
             , @('42aaaaaa', 'Notes', 'https://github.com/alissonsol/yuruna/blob/main/docs/notes.md'))
-        $argv = @('-NoProfile', '-File', (Join-Path $framework 'tools/Test-RegionAnchors.ps1'),
+        $argv = @('-NoProfile', '-File', (Join-Path $framework 'tools/Test-RegionAnchor.ps1'),
             '-Path', (Join-Path $framework 'src'), '-LinkMap', $map, '-HeadingRegion', '-ProjectRoot', $project)
         $forwarded = (& pwsh @argv 2>&1 | Out-String) -replace '\e\[[0-9;?]*[A-Za-z]', ''
         Assert-Equal 1 $LASTEXITCODE "the region-anchor gate hands its project to the heading check: $forwarded"

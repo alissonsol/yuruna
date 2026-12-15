@@ -17,7 +17,7 @@ import (
 // here cannot be negotiated, because serving it would render every key as its
 // own name.
 //
-// The data is copied into this module by tools/Invoke-CatalogEmbed.ps1 rather
+// The data is copied into this module by tools/Update-EmbeddedCatalog.ps1 rather
 // than imported, because Go cannot import across a module boundary this service
 // does not own. The drift gate compares the copy against the compiler's output.
 var (

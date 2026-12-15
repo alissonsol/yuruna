@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 427d7835-537a-46e8-a963-5fe9f73d0a55
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@ BeforeAll {
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -Global -DisableNameChecking
     Import-Module powershell-yaml -Global
     Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -Global -Force
-    Import-Module (Join-Path $PSScriptRoot 'Test.ConfigSync.psm1') -Global -Force -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot 'Test.TemplateReconciliation.psm1') -Global -Force -DisableNameChecking
     function Get-FixtureAst {
         param([string]$Path)
         $parseErrors = $null
@@ -51,19 +51,19 @@ BeforeAll {
     . (Get-FixtureFunction 'modules/Test.HostAddressBeacon.psm1' Get-HostBridgeDhcpIdentity)
     . (Get-FixtureFunction 'modules/Test.RunnerElevation.psm1' Test-RunnerElevationReady)
     . (Get-FixtureFunction 'modules/Test.PoolWorker.psm1' Get-PoolWorkerServiceState)
-    . (Get-FixtureFunction 'modules/Test.PoolWorker.psm1' Invoke-PoolWorkerServiceTeardown)
+    . (Get-FixtureFunction 'modules/Test.PoolWorker.psm1' Remove-PoolWorkerServiceGuest)
     . (Get-FixtureFunction 'modules/Test.PoolWorker.psm1' Invoke-PoolWorkerShareWithdrawal)
     . (Get-FixtureFunction 'modules/Test.VMUtility.psm1' Invoke-GuestDhcpRelease)
     . (Get-FixtureFunction 'modules/Test.VMUtility.psm1' Assert-GuestAddressBounded)
     . (Get-FixtureFunction 'modules/Test.VMUtility.psm1' Remove-GuestVMQuietly)
     # External boundaries are replaced before these lifted functions can execute.
     function Invoke-GuestSsh { [CmdletBinding()]param($VMName, $GuestKey, $Command, $TimeoutSeconds, $AddressWaitSeconds); throw 'Unexpected SSH attempt' }
-    function Stop-VM { [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '', Justification = 'Mock boundary that never changes machine state.')][CmdletBinding(SupportsShouldProcess)]param([string]$VMName, [switch]$Force); throw 'Unexpected VM stop' }
-    function Remove-VM { [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '', Justification = 'Mock boundary that never changes machine state.')][CmdletBinding(SupportsShouldProcess)]param([string]$VMName); throw 'Unexpected VM removal' }
+    function Stop-YurunaVM { [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '', Justification = 'Mock boundary that never changes machine state.')][CmdletBinding(SupportsShouldProcess)]param([string]$VMName, [switch]$Force); throw 'Unexpected VM stop' }
+    function Remove-YurunaVM { [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '', Justification = 'Mock boundary that never changes machine state.')][CmdletBinding(SupportsShouldProcess)]param([string]$VMName); throw 'Unexpected VM removal' }
     function Get-VMState { param([string]$VMName) throw 'Unexpected VM state probe' }
     function Get-YurunaServiceVMRoster { throw 'Unexpected service roster lookup' }
     function Get-YurunaServiceVMIdentitySet { throw 'Unexpected service identity lookup' }
-    function Get-PoolAggregatorServiceSeedUrl { throw 'Unexpected service discovery' }
+    function Get-PoolAggregatorSeedUrl { throw 'Unexpected service discovery' }
     function Get-BestHostIP { '192.0.2.10' }
 }
 
@@ -105,7 +105,7 @@ Describe 'sudo notices for local lab setup' {
 
     It 'explains the local account before consent and honors a decline' {
         function Confirm-Step { Write-Information 'consent' -InformationAction Continue; $false }
-        $gate = Get-FixtureRegion -Path 'New-LocalTestUser.ps1' -Start '# -WhatIf is a dry run' -End '# --- REGION: Test-OsUser'
+        $gate = Get-FixtureRegion -Path 'New-LocalTestUser.ps1' -Start '# -WhatIf is a dry run' -End '# --- REGION: Test-OSUser'
         $lines = @(& {
             param($AccountName, $FullName, [switch]$Admin)
             & $gate
@@ -156,7 +156,7 @@ Describe 'discovery seeds and heals a local pool binding' {
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $config))
         @{ pool=@{ configurationRepositoryUrl=$Existing }; language='en-US' } | ConvertTo-Yaml | Set-Content $config
         Mock Import-Module { }
-        $region = Get-FixtureRegion -Path 'lab/Set-LabToken.ps1' -Start '$poolHost = if' -End '$took = '
+        $region = Get-FixtureRegion -Path 'lab/Register-LabHost.ps1' -Start '$poolHost = if' -End '$took = '
         $fragment = Join-Path $labDir seed-fixture.ps1
         Set-Content $fragment $region.ToString()
         & {
@@ -169,13 +169,13 @@ Describe 'discovery seeds and heals a local pool binding' {
         $read.language | Should -Be 'en-US'
     }
     It 'uses canonical discovery for push forwarding despite an obsolete marker' {
-        Mock Get-PoolAggregatorServiceSeedUrl { 'http://192.0.2.42:9400/' }
+        Mock Get-PoolAggregatorSeedUrl { 'http://192.0.2.42:9400/' }
         $state = @{ cachingProxyService=@{address='192.0.2.11'} }
         $state.cachingProxyService.address | Should -Not -Be '192.0.2.42'
-        $region = Get-FixtureRegion -Path 'modules/Invoke-PoolPushForwarder.ps1' -Start '$proxyIP = ' -End '# --- REGION: Resolve the cycle'
+        $region = Get-FixtureRegion -Path 'modules/Send-CycleEventBatch.ps1' -Start '$proxyIP = ' -End '# --- REGION: Resolve the cycle'
         . $region
         $proxyIP | Should -Be '192.0.2.42'
-        Should -Invoke Get-PoolAggregatorServiceSeedUrl -Times 1 -Exactly
+        Should -Invoke Get-PoolAggregatorSeedUrl -Times 1 -Exactly
     }
 }
 
@@ -220,7 +220,7 @@ Describe 'pool worker child progress does not enter the result stream' {
         $null = New-Item -ItemType Directory $dir -Force
         $fixture = 'param([string]$VMName); if ($VMName -ne "yuruna-stash-42") { exit 99 }; Write-Output "native progress"; Write-Host "host progress"; exit '
         Set-Content (Join-Path $dir 'Stop-Fixture.ps1') ($fixture + $Code)
-        $r = @(Invoke-PoolWorkerServiceTeardown -TestRoot $root -Plan @(@{Key='stash'; DisplayName='stash service';VMName='yuruna-stash-42';Action='retire';StopScript='Stop-Fixture.ps1';State='running'}) -Confirm:$false)
+        $r = @(Remove-PoolWorkerServiceGuest -TestRoot $root -Plan @(@{Key='stash'; DisplayName='stash service';VMName='yuruna-stash-42';Action='retire';StopScript='Stop-Fixture.ps1';State='running'}) -Confirm:$false)
         $r.Count | Should -Be 1
         $r[0] | Should -BeOfType [pscustomobject]
         $r[0].Action | Should -Be $Action
@@ -242,7 +242,7 @@ Describe 'pool worker child progress does not enter the result stream' {
 Describe 'pool worker conversion detects deployed service VMs' {
     It 'observes the named deployment alongside its legacy VM' {
         Mock Get-YurunaServiceVMRoster {
-            [pscustomobject]@{ Key = 'stash'; VMName = 'yuruna-stash-service'; DisplayName = 'stash service'; StartScript = 'Start-StashServiceVM.ps1'; HealthPort = 80 }
+            [pscustomobject]@{ Key = 'stash'; VMName = 'yuruna-stash-service'; DisplayName = 'stash service'; StartScript = 'Start-StashVM.ps1'; HealthPort = 80 }
         }
         Mock Get-YurunaServiceVMIdentitySet {
             [pscustomobject]@{ Rows = @([pscustomobject]@{ Key = 'stash'; VMName = 'yuruna-stash-42'; HostingMode = 'vm'; Ambiguity = '' }) }
@@ -261,8 +261,8 @@ Describe 'pool worker configuration reads' {
         $RepoRoot = Join-Path $TestDrive 'conversion-config'
         $ConfigPath = Join-Path $RepoRoot 'selected.yml'
         $null = New-Item -ItemType Directory -Path $RepoRoot -Force
-        $preflight = Get-FixtureRegion -Path 'pool/Convert-ToPoolWorker.ps1' -Start '$preflightConfig = $null' -End '$servedShare = if'
-        $postSync = Get-FixtureRegion -Path 'pool/Convert-ToPoolWorker.ps1' -Start '# --- REGION: 5. Hand the storage over to the lab' -End "Write-ConvertStep -Title 'Hand the storage over to the lab'"
+        $preflight = Get-FixtureRegion -Path 'pool/ConvertTo-PoolWorker.ps1' -Start '$preflightConfig = $null' -End '$servedShare = if'
+        $postSync = Get-FixtureRegion -Path 'pool/ConvertTo-PoolWorker.ps1' -Start '# --- REGION: 5. Hand the storage over to the lab' -End "Write-ConvertStep -Title 'Hand the storage over to the lab'"
         [IO.File]::WriteAllText($ConfigPath, "repositories:`n  projectUrl: file:///operator/project`n")
         . $preflight
         $preflightConfig.repositories.projectUrl | Should -BeExactly 'file:///operator/project'
@@ -286,18 +286,18 @@ Describe 'Windows lab storage teardown elevation' {
         @{ Name = 'unelevated report'; Flags = @('-ReportOnly'); Code = 0 }
         @{ Name = 'unelevated preview'; Flags = @('-Preview'); Code = 0 }
     ) {
-        $region = Get-FixtureRegion -Path 'lab/Clear-LocalLabStorage.ps1' -Start '$platform = Get-LocalLabStoragePlatform' -End '# --- REGION: Write-ClearStep'
+        $region = Get-FixtureRegion -Path 'lab/Clear-LocalLabStorage.ps1' -Start '$platform = Get-LocalLabStorageOS' -End '# --- REGION: Write-ClearStep'
         $prelude = @'
 param([switch]$Elevated, [switch]$ReportOnly, [switch]$Preview)
 $ErrorActionPreference = 'Stop'
 $WhatIfPreference = [bool]$Preview
-function Get-LocalLabStoragePlatform { 'windows' }
+function Get-LocalLabStorageOS { 'windows' }
 function Format-YurunaOperatorMessage { param($Key) $Key }
 New-Module -Name Yuruna.Common -ArgumentList ([bool]$Elevated) -ScriptBlock {
     param([bool]$Administrator)
     $script:Administrator = $Administrator
-    function Test-IsAdministrator { $script:Administrator }
-    Export-ModuleMember -Function Test-IsAdministrator
+    function Test-AdministratorAccess { $script:Administrator }
+    Export-ModuleMember -Function Test-AdministratorAccess
 } | Import-Module
 '@
         $probe = Join-Path $TestDrive 'clear-storage-elevation.ps1'
@@ -319,8 +319,8 @@ Describe 'DHCP release has time to run before forced teardown' {
         $script:Order = [Collections.Generic.List[string]]::new()
         Mock Assert-GuestAddressBounded { }
         Mock Get-VMState { 'not-found' }
-        Mock Stop-VM { $script:Order.Add('stop') }
-        Mock Remove-VM { $script:Order.Add('remove') }
+        Mock Stop-YurunaVM { $script:Order.Add('stop') }
+        Mock Remove-YurunaVM { $script:Order.Add('remove') }
         Mock Start-Sleep { $script:Order.Add("grace:$Seconds") }
     }
     It 'acknowledges a detached request and waits before stopping the VM' {
@@ -365,8 +365,8 @@ Describe 'pool-control markers advertise reachable endpoints' {
         param($Mode, $Forwarded, $Ready, $Unreachable, $Expected)
         $script:bundleMode=$Mode; $script:poolControlForwarded=$Forwarded; $script:daemonReady=$Ready
         $script:startOutcome = [pscustomobject]@{ Advertise = $Ready }
-        $script:listeningButUnreachable=$Unreachable; $script:HostType='host.macos.utm'; $script:vmIP='192.0.2.42'
-        $ast = Get-FixtureAst 'service/Start-ExtensionService.pool-control.ps1'
+        $script:listeningButUnreachable=$Unreachable; $script:HostPlatform='host.macos.utm'; $script:vmIP='192.0.2.42'
+        $ast = Get-FixtureAst 'service/Invoke-PoolControlService.ps1'
         $assignment = $ast.Find({param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$poolControlServiceBaseUrl'}, $true)
         . ([scriptblock]::Create($assignment.Extent.Text))
         $poolControlServiceBaseUrl | Should -Be $Expected
@@ -387,7 +387,7 @@ Describe 'orchestration finalizes escaping failures honestly' {
             $n.CatchClauses.Count -gt 0 -and $n.CatchClauses[0].Body.Extent.Text -match '\$overall = ''fail'''
         }, $true)
         $script:FinalizeRegion = [scriptblock]::Create($node.Extent.Text)
-        $script:RunnerFinalizedRegion = Get-FixtureRegion -Path 'modules/Test.RunnerInnerLoop.psm1' -Start '$finalizationException = $_.Exception' -End '    if ($_.Exception.Message -like'
+        $script:RunnerFinalizedRegion = Get-FixtureRegion -Path 'modules/Test.InnerRunner.psm1' -Start '$finalizationException = $_.Exception' -End '    if ($_.Exception.Message -like'
     }
     It 'records <Outcome> once for an escaping exception, nested=<Nested>' -TestCases @(
         @{Restart=$false;Nested=$false;Outcome='fail'}
@@ -432,8 +432,8 @@ Describe 'host-side pool-control launch boundaries' {
         $outputPath = Join-Path $fixtureDir argv.json
         Set-Content $binPath ("#!/usr/bin/python3`nimport json,sys`nwith open(" + ($outputPath | ConvertTo-Json -Compress) + ", 'w') as f: json.dump(sys.argv[1:],f)")
         & chmod +x $binPath
-        $build = Get-FixtureRegion -Path 'service/Start-PoolControlServiceVM.ps1' -Start '$goArgs = ' -End '# A stop published'
-        $launch = Get-FixtureRegion -Path 'service/Start-PoolControlServiceVM.ps1' -Start '    $launch = ' -End '    Start-Sleep -Seconds 1'
+        $build = Get-FixtureRegion -Path 'service/Start-PoolControlVM.ps1' -Start '$goArgs = ' -End '# A stop published'
+        $launch = Get-FixtureRegion -Path 'service/Start-PoolControlVM.ps1' -Start '    $launch = ' -End '    Start-Sleep -Seconds 1'
         & {
             param($repoRoot, $pwshExe, $poolControlLanguage, $configurationRepositoryUrl, $defaultPoolID, $AggregatorUrl, $hostID, $Port, $AllowPseudoLocale)
             . $build
@@ -450,17 +450,17 @@ Describe 'host-side pool-control launch boundaries' {
         $savedGlobals = Save-YurunaTestGlobal -Name '__YurunaHostId'
         try {
             Set-YurunaTestGlobal -Remove '__YurunaHostId'
-            $init = Get-FixtureRegion -Path 'service/Start-PoolControlServiceVM.ps1' -Start '$hostID = Get-YurunaHostID' -End '# Read the same validated lab-wide language'
+            $init = Get-FixtureRegion -Path 'service/Start-PoolControlVM.ps1' -Start '$hostID = Get-YurunaHostID' -End '# Read the same validated lab-wide language'
             & { param($ModulesDir); . $init; $hostID | Should -Be 'fixture-host-id' } $PSScriptRoot
             (Get-Variable __YurunaHostId -Scope Global -ValueOnly) | Should -Be 'fixture-host-id'
             Import-Module (Join-Path $PSScriptRoot 'Test.ExtensionService.psm1') -Global -Force
             $null = Write-ExtensionServiceMarker -ExtensionArea pool-control-service -RuntimeDir $env:YURUNA_RUNTIME_DIR -Active $true -BaseUrl 'http://192.0.2.10:8081' -HostingMode host-process
-            $ast = Get-FixtureAst 'service/Start-PoolControlServiceVM.ps1'
+            $ast = Get-FixtureAst 'service/Start-PoolControlVM.ps1'
             $registration = @($ast.FindAll({param($n) $n -is [Management.Automation.Language.IfStatementAst] -and $n.Clauses[0].Item1.Extent.Text -like 'Get-Command Write-HostRegistrationRecord*'}, $true))[-1]
             & { param($repoRoot); . ([scriptblock]::Create($registration.Extent.Text)) } $script:RepoRoot
             $record = Get-Content -Raw (Join-Path $env:YURUNA_RUNTIME_DIR host.registration.json) | ConvertFrom-Json
-            $record.hostId | Should -Be 'fixture-host-id'
-            $record.hostType | Should -Be (Get-HostType)
+            $record.hostID | Should -Be 'fixture-host-id'
+            $record.hostPlatform | Should -Be (Get-HostPlatform)
             $record.activeExtensions | Should -Contain pool-control-service
             $record.extensionTargets.'pool-control-service' | Should -Be 'http://192.0.2.10:8081'
         } finally {

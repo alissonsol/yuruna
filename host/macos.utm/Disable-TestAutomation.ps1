@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d0dcad-5f1c-4177-8e40-8f43c9920e55
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@
 
     The host controller is removed with or without a capture: its session
     yuruna-controller is ended, its files are removed once nobody holds its
-    lock, and then a temporary sudo rule a host update left and the sudoers
+    lock, and then a temporary sudoers rule a host update left and the sudoers
     entry /etc/sudoers.d/yuruna-host-update-access. Refuses while a host
     update is claimed, and when one is claimed while the session ends.
 
@@ -75,7 +75,7 @@ if ($queue.Status -notin $journalReadable) {
     exit 1
 }
 if ($queue.Claimed) {
-    Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_update_claimed' -Arguments @{ requestId = "$($queue.Claimed['requestId'])" })
+    Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_update_claimed' -Arguments @{ requestID = "$($queue.Claimed['requestId'])" })
     exit 1
 }
 
@@ -96,15 +96,15 @@ $skipped  = [System.Collections.Generic.List[string]]::new()
 # Pass the script's bound cmdlet: WhatIf preferences do not cross module scope.
 $Script:DisableCmdlet = $PSCmdlet
 
-# --- REGION: Restore-Knob
-function Restore-Knob {
+# --- REGION: Restore-CapturedSetting
+function Restore-CapturedSetting {
     param(
         [Parameter(Mandatory)][string]$Name,
         [Parameter(Mandatory)][string]$Description,
         [Parameter(Mandatory)][scriptblock]$Apply,
         [scriptblock]$Absent
     )
-    Invoke-HostKnobRestore -State $state -Name $Name -Description $Description `
+    Restore-HostAutomationSetting -State $state -Name $Name -Description $Description `
         -Apply $Apply -Absent $Absent -Cmdlet $Script:DisableCmdlet -Restored $restored -Skipped $skipped
 }
 
@@ -138,7 +138,7 @@ if ($PSCmdlet.ShouldProcess('yuruna-controller', (Format-YurunaOperatorMessage -
         exit 1
     }
     if ($queueNow.Claimed) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_update_claimed_session_ended' -Arguments @{ requestId = "$($queueNow.Claimed['requestId'])" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_update_claimed_session_ended' -Arguments @{ requestID = "$($queueNow.Claimed['requestId'])" })
         exit 1
     }
     $lockState = Get-HostUpdateControllerLockState
@@ -160,7 +160,7 @@ if ($PSCmdlet.ShouldProcess('yuruna-controller', (Format-YurunaOperatorMessage -
     if ($controllerGone) {
         # rm -f also succeeds when there is no such file, which a test
         # account cannot see in /etc/sudoers.d.
-        if (-not (Remove-HostUpdateSudoRule -HostType 'host.macos.utm' -Confirm:$false)) {
+        if (-not (Remove-HostUpdateSudoersRule -HostPlatform 'host.macos.utm' -Confirm:$false)) {
             $skipped.Add((Format-YurunaOperatorMessage -Key 'host.host_update_rule_not_removed'))
         }
         if (Remove-HostUpdateAccessEntry -Confirm:$false) { $restored.Add((Format-YurunaOperatorMessage -Key 'host.host_update_access_entry_removed')) }
@@ -174,7 +174,7 @@ if ($PSCmdlet.ShouldProcess('yuruna-controller', (Format-YurunaOperatorMessage -
 foreach ($key in @('displaysleep', 'sleep', 'disksleep')) {
     foreach ($scope in @('ac', 'battery')) {
         $flag = if ($scope -eq 'ac') { '-c' } else { '-b' }
-        Restore-Knob -Name "pmset/$scope/$key" -Description "pmset $key ($scope)" -Apply {
+        Restore-CapturedSetting -Name "pmset/$scope/$key" -Description "pmset $key ($scope)" -Apply {
             param($v)
             $r = Invoke-YurunaSudo -Argument @('pmset', $flag, $key, "$v") -TolerateBlocked
             if ($r.ExitCode -ne 0) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_9a7684fc14fabdb7' -Arguments @{ flag = "$flag"; key = "$key"; v = "$v"; exitCode = "$($r.ExitCode)"; output = "$($r.Output)" }) }
@@ -199,7 +199,7 @@ foreach ($guard in (Get-MacPmsetGuardList)) {
             if ($r.ExitCode -ne 0) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_9e5168a03fb971f1' -Arguments @{ key = "$key"; absentValue = "$absentValue"; exitCode = "$($r.ExitCode)"; output = "$($r.Output)" }) }
         }.GetNewClosure()
     } else { $null }
-    Restore-Knob -Name "pmset/guard/$key" -Description "pmset $key" -Apply {
+    Restore-CapturedSetting -Name "pmset/guard/$key" -Description "pmset $key" -Apply {
         param($v)
         $r = Invoke-YurunaSudo -Argument @('pmset', '-a', $key, "$v") -TolerateBlocked
         if ($r.ExitCode -ne 0) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_c3577106b0f799eb' -Arguments @{ key = "$key"; v = "$v"; exitCode = "$($r.ExitCode)"; output = "$($r.Output)" }) }
@@ -223,12 +223,12 @@ foreach ($spec in @(
     $dDelete = @(Get-MacDefaultsCommandArgument -Verb 'delete' -DefaultsArgs $spec.Args)
     $dLabel  = ($spec.Args -join ' ')
     $dIsBool = ($spec.Type -eq '-bool')
-    Restore-Knob -Name "defaults/$($spec.Key)" -Description $spec.Desc -Apply {
+    Restore-CapturedSetting -Name "defaults/$($spec.Key)" -Description $spec.Desc -Apply {
         param($v)
         # See https://yuruna.link/42e220c4-0004
         $value = if ($dIsBool) { if ("$v".Trim() -in @('0', 'false', 'no', 'NO', 'FALSE')) { 'false' } else { 'true' } } else { "$v" }
         & defaults @dWrite $value
-        if ($LASTEXITCODE -ne 0) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_4e1b665678bb8be4' -Arguments @{ dLabel = "$dLabel"; lASTEXITCODE = "$LASTEXITCODE" }) }
+        if ($LASTEXITCODE -ne 0) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_4e1b665678bb8be4' -Arguments @{ dLabel = "$dLabel"; lastExitCode = "$LASTEXITCODE" }) }
     }.GetNewClosure() -Absent {
         # The key did not exist before automation, so delete rather than write a
         # zero: macOS treats "unset" and "set to the default value" differently
@@ -250,10 +250,10 @@ foreach ($corner in @('tl', 'tr', 'bl', 'br')) {
         $dDelete = @(Get-MacDefaultsCommandArgument -Verb 'delete' -DefaultsArgs $dArgs)
         $dLabel  = ($dArgs -join ' ')
         $before = $restored.Count
-        Restore-Knob -Name "defaults/dock/wvous-$corner-$part" -Description "Hot corner $corner ($part)" -Apply {
+        Restore-CapturedSetting -Name "defaults/dock/wvous-$corner-$part" -Description "Hot corner $corner ($part)" -Apply {
             param($v)
             & defaults @dWrite "$v"
-            if ($LASTEXITCODE -ne 0) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_4e1b665678bb8be4' -Arguments @{ dLabel = "$dLabel"; lASTEXITCODE = "$LASTEXITCODE" }) }
+            if ($LASTEXITCODE -ne 0) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_4e1b665678bb8be4' -Arguments @{ dLabel = "$dLabel"; lastExitCode = "$LASTEXITCODE" }) }
         }.GetNewClosure() -Absent {
             & defaults @dDelete 2>$null
         }.GetNewClosure()
@@ -267,7 +267,7 @@ if ($cornerChanged -and $PSCmdlet.ShouldProcess('Dock', (Format-YurunaOperatorMe
 }
 
 # --- REGION: Unified screen lock and auto-logout
-Restore-Knob -Name 'sysadminctl/screenLock' -Description (Format-YurunaOperatorMessage -Key 'host.unified_screen_lock_description') -Apply {
+Restore-CapturedSetting -Name 'sysadminctl/screenLock' -Description (Format-YurunaOperatorMessage -Key 'host.unified_screen_lock_description') -Apply {
     param($v)
     # The captured string is sysadminctl's own status line, e.g.
     #   "screenLock delay is 300.000000 seconds"  /  "screenLock is off"
@@ -293,7 +293,7 @@ Restore-Knob -Name 'sysadminctl/screenLock' -Description (Format-YurunaOperatorM
     if ($r.ExitCode -ne 0) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_35a1dbbdd2006dae' -Arguments @{ target = "$target"; output = "$($r.Output)" }) }
 }
 
-Restore-Knob -Name 'autologout' -Description 'Auto-logout delay' -Apply {
+Restore-CapturedSetting -Name 'autologout' -Description 'Auto-logout delay' -Apply {
     param($v)
     $r = Invoke-YurunaSudo -Argument @('defaults', 'write', '/Library/Preferences/.GlobalPreferences', 'com.apple.autologout.AutoLogOutDelay', '-int', "$v") -TolerateBlocked
     if ($r.ExitCode -ne 0) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_37d35a4c65c7d70a' -Arguments @{ output = "$($r.Output)" }) }
@@ -303,7 +303,7 @@ Restore-Knob -Name 'autologout' -Description 'Auto-logout delay' -Apply {
 }
 
 # --- REGION: Host clock
-Restore-Knob -Name 'networktime' -Description 'Network time' -Apply {
+Restore-CapturedSetting -Name 'networktime' -Description 'Network time' -Apply {
     param($v)
     $onOff = if ("$v" -match 'On') { 'on' } else { 'off' }
     $r = Invoke-YurunaSudo -Argument @('systemsetup', '-setusingnetworktime', $onOff) -TolerateBlocked

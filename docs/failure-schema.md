@@ -71,7 +71,7 @@ Top-level fields, in order:
 | `description` | string | The step's `description:`. |
 | `vmName` / `guestKey` | string | Failing guest identity. |
 | `timestamp` | string | UTC `yyyy-MM-dd HH:mm:ss`. |
-| `failureClass` | enum | Machine-routable class. The canonical set lives in [`Test.FailureTaxonomy`](../test/modules/Test.FailureTaxonomy.psm1) (one source of truth for the verb `ValidateSet` and the event-schema validator). Guest/sequence classes come from the failing verb's registration; `unknown` when the verb is unresolved; `pattern_matched_failure` when `Wait-ForText` short-circuited on a hard-block pattern; the host infra classes `provisioning_failure` / `bootstrap_sync` / `plan_invalid` / `network_timeout` / `hypervisor_unresponsive` come from the runner's infra stages (see [Infra-stage records](#infra-stage-records)). |
+| `failureClass` | enum | Machine-routable class. The canonical set lives in [`Test.FailureTaxonomy`](../test/modules/Test.FailureTaxonomy.psm1) (one source of truth for the verb `ValidateSet` and the event-schema validator). Guest/sequence classes come from the failing verb's registration; `unknown` when the verb is unresolved; `pattern_matched_failure` when `Wait-ForText` short-circuited on a hard-block pattern; the host infra classes `provisioning_failure` / `bootstrap_sync` / `plan_invalid` / `image_media_required` / `network_timeout` / `hypervisor_unresponsive` come from the runner's infra stages (see [Infra-stage records](#infra-stage-records)). |
 | `docUrl` | string | Where the class's meaning and first check are documented: the failure schema's link with the class's anchor, as in `https://yuruna.link/42820e91#failure-class-network_timeout`, the [class table](#why-each-infra-failure-class-exists) row the Yuruna hosts dashboard also links to; the schema itself for a value outside the taxonomy. Mirrored on the event. |
 | `severity` | enum | `hard` / `soft` from the verb; `unknown` when unresolved. |
 | `suggestedRecoveries` | string[] | Verb's `SuggestedRecoveries` (always a JSON array, never `null`). |
@@ -97,7 +97,7 @@ A reproduction an operator or autonomous remediator can run without reconstructi
 
 | Field | Notes |
 |---|---|
-| `command` | `pwsh test/Debug-TestSequence.ps1 -SequenceName <name> [-GuestKey <k>] [-VMName <vm>] -logLevel Debug`. Re-runs the failing sequence (and its dependency chain) deterministically. It deliberately **omits** `-StartStep`: `stepNumber` / `resumeFromStep` are **file-local** (1-based within this sequence file), but `Debug-TestSequence -StartStep` is **chain-global**, so a naive `-StartStep` would mis-target a leaf that still has an unbuilt baseline. |
+| `command` | `pwsh test/Debug-TestSequence.ps1 -SequenceName <name> [-GuestKey <k>] [-VMName <vm>] -LogLevel Debug`. Re-runs the failing sequence (and its dependency chain) deterministically. It deliberately **omits** `-StartStep`: `stepNumber` / `resumeFromStep` are **file-local** (1-based within this sequence file), but `Debug-TestSequence -StartStep` is **chain-global**, so a naive `-StartStep` would mis-target a leaf that still has an unbuilt baseline. |
 | `runnerScript` / `entrypoint` | `test/Debug-TestSequence.ps1` / `Debug-TestSequence`. |
 | `sequenceName` | Same as the top-level field. |
 | `resumeFromStep` | The file-local failing step. Safe to pass as `-StartStep` only when the sequence has no unbuilt baseline (the warm / `requiresSnapshot` path, or a baseline-less sequence). |
@@ -120,7 +120,7 @@ These appear on **both** step and crash records (a crash after step N began stil
 
 | Field | Notes |
 |---|---|
-| `hostType` | e.g. `host.windows.hyper-v`. |
+| `hostPlatform` | e.g. `host.windows.hyper-v`. |
 | `matchedFailurePattern` | The hard-block pattern `Wait-ForText` matched, or `null`. |
 | `stepFailurePhase` | Which part of a wait-then-type step failed: `wait` (the screen never showed what the step waited for), `input`, or empty. A step that failed in its wait is filed as `ocr_timeout` whatever class the verb registers, because the verb's class describes the part after the wait: a `passwdPrompt` whose prompt never appeared is not a rejected password. A `tapOn` whose click failed after its label was found is `input` and is filed as `host_io_blocked`, with the recoveries `inputText` registers, unless the fault is deterministic. |
 | `fromStep` | Step records only: the sentence the failed step was generated from, with secret values and extension calls shown as `***`; `''` for a step that no sentence generated. When a `retry` fails the record describes the `retry` step, so the value is that step's. |
@@ -160,12 +160,12 @@ Use the comparison alongside the other measurements to judge guest progress.
 | `progressAdvisory` | Independent observations: `outputStaticSeconds`, `heartbeatAgeSeconds`, SSH responsiveness, `clockWarnings` and an advisory verdict. `sshResponsiveness` is `unresponsive` when the harness killed the evidence client or when the client itself reported a dead path (exit 255 with a connect timeout, no route, an unreachable network, a refusal or a name that did not resolve); it is `unavailable` only when no transport was measured. `clockWarnings` lists the codes the clock analysis of the step's recorder samples raised (for example `cpu-idle-exceeds-boot-uptime`), and a nonempty list adds the `guest-clock-anomaly` signal, which is evidence about the guest's time base and never a stall signal on its own. `kernelFaults` lists the kinds counted for the step, those in `causeGuestKernelFault`, and a nonempty list adds the `guest-kernel-fault` signal, likewise listed and never scored: a report that reached the console says the kernel saw a stall, not how long the guest stopped, and `clock-jump` says the guest's time base moved, not that the guest stopped. `noInterruptsServicedSeconds` is the longest run of any processor that serviced no interrupt in the failed wait's `guestLivelock.processorWindow`, `null` when no host recording read the processors, and a run of at least 60 seconds adds the `no-interrupts-serviced` signal: healthy processors show such a run for a sample interval or two, so it names a processor the guest kernel stopped servicing before the window's own 120-second list or the livelock verdict does. It is listed only and left out of the verdict, which reads as it would without it. At least two sustained stall signals yield `progress-suspect`; absent measurements stay null/unavailable. Output is observed during tail-confined waits too, without enabling their disabled recovery signals. `automaticRecoveryAllowed` is always false. |
 | `pauseBeforeStepSeconds` | Seconds an operator hold ran, when one was released before the failing step. The pause gate holds the runner and not the guest, so a prompt the guest printed once during the hold is off the screen the resumed step then has to read -- which looks identical to a prompt that never printed. `0` when there was no hold. |
 | `pauseReleasedAtUtc` | When that hold ended, so it can be placed against the step's own start. `''` when there was no hold. |
-| `vmState` / `vmStateWaitedSeconds` / `vmStateRequestedAtUtc` | Set by `stopVm` and `startVm` when the guest never reached the stopped state: the state the host reported when the wait gave up, how long it waited, and when the shutdown was requested. The class is then `vm_not_stopped`, and the event carries `causeVmState` and `causeVmStateWaitedSeconds`. A `startVm` step with `installPowerOff` waits for an install's own power-off and requested no shutdown, so when the power-off never comes it keeps the verb's `provisioning_failure`. `''` and `0` otherwise. |
+| `vmState` / `vmStateWaitedSeconds` / `vmStateRequestedAtUtc` | Set by `stopVM` and `startVM` when the guest never reached the stopped state: the state the host reported when the wait gave up, how long it waited, and when the shutdown was requested. The class is then `vm_not_stopped`, and the event carries `causeVmState` and `causeVmStateWaitedSeconds`. A `startVM` step with `installPowerOff` waits for an install's own power-off and requested no shutdown, so when the power-off never comes it keeps the verb's `provisioning_failure`. `''` and `0` otherwise. |
 | `firstGuestSilenceUtc` / `firstGuestSilenceSource` | The earliest moment in the current sequence at which the guest stopped answering, and the mechanism that saw it: an SSH transport dropped mid-command, typed input the console never acknowledged, a diagnostic no rung could reach, or a shutdown request the guest ignored. Set once per sequence by the first observer and never cleared by a later step, so a record names the first symptom rather than the step that finally gave up. `''` when nothing observed a silence. |
 | `launcherRejection` | Set by `fetchAndExecute` when the guest launcher (`yfe --gui`) refused the typed compact envelope, read from the record the launcher leaves under the envelope digest: `{ code, attempt, receivedChars, expectedChars, receivedSha256, expectedSha256, payloadState }`. Every refusal comes before the payload runs, so the class stays the matched failure pattern while this names what the keyboard delivered: one more received character than typed is a key that repeated. A `YFE_GUI_ENCODING` or `YFE_GUI_DIGEST` refusal with `payloadState` `NOT_PREPARED` is typed once more within the step, and a `retry_attempt` event with `stack` `gui-envelope` records it; `attempt` names the attempt this refusal ended. `null` when the launcher refused nothing or predates the record. Mirrored on the event as `causeLauncherRejection` (the code, `''` when none). |
 | `retryExhausted` | The last guest retry that gave up anywhere in the failing step's execution log, read when the runner's failure path finds the step's own log (`executionLog.state` `current`): `{ label, outcome, url, httpStatus, rc, attempts, maxAttempts, windowSeconds, elapsedSeconds, atSeconds, logEndSeconds }` from that retry's `YURUNA_RETRY` outcome record ([retry telemetry](#42820e91-0011)). `outcome` is `exhausted` when the retry's attempts or window ran out and `permanent` when its classifier stopped it, as on a `404`. `url` (scheme, host and path) and `httpStatus` (the re-probed status, `0` for no answer) come only from `curl_retry` and `wget_try`; a field the record lacks is `null`. The OCR tail shows the same URL and status as the camera read them, which a search for the host or the status misses; this field names them as the guest printed them. The retry it names did not necessarily end the step: a script can continue past a retry that gave up and fail later on something else, as `guest/shared/ubuntu.k8s.sh` falls back to apt when the mkcert release download fails. `atSeconds` and `logEndSeconds` tell the two apart: they are the wrapper's stamps, in seconds since it started, on the outcome record and on the log's last stamped line, and a retry that ended the step gave up within seconds of the log's end. A nested log holds each line twice, stamped by both wrappers, and `atSeconds` takes the later stamp, the outer wrapper's, whose clock also stamps the log's last line. Both are `null` in a log without stamps. Failures that one upstream outage ended read as one when a reader keeps the records whose `atSeconds` is within seconds of `logEndSeconds`. Absent when no retry gave up or the log is not the step's own. The `step_failure` event has been sent before the log is read, so the failure's `remediation_recommended` event carries it as `causeRetryExhausted`. |
 | `aptIndexMismatch` | Set by `sshFetchAndExecute` when apt reported an index that disagrees with its `InRelease` (`File has unexpected size` or `Hash Sum mismatch`): `{ kind, url, receivedBytes, expectedBytes, server, releaseFileCreated, occurrences, proxyCopy, proxyPurgeStatus }`, from the last such line, which is the attempt the step failed on. `server` is the address and port apt named, which is the caching proxy when the fetch went through it; `proxyCopy` and `proxyPurgeStatus` are what `apt_retry` reported of the proxy's stored copy and of the `PURGE` it sent (see [Healing an apt index](network.md#4220a755-005e)). The class stays `script_error`, because the script did fail; this field says the fix is in the cache or at the origin. `null` when apt reported no such line. Mirrored on the event as `causeAptIndexMismatch` (the URL, `''` when none). |
-| `aptUpdateStall` | Set by `fetchAndExecute` and `sshFetchAndExecute` when `apt-get update`, the one call the guest update scripts bound (see [Bounding apt-get update](network.md#4220a755-0006)), failed after `apt_retry`'s per-attempt bound killed at least one of its attempts: `{ stalledAttempts, maxAttempts, boundSeconds, rc, server, pendingSources, failedSources, summary }`. `stalledAttempts` lists the attempts the bound killed and `rc` is the last one's exit (`124`, or `137` when the kill backstop fired). From the guest's own output, `pendingSources` names each `InRelease` (host, path and suite) whose last line in the last killed attempt was `Ign` -- still being fetched when the bound fired -- and `failedSources` each one that ended `Err`; `server` is the address and port apt named for a failure, which is the caching proxy when the fetch went through it, so this field alone cannot tell a stalled origin from a stalled proxy. At the console the record is first built from the screen, which yields only the stall lines: a host name read through OCR can be damaged, so the sources and the server stay empty there until the guest's own log of the same invocation (`last-fetch-and-execute.log`, read after the event is sent) replaces the reading in this file. `summary` reads `attempt 1,2 of 2 killed at 300s (rc=124) via <server>; pending <sources>; failed <sources>`. The class stays the matched failure pattern. `null` when no attempt was killed or a later attempt succeeded: `apt_retry` prints nothing on success, so a kill counts only when it hit the call's last attempt or `apt_retry`'s closing line for the update follows it, and on the screen, which shows neither that line nor the attempt banners, only a kill of the last attempt counts. Mirrored on the event as `causeAptUpdateStall` (the summary the record was built with, `''` when none). |
+| `aptUpdateStall` | Set by `fetchAndExecute` and `sshFetchAndExecute` when `apt-get update`, the one call the guest update scripts bound (see [Bounding apt-get update](network.md#4220a755-0006)), failed after `apt_retry`'s per-attempt bound killed at least one of its attempts: `{ stalledAttempts, maxAttempts, boundSeconds, rc, server, pendingSources, failedSources, summary }`. `stalledAttempts` lists the attempts the bound killed and `rc` is the last one's exit (`124`, or `137` when the kill backstop fired). From the guest's own output, `pendingSources` names each `InRelease` (host, path and suite) whose last line in the last killed attempt was `Ign` -- still being fetched when the bound fired -- and `failedSources` each one that ended `Err`; `server` is the address and port apt named for a failure, which is the caching proxy when the fetch went through it, so this field alone cannot tell a stalled origin from a stalled proxy. At the console the record is first built from the screen, which yields only the stall lines: a hostname read through OCR can be damaged, so the sources and the server stay empty there until the guest's own log of the same invocation (`last-fetch-and-execute.log`, read after the event is sent) replaces the reading in this file. `summary` reads `attempt 1,2 of 2 killed at 300s (rc=124) via <server>; pending <sources>; failed <sources>`. The class stays the matched failure pattern. `null` when no attempt was killed or a later attempt succeeded: `apt_retry` prints nothing on success, so a kill counts only when it hit the call's last attempt or `apt_retry`'s closing line for the update follows it, and on the screen, which shows neither that line nor the attempt banners, only a kill of the last attempt counts. Mirrored on the event as `causeAptUpdateStall` (the summary the record was built with, `''` when none). |
 | `installerFailure` | What an Ubuntu installer that failed during the step reported through the seed's [error-commands upload](vmconfig.md#429f3d06-002f), from the newest bucket written since the step started: `{ kind, summary, missingPackages, lines, artifacts }`. `kind` is `package-index-inconsistent` (the apt index requires packages it does not carry, named in `missingPackages`), `apt-unreachable` (apt could not connect; `summary` names the endpoint, which is the caching proxy when the install went through it), `apt-fetch-failed`, `apt-error`, or `unclassified` (apt stated nothing, as when storage failed first). `lines` holds apt's own words and `artifacts` the bucket's path under the host service. The event carries `causeInstallerFailure`, including on the `initialize-lab` infra event a lab stage sends. `null` when no installer reported a failure. |
 | `loginEcho` | The user name the guest's `login` refused with keystrokes missing, read when a console wait failed (`waitForText`, `waitForTextWithNudge`, `waitForAndEnter`, or a `passwdPrompt` still waiting for its prompt, before it typed): `{ expected, received, source, lostLeadingCharacters }`. `expected` is the sequence's `username` variable, which step descriptions already show. `source` `serial` reads `login`'s own `FAILED LOGIN <n> FROM <tty> FOR <name>,` lines on the serial console after the step's mark (Hyper-V only), where the newest refusal decides; `ocr` reads, on the wait's last screen, each `<host> login: <name>` echo followed by `Login incorrect`, so an OCR misreading of a name `login` accepted is never reported. A refusal stops counting once `login` accepted a name after it: on the serial console, `login`'s `pam_unix(login:session)` line; on the screen, a shell prompt (`<user>@<host>:`). A later attempt that sent the name intact therefore records nothing, whether `login` accepted it or refused its password (a refusal of `expected` itself is a rejected password, never a lost keystroke). The serial console decides whenever it holds a refusal of the name, even one a later login dropped; the screen is read only when it holds none. The screen's text holds each OCR engine's reading, one after another, in engine order rather than in the order of the attempts, so the screen decides only when every refusal it still shows names the same name, and records nothing when they differ. `received` only ever holds characters of `expected`, in order: anything else typed at a login prompt, such as a command or a password sent to the wrong prompt, is never recorded. `lostLeadingCharacters` counts the missing leading characters when `received` is a suffix of `expected`, else `null`. Evidence only: the class, the advisory and the recovery are unchanged. `null` when the step is `sensitive`, when it is a `passwdPrompt` that failed while typing its always-sensitive text, when the sequence has no `username`, or when no such refusal was found. Mirrored on the event as `causeLoginEcho`: `<received> for <expected> (<source>, <n> leading lost)`, without the count when it is `null`, and `''` when none. |
 | `hostInputFault` | Set when the step's last key, text or click send failed, as the transport reported it: `{ action, kind, reason, transport, detail, delivered, total }`. `kind` `deterministic` is a send that fails the same way on every attempt -- `reason` `unmappable-character` for text the transport's key map cannot type, with `detail` naming each character by code point and position, never by value; `unknown-key` for a key name no map defines; `action-unavailable` for an action the host never registered; `click-kind-unsupported` for a click kind the host's pointer provider cannot send (`detail` the kind); `invalid-frame` for a KVM click with no usable frame size; `no-absolute-pointer` for a KVM guest with no absolute pointer device; and, recorded by `tapOn` before or instead of a click, `invalid-argument` for a step option it cannot use (`detail` names the field and value), `ambiguous-label` for a whole-word label read more than once without `nth`, and `locator-unavailable` for a host without Tesseract -- and files the step as `plan_invalid` with `pause_and_inspect`, where the input verbs register the retryable `host_io_blocked`; a sequence `retry` around it stops after that attempt with `retrySuppressionReason` `deterministic-input-fault`. `kind` `transient` (`connection-unavailable`, `write-failed`, `send-failed`, `delivery-unknown`, `provider-error`, `unspecified`) keeps the verb's class. `delivered` counts the characters written before the failure, `-1` when that is unknown. For a click, `delivered` and `total` count the button events QEMU acknowledged and the events the click planned, `delivered` being `-1` when a press may have reached the guest unconfirmed; `send-failed` on a click means the failing monitor call sent nothing, while `delivered` keeps the events acknowledged before it. Nothing is typed when a character has no key, so the guest never receives a different string than the step asked for. `null` when no send failed, or when a later send of the step succeeded. Mirrored on the event as `causeHostInputFault` (the reason, `''` when none). |
@@ -199,7 +199,7 @@ stopped servicing the processor by tens of seconds while it still spins in
 guest code. The seconds are `0` outside such a run and `null` when the
 recording holds no raw interrupt counts. The window lists `noInterruptsServicedProcessors`, the processors whose
 run reached 120 seconds (see
-[guest kernel wedges](host-hyperv.md#42dc5bb9-0014)). The verdict is recorded on a
+[guest kernel stalls](host-hyperv.md#42dc5bb9-0014)). The verdict is recorded on a
 timed-out wait and on a wait that a failure pattern ended, so a script that
 gave up on the console carries the processors' state at that moment.
 
@@ -315,11 +315,11 @@ authoritative one durable:
   dispatcher to recover it.
 
 Schema-versioned (`schemaVersion` = `1`), written through the atomic,
-no-BOM state-file primitive. Fields: `timestamp`, `runId` (the run that produced it), `failureClass`,
+no-BOM state-file primitive. Fields: `timestamp`, `runID` (the run that produced it), `failureClass`,
 `severity`, `recommendation` (from the canonical recovery vocabulary),
 `rationale`, `actions` (string[]), `handledBy`, `autoApply`, `source`, plus
 `outerFailureClass` when the dispatcher routed past a `retry_exhausted`
-wrapper, and the correlation fields (`vmName`, `guestKey`, `hostType`,
+wrapper, and the correlation fields (`vmName`, `guestKey`, `hostPlatform`,
 `stepNumber`, `actionVerb`, `sequenceName`) the failure carried.
 
 `autoApply` is **always `false` today**: the dispatcher records what should
@@ -346,42 +346,42 @@ normal step:
 ### Infra-stage records
 
 Host stages that fail outside the sequence engine (GitPull, ProjectClone,
-Resolve-CyclePlan, capability gate, folder-check, GetImage, New-VM,
-Start-VM, New-VM.Resource) write a schema-v2 `last_failure.json` +
+Resolve-CyclePlan, capability gate, folder-check, GetImage, New-YurunaVM,
+Start-YurunaVM, New-YurunaVM.Resource) write a schema-v2 `last_failure.json` +
 `step_failure` event via `New-InfraFailureRecord`, so the remediation
 loop can route on them like any other failure. They carry `reason` =
 `infra`, `classificationSource` = `infra-stage`, `stepNumber` = `0`, and
 `actionVerb` = the stage name. The class maps the stage to a routable
-recovery: `provisioning_failure` (New-VM/Start-VM -- `retry_with_backoff`),
+recovery: `provisioning_failure` (New-YurunaVM/Start-YurunaVM -- `retry_with_backoff`),
 `network_timeout` (GetImage unless the stage said otherwise -- below -- and a
 git failure whose DNS/TCP probe failed -- `retry_with_backoff`), `bootstrap_sync` (ProjectClone, or a non-network
 git divergence -- `operator_intervention_required`), `plan_invalid`
 (Resolve-CyclePlan / capability gate / folder-check --
 `operator_intervention_required`), and `pool_storage_full`
 (PoolStorageSpaceCheck / PoolStorageMove -- `operator_intervention_required`;
-written by the OUTER loop rather than the sequence engine, since a share that
+written by the Outer runner rather than the sequence engine, since a share that
 cannot hold the results is discovered either before the cycle spawns or after it
 finishes), and `hypervisor_unresponsive` (HypervisorControl, the pre-cycle
 probe of the hypervisor's control channel, or a host action whose VM start
 reported the channel hung -- `operator_intervention_required`). A GetImage or
-New-VM stage that knows why it failed says so before it exits:
+New-YurunaVM stage that knows why it failed says so before it exits:
 `Write-YurunaProvisionResult` writes `{ kind, failureClass, message }` to
 `<log>/provision/<guestKey>.<stage>.json` (`GetImage` or `NewVM`), the path
-`Invoke-GetImage` and `Invoke-PerGuestNewVM` name in `YURUNA_PROVISION_RESULT`
+`Invoke-GuestImageScript` and `Invoke-GuestVMBuilder` name in `YURUNA_PROVISION_RESULT`
 for that run after deleting any earlier record. `kind` is closed: `network`
 (`network_timeout`), `integrity` (`source_integrity`: a checksum or signature
 failure, which another download of the same bytes repeats), `unsupported`
-(`plan_invalid`: the host cannot run the stage, such as an architecture the
-image does not ship for or a Windows ISO only the operator can supply), `tool`
+(`plan_invalid` for an unsupported host or architecture), `media`
+(`image_media_required` when a supported guest needs a Windows ISO), `tool`
 (`provisioning_failure`) and `unresponsive` (`hypervisor_unresponsive`: a
-hypervisor call that did not answer within its deadline). Every Get-Image
+hypervisor call that did not answer within its deadline). Every Save-YurunaVMImage
 script records the kinds it can name, and the shared download helpers record
 `network` or `integrity` themselves; a GetImage stage that records nothing keeps
-`network_timeout`, a New-VM stage that records nothing keeps
-`provisioning_failure`, and a guest with no `Get-Image.ps1` on the host is
-`plan_invalid`. A driver's Start-VM result carries the same classes in its
+`network_timeout`, a New-YurunaVM stage that records nothing keeps
+`provisioning_failure`, and a guest with no `Initialize-GuestImage.ps1` on the host is
+`plan_invalid`. A driver's Start-YurunaVM result carries the same classes in its
 `failureClass` field (a start the hypervisor never answered is
-`hypervisor_unresponsive`), and the Start-VM stage is filed under it. That
+`hypervisor_unresponsive`), and the Start-YurunaVM stage is filed under it. That
 result's `kind` is the driver's own vocabulary, not the closed set above:
 Hyper-V names `storage-capacity` and `error`, UTM its Apple Event outcomes
 (`apple-event`, `qemu`, `absent`, `unresolved`, `none`), so a consumer routes
@@ -425,7 +425,7 @@ cycle remains a provisioning failure with its original evidence.
 
 Two classes carry top-level fields that their recovery handler quotes. A
 record filed or re-filed as `host_network_degraded` carries `hostNetworkSwitch`
-(the host's External vSwitches, comma-separated) and
+(the host's Hyper-V external switches, comma-separated) and
 `hostNetworkVerdict` (the classifier's verdict for each, in the same order). A
 `dhcp_identity_unbounded` record carries `previousAddress` and
 `currentAddress`, the two addresses of the first guest that was rebuilt under
@@ -455,7 +455,7 @@ and the partial results are under the suffixed name. The row is keyed on
 `cycleStartTimeUtc`, so the `fault` -> `paused` pair one kill produces writes one
 row, and a cycle that did reach `Complete-Run` keeps its own richer row. The
 record's `failureClass` is copied onto the live `lastFailure` when the inner
-left none, which is what stops a killed cycle from reaching the pool
+left none, which is what stops a killed cycle from reaching the Yuruna hosts
 dashboard's class breakdown as `unknown`.
 
 <a id="42820e91-000c"></a>
@@ -559,12 +559,19 @@ each time is never trapped. Enabled by default; set
 `cycle.guestQuarantine.enabled: false` to disable. Tripping the threshold
 emits one `guest_quarantined` event: `event` = `guest_quarantined`,
 `timestamp`, `guestKey`, `failureClass`, `consecutiveFailures`, `skipCycles`,
-`quarantinedUntilCommit` (and `vmName` / `hostType` /
+`quarantinedUntilCommit` (and `vmName` / `hostPlatform` /
 `quarantinedUntilProjectCommit` when known). The skipped guest is also
 flagged on `status.json` (`guests[].quarantined` +
 `quarantinedUntilCommit`) so the dashboard shows a **quarantined** pill -- the
 skip is loud, never a silent pass. The emit is best-effort
 (`Send-CycleEventSafely`) and never fails the cycle.
+
+The `cycle_end` event records `quarantinedGuestCount` for skipped guests.
+A pass with any such skips sets `degraded` to true. The pool summary
+(`/api/v1/pool-stats`) includes degraded cycles in the pass total and
+reports their count separately. It sums guest skips across passes and
+failures in the selected time range. A guest skipped in three cycles
+therefore contributes three skips.
 
 <a id="42820e91-000e"></a>
 
@@ -651,7 +658,7 @@ through to the normal teardown + cold re-provision, so warm resume is
 safe-on-failure. Enabled by default; set `cycle.warmResume.enabled: false`
 to disable. Each attempt emits a `warm_resume` event: `event` = `warm_resume`,
 `timestamp`, `guestKey`, `sequenceName`, `resumeFromStep`, `attempt`, plus
-`failureClass` / `vmName` / `hostType` when known -- so a run that only passed
+`failureClass` / `vmName` / `hostPlatform` when known -- so a run that only passed
 because it resumed stays queryable, never a silent pass.
 
 <a id="42820e91-0010"></a>
@@ -703,7 +710,7 @@ event: `timestamp`, `event`, `guestKey`, `sequenceName`, `resumeFromStep` and a
 `reason` token -- `no-restore-point`, `restore-point-missing`,
 `safety-check-unavailable` or `page-session-ended` -- plus `replayClass` (what
 made the step unsafe; absent for `page-session-ended`), `failureClass`, `vmName`
-and `hostType` when known. Without it a declined
+and `hostPlatform` when known. Without it a declined
 recovery is invisible: the cycle fails with its original class.
 
 When a rewind happens the event carries `checkpointStep` (the step that failed)
@@ -732,7 +739,7 @@ The three retry stacks emit a structured attempt record so a flaky retry is
 queryable in `cycle.events.ndjson`, not just buried in the human log:
 
 - **`Yuruna.Retry`** (pwsh: tofu init/plan/apply and the helm/kubectl
-  deployment tools, wherever `Set-Resource`, `Set-Component` and `Set-Workload`
+  deployment tools, wherever `Deploy-Resource`, `Publish-Component` and `Deploy-Workload`
   run) emits `retry_attempt` before each backoff and `retry_exhausted` on the
   final failure -- best-effort (`Send-CycleEventSafely` is Get-Command-guarded, so a
   standalone tofu run that never loaded `Test.Log` is unaffected). It emits
@@ -918,7 +925,7 @@ is additive (old readers ignore it).
 ## Remediation dispatcher
 
 The `failureClass` token on the record above is drawn from the enum in
-[`Test.SequenceAction`](../test/modules/Test.SequenceAction.psm1). The
+[`Test.Action`](../test/modules/Test.Action.psm1). The
 remediation dispatcher in
 [`test/modules/Test.Remediation.psm1`](../test/modules/Test.Remediation.psm1)
 maps that token to an actionable recommendation. Without it, an operator
@@ -969,9 +976,10 @@ choosing a recovery. The canonical list comes from
 | <a id="failure-class-input_lost"></a>`input_lost` | Typed shell input did not launch the payload; guest-side checks confirmed it never ran. | Inspect the console and input-delivery diagnostics before repeating the step. |
 | <a id="failure-class-hypervisor_unresponsive"></a>`hypervisor_unresponsive` | The hypervisor answers state queries but its lifecycle control requests time out. | Inspect the control snapshot and the hypervisor application's process or crash logs. |
 | <a id="failure-class-source_integrity"></a>`source_integrity` | Signed source evidence or fetched content failed verification. A verified origin fallback may still succeed while preserving this warning. | Inspect the receipt, enrolled key IDs, selected commit and transport attempts. Never bypass signature or commit verification. |
-| <a id="failure-class-vm_not_stopped"></a>`vm_not_stopped` | The guest never reached the stopped state the step waited for: it ignored the shutdown request. Not a wait to repeat -- waiting again only waits for the shutdown it already ignored. | Power the VM off from the host (a `stopVm` step with `forceOnTimeout: true` does it in the sequence, or turn it off from the hypervisor), then inspect the console if it recurs. |
+| <a id="failure-class-image_media_required"></a>`image_media_required` | The host needs a Windows installation ISO and could not acquire it automatically. | Follow the publisher link in the failure description. Download the indicated architecture and copy the ISO to the shared manual folder when listed, or use the indicated local path. Check that the guest runs when next eligible. |
+| <a id="failure-class-vm_not_stopped"></a>`vm_not_stopped` | The guest never reached the stopped state the step waited for: it ignored the shutdown request. Not a wait to repeat -- waiting again only waits for the shutdown it already ignored. | Power the VM off from the host (a `stopVM` step with `forceOnTimeout: true` does it in the sequence, or turn it off from the hypervisor), then inspect the console if it recurs. |
 | <a id="failure-class-guest_run_lost"></a>`guest_run_lost` | The guest's supervisor answered but could not account for the run, so the payload's process is gone. Not an instrumentation fault to re-run, and not a network fault to reconnect. | Restore the last good snapshot and read the guest's execution log for what ended the process. |
-| <a id="failure-class-guest_kernel_stalled"></a>`guest_kernel_stalled` | The step's wait ended on a wedged guest kernel: a kernel fault report on the serial console with a processor or the whole guest silent, or every vCPU held in the hypervisor. Not a slow mirror or a payload fault, and the same boot does not recover. | Read `causeDetail.guestKernelStallEnd`, `causeDetail.guestLivelock` and the kernel's reports in the guest folder's `serial-console.log`; on the ARM64 Hyper-V host, date the wedge with [guest kernel wedges](host-hyperv.md#42dc5bb9-0014). |
+| <a id="failure-class-guest_kernel_stalled"></a>`guest_kernel_stalled` | The step's wait ended on a wedged guest kernel: a kernel fault report on the serial console with a processor or the whole guest silent, or every vCPU held in the hypervisor. Not a slow mirror or a payload fault, and the same boot does not recover. | Read `causeDetail.guestKernelStallEnd`, `causeDetail.guestLivelock` and the kernel's reports in the guest folder's `serial-console.log`; on the ARM64 Hyper-V host, date the stall with [guest kernel stalls](host-hyperv.md#42dc5bb9-0014). |
 | <a id="failure-class-guest_display_stalled"></a>`guest_display_stalled` | The step's wait ended on serial-backed display-driver page-flip timeouts while the console stayed unchanged. The guest can still run behind the stalled display; this is distinct from a wedged kernel or an OCR capture failure. | Read `causeDetail.guestDisplayStallEnd`, the saved console evidence and `serial-console.log`; restore a clean snapshot or boot the guest again before rerunning. |
 | <a id="failure-class-web_step_failed"></a>`web_step_failed` | A page step ended on what its page showed: the element was not found, more than one matched, it could not take input, an expectation did not hold, a navigation failed, or the page opened a dialog or a new window, crashed or closed. A lost tunnel or socket is `network_timeout`; a step this guest cannot run is `plan_invalid`. | Read `causeDetail.web`: `kind`, `locator`, `candidates` and `effect`. Correct the step or the site, then replay with `Debug-TestSequence.ps1`. |
 | <a id="failure-class-unknown"></a>`unknown` | The failure has no usable classification. | Read `classificationSource` and the artifacts; check for missing verb registration before assigning a cause. |
@@ -989,7 +997,7 @@ The routing these reasons decide -- whether the runner may retry a class
 unattended, whether a step that failed with it may be resumed in place,
 whether it is a transport-only network refusal, and whether a guest whose
 start or workload stage failed with it is built again once in the same cycle
--- is one table in `Test.FailureTaxonomy`, which the auto-remediation
+-- is one table in `Test.FailureTaxonomy`, which the automatic repair
 allowlist, warm resume, the network gates and the guest loop all read. A
 class the table does not name is routed nowhere.
 
@@ -1029,7 +1037,7 @@ class the table does not name is routed nowhere.
   script to debug and no guest state to distrust, which is what makes replaying
   the step sound. The usual cause is a host that renumbered under DHCP while the
   guest still held its old address; the guest re-asks the pool directory and
-  normally recovers, so this belongs in the warm-resume allowlist, though not in auto-remediation's. It
+  normally recovers, so this belongs in the warm-resume allowlist, though not in automatic repair's. It
   stays ONE class rather than splitting on which leg failed: whether the payload
   arrives next time depends on the host becoming reachable again, not on the
   GitHub fallback, so a terminal 404 from that fallback does not make the
@@ -1044,13 +1052,13 @@ class the table does not name is routed nowhere.
   shows an open subshell is not enough on its own, because a payload that ran
   and went quiet can look the same, so the guest decides. Because nothing
   executed, replaying the step repeats no work, which is why it belongs in the
-  warm-resume and auto-remediation allow-lists, and its recovery leads with
+  warm-resume and automatic repair allow-lists, and its recovery leads with
   `retry_with_backoff`.
 - **`pool_storage_full`** -- the pool share has no room for this cycle's results.
   Like `elevation_required`, retrying is provably useless: the runner has
   nothing of its own to delete, and nothing about the next cycle makes the share
   emptier, so it routes straight to `operator_intervention_required` instead of
-  burning the backoff. Deliberately absent from auto-remediation's transient
+  burning the backoff. Deliberately absent from automatic repair's transient
   list for the same reason -- an early retry would only re-fill the same wall.
 - **`dhcp_identity_unbounded`** -- a guest was rebuilt under the identity it is
   supposed to keep for life and the DHCP server handed it a *different* address.
@@ -1071,7 +1079,7 @@ class the table does not name is routed nowhere.
   on backoff for up to sixteen hours before recording this. That history is the
   reason it is a class of its own. Automated retry has provably been tried at the
   only scale that could have worked, so the class stays out of the transient
-  fast-retry allow-lists and out of auto-remediation's transient list, and routes
+  fast-retry allow-lists and out of automatic repair's transient list, and routes
   to `operator_intervention_required` -- the next cycle would spend the same
   hours reaching the same answer. Distinct from `payload_unavailable`, where a
   live guest cannot fetch from its host: here nothing is running yet and no
@@ -1119,9 +1127,9 @@ class the table does not name is routed nowhere.
   as, and out of the screen-wait classes, which never retried it unattended:
   the kernel cannot finish the step and the same boot does not recover, so the
   repair is a new boot. The runner gives the guest one inside the cycle: when
-  `Start-GuestOS` or `Start-GuestWorkload` ends with this class, the build's
+  `Invoke-GuestOSSequence` or `Invoke-GuestWorkloadSequence` ends with this class, the build's
   evidence is saved and its VM removed as for any failure, no failure is
-  recorded, and the guest is built again and runs every stage from `New-VM`.
+  recorded, and the guest is built again and runs every stage from `New-YurunaVM`.
   That happens once per guest per cycle, only while no other failure of the
   cycle stands, never under `stopOnFailure`, which keeps the VM as it failed,
   and only on the record the build itself wrote: a record that wraps the class
@@ -1267,20 +1275,20 @@ validator that gates the cycle event stream.
 1. Add the new value to the canonical `FailureClass` list in
    [`Test.FailureTaxonomy`](../test/modules/Test.FailureTaxonomy.psm1)
    AND to the literal `ValidateSet` in
-   [`Test.SequenceAction`](../test/modules/Test.SequenceAction.psm1)
+   [`Test.Action`](../test/modules/Test.Action.psm1)
    (a `ValidateSet` attribute argument must be a constant expression, so
    it can't read the shared array; an `Assert-FailureTaxonomyInSync` call
    at module load warns if the two ever drift). The event-schema
    validator derives its enum from the taxonomy module automatically.
    Built-in infra classes already added this way: `provisioning_failure`,
-   `bootstrap_sync`, `plan_invalid`, `hypervisor_unresponsive`.
+   `bootstrap_sync`, `plan_invalid`, `image_media_required`, `hypervisor_unresponsive`.
 2. Register a handler in
    [`Test.Remediation`](../test/modules/Test.Remediation.psm1)'s
    built-in block, or from an external module via
    `Register-RecoveryHandler`.
 3. The handler is a `param([hashtable]$c)` script block that reads
    `$c.Failure` (the parsed last_failure.json) and `$c.Context`
-   (`vmName`, `guestKey`, `hostType`, `stepNumber`, `actionVerb`,
+   (`vmName`, `guestKey`, `hostPlatform`, `stepNumber`, `actionVerb`,
    `severity`, `suggestedRecoveries`, `failureClass`, plus the
    actionability fields `sequenceName`, `sequencePath`,
    `matchedFailurePattern`, `innerFailureClass`, `outerFailureClass`,
@@ -1338,7 +1346,7 @@ how the run ends.
 | `outcome` | `passed`; `degraded` (nothing failed, but the cycle skipped a planned guest, a quarantined one; exit code 75); `failed` (the tests ran and failed); `infrastructure-fault` (the machinery around the tests failed); `cannot-run` (a precondition such as VM admission refused the cycle); `aborted` (a child died before it could run a cycle). |
 | `exitCode` | The exit code the entry point (or, for the runner, the cycle) ended with. |
 | `failureClass` | Empty, a [failure class](#why-each-infra-failure-class-exists) of the shared taxonomy, or a runner fault class (below). |
-| `fingerprint` | `fp1-` plus 16 hex characters: the SHA-256 of failure class, stage, sequence name and action verb, each trimmed and lowercased. Counts, timestamps, VM names and addresses are never inputs, so the same failure has the same fingerprint on the next cycle and after a restart. Empty for a pass or a failure without a class. |
+| `fingerprint` | `fp1-` plus 16 hex characters: the SHA-256 of failure class, stage, sequence name and action, each trimmed and lowercased. Counts, timestamps, VM names and addresses are never inputs, so the same failure has the same fingerprint on the next cycle and after a restart. Empty for a pass or a failure without a class. |
 | `stage` | The stage of an infrastructure failure (`ConfigGate`, `ProjectClone`, `FrameworkPull`, `VmAdmission`, `CycleOutcome`, `CycleStart`, `CycleSpawn`, `PoolStorage`) or empty. |
 | `reason` | Short text, redacted (credentials in URLs, `password=` style pairs, long opaque tokens) and cut at 300 characters. |
 | `evidence` | Pointers: `{ kind: file\|record\|event\|command, ref, note }`, for example the `last_failure.json` path or the rejected outcome record. |
@@ -1426,7 +1434,7 @@ cycle worker, and the runner has to tell a stale git lock from a network failure
 ### `recovery.ledger.ndjson` (what the runner may repair, and how often)
 
 An append-only file under `$YURUNA_RUNTIME_DIR`, one JSON object per line. The
-attempt budget used to be a counter in the outer loop's memory, which a runner
+attempt budget used to be a counter in the outer runner's memory, which a runner
 restart reset; a deterministic fault that outlived a restart was retried without
 bound. The ledger keeps the count where a restart does not erase it, and every
 decision is derived from the file, so a new process reading it reaches the same
@@ -1524,6 +1532,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

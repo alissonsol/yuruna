@@ -44,7 +44,7 @@ type EventCursor struct {
 
 // TailEvents pulls a host's current-cycle NDJSON event file
 // (<baseUrl>/<cycleFolderUrl>cycle.events.ndjson) and ships the complete lines
-// past the per-host byte cursor to Loki under {pool,hostId,src=event}, each
+// past the per-host byte cursor to Loki under {pool,hostID,src=event}, each
 // stamped with the event's own timestamp, and a line without one with the
 // timestamp of the line before it in the file (feed.EventStamps). The cursor
 // resets when cycleStartTimeUtc changes and advances only once the lines are held.

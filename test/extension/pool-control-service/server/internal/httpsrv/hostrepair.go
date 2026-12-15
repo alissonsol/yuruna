@@ -87,7 +87,7 @@ var fieldNameRE = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
 // content; the credential is returned as its canonical line.
 func LoadRepairSecrets(authorityFile, credentialFile, legacyToken string) ([]byte, string, error) {
 	if strings.TrimSpace(authorityFile) == "" || strings.TrimSpace(credentialFile) == "" {
-		return nil, "", errors.New("no repair authority or credential file configured")
+		return nil, "", errors.New("no repair signing authority or credential file configured")
 	}
 	authority, err := hostrepair.LoadSecretFile(authorityFile, hostrepair.AuthorityPrefix)
 	if err != nil {
@@ -103,7 +103,7 @@ func LoadRepairSecrets(authorityFile, credentialFile, legacyToken string) ([]byt
 	same := func(a, b []byte) bool { return len(a) > 0 && subtle.ConstantTimeCompare(a, b) == 1 }
 	switch {
 	case same(legacy, authority) || same(legacy, []byte(authorityLine)):
-		return nil, "", fmt.Errorf("the repair authority in %s equals the internal authentication key", authorityFile)
+		return nil, "", fmt.Errorf("the repair signing authority in %s equals the internal authentication key", authorityFile)
 	case same(legacy, credential) || same(legacy, []byte(credentialLine)):
 		return nil, "", fmt.Errorf("the operator credential in %s equals the internal authentication key", credentialFile)
 	case same(credential, authority):
@@ -134,7 +134,7 @@ type repairRefusal struct {
 }
 
 // decodeRepairBody reads the body strictly: at most MaxRepairRequestBytes,
-// one JSON object whose only keys are hostId, requestId, tier and maxRung,
+// one JSON object whose only keys are hostID, requestId, tier and maxRung,
 // each once and each a string, and nothing after it. Every other key --
 // including every spelling of force or hard-stop -- is refused rather than
 // ignored, so no option can ride in unnoticed. A key that differs from an
@@ -155,7 +155,7 @@ func decodeRepairBody(w http.ResponseWriter, r *http.Request) (repairBody, *repa
 		return repairBody{}, &repairRefusal{status: http.StatusBadRequest, key: "pool.host_repair_body_invalid", args: map[string]any{"detail": detail}}
 	}
 	var body repairBody
-	values, refusal := strictjson.Strings(raw, map[string]bool{"hostId": true, "requestId": true, "tier": true, "maxRung": true}, normalizeFieldName)
+	values, refusal := strictjson.Strings(raw, map[string]bool{"hostID": true, "requestId": true, "tier": true, "maxRung": true}, normalizeFieldName)
 	if refusal != nil {
 		if refusal.Detail != "unsupported_field" {
 			return invalid(refusal.Detail)
@@ -166,11 +166,11 @@ func decodeRepairBody(w http.ResponseWriter, r *http.Request) (repairBody, *repa
 		}
 		return repairBody{}, &repairRefusal{status: http.StatusBadRequest, key: "pool.host_repair_field_unsupported", args: map[string]any{"field": shown}, field: shown}
 	}
-	body.HostID, body.RequestID, body.Tier, body.MaxRung = values["hostId"], values["requestId"], values["tier"], values["maxRung"]
+	body.HostID, body.RequestID, body.Tier, body.MaxRung = values["hostID"], values["requestId"], values["tier"], values["maxRung"]
 
 	hostID, ok := hostrepair.CanonicalHostID(body.HostID)
 	if !ok {
-		return repairBody{}, &repairRefusal{status: http.StatusBadRequest, key: "pool.host_repair_host_id_invalid", field: "hostId"}
+		return repairBody{}, &repairRefusal{status: http.StatusBadRequest, key: "pool.host_repair_host_id_invalid", field: "hostID"}
 	}
 	body.HostID = hostID
 	if !hostrepair.ValidRequestID(body.RequestID) {
@@ -189,7 +189,7 @@ func decodeRepairBody(w http.ResponseWriter, r *http.Request) (repairBody, *repa
 }
 
 // normalizeFieldName folds case and drops everything but letters and digits,
-// so hostId, HOSTID and host_id are one key for the duplicate check.
+// so hostID, HOSTID and host_id are one key for the duplicate check.
 func normalizeFieldName(name string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(name) {
@@ -224,32 +224,32 @@ func (s *Server) handleHostRepair(w http.ResponseWriter, r *http.Request) {
 		s.writeRepairReply(w, locale, refusal.status, refusal.key, refusal.args, extra)
 		return
 	}
-	ids := map[string]any{"hostId": body.HostID, "requestId": body.RequestID}
+	ids := map[string]any{"hostID": body.HostID, "requestId": body.RequestID}
 
 	status, err := s.pool.Status(ctx)
 	if err != nil {
 		s.recordHostRepair(body, repairOutcomeUnavailable, 0, repairReasonAggregatorUnreadable)
 		s.writeRepairReply(w, locale, http.StatusConflict, "pool.host_repair_unavailable",
-			map[string]any{"hostId": body.HostID, "reason": repairReasonAggregatorUnreadable},
+			map[string]any{"hostID": body.HostID, "reason": repairReasonAggregatorUnreadable},
 			mergeFields(ids, map[string]any{"hostReason": repairReasonAggregatorUnreadable}))
 		return
 	}
 	host, found := status.Host(body.HostID)
 	if !found {
 		s.recordHostRepair(body, repairOutcomeHostUnknown, 0, "")
-		s.writeRepairReply(w, locale, http.StatusNotFound, "pool.host_repair_host_unknown", map[string]any{"hostId": body.HostID}, ids)
+		s.writeRepairReply(w, locale, http.StatusNotFound, "pool.host_repair_host_unknown", map[string]any{"hostID": body.HostID}, ids)
 		return
 	}
 	if strings.TrimSpace(host.HostBaseURL) == "" {
 		s.recordHostRepair(body, repairOutcomeHostAddressUnknown, 0, "")
-		s.writeRepairReply(w, locale, http.StatusConflict, "pool.host_repair_host_address_unknown", map[string]any{"hostId": body.HostID}, ids)
+		s.writeRepairReply(w, locale, http.StatusConflict, "pool.host_repair_host_address_unknown", map[string]any{"hostID": body.HostID}, ids)
 		return
 	}
 	if !host.Repair.RemoteUsable() {
 		reason := capabilityRefusalReason(host.Repair)
 		s.recordHostRepair(body, repairOutcomeUnavailable, 0, reason)
 		s.writeRepairReply(w, locale, http.StatusConflict, "pool.host_repair_unavailable",
-			map[string]any{"hostId": body.HostID, "reason": reason}, mergeFields(ids, map[string]any{"hostReason": reason}))
+			map[string]any{"hostID": body.HostID, "reason": reason}, mergeFields(ids, map[string]any{"hostReason": reason}))
 		return
 	}
 
@@ -262,13 +262,13 @@ func (s *Server) handleHostRepair(w http.ResponseWriter, r *http.Request) {
 		log.Printf("pool-control-service: host-repair %s: %v", body.HostID, err)
 		s.recordHostRepair(body, repairOutcomeControlProofMissing, 0, "")
 		s.writeRepairReply(w, locale, http.StatusServiceUnavailable, "pool.host_repair_control_proof_unavailable",
-			map[string]any{"hostId": body.HostID, "detail": controlProofFailureReason(err)}, ids)
+			map[string]any{"hostID": body.HostID, "detail": controlProofFailureReason(err)}, ids)
 		return
 	}
 	repairProof, _, err := s.repairSigner.Mint(body.HostID, body.RequestID, body.Tier, body.MaxRung, time.Now())
 	if err != nil {
 		s.recordHostRepair(body, repairOutcomeMintFailed, 0, "")
-		s.writeRepairReply(w, locale, http.StatusInternalServerError, "pool.host_repair_mint_failed", map[string]any{"hostId": body.HostID}, ids)
+		s.writeRepairReply(w, locale, http.StatusInternalServerError, "pool.host_repair_mint_failed", map[string]any{"hostID": body.HostID}, ids)
 		return
 	}
 
@@ -295,7 +295,7 @@ func (s *Server) handleHostRepair(w http.ResponseWriter, r *http.Request) {
 		log.Printf("pool-control-service: host-repair %s: nothing sent: %v", body.HostID, err)
 		s.recordHostRepair(body, repairOutcomeReplyInvalid, 0, "")
 		s.writeRepairReply(w, locale, http.StatusBadGateway, "pool.host_repair_reply_invalid",
-			map[string]any{"hostId": body.HostID, "detail": repairNotSentReason(err)}, ids)
+			map[string]any{"hostID": body.HostID, "detail": repairNotSentReason(err)}, ids)
 		return
 	}
 	hostReason := boundedHostReason(herr.Reason)
@@ -303,43 +303,43 @@ func (s *Server) handleHostRepair(w http.ResponseWriter, r *http.Request) {
 	case herr.Status == 0:
 		s.recordHostRepair(body, repairOutcomeHostUnreachable, 0, "")
 		s.writeRepairReply(w, locale, http.StatusGatewayTimeout, "pool.host_repair_host_unreachable",
-			map[string]any{"hostId": body.HostID, "requestId": body.RequestID}, mergeFields(ids, map[string]any{"retryable": true}))
+			map[string]any{"hostID": body.HostID, "requestID": body.RequestID}, mergeFields(ids, map[string]any{"retryable": true}))
 	case herr.Reason == hostctl.RepairReasonReplyInvalid:
 		s.recordHostRepair(body, repairOutcomeReplyInvalid, herr.Status, "")
 		s.writeRepairReply(w, locale, http.StatusBadGateway, "pool.host_repair_reply_invalid",
-			map[string]any{"hostId": body.HostID, "detail": fmt.Sprintf("HTTP %d", herr.Status)}, mergeFields(ids, map[string]any{"hostStatus": herr.Status}))
+			map[string]any{"hostID": body.HostID, "detail": fmt.Sprintf("HTTP %d", herr.Status)}, mergeFields(ids, map[string]any{"hostStatus": herr.Status}))
 	case herr.Status == http.StatusConflict && herr.Reason == hostctl.RepairReasonBusy:
 		s.recordHostRepair(body, repairOutcomeBusy, herr.Status, hostReason)
 		s.writeRepairReply(w, locale, http.StatusConflict, "pool.host_repair_busy",
-			map[string]any{"hostId": body.HostID, "activeRequestId": herr.ActiveRequestID},
+			map[string]any{"hostID": body.HostID, "activeRequestId": herr.ActiveRequestID},
 			mergeFields(ids, map[string]any{"activeRequestId": herr.ActiveRequestID, "activeKind": herr.ActiveKind, "stateUrl": herr.StateURL, "hostStatus": herr.Status, "hostReason": hostReason}))
 	case herr.Status == http.StatusConflict && herr.Reason == hostctl.RepairReasonRequestConflict:
 		s.recordHostRepair(body, repairOutcomeRequestConflict, herr.Status, hostReason)
 		s.writeRepairReply(w, locale, http.StatusConflict, "pool.host_repair_request_conflict",
-			map[string]any{"requestId": body.RequestID},
+			map[string]any{"requestID": body.RequestID},
 			mergeFields(ids, map[string]any{"stateUrl": herr.StateURL, "hostStatus": herr.Status, "hostReason": hostReason}))
 	case herr.Status == http.StatusConflict && herr.Reason == hostctl.RepairReasonRequestClosed:
 		s.recordHostRepair(body, repairOutcomeRequestClosed, herr.Status, hostReason)
 		s.writeRepairReply(w, locale, http.StatusConflict, "pool.host_repair_request_closed",
-			map[string]any{"hostId": body.HostID, "requestId": body.RequestID, "state": boundedHostReason(herr.State), "verdict": boundedHostReason(herr.Verdict)},
+			map[string]any{"hostID": body.HostID, "requestID": body.RequestID, "state": boundedHostReason(herr.State), "verdict": boundedHostReason(herr.Verdict)},
 			mergeFields(ids, map[string]any{"stateUrl": herr.StateURL, "state": boundedHostReason(herr.State), "verdict": boundedHostReason(herr.Verdict),
 				"hostStatus": herr.Status, "hostReason": hostReason}))
 	case herr.Retryable:
 		s.recordHostRepair(body, repairOutcomeHostUnavailable, herr.Status, hostReason)
 		s.writeRepairReply(w, locale, http.StatusServiceUnavailable, "pool.host_repair_host_unavailable",
-			map[string]any{"hostId": body.HostID, "status": herr.Status, "hostReason": hostReason, "requestId": body.RequestID},
+			map[string]any{"hostID": body.HostID, "status": herr.Status, "hostReason": hostReason, "requestID": body.RequestID},
 			mergeFields(ids, map[string]any{"stateUrl": herr.StateURL, "hostStatus": herr.Status, "hostReason": hostReason, "retryable": true}))
 	default:
 		s.recordHostRepair(body, repairOutcomeHostRefused, herr.Status, hostReason)
 		s.writeRepairReply(w, locale, http.StatusBadGateway, "pool.host_repair_host_refused",
-			map[string]any{"hostId": body.HostID, "status": herr.Status, "hostReason": hostReason},
+			map[string]any{"hostID": body.HostID, "status": herr.Status, "hostReason": hostReason},
 			mergeFields(ids, map[string]any{"hostStatus": herr.Status, "hostReason": hostReason}))
 	}
 }
 
 // capabilityRefusalReason names why a host's capability is not remotely
 // usable, as a bounded code: the capability's own reason when it is
-// unavailable, otherwise the state of the host's verifier key.
+// unavailable, otherwise the state of the host's repair verification key.
 func capabilityRefusalReason(r pool.HostRepair) string {
 	switch {
 	case r.Protocol != pool.RepairProtocolVersion && r.Availability == pool.RepairAvailable:

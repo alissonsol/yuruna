@@ -109,7 +109,7 @@
       "message": "Execute a sequência em uma nova VM; um convidado cujo kernel travou não se recupera"
     },
     "remediation.kernel_stall_action_family": {
-      "sourceHash": "e2a3feb409c0b4ce6e61bfefcf9400aa63b6d6d38cc23d4a8bf8b024f556e05b",
+      "sourceHash": "7417a5ec2c2ded87455521b5b1dbab0f2ec39553ddeecd4f83838939806750f2",
       "message": "No host ARM64 Hyper-V, leia a seção sobre travamentos do kernel do convidado em docs/host-hyperv.md (https://yuruna.link/42dc5bb9-0014) para datar o travamento e identificar o seu formato"
     },
     "remediation.ocr_timeout_kernel_stall_rationale": {
@@ -186,8 +186,8 @@
       "message": "Confirmar que o instantâneo nomeado existe e é consistente"
     },
     "remediation.operator_2fa001ad26748ebc": {
-      "sourceHash": "f38d5cdd0dcdaaea22c90846dfe9ad30a432f37014c81b2c3fae5afcef0984d6",
-      "message": "Aguarde de 5 a 30 s com variação aleatória (veja Get-PollDelay)"
+      "sourceHash": "3e907753f60968a99b5d7602c03f1daa185883af293536a5651e5e18b528e559",
+      "message": "Aguarde de 5 a 30 s com variação aleatória (veja Get-PollDelayMs)"
     },
     "remediation.operator_31b3d0d03fc33e59": {
       "sourceHash": "58742480d4f3b389ad2515ac94cc4748aa56576e6a72905911e86420f3617d78",
@@ -461,8 +461,8 @@
       "message": "lsof -nP -iTCP:{port} (qualquer estado) -> vazio"
     },
     "remediation.operator_abd632fb4ee5d5b1": {
-      "sourceHash": "c8b9c5c23123b250b1e9b37921f1e6313c56445c5d0eec2d07003d7817eb03c8",
-      "message": "host_io_blocked no {vmName}: Send-Key / Send-Text / Send-Click não pôde entregar ao convidado. O cabo de transporte (soquete VNC, teclado Hyper-V CIM) provavelmente ficou velho."
+      "sourceHash": "581f5a78a645932b84be29e8ea4e087644d2afebb636e4f719383287d180d3a9",
+      "message": "host_io_blocked no {vmName}: Send-VMKey / Send-VMText / Send-VMClick não pôde entregar ao convidado. O cabo de transporte (soquete VNC, teclado Hyper-V CIM) provavelmente ficou velho."
     },
     "remediation.operator_ae1a107543e2b1da": {
       "sourceHash": "5a5ff57ffec095197497dc8efb28fb5e47dd113851b50fd4fbedef4a715762e1",
@@ -590,8 +590,8 @@
       "message": "Se a reconexão falhar duas vezes, caia para operator_intervention_required"
     },
     "remediation.operator_daf1c9bf1f1bad50": {
-      "sourceHash": "4410634762d19e3d970c2da9abb1f9feedd6832bd6f30ed6c3d97d3d22991533",
-      "message": "Excluir arquivos de ciclo antigo no compartilhamento sob hosts/<hostId>/cycles/ -- eles são pastas imutáveis, então remover as inteiras é seguro",
+      "sourceHash": "a9033f84259e48aabeec6a71642f3ae64561332155fb7e2ae8f46390b596097c",
+      "message": "Excluir arquivos de ciclo antigo no compartilhamento sob hosts/<hostID>/cycles/ -- eles são pastas imutáveis, então remover as inteiras é seguro",
       "origin": "machine"
     },
     "remediation.operator_db0130b0bf3d4958": {
@@ -656,9 +656,9 @@
       "message": "snapshot_restore_failed no {vmName}: o subsistema snapshot em si está quebrado. A recuperação automática não pode prosseguir sem uma restauração de trabalho primitiva."
     },
     "remediation.operator_efc4491d25c27bc3": {
-      "sourceHash": "c0e4bdc2c7e035a6a27b1ecddaa13364dda1e2d9e614a3ccf8e7bc7e67338f88",
+      "sourceHash": "fbe79a7072fa027e95a6c104273295b2d6bb22259920edab0d7562a1bafa8328",
       "origin": "machine",
-      "message": "Recusando-se a iniciar para que o ciclo não funcione sem os controles do painel de status / ponto de interrupção.\nResolver parando esse processo (pode pertencer a outro usuário), ou definir um\nhostService.port em config/current/test.config.yml e reexecução."
+      "message": "Recusando-se a iniciar para que o ciclo não funcione sem os controles da página de status / ponto de interrupção.\nResolver parando esse processo (pode pertencer a outro usuário), ou definir um\nhostService.port em config/current/test.config.yml e reexecução."
     },
     "remediation.operator_f0a29d5f6e38b4ec": {
       "sourceHash": "2615c3e912289d5d34c8c8245a3183b62ee304586d9bc624bd99776950223f5a",
@@ -746,6 +746,10 @@
       "sourceHash": "c090c76e3af1f133e640e3045dd40d2873575320079ece6a660bd60acc7be1f5",
       "message": "{command} # pára da forma como foi iniciado"
     },
+    "remediation.image_media_required_action": {
+      "sourceHash": "dc167ca042f1be256da7c583732cc0b69ba173817ebeef84ebf52226539ef957",
+      "message": "Baixe a ISO da arquitetura indicada no site do fornecedor. Copie-a para a pasta indicada e verifique se o convidado é executado quando a quarentena terminar."
+    },
     "remediation.source_integrity_rationale": {
       "sourceHash": "45447a5b7c3491544e1cc8846e649d814321c90d08a3278c630ae2d7c9ded6e0",
       "message": "source_integrity: a verificação da origem falhou. Preserve o checkout instalado e examine as evidências antes de tentar novamente. {detail}"
@@ -763,8 +767,8 @@
       "message": "{vmName} nunca chegou ao estado parado que a etapa esperava: o convidado ignorou o pedido de desligamento, e esperar de novo não muda isso. Desligar a VM pelo hospedeiro muda."
     },
     "remediation.vm_not_stopped_action_power": {
-      "sourceHash": "399b9963fefc5899d338efe0f266d9c5ea82915ff4f0464948ee714849948360",
-      "message": "Desligue a VM pelo hospedeiro -- uma etapa stopVm com forceOnTimeout: true faz isso na sequência, ou desligue-a pelo hipervisor -- e execute a etapa de novo."
+      "sourceHash": "d7509cb50dbc728c907f0155efea93ff4ac5f4c14299c6e121221b3c1dc02eb8",
+      "message": "Desligue a VM pelo hospedeiro -- uma etapa stopVM com forceOnTimeout: true faz isso na sequência, ou desligue-a pelo hipervisor -- e execute a etapa de novo."
     },
     "remediation.vm_not_stopped_action_inspect": {
       "sourceHash": "15879774c917340e974da8827f0752cbe47da1a3c47659d751689a71d933031b",

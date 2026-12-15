@@ -75,7 +75,7 @@ Campos de nível superior, em ordem:
 | `description` | string | O `description:` da etapa. |
 | `vmName` / `guestKey` | string | Identidade do convidado que falhou. |
 | `timestamp` | string | UTC `yyyy-MM-dd HH:mm:ss`. |
-| `failureClass` | enum | Classe que permite encaminhamento por máquina. O conjunto canônico está em [`Test.FailureTaxonomy`](../../test/modules/Test.FailureTaxonomy.psm1) (fonte única para o `ValidateSet` dos verbos e o validador do esquema de eventos). As classes de convidado/sequência vêm do registro do verbo que falhou; `unknown` quando o verbo não é resolvido; `pattern_matched_failure` quando `Wait-ForText` interrompeu a espera ao encontrar um padrão de bloqueio definitivo; as classes de infraestrutura do hospedeiro `provisioning_failure` / `bootstrap_sync` / `plan_invalid` / `network_timeout` / `hypervisor_unresponsive` vêm das etapas de infraestrutura do executor (consulte [Registros de etapas de infraestrutura](#infra-stage-records)). |
+| `failureClass` | enum | Classe que permite encaminhamento por máquina. O conjunto canônico está em [`Test.FailureTaxonomy`](../../test/modules/Test.FailureTaxonomy.psm1) (fonte única para o `ValidateSet` dos verbos e o validador do esquema de eventos). As classes de convidado/sequência vêm do registro do verbo que falhou; `unknown` quando o verbo não é resolvido; `pattern_matched_failure` quando `Wait-ForText` interrompeu a espera ao encontrar um padrão de bloqueio definitivo; as classes de infraestrutura do hospedeiro `provisioning_failure` / `bootstrap_sync` / `plan_invalid` / `image_media_required` / `network_timeout` / `hypervisor_unresponsive` vêm das etapas de infraestrutura do executor (consulte [Registros de etapas de infraestrutura](#infra-stage-records)). |
 | `docUrl` | string | Onde o significado da classe e a primeira verificação estão documentados: o link do esquema de falhas com a âncora da classe, como em `https://yuruna.link/42820e91#failure-class-network_timeout`, a linha da [tabela de classes](#why-each-infra-failure-class-exists) para a qual o painel do pool também aponta; o próprio esquema para um valor fora da taxonomia. Espelhado no evento. |
 | `severity` | enum | `hard` / `soft` do verbo; `unknown` quando não resolvido. |
 | `suggestedRecoveries` | string[] | `SuggestedRecoveries` do verbo (sempre um array JSON, nunca `null`). |
@@ -101,7 +101,7 @@ Uma reprodução que um operador ou remediador autônomo pode executar sem recon
 
 | Campo | Observações |
 |---|---|
-| `command` | `pwsh test/Debug-TestSequence.ps1 -SequenceName <name> [-GuestKey <k>] [-VMName <vm>] -logLevel Debug`. Executa novamente, de forma determinística, a sequência que falhou (e sua cadeia de recursos). Ele **omite** deliberadamente `-StartStep`: `stepNumber` / `resumeFromStep` são **locais ao arquivo** (começando em 1 dentro deste arquivo de sequência), mas `Debug-TestSequence -StartStep` é **global à cadeia**, portanto um `-StartStep` ingênuo apontaria para a etapa errada de uma sequência folha cujo baseline ainda não foi construído. |
+| `command` | `pwsh test/Debug-TestSequence.ps1 -SequenceName <name> [-GuestKey <k>] [-VMName <vm>] -LogLevel Debug`. Executa novamente, de forma determinística, a sequência que falhou (e sua cadeia de recursos). Ele **omite** deliberadamente `-StartStep`: `stepNumber` / `resumeFromStep` são **locais ao arquivo** (começando em 1 dentro deste arquivo de sequência), mas `Debug-TestSequence -StartStep` é **global à cadeia**, portanto um `-StartStep` ingênuo apontaria para a etapa errada de uma sequência folha cujo baseline ainda não foi construído. |
 | `runnerScript` / `entrypoint` | `test/Debug-TestSequence.ps1` / `Debug-TestSequence`. |
 | `sequenceName` | Igual ao campo de nível superior. |
 | `resumeFromStep` | A etapa que falhou, local ao arquivo. É seguro passá-la como `-StartStep` apenas quando a sequência não tem baseline ainda não construído (o caminho de retomada a quente / `requiresSnapshot`, ou uma sequência sem baseline). |
@@ -126,7 +126,7 @@ Eles aparecem em registros **tanto** de etapa quanto de falha do mecanismo (uma 
 
 | Campo | Observações |
 |---|---|
-| `hostType` | Por exemplo, `host.windows.hyper-v`. |
+| `hostPlatform` | Por exemplo, `host.windows.hyper-v`. |
 | `matchedFailurePattern` | O padrão de bloqueio definitivo que `Wait-ForText` encontrou, ou `null`. |
 | `stepFailurePhase` | Qual parte de uma etapa de esperar e digitar falhou: `wait` (a tela nunca mostrou o que a etapa esperava), `input` ou vazio. Uma etapa que falhou na espera é registrada como `ocr_timeout`, qualquer que seja a classe registrada pelo verbo, porque a classe do verbo descreve a parte posterior à espera: um `passwdPrompt` cujo prompt nunca apareceu não é uma senha rejeitada. Um `tapOn` cujo clique falhou depois que seu rótulo foi encontrado é `input` e é registrado como `host_io_blocked`, com as recuperações que `inputText` registra, a menos que a falha seja determinística. |
 | `fromStep` | Somente em registros de etapa: a sentença a partir da qual a etapa que falhou foi gerada, com valores secretos e chamadas de extensão exibidos como `***`; `''` para uma etapa que nenhuma sentença gerou. Quando um `retry` falha, o registro descreve a etapa `retry`, então o valor é o dessa etapa. |
@@ -169,7 +169,7 @@ medições para avaliar o progresso do convidado.
 | `progressAdvisory` | Observações independentes: `outputStaticSeconds`, `heartbeatAgeSeconds`, capacidade de resposta SSH, `clockWarnings` e um veredito consultivo. `sshResponsiveness` é `unresponsive` quando o harness encerrou o cliente de evidências ou quando o próprio cliente relatou um caminho morto (saída 255 com tempo de conexão esgotado, sem rota, rede inalcançável, recusa ou um nome que não foi resolvido); é `unavailable` apenas quando nenhum transporte foi medido. `clockWarnings` lista os códigos levantados pela análise de relógio das amostras do gravador da etapa (por exemplo `cpu-idle-exceeds-boot-uptime`), e uma lista não vazia acrescenta o sinal `guest-clock-anomaly`, que é evidência sobre a base de tempo do convidado e nunca um sinal de travamento por si só. `kernelFaults` lista os tipos contados para a etapa, os de `causeGuestKernelFault`, e uma lista não vazia acrescenta o sinal `guest-kernel-fault`, também listado e nunca pontuado: um relato que chegou ao console diz que o kernel viu um travamento, não por quanto tempo o convidado parou, e `clock-jump` diz que a base de tempo do convidado se moveu, não que o convidado parou. `noInterruptsServicedSeconds` é a sequência mais longa de qualquer processador que não atendeu nenhuma interrupção na `guestLivelock.processorWindow` da espera que falhou, `null` quando nenhuma gravação do hospedeiro leu os processadores, e uma sequência de pelo menos 60 segundos acrescenta o sinal `no-interrupts-serviced`: processadores saudáveis mostram uma sequência assim por um ou dois intervalos de amostragem, então ele aponta um processador que o kernel do convidado deixou de atender antes da lista de 120 segundos da própria janela ou do veredito de livelock. Ele é apenas listado e fica fora do veredito, que permanece como seria sem ele. Pelo menos dois sinais de travamento sustentados produzem `progress-suspect`; medições ausentes continuam como null/unavailable. A saída também é observada em esperas restritas à cauda, sem habilitar seus sinais de recuperação desativados. `automaticRecoveryAllowed` é sempre false. |
 | `pauseBeforeStepSeconds` | Segundos de uma suspensão solicitada pelo operador, quando uma delas foi liberada antes da etapa que falhou. A barreira de pausa suspende o executor, não o convidado, portanto um prompt que o convidado imprimiu uma vez durante a suspensão já saiu da tela que a etapa retomada precisa ler -- o que parece idêntico a um prompt que nunca foi impresso. `0` quando não houve suspensão. |
 | `pauseReleasedAtUtc` | Quando essa suspensão terminou, para que possa ser comparada ao início da própria etapa. `''` quando não houve suspensão. |
-| `vmState` / `vmStateWaitedSeconds` / `vmStateRequestedAtUtc` | Definidos por `stopVm` e `startVm` quando o convidado nunca chegou ao estado parado: o estado que o hospedeiro informou quando a espera desistiu, quanto tempo ela esperou e quando o desligamento foi solicitado. A classe passa a ser `vm_not_stopped`, e o evento carrega `causeVmState` e `causeVmStateWaitedSeconds`. Uma etapa `startVm` com `installPowerOff` aguarda o desligamento feito pela própria instalação e não solicitou desligamento algum, então, quando esse desligamento não vem, ela mantém a classe `provisioning_failure` do verbo. `''` e `0` nos demais casos. |
+| `vmState` / `vmStateWaitedSeconds` / `vmStateRequestedAtUtc` | Definidos por `stopVM` e `startVM` quando o convidado nunca chegou ao estado parado: o estado que o hospedeiro informou quando a espera desistiu, quanto tempo ela esperou e quando o desligamento foi solicitado. A classe passa a ser `vm_not_stopped`, e o evento carrega `causeVmState` e `causeVmStateWaitedSeconds`. Uma etapa `startVM` com `installPowerOff` aguarda o desligamento feito pela própria instalação e não solicitou desligamento algum, então, quando esse desligamento não vem, ela mantém a classe `provisioning_failure` do verbo. `''` e `0` nos demais casos. |
 | `firstGuestSilenceUtc` / `firstGuestSilenceSource` | O primeiro momento na sequência atual em que o convidado parou de responder, e o mecanismo que percebeu isso: um transporte SSH interrompido no meio de um comando, uma entrada digitada que o console nunca reconheceu, um diagnóstico que nenhum degrau conseguiu alcançar ou uma solicitação de desligamento que o convidado ignorou. Definido uma vez por sequência pelo primeiro observador e nunca limpo por uma etapa posterior, para que o registro nomeie o primeiro sintoma e não a etapa que finalmente desistiu. `''` quando nada observou um silêncio. |
 | `launcherRejection` | Definido por `fetchAndExecute` quando o inicializador do convidado (`yfe --gui`) recusou o envelope compacto digitado, lido do registro que o inicializador deixa sob o digest do envelope: `{ code, attempt, receivedChars, expectedChars, receivedSha256, expectedSha256, payloadState }`. Toda recusa acontece antes de a carga útil executar, então a classe continua sendo o padrão de falha correspondido, enquanto este campo nomeia o que o teclado entregou: um caractere recebido a mais do que o digitado é uma tecla que se repetiu. Uma recusa `YFE_GUI_ENCODING` ou `YFE_GUI_DIGEST` com `payloadState` `NOT_PREPARED` é digitada mais uma vez dentro da etapa, e um evento `retry_attempt` com `stack` `gui-envelope` a registra; `attempt` nomeia a tentativa que esta recusa encerrou. `null` quando o inicializador não recusou nada ou é anterior ao registro. Espelhado no evento como `causeLauncherRejection` (o código, `''` quando não há). |
 | `retryExhausted` | A última nova tentativa do convidado que desistiu em qualquer ponto do log de execução da etapa com falha, lida quando o caminho de falha do executor encontra o próprio log da etapa (`executionLog.state` `current`): `{ label, outcome, url, httpStatus, rc, attempts, maxAttempts, windowSeconds, elapsedSeconds, atSeconds, logEndSeconds }`, a partir do registro de desfecho `YURUNA_RETRY` dessa nova tentativa ([telemetria de novas tentativas](#42820e91-0011)). `outcome` é `exhausted` quando as tentativas ou a janela da nova tentativa se esgotaram e `permanent` quando seu classificador a interrompeu, como em um `404`. `url` (esquema, hospedeiro e caminho) e `httpStatus` (o status da nova sondagem, `0` sem resposta) vêm apenas de `curl_retry` e `wget_try`; um campo que o registro não tem é `null`. A cauda OCR mostra a mesma URL e o mesmo status como a câmera os leu, o que uma busca pelo hospedeiro ou pelo status não encontra; este campo os nomeia como o convidado os imprimiu. A nova tentativa nomeada não necessariamente encerrou a etapa: um script pode seguir adiante depois de uma nova tentativa que desistiu e falhar mais tarde por outro motivo, como `guest/shared/ubuntu.k8s.sh`, que recorre ao apt quando o download da release do mkcert falha. `atSeconds` e `logEndSeconds` distinguem os dois casos: são os carimbos de tempo do wrapper, em segundos desde o seu início, no registro de desfecho e na última linha carimbada do log, e uma nova tentativa que encerrou a etapa desistiu poucos segundos antes do fim do log. Um log aninhado contém cada linha duas vezes, carimbada pelos dois wrappers, e `atSeconds` usa o carimbo mais tardio, o do wrapper externo, cujo relógio também carimba a última linha do log. Ambos são `null` em um log sem carimbos de tempo. As falhas que uma mesma indisponibilidade a montante encerrou são lidas como uma só quando um leitor mantém os registros cujo `atSeconds` fica a poucos segundos de `logEndSeconds`. Ausente quando nenhuma nova tentativa desistiu ou quando o log não é o da própria etapa. O evento `step_failure` já foi enviado antes de o log ser lido, então o evento `remediation_recommended` da falha o carrega como `causeRetryExhausted`. |
@@ -338,11 +338,11 @@ durável o que tem autoridade:
   despachante para recuperá-la.
 
 Versionado por esquema (`schemaVersion` = `1`), gravado por meio da primitiva
-atômica de arquivo de estado sem BOM. Campos: `timestamp`, `runId` (a execução que o produziu), `failureClass`,
+atômica de arquivo de estado sem BOM. Campos: `timestamp`, `runID` (a execução que o produziu), `failureClass`,
 `severity`, `recommendation` (do vocabulário canônico de recuperação),
 `rationale`, `actions` (string[]), `handledBy`, `autoApply`, `source`, além de
 `outerFailureClass` quando o despachante encaminhou além de um envoltório
-`retry_exhausted`, e os campos de correlação (`vmName`, `guestKey`, `hostType`,
+`retry_exhausted`, e os campos de correlação (`vmName`, `guestKey`, `hostPlatform`,
 `stepNumber`, `actionVerb`, `sequenceName`) que a falha continha.
 
 `autoApply` é **sempre `false` atualmente**: o despachante registra o que deve
@@ -373,42 +373,42 @@ etapa normal:
 ### Registros de etapas de infraestrutura
 
 Etapas do hospedeiro que falham fora do mecanismo de sequências (GitPull, ProjectClone,
-Resolve-CyclePlan, capability gate, folder-check, GetImage, New-VM,
-Start-VM, New-VM.Resource) gravam um `last_failure.json` do esquema v2 +
+Resolve-CyclePlan, capability gate, folder-check, GetImage, New-YurunaVM,
+Start-YurunaVM, New-YurunaVM.Resource) gravam um `last_failure.json` do esquema v2 +
 um evento `step_failure` por meio de `New-InfraFailureRecord`, para que o laço de
 remediação possa encaminhá-los como qualquer outra falha. Contêm `reason` =
 `infra`, `classificationSource` = `infra-stage`, `stepNumber` = `0` e
 `actionVerb` = o nome da etapa. A classe mapeia a etapa para uma recuperação
-que permite encaminhamento: `provisioning_failure` (New-VM/Start-VM -- `retry_with_backoff`),
+que permite encaminhamento: `provisioning_failure` (New-YurunaVM/Start-YurunaVM -- `retry_with_backoff`),
 `network_timeout` (GetImage, salvo quando a etapa disse outra coisa -- abaixo --, e uma
 falha do git cuja sondagem DNS/TCP falhou -- `retry_with_backoff`), `bootstrap_sync` (ProjectClone, ou uma divergência
 do git não relacionada à rede -- `operator_intervention_required`), `plan_invalid`
 (Resolve-CyclePlan / capability gate / folder-check --
 `operator_intervention_required`) e `pool_storage_full`
 (PoolStorageSpaceCheck / PoolStorageMove -- `operator_intervention_required`;
-gravado pelo laço EXTERNO, em vez do mecanismo de sequências, pois um compartilhamento que
+gravado pelo executor EXTERNO, em vez do mecanismo de sequências, pois um compartilhamento que
 não pode armazenar os resultados é identificado antes da criação do ciclo ou depois que ele
 termina) e `hypervisor_unresponsive` (HypervisorControl, a sondagem pré-ciclo do
 canal de controle do hipervisor, ou uma ação do hospedeiro cujo início de VM
 relatou o canal travado -- `operator_intervention_required`). Uma etapa GetImage ou
-New-VM que sabe por que falhou informa isso antes de sair:
+New-YurunaVM que sabe por que falhou informa isso antes de sair:
 `Write-YurunaProvisionResult` grava `{ kind, failureClass, message }` em
 `<log>/provision/<guestKey>.<stage>.json` (`GetImage` ou `NewVM`), o caminho que
-`Invoke-GetImage` e `Invoke-PerGuestNewVM` nomeiam em `YURUNA_PROVISION_RESULT`
+`Invoke-GuestImageScript` e `Invoke-GuestVMBuilder` nomeiam em `YURUNA_PROVISION_RESULT`
 para essa execução depois de apagar qualquer registro anterior. `kind` é fechado:
 `network` (`network_timeout`), `integrity` (`source_integrity`: uma falha de checksum
 ou de assinatura, que outro download dos mesmos bytes repete), `unsupported`
-(`plan_invalid`: o hospedeiro não consegue executar a etapa, como uma arquitetura
-para a qual a imagem não é publicada ou uma ISO do Windows que só o operador pode
-fornecer), `tool` (`provisioning_failure`) e `unresponsive`
+(`plan_invalid` para um hospedeiro ou uma arquitetura sem suporte), `media`
+(`image_media_required` quando um convidado compatível precisa de uma ISO do
+Windows), `tool` (`provisioning_failure`) e `unresponsive`
 (`hypervisor_unresponsive`: uma chamada ao hipervisor que não respondeu dentro do
-prazo). Todo script Get-Image registra os tipos que consegue nomear, e os
+prazo). Todo script Save-YurunaVMImage registra os tipos que consegue nomear, e os
 auxiliares de download compartilhados registram `network` ou `integrity` por conta
 própria; uma etapa GetImage que não registra nada mantém `network_timeout`, uma etapa
-New-VM que não registra nada mantém `provisioning_failure`, e um convidado sem
-`Get-Image.ps1` no hospedeiro é `plan_invalid`. O resultado de Start-VM de um driver
+New-YurunaVM que não registra nada mantém `provisioning_failure`, e um convidado sem
+`Initialize-GuestImage.ps1` no hospedeiro é `plan_invalid`. O resultado de Start-YurunaVM de um driver
 traz as mesmas classes no campo `failureClass` (um início que o hipervisor nunca
-respondeu é `hypervisor_unresponsive`), e a etapa Start-VM é arquivada sob ele.
+respondeu é `hypervisor_unresponsive`), e a etapa Start-YurunaVM é arquivada sob ele.
 O campo `kind` desse resultado usa o vocabulário do próprio driver, não o
 conjunto fechado acima: o Hyper-V usa `storage-capacity` e `error`, e o UTM,
 seus resultados de Apple Event (`apple-event`, `qemu`, `absent`, `unresolved`,
@@ -452,7 +452,7 @@ disco cheio (`0x80070070` / `0x80070027`) exige intervenção do operador; a pro
 de remediação não recomenda novas tentativas sem corrigir a causa. Uma sondagem
 que não conseguiu medir a capacidade preserva a política de novas tentativas
 existente. A admissão de armazenamento antes de um ciclo usa o caminho de falha
-da barreira de configuração (amarelo no painel do grupo); uma falha de
+da verificação de configuração antes do ciclo (amarelo no painel de hospedeiros Yuruna); uma falha de
 inicialização de VM durante um ciclo continua sendo uma falha de provisionamento,
 com suas evidências originais.
 
@@ -605,12 +605,20 @@ a cada vez nunca fique preso. Habilitado por padrão; defina
 `cycle.guestQuarantine.enabled: false` para desabilitar. Atingir o limiar
 emite um evento `guest_quarantined`: `event` = `guest_quarantined`,
 `timestamp`, `guestKey`, `failureClass`, `consecutiveFailures`, `skipCycles`,
-`quarantinedUntilCommit` (e `vmName` / `hostType` /
+`quarantinedUntilCommit` (e `vmName` / `hostPlatform` /
 `quarantinedUntilProjectCommit` quando conhecidos). O convidado ignorado também é
 marcado em `status.json` (`guests[].quarantined` +
 `quarantinedUntilCommit`), para que o dashboard mostre um indicador **em quarentena** -- a
 omissão é explícita, nunca uma aprovação silenciosa. A emissão é de melhor esforço
 (`Send-CycleEventSafely`) e nunca faz o ciclo falhar.
+
+O evento `cycle_end` registra em `quarantinedGuestCount` quantos convidados
+foram ignorados por estarem em quarentena. Uma aprovação com essas omissões
+define `degraded` como verdadeiro. O resumo do pool (`/api/v1/pool-stats`)
+inclui os ciclos degradados no total de aprovações e informa a quantidade
+deles separadamente. O resumo soma as omissões de convidados nas aprovações
+e falhas do período selecionado. Se o mesmo convidado for ignorado em três
+ciclos, ele contribui com três omissões.
 
 <a id="42820e91-000e"></a>
 
@@ -701,7 +709,7 @@ para a desmontagem normal + novo provisionamento a frio, portanto a retomada a q
 permanece segura em caso de falha. Habilitada por padrão; defina `cycle.warmResume.enabled: false`
 para desabilitar. Cada tentativa emite um evento `warm_resume`: `event` = `warm_resume`,
 `timestamp`, `guestKey`, `sequenceName`, `resumeFromStep`, `attempt`, além de
-`failureClass` / `vmName` / `hostType` quando conhecidos -- para que uma execução que só foi aprovada
+`failureClass` / `vmName` / `hostPlatform` quando conhecidos -- para que uma execução que só foi aprovada
 porque retomou continue consultável, nunca uma aprovação silenciosa.
 
 <a id="42820e91-0010"></a>
@@ -754,7 +762,7 @@ Uma retomada que era elegível e foi recusada informa isso por um evento
 token `reason` -- `no-restore-point`, `restore-point-missing`,
 `safety-check-unavailable` ou `page-session-ended` --, além de `replayClass` (o que
 tornou a etapa insegura; ausente para `page-session-ended`), `failureClass`, `vmName`
-e `hostType` quando conhecidos. Sem ele, uma recuperação recusada
+e `hostPlatform` quando conhecidos. Sem ele, uma recuperação recusada
 fica invisível: o ciclo simplesmente falha com sua classe original.
 
 Quando ocorre um recuo, o evento contém `checkpointStep` (a etapa que falhou)
@@ -784,7 +792,7 @@ As três pilhas de novas tentativas emitem um registro estruturado de tentativa 
 possa ser consultada em `cycle.events.ndjson`, em vez de ficar apenas escondida no log para leitura humana:
 
 - **`Yuruna.Retry`** (pwsh: tofu init/plan/apply e as ferramentas de implantação
-  helm/kubectl, onde quer que `Set-Resource`, `Set-Component` e `Set-Workload`
+  helm/kubectl, onde quer que `Deploy-Resource`, `Publish-Component` e `Deploy-Workload`
   executem) emite `retry_attempt` antes de cada backoff e `retry_exhausted` na falha
   final -- em melhor esforço (`Send-CycleEventSafely` é protegido por Get-Command, portanto uma
   execução independente do tofu que nunca carregou `Test.Log` não é afetada). Emite
@@ -985,7 +993,7 @@ autodescritiva. O próprio `schemaVersion` de `status.json` continua `1`; o camp
 ## Despachante de remediação
 
 O token `failureClass` no registro acima vem da enumeração em
-[`Test.SequenceAction`](../../test/modules/Test.SequenceAction.psm1). O
+[`Test.Action`](../../test/modules/Test.Action.psm1). O
 despachante de remediação em
 [`test/modules/Test.Remediation.psm1`](../../test/modules/Test.Remediation.psm1)
 mapeia esse token para uma recomendação acionável. Sem ele, um operador
@@ -1036,7 +1044,8 @@ antes de escolher uma recuperação. A lista canônica vem de
 | <a id="failure-class-input_lost"></a>`input_lost` | A entrada digitada no shell não iniciou o payload; verificações no convidado confirmaram que ele nunca foi executado. | Examine o console e os diagnósticos de entrega de entrada antes de repetir a etapa. |
 | <a id="failure-class-hypervisor_unresponsive"></a>`hypervisor_unresponsive` | O hipervisor responde a consultas de estado, mas suas solicitações de controle do ciclo de vida expiram. | Examine o snapshot de controle e os registros de processo ou de falha do aplicativo do hipervisor. |
 | <a id="failure-class-source_integrity"></a>`source_integrity` | A assinatura da origem ou o conteúdo obtido falhou na verificação. Uma alternativa verificada na origem pode ter sucesso e preservar este aviso. | Confira o recibo, os identificadores das chaves cadastradas, o commit selecionado e as tentativas de transporte. Nunca ignore a verificação da assinatura ou do commit. |
-| <a id="failure-class-vm_not_stopped"></a>`vm_not_stopped` | O convidado nunca chegou ao estado parado que a etapa esperava: ignorou o pedido de desligamento. Não é uma espera a repetir -- esperar de novo só aguarda o desligamento que ele já ignorou. | Desligue a VM pelo hospedeiro (uma etapa `stopVm` com `forceOnTimeout: true` faz isso na sequência, ou desligue-a pelo hipervisor) e, se acontecer de novo, verifique o console. |
+| <a id="failure-class-image_media_required"></a>`image_media_required` | O hospedeiro precisa de uma ISO de instalação do Windows e não conseguiu obtê-la automaticamente. | Siga o link do fornecedor na descrição da falha. Baixe a ISO da arquitetura indicada e copie-a para a pasta compartilhada de envio manual, quando informada, ou use o caminho local indicado. Verifique se o convidado é executado quando voltar a estar apto. |
+| <a id="failure-class-vm_not_stopped"></a>`vm_not_stopped` | O convidado nunca chegou ao estado parado que a etapa esperava: ignorou o pedido de desligamento. Não é uma espera a repetir -- esperar de novo só aguarda o desligamento que ele já ignorou. | Desligue a VM pelo hospedeiro (uma etapa `stopVM` com `forceOnTimeout: true` faz isso na sequência, ou desligue-a pelo hipervisor) e, se acontecer de novo, verifique o console. |
 | <a id="failure-class-guest_run_lost"></a>`guest_run_lost` | O supervisor do convidado respondeu, mas não soube dar conta da execução; o processo do payload deixou de existir. Não é uma falha de instrumentação a executar de novo, nem uma falha de rede a reconectar. | Restaure o último snapshot bom e leia o log de execução do convidado para saber o que encerrou o processo. |
 | <a id="failure-class-guest_kernel_stalled"></a>`guest_kernel_stalled` | A espera da etapa terminou com o kernel do convidado travado: um relato de falha do kernel no console serial com um processador ou o convidado inteiro em silêncio, ou todos os processadores virtuais retidos no hipervisor. Não é um espelho lento nem uma falha do payload, e a mesma inicialização não se recupera. | Leia `causeDetail.guestKernelStallEnd`, `causeDetail.guestLivelock` e os relatos do kernel no `serial-console.log` da pasta do convidado; no hospedeiro ARM64 com Hyper-V, date o travamento com [travamentos do kernel do convidado](../host-hyperv.md#42dc5bb9-0014). |
 | <a id="failure-class-guest_display_stalled"></a>`guest_display_stalled` | A espera terminou com timeouts de page-flip do driver de vídeo registrados no console serial enquanto a tela permaneceu inalterada. O convidado pode continuar em execução; isso difere de um kernel travado ou de uma falha de captura OCR. | Leia `causeDetail.guestDisplayStallEnd`, a captura da tela e `serial-console.log`; restaure um snapshot limpo ou inicialize o convidado novamente antes de executar a sequência. |
@@ -1187,10 +1196,10 @@ leem. Uma classe que a tabela não nomeia não é roteada para lugar nenhum.
   classes de espera de tela, que nunca a repetiam sem operador: o kernel não
   consegue terminar a etapa e a mesma inicialização não se recupera, então o
   reparo é uma nova inicialização. O executor a dá ao convidado dentro do ciclo:
-  quando `Start-GuestOS` ou `Start-GuestWorkload` termina com esta classe, a
+  quando `Invoke-GuestOSSequence` ou `Invoke-GuestWorkloadSequence` termina com esta classe, a
   evidência da construção é salva e sua VM é removida como em qualquer falha,
   nenhuma falha é registrada, e o convidado é construído de novo e executa
-  todas as etapas a partir de `New-VM`. Isso acontece uma vez por convidado
+  todas as etapas a partir de `New-YurunaVM`. Isso acontece uma vez por convidado
   por ciclo, somente enquanto nenhuma outra falha do ciclo estiver registrada,
   nunca sob `stopOnFailure`, que mantém a VM como ela falhou, e somente com
   base no registro que a própria construção gravou: um registro que envolve a
@@ -1357,20 +1366,20 @@ validador que controla o fluxo de eventos do ciclo.
 1. Acrescente o novo valor à lista canônica `FailureClass` em
    [`Test.FailureTaxonomy`](../../test/modules/Test.FailureTaxonomy.psm1)
    E ao `ValidateSet` literal em
-   [`Test.SequenceAction`](../../test/modules/Test.SequenceAction.psm1)
+   [`Test.Action`](../../test/modules/Test.Action.psm1)
    (um argumento de atributo `ValidateSet` precisa ser uma expressão constante, portanto
    não pode ler o array compartilhado; uma chamada a `Assert-FailureTaxonomyInSync`
    ao carregar o módulo avisa se os dois divergirem). O validador do
    esquema de eventos deriva automaticamente sua enumeração do módulo de taxonomia.
    Classes de infraestrutura integradas já acrescentadas dessa forma: `provisioning_failure`,
-   `bootstrap_sync`, `plan_invalid`, `hypervisor_unresponsive`.
+   `bootstrap_sync`, `plan_invalid`, `image_media_required`, `hypervisor_unresponsive`.
 2. Registre um manipulador no bloco integrado de
    [`Test.Remediation`](../../test/modules/Test.Remediation.psm1),
    ou a partir de um módulo externo por meio de
    `Register-RecoveryHandler`.
 3. O manipulador é um scriptblock `param([hashtable]$c)` que lê
    `$c.Failure` (o last_failure.json analisado) e `$c.Context`
-   (`vmName`, `guestKey`, `hostType`, `stepNumber`, `actionVerb`,
+   (`vmName`, `guestKey`, `hostPlatform`, `stepNumber`, `actionVerb`,
    `severity`, `suggestedRecoveries`, `failureClass`, além dos
    campos de acionabilidade `sequenceName`, `sequencePath`,
    `matchedFailurePattern`, `innerFailureClass`, `outerFailureClass`
@@ -1460,7 +1469,7 @@ manipulador do despachante:
 | Classe | Significado |
 |---|---|
 | `config_gate_failed` | A validação da configuração recusou o início de um ciclo; uma validação que falhou é diferente de um validador bloqueado. |
-| `inner_exited` | O processo interno terminou inesperadamente, sem evidências correspondentes da barreira de configuração ou do watchdog. |
+| `inner_exited` | O processo interno terminou inesperadamente, sem evidências correspondentes da verificação de configuração antes do ciclo ou do watchdog. |
 | `outcome_unrecorded` | Um ciclo não deixou um registro de resultado utilizável. |
 | `vm_admission_occupied` | A verificação de admissão no início do ciclo encontrou um hospedeiro ocupado. |
 | `vm_admission_unknown` | A verificação de admissão no início do ciclo não conseguiu determinar se o hospedeiro estava disponível. |
@@ -1527,7 +1536,7 @@ processo do ciclo, e o executor precisa distinguir um arquivo de bloqueio obsole
 ### `recovery.ledger.ndjson` (o que o executor pode reparar e com que frequência)
 
 Um arquivo que só permite acréscimos em `$YURUNA_RUNTIME_DIR`, um objeto JSON por linha. O
-orçamento de tentativas antes era um contador na memória do laço externo, reiniciado ao reiniciar o
+orçamento de tentativas antes era um contador na memória do executor externo, reiniciado ao reiniciar o
 executor; uma falha determinística que persistia depois de uma reinicialização era repetida sem
 limite. O livro de registros mantém a contagem onde uma reinicialização não a apaga, e cada
 decisão é derivada do arquivo, para que um processo novo que o leia chegue à mesma
@@ -1629,6 +1638,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Voltar para [Yuruna](../../README.md)

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.13
+# Version: 2026.12.14
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 420ef4a0-63ff-4c64-9172-1e30aee62980
@@ -256,7 +256,7 @@ if key_file:
     channel = answer.get("guestChannel")
     if not isinstance(channel, dict):
         channel = {}
-    answer_host, proof = channel.get("hostId"), channel.get("proof")
+    answer_host, proof = channel.get("hostID"), channel.get("proof")
     if not isinstance(answer_host, str) or not isinstance(proof, str) or not re.fullmatch("[0-9a-f]{64}", proof):
         refuse("answered without proving this host's guest-channel key")
     if host_id and answer_host != host_id:

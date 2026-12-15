@@ -3,7 +3,7 @@
 # GUID: 4289744f-0b56-42fb-97cb-8d931d4d6c7c
 # --- REGION: [Unit]
 [Unit]
-Description=Yuruna caching proxy service (management plane for the caching proxy)
+Description=Yuruna caching proxy (management plane)
 Documentation=https://yuruna.link/42f6b05f-003c
 After=squid.service network-online.target
 # Wants, not Requires: the management plane answering that squid is DOWN is one

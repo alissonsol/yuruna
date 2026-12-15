@@ -90,7 +90,7 @@ func (l *lokiPushLog) count() int {
 	return len(l.pushes)
 }
 
-// cycleLog returns every accepted src=cycle push as "hostId|cycleStartTimeUtc", in
+// cycleLog returns every accepted src=cycle push as "hostID|cycleStartTimeUtc", in
 // the order Loki accepted them.
 func (l *lokiPushLog) cycleLog() []string {
 	l.mu.Lock()
@@ -102,7 +102,7 @@ func (l *lokiPushLog) cycleLog() []string {
 		}
 		for _, st := range p.streams {
 			if st.Stream["src"] == "cycle" {
-				out = append(out, st.Stream["hostId"]+"|"+st.Stream["cycleStartTimeUtc"])
+				out = append(out, st.Stream["hostID"]+"|"+st.Stream["cycleStartTimeUtc"])
 			}
 		}
 	}
@@ -238,7 +238,7 @@ func TestBackfillAgainstRealLokiAndPrometheus(t *testing.T) {
 				continue
 			}
 			key := formatUTC(c.start)
-			lines, refused := pushed.lines(map[string]string{"src": "cycle", "hostId": h.id, "cycleStartTimeUtc": key})
+			lines, refused := pushed.lines(map[string]string{"src": "cycle", "hostID": h.id, "cycleStartTimeUtc": key})
 			if refused != 0 {
 				t.Fatalf("Loki refused %d pushes", refused)
 			}
@@ -265,7 +265,7 @@ func TestBackfillAgainstRealLokiAndPrometheus(t *testing.T) {
 				t.Errorf("%s: backfill wrote %d running and %d final lines, want %d and %d", c.identity(h.id), running, final, wantRunning, wantFinal)
 			}
 			if want, ok := sc.expectedEventLines(h, c, cfg); ok {
-				events, _ := pushed.lines(map[string]string{"src": "event", "hostId": h.id, "cycleStartTimeUtc": key})
+				events, _ := pushed.lines(map[string]string{"src": "event", "hostID": h.id, "cycleStartTimeUtc": key})
 				if len(events) != want {
 					t.Errorf("%s: backfill wrote %d event lines, want %d", c.identity(h.id), len(events), want)
 				}
@@ -273,7 +273,7 @@ func TestBackfillAgainstRealLokiAndPrometheus(t *testing.T) {
 		}
 	}
 	burst := sc.burst(t)
-	incLines, _ := pushed.lines(map[string]string{"src": "incident", "hostId": idB})
+	incLines, _ := pushed.lines(map[string]string{"src": "incident", "hostID": idB})
 	if len(incLines) != 2 || !strings.Contains(incLines[0], incident.ID(idB, burst[0].end)) {
 		t.Errorf("host B's incident: %v", incLines)
 	}
@@ -351,7 +351,7 @@ func TestBackfillAgainstRealLokiAndPrometheus(t *testing.T) {
 		return out
 	}
 	old := sc.hostA.cycles[len(sc.hostA.cycles)-21]
-	series := fmt.Sprintf(`yuruna_pool_host_status{hostId=%q}`, idA)
+	series := fmt.Sprintf(`yuruna_pool_host_status{hostID=%q}`, idA)
 	if got := promAt(series, old.start.Add(11*time.Minute)); len(got) != 1 || got[0] != 1 {
 		t.Errorf("inside an old cycle: %v, want running", got)
 	}
@@ -369,18 +369,18 @@ func TestBackfillAgainstRealLokiAndPrometheus(t *testing.T) {
 	if got := promAt(fmt.Sprintf(`max_over_time(count_over_time(%s[5m])[2160h:5m])`, series), time.Now()); len(got) != 1 || got[0] > 21 {
 		t.Errorf("a five-minute window holds %v samples: live and backfilled samples were mixed", got)
 	}
-	if got := promAt(fmt.Sprintf(`count_over_time(yuruna_pool_host_status{hostId=%q}[2160h])`, idB), time.Now()); len(got) != 1 || got[0] < 1000 {
+	if got := promAt(fmt.Sprintf(`count_over_time(yuruna_pool_host_status{hostID=%q}[2160h])`, idB), time.Now()); len(got) != 1 || got[0] < 1000 {
 		t.Errorf("host B's two days before it joined: %v samples", got)
 	}
 
 	// A caught-up sweep writes nothing anywhere.
-	samples := promAt(fmt.Sprintf(`sum(count_over_time(yuruna_pool_host_status{hostId=~%q}[2160h]))`, idA+"|"+idB), time.Now())
+	samples := promAt(fmt.Sprintf(`sum(count_over_time(yuruna_pool_host_status{hostID=~%q}[2160h]))`, idA+"|"+idB), time.Now())
 	pushes := pushed.count()
 	b.sweep(ctx)
 	if pushed.count() != pushes {
 		t.Errorf("a caught-up sweep pushed %d times", pushed.count()-pushes)
 	}
-	if again := promAt(fmt.Sprintf(`sum(count_over_time(yuruna_pool_host_status{hostId=~%q}[2160h]))`, idA+"|"+idB), time.Now()); fmt.Sprint(again) != fmt.Sprint(samples) {
+	if again := promAt(fmt.Sprintf(`sum(count_over_time(yuruna_pool_host_status{hostID=~%q}[2160h]))`, idA+"|"+idB), time.Now()); fmt.Sprint(again) != fmt.Sprint(samples) {
 		t.Errorf("a caught-up sweep wrote samples: %v -> %v", samples, again)
 	}
 
@@ -417,7 +417,7 @@ func TestBackfillAgainstRealLokiAndPrometheus(t *testing.T) {
 	started := time.Now()
 	var finals map[string]int
 	for {
-		finals = countBy("cycleStartTimeUtc", fmt.Sprintf(`sum by (cycleStartTimeUtc) (count_over_time({src="cycle",hostId=%q} | json | overallStatus=~"pass|fail|skipped" [2200h]))`, idA))
+		finals = countBy("cycleStartTimeUtc", fmt.Sprintf(`sum by (cycleStartTimeUtc) (count_over_time({src="cycle",hostID=%q} | json | overallStatus=~"pass|fail|skipped" [2200h]))`, idA))
 		if len(finals) >= len(expected) || time.Since(started) > wait {
 			break
 		}

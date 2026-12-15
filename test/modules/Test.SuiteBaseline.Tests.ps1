@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b8e14c-5d27-4a93-8c60-71fe2a0db339
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -137,7 +137,7 @@ Describe 'the tracked suite baseline protects what actually runs' {
         param($Kind, $Field, $Finding)
         Assert-True ($Field.Count -gt 0) 'each case must edit at least one field'
         # A row the runner reads on every run: a malformed optional field must fail here, in CI.
-        $suite = 'test/modules/Test.StatusFirewall.Tests.ps1'
+        $suite = 'test/modules/Test.HostServiceFirewall.Tests.ps1'
         $fixture = New-BaselineFixture -Edit {
             param($r)
             foreach ($name in $Field.Keys) { $r.suites[$suite][$name] = $Field[$name] }
@@ -150,7 +150,7 @@ Describe 'the tracked suite baseline protects what actually runs' {
     }
 
     It 'takes a well-formed platform floor and suite timeout without a finding' {
-        $suite = 'test/modules/Test.StatusFirewall.Tests.ps1'
+        $suite = 'test/modules/Test.HostServiceFirewall.Tests.ps1'
         $fixture = New-BaselineFixture -Edit {
             param($r)
             $r.suites[$suite].platformTotal = @{ macos = 6; windows = 11 }
@@ -162,7 +162,7 @@ Describe 'the tracked suite baseline protects what actually runs' {
     }
 
     It 'accepts zero skips and the exact effective platform or row total' {
-        $suite = 'test/modules/Test.StatusFirewall.Tests.ps1'
+        $suite = 'test/modules/Test.HostServiceFirewall.Tests.ps1'
         $fixture = New-BaselineFixture -Edit {
             param($r)
             $r.suites[$suite].platformTotal = @{ macos = 6; windows = [long]$r.suites[$suite].total + 3 }

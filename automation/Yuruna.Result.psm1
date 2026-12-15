@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42770e9b-1161-4f72-bdeb-a3f05fc207ec
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -179,8 +179,8 @@ function Test-YurunaResultManifestOk {
 function Complete-YurunaRun {
     <#
     .SYNOPSIS
-        Shared failure-reporting tail for the Set-Resource / Set-Component /
-        Set-Workload entrypoints: report the result manifest and exit non-zero on
+        Shared failure-reporting tail for the Deploy-Resource / Publish-Component /
+        Deploy-Workload entrypoints: report the result manifest and exit non-zero on
         failure.
     .DESCRIPTION
         A nonempty result-manifest hashtable coerces to $true, so a bare
@@ -231,7 +231,7 @@ function Complete-YurunaRun {
     Write-Debug "`n-- See transcript with command: Write-Output `$(Get-Content -Path $TranscriptFile)"
 }
 
-function Invoke-YurunaEntrypoint {
+function Invoke-YurunaEntryPoint {
     <#
     .SYNOPSIS
         Run an entry point's operation inside its transcript, so a throw still
@@ -270,4 +270,4 @@ function Invoke-YurunaEntrypoint {
     }
 }
 
-Export-ModuleMember -Function New-YurunaResultManifest, New-YurunaValidationResult, Test-YurunaResultManifestOk, Complete-YurunaRun, ConvertTo-CanonicalFailureClass, Invoke-YurunaEntrypoint
+Export-ModuleMember -Function New-YurunaResultManifest, New-YurunaValidationResult, Test-YurunaResultManifestOk, Complete-YurunaRun, ConvertTo-CanonicalFailureClass, Invoke-YurunaEntryPoint

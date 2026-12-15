@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a7f823-d59f-4fc6-8a5e-3c728e041b69
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -78,9 +78,9 @@ Describe 'Native Windows Hyper-V repair driver' -Tag 'NativeHyperV', 'Host:windo
 
     It 'gets a responsive provider result through the real bounded child' {
         $identityBefore = Get-NativeVmmsIdentity
-        $deadline = New-YurunaDeadline -TotalMilliseconds 60000
-        $result = Test-VirtualizationResponsive -Deadline $deadline -TimeoutSeconds 30
-        $result.hostType | Should -Be 'host.windows.hyper-v'
+        $deadline = New-YurunaDeadline -TotalMs 60000
+        $result = Invoke-VirtualizationProbe -Deadline $deadline -TimeoutSeconds 30
+        $result.hostPlatform | Should -Be 'host.windows.hyper-v'
         $result.state | Should -Be 'Responsive'
         $result.reason | Should -Be 'responsive'
         $result.started | Should -BeTrue
@@ -102,7 +102,7 @@ Describe 'Native Windows Hyper-V repair driver' -Tag 'NativeHyperV', 'Host:windo
 
     It 'reports already-running without replacing VMMS when the start verb is previewed' {
         $identityBefore = Get-NativeVmmsIdentity
-        $result = Start-VirtualizationServiceIfStopped -Deadline (New-YurunaDeadline -TotalMilliseconds 45000) -WhatIf -Confirm:$false
+        $result = Start-VirtualizationServiceIfStopped -Deadline (New-YurunaDeadline -TotalMs 45000) -WhatIf -Confirm:$false
         $result.outcome | Should -Be 'already-running'
         $result.reason | Should -Be 'already-running'
         @($result.actions).Count | Should -Be 1
@@ -114,7 +114,7 @@ Describe 'Native Windows Hyper-V repair driver' -Tag 'NativeHyperV', 'Host:windo
 
     It 'refuses the probe after its actual monotonic deadline expires' {
         $deadline = New-YurunaDeadlineFromExpiry -ExpiryTick ([Environment]::TickCount64 - 1)
-        $result = Test-VirtualizationResponsive -Deadline $deadline
+        $result = Invoke-VirtualizationProbe -Deadline $deadline
         $result.reason | Should -Be 'deadline-exhausted'
         $result.deadlineExhausted | Should -BeTrue
         $result.started | Should -BeFalse
@@ -135,7 +135,7 @@ Describe 'Native Windows Hyper-V repair driver' -Tag 'NativeHyperV', 'Host:windo
         $command = @'
 $ErrorActionPreference = 'Stop'
 Import-Module $env:YURUNA_TEST_HYPERV_DRIVER -Force -Global -DisableNameChecking
-$result = Start-VirtualizationServiceIfStopped -Deadline (New-YurunaDeadline -TotalMilliseconds 45000) -WhatIf -Confirm:$false
+$result = Start-VirtualizationServiceIfStopped -Deadline (New-YurunaDeadline -TotalMs 45000) -WhatIf -Confirm:$false
 'NATIVE-HYPERV-RESULT:' + ($result | ConvertTo-Json -Depth 8 -Compress)
 '@
         $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
@@ -151,7 +151,7 @@ $result = Start-VirtualizationServiceIfStopped -Deadline (New-YurunaDeadline -To
         $lines.Count | Should -Be 1
         $result = $lines[0].Substring('NATIVE-HYPERV-RESULT:'.Length) | ConvertFrom-Json
         $result.outcome | Should -Be 'already-running'
-        $result.hostType | Should -Be 'host.windows.hyper-v'
+        $result.hostPlatform | Should -Be 'host.windows.hyper-v'
         @($result.actions).Count | Should -Be 1
         $result.actions[0].result | Should -Be 'already-running'
         Get-NativeVmmsIdentity | Should -BeExactly $identityBefore

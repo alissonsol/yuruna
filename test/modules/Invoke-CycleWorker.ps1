@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b78fbd-8036-4aa8-93eb-161e72bdba4a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -67,14 +67,14 @@
     Skip the framework repo pull for this cycle.
 .PARAMETER NoHostService
     Forwarded to the inner runner.
-.PARAMETER NoConfigGate
-    Forwarded to the inner runner: skip this cycle's Test-Config.ps1
+.PARAMETER SkipPreCycleConfigCheck
+    Forwarded to the inner runner: skip this cycle's Test-RunnerConfig.ps1
     preflight. An operator who bypassed the outer's startup gate for an
     in-progress edit would otherwise be stopped by the same check one
     layer down, on the very run they asked to bypass it for.
 .PARAMETER CycleDelaySeconds
     Forwarded to the inner runner.
-.PARAMETER logLevel
+.PARAMETER LogLevel
     Forwarded to the inner runner.
 .PARAMETER CycleGeneration
     The runner-issued <runnerInstanceId>:<cycle> generation. Handed to the
@@ -83,23 +83,23 @@
 #>
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
-    Justification = '$global:__YurunaHostID is the cross-host pool-identity channel; set at script top so NDJSON events + status.json carry hostId for pool joins.')]
+    Justification = '$global:__YurunaHostID is the cross-host pool-identity channel; set at script top so NDJSON events + status.json carry hostID for pool joins.')]
 [CmdletBinding()]
 param(
     [int]$Cycle = 1,
     [string]$ConfigPath = $null,
     [switch]$NoGitPull,
     [switch]$NoHostService,
-    [switch]$NoConfigGate,
+    [switch]$SkipPreCycleConfigCheck,
     [int]$CycleDelaySeconds = 30,
     [ValidateSet('Error', 'Warning', 'Information', 'Verbose', 'Debug', IgnoreCase = $true)]
-    [string]$logLevel,
+    [string]$LogLevel,
     [ValidatePattern('^[0-9a-f]{32}:[1-9][0-9]{0,8}$')]
     [string]$CycleGeneration
 )
 
 # --- REGION: Resolve paths
-# Lives under test/modules/ alongside Invoke-TestRunnerInnerLoop.ps1: the outer
+# Lives under test/modules/ alongside Invoke-InnerRunner.ps1: the outer
 # runner is the only legitimate caller, so it stays out of test/'s operator-facing
 # layer. $PSScriptRoot is therefore test/modules/, one level below $TestRoot.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
@@ -111,7 +111,7 @@ $ModulesDir = $paths.ModulesDir
 $ConfigPath = $paths.ConfigPath
 $env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -OverrideOnly
 
-$InnerScript = Join-Path $ModulesDir 'Invoke-TestRunnerInnerLoop.ps1'
+$InnerScript = Join-Path $ModulesDir 'Invoke-InnerRunner.ps1'
 if (-not (Test-Path -LiteralPath $InnerScript)) {
     Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.runner_187b34999bcb56f2' -Arguments @{ innerScript = "$InnerScript" })
     exit 1
@@ -122,10 +122,10 @@ if (-not (Test-Path -LiteralPath $InnerScript)) {
 # modules are re-read from disk each cycle, so a fix lands without restarting
 # the runner.
 Initialize-YurunaEntryPointModuleSet -For Outer -ModulesDir $ModulesDir
-# -logLevel, else test.config.yml's logLevel, for this process and the watchdog
+# -LogLevel, else test.config.yml's logLevel, for this process and the watchdog
 # job and workers it starts (published in YURUNA_LOG_LEVEL).
 $cycleConfig = Get-YurunaConfigContent -ID test-config -Path $ConfigPath
-$null = Resolve-LogLevel -CmdLineLevel $(if ($PSBoundParameters.ContainsKey('logLevel')) { $logLevel }) `
+$null = Resolve-LogLevel -CmdLineLevel $(if ($PSBoundParameters.ContainsKey('LogLevel')) { $LogLevel }) `
     -ConfigLevel $(if ($cycleConfig -is [System.Collections.IDictionary]) { [string]$cycleConfig['logLevel'] })
 # Chaos tests only (Test.FaultInjection): a fault once the module set loaded.
 if ($env:YURUNA_FAULT_POINTS) { Import-Module (Join-Path $PSScriptRoot 'Test.FaultInjection.psm1') -DisableNameChecking; Invoke-YurunaFaultPoint -Name 'cycle-import' }
@@ -139,16 +139,16 @@ $global:__YurunaHostID = Get-YurunaHostID
 
 # NOT done here, deliberately, because each is once-per-runner and re-running it
 # per cycle is actively harmful: the single-instance pidfile dance (a child would
-# classify its own parent as a competing runner and kill it), Invoke-YurunaBootRecovery
+# classify its own parent as a competing runner and kill it), Invoke-RunnerRecovery
 # (it clears control.step-pause / control.cycle-pause, so the operator's pause would
-# be dropped at every cycle boundary), and Initialize-RunnerState (a fresh runId per
+# be dropped at every cycle boundary), and Initialize-RunnerState (a fresh runID per
 # cycle breaks run continuity on the event stream).
 
 $pwshExe = Get-PwshExePath
 # -NonInteractive: the inner shares this console and must refuse any prompt
 # rather than park the host on one; it neutralizes its own prompts at startup,
 # and the flag closes the window before that.
-$argList = New-InnerRunnerArgList -ScriptPath $InnerScript -Parameters $PSBoundParameters `
+$argList = New-InnerRunnerArgumentList -ScriptPath $InnerScript -Parameters $PSBoundParameters `
     -ExcludeParameter @('Cycle', 'CycleGeneration') -NonInteractive
 
 # --- REGION: Ctrl+C handler
@@ -200,7 +200,7 @@ $cycleState = @{
     HandoffPreflightRequested = [bool]$handoffPreflightRequested
     HandoffPreflightTokenId   = if ($handoffPreflight) { $handoffTokenID } else { $null }
     HandoffPreflightPurpose   = if ($handoffPreflight) { [string]$handoffPreflight.Purpose } else { $null }
-    HandoffPreflightRequestId = if ($handoffPreflight) { [string]$handoffPreflight.RequestId } else { $null }
+    HandoffPreflightRequestId = if ($handoffPreflight) { [string]$handoffPreflight.RequestID } else { $null }
     HandoffBarrierRequestId   = $handoffBarrierRequestID
 }
 # The same timing defaults the outer runner uses, from the one table: this

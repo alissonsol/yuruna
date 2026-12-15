@@ -2,7 +2,7 @@
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42b247b0-efdf-44a1-8724-744092514861
-"""Recoverable signing-key rotation on an explicitly disposable proxy VM."""
+"""Recoverable signing-key rotation on an explicitly disposable cache VM."""
 import base64
 import fcntl
 import hashlib
@@ -61,7 +61,7 @@ def restore(request, directory):
     # A previous restore can reach disk before a failed service restart. Always
     # replace the resident signer before retiring the backup and restore timer.
     command('systemctl', 'restart', UNIT)
-    command('systemctl', 'stop', 'yuruna-mirror-key-restore-' + request['runId'] + '.timer', check=False)
+    command('systemctl', 'stop', 'yuruna-mirror-key-restore-' + request['runID'] + '.timer', check=False)
     shutil.rmtree(directory)
     return {'restored': True, 'changed': True}
 
@@ -85,7 +85,7 @@ def prepare(request, directory):
     (directory / 'state.json').write_text(json.dumps(state))
     cleanup = base64.b64encode(json.dumps(dict(request, action='Restore')).encode()).decode()
     # The key remains recoverable if the SSH controller or its host disappears.
-    command('systemd-run', '--quiet', '--unit=yuruna-mirror-key-restore-' + request['runId'],
+    command('systemd-run', '--quiet', '--unit=yuruna-mirror-key-restore-' + request['runID'],
             '--on-active=2h', '/usr/bin/python3', str(helper), cleanup)
     return {'publicKey': base64.b64encode(public).decode(), 'keyId': hashlib.sha256(public).hexdigest()}
 
@@ -104,14 +104,14 @@ def main():
     if os.geteuid() != 0:
         raise RuntimeError('native signing-key control requires root in the disposable proxy')
     request = json.loads(base64.b64decode(sys.argv[1], validate=True))
-    if not re.fullmatch('[0-9a-f]{32}', request.get('runId', '')):
+    if not re.fullmatch('[0-9a-f]{32}', request.get('runID', '')):
         raise ValueError('invalid rotation identity')
     if request.get('action') not in ('Prepare', 'Switch', 'Restore'):
         raise ValueError('invalid rotation action')
     BASE.mkdir(mode=0o700, exist_ok=True)
     if BASE.is_symlink() or BASE.stat().st_uid != 0 or stat.S_IMODE(BASE.stat().st_mode) != 0o700:
         raise RuntimeError('rotation state root is not private')
-    directory = BASE / request['runId']
+    directory = BASE / request['runID']
     with (BASE / 'rotation.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if request['action'] == 'Prepare':

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42af9da1-899e-4918-9353-3045a08accdf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -411,7 +411,7 @@ Describe 'Linux crash evidence helpers' {
                 schema = 'yuruna.deep-diagnostics-state/v1'
                 enabledAtUtc = '2026-11-02T10:00:00Z'
                 enabledBy = 'operator'
-                hostType = 'host.ubuntu.kvm'
+                hostPlatform = 'host.ubuntu.kvm'
                 netconsoleTarget = '192.168.7.10:6666'
                 components = [ordered]@{
                     netconsole = [ordered]@{ status = 'applied'; reason = '' }
@@ -434,7 +434,7 @@ Describe 'Linux crash evidence helpers' {
                     'MSG|automation.system_diagnostic_deep_mode_on|enabledAtUtc=2026-11-02T10:00:00Z'
                     Format-StateRow -Label 'schema' -Value '"yuruna.deep-diagnostics-state/v1"'
                     Format-StateRow -Label 'enabledBy' -Value '"operator"'
-                    Format-StateRow -Label 'hostType' -Value '"host.ubuntu.kvm"'
+                    Format-StateRow -Label 'hostPlatform' -Value '"host.ubuntu.kvm"'
                     Format-StateRow -Label 'netconsoleTarget' -Value '"192.168.7.10:6666"'
                     Format-StateRow -Label 'components.netconsole.status' -Value '"applied"'
                     Format-StateRow -Label 'components.netconsole.reason' -Value '""'

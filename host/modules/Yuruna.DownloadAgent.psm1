@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4221a024-d615-4d3e-9f0b-4a285f85b611
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,7 +20,8 @@
 
 # The resumable download engine every image path shares. A driver has already
 # imported it globally; a caller that imported only this module still gets it.
-if (-not (Get-Command -Name Invoke-YurunaResumableDownload -ErrorAction SilentlyContinue)) {
+if (-not (Get-Command -Name Invoke-YurunaResumableDownload -ErrorAction SilentlyContinue) -or
+    -not (Get-Command -Name Write-YurunaImageProgress -ErrorAction SilentlyContinue)) {
     Import-Module (Join-Path $PSScriptRoot 'Yuruna.HostDownload.psm1') -DisableNameChecking
 }
 
@@ -63,7 +64,7 @@ $script:EndpointValue    = ''
 # The host/ directory names, which are what the pool tree is keyed by. Anything
 # else is a caller mistake the agent would 400, so it is refused here instead of
 # on the wire.
-$script:KnownHostType = @('windows.hyper-v', 'ubuntu.kvm', 'macos.utm')
+$script:KnownHostPlatform = @('windows.hyper-v', 'ubuntu.kvm', 'macos.utm')
 
 # --- REGION: Endpoint URL helpers
 # --- REGION: Format-DownloadAgentUrlHost
@@ -140,29 +141,29 @@ function ConvertTo-DownloadAgentBaseUrl {
     return "$($uri.Scheme)://$($uri.Authority)"
 }
 
-function ConvertTo-DownloadAgentHostType {
+function ConvertTo-DownloadAgentPlatformKey {
     <#
     .SYNOPSIS
-        Normalize a host type to the host/ directory name the pool tree uses, or
+        Normalize a host platform to the host/ directory name the pool tree uses, or
         '' when it is not one of the three.
     .DESCRIPTION
-        Get-HostType answers the 'host.'-prefixed form ('host.ubuntu.kvm') while
+        Get-HostPlatform answers the 'host.'-prefixed form ('host.ubuntu.kvm') while
         the pool is keyed by the directory name ('ubuntu.kvm'), and a caller may
         hand over either. Stripping defensively here keeps every call site from
         having to remember which vocabulary it holds.
-    .PARAMETER HostType
+    .PARAMETER HostPlatform
         'ubuntu.kvm' or 'host.ubuntu.kvm', either case.
     .OUTPUTS
         [string]
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([AllowEmptyString()][string]$HostType)
-    $value = ([string]$HostType).Trim()
+    param([AllowEmptyString()][string]$HostPlatform)
+    $value = ([string]$HostPlatform).Trim()
     if ($value -match '^(?i)host\.') { $value = $value.Substring(5) }
     $value = $value.ToLowerInvariant()
-    if ($script:KnownHostType -notcontains $value) {
-        Write-Verbose "ConvertTo-DownloadAgentHostType: '$HostType' is not one of $($script:KnownHostType -join ', ')."
+    if ($script:KnownHostPlatform -notcontains $value) {
+        Write-Verbose "ConvertTo-DownloadAgentPlatformKey: '$HostPlatform' is not one of $($script:KnownHostPlatform -join ', ')."
         return ''
     }
     return $value
@@ -291,7 +292,7 @@ function Get-DownloadAgentEndpointCandidate {
     }
 
     # 2. An agent VM on this host. Get-VMIP arrives with the host driver, and a
-    #    Get-Image script has one loaded -- but a bare caller may not, which is
+    #    Initialize-GuestImage script has one loaded -- but a bare caller may not, which is
     #    a missing rung, not an error.
     if (Get-Command -Name Get-VMIP -ErrorAction SilentlyContinue) {
         $vmName = $script:DownloadAgentVMName
@@ -374,7 +375,7 @@ function Resolve-DownloadAgentEndpoint {
         nothing here throws: the caller's fallback is the origin path, and a
         broken agent must not be able to fail a cycle.
 
-        The answer is memoized for the process. A Get-Image run asks once per
+        The answer is memoized for the process. A Save-YurunaVMImage run asks once per
         family and would otherwise re-walk the whole ladder for each; -Refresh
         re-resolves for the rare caller that started an agent mid-process.
     .PARAMETER Refresh
@@ -421,8 +422,8 @@ function Get-DownloadAgentImageUri {
         Compose an image-route URL for one identity.
     .PARAMETER BaseUrl
         Normalized agent base URL.
-    .PARAMETER HostType
-        Pool host type, already normalized to the host/ directory name.
+    .PARAMETER HostPlatform
+        Pool host platform, already normalized to the host/ directory name.
     .PARAMETER ImageKey
         Pool image key.
     .PARAMETER Arch
@@ -438,13 +439,13 @@ function Get-DownloadAgentImageUri {
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][string]$BaseUrl,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][string]$ImageKey,
         [Parameter(Mandatory)][string]$Arch,
         [Parameter(Mandatory)][string]$Variant,
         [AllowEmptyString()][string]$Suffix = ''
     )
-    $path = "/api/v1/images/$([uri]::EscapeDataString($HostType))/$([uri]::EscapeDataString($ImageKey))$Suffix"
+    $path = "/api/v1/images/$([uri]::EscapeDataString($HostPlatform))/$([uri]::EscapeDataString($ImageKey))$Suffix"
     return "$($BaseUrl.TrimEnd('/'))$path" +
         "?arch=$([uri]::EscapeDataString($Arch))&variant=$([uri]::EscapeDataString($Variant))"
 }
@@ -556,7 +557,7 @@ function Test-DownloadAgentArtifactShape {
     .SYNOPSIS
         Does the artifact the agent named have the shape the caller can stage?
     .DESCRIPTION
-        A Get-Image script stages agent bytes under a fixed local name and then
+        A Initialize-GuestImage script stages agent bytes under a fixed local name and then
         unpacks or converts them by that name, so the upstream filename is the
         only thing between an agent that resolved the wrong publisher platform
         and a corrupt base image. Amazon Linux 2023 is the case that bites: the
@@ -597,7 +598,7 @@ function Get-DownloadAgentImageMetadata {
     .SYNOPSIS
         The agent's catalog entry for one image identity, or $null.
     .DESCRIPTION
-        A plain read of GET /api/v1/images/{hostType}/{imageKey}. $null covers
+        A plain read of GET /api/v1/images/{hostPlatform}/{imageKey}. $null covers
         every "no answer" shape -- the agent knows no entry (404), the family is
         unsupported, the pool share is unmounted (503), the request failed -- so
         a caller branches on $null rather than on HTTP.
@@ -608,7 +609,7 @@ function Get-DownloadAgentImageMetadata {
         Request-DownloadAgentImage, which speaks the whole protocol.
     .PARAMETER BaseUrl
         Agent base URL, as Resolve-DownloadAgentEndpoint returns it.
-    .PARAMETER HostType
+    .PARAMETER HostPlatform
         'ubuntu.kvm' or 'host.ubuntu.kvm' -- either vocabulary.
     .PARAMETER ImageKey
         Pool image key, e.g. 'guest.ubuntu.server.26'.
@@ -619,7 +620,7 @@ function Get-DownloadAgentImageMetadata {
     .OUTPUTS
         [psobject] the catalog entry, or $null.
     .EXAMPLE
-        Get-DownloadAgentImageMetadata -BaseUrl $agent -HostType (Get-HostType) `
+        Get-DownloadAgentImageMetadata -BaseUrl $agent -HostPlatform (Get-HostPlatform) `
             -ImageKey 'guest.ubuntu.server.26' -Arch 'amd64'
     #>
     [CmdletBinding()]
@@ -628,17 +629,17 @@ function Get-DownloadAgentImageMetadata {
         Justification = 'Metadata is the mass noun for the record, not a collection of metadatums; the name also matches the wire vocabulary the daemon and the design use.')]
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$BaseUrl,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][string]$ImageKey,
         [Parameter(Mandatory)][ValidateSet('amd64', 'arm64')][string]$Arch,
         [ValidateSet('stable', 'daily')][string]$Variant = 'stable'
     )
 
     $base = ConvertTo-DownloadAgentBaseUrl -Address $BaseUrl
-    $pool = ConvertTo-DownloadAgentHostType -HostType $HostType
+    $pool = ConvertTo-DownloadAgentPlatformKey -HostPlatform $HostPlatform
     if ($base -eq '' -or $pool -eq '') { return $null }
 
-    $uri = Get-DownloadAgentImageUri -BaseUrl $base -HostType $pool -ImageKey $ImageKey -Arch $Arch -Variant $Variant
+    $uri = Get-DownloadAgentImageUri -BaseUrl $base -HostPlatform $pool -ImageKey $ImageKey -Arch $Arch -Variant $Variant
     try {
         $response = Invoke-WebRequest -Uri $uri -Method Get -TimeoutSec $script:ApiTimeoutSeconds `
             -SkipCertificateCheck -SkipHttpErrorCheck -ErrorAction Stop
@@ -662,7 +663,7 @@ function Request-DownloadAgentImage {
         fetch and verify them into $StagingPath.
     .DESCRIPTION
         The whole ensure protocol behind one call, answering a plain hashtable a
-        Get-Image script can branch on without knowing any HTTP:
+        Initialize-GuestImage script can branch on without knowing any HTTP:
 
             @{ outcome      = 'skipped' | 'downloaded' | 'unavailable' | 'failed'
                filename     = ''   # upstream filename
@@ -671,6 +672,7 @@ function Request-DownloadAgentImage {
                lastModified = ''   # origin Last-Modified
                sha256       = ''   # the agent's hash of the artifact
                error        = ''
+               windowsRefused       = $false # current Microsoft refusal for this Windows architecture
                unavailableReason    = ''   # why the agent cannot fetch it
                manualFallbackFolder = '' } # where it adopts a hand-placed copy
 
@@ -711,7 +713,7 @@ function Request-DownloadAgentImage {
     .PARAMETER BaseUrl
         Agent base URL from Resolve-DownloadAgentEndpoint. '' yields
         'unavailable'.
-    .PARAMETER HostType
+    .PARAMETER HostPlatform
         'ubuntu.kvm' or 'host.ubuntu.kvm' -- either vocabulary.
     .PARAMETER ImageKey
         Pool image key, e.g. 'guest.amazon.linux.2023'.
@@ -743,7 +745,7 @@ function Request-DownloadAgentImage {
     .OUTPUTS
         [hashtable]
     .EXAMPLE
-        $r = Request-DownloadAgentImage -BaseUrl $agent -HostType (Get-HostType) `
+        $r = Request-DownloadAgentImage -BaseUrl $agent -HostPlatform (Get-HostPlatform) `
             -ImageKey 'guest.ubuntu.server.26' -Arch 'amd64' `
             -LocalFilename $sentinelName -LocalByteCount $sentinelSize `
             -StagingPath $downloadFile
@@ -758,7 +760,7 @@ function Request-DownloadAgentImage {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$BaseUrl,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][string]$ImageKey,
         [Parameter(Mandatory)][ValidateSet('amd64', 'arm64')][string]$Arch,
         [ValidateSet('stable', 'daily')][string]$Variant = 'stable',
@@ -774,6 +776,7 @@ function Request-DownloadAgentImage {
         outcome = 'unavailable'; filename = ''; sourceUrl = ''
         byteCount = [int64]0; lastModified = ''; sha256 = ''; error = ''
         unavailableReason = ''; manualFallbackFolder = ''; imageStorageMode = ''; unsupported = $false
+        windowsRefused = $false
     }
 
     $base = ConvertTo-DownloadAgentBaseUrl -Address $BaseUrl
@@ -781,19 +784,20 @@ function Request-DownloadAgentImage {
         $result.error = 'no download-agent endpoint'
         return $result
     }
-    $pool = ConvertTo-DownloadAgentHostType -HostType $HostType
+    $pool = ConvertTo-DownloadAgentPlatformKey -HostPlatform $HostPlatform
     if ($pool -eq '') {
-        $result.error = "'$HostType' is not a pool host type"
+        $result.error = "'$HostPlatform' is not a pool host platform"
         return $result
     }
 
     $deadline = [datetime]::UtcNow.AddSeconds([Math]::Max(1, $DeadlineSeconds))
-    $ensureUri = Get-DownloadAgentImageUri -BaseUrl $base -HostType $pool -ImageKey $ImageKey `
+    $ensureUri = Get-DownloadAgentImageUri -BaseUrl $base -HostPlatform $pool -ImageKey $ImageKey `
         -Arch $Arch -Variant $Variant -Suffix '/ensure'
     $identity = "$pool/$ImageKey/$Arch/$Variant"
 
     $image = $null
     $pollSeconds = $script:PollInitialSeconds
+    Write-YurunaImageProgress -Phase agent -ImageKey $ImageKey
     while ($true) {
         $answer = Invoke-DownloadAgentEnsure -Uri $ensureUri -LocalFilename $LocalFilename `
             -LocalByteCount $LocalByteCount -LocalSha256 $LocalSha256
@@ -808,8 +812,8 @@ function Request-DownloadAgentImage {
         if ($status -eq 404) {
             $result.error = "the agent serves no $identity (HTTP 404)"
             $result.unsupported = $body.reason -ceq 'unsupported-image'
-            Copy-DownloadAgentUnavailableDetail -Result $result -Uri (Get-DownloadAgentImageUri -BaseUrl $base `
-                -HostType $pool -ImageKey $ImageKey -Arch $Arch -Variant $Variant)
+            Copy-DownloadAgentUnavailableDetail -Result $result -Identity $identity -Uri (Get-DownloadAgentImageUri -BaseUrl $base `
+                -HostPlatform $pool -ImageKey $ImageKey -Arch $Arch -Variant $Variant)
             return $result
         }
         if ($status -ge 500 -or $status -eq 400) {
@@ -864,6 +868,7 @@ function Request-DownloadAgentImage {
         }
         $done = [int64]$body.bytesDone
         $totalBytes = [int64]$body.bytesTotal
+        Write-YurunaImageProgress -Phase agent -ImageKey $ImageKey -Bytes $done -TotalBytes $totalBytes
         if ($totalBytes -gt 0) {
             $percent = [Math]::Min(100, [Math]::Round($done * 100.0 / $totalBytes, 1))
             Write-Progress -Activity (Format-YurunaOperatorMessage -Key 'host.operator_c9fdc637e88b4b29' -Arguments @{ identity = "$identity" }) -PercentComplete $percent `
@@ -907,7 +912,7 @@ function Request-DownloadAgentImage {
     # shares one directory and the artifact is content-named -- so the
     # advertised fileUrl is used verbatim, not recomposed.
     $byteUri = if ($fileUrl -match '^[A-Za-z][A-Za-z0-9+.-]*://') { $fileUrl } else { "$base$fileUrl" }
-    Write-Verbose "Request-DownloadAgentImage: fetching $identity from $byteUri"
+    Write-Verbose "Request-DownloadAgentImage: fetching $identity"
     $fetch = Save-DownloadAgentArtifact -Uri $byteUri -OutFile $StagingPath `
         -ExpectedByteCount $result.byteCount -Deadline $deadline
     if (-not $fetch.Ok) {
@@ -916,6 +921,7 @@ function Request-DownloadAgentImage {
         return $result
     }
 
+    Write-YurunaImageProgress -Phase verify -ImageKey $ImageKey -Bytes $fetch.ByteCount -TotalBytes $result.byteCount
     $actual = ''
     try { $actual = (Get-FileHash -LiteralPath $StagingPath -Algorithm SHA256).Hash }
     catch { $actual = '' }
@@ -980,11 +986,14 @@ function Copy-DownloadAgentUnavailableDetail {
         Result hashtable to fill.
     .PARAMETER Uri
         Fully composed image-route URL, without the ensure suffix.
+    .PARAMETER Identity
+        Expected host platform, image, architecture and variant, separated by slashes.
     #>
     [CmdletBinding()]
     [OutputType([void])]
     param(
         [Parameter(Mandatory)][hashtable]$Result,
+        [Parameter(Mandatory)][string]$Identity,
         [Parameter(Mandatory)][string]$Uri
     )
     $image = $null
@@ -998,6 +1007,18 @@ function Copy-DownloadAgentUnavailableDetail {
         return
     }
     if ($null -eq $image) { return }
+    if ("$($image.hostPlatform)/$($image.imageKey)/$($image.arch)/$($image.variant)" -cne $Identity) { return }
+    # A 404 or a raw error on an older agent cannot tell us which architecture
+    # Microsoft refused, or when. Only the matching row's live deadline can.
+    if ($Result.unsupported -and $image.imageKey -ceq 'guest.windows.11' -and $image.state -ceq 'unavailable' -and
+        $image.windowsRefusedUntilUtc) {
+        try {
+            $until = ([datetimeoffset]$image.windowsRefusedUntilUtc).UtcDateTime
+            $Result.windowsRefused = $until -gt [datetime]::UtcNow
+        } catch {
+            Write-Verbose 'The download agent returned an invalid Windows resolver deadline.'
+        }
+    }
     $Result.unavailableReason = [string]$image.unavailableReason
     if ($null -ne $image.manualFallback) {
         $Result.manualFallbackFolder = [string]$image.manualFallback.folder

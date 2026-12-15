@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a7c30b-91d4-4f6e-8b02-5e6cb7d9a114
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@
 BeforeAll {
 $here = Split-Path -Parent $PSCommandPath
 Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
-Import-Module (Join-Path $here 'Test.ConfigSync.psm1') -Force -Global -DisableNameChecking
+Import-Module (Join-Path $here 'Test.TemplateReconciliation.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $here 'Test.Locale.psm1') -Force -Global -DisableNameChecking
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
 $script:Tool = Join-Path $script:RepoRoot 'tools/Test-ConfigLocaleSeed.ps1'

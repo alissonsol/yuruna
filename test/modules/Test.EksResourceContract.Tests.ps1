@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d968d1-5bd9-4d9e-af91-6b555ef299de
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -95,7 +95,7 @@ Describe 'EKS resource context and outputs' {
         Assert-Match 'module\.eks\.cluster_endpoint' $outputs
         $ingress = [IO.File]::ReadAllText((Join-Path $script:Template 'endpoints.tf'))
         Assert-Match '(?s)output\s+"hostname"\s*\{[^}]*aws_lb\.ingress\.dns_name' $ingress
-        Assert-Match '(?s)output\s+"frontendIp"\s*\{[^}]*aws_eip\.frontend\[0\]\.public_ip' $ingress
+        Assert-Match '(?s)output\s+"frontendIP"\s*\{[^}]*aws_eip\.frontend\[0\]\.public_ip' $ingress
         Assert-False ($ingress -match 'module\.eks\.cluster_endpoint') 'application ingress never uses the control-plane endpoint'
     }
 }

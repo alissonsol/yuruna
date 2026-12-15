@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c869eb-bcb1-4640-9d26-b9f3f7fbc926
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -109,7 +109,7 @@ if (-not $Clear) {
     $FrameworkUrl = $urls['FrameworkUrl']
     $ProjectUrl   = $urls['ProjectUrl']
     $shownRepositories = @{
-        poolId       = $PoolID
+        poolID       = $PoolID
         frameworkUrl = Format-PoolRepositoryUrl $FrameworkUrl
         projectUrl   = Format-PoolRepositoryUrl $ProjectUrl
     }
@@ -123,12 +123,12 @@ if (-not $open.Ok) { Write-Error $open.Error -ErrorAction Continue; exit $ExitFa
 # --- REGION: Apply the change
 $doc  = Read-YurunaPoolsDoc -ConfigurationDir $t.ConfigurationDir
 $pool = Get-YurunaPoolFromDoc -Doc $doc -PoolID $PoolID
-if (-not $pool) { Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_945821c2fef42ae6' -Arguments @{ poolId = "$PoolID" }) -ErrorAction Continue; exit $ExitFailure }
+if (-not $pool) { Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_945821c2fef42ae6' -Arguments @{ poolID = "$PoolID" }) -ErrorAction Continue; exit $ExitFailure }
 
 if (-not $Clear) {
     # See https://yuruna.link/42010605-0095
-    $targetPoolID = if ($doc['autoEnrollment'] -is [System.Collections.IDictionary]) { [string]$doc['autoEnrollment']['targetPoolId'] } else { '' }
-    if ($targetPoolID -and [string]::Equals([string]$pool['poolId'], $targetPoolID, [StringComparison]::Ordinal)) {
+    $targetPoolID = if ($doc['autoEnrollment'] -is [System.Collections.IDictionary]) { [string]$doc['autoEnrollment']['targetPoolID'] } else { '' }
+    if ($targetPoolID -and [string]::Equals([string]$pool['poolID'], $targetPoolID, [StringComparison]::Ordinal)) {
         Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_f1dc62bfb0f61720' -Arguments $shownRepositories) -ErrorAction Continue
         exit $ExitFailure
     }
@@ -163,7 +163,7 @@ $pub = Publish-YurunaPoolDocChange -ConfigurationDir $t.ConfigurationDir -RelPat
 if (-not $pub.Ok) { Write-Error $pub.Error -ErrorAction Continue; exit $ExitFailure }
 
 if ($Clear) {
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.pool_repositories_cleared' -Arguments @{ poolId = "$PoolID" }) -InformationAction Continue
+    Write-Information (Format-YurunaOperatorMessage -Key 'runner.pool_repositories_cleared' -Arguments @{ poolID = "$PoolID" }) -InformationAction Continue
 } else {
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_c11b4fa818b922ab' -Arguments $shownRepositories) -InformationAction Continue
 }

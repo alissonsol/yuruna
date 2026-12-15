@@ -150,7 +150,7 @@ func TestIncidentPayloadIsTheLiveLineInItsOwnStream(t *testing.T) {
 	st := p["streams"].([]map[string]any)[0]
 	labels := st["stream"].(map[string]string)
 	v := st["values"].([][]string)[0]
-	if labels["incidentId"] != ev.ID || labels["hostId"] != bfHostA || labels["src"] != "incident" || labels["pool"] != "red" || len(labels) != len(liveStream)+1 {
+	if labels["incidentId"] != ev.ID || labels["hostID"] != bfHostA || labels["src"] != "incident" || labels["pool"] != "red" || len(labels) != len(liveStream)+1 {
 		t.Errorf("labels: %v (live %v)", labels, liveStream)
 	}
 	if v[1] != string(liveLine) || v[0] != strconv.FormatInt(ev.Now.UnixNano(), 10) {
@@ -170,11 +170,11 @@ func TestApplyIncidentLinesDecidesAcrossStreamsByTime(t *testing.T) {
 	mk := func(m map[string]any) string { b, _ := json.Marshal(m); return string(b) }
 	ns := func(t time.Time) string { return fmt.Sprint(t.UnixNano()) }
 	replayed := [][2]string{
-		{ns(now.Add(-30 * 24 * time.Hour)), mk(map[string]any{"event": "incident_resolved", "incidentId": "inc-old", "hostId": bfHostA, "startedAt": "2026-09-01T00:00:00Z"})},
-		{ns(now.Add(-31 * 24 * time.Hour)), mk(map[string]any{"event": "incident_open", "incidentId": "inc-old", "hostId": bfHostA, "startedAt": "2026-09-01T00:00:00Z", "failCount": 3})},
+		{ns(now.Add(-30 * 24 * time.Hour)), mk(map[string]any{"event": "incident_resolved", "incidentId": "inc-old", "hostID": bfHostA, "startedAt": "2026-09-01T00:00:00Z"})},
+		{ns(now.Add(-31 * 24 * time.Hour)), mk(map[string]any{"event": "incident_open", "incidentId": "inc-old", "hostID": bfHostA, "startedAt": "2026-09-01T00:00:00Z", "failCount": 3})},
 	}
 	live := [][2]string{
-		{ns(now.Add(-10 * time.Minute)), mk(map[string]any{"event": "incident_open", "incidentId": "inc-live", "hostId": bfHostA, "startedAt": "2026-10-02T11:40:00Z", "failCount": 3})},
+		{ns(now.Add(-10 * time.Minute)), mk(map[string]any{"event": "incident_open", "incidentId": "inc-live", "hostID": bfHostA, "startedAt": "2026-10-02T11:40:00Z", "failCount": 3})},
 	}
 	for _, order := range [][][][2]string{{replayed, live}, {live, replayed}} {
 		s := newPoolState("lab", 8080)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d5eca1-96fc-489c-8979-a63cfc5af2f5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -215,21 +215,21 @@ function Start-WorkloadSessionRuntime {
     if ($null -ne $argumentRefusal) { return $argumentRefusal }
     $Sequence = Get-WorkloadStrippedSequenceName -Sequence $Sequence
 
-    $hostType = Get-HostType
-    if ($null -eq $hostType) {
+    $hostPlatform = Get-HostPlatform
+    if ($null -eq $hostPlatform) {
         return (New-WorkloadRefusal -Code 'workload_host_unsupported' -Key 'runner.workload_host_unsupported' -Arguments @{ tool = $tool })
     }
-    if (-not (Test-GuestFolder -RepoRoot $Paths.RepoRoot -HostType $hostType -GuestKey $GuestKey)) {
-        $guestFolder = Join-Path $Paths.RepoRoot (Join-Path (Get-HostFolder $hostType) $GuestKey)
+    if (-not (Test-GuestFolder -RepoRoot $Paths.RepoRoot -HostPlatform $hostPlatform -GuestKey $GuestKey)) {
+        $guestFolder = Join-Path $Paths.RepoRoot (Join-Path (Get-HostDriverPath $hostPlatform) $GuestKey)
         return (New-WorkloadRefusal -Code 'workload_guest_unknown' -Key 'runner.workload_guest_unknown' -Arguments @{
-                tool = $tool; guestKey = $GuestKey; hostType = $hostType; folder = $guestFolder })
+                tool = $tool; guestKey = $GuestKey; hostPlatform = $hostPlatform; folder = $guestFolder })
     }
-    if ((Test-ElevationRequired -HostType $hostType) -and -not (Test-IsAdministrator)) {
-        return (New-WorkloadRefusal -Code 'workload_elevation_required' -Key 'runner.workload_elevation_required' -Arguments @{ tool = $tool; hostType = $hostType })
+    if ((Test-ElevationRequired -HostPlatform $hostPlatform) -and -not (Test-AdministratorAccess)) {
+        return (New-WorkloadRefusal -Code 'workload_elevation_required' -Key 'runner.workload_elevation_required' -Arguments @{ tool = $tool; hostPlatform = $hostPlatform })
     }
     # The worker cannot relaunch itself under sg: its pipes to the front end
     # belong to this process.
-    if ((Test-LibvirtGroupReExecNeeded -HostType $hostType).Needed) {
+    if ((Test-LibvirtGroupReExecNeeded -HostPlatform $hostPlatform).Needed) {
         return (New-WorkloadRefusal -Code 'workload_libvirt_group_missing' -Key 'runner.workload_libvirt_group_missing' -Arguments @{ tool = $tool })
     }
     $config = Get-YurunaConfigContent -ID test-config -Path $Paths.ConfigPath
@@ -237,14 +237,14 @@ function Start-WorkloadSessionRuntime {
         return (New-WorkloadRefusal -Code 'workload_config_unreadable' -Key 'runner.workload_config_unreadable' -Arguments @{ tool = $tool; configPath = [string]$Paths.ConfigPath })
     }
     try {
-        $null = Initialize-YurunaHost -RepoRoot $Paths.RepoRoot -HostType $hostType
+        $null = Initialize-YurunaHost -RepoRoot $Paths.RepoRoot -HostPlatform $hostPlatform
     } catch {
         return (New-WorkloadRefusal -Code 'workload_host_driver_failed' -Key 'runner.workload_host_driver_failed' -Arguments @{ tool = $tool; message = $_.Exception.Message })
     }
     try {
         $w = $null
         $e = $null
-        $verdict = Get-HostConditionVerdict -HostType $hostType -WarningVariable w -ErrorVariable e 3>$null 2>$null
+        $verdict = Get-HostConditionVerdict -HostPlatform $hostPlatform -WarningVariable w -ErrorVariable e 3>$null 2>$null
         if (-not $verdict.Passed) {
             $lines = [Collections.Generic.List[string]]::new()
             $lines.Add([string]$verdict.Detail)
@@ -258,7 +258,7 @@ function Start-WorkloadSessionRuntime {
     }
 
     $lease = $null
-    $claimed = Initialize-YurunaOneShotEntryPoint -CallerName 'Invoke-WorkloadSession' -Confirm:$false -InformationVariable lease 6>$null
+    $claimed = Initialize-YurunaOneShotEntryPoint -CallerName 'Start-WorkloadSessionWorker' -Confirm:$false -InformationVariable lease 6>$null
     if (-not $claimed) {
         $leaseLines = @($lease | ForEach-Object { [string]$_.MessageData })
         return (New-WorkloadRefusal -Code 'workload_runtime_owned' -Key 'runner.workload_runtime_owned' -Arguments @{ tool = $tool; detail = ($leaseLines -join "`n") })
@@ -295,13 +295,13 @@ function Start-WorkloadSessionRuntime {
         if ($Sequence) {
             $resolved = $null
             try {
-                $resolved = Resolve-SequencePath -SequencesDir $Paths.SequencesDir -Name $Sequence -HostType $hostType -RepoRoot $Paths.RepoRoot
+                $resolved = Resolve-SequencePath -SequencesDir $Paths.SequencesDir -Name $Sequence -HostPlatform $hostPlatform -RepoRoot $Paths.RepoRoot
             } catch {
                 Exit-WorkloadSessionLease
                 return (New-WorkloadRefusal -Code 'workload_plan_invalid' -Key 'runner.workload_plan_invalid' -Arguments @{ tool = $tool; sequence = $Sequence; message = $_.Exception.Message })
             }
             if ($null -eq $resolved) {
-                $searchList = Format-SequenceSearchList -Item (Get-SequenceSearchPath -SequencesDir $Paths.SequencesDir -Name $Sequence -HostType $hostType -RepoRoot $Paths.RepoRoot)
+                $searchList = Format-SequenceSearchList -Item (Get-SequenceSearchPath -SequencesDir $Paths.SequencesDir -Name $Sequence -HostPlatform $hostPlatform -RepoRoot $Paths.RepoRoot)
                 Exit-WorkloadSessionLease
                 return (New-WorkloadRefusal -Code 'workload_sequence_not_found' -Key 'runner.workload_sequence_not_found' -Arguments @{ tool = $tool; sequence = $Sequence; list = [string]$searchList })
             }
@@ -327,9 +327,9 @@ function Start-WorkloadSessionRuntime {
         $session = @{
             SessionId          = $SessionID
             Folder             = $Folder
-            HostType           = $hostType
+            HostPlatform           = $hostPlatform
             GuestKey           = $GuestKey
-            OsKey              = $osKey
+            OSKey              = $osKey
             VMName             = $VMName
             RepoRoot           = $Paths.RepoRoot
             TestRoot           = $Paths.TestRoot
@@ -369,7 +369,7 @@ function Start-WorkloadSessionRuntime {
         $null = Clear-StaleControlState -Scope Startup -RuntimeDir $env:YURUNA_RUNTIME_DIR -Confirm:$false
 
         $env:YURUNA_CYCLE_GENERATION = New-CycleGeneration
-        $registration = Register-StandaloneCycle -StatusFilePath $session.StatusPath -HostType $hostType -Config $config `
+        $registration = Register-StandaloneCycle -StatusFilePath $session.StatusPath -HostPlatform $hostPlatform -Config $config `
             -RepoRoot $Paths.RepoRoot -TestRoot $Paths.TestRoot -GuestList @($GuestKey) -StepNames @('Session')
         $session.CycleStartTimeUtc = $registration.CycleStartTimeUtc
         $session.CycleNumber = $registration.CycleNumber
@@ -501,12 +501,12 @@ function Start-WorkloadReplay {
     $Sequence = Get-WorkloadStrippedSequenceName -Sequence $Sequence
     $sequencePath = $null
     try {
-        $sequencePath = Resolve-SequencePath -SequencesDir $Session.SequencesDir -Name $Sequence -HostType $Session.HostType -RepoRoot $Session.RepoRoot
+        $sequencePath = Resolve-SequencePath -SequencesDir $Session.SequencesDir -Name $Sequence -HostPlatform $Session.HostPlatform -RepoRoot $Session.RepoRoot
     } catch {
         return (New-WorkloadRefusal -Code 'workload_plan_invalid' -Key 'runner.workload_plan_invalid' -Arguments @{ tool = $tool; sequence = $Sequence; message = $_.Exception.Message })
     }
     if ($null -eq $sequencePath) {
-        $searchList = Format-SequenceSearchList -Item (Get-SequenceSearchPath -SequencesDir $Session.SequencesDir -Name $Sequence -HostType $Session.HostType -RepoRoot $Session.RepoRoot)
+        $searchList = Format-SequenceSearchList -Item (Get-SequenceSearchPath -SequencesDir $Session.SequencesDir -Name $Sequence -HostPlatform $Session.HostPlatform -RepoRoot $Session.RepoRoot)
         return (New-WorkloadRefusal -Code 'workload_sequence_not_found' -Key 'runner.workload_sequence_not_found' -Arguments @{ tool = $tool; sequence = $Sequence; list = [string]$searchList })
     }
     $doc = $null
@@ -516,10 +516,10 @@ function Start-WorkloadReplay {
         return (New-WorkloadRefusal -Code 'workload_plan_invalid' -Key 'runner.workload_plan_invalid' -Arguments @{ tool = $tool; sequence = $Sequence; message = $_.Exception.Message })
     }
     # An orchestration sequence would reach an admission sweep with no exception.
-    if ((Test-IsOrchestrationSequence -Sequence $doc) -or
+    if ((Test-OrchestrationSequence -Sequence $doc) -or
         -not ($doc -is [System.Collections.IDictionary] -and $doc.Contains('guestPrerequisites') -and $doc.Contains('steps') -and
-            $doc['guestPrerequisites'] -is [System.Collections.IDictionary] -and $doc['guestPrerequisites'].Contains([string]$Session.OsKey))) {
-        return (New-WorkloadRefusal -Code 'workload_sequence_not_guest' -Key 'runner.workload_sequence_not_guest' -Arguments @{ tool = $tool; sequence = $Sequence; osKey = [string]$Session.OsKey })
+            $doc['guestPrerequisites'] -is [System.Collections.IDictionary] -and $doc['guestPrerequisites'].Contains([string]$Session.OSKey))) {
+        return (New-WorkloadRefusal -Code 'workload_sequence_not_guest' -Key 'runner.workload_sequence_not_guest' -Arguments @{ tool = $tool; sequence = $Sequence; osKey = [string]$Session.OSKey })
     }
 
     $vmState = [string](Get-VMState -VMName $Session.VMName)
@@ -535,8 +535,8 @@ function Start-WorkloadReplay {
     $planInformation = $null
     $plan = $null
     try {
-        $plan = Resolve-TestSequencePlan -RepoRoot $Session.RepoRoot -SequencesDir $Session.SequencesDir -HostType $Session.HostType `
-            -SequenceName $Sequence -OsKey $Session.OsKey -WarningVariable planWarning -InformationVariable planInformation
+        $plan = Resolve-TestSequencePlan -RepoRoot $Session.RepoRoot -SequencesDir $Session.SequencesDir -HostPlatform $Session.HostPlatform `
+            -SequenceName $Sequence -OSKey $Session.OSKey -WarningVariable planWarning -InformationVariable planInformation
     } catch {
         return (New-WorkloadRefusal -Code 'workload_plan_invalid' -Key 'runner.workload_plan_invalid' -Arguments @{ tool = $tool; sequence = $Sequence; message = $_.Exception.Message })
     }
@@ -555,7 +555,7 @@ function Start-WorkloadReplay {
     $entries = [object[]]$plan.chainEntries
     $startStep = [int]$entries[$entries.Count - 1].globalStart
 
-    $null = Repair-VncConnection -VMName $Session.VMName -HostType $Session.HostType -Confirm:$false
+    $null = Repair-VncConnection -VMName $Session.VMName -HostPlatform $Session.HostPlatform -Confirm:$false
     $null = Reset-WorkloadSurface -Session $Session -Reason 'replay-start'
 
     $Session.ReplayCounter++
@@ -778,7 +778,7 @@ function Complete-WorkloadReplay {
                 if ($target -ne $oldName) { Set-GuestVMName -GuestKey $Session.GuestKey -VMName $target -Confirm:$false }
                 Clear-ProvenGuestAddress -Confirm:$false
                 foreach ($name in @($oldName, $target) | Select-Object -Unique) {
-                    $null = Repair-VncConnection -VMName $name -HostType $Session.HostType -Confirm:$false
+                    $null = Repair-VncConnection -VMName $name -HostPlatform $Session.HostPlatform -Confirm:$false
                 }
             } catch {
                 Write-Verbose "The guest connection after replay $($replay.ReplayId) was not reset: $($_.Exception.Message)"

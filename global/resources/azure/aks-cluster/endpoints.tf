@@ -30,11 +30,11 @@ data "external" "originalIp" {
   }
 }
 
-output "frontendIp" {
+output "frontendIP" {
   value = data.azurerm_public_ip.frontendIp.ip_address
 }
 
-output "clusterIp" {
+output "clusterIP" {
   value = data.external.originalIp.result.ip_address
 }
 

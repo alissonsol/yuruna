@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4208c0a7-cacd-4e3f-a54a-dc38c6dcd0b3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -55,7 +55,7 @@ function Get-YurunaSyzygyHostTag {
     [OutputType([string])]
     param()
 
-    Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDir.psm1') -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDirectory.psm1') -DisableNameChecking
     $hostID = Get-YurunaHostID
     if ([string]::IsNullOrWhiteSpace($hostID)) {
         throw 'The stable host ID could not be read for the Syzygy storage tag.'
@@ -74,7 +74,7 @@ function Get-LabRootFromPoolPath {
     if ([string]::IsNullOrWhiteSpace($p)) { return '' }
     $idx = [Math]::Max($p.LastIndexOf('/'), $p.LastIndexOf('\'))
     if ($idx -lt 0) { return '' }        # bare name, no parent to report
-    if ($idx -eq 0) { return '/' }       # '/yuruna.pool' -> the filesystem root
+    if ($idx -eq 0) { return '/' }       # '/yuruna.pool' -> the file system root
     return $p.Substring(0, $idx)
 }
 

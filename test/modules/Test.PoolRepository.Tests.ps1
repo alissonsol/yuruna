@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d2a293-af6c-4dd9-a606-42daae4a745b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -90,25 +90,25 @@ BeforeAll {
     }
     function Get-FixturePool {
         param($Doc, [string]$PoolID)
-        return (@($Doc['pools']) | Where-Object { [string]$_['poolId'] -ceq $PoolID } | Select-Object -First 1)
+        return (@($Doc['pools']) | Where-Object { [string]$_['poolID'] -ceq $PoolID } | Select-Object -First 1)
     }
     function Get-V4PoolDocument {
         param([switch]$LabRepositories, [switch]$TargetRepositories)
-        $lab = [ordered]@{ poolId = 'lab'; poolGuid = $script:Guid1; displayName = 'Lab'; members = @(); configuredState = 'run' }
+        $lab = [ordered]@{ poolID = 'lab'; poolGuid = $script:Guid1; displayName = 'Lab'; members = @(); configuredState = 'run' }
         if ($LabRepositories) { $lab['repositories'] = [ordered]@{ frameworkUrl = 'https://example.invalid/old-framework.git'; projectUrl = 'https://example.invalid/old-project.git' } }
-        $target = [ordered]@{ poolId = 'default'; poolGuid = $script:Guid2; displayName = ''; members = @(); configuredState = 'run' }
+        $target = [ordered]@{ poolID = 'default'; poolGuid = $script:Guid2; displayName = ''; members = @(); configuredState = 'run' }
         if ($TargetRepositories) { $target['repositories'] = [ordered]@{ frameworkUrl = $script:Fw; projectUrl = $script:Proj } }
-        return [ordered]@{ schemaVersion = 4; pools = @($lab, $target); autoEnrollment = [ordered]@{ enabled = $true; targetPoolId = 'default' } }
+        return [ordered]@{ schemaVersion = 4; pools = @($lab, $target); autoEnrollment = [ordered]@{ enabled = $true; targetPoolID = 'default' } }
     }
     function Get-V2PoolDocument {
         $lab = [ordered]@{
-            poolId = 'lab'; poolGuid = $script:Guid1; displayName = 'Lab'; members = @()
+            poolID = 'lab'; poolGuid = $script:Guid1; displayName = 'Lab'; members = @()
             testSet = [ordered]@{ name = 'lab-set'; frameworkUrl = $script:Fw; projectUrl = $script:Proj; sequences = @('one') }
             desiredState = 'run'
         }
-        $target = [ordered]@{ poolId = 'default'; poolGuid = $script:Guid2; members = @()
+        $target = [ordered]@{ poolID = 'default'; poolGuid = $script:Guid2; members = @()
             testSet = [ordered]@{ name = 'target-set'; frameworkUrl = $script:Fw; projectUrl = $script:Proj } }
-        return [ordered]@{ schemaVersion = 2; pools = @($lab, $target); autoEnrollment = [ordered]@{ enabled = $true; targetPoolId = 'default' } }
+        return [ordered]@{ schemaVersion = 2; pools = @($lab, $target); autoEnrollment = [ordered]@{ enabled = $true; targetPoolID = 'default' } }
     }
     function Get-V3PoolDocument {
         $doc = Get-V4PoolDocument -LabRepositories
@@ -263,13 +263,13 @@ Describe 'ConvertTo-PoolConfigurationSchemaV4 upgrades a pools document in place
     }
     It 'moves a v2 testSet pair to repositories in the same position and drops the rest' {
         $doc = Get-V2PoolDocument
-        $doc['pools'] += [ordered]@{ poolId = 'half'; poolGuid = '42c1b2c3-d4e5-4f60-8a1b-2c3d4e5f6073'
+        $doc['pools'] += [ordered]@{ poolID = 'half'; poolGuid = '42c1b2c3-d4e5-4f60-8a1b-2c3d4e5f6073'
             testSet = [ordered]@{ name = 'half'; frameworkUrl = $script:Fw; projectUrl = ' ' }; testSets = @('legacy') }
         $out = ConvertTo-PoolConfigurationSchemaV4 -Doc $doc
         [object]::ReferenceEquals($out, $doc) | Should -BeTrue -Because 'the document is upgraded in place'
         $doc['schemaVersion'] | Should -Be 4
         $lab = Get-FixturePool $doc 'lab'
-        @($lab.Keys) -join ',' | Should -BeExactly 'poolId,poolGuid,displayName,members,repositories,configuredState'
+        @($lab.Keys) -join ',' | Should -BeExactly 'poolID,poolGuid,displayName,members,repositories,configuredState'
         $lab['repositories']['frameworkUrl'] | Should -BeExactly $script:Fw
         $lab['repositories']['projectUrl'] | Should -BeExactly $script:Proj
         $half = Get-FixturePool $doc 'half'
@@ -303,7 +303,7 @@ Describe 'ConvertTo-PoolConfigurationSchemaV4 upgrades a pools document in place
     It 'keeps a one-pool list a list through Read-YurunaPoolsDoc' {
         $dir = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $dir
-        $one = [ordered]@{ schemaVersion = 2; pools = @([ordered]@{ poolId = 'lab'; poolGuid = $script:Guid1
+        $one = [ordered]@{ schemaVersion = 2; pools = @([ordered]@{ poolID = 'lab'; poolGuid = $script:Guid1
             testSet = [ordered]@{ name = 'x'; frameworkUrl = $script:Fw; projectUrl = $script:Proj } }) }
         [IO.File]::WriteAllText((Join-Path $dir 'pools.yml'), (ConvertTo-Yaml $one), [Text.UTF8Encoding]::new($false))
         $doc = Read-YurunaPoolsDoc -ConfigurationDir $dir
@@ -448,8 +448,8 @@ Describe 'Get-PoolConfiguration.ps1 emits the v4 shape' {
         $json = $run.Text | ConvertFrom-Json -AsHashtable
         $json['ok'] | Should -BeTrue
         $json.ContainsKey('testSets') | Should -BeFalse
-        $json['autoEnrollment']['targetPoolId'] | Should -BeExactly 'default'
-        $lab = @($json['pools'] | Where-Object { $_['poolId'] -ceq 'lab' })[0]
+        $json['autoEnrollment']['targetPoolID'] | Should -BeExactly 'default'
+        $lab = @($json['pools'] | Where-Object { $_['poolID'] -ceq 'lab' })[0]
         $lab['repositories']['frameworkUrl'] | Should -BeExactly $script:Fw
         $lab.ContainsKey('testSet') | Should -BeFalse
         $lab['configuredState'] | Should -BeExactly 'run'
@@ -464,7 +464,7 @@ Describe 'Get-PoolConfiguration.ps1 emits the v4 shape' {
         $run = Invoke-PoolCli 'Get-PoolConfiguration.ps1' @('-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
         $run.Code | Should -Be 0
         $json = $run.Text | ConvertFrom-Json -AsHashtable
-        $lab = @($json['pools'] | Where-Object { $_['poolId'] -ceq 'lab' })[0]
+        $lab = @($json['pools'] | Where-Object { $_['poolID'] -ceq 'lab' })[0]
         $lab['configuredState'] | Should -BeExactly 'drain'
         $lab.ContainsKey('desiredState') | Should -BeFalse
         Get-StoreHead $f | Should -BeExactly $before

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42776ad5-c21e-492b-ad50-e619b059f990
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Guards Test-ConsoleEchoIntact, the predicate that decides whether the
+    Guards Get-ConsoleEchoIntegrity, the predicate that decides whether the
     console one-liner reached the guest tty intact before it is submitted.
 .DESCRIPTION
     The predicate is pure, so these run with no host, no VM and no OCR
@@ -90,17 +90,17 @@ $script:EchoTruncated = 'Lch0luser1@ch01host1 JS HFhttp:/7192.168.64'
 
 }
 
-Describe 'Test-ConsoleEchoIntact - real capture samples' {
+Describe 'Get-ConsoleEchoIntegrity - real capture samples' {
 
     It 'passes the healthy capture despite pervasive OCR noise and a partial read' {
         # The single most important assertion in this file. If it fails, the
         # console rung stops working on every guest, healthy or not.
-        Assert-Equal -Expected 'intact' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText $EchoHealthy) `
+        Assert-Equal -Expected 'intact' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText $EchoHealthy) `
             -Because 'A correctly typed line must verify even when OCR mangles it and reads only part of it.'
     }
 
     It 'fails the autorepeat-corrupted capture' {
-        Assert-Equal -Expected 'corrupt' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText $script:EchoCorrupt) `
+        Assert-Equal -Expected 'corrupt' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText $script:EchoCorrupt) `
             -Because 'A stuck key appending ~1400 characters must be caught before Enter.'
     }
 
@@ -108,12 +108,12 @@ Describe 'Test-ConsoleEchoIntact - real capture samples' {
         # The default-threshold pin: this is the realistic shape of the real
         # failure (garbage read as 'PUPPY PY BBY...'), and it must be caught
         # with NO threshold override, so loosening the default breaks here.
-        Assert-Equal -Expected 'corrupt' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText $script:EchoMixedCorrupt) `
+        Assert-Equal -Expected 'corrupt' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText $script:EchoMixedCorrupt) `
             -Because 'A stuck key must be caught at the default threshold even when OCR scatters it into mixed glyphs.'
     }
 
     It 'fails a grossly truncated echo' {
-        Assert-Equal -Expected 'corrupt' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText $script:EchoTruncated) `
+        Assert-Equal -Expected 'corrupt' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText $script:EchoTruncated) `
             -Because 'An echo showing only the first few characters means the line never landed.'
     }
 
@@ -121,12 +121,12 @@ Describe 'Test-ConsoleEchoIntact - real capture samples' {
         # A threshold that only just separates the samples would be luck. The
         # corrupt sample must stay corrupt even if the tolerance is doubled,
         # and the healthy sample must stay intact even if it is quartered.
-        Assert-Equal -Expected 'corrupt' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText $script:EchoCorrupt -MaxUnexplainedRun 160)
-        Assert-Equal -Expected 'intact' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText $EchoHealthy -MaxUnexplainedRun 20)
+        Assert-Equal -Expected 'corrupt' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText $script:EchoCorrupt -MaxUnexplainedRun 160)
+        Assert-Equal -Expected 'intact' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText $EchoHealthy -MaxUnexplainedRun 20)
     }
 }
 
-Describe 'Test-ConsoleEchoIntact - degradation to unknown' {
+Describe 'Get-ConsoleEchoIntegrity - degradation to unknown' {
 
     It 'returns unknown for empty OCR text' {
         # This is the severe-corruption case on macOS: Vision crops to the
@@ -134,23 +134,23 @@ Describe 'Test-ConsoleEchoIntact - degradation to unknown' {
         # it returns nothing exactly when the damage is worst. Empty must
         # never read as intact (we would submit a destroyed line) and never
         # as corrupt (we would abandon a healthy one).
-        Assert-Equal -Expected 'unknown' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText '')
+        Assert-Equal -Expected 'unknown' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText '')
     }
 
     It 'returns unknown when OCR read too little to judge' {
-        Assert-Equal -Expected 'unknown' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText 'ch01host1')
+        Assert-Equal -Expected 'unknown' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText 'ch01host1')
     }
 
     It 'returns unknown for whitespace-only OCR text' {
-        Assert-Equal -Expected 'unknown' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText "   `n `t  `n  ")
+        Assert-Equal -Expected 'unknown' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText "   `n `t  `n  ")
     }
 
     It 'returns unknown when there is no expected command to compare against' {
-        Assert-Equal -Expected 'unknown' -Actual (Test-ConsoleEchoIntact -Expected '' -OcrText $EchoHealthy)
+        Assert-Equal -Expected 'unknown' -Actual (Get-ConsoleEchoIntegrity -Expected '' -OcrText $EchoHealthy)
     }
 }
 
-Describe 'Test-ConsoleEchoIntact - noise tolerance properties' {
+Describe 'Get-ConsoleEchoIntegrity - noise tolerance properties' {
 
     It 'tolerates scattered single-character substitutions' {
         # Isolated noise can only ever invalidate GramSize consecutive
@@ -160,21 +160,21 @@ Describe 'Test-ConsoleEchoIntact - noise tolerance properties' {
         $chars = $EchoHealthy.ToCharArray()
         for ($i = 7; $i -lt $chars.Length; $i += 11) { $chars[$i] = '#' }
         $noisy = -join $chars
-        Assert-Equal -Expected 'intact' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText $noisy) `
+        Assert-Equal -Expected 'intact' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText $noisy) `
             -Because 'Roughly 9% of characters corrupted at random must still verify.'
     }
 
     It 'catches a stuck key regardless of which character sticks' {
         foreach ($ch in 'y', 'a', '0', '.', '/', 'm') {
             $sample = $EchoHealthy + ($ch * 400)
-            Assert-Equal -Expected 'corrupt' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText $sample) `
+            Assert-Equal -Expected 'corrupt' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText $sample) `
                 -Because "A stuck '$ch' must be caught even when the character occurs in the command."
         }
     }
 
     It 'catches garbage inserted in the middle of the line, not only at the end' {
         $mid = $EchoHealthy.Insert(120, ('q' * 300))
-        Assert-Equal -Expected 'corrupt' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText $mid)
+        Assert-Equal -Expected 'corrupt' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText $mid)
     }
 
     It 'ignores an arbitrarily long shell prompt or banner ahead of the command' {
@@ -182,7 +182,7 @@ Describe 'Test-ConsoleEchoIntact - noise tolerance properties' {
         # unbounded, so run counting must not start until the command itself
         # has been recognized.
         $banner = ('Welcome to Amazon Linux 2023. Last login: Mon Jul 20 16:18:13 2026 from 192.168.64.1. ' * 6)
-        Assert-Equal -Expected 'intact' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText ($banner + $EchoHealthy))
+        Assert-Equal -Expected 'intact' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText ($banner + $EchoHealthy))
     }
 
     It 'ignores a screenful of heterogeneous scrollback ahead of the command' {
@@ -192,18 +192,18 @@ Describe 'Test-ConsoleEchoIntact - noise tolerance properties' {
         # command, so a naive "count everything after the first explained
         # position" measure scored a perfectly healthy frame as corrupt and
         # abandoned the capture without pressing Enter. It must verify.
-        Assert-Equal -Expected 'intact' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText $script:EchoScrollback) `
+        Assert-Equal -Expected 'intact' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText $script:EchoScrollback) `
             -Because 'A healthy command with unrelated scrollback above it must not be judged corrupt.'
     }
 
     It 'still catches corruption that trails scrollback plus the command' {
         # The complement of the guard above: excluding leading scrollback must
         # not blind the check to garbage that follows the command echo.
-        Assert-Equal -Expected 'corrupt' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText ($script:EchoScrollback + ('y' * 400)))
+        Assert-Equal -Expected 'corrupt' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText ($script:EchoScrollback + ('y' * 400)))
     }
 }
 
-Describe 'Test-ConsoleEchoIntact - equality-style checks are excluded by construction' {
+Describe 'Get-ConsoleEchoIntegrity - equality-style checks are excluded by construction' {
 
     It 'does not require the OCR text to contain the whole command' {
         # The healthy sample stops two thirds of the way through. Asserting
@@ -211,13 +211,13 @@ Describe 'Test-ConsoleEchoIntact - equality-style checks are excluded by constru
         # (Content-Type, the trailing rm) fails here rather than in the field.
         Assert-True -Condition ($EchoHealthy -notmatch 'Content-Type') 'Sample must not contain the command tail.'
         Assert-True -Condition ($EchoHealthy -notmatch 'rm -f')        'Sample must not contain the trailing rm.'
-        Assert-Equal -Expected 'intact' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText $EchoHealthy)
+        Assert-Equal -Expected 'intact' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText $EchoHealthy)
     }
 
     It 'judges the line as a whole rather than asking whether fragments appear somewhere' {
         # See https://yuruna.link/42e220c4-0014
         Assert-True -Condition ($script:EchoCorrupt.StartsWith($EchoHealthy)) 'Corrupt sample must contain the healthy one intact.'
-        Assert-Equal -Expected 'intact' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText $EchoHealthy)
-        Assert-Equal -Expected 'corrupt' -Actual (Test-ConsoleEchoIntact -Expected $script:EchoExpected -OcrText $script:EchoCorrupt)
+        Assert-Equal -Expected 'intact' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText $EchoHealthy)
+        Assert-Equal -Expected 'corrupt' -Actual (Get-ConsoleEchoIntegrity -Expected $script:EchoExpected -OcrText $script:EchoCorrupt)
     }
 }

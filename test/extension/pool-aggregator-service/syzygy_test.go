@@ -33,7 +33,7 @@ const (
 )
 
 func syzygyIdentityJSON(service, hostID string) string {
-	return fmt.Sprintf(`{"schemaVersion":1,"service":%q,"hostId":%q,"hostType":"host.ubuntu.kvm","hostname":"builder","version":"2026.12.13"}`, service, hostID)
+	return fmt.Sprintf(`{"schemaVersion":1,"service":%q,"hostID":%q,"hostPlatform":"host.ubuntu.kvm","hostname":"builder","version":"2026.12.14"}`, service, hostID)
 }
 
 // syzygyTestServer answers /syzygy.json with identity and the registration
@@ -153,7 +153,7 @@ func TestReadSyzygyHostEnv(t *testing.T) {
 
 func TestSyzygyPollReadsIdentityAndRegistration(t *testing.T) {
 	srv := syzygyTestServer(t, syzygyIdentityJSON("yuruna-syzygy-service", syzygyTestHostID),
-		`{"poolId":"ignored","activeExtensions":["pool-control-service"],"extensionTargets":{"pool-control-service":"http://127.0.0.1:1"}}`)
+		`{"poolID":"ignored","activeExtensions":["pool-control-service"],"extensionTargets":{"pool-control-service":"http://127.0.0.1:1"}}`)
 	s := newPoolState("default", defaultHostServicePort)
 	s.syzygyHostEnv = writeHostEnv(t, srv, syzygyTestHostID)
 	now := time.Now().UTC().Truncate(time.Second)
@@ -163,7 +163,7 @@ func TestSyzygyPollReadsIdentityAndRegistration(t *testing.T) {
 	if !sv.Configured || !sv.Reachable || sv.LastError != "" {
 		t.Fatalf("a valid Syzygy must read configured and reachable, got %+v", sv)
 	}
-	if sv.HostId != syzygyTestHostID || sv.HostType != "host.ubuntu.kvm" || sv.Version != "2026.12.13" {
+	if sv.HostID != syzygyTestHostID || sv.HostPlatform != "host.ubuntu.kvm" || sv.Version != "2026.12.14" {
 		t.Fatalf("identity = %+v", sv)
 	}
 	if sv.BaseURL != srv.URL || sv.ConfiguredBaseURL != srv.URL || sv.LastSeenUnixMs != now.UnixMilli() {
@@ -184,14 +184,14 @@ func TestSyzygyPollReadsIdentityAndRegistration(t *testing.T) {
 	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
 		t.Errorf("Cache-Control = %q", got)
 	}
-	assertKeys(t, "syzygy", rec.Body.Bytes(), "configured", "reachable", "hostId", "hostType", "version",
+	assertKeys(t, "syzygy", rec.Body.Bytes(), "configured", "reachable", "hostID", "hostPlatform", "version",
 		"baseUrl", "configuredBaseUrl", "lastSeenUtc", "lastError", "activeExtensions", "extensionTargets")
 	if strings.Contains(rec.Body.String(), "builder") {
 		t.Errorf("the open Syzygy view disclosed the hostname: %s", rec.Body.String())
 	}
 	var out struct {
 		Configured, Reachable bool
-		HostID                string `json:"hostId"`
+		HostID                string `json:"hostID"`
 		BaseURL               string `json:"baseUrl"`
 		LastSeenUTC           string `json:"lastSeenUtc"`
 		ExtensionTargets      map[string]string
@@ -239,7 +239,7 @@ func TestSyzygyNASOnlyReportsCurrentPublicFields(t *testing.T) {
 		if rec.Code != http.StatusOK || !out.Configured || out.Reachable != reachable || strings.Contains(rec.Body.String(), "must-not-pass") {
 			t.Fatalf("unexpected Syzygy response: %d %s", rec.Code, rec.Body.String())
 		}
-		keys := []string{"configured", "reachable", "hostId", "hostType", "version",
+		keys := []string{"configured", "reachable", "hostID", "hostPlatform", "version",
 			"baseUrl", "configuredBaseUrl", "lastSeenUtc", "lastError", "activeExtensions", "extensionTargets"}
 		if out.NAS != nil {
 			keys = append(keys, "nas")
@@ -277,10 +277,10 @@ func TestSyzygyPollRefusesAWrongAnswer(t *testing.T) {
 		expect   string
 		wantErr  string
 	}{
-		{"a host service", `{"hostId":"` + syzygyTestHostID + `","host":"host.ubuntu.kvm"}`, "", "names service"},
+		{"a host service", `{"hostID":"` + syzygyTestHostID + `","host":"host.ubuntu.kvm"}`, "", "names service"},
 		{"another service", syzygyIdentityJSON("yuruna-host-service", syzygyTestHostID), "", "names service"},
-		{"a dashed hostId", syzygyIdentityJSON("yuruna-syzygy-service", dashedHostID(syzygyTestHostID)), "", "not 32 lowercase hex"},
-		{"an uppercase hostId", syzygyIdentityJSON("yuruna-syzygy-service", strings.ToUpper(syzygyTestHostID)), "", "not 32 lowercase hex"},
+		{"a dashed hostID", syzygyIdentityJSON("yuruna-syzygy-service", dashedHostID(syzygyTestHostID)), "", "not 32 lowercase hex"},
+		{"an uppercase hostID", syzygyIdentityJSON("yuruna-syzygy-service", strings.ToUpper(syzygyTestHostID)), "", "not 32 lowercase hex"},
 		{"another machine", syzygyIdentityJSON("yuruna-syzygy-service", syzygyTestOther), syzygyTestHostID, "is not YURUNA_HOST_ID"},
 		{"not JSON", "<html>", "", "parse"},
 	}
@@ -291,7 +291,7 @@ func TestSyzygyPollRefusesAWrongAnswer(t *testing.T) {
 			s.syzygyHostEnv = writeHostEnv(t, srv, tc.expect)
 			syzygyPoll(t, s, time.Now())
 			sv := s.view().Syzygy
-			if !sv.Configured || sv.Reachable || sv.HostId != "" || len(sv.ActiveExtensions) != 0 {
+			if !sv.Configured || sv.Reachable || sv.HostID != "" || len(sv.ActiveExtensions) != 0 {
 				t.Fatalf("a wrong answer must not be accepted, got %+v", sv)
 			}
 			if !strings.Contains(sv.LastError, tc.wantErr) {
@@ -320,12 +320,12 @@ func TestSyzygyUnreachableKeepsTheLastReadingUntilTheTTL(t *testing.T) {
 	if sv.Reachable || sv.LastError == "" || !sv.Configured {
 		t.Fatalf("a closed Syzygy must read unreachable with a reason, got %+v", sv)
 	}
-	if sv.HostId != syzygyTestHostID || sv.ExtensionTargets[stashArea] == "" || sv.LastSeenUnixMs != now.UnixMilli() {
+	if sv.HostID != syzygyTestHostID || sv.ExtensionTargets[stashArea] == "" || sv.LastSeenUnixMs != now.UnixMilli() {
 		t.Fatalf("the last confirmed reading must survive a miss, got %+v", sv)
 	}
 
 	syzygyPoll(t, s, now.Add(s.hostTtl+time.Minute))
-	if sv := s.view().Syzygy; sv.HostId != "" || len(sv.ExtensionTargets) != 0 || sv.LastSeenUnixMs != 0 || !sv.Configured {
+	if sv := s.view().Syzygy; sv.HostID != "" || len(sv.ExtensionTargets) != 0 || sv.LastSeenUnixMs != 0 || !sv.Configured {
 		t.Fatalf("a reading older than the host TTL must be dropped, got %+v", sv)
 	}
 
@@ -407,11 +407,11 @@ func TestSyzygyRunningTheRunnerIsAPoolHost(t *testing.T) {
 	s := newPoolState("default", defaultHostServicePort)
 	now := time.Now()
 	v := s.view()
-	v.Syzygy.Configured, v.Syzygy.Reachable, v.Syzygy.HostId = true, true, syzygyTestHostID
+	v.Syzygy.Configured, v.Syzygy.Reachable, v.Syzygy.HostID = true, true, syzygyTestHostID
 	v.Syzygy.BaseURL = "http://192.0.2.10:8081"
 	v.Syzygy.LastSeenUnixMs = now.UnixMilli()
 	v.Hosts[syzygyTestHostID] = &hostView{
-		HostId: syzygyTestHostID, BaseURL: "http://192.0.2.10:8080", CurrentIP: "192.0.2.10",
+		HostID: syzygyTestHostID, BaseURL: "http://192.0.2.10:8080", CurrentIP: "192.0.2.10",
 		Reachable: true, LastSeenUnixMs: now.UnixMilli(),
 	}
 
@@ -419,10 +419,10 @@ func TestSyzygyRunningTheRunnerIsAPoolHost(t *testing.T) {
 	s.handlePoolStatus(rec, httptest.NewRequest(http.MethodGet, routePoolStatus, nil))
 	var status struct {
 		Hosts []struct {
-			HostId string `json:"hostId"`
+			HostID string `json:"hostID"`
 		} `json:"hosts"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil || len(status.Hosts) != 1 || status.Hosts[0].HostId != syzygyTestHostID {
+	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil || len(status.Hosts) != 1 || status.Hosts[0].HostID != syzygyTestHostID {
 		t.Fatalf("pool-status = %s (err %v), want the Syzygy's runner as its one host", rec.Body.String(), err)
 	}
 
@@ -432,7 +432,7 @@ func TestSyzygyRunningTheRunnerIsAPoolHost(t *testing.T) {
 	if !strings.Contains(body, "yuruna_pool_hosts_total 1\n") {
 		t.Errorf("yuruna_pool_hosts_total must count the Syzygy's runner:\n%s", body)
 	}
-	if !strings.Contains(body, `yuruna_pool_host_info{pool="default",poolGuid=`) || !strings.Contains(body, `hostId="`+syzygyTestHostID+`"`) {
+	if !strings.Contains(body, `yuruna_pool_host_info{pool="default",poolGuid=`) || !strings.Contains(body, `hostID="`+syzygyTestHostID+`"`) {
 		t.Errorf("the Pool hosts row for the Syzygy's runner is missing:\n%s", body)
 	}
 }
@@ -444,7 +444,7 @@ func TestExtensionHostsResolvesAnAreaOnlyTheSyzygyRegisters(t *testing.T) {
 	now := time.Now()
 	const target = "http://192.0.2.7"
 	v := s.view()
-	v.Syzygy.Configured, v.Syzygy.Reachable, v.Syzygy.HostId = true, true, syzygyTestHostID
+	v.Syzygy.Configured, v.Syzygy.Reachable, v.Syzygy.HostID = true, true, syzygyTestHostID
 	v.Syzygy.LastSeenUnixMs = now.UnixMilli()
 	v.Syzygy.ActiveExtensions = []string{poolControlServiceArea}
 	v.Syzygy.ExtensionTargets = map[string]string{poolControlServiceArea: target}
@@ -459,7 +459,7 @@ func TestExtensionHostsResolvesAnAreaOnlyTheSyzygyRegisters(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &entry); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if entry.HostId != syzygyTestHostID || entry.Target != target || entry.Host != "192.0.2.7" ||
+	if entry.HostID != syzygyTestHostID || entry.Target != target || entry.Host != "192.0.2.7" ||
 		entry.Source != extSourceRegistration || entry.LastSeenUnixMs != now.UnixMilli() {
 		t.Fatalf("entry = %+v", entry)
 	}
@@ -475,7 +475,7 @@ func TestExtensionHostsResolvesAnAreaOnlyTheSyzygyRegisters(t *testing.T) {
 	// lists it under the Host ID that built it, at the VM's own address.
 	rec = httptest.NewRecorder()
 	s.handleMetricsBody(rec)
-	want := `yuruna_pool_host_extension{pool="default",hostId="` + syzygyTestHostID + `",hostIdDashed="` + dashedHostID(syzygyTestHostID) +
+	want := `yuruna_pool_host_extension{pool="default",hostID="` + syzygyTestHostID + `",hostIdDashed="` + dashedHostID(syzygyTestHostID) +
 		`",area="` + poolControlServiceArea + `",address="192.0.2.7",baseUrl="",target="` + target + `"`
 	if body := rec.Body.String(); !strings.Contains(body, want) {
 		t.Fatalf("the metrics do not list the Syzygy's service VM.\nwant: %s\ngot:\n%s", want, body)
@@ -560,7 +560,7 @@ func TestSyzygyFoundAtACandidateAfterItMoved(t *testing.T) {
 	u, _ := url.Parse(srv.URL)
 	configured := "http://127.0.0.2:" + u.Port()
 	sv := s.view().Syzygy
-	if !sv.Configured || !sv.Reachable || sv.LastError != "" || sv.HostId != syzygyTestHostID {
+	if !sv.Configured || !sv.Reachable || sv.LastError != "" || sv.HostID != syzygyTestHostID {
 		t.Fatalf("a moved Syzygy at a candidate must be found, got %+v", sv)
 	}
 	if sv.BaseURL != srv.URL || sv.ConfiguredBaseURL != configured {
@@ -603,7 +603,7 @@ func TestSyzygyCandidateWithAnotherIdentityIsRefused(t *testing.T) {
 			s, squid, _, asked := movedSyzygySetup(t, identity, syzygyTestHostID, now)
 			s.pollOnce(&http.Client{Timeout: 2 * time.Second}, squid, "", now)
 			sv := s.view().Syzygy
-			if sv.Reachable || sv.HostId != "" || sv.LastError == "" || sv.BaseURL != sv.ConfiguredBaseURL {
+			if sv.Reachable || sv.HostID != "" || sv.LastError == "" || sv.BaseURL != sv.ConfiguredBaseURL {
 				t.Fatalf("a candidate that is not the expected Syzygy must be refused, got %+v", sv)
 			}
 			if asked.Load() != 1 {
@@ -617,7 +617,7 @@ func TestSyzygyCandidatesAreNotProbedWithoutAHostID(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	s, squid, _, asked := movedSyzygySetup(t, syzygyIdentityJSON("yuruna-syzygy-service", syzygyTestHostID), "", now)
 	s.pollOnce(&http.Client{Timeout: 2 * time.Second}, squid, "", now)
-	if sv := s.view().Syzygy; sv.Reachable || sv.HostId != "" || !sv.Configured {
+	if sv := s.view().Syzygy; sv.Reachable || sv.HostID != "" || !sv.Configured {
 		t.Fatalf("without YURUNA_HOST_ID no candidate may be trusted, got %+v", sv)
 	}
 	if n := asked.Load(); n != 0 {

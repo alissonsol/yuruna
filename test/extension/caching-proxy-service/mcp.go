@@ -28,7 +28,7 @@ func (d *daemon) mcpTools() *mcp.Registry {
 			"memCacheSizeKB in KIBIBYTES -- cacheSizeKB is what is on disk, memCacheSizeKB the in-memory cache the dashboard " +
 			"shows as 'Cached (Mem)', and memoryUsageKB squid's own accounted total, which are three different quantities; " +
 			"uptimeSeconds in SECONDS, hitRatioPct as a percentage 0-100), both operator switches, and the zot registry's catalog, " +
-			"canary probe (latency in SECONDS) and prewarm records. The numbers are read from squid when the route is called, not cached.",
+			"canary probe (latency in SECONDS) and cache warming records. The numbers are read from squid when the route is called, not cached.",
 		InputSchema: noArgs,
 		ReadOnly:    true,
 		Handler: func(context.Context, json.RawMessage) (any, error) {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42000a1f-befc-4d18-abeb-86563a85b9be
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -41,7 +41,7 @@ BeforeAll {
     $script:Entry = Join-Path $script:RepoRoot 'test/lab/Invoke-HostRepair.ps1'
     $script:Pwsh = (Get-Process -ID $PID).Path
     $script:UserName = [Environment]::UserName
-    $script:NativeHostType = if ($IsMacOS) { 'host.macos.utm' } else { 'host.ubuntu.kvm' }
+    $script:NativeHostPlatform = if ($IsMacOS) { 'host.macos.utm' } else { 'host.ubuntu.kvm' }
     $script:Created = [System.Collections.Generic.List[string]]::new()
     # One temp directory per run (TMPDIR decides where), removed in AfterAll.
     $script:ScratchBase = New-YurunaTestTempDir -Prefix 'yuruna-host-repair-entry'
@@ -56,7 +56,7 @@ BeforeAll {
     ${function:global:Get-YurunaRunnerGateState} = {
         param([string]$RuntimeDir, [string]$TokenID, [string]$PrivateRoot)
         $null = $RuntimeDir, $TokenID, $PrivateRoot
-        [pscustomobject]@{ State = $gate.State; RequestId = $null; Generation = ''; Reason = 'test' }
+        [pscustomobject]@{ State = $gate.State; RequestID = $null; Generation = ''; Reason = 'test' }
     }.GetNewClosure()
 
     function Write-Executable {
@@ -196,9 +196,9 @@ Import-Module '$($script:RepoRoot)/test/modules/Test.Prelude.psm1' -Global -Forc
 `$paths = Initialize-YurunaEntryPoint -ScriptRoot '$($script:RepoRoot)/test/lab' -InsideSubfolder
 Initialize-YurunaEntryPointModuleSet -For Repair -ModulesDir `$paths.ModulesDir 3>`$null
 Import-Module powershell-yaml -Global
-`$hostType = Get-HostType
-[void](Initialize-YurunaHost -RepoRoot `$paths.RepoRoot -HostType `$hostType)
-foreach (`$row in @(Get-HostRepairRequiredCommand -HostType `$hostType)) {
+`$hostPlatform = Get-HostPlatform
+[void](Initialize-YurunaHost -RepoRoot `$paths.RepoRoot -HostPlatform `$hostPlatform)
+foreach (`$row in @(Get-HostRepairRequiredCommand -HostPlatform `$hostPlatform)) {
     `$c = Get-Command `$row.Name -ErrorAction SilentlyContinue
     'ROW:{0}|{1}|{2}' -f `$row.Name, `$row.Module, `$(if (`$c) { `$c.Source } else { 'MISSING' })
 }
@@ -389,7 +389,7 @@ Describe 'serialization and crash recovery' -Skip:$IsWindows {
         $id = New-YurunaHostOperationRequestID
         & (Get-Module Test.HostOperationJournal) { param($h) $script:HostOperationHomePath = $h } $fixture.Home
         try {
-            $admission = Request-HostUpdateAdmission -RequestID $id -Channel listener -RuntimeDir $fixture.Runtime -HostType $script:NativeHostType -Confirm:$false
+            $admission = Request-HostUpdateAdmission -RequestID $id -Channel listener -RuntimeDir $fixture.Runtime -HostPlatform $script:NativeHostPlatform -Confirm:$false
             Assert-Equal 'queued' $admission.Decision
         } finally {
             & (Get-Module Test.HostOperationJournal) { $script:HostOperationHomePath = $null }
@@ -411,7 +411,7 @@ Describe 'serialization and crash recovery' -Skip:$IsWindows {
                 $id = New-YurunaHostOperationRequestID
                 $worker = @{ pid = $PID; startTimeUnixMs = [DateTimeOffset]::new((Get-Process -ID $PID).StartTime).ToUnixTimeMilliseconds(); ownerId = [string](Get-YurunaCurrentOwnerID).OwnerId; parent = $null }
                 $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode New -RequestID $id -Policy @{ Tier = 'restart' } -Worker $worker -RuntimeDir $fixture.Runtime `
-                    -RepoRoot $script:RepoRoot -HostType $script:NativeHostType -Context @{ configPath = $fixture.Config } -Confirm:$false
+                    -RepoRoot $script:RepoRoot -HostPlatform $script:NativeHostPlatform -Context @{ configPath = $fixture.Config } -Confirm:$false
                 Assert-True $claim.Accepted $claim.Reason
                 $null = Save-HostRepairRecoveryRecord -RequestID $id -Generation $claim.Generation -Recovery @{ configPath = (Join-Path $fixture.Work 'gone.yml') } `
                     -Obligation @(@{ id = 'listener'; kind = 'listener'; target = 'listener' }) -Confirm:$false
@@ -440,7 +440,7 @@ Describe 'serialization and crash recovery' -Skip:$IsWindows {
         & (Get-Module Test.HostOperationJournal) { param($h) $script:HostOperationHomePath = $h } $fixture.Home
         try {
             $id = New-YurunaHostOperationRequestID
-            $admitted = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType $script:NativeHostType `
+            $admitted = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostPlatform $script:NativeHostPlatform `
                 -Context @{ configPath = $fixture.Config } -Confirm:$false
             Assert-Equal 'spawn' $admitted.Decision
             $short = Start-Process -FilePath $script:Pwsh -ArgumentList @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep 3') -PassThru
@@ -451,7 +451,7 @@ Describe 'serialization and crash recovery' -Skip:$IsWindows {
             Assert-True $short.HasExited 'the worker claimed only after its launcher exited'
             Assert-Equal 'completed' (Read-YurunaHostRepairRequest -RequestID $id)['state']
             $second = New-YurunaHostOperationRequestID
-            $null = Request-HostRepairAdmission -RequestID $second -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostType $script:NativeHostType `
+            $null = Request-HostRepairAdmission -RequestID $second -Channel listener -Tier restart -RuntimeDir $fixture.Runtime -HostPlatform $script:NativeHostPlatform `
                 -Context @{ configPath = $fixture.Config } -Confirm:$false
             $long = Start-Process -FilePath $script:Pwsh -ArgumentList @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep 120') -PassThru
             $script:Spawned.Add($long)

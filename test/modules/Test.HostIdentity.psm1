@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4277ce69-f7e3-434d-85c2-cf1468b28b01
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -95,7 +95,7 @@ $script:HostIDWeights = [ordered]@{
     cpuCount        = 2
     ramBytes        = 3
     platform        = 2
-    hostType        = 2
+    hostPlatform        = 2
 }
 # Auto-suggest reclaim at or above this score; below it the match is too weak to
 # put in front of the operator as "probably this host".
@@ -115,7 +115,7 @@ function Get-HostIdentityMatchScore {
     $score = 0
     $matched = [System.Collections.Generic.List[string]]::new()
 
-    foreach ($key in @('smbiosUuid', 'baseboardSerial', 'cpuModel', 'platform', 'hostType')) {
+    foreach ($key in @('smbiosUuid', 'baseboardSerial', 'cpuModel', 'platform', 'hostPlatform')) {
         $a = ConvertTo-NormalizedFingerprintValue -Value ([string]$Mine[$key])
         $b = ConvertTo-NormalizedFingerprintValue -Value ([string]$Candidate[$key])
         if ($a -and $b -and $a -eq $b) { $score += $script:HostIDWeights[$key]; $matched.Add($key) }
@@ -189,7 +189,7 @@ function New-HostInfoRecordObject {
     return [ordered]@{
         hostUuid    = $HostID
         hostname    = [string]$fp['hostname']
-        hostType    = [string]$fp['hostType']
+        hostPlatform    = [string]$fp['hostPlatform']
         platform    = [string]$fp['platform']
         lastSeenUtc = $LastSeenUtc
         hardware    = [ordered]@{
@@ -220,13 +220,13 @@ function ConvertFrom-HostInfoRecord {
         ramBytes        = [string]$hw['ramBytes']
         macAddresses    = [string[]]@($hw['macAddresses'])
         platform        = [string]$Record['platform']
-        hostType        = [string]$Record['hostType']
+        hostPlatform        = [string]$Record['hostPlatform']
         hostname        = [string]$Record['hostname']
     }
 }
 
 # --- REGION: OS-touching fingerprint gather (best-effort; never throws)
-# Get-HostIdentityRuntimeDir resolves the runtime dir, preferring Test.YurunaDir's
+# Get-HostIdentityRuntimeDir resolves the runtime dir, preferring Test.YurunaDirectory's
 # canonical resolver (which also creates it) and falling back to the env var.
 # Returns '' when it genuinely cannot resolve, so callers can treat that as
 # UNKNOWN rather than a confident "no runtime dir".
@@ -260,7 +260,7 @@ function Get-HostIdentityRuntimeDir {
     return ''
 }
 
-function Get-HostIdentityPlatform {
+function Get-HostIdentityOS {
     [CmdletBinding()]
     [OutputType([string])]
     param()
@@ -270,11 +270,11 @@ function Get-HostIdentityPlatform {
     return 'unknown'
 }
 
-function Get-HostIdentityHostType {
+function Get-HostIdentityPlatformKey {
     [CmdletBinding()]
     [OutputType([string])]
     param()
-    switch (Get-HostIdentityPlatform) {
+    switch (Get-HostIdentityOS) {
         'windows' { 'windows.hyper-v' }
         'macos'   { 'macos.utm' }
         'linux'   { 'ubuntu.kvm' }
@@ -488,7 +488,7 @@ function Get-HostHardwareFingerprint {
         [switch]$AllowSudo,
         [switch]$NoCache
     )
-    $platform = Get-HostIdentityPlatform
+    $platform = Get-HostIdentityOS
     $fp = switch ($platform) {
         'windows' { Get-HostFingerprintWindows }
         'macos'   { Get-HostFingerprintMacOS }
@@ -502,7 +502,7 @@ function Get-HostHardwareFingerprint {
     $fp.macAddresses    = [string[]]@(ConvertTo-NormalizedMacList -Mac ([string[]]@($fp.macAddresses)))
     $fp.cpuModel        = ([string]$fp.cpuModel).Trim()
     $fp.platform        = $platform
-    $fp.hostType        = Get-HostIdentityHostType
+    $fp.hostPlatform        = Get-HostIdentityPlatformKey
     $fp.hostname        = [string][System.Net.Dns]::GetHostName()
 
     if (-not $NoCache) {
@@ -553,7 +553,7 @@ function Get-CachedHostHardwareFingerprint {
 }
 
 # --- REGION: Hardware-seeded host ID
-function ConvertTo-SeededHostUuid {
+function ConvertTo-SeededHostID {
     <#
     .SYNOPSIS
     Derives the 42-prefixed 32-hex host ID that one stable hardware key implies; pure and deterministic.
@@ -622,7 +622,7 @@ from the NAS registry. The list holds only physical NICs and prefers each one's
 burned-in address, so a bridge, a bond or a randomized connection MAC does not
 enter into it.
 #>
-function Get-HostIdentitySeedUuid {
+function Get-SeededHostID {
     [CmdletBinding()]
     [OutputType([string])]
     param([switch]$AllowSudo)
@@ -631,19 +631,19 @@ function Get-HostIdentitySeedUuid {
     # (it is the directory whose absence brought us here), and a degraded
     # unprivileged read must never be written where the privileged capture goes.
     try { $fp = Get-HostHardwareFingerprint -AllowSudo:$AllowSudo -NoCache } catch {
-        Write-Verbose "Get-HostIdentitySeedUuid: fingerprint gather failed: $($_.Exception.Message)"
+        Write-Verbose "Get-SeededHostID: fingerprint gather failed: $($_.Exception.Message)"
         return ''
     }
     if (-not $fp) { return '' }
     foreach ($key in @('smbiosUuid', 'baseboardSerial')) {
         $value = ConvertTo-NormalizedFingerprintValue -Value ([string]$fp[$key])
-        if ($value) { return (ConvertTo-SeededHostUuid -Kind $key -Value $value) }
+        if ($value) { return (ConvertTo-SeededHostID -Kind $key -Value $value) }
     }
     $macs = [string[]]@(ConvertTo-NormalizedMacList -Mac ([string[]]@($fp['macAddresses'])))
     if ($macs.Count -gt 0) {
-        return (ConvertTo-SeededHostUuid -Kind 'macAddresses' -Value ($macs -join ','))
+        return (ConvertTo-SeededHostID -Kind 'macAddresses' -Value ($macs -join ','))
     }
-    Write-Verbose 'Get-HostIdentitySeedUuid: no stable hardware key readable; the caller must generate an id.'
+    Write-Verbose 'Get-SeededHostID: no stable hardware key readable; the caller must generate an id.'
     return ''
 }
 
@@ -651,7 +651,7 @@ function Get-HostIdentitySeedUuid {
 function Write-HostInfoRecord {
     <#
     .SYNOPSIS
-    Publishes <MountRoot>/hosts/info.<HostId>.yml (creating hosts/ if absent), atomically when Test.StateFile is available with a direct-write fallback.
+    Publishes <MountRoot>/hosts/info.<HostID>.yml (creating hosts/ if absent), atomically when Test.StateFile is available with a direct-write fallback.
     .DESCRIPTION
     Best-effort: returns the path on success, $null on any failure -- callers must never break on a registry write.
     #>
@@ -749,10 +749,10 @@ function Test-HostIdentityInteractive {
 # The GUID-dashed spelling of a host uuid, for the lines below that put a FULL
 # one in front of an operator: they are read against a dashboard panel or another
 # host's console, and 32 undifferentiated hex characters are not checkable by eye.
-# Test.YurunaDir owns the renderer (it mints the id); the call is guarded because
+# Test.YurunaDirectory owns the renderer (it mints the id); the call is guarded because
 # this module's pure helpers are importable on their own, and a console line must
 # degrade to the stored spelling rather than fail.
-function Format-HostIdentityUuid {
+function Format-HostIDForDisplay {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter()][AllowNull()][string]$Uuid)
@@ -801,7 +801,7 @@ function Set-PoolStorageConfigValue {
         return $false
     }
     try {
-        Import-Module (Join-Path $PSScriptRoot 'Test.ConfigSync.psm1') -Global -DisableNameChecking
+        Import-Module (Join-Path $PSScriptRoot 'Test.TemplateReconciliation.psm1') -Global -DisableNameChecking
         # Read and write under the config's write lock, so another writer's
         # change cannot land between them and be lost.
         $written = Use-TestConfigLock -Path $ConfigPath -Action {
@@ -854,7 +854,7 @@ function Get-HostIdentityVaultKey {
 function Initialize-HostIdentityDependency {
     [CmdletBinding()]
     param()
-    foreach ($m in @('Test.Config.psm1', 'Test.PoolStorage.psm1', 'Test.YurunaDir.psm1', 'Test.StateFile.psm1', 'Test.Extension.psm1')) {
+    foreach ($m in @('Test.Config.psm1', 'Test.PoolStorage.psm1', 'Test.YurunaDirectory.psm1', 'Test.StateFile.psm1', 'Test.Extension.psm1')) {
         $name = [System.IO.Path]::GetFileNameWithoutExtension($m)
         if (-not (Get-Module -Name $name)) {
             $p = Join-Path $PSScriptRoot $m
@@ -1093,7 +1093,7 @@ function Invoke-PoolStorageSetupAndReclaim {
     if ($uuidExists) {
         $myUuid = ''
         try { $myUuid = ([System.IO.File]::ReadAllText($uuidFile)).Trim() } catch { $null = $_ }
-        Write-HostIdentityLine (Format-YurunaOperatorMessage -Key 'runner.operator_4b8efe5b303a9b93' -Arguments @{ myUuid = "$(Format-HostIdentityUuid -Uuid $myUuid)" })
+        Write-HostIdentityLine (Format-YurunaOperatorMessage -Key 'runner.operator_4b8efe5b303a9b93' -Arguments @{ myUuid = "$(Format-HostIDForDisplay -Uuid $myUuid)" })
         return
     }
 
@@ -1111,7 +1111,7 @@ function Invoke-PoolStorageSetupAndReclaim {
         'ambiguous' {
             Write-HostIdentityLine (Format-YurunaOperatorMessage -Key 'runner.operator_9c4ccff7eb3e57aa')
             foreach ($c in $decision.candidates) {
-                Write-HostIdentityLine (Format-YurunaOperatorMessage -Key 'runner.operator_b7f1862d0ada3a6b' -FormatValues ((Format-HostIdentityUuid -Uuid $c.uuid), $c.hostname, $c.lastSeenUtc, $c.score, ($c.matchedFields -join ',')) -FormatBindings @{ uuid = '0'; hostname = '1'; lastSeenUtc = '2'; score = '3'; join = '4' })
+                Write-HostIdentityLine (Format-YurunaOperatorMessage -Key 'runner.operator_b7f1862d0ada3a6b' -FormatValues ((Format-HostIDForDisplay -Uuid $c.uuid), $c.hostname, $c.lastSeenUtc, $c.score, ($c.matchedFields -join ',')) -FormatBindings @{ uuid = '0'; hostname = '1'; lastSeenUtc = '2'; score = '3'; join = '4' })
             }
             if (Read-HostIdentityConfirm -Prompt (Format-YurunaOperatorMessage -Key 'runner.operator_c652e6f97f5a3fd9') -DefaultYes:$false) {
                 $picked = (Read-Host (Format-YurunaOperatorMessage -Key 'runner.operator_0d624d70cea6a6d5')).Trim()
@@ -1119,8 +1119,8 @@ function Invoke-PoolStorageSetupAndReclaim {
                 # dashed one and that is what an operator pastes back. What gets
                 # written is the CANDIDATE's own value, never the typed string: the
                 # id in the record is the one the pool history is keyed on.
-                $match = $decision.candidates | Where-Object { ($_.uuid -ieq $picked) -or ((Format-HostIdentityUuid -Uuid $_.uuid) -ieq $picked) } | Select-Object -First 1
-                if ($match) { $null = Set-ReclaimedHostUuid -UuidFile $uuidFile -Uuid $match.uuid }
+                $match = $decision.candidates | Where-Object { ($_.uuid -ieq $picked) -or ((Format-HostIDForDisplay -Uuid $_.uuid) -ieq $picked) } | Select-Object -First 1
+                if ($match) { $null = Set-ReclaimedHostID -UuidFile $uuidFile -Uuid $match.uuid }
                 else { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_f4ccee8da7de8804' -Arguments @{ picked = "$picked" }) }
             } else {
                 Write-HostIdentityLine (Format-YurunaOperatorMessage -Key 'runner.operator_1da81121991fa2bf')
@@ -1129,9 +1129,9 @@ function Invoke-PoolStorageSetupAndReclaim {
         'suggest' {
             $c = $decision.candidate
             Write-HostIdentityLine ((Format-YurunaOperatorMessage -Key 'runner.operator_cd0c45e03e65ccc2'))
-            Write-HostIdentityLine (Format-YurunaOperatorMessage -Key 'runner.operator_2d7d6f40554e10fc' -FormatValues ((Format-HostIdentityUuid -Uuid $c.uuid), $c.hostname, $c.lastSeenUtc, $c.score, ($c.matchedFields -join ',')) -FormatBindings @{ uuid = '0'; hostname = '1'; lastSeenUtc = '2'; score = '3'; join = '4' })
+            Write-HostIdentityLine (Format-YurunaOperatorMessage -Key 'runner.operator_2d7d6f40554e10fc' -FormatValues ((Format-HostIDForDisplay -Uuid $c.uuid), $c.hostname, $c.lastSeenUtc, $c.score, ($c.matchedFields -join ',')) -FormatBindings @{ uuid = '0'; hostname = '1'; lastSeenUtc = '2'; score = '3'; join = '4' })
             if (Read-HostIdentityConfirm -Prompt (Format-YurunaOperatorMessage -Key 'runner.operator_4dd9a85836471638') -DefaultYes:$false) {
-                $null = Set-ReclaimedHostUuid -UuidFile $uuidFile -Uuid $c.uuid
+                $null = Set-ReclaimedHostID -UuidFile $uuidFile -Uuid $c.uuid
             } else {
                 Write-HostIdentityLine (Format-YurunaOperatorMessage -Key 'runner.operator_21045e9951574fe7')
             }
@@ -1147,7 +1147,7 @@ A GUID-dashed id is accepted and stored undashed: every surface that shows an
 operator a full id spells it 8-4-4-4-12, so that is the form a pasted one arrives
 in, while host.uuid must hold the bare 32 hex the pool joins telemetry on.
 #>
-function Set-ReclaimedHostUuid {
+function Set-ReclaimedHostID {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
         Justification = 'Syncs $global:__YurunaHostID -- the single cache slot the harness reads the host id from -- so an already-cached id is consistent with the reclaimed runtime/host.uuid.')]
     [CmdletBinding(SupportsShouldProcess)]
@@ -1168,7 +1168,7 @@ function Set-ReclaimedHostUuid {
         if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
         [System.IO.File]::WriteAllText($UuidFile, $u, [System.Text.UTF8Encoding]::new($false))
         if ($global:__YurunaHostID) { $global:__YurunaHostID = $u }
-        Write-HostIdentityLine (Format-YurunaOperatorMessage -Key 'runner.operator_f1da25da2e236417' -Arguments @{ u = "$(Format-HostIdentityUuid -Uuid $u)" })
+        Write-HostIdentityLine (Format-YurunaOperatorMessage -Key 'runner.operator_f1da25da2e236417' -Arguments @{ u = "$(Format-HostIDForDisplay -Uuid $u)" })
         return $true
     } catch {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_c06a226cfa80d8c5' -Arguments @{ message = "$($_.Exception.Message)" })
@@ -1180,6 +1180,6 @@ Export-ModuleMember -Function `
     Test-HostFingerprintValueUsable, ConvertTo-NormalizedFingerprintValue, ConvertTo-NormalizedMacList, `
     Get-HostIdentityMatchScore, Get-HostIdentityReclaimDecision, New-HostInfoRecordObject, ConvertFrom-HostInfoRecord, `
     Get-HostHardwareFingerprint, Get-CachedHostHardwareFingerprint, `
-    ConvertTo-SeededHostUuid, Get-HostIdentitySeedUuid, `
+    ConvertTo-SeededHostID, Get-SeededHostID, `
     Write-HostInfoRecord, Find-PriorHostIdentity, `
-    Get-PoolStorageSetupDecision, Invoke-PoolStorageSetupAndReclaim, Set-ReclaimedHostUuid
+    Get-PoolStorageSetupDecision, Invoke-PoolStorageSetupAndReclaim, Set-ReclaimedHostID

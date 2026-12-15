@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 421c8f6e-9b0a-4c1d-8e2f-3a4b5c6d7e8f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     All six operator options (-ConfigPath, -NoGitPull, -NoHostService,
-    -NoConfigGate, -CycleDelaySeconds, -logLevel) actually reach the
+    -SkipPreCycleConfigCheck, -CycleDelaySeconds, -LogLevel) actually reach the
     per-cycle child process, not just -Cycle: an option the dispatch does
     not pass reverts to Invoke-CycleWorker.ps1's own default on every
     cycle, silently. The runner-issued cycle generation travels the same
@@ -35,7 +35,7 @@ BeforeAll {
     # a scope that cannot see a plain variable assigned in BeforeAll.
     $script:Here     = Split-Path -Parent $PSCommandPath
     $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $script:Here)
-    Import-Module (Join-Path $script:Here 'Test.RunnerOuterLoop.psm1') -Force -DisableNameChecking -Global
+    Import-Module (Join-Path $script:Here 'Test.OuterRunner.psm1') -Force -DisableNameChecking -Global
     Import-Module (Join-Path $script:Here 'Test.StateFile.psm1')       -Force -DisableNameChecking -Global
 
     $script:TmpDir = New-YurunaTestTempDir -Prefix 'yrn-cycfwd'
@@ -51,7 +51,7 @@ Describe 'Invoke-OuterCycleDispatch -- forwards every operator option to the chi
         $script:CapturedArgs = $null
         $script:PriorRuntimeDir = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         $env:YURUNA_RUNTIME_DIR = $script:TmpDir
-        Mock -CommandName Start-Process -ModuleName Test.RunnerOuterLoop -MockWith {
+        Mock -CommandName Start-Process -ModuleName Test.OuterRunner -MockWith {
             $script:CapturedArgs = $ArgumentList
             [pscustomobject]@{ Id = $PID; HasExited = $true; ExitCode = 0 }
         }
@@ -60,7 +60,7 @@ Describe 'Invoke-OuterCycleDispatch -- forwards every operator option to the chi
         Restore-YurunaTestEnvironment -Saved $script:PriorRuntimeDir
     }
 
-    It 'forwards -ConfigPath, -NoGitPull, -NoHostService, -NoConfigGate, -CycleDelaySeconds and -logLevel' {
+    It 'forwards -ConfigPath, -NoGitPull, -NoHostService, -SkipPreCycleConfigCheck, -CycleDelaySeconds and -LogLevel' {
         $state = @{
             CycleScript       = Join-Path $script:TmpDir 'fake-cycle.ps1'
             PwshExe           = 'pwsh'
@@ -68,7 +68,7 @@ Describe 'Invoke-OuterCycleDispatch -- forwards every operator option to the chi
             ConfigPath        = '/tmp/custom.config.yml'
             NoGitPull         = $true
             NoHostService   = $true
-            NoConfigGate      = $true
+            SkipPreCycleConfigCheck      = $true
             CycleDelaySeconds = 5
             LogLevel          = 'Debug'
         }
@@ -80,10 +80,10 @@ Describe 'Invoke-OuterCycleDispatch -- forwards every operator option to the chi
         ($capturedArgList -join ' ') | Should -Match 'custom\.config\.yml'
         $capturedArgList | Should -Contain '-NoGitPull'
         $capturedArgList | Should -Contain '-NoHostService'
-        $capturedArgList | Should -Contain '-NoConfigGate'
+        $capturedArgList | Should -Contain '-SkipPreCycleConfigCheck'
         $capturedArgList | Should -Contain '-CycleDelaySeconds'
         $capturedArgList | Should -Contain '5'
-        $capturedArgList | Should -Contain '-logLevel'
+        $capturedArgList | Should -Contain '-LogLevel'
         $capturedArgList | Should -Contain 'Debug'
         $capturedArgList | Should -Contain '-Cycle'
         $capturedArgList | Should -Contain '7'
@@ -101,9 +101,9 @@ Describe 'Invoke-OuterCycleDispatch -- forwards every operator option to the chi
         $capturedArgList = [string[]]$script:CapturedArgs
         $capturedArgList | Should -Not -Contain '-NoGitPull'
         $capturedArgList | Should -Not -Contain '-NoHostService'
-        $capturedArgList | Should -Not -Contain '-NoConfigGate'
+        $capturedArgList | Should -Not -Contain '-SkipPreCycleConfigCheck'
         $capturedArgList | Should -Not -Contain '-ConfigPath'
-        $capturedArgList | Should -Not -Contain '-logLevel'
+        $capturedArgList | Should -Not -Contain '-LogLevel'
         $capturedArgList | Should -Be @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', ('"' + $state.CycleScript + '"'), '-Cycle', '1')
     }
 }
@@ -113,7 +113,7 @@ Describe 'Invoke-OuterCycleDispatch -- forwards the cycle generation' {
         $script:CapturedArgs = $null
         $script:PriorRuntimeDir = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         $env:YURUNA_RUNTIME_DIR = $script:TmpDir
-        Mock -CommandName Start-Process -ModuleName Test.RunnerOuterLoop -MockWith {
+        Mock -CommandName Start-Process -ModuleName Test.OuterRunner -MockWith {
             $script:CapturedArgs = $ArgumentList
             [pscustomobject]@{ Id = $PID; HasExited = $true; ExitCode = 0 }
         }
@@ -140,12 +140,12 @@ Describe 'Invoke-OuterCycleDispatch -- forwards the cycle generation' {
 }
 
 Describe 'Real three-process option propagation: outer dispatch -> cycle script -> inner argv' {
-    It 'a real Invoke-CycleWorker.ps1-shaped script receives and re-forwards -NoConfigGate through New-InnerRunnerArgList' {
+    It 'a real Invoke-CycleWorker.ps1-shaped script receives and re-forwards -SkipPreCycleConfigCheck through New-InnerRunnerArgumentList' {
         # Not a mock: spawns a real, minimal stand-in for Invoke-CycleWorker
         # .ps1 that imports the real Test.InnerSpawn.psm1 and writes out the
         # argv it would hand the inner, so this asserts the actual chain
         # (Invoke-OuterCycleDispatch's argv -> the child's own $PSBoundParameters
-        # -> New-InnerRunnerArgList's forwarding) rather than any one link
+        # -> New-InnerRunnerArgumentList's forwarding) rather than any one link
         # in isolation.
         $priorRuntimeDir = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         $env:YURUNA_RUNTIME_DIR = $script:TmpDir
@@ -159,13 +159,13 @@ param(
     [string]`$ConfigPath = `$null,
     [switch]`$NoGitPull,
     [switch]`$NoHostService,
-    [switch]`$NoConfigGate,
+    [switch]`$SkipPreCycleConfigCheck,
     [int]`$CycleDelaySeconds = 30,
-    [string]`$logLevel
+    [string]`$LogLevel
 )
 Import-Module '$innerSpawnModule' -Force -DisableNameChecking
 `$fakeInner = Join-Path (Split-Path -Parent '$captureFile') 'fake-inner.ps1'
-`$argv = New-InnerRunnerArgList -ScriptPath `$fakeInner -Parameters `$PSBoundParameters -ExcludeParameter @('Cycle')
+`$argv = New-InnerRunnerArgumentList -ScriptPath `$fakeInner -Parameters `$PSBoundParameters -ExcludeParameter @('Cycle')
 Set-Content -LiteralPath '$captureFile' -Value (`$argv -join "``n") -Encoding utf8
 # The runner scores a cycle only from the record the cycle worker leaves, so
 # the stand-in leaves one exactly as the real script does.
@@ -179,7 +179,7 @@ exit 0
             CycleScript       = $stubCycleScript
             PwshExe           = (Get-Process -ID $PID).Path
             ShutdownState     = @{ Requested = $false }
-            NoConfigGate      = $true
+            SkipPreCycleConfigCheck      = $true
             CycleDelaySeconds = 9
         }
         if (-not $state.PwshExe) { $state.PwshExe = 'pwsh' }
@@ -189,7 +189,7 @@ exit 0
 
         (Test-Path -LiteralPath $captureFile) | Should -Be $true -Because 'the stub cycle script must have actually run and captured what it would forward to the inner'
         $capturedArgv = Get-Content -Raw -LiteralPath $captureFile
-        $capturedArgv | Should -Match '-NoConfigGate' -Because 'the option travels outer dispatch -> cycle process $PSBoundParameters -> New-InnerRunnerArgList unbroken'
+        $capturedArgv | Should -Match '-SkipPreCycleConfigCheck' -Because 'the option travels outer dispatch -> cycle process $PSBoundParameters -> New-InnerRunnerArgumentList unbroken'
         $capturedArgv | Should -Match '-CycleDelaySeconds'
         # The value is its own token; the exit trailer follows it with ';'.
         $capturedArgv | Should -Match '(?m)(?:^|\s)-CycleDelaySeconds(?:\r?\n|\s+)9(?:\r?\n|\s|;|$)'

@@ -38,7 +38,7 @@ var (
 const probeTimeout = hostpoll.ProbeTimeout
 
 const (
-	MaxAnnounce = 512 // distinct (hostId,area) announce entries kept in memory
+	MaxAnnounce = 512 // distinct (hostID,area) announce entries kept in memory
 	// --- REGION: https://yuruna.link/42fffc2c-0016
 	// A confirmed address that goes quiet is kept for HealthGrace, then refused for
 	// resolution whichever source named it; the entry survives, suppressed, so the
@@ -74,11 +74,11 @@ type Entry struct {
 	Area           string `json:"area"`
 	Host           string `json:"host"`
 	Target         string `json:"target"`
-	HostId         string `json:"hostId,omitempty"`
+	HostID         string `json:"hostID,omitempty"`
 	Source         string `json:"source"` // "registration" | "announce"
 	LastSeenUnixMs int64  `json:"lastSeenUnixMs,omitempty"`
 	// SupersededTarget is the address the OTHER source claimed for the same
-	// (hostId, area) when the two disagreed. Present only on a disagreement, so
+	// (hostID, area) when the two disagreed. Present only on a disagreement, so
 	// an operator looking at a link that works can still see what the losing
 	// source was advertising -- the whole diagnosis, without correlating two
 	// files across two machines.
@@ -278,7 +278,7 @@ func SourceRank(e Entry) int {
 
 // Better reports whether a should replace b as an area's
 // answer: usable (reached, and carrying an address) first, then source rank,
-// recency and hostId, so the choice is deterministic. See https://yuruna.link/42c29d04-0006.
+// recency and hostID, so the choice is deterministic. See https://yuruna.link/42c29d04-0006.
 func Better(a, b Entry) bool {
 	if a.Suppressed != b.Suppressed {
 		return !a.Suppressed
@@ -295,7 +295,7 @@ func Better(a, b Entry) bool {
 	if a.LastSeenUnixMs != b.LastSeenUnixMs {
 		return a.LastSeenUnixMs > b.LastSeenUnixMs
 	}
-	return a.HostId < b.HostId
+	return a.HostID < b.HostID
 }
 
 // applyHealth decides whether one candidate's address may be handed out, and
@@ -314,7 +314,7 @@ func applyHealth(view *poolstate.View, e *Entry, now time.Time) {
 		suppress(why)
 		return
 	}
-	h := view.ExtHealth[announceKey(e.HostId, e.Area)]
+	h := view.ExtHealth[announceKey(e.HostID, e.Area)]
 	switch {
 	case h == nil || h.Target != e.Target:
 		suppress("not yet confirmed by the pool")
@@ -328,7 +328,7 @@ func applyHealth(view *poolstate.View, e *Entry, now time.Time) {
 	}
 }
 
-// Candidates returns the pool's answer for each (hostId, area)
+// Candidates returns the pool's answer for each (hostID, area)
 // it knows about, keyed by announceKey, from the locked view. It is the one merge
 // of the registration and announce sources that every consumer reads; entries
 // with no target, and suppressed entries the pool cannot reach, are kept.
@@ -336,12 +336,12 @@ func applyHealth(view *poolstate.View, e *Entry, now time.Time) {
 func Candidates(view *poolstate.View, announceTTL time.Duration, now time.Time) map[string]Entry {
 	best := map[string]Entry{}
 	consider := func(cand Entry) {
-		if cand.Area == "" || cand.HostId == "" {
+		if cand.Area == "" || cand.HostID == "" {
 			return
 		}
 		applyHealth(view, &cand, now)
 		cand.Host = hostIPFromBaseURL(cand.Target)
-		key := announceKey(cand.HostId, cand.Area)
+		key := announceKey(cand.HostID, cand.Area)
 		cur, ok := best[key]
 		if !ok {
 			best[key] = cand
@@ -375,7 +375,7 @@ func Candidates(view *poolstate.View, announceTTL time.Duration, now time.Time) 
 		}
 		for area := range seen {
 			consider(Entry{
-				Area: area, Target: targets[area], HostId: hostID,
+				Area: area, Target: targets[area], HostID: hostID,
 				Source: SourceRegistration, LastSeenUnixMs: lastSeen,
 			})
 		}
@@ -389,8 +389,8 @@ func Candidates(view *poolstate.View, announceTTL time.Duration, now time.Time) 
 	// The Syzygy builds the lab's service VMs and registers them the way a host
 	// registers its own, but is not a pool host; its registration joins the
 	// merge from its own view.
-	if sv := view.Syzygy; sv.HostId != "" {
-		considerRegistration(sv.HostId, sv.ActiveExtensions, sv.ExtensionTargets, sv.LastSeenUnixMs)
+	if sv := view.Syzygy; sv.HostID != "" {
+		considerRegistration(sv.HostID, sv.ActiveExtensions, sv.ExtensionTargets, sv.LastSeenUnixMs)
 	}
 	for _, av := range view.Announce {
 		if av == nil {
@@ -400,7 +400,7 @@ func Candidates(view *poolstate.View, announceTTL time.Duration, now time.Time) 
 			continue
 		}
 		consider(Entry{
-			Area: av.Area, Target: av.Target, HostId: av.HostId,
+			Area: av.Area, Target: av.Target, HostID: av.HostID,
 			Source: SourceAnnounce, LastSeenUnixMs: av.LastSeenUnixMs,
 			// A rehydrated entry carries no source address: it came out of Loki,
 			// not off a live connection, so it is not first-hand evidence yet.
@@ -431,7 +431,7 @@ func ResolveHosts(view *poolstate.View, announceTTL time.Duration, now time.Time
 // TargetFor is the address the pool would send a consumer to for
 // one host's area, or "" when it knows none, from the locked view. The single
 // lookup behind /go/stash and pool-status's stashBaseUrl, so a redirect and the
-// stash UI's own hostId->URL map cannot disagree with each other or with the
+// stash UI's own hostID->URL map cannot disagree with each other or with the
 // dashboard cell.
 func TargetFor(view *poolstate.View, announceTTL time.Duration, hostID, area string, now time.Time) string {
 	return Candidates(view, announceTTL, now)[announceKey(hostID, area)].Target

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e081b9-58a9-4e13-8b33-aad4c1f05feb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -230,7 +230,7 @@ Describe 'Get-YurunaPrivateStateRoot -- links and parents' {
             PrimaryGroupId = $groupID; PrimaryGroupName = 'someone'; Reason = 'ok' }
         Mock -ModuleName Yuruna.Common Get-YurunaCurrentOwnerID { $private }.GetNewClosure()
         $complete = @{ ExitCode = 0; StdOut = ''; StdErr = ''; TimedOut = $false; Started = $true; DrainTimedOut = $false
-            KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessId = 1 }
+            KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessID = 1 }
         $cases = @(
             @{ StdOut = "someone:x:${groupID}:`n"; Expected = 'ok'; Why = 'no member is listed' }
             @{ StdOut = "someone:x:${groupID}:someone`n"; Expected = 'ok'; Why = 'the only member is the user' }
@@ -270,11 +270,11 @@ Describe 'Get-YurunaPrivateStateRoot -- links and parents' {
         Mock -ModuleName Yuruna.Common Get-YurunaCurrentOwnerID { $private }.GetNewClosure()
         Mock -ModuleName Yuruna.Common Invoke-BoundedNativeCommand {
             @{ ExitCode = 0; StdOut = "someone:x:${userID}:${groupID}::/home/someone:/bin/bash`n"; StdErr = ''; TimedOut = $false; Started = $true
-                DrainTimedOut = $false; KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessId = 1 }
+                DrainTimedOut = $false; KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessID = 1 }
         } -ParameterFilter { $FilePath -eq 'getent' -and $ArgumentList[0] -eq 'passwd' }
         Mock -ModuleName Yuruna.Common Invoke-BoundedNativeCommand {
             @{ ExitCode = 0; StdOut = "someone:x:${groupID}:someone`n"; StdErr = ''; TimedOut = $false; Started = $true
-                DrainTimedOut = $false; KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessId = 1 }
+                DrainTimedOut = $false; KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessID = 1 }
         } -ParameterFilter { $FilePath -eq 'getent' -and $ArgumentList[0] -eq 'group' }
 
         $r = Get-YurunaPrivateStateRoot -HomePath $homeDir
@@ -291,7 +291,7 @@ Describe 'Get-YurunaPrivateStateRoot -- links and parents' {
         $owner = [pscustomobject]@{ Resolved = $true; OwnerId = '1234'; UserName = 'someone'; IsRoot = $false; Elevated = $false
             PrimaryGroupId = '999'; PrimaryGroupName = 'libvirt'; Reason = 'ok' }
         $complete = @{ ExitCode = 0; StdOut = "someone:x:1234:4321::/home/someone:/bin/bash`n"; StdErr = ''; TimedOut = $false; Started = $true
-            DrainTimedOut = $false; KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessId = 1 }
+            DrainTimedOut = $false; KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessID = 1 }
         Mock -ModuleName Yuruna.Common Invoke-BoundedNativeCommand { throw 'unverified account must not reach group lookup' } -ParameterFilter {
             $FilePath -eq 'getent' -and $ArgumentList[0] -eq 'group'
         }
@@ -327,7 +327,7 @@ Describe 'Get-YurunaPrivateStateRoot -- links and parents' {
         $owner = [pscustomobject]@{ Resolved = $true; OwnerId = '1234'; UserName = 'someone'; IsRoot = $false; Elevated = $false
             PrimaryGroupId = '999'; PrimaryGroupName = 'libvirt'; Reason = 'ok' }
         $complete = @{ ExitCode = 0; StdOut = ''; StdErr = ''; TimedOut = $false; Started = $true
-            DrainTimedOut = $false; KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessId = 1 }
+            DrainTimedOut = $false; KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessID = 1 }
         Mock -ModuleName Yuruna.Common Invoke-BoundedNativeCommand {
             $answer = $complete.Clone()
             $answer.StdOut = "someone:x:1234:4321::/home/someone:/bin/bash`n"
@@ -448,7 +448,7 @@ Describe 'Owner and identity helpers' {
         Mock -ModuleName Yuruna.Common Get-YurunaUnixPathStat { $null }
         Mock -ModuleName Yuruna.Common Invoke-BoundedNativeCommand {
             @{ ExitCode = 0; StdOut = "1234`n"; StdErr = ''; TimedOut = $false; Started = $true; DrainTimedOut = $false
-                KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessId = 1 }
+                KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessID = 1 }
         } -ParameterFilter { $FilePath -eq 'stat' }
         $mac = Get-YurunaPathOwnerID -Path $file -Platform macos
         $mac.OwnerId | Should -Be '1234'
@@ -475,7 +475,7 @@ Describe 'Owner and identity helpers' {
         $common = Get-Module Yuruna.Common
         $clearCache = { $script:YurunaCurrentOwnerCache = $null }
         $answer = @{ ExitCode = 0; StdOut = ''; StdErr = ''; TimedOut = $false; Started = $true; DrainTimedOut = $false
-            KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessId = 1 }
+            KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessID = 1 }
         Mock -ModuleName Yuruna.Common Invoke-BoundedNativeCommand { $answer }.GetNewClosure() -ParameterFilter { $FilePath -eq 'id' }
         try {
             & $common $clearCache

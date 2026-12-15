@@ -131,7 +131,7 @@ write_files:
     owner: root:root
     content: |
       Pool control VM. /etc/yuruna/globalization.env + pool.env + host.env
-      are written by New-VM.ps1 into the seed; pool-nas.cifs.cred is fetched at first
+      are written by New-GuestVM.ps1 into the seed; pool-nas.cifs.cred is fetched at first
       boot from the configuration service. The bring-up script reads them.
   # --- REGION: https://yuruna.link/429f3d06-002a
   # This VM is provisioned once and runs for weeks, so it accumulates host

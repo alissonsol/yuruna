@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 421b14e8-b8b1-46e2-825f-79867b90bd73
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,13 +19,13 @@
 BeforeAll {
     $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
-    Import-Module (Join-Path $PSScriptRoot 'Test.ConfigServiceSync.psm1') -Force -Global -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot 'Test.HostConfigSync.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.SyzygyDiscovery.psm1') -Function Get-YurunaSyzygyDashboardLabel, Resolve-YurunaSyzygyDashboardAddress
-    $setupPath = Join-Path $repoRoot 'install/setup.ps1'
+    $setupPath = Join-Path $repoRoot 'install/Invoke-YurunaSetup.ps1'
     $setupAst = Get-YurunaTestFileAst -Path $setupPath
     $commonAst = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'automation/Yuruna.Common.psm1')
     foreach ($source in @(
-        @{ Ast = $setupAst; Names = @('Read-Text', 'Read-Choice', 'Get-Answer', 'Get-DecisionSource', 'Test-SetupAnswerSet') },
+        @{ Ast = $setupAst; Names = @('Read-Text', 'Read-Choice', 'Get-Answer', 'Get-DecisionSource', 'Get-SetupAnswerError') },
         @{ Ast = (Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'test/modules/Test.LabStorageSetup.psm1'))
             Names = @('Resolve-LabNasStorageTier', 'Initialize-LabNasCredential', 'Save-LabNasCredential', 'Get-LabNasUnresolvedServer', 'Read-LabNasAddress', 'Read-LabNasServerAddress') },
         @{ Ast = $commonAst; Names = @('Assert-YurunaPromptable') }
@@ -80,8 +80,8 @@ BeforeAll {
         [pscustomobject]@{ ProxyBaseUrl = $Address }
     }
     function Get-YurunaSyzygyConversionState {
-        param([string]$RepoRoot, [string]$HostType)
-        $null = $RepoRoot, $HostType
+        param([string]$RepoRoot, [string]$HostPlatform)
+        $null = $RepoRoot, $HostPlatform
         $script:WorkerOrder.Add('conversion')
         $script:SyzygyConversionState
     }
@@ -154,13 +154,13 @@ BeforeAll {
         $ConfigPath = $script:FixtureConfigPath
         $TestRoot = Join-Path $TestDrive 'test'
         $RepoRoot = $TestDrive
-        $HostType = 'host.ubuntu.kvm'
+        $HostPlatform = 'host.ubuntu.kvm'
         $DefaultProjectUrl = 'https://example.invalid/project'
         $AnswerFile = if ($script:Unattended) { 'fixture-answers.yml' } else { '' }
         $answers = $script:Answers
         $nasCredentialError = ''
         # The extracted production statements consume these through dynamic scope.
-        $null = $ConfigPath, $RepoRoot, $TestRoot, $HostType, $DefaultProjectUrl, $AnswerFile, $answers
+        $null = $ConfigPath, $RepoRoot, $TestRoot, $HostPlatform, $DefaultProjectUrl, $AnswerFile, $answers
         . $script:Questionnaire
         if ($PrepareCredentials) { . $script:CredentialStep }
         [pscustomobject]@{ PoolPath = $storageNetworkPath; StashPath = $storageStashNetworkPath
@@ -190,7 +190,7 @@ Describe 'setup Syzygy join questionnaire' {
         Assert-Equal 'worker' $result.SetupType
         Assert-Equal 'http://192.0.2.42/' $script:DiscoveredSyzygy
         Assert-Equal 2 $script:Reads.Count
-        Assert-Equal 'Join lab with Syzygy server?' ($script:Messages | Where-Object { $_ } | Select-Object -First 1)
+        Assert-Equal 'Join an existing Syzygy lab?' ($script:Messages | Where-Object { $_ } | Select-Object -First 1)
         Assert-Equal 'Syzygy Lab dashboard (LAN-direct cache VM)' $script:Reads[1].Prompt
         Assert-Equal 0 $result.Problems.Count
     }

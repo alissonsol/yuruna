@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42bf60de-1efd-47a3-9c1c-7472978c1c6d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -157,8 +157,8 @@ function Close-RunnerPhaseTiming {
     .SYNOPSIS
         Write the duration row of the open preamble phase, if any.
     .DESCRIPTION
-        Through Test.Perf's Write-PerfPhaseRow when the process has it; a
-        phase closed before Test.Perf is loaded is dropped, never a failure.
+        Through Test.Performance's Write-PerfPhaseRow when the process has it; a
+        phase closed before Test.Performance is loaded is dropped, never a failure.
     #>
     [CmdletBinding()]
     param()
@@ -288,6 +288,67 @@ function Write-RunnerStepHeartbeat {
     }
 }
 
+function Write-RunnerImageProgress {
+    <#
+    .SYNOPSIS
+        Consume a numeric progress line in the runspace waiting for Save-YurunaVMImage.
+    .DESCRIPTION
+        One state per child. The agent's upstream download and the host's
+        transfer measure different streams. Neither repeated polls nor bytes
+        already staged on a retry count twice. A phase change alone, including
+        the start of hash verification, cannot keep a stuck child alive.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([hashtable]$State, [string]$Line)
+    if ($Line -cnotmatch '^YURUNA_IMAGE_PROGRESS (resolve|agent|transfer|verify) ([a-z0-9.-]{1,64}) ([0-9]{1,18}) ([0-9]{1,18}) ([0-9]{1,4})$') { return }
+    $phase = $Matches[1]
+    if ($Matches[2] -ne '-') { $State.Image = $Matches[2] }
+    $bytes = [long]$Matches[3]
+    $total = [long]$Matches[4]
+    $retry = [int]$Matches[5]
+    $elapsed = $State.Watch.Elapsed.TotalSeconds
+    $stream = "$($State.Image)/$phase"
+    if (-not $State.Streams.ContainsKey($stream)) {
+        $State.Streams[$stream] = @{ Start = $elapsed; Initial = $bytes; Highest = $bytes }
+    }
+    $sample = $State.Streams[$stream]
+    if ($phase -in 'transfer', 'agent' -and $bytes -gt $sample.Highest) {
+        $sample.Highest = $bytes
+        $State.LastProgress = [datetime]::UtcNow.ToString('o')
+        Write-RunnerStepHeartbeat
+    }
+    # Keep the retry count across verification. Avoid logging every duplicate
+    # poll and the final stream close if it repeats the last byte count.
+    if ($phase -eq 'verify') { $retry = $State.Retry }
+    if ($State.LastLine -eq $Line) { return }
+    $State.LastLine = $Line
+    $retryChanged = $retry -ne $State.Retry
+    $State.Retry = $retry
+    $rate = ($sample.Highest - $sample.Initial) / [Math]::Max(0.001, $elapsed - $sample.Start)
+    $row = [ordered]@{
+        innerPid = $PID; attemptGeneration = $env:YURUNA_CYCLE_GENERATION
+        guestKey = $State.Guest; imageKey = $State.Image; phase = $phase
+        elapsedSeconds = [Math]::Round($elapsed, 3); bytes = $bytes; totalBytes = $total
+        bytesPerSecond = [Math]::Round($rate, 2); retryCount = $retry; lastProgressUtc = $State.LastProgress
+    }
+    $json = ConvertTo-Json -InputObject $row -Compress
+    try {
+        [IO.File]::WriteAllText("$($State.Path).tmp", $json)
+        [IO.File]::Move("$($State.Path).tmp", $State.Path, $true)
+    } catch {
+        Write-Verbose "Write-RunnerImageProgress: $($_.Exception.Message)"
+    }
+    # Keep the watchdog and live snapshot current, but do not fill an hour's
+    # transcript with an entry for every progress tick. Preserve transitions,
+    # the first bytes, retries and completion.
+    if ($phase -eq 'transfer' -and $bytes -gt $sample.Initial -and $bytes -lt $total -and -not $retryChanged) {
+        if ($null -ne $sample.Reported -and $elapsed - $sample.Reported -lt 30) { return }
+        $sample.Reported = $elapsed
+    }
+    return "[image] $json"
+}
+
 function Clear-RunnerPhase {
     <#
     .SYNOPSIS
@@ -297,10 +358,10 @@ function Clear-RunnerPhase {
     .DESCRIPTION
         Called once, at the handoff into the cycle body -- the single boundary
         past which a long wait becomes legitimate. That one call dominates
-        BOTH long stretches: the weekly base-image refresh (a multi-GB
-        download that never touches the step heartbeat) and the sequence
+        BOTH long stretches: the weekly base-image refresh (which can
+        report new bytes to the step heartbeat) and the sequence
         itself, where Invoke-Sequence takes over touching it per step. There
-        is deliberately no second call site inside Get-Image; this one runs
+        is deliberately no second call site inside Save-YurunaVMImage; this one runs
         before it.
 
         Because it is the only clear, it has to be reliable rather than
@@ -332,4 +393,4 @@ function Clear-RunnerPhase {
     Write-RunnerStepHeartbeat -RuntimeDir $env:YURUNA_RUNTIME_DIR
 }
 
-Export-ModuleMember -Function Start-RunnerHeartbeat, Stop-RunnerHeartbeat, Get-RunnerHeartbeatError, Write-RunnerPhase, Clear-RunnerPhase, Write-RunnerStepHeartbeat
+Export-ModuleMember -Function Start-RunnerHeartbeat, Stop-RunnerHeartbeat, Get-RunnerHeartbeatError, Write-RunnerPhase, Clear-RunnerPhase, Write-RunnerStepHeartbeat, Write-RunnerImageProgress

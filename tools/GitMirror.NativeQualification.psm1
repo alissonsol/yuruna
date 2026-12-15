@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a81c9d-90e8-4500-a6b5-1aa69e8c5892
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -67,7 +67,7 @@ function Invoke-GitMirrorNativeCommand {
     $signatureVerified = $false
     $sourceHash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($Command.source -ceq 'installer') {
-        if ($Command.path -notin @('ubuntu.kvm.sh', 'macos.utm.sh', 'windows.hyper-v.ps1')) { throw 'Unknown installer entry point.' }
+        if ($Command.path -notin @('ubuntu.kvm.sh', 'macos.utm.sh', 'Install-YurunaHyperVHost.ps1')) { throw 'Unknown installer entry point.' }
         Test-GitMirrorInstallerSignature -ArtifactDirectory $Context.roots.installer `
             -TrustedPublicKeyPath $Context.releasePublicKey -InstallerName $Command.path
         $signatureVerified = $true

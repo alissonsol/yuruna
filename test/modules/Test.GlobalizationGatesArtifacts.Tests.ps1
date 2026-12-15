@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ee0946-820e-4d0f-9db6-e2edc4b0eea3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@
     Part of the globalization gate suites: Test.GlobalizationGates.Tests.ps1
     holds their setup and says what they protect.
 
-    Run through tools/_InvokeOneSuite.ps1 and inspect its NUnit result file.
+    Run through tools/Invoke-SingleTestSuite.ps1 and inspect its NUnit result file.
 #>
 
 BeforeAll {
@@ -50,7 +50,7 @@ BeforeAll {
     # costs one run too.
     function Get-CrossRepoGateRun {
         if (-not (Get-Variable -Name CrossRepoGateRun -Scope Script -ErrorAction SilentlyContinue)) {
-            $output = & $script:PowerShell -NoProfile -File (Join-Path $script:RepoRoot 'tools/Invoke-CrossRepoGate.ps1') 2>&1 | Out-String
+            $output = & $script:PowerShell -NoProfile -File (Join-Path $script:RepoRoot 'tools/Invoke-CrossRepositoryGate.ps1') 2>&1 | Out-String
             $script:CrossRepoGateRun = @{ Code = $LASTEXITCODE; Output = $output }
         }
         return $script:CrossRepoGateRun
@@ -73,17 +73,17 @@ Describe 'the generated artifacts match their sources' {
     }
 
     It 'reports the compiled catalogs as current' {
-        $result = Invoke-Gate -Script 'tools/Invoke-CatalogCompile.ps1' -Arguments @('-Check', '-Quiet')
+        $result = Invoke-Gate -Script 'tools/Build-MessageCatalog.ps1' -Arguments @('-Check', '-Quiet')
         Assert-Equal -Expected 0 -Actual $result.Code `
-            "run tools/Invoke-CatalogCompile.ps1 -Update:`n$($result.Output)"
+            "run tools/Build-MessageCatalog.ps1 -Update:`n$($result.Output)"
     }
 
     It 'reports every runtime copy as current' {
         # Browser runtimes and Go modules both carry copies of what the compiler
         # produced. A copy diverges the moment someone edits the near one.
-        $result = Invoke-Gate -Script 'tools/Invoke-CatalogEmbed.ps1' -Arguments @('-Check', '-Quiet')
+        $result = Invoke-Gate -Script 'tools/Update-EmbeddedCatalog.ps1' -Arguments @('-Check', '-Quiet')
         Assert-Equal -Expected 0 -Actual $result.Code `
-            "run tools/Invoke-CatalogEmbed.ps1:`n$($result.Output)"
+            "run tools/Update-EmbeddedCatalog.ps1:`n$($result.Output)"
     }
 
     It 'globalization acceptance: all translated documents source current and reachable' {

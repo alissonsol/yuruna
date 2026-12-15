@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d48379-bb62-43d9-b80a-bcbb0440f82e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,29 +17,29 @@
 #requires -version 7
 
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Globalization.psm1') -DisableNameChecking
-$yuruna_root = Resolve-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath "..")
-$modulePath = Join-Path -Path $yuruna_root -ChildPath "automation/Import.Yaml.psm1"
+$yurunaRoot = Resolve-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath "..")
+$modulePath = Join-Path -Path $yurunaRoot -ChildPath "automation/Yuruna.Yaml.psm1"
 Import-Module -Name $modulePath
-$validationModulePath = Join-Path -Path $yuruna_root -ChildPath "automation/Yuruna.Validation.psm1"
+$validationModulePath = Join-Path -Path $yurunaRoot -ChildPath "automation/Yuruna.Validation.psm1"
 Import-Module -Name $validationModulePath
 # The bound on each destroy, shared with the deploy phases' tool calls.
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Retry.psm1') -Global -Force
 
 function Clear-Configuration {
     param (
-        $project_root,
-        $config_subfolder
+        $ProjectRoot,
+        $ConfigSubfolder
     )
 
     # See https://yuruna.link/4213a0b3-0007
-    if (!(Confirm-ResourceList $project_root $config_subfolder)) {
+    if (!(Confirm-ResourceList $ProjectRoot $ConfigSubfolder)) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'automation.operator_f30d376c3b6737d6')
     }
     Write-Debug "---- Destroying Resources"
 
-    $resourcesFile = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/resources.output.yml"
+    $resourcesFile = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/resources.output.yml"
     if (-Not (Test-Path -Path $resourcesFile)) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_b400ae75394f002b' -Arguments @{ resourcesFile = "$resourcesFile" }); return $false; }
-    $yaml = ConvertFrom-File $resourcesFile
+    $yaml = Read-YamlFile $resourcesFile
 
     # The output manifest stores resolved globals. Re-expanding their dollar
     # signs would change credentials or execute text supplied as a value.
@@ -55,8 +55,8 @@ function Clear-Configuration {
     $destroyFailed = $false
     foreach ($resourceName in $resourceNames) {
         Write-Debug "resource: $resourceName"
-        $workFolder = Join-Path -Path $project_root -ChildPath ".yuruna/$config_subfolder/resources/$resourceName"
-        # The recovery Set-Resource makes: a kill between the two moves of its
+        $workFolder = Join-Path -Path $ProjectRoot -ChildPath ".yuruna/$ConfigSubfolder/resources/$resourceName"
+        # The recovery Deploy-Resource makes: a kill between the two moves of its
         # folder swap leaves the state only in <resource>.old, and a clear that
         # missed it would leave the resources it describes running.
         if (-not (Test-Path -LiteralPath $workFolder) -and (Test-Path -LiteralPath "$workFolder.old")) {

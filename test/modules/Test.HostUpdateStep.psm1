@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42bb1969-e19d-4e56-b3de-fa59dcf949ee
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.SingleFlightLock.psm1') -DisableNam
 Import-Module (Join-Path $PSScriptRoot 'Test.InnerSpawn.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.SingleInstance.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.DiagnosticPreservation.psm1') -DisableNameChecking
-Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDir.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDirectory.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.Config.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.RunnerElevation.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.HostOperationJournal.psm1') -DisableNameChecking
@@ -48,30 +48,32 @@ $script:HostUpdateStepBudgetOverrideMs = @{ 'host.macos.utm' = @{ enable = 58000
 $script:HostUpdateStepResultMaxEntries = 32
 
 # --- REGION: Platform
-function Get-HostUpdateStepPlatform {
+function Get-HostUpdateStepOS {
     <#
     .SYNOPSIS
         Windows, MacOS or Linux: the rules a step follows. macOS is read from
-        the request's host type, so a test can drive the macOS rules on any
+        the request's host platform, so a test can drive the macOS rules on any
         host.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([string]$HostType)
+    param([string]$HostPlatform)
     if ($IsWindows) { return 'Windows' }
-    if ($HostType -ceq 'host.macos.utm') { return 'MacOS' }
+    if ($HostPlatform -ceq 'host.macos.utm') { return 'MacOS' }
     return 'Linux'
 }
 
-function Get-HostUpdateStepBudget {
+function Get-HostUpdateStepBudgetMs {
     <#
     .SYNOPSIS
-        What a step may spend, in milliseconds, for its phase and host type.
+        What a step may spend, in milliseconds, for its phase and host platform.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
+        Justification = 'Ms specifies the unit of one duration.')]
     [CmdletBinding()]
     [OutputType([long])]
-    param([Parameter(Mandatory)][string]$Step, [string]$HostType)
-    $override = $script:HostUpdateStepBudgetOverrideMs[[string]$HostType]
+    param([Parameter(Mandatory)][string]$Step, [string]$HostPlatform)
+    $override = $script:HostUpdateStepBudgetOverrideMs[[string]$HostPlatform]
     if ($override -and $override.ContainsKey($Step)) { return [long]$override[$Step] }
     return [long]$script:HostUpdateStepBudgetMs[$Step]
 }
@@ -402,10 +404,10 @@ function Invoke-HostUpdateStepPreflight {
         Set-HostUpdateStepOutcome -Result $Result -Outcome failed -Reason 'diagnostic_hold' -Action 'release_diagnostic_hold'
         return
     }
-    $platform = Get-HostUpdateStepPlatform -HostType $Context.HostType
+    $platform = Get-HostUpdateStepOS -HostPlatform $Context.HostPlatform
     # On macOS the runner this update starts inherits the session of the
     # controller, and so of this step: without the desktop session or with a
-    # privacy grant denied, it would start into a startup config gate that
+    # privacy grant denied, it would start into a startup pre-cycle configuration check that
     # refuses it, after the runner was already stopped.
     if ($platform -eq 'MacOS' -and -not (Test-HostUpdateStepSessionUsable -Result $Result)) {
         Set-HostUpdateStepOutcome -Result $Result -Outcome failed -Reason 'session_unusable' -Action 'act_at_host'
@@ -423,7 +425,7 @@ function Invoke-HostUpdateStepPreflight {
         # A resumed start refuses without the runner's passwordless sudo, and
         # a stopped runner pulls nothing: without this the update would stop
         # the runner and stay recovering.
-        if (-not (Test-RunnerElevationReady -Command (Get-RunnerElevationCommand -HostType $Context.HostType))) {
+        if (-not (Test-RunnerElevationReady -Command (Get-RunnerElevationCommand -HostPlatform $Context.HostPlatform))) {
             Set-HostUpdateStepOutcome -Result $Result -Outcome failed -Reason 'runner_elevation_missing' -Action 'provision_elevation'
             return
         }
@@ -449,11 +451,13 @@ function Invoke-HostUpdateStepPreflight {
     Set-HostUpdateStepOutcome -Result $Result -Outcome done
 }
 
-function Invoke-HostUpdateStepStopRunner {
+function Stop-HostUpdateRunner {
     <#
     .SYNOPSIS
         The stop_runner phase: stop the runner, and report by role what was stopped.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'The update controller authorizes the operation before dispatching this private step.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][System.Collections.IDictionary]$Result)
     $stop = Stop-HostUpdateStepRunner -RuntimeDir $Context.RuntimeDir -RepoRoot $Context.RepoRoot -PrivateRoot $Context.PrivateRoot -Deadline $Context.Deadline
@@ -510,7 +514,7 @@ function Invoke-HostUpdateStepUpdateSource {
     }
     $Result['commit']['after'] = Get-HostUpdateStepCommit -RepoRoot $Context.RepoRoot
     if (-not $pulled) {
-        $outer = Get-Module -Name Test.RunnerOuterLoop | Select-Object -First 1
+        $outer = Get-Module -Name Test.OuterRunner | Select-Object -First 1
         if ($outer) { $Result['detail']['class'] = [string](& $outer { $script:LastOuterPullFailureClass }) }
         Set-HostUpdateStepOutcome -Result $Result -Outcome failed -Reason 'pull_failed' -Action 'repair_checkout'
         return
@@ -532,19 +536,21 @@ function Invoke-HostUpdateStepUpdateSource {
     Set-HostUpdateStepOutcome -Result $Result -Outcome done
 }
 
-function Invoke-HostUpdateStepStartListener {
+function Start-HostUpdateListener {
     <#
     .SYNOPSIS
         The start_listener phase: start the listener in its non-destructive
         mode when the runner's configuration enables it, replacing an owned
         one that is wedged.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'The update controller authorizes the operation before dispatching this private step.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][System.Collections.IDictionary]$Result)
     $launch = Read-YurunaRunnerLaunchRecord -RuntimeDir $Context.RuntimeDir -PrivateRoot $Context.PrivateRoot
     $config = $null
     try { $config = Get-YurunaConfigContent -ID test-config -RepoRoot $Context.RepoRoot -Path (Get-HostUpdateStepConfigPath -LaunchRecord $launch -RepoRoot $Context.RepoRoot) } catch {
-        Write-Verbose "Invoke-HostUpdateStepStartListener: configuration unreadable: $($_.Exception.Message)"
+        Write-Verbose "Start-HostUpdateListener: configuration unreadable: $($_.Exception.Message)"
         $config = $null
     }
     $enabled = $false
@@ -608,7 +614,7 @@ function Get-HostUpdateStepConsoleArgument {
     if ($Platform -eq 'Windows') { return @{ ConsoleWindow = $true } }
     return @{
         ConsoleSocketPath  = [System.IO.Path]::Combine($Context.ControllerRoot, 'runner-console.sock')
-        ConsoleSessionName = "runner-$($Context.RequestId)-$($Context.Attempt)"
+        ConsoleSessionName = "runner-$($Context.RequestID)-$($Context.Attempt)"
         ConsoleLogPath     = [System.IO.Path]::Combine($Context.WorkDirectory, "console.$($Context.Attempt).log")
     }
 }
@@ -629,7 +635,7 @@ function Update-HostUpdateStepWindowsPath {
     if ($parts.Count -gt 0) { $env:Path = $parts -join ';' }
 }
 
-function Invoke-HostUpdateStepStartRunner {
+function Start-HostUpdateRunner {
     <#
     .SYNOPSIS
         The start_runner phase: start the runner from its launch record, in a
@@ -643,6 +649,8 @@ function Invoke-HostUpdateStepStartRunner {
         read at use, and the identities the stop_runner phase stopped come from the
         journal, overlaid by what this attempt stopped itself.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'The update controller authorizes the operation before dispatching this private step.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][System.Collections.IDictionary]$Result)
     if ($Context.ControllerPid -le 0) {
@@ -658,11 +666,11 @@ function Invoke-HostUpdateStepStartRunner {
         return
     }
     $inherited = [string](Get-HostUpdateStepRecordValue -Record $Context.Update -Name 'inheritedGateRequestId')
-    if ($gate.State -ne 'open' -and [string]$gate.RequestId -cne $Context.RequestId -and -not ($inherited -and [string]$gate.RequestId -ceq $inherited)) {
+    if ($gate.State -ne 'open' -and [string]$gate.RequestID -cne $Context.RequestID -and -not ($inherited -and [string]$gate.RequestID -ceq $inherited)) {
         Set-HostUpdateStepOutcome -Result $Result -Outcome failed -Reason 'gate_busy' -Action 'act_at_host'
         return
     }
-    $closed = Set-YurunaRunnerGate -State closed -RequestID $Context.RequestId -Attempt 1 -RuntimeDir $Context.RuntimeDir -ExpectedGeneration ([string]$gate.Generation) `
+    $closed = Set-YurunaRunnerGate -State closed -RequestID $Context.RequestID -Attempt 1 -RuntimeDir $Context.RuntimeDir -ExpectedGeneration ([string]$gate.Generation) `
         -OwnerPid $Context.ControllerPid -OwnerRole controller -PrivateRoot $Context.PrivateRoot -Confirm:$false
     if (-not $closed.Written) {
         $Result['detail']['gate'] = [string]$closed.Reason
@@ -684,7 +692,7 @@ function Invoke-HostUpdateStepStartRunner {
     $launch = Read-YurunaRunnerLaunchRecord -RuntimeDir $Context.RuntimeDir -PrivateRoot $Context.PrivateRoot
     $gate = Get-YurunaRunnerGateState @gateArgs
     $resumeArgs = @{
-        LaunchRecord = $launch; RequestId = $Context.RequestId; Attempt = $Context.Attempt; RuntimeDir = $Context.RuntimeDir; RepoRoot = $Context.RepoRoot
+        LaunchRecord = $launch; RequestID = $Context.RequestID; Attempt = $Context.Attempt; RuntimeDir = $Context.RuntimeDir; RepoRoot = $Context.RepoRoot
         ExpectedGateGeneration = [string]$gate.Generation; Reclaimed = $reclaimed; PrivateRoot = $Context.PrivateRoot; PrivateDirectory = $Context.WorkDirectory
         Deadline = $Context.Deadline; OnReady = 'released'; Confirm = $false
     }
@@ -697,7 +705,7 @@ function Invoke-HostUpdateStepStartRunner {
     if ($IsWindows) { Update-HostUpdateStepWindowsPath }
     $resume = $null
     try { $resume = Invoke-YurunaRunnerHandoffResume @resumeArgs } catch {
-        Write-Verbose "Invoke-HostUpdateStepStartRunner: the start threw: $($_.Exception.Message)"
+        Write-Verbose "Start-HostUpdateRunner: the start threw: $($_.Exception.Message)"
         $resume = $null
     }
     $console = [string](Get-HostUpdateStepRecordValue -Record $resume -Name 'Console')
@@ -724,7 +732,7 @@ function Invoke-HostUpdateStepStartRunner {
 $script:HostUpdateStepInstallerMarker = @{
     Linux   = @{ Path = 'install/ubuntu.kvm.sh'; Pattern = '(?m)^YURUNA_UNATTENDED_PROTOCOL_VERSION=1$' }
     MacOS   = @{ Path = 'install/macos.utm.sh'; Pattern = '(?m)^YURUNA_UNATTENDED_PROTOCOL_VERSION=1$' }
-    Windows = @{ Path = 'install/windows.hyper-v.ps1'; Pattern = '(?m)^\$script:YurunaUnattendedProtocolVersion = 1\r?$' }
+    Windows = @{ Path = 'install/Install-YurunaHyperVHost.ps1'; Pattern = '(?m)^\$script:YurunaUnattendedProtocolVersion = 1\r?$' }
 }
 # The installer reasons a step passes on; any other failure is installer_failed.
 $script:HostUpdateStepInstallerReason = @('not_provisioned', 'not_elevated', 'runner_present', 'installer_failed', 'clt_missing')
@@ -748,13 +756,13 @@ function Get-HostUpdateStepBound {
     <#
     .SYNOPSIS
         The controller's bound of the install or enable phase for a host
-        type: 2400 s for an install on KVM and macOS, 3600 s on Windows,
+        platform: 2400 s for an install on KVM and macOS, 3600 s on Windows,
         300 s for the enable phase and 600 s on macOS.
     #>
     [CmdletBinding()]
     [OutputType([int])]
-    param([Parameter(Mandatory)][ValidateSet('install', 'enable')][string]$Step, [string]$HostType)
-    return [int](Get-HostUpdatePhaseBound -HostType $HostType)[$Step]
+    param([Parameter(Mandatory)][ValidateSet('install', 'enable')][string]$Step, [string]$HostPlatform)
+    return [int](Get-HostUpdatePhaseBound -HostPlatform $HostPlatform)[$Step]
 }
 
 function Get-HostUpdateStepPwshPath {
@@ -849,15 +857,15 @@ function Invoke-HostUpdateStepWork {
         return (& $answer $true $r.ExitCode $r.TimedOut $null)
     }
     $account = [Environment]::UserName
-    if ((Get-HostUpdateStepPlatform -HostType $Context.HostType) -eq 'MacOS') {
+    if ((Get-HostUpdateStepOS -HostPlatform $Context.HostPlatform) -eq 'MacOS') {
         return (Invoke-HostUpdateStepMacWork -Context $Context -Result $Result -Account $account -FilePath $FilePath -ArgumentList $ArgumentList -Environment $Environment -Native $Native)
     }
     $earlier = Get-HostUpdateElevatedUnit -Native $Native
     if ($null -eq $earlier -or (@($earlier).Count -gt 0 -and -not (Stop-HostUpdateElevatedUnit -Unit $earlier -Native $Native -Confirm:$false))) {
         return (& $answer $false $null $false 'earlier-unit-alive')
     }
-    $expiry = [int](Get-HostUpdateStepBound -Step $Context.Step -HostType $Context.HostType) + 120
-    $rule = Set-HostUpdateSudoRule -Account $account -ExpirySeconds $expiry -WorkDirectory $Context.WorkDirectory -Native $Native -Confirm:$false
+    $expiry = [int](Get-HostUpdateStepBound -Step $Context.Step -HostPlatform $Context.HostPlatform) + 120
+    $rule = Set-HostUpdateSudoersRule -Account $account -ExpirySeconds $expiry -WorkDirectory $Context.WorkDirectory -Native $Native -Confirm:$false
     $Result['detail']['rule'] = [string]$rule.Reason
     if (-not $rule.Written) { return (& $answer $false $null $false 'elevation_rule_refused') }
     $unit = "yuruna-host-update-$($Context.Step)-$($Context.Attempt)"
@@ -874,7 +882,7 @@ function Invoke-HostUpdateStepWork {
     } finally {
         # Whatever ended the wait, the unit and the rule end with it.
         $stopped = Stop-HostUpdateElevatedUnit -Unit @($unit) -Native $Native -TimeoutSeconds 40 -Confirm:$false
-        $removed = Remove-HostUpdateSudoRule -Native $Native -TimeoutSeconds 10 -Confirm:$false
+        $removed = Remove-HostUpdateSudoersRule -Native $Native -TimeoutSeconds 10 -Confirm:$false
         $Result['detail']['unitStopped'] = [bool]$stopped
         $Result['detail']['ruleRemoved'] = [bool]$removed
     }
@@ -1007,9 +1015,9 @@ function Invoke-HostUpdateStepMacWork {
     )
     $answer = { param($Ran, $Code, $TimedOut, $Reason) [pscustomobject]@{ Ran = [bool]$Ran; ExitCode = $Code; TimedOut = [bool]$TimedOut; Reason = $Reason } }
     # A table that cannot be read refuses before any rule is written.
-    if ($null -eq (Get-HostUpdateMacElevatedWork -RequestID $Context.RequestId -Checkout $Context.RepoRoot)) { return (& $answer $false $null $false 'earlier-work-unknown') }
-    $expiry = [int](Get-HostUpdateStepBound -Step $Context.Step -HostType $Context.HostType) + 120
-    $rule = Set-HostUpdateSudoRule -Account $Account -ExpirySeconds $expiry -WorkDirectory $Context.WorkDirectory -Native $Native -HostType 'host.macos.utm' -Confirm:$false
+    if ($null -eq (Get-HostUpdateMacElevatedWork -RequestID $Context.RequestID -Checkout $Context.RepoRoot)) { return (& $answer $false $null $false 'earlier-work-unknown') }
+    $expiry = [int](Get-HostUpdateStepBound -Step $Context.Step -HostPlatform $Context.HostPlatform) + 120
+    $rule = Set-HostUpdateSudoersRule -Account $Account -ExpirySeconds $expiry -WorkDirectory $Context.WorkDirectory -Native $Native -HostPlatform 'host.macos.utm' -Confirm:$false
     $Result['detail']['rule'] = [string]$rule.Reason
     if (-not $rule.Written) { return (& $answer $false $null $false 'elevation_rule_refused') }
     try {
@@ -1017,21 +1025,21 @@ function Invoke-HostUpdateStepMacWork {
         # root child while the rule was checked and written would leave that
         # child out of the first reading, and once its parent ends it is
         # reparented where no later reading finds it.
-        $earlier = Get-HostUpdateMacElevatedWork -RequestID $Context.RequestId -Checkout $Context.RepoRoot
+        $earlier = Get-HostUpdateMacElevatedWork -RequestID $Context.RequestID -Checkout $Context.RepoRoot
         if ($null -eq $earlier) { return (& $answer $false $null $false 'earlier-work-unknown') }
         if (@($earlier).Count -gt 0 -and -not (Stop-HostUpdateMacElevatedWork -Work $earlier -Native $Native -Confirm:$false)) {
             return (& $answer $false $null $false 'earlier-work-alive')
         }
-        $r = Invoke-HostUpdateStepChildWork -RequestID $Context.RequestId -FilePath $FilePath -ArgumentList $ArgumentList -Environment (Get-HostUpdateStepMacEnvironment -Environment $Environment) `
+        $r = Invoke-HostUpdateStepChildWork -RequestID $Context.RequestID -FilePath $FilePath -ArgumentList $ArgumentList -Environment (Get-HostUpdateStepMacEnvironment -Environment $Environment) `
             -RemoveEnvironmentVariable $script:HostUpdateStepMacRemoveName -WorkingDirectory $Context.RepoRoot -Native $Native `
             -LogPath ([System.IO.Path]::Combine($Context.WorkDirectory, "$($Context.Step).$($Context.Attempt).work.log")) `
             -TimeoutSeconds (Get-HostUpdateStepRemainingSecond -Deadline $Context.Deadline -ReserveSeconds 90)
         if (-not $r.Started) { return (& $answer $false $null $false 'work-not-started') }
         return (& $answer $true $r.ExitCode $r.TimedOut $null)
     } finally {
-        $left = Get-HostUpdateMacElevatedWork -RequestID $Context.RequestId -Checkout $Context.RepoRoot
+        $left = Get-HostUpdateMacElevatedWork -RequestID $Context.RequestID -Checkout $Context.RepoRoot
         $Result['detail']['workStopped'] = [bool](Stop-HostUpdateMacElevatedWork -Work $left -Native $Native -Confirm:$false)
-        $Result['detail']['ruleRemoved'] = [bool](Remove-HostUpdateSudoRule -Native $Native -TimeoutSeconds 10 -HostType 'host.macos.utm' -Confirm:$false)
+        $Result['detail']['ruleRemoved'] = [bool](Remove-HostUpdateSudoersRule -Native $Native -TimeoutSeconds 10 -HostPlatform 'host.macos.utm' -Confirm:$false)
     }
 }
 
@@ -1064,7 +1072,7 @@ function Copy-HostUpdateStepInstaller {
     try {
         if ([System.IO.Directory]::Exists($dir)) { [System.IO.Directory]::Delete($dir, $true) }
         if (-not (New-HostUpdateWindowsAdminOnlyDirectory -Path $dir -Confirm:$false)) { return $null }
-        $target = [System.IO.Path]::Combine($dir, 'windows.hyper-v.ps1')
+        $target = [System.IO.Path]::Combine($dir, 'Install-YurunaHyperVHost.ps1')
         [System.IO.File]::Copy($Source, $target)
         $a = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([System.IO.File]::ReadAllBytes($Source)))
         $b = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([System.IO.File]::ReadAllBytes($target)))
@@ -1113,7 +1121,7 @@ function Invoke-HostUpdateStepInstall {
     $Result['restartRequired'] = $false
     $Result['pwshChanged'] = $false
     $Result['pwshUpgradePending'] = $false
-    $marker = $script:HostUpdateStepInstallerMarker[(Get-HostUpdateStepPlatform -HostType $Context.HostType)]
+    $marker = $script:HostUpdateStepInstallerMarker[(Get-HostUpdateStepOS -HostPlatform $Context.HostPlatform)]
     $installer = [System.IO.Path]::Combine($Context.RepoRoot, $marker.Path)
     $text = $null
     try { $text = [System.IO.File]::ReadAllText($installer) } catch { $text = $null }
@@ -1122,7 +1130,7 @@ function Invoke-HostUpdateStepInstall {
         return
     }
     if ($IsWindows) {
-        $copied = Copy-HostUpdateStepInstaller -Source $installer -RequestID $Context.RequestId -Attempt $Context.Attempt
+        $copied = Copy-HostUpdateStepInstaller -Source $installer -RequestID $Context.RequestID -Attempt $Context.Attempt
         if (-not $copied) {
             $Result['detail']['copy'] = 'failed'
             Set-HostUpdateStepOutcome -Result $Result -Outcome failed -Reason 'installer_failed' -Action 'act_at_host'
@@ -1132,13 +1140,13 @@ function Invoke-HostUpdateStepInstall {
         $Result['installerSha256'] = $copied.Sha256
         $work = Invoke-HostUpdateStepWork -Context $Context -Result $Result -Native $Native -FilePath (Get-HostUpdateStepPwshPath) -Environment @{ YURUNA_NONINTERACTIVE = '1' } -ArgumentList @(
             '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $copy, '-Unattended', '-YurunaDir', $Context.RepoRoot,
-            '-RequestID', $Context.RequestId, '-Attempt', "$($Context.Attempt)")
+            '-RequestID', $Context.RequestID, '-Attempt', "$($Context.Attempt)")
     } else {
         # A unit starts with systemd's own PATH; the step's is the one its
         # PowerShell was found on. The macOS work adds Homebrew's prefixes.
         $environment = @{ YURUNA_DIR = $Context.RepoRoot; YURUNA_RUNTIME_DIR = $Context.RuntimeDir; YURUNA_NONINTERACTIVE = '1'; PATH = [string]$env:PATH }
         $work = Invoke-HostUpdateStepWork -Context $Context -Result $Result -Native $Native -FilePath '/bin/bash' -Environment $environment -ArgumentList @(
-            $installer, '--unattended', '--request-id', $Context.RequestId, '--attempt', "$($Context.Attempt)")
+            $installer, '--unattended', '--request-id', $Context.RequestID, '--attempt', "$($Context.Attempt)")
     }
     $Result['detail']['work'] = [ordered]@{ ran = $work.Ran; exitCode = $work.ExitCode; timedOut = $work.TimedOut; reason = [string]$work.Reason }
     if (-not $work.Ran) {
@@ -1146,7 +1154,7 @@ function Invoke-HostUpdateStepInstall {
         Set-HostUpdateStepOutcome -Result $Result -Outcome failed -Reason $reason -Action 'provision_elevation'
         return
     }
-    $record = Read-HostUpdateStepInstallResult -RequestID $Context.RequestId -Attempt $Context.Attempt
+    $record = Read-HostUpdateStepInstallResult -RequestID $Context.RequestID -Attempt $Context.Attempt
     if (-not $record) {
         $Result['detail']['record'] = 'missing'
         Set-HostUpdateStepOutcome -Result $Result -Outcome failed -Reason 'installer_failed' -Action 'read_remarks'
@@ -1320,21 +1328,21 @@ function Invoke-HostUpdateStep {
     }
     $global:__YurunaHostID = $hostID
     $root = Get-HostOperationPrivateRoot -NoCreate
-    $budget = (Get-HostUpdateStepBudget -Step $Step -HostType ([string]$row['hostType'])) - [Math]::Max([long]0, [Environment]::TickCount64 - $StartTickMs)
+    $budget = (Get-HostUpdateStepBudgetMs -Step $Step -HostPlatform ([string]$row['hostPlatform'])) - [Math]::Max([long]0, [Environment]::TickCount64 - $StartTickMs)
     $context = @{
-        Step = $Step; RequestId = $RequestID; Attempt = $Attempt; RepoRoot = $RepoRoot; RuntimeDir = $runtime; Row = $row
-        Update = $row['update']; HostType = [string]$row['hostType']; PrivateRoot = if ($root.Resolved) { [string]$root.Path } else { $null }
+        Step = $Step; RequestID = $RequestID; Attempt = $Attempt; RepoRoot = $RepoRoot; RuntimeDir = $runtime; Row = $row
+        Update = $row['update']; HostPlatform = [string]$row['hostPlatform']; PrivateRoot = if ($root.Resolved) { [string]$root.Path } else { $null }
         ControllerRoot = $work.ControllerRoot; WorkDirectory = $work.WorkDirectory; ControllerPid = $ControllerPid
-        Deadline = New-YurunaDeadline -TotalMilliseconds ([Math]::Max([long]5000, $budget))
+        Deadline = New-YurunaDeadline -TotalMs ([Math]::Max([long]5000, $budget))
     }
     switch ($Step) {
         'preflight' { Invoke-HostUpdateStepPreflight -Context $context -Result $result }
-        'stop_runner' { Invoke-HostUpdateStepStopRunner -Context $context -Result $result }
+        'stop_runner' { Stop-HostUpdateRunner -Context $context -Result $result }
         'update_source' { Invoke-HostUpdateStepUpdateSource -Context $context -Result $result }
         'install' { Invoke-HostUpdateStepInstall -Context $context -Result $result }
         'enable' { Invoke-HostUpdateStepEnable -Context $context -Result $result }
-        'start_listener' { Invoke-HostUpdateStepStartListener -Context $context -Result $result }
-        'start_runner' { Invoke-HostUpdateStepStartRunner -Context $context -Result $result }
+        'start_listener' { Start-HostUpdateListener -Context $context -Result $result }
+        'start_runner' { Start-HostUpdateRunner -Context $context -Result $result }
     }
     return (& $finish)
 }

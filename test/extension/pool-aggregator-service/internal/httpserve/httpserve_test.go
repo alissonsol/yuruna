@@ -50,7 +50,7 @@ func newTestTLSConfig(t *testing.T) *tls.Config {
 
 // TestDualProtocolListenerServesBoth: one port must answer BOTH a plain-http
 // client (the browser following a dashboard deep-link) and a TLS client (the
-// bearer-carrying ingest forwarder, Set-LabToken, the Prometheus scrape). The
+// bearer-carrying ingest forwarder, Register-LabHost, the Prometheus scrape). The
 // handler reports which path served it via Request.TLS, which http.Server only
 // populates when the listener really handed it a *tls.Conn.
 func TestDualProtocolListenerServesBoth(t *testing.T) {

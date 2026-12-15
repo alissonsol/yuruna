@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42bc0016-f193-426d-a72c-0c102ad1e5f2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,25 +33,25 @@ if (-not (Get-Command -Name Describe -ErrorAction SilentlyContinue)) {
 BeforeDiscovery {
     $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     $projectRoot = Join-Path (Split-Path -Parent $repoRoot) 'yuruna-project'
-    $script:ProjectAvailable = Test-Path (Join-Path $projectRoot 'example/website/components/frontend/website/docker-run-dev.ps1')
+    $script:ProjectAvailable = Test-Path (Join-Path $projectRoot 'example/website/components/frontend/website/Start-WebsiteFrontendContainer.ps1')
 }
 
 BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-    Import-Module (Join-Path $script:RepoRoot 'automation/Import.Yaml.psm1') -Force
+    Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Yaml.psm1') -Force
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.OcrMatch.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.SnapshotManifest.psm1') -Force -DisableNameChecking
     $script:ProjectRoot = Join-Path (Split-Path -Parent $script:RepoRoot) 'yuruna-project'
-    $script:UpdateSource = Get-Content (Join-Path $script:RepoRoot 'guest/windows.11/windows.11.update.ps1') -Raw
+    $script:UpdateSource = Get-Content (Join-Path $script:RepoRoot 'guest/windows.11/Update-WindowsGuest.ps1') -Raw
     # The extraction regions fetch through the script's own archive helper; lift it
     # so a region runs its production control flow, with Invoke-WebRequest mocked.
     $updateAst = [Management.Automation.Language.Parser]::ParseInput($script:UpdateSource, [ref]$null, [ref]$null)
     $archiveHelper = $updateAst.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq 'Get-GuestHostArchive' }, $true)
-    if (-not $archiveHelper) { throw 'windows.11.update.ps1 no longer defines Get-GuestHostArchive.' }
+    if (-not $archiveHelper) { throw 'Update-WindowsGuest.ps1 no longer defines Get-GuestHostArchive.' }
     . ([scriptblock]::Create($archiveHelper.Extent.Text))
-    $script:DevSource = Join-Path $script:ProjectRoot 'example/website/components/frontend/website/docker-run-dev.ps1'
+    $script:DevSource = Join-Path $script:ProjectRoot 'example/website/components/frontend/website/Start-WebsiteFrontendContainer.ps1'
     $nativeExitCode = Get-Variable -Name LASTEXITCODE -Scope Global -ErrorAction SilentlyContinue
     $script:HadNativeExitCode = $null -ne $nativeExitCode
     $script:InitialNativeExitCode = if ($script:HadNativeExitCode) { $nativeExitCode.Value } else { $null }
@@ -253,9 +253,9 @@ Describe 'Development container launch failure handling' -Skip:(-not $script:Pro
     BeforeEach {
         $script:FixtureScriptFolder = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory $script:FixtureScriptFolder
-        $script:FixtureScript = Join-Path $script:FixtureScriptFolder 'docker-run-dev.ps1'
+        $script:FixtureScript = Join-Path $script:FixtureScriptFolder 'Start-WebsiteFrontendContainer.ps1'
         Copy-Item $script:DevSource $script:FixtureScript
-        Set-Content (Join-Path $script:FixtureScriptFolder 'copy-pfx.ps1') 'Write-Output "certificate copied"'
+        Set-Content (Join-Path $script:FixtureScriptFolder 'Assert-DevelopmentTlsCertificate.ps1') 'Write-Output "certificate copied"'
         $script:StartDirectory = (Get-Location).Path
         Mock docker { $global:LASTEXITCODE = 0 }
     }
@@ -267,7 +267,7 @@ Describe 'Development container launch failure handling' -Skip:(-not $script:Pro
         (Get-Location).Path | Should -BeExactly $script:StartDirectory
     }
     It 'restores the caller directory when certificate preparation fails' {
-        Set-Content (Join-Path $script:FixtureScriptFolder 'copy-pfx.ps1') 'throw "certificate missing"'
+        Set-Content (Join-Path $script:FixtureScriptFolder 'Assert-DevelopmentTlsCertificate.ps1') 'throw "certificate missing"'
         { & $script:FixtureScript | Out-Null } | Should -Throw '*certificate missing*'
         Should -Invoke docker -Times 0
         (Get-Location).Path | Should -BeExactly $script:StartDirectory
@@ -290,7 +290,7 @@ Describe 'Website shell readiness and single build ownership' -Skip:(-not $scrip
         @{ Version = '24' }, @{ Version = '26' }
     ) {
         $sequencePath = Join-Path $script:ProjectRoot "example/website/test/workload.guest.ubuntu.server.$Version.k8s.website.yml"
-        $sequence = ConvertFrom-File $sequencePath
+        $sequence = Read-YamlFile $sequencePath
         $wait = @($sequence.component | Where-Object { $_.action -eq 'waitForText' })[0]
         $pattern = $wait.pattern.Replace('${username}', $sequence.variables.username).Replace('${hostname}', $sequence.variables.hostname)
         $login = "Ubuntu $Version.04.1 LTS yuhost$Version tty1`nyuhost$Version login:`nyuhost$Version login: yuuser$Version`nPassword:"
@@ -328,16 +328,16 @@ function getent() {
 }
 function pwsh() {
     case "$1" in
-        *Set-Resource.ps1)
+        *Deploy-Resource.ps1)
             printf 'resource\n' >> "$YURUNA_WEBSITE_CALLS"
             printf 'clusterDnsPrefix: fixture\n' > "$YURUNA_WEBSITE_FIXTURE/yuruna/project/example/$2/config/localhost/resources.output.yml"
             ;;
-        *Set-Component.ps1)
+        *Publish-Component.ps1)
             [ "${YURUNA_EXAMPLE_SELF_SIGNED_CERT:-}" = 1 ] || return 91
             printf 'component\n' >> "$YURUNA_WEBSITE_CALLS"
             [ "$YURUNA_WEBSITE_FAIL" = 0 ] || return 42
             ;;
-        *Set-Workload.ps1) printf 'workload\n' >> "$YURUNA_WEBSITE_CALLS" ;;
+        *Deploy-Workload.ps1) printf 'workload\n' >> "$YURUNA_WEBSITE_CALLS" ;;
         *) return 92 ;;
     esac
 }
@@ -358,7 +358,7 @@ function pwsh() {
             $result.ExitCode | Should -Be 42 -Because $result.StdErr
             ($calls -join ',') | Should -BeExactly 'prepare,resource,component'
         }
-        $config = ConvertFrom-File (Join-Path $script:ProjectRoot "example/$Example/config/localhost/components.yml")
+        $config = Read-YamlFile (Join-Path $script:ProjectRoot "example/$Example/config/localhost/components.yml")
         $config.globalVariables.buildCommand | Should -Match '^docker build .*--no-cache'
         $config.globalVariables.pushCommand | Should -Match '^docker push '
     }
@@ -444,7 +444,7 @@ Describe 'Project sequence readiness and entrypoint consistency' -Skip:(-not $sc
         @{ Cloud = 'azure'; Replicas = 1; ServiceType = '' },
         @{ Cloud = 'localhost'; Replicas = 1; ServiceType = 'ClusterIP' }
     ) {
-        $config = ConvertFrom-File (Join-Path $script:ProjectRoot "example/website/config/$Cloud/workloads.yml")
+        $config = Read-YamlFile (Join-Path $script:ProjectRoot "example/website/config/$Cloud/workloads.yml")
         $ingress = @($config.workloads[0].deployments | Where-Object { $_.helm -like 'install nginx-ingress *' })
         $ingress.Count | Should -Be 1
         $ingress[0].helm | Should -Match '--set controller[.]nodeSelector[.]"kubernetes\\[.]io/os"=linux'
@@ -466,8 +466,8 @@ Describe 'Project sequence readiness and entrypoint consistency' -Skip:(-not $sc
     It 'Ubuntu <Version> snapshot producer and consumer fingerprint shared builders and seed dependencies without Git metadata' -ForEach @(
         @{ Version = '24' }, @{ Version = '26' }
     ) {
-        $baseline = ConvertFrom-File (Join-Path $script:ProjectRoot "example/website/test/workload.guest.ubuntu.server.$Version.k8s.website.baseline.ssh.yml")
-        $warm = ConvertFrom-File (Join-Path $script:ProjectRoot "example/website/test/workload.guest.ubuntu.server.$Version.k8s.website.warm.ssh.yml")
+        $baseline = Read-YamlFile (Join-Path $script:ProjectRoot "example/website/test/workload.guest.ubuntu.server.$Version.k8s.website.baseline.ssh.yml")
+        $warm = Read-YamlFile (Join-Path $script:ProjectRoot "example/website/test/workload.guest.ubuntu.server.$Version.k8s.website.warm.ssh.yml")
         $expectedSnapshot = "ubuntu-server-$Version-04-kubernetes-baseline-snapshot"
         $warm.requiresSnapshot.id | Should -BeExactly $expectedSnapshot
         @($baseline.workload | Where-Object action -EQ 'saveDiskSnapshot').id | Should -BeExactly $expectedSnapshot
@@ -475,11 +475,11 @@ Describe 'Project sequence readiness and entrypoint consistency' -Skip:(-not $sc
         ($baseline.snapshotPolicy.sourceFiles -join "`n") | Should -BeExactly ($warm.snapshotPolicy.sourceFiles -join "`n")
         $required = @(
             foreach ($platform in 'windows.hyper-v', 'macos.utm', 'ubuntu.kvm') {
-                "host/$platform/modules/Get-UbuntuServerImage.ps1"
+                "host/$platform/modules/Initialize-UbuntuServerImage.ps1"
                 "host/$platform/modules/New-UbuntuServerVM.ps1"
                 "host/$platform/modules/Yuruna.Host.psm1"
                 # The driver's part files run as part of the same module.
-                Get-ChildItem -Path (Join-Path $script:RepoRoot "host/$platform/modules/Yuruna.Host.*.ps1") -File |
+                Get-ChildItem -Path (Join-Path $script:RepoRoot "host/$platform/modules/Import-*Helper.ps1") -File |
                     ForEach-Object { "host/$platform/modules/$($_.Name)" }
             }
             'host/modules/Yuruna.UbuntuImage.psm1'
@@ -498,7 +498,7 @@ Describe 'Project sequence readiness and entrypoint consistency' -Skip:(-not $sc
             'automation/yuruna-versions.sh'
             'test/modules/Test.Ssh.psm1'
             'test/modules/Test.Config.psm1'
-            'test/modules/Test.CachingProxyService.psm1'
+            'test/modules/Test.CachingProxy.psm1'
         )
         $fixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         foreach ($pattern in $baseline.snapshotPolicy.sourceFiles) {
@@ -534,7 +534,7 @@ Describe 'Project sequence readiness and entrypoint consistency' -Skip:(-not $sc
         @{ Version = '24'; ExitCode = 0 }, @{ Version = '26'; ExitCode = 0 },
         @{ Version = '24'; ExitCode = 17 }, @{ Version = '26'; ExitCode = 17 }
     ) {
-        $sequence = ConvertFrom-File (Join-Path $script:ProjectRoot "example/website/test/workload.guest.ubuntu.server.$Version.k8s.website.ssh.yml")
+        $sequence = Read-YamlFile (Join-Path $script:ProjectRoot "example/website/test/workload.guest.ubuntu.server.$Version.k8s.website.ssh.yml")
         $step = @($sequence.workload | Where-Object { $_.command -like '*test/test-localhost.sh*' })
         $step.Count | Should -Be 1
         $step[0].action | Should -BeExactly 'sshFetchAndExecute'
@@ -563,7 +563,7 @@ exit "$YURUNA_HTTP_EXIT"
         @{ Sequence = 'example/text-to-sql/test/workload.guest.ubuntu.server.24.k8s.text-to-sql.baseline.yml' },
         @{ Sequence = 'example/text-to-sql/test/workload.guest.ubuntu.server.24.k8s.text-to-sql.test.yml' }
     ) {
-        $sequence = ConvertFrom-File (Join-Path $script:ProjectRoot $Sequence)
+        $sequence = Read-YamlFile (Join-Path $script:ProjectRoot $Sequence)
         $wait = @($sequence.component | Where-Object { $_.action -eq 'waitForText' })[0]
         $pattern = $wait.pattern.Replace('${username}', $sequence.variables.username).Replace('${hostname}', $sequence.variables.hostname)
         $login = "$($sequence.variables.hostname) login: $($sequence.variables.username)`nPassword:"
@@ -583,7 +583,7 @@ exit "$YURUNA_HTTP_EXIT"
         @{ Sequence = 'book/test/ch02.website.k8s.dotnet.no-break.yml' },
         @{ Sequence = 'example/text-to-sql/test/workload.guest.ubuntu.server.24.k8s.text-to-sql.test.yml' }
     ) {
-        $sequence = ConvertFrom-File (Join-Path $script:ProjectRoot $Sequence)
+        $sequence = Read-YamlFile (Join-Path $script:ProjectRoot $Sequence)
         $step = @($sequence.workload | Where-Object { $_.text -like '*test/test-localhost.sh*' })
         $step.Count | Should -Be 1
         $step[0].timeoutSeconds | Should -BeGreaterOrEqual 420
@@ -593,7 +593,7 @@ exit "$YURUNA_HTTP_EXIT"
     }
 
     It 'nested-host automation uses an existing framework entrypoint' {
-        $sequence = ConvertFrom-File (Join-Path $script:ProjectRoot 'example/nested.host/test/nested.host.yml')
+        $sequence = Read-YamlFile (Join-Path $script:ProjectRoot 'example/nested.host/test/nested.host.yml')
         $step = @($sequence.component | Where-Object { $_.command -like '*Enable-TestAutomation.ps1*' })
         $step.Count | Should -Be 1
         $step[0].command | Should -BeExactly 'pwsh ~/git/yuruna/test/lab/Enable-TestAutomation.ps1'
@@ -617,7 +617,7 @@ exit "$YURUNA_HTTP_EXIT"
             }
         }
     ) {
-        $config = ConvertFrom-File (Join-Path $script:ProjectRoot $Config)
+        $config = Read-YamlFile (Join-Path $script:ProjectRoot $Config)
         $registryKey = 'YURUNA_CONSISTENCY_REGISTRY.registryLocation'
         $saved = Save-YurunaTestEnvironment -Name 'registryName', $registryKey
         try {
@@ -634,7 +634,7 @@ exit "$YURUNA_HTTP_EXIT"
         @{ Config = 'example/website/config/azure/workloads.yml' },
         @{ Config = 'example/website/config/aws/workloads.yml' }
     ) {
-        $config = ConvertFrom-File (Join-Path $script:ProjectRoot $Config)
+        $config = Read-YamlFile (Join-Path $script:ProjectRoot $Config)
         $deployments = @($config.workloads | ForEach-Object { $_.deployments })
         $kubectl = @($deployments | ForEach-Object { if ($_.kubectl) { [string]$_.kubectl } })
         $helm = @($deployments | ForEach-Object { if ($_.helm) { [string]$_.helm } })
@@ -670,7 +670,7 @@ exit "$YURUNA_HTTP_EXIT"
         @{ Sequence = 'workload.guest.ubuntu.server.24.k8s.website.baseline.ssh.yml' },
         @{ Sequence = 'workload.guest.ubuntu.server.24.k8s.website.warm.ssh.yml' }
     ) {
-        $sequence = ConvertFrom-File (Join-Path $script:ProjectRoot "example/website/test/$Sequence")
+        $sequence = Read-YamlFile (Join-Path $script:ProjectRoot "example/website/test/$Sequence")
         $steps = @($sequence.workload | Where-Object { $_.description -like 'ubuntu.server.24*.sh' })
         $steps.Count | Should -BeGreaterThan 0
         foreach ($step in $steps) {
@@ -682,8 +682,8 @@ exit "$YURUNA_HTTP_EXIT"
     }
 
     It 'the website page sequence chains on the SSH deployment with the same guest identity' {
-        $page = ConvertFrom-File (Join-Path $script:ProjectRoot 'example/website/test/workload.guest.ubuntu.server.26.k8s.website.page.ssh.yml')
-        $ssh = ConvertFrom-File (Join-Path $script:ProjectRoot 'example/website/test/workload.guest.ubuntu.server.26.k8s.website.ssh.yml')
+        $page = Read-YamlFile (Join-Path $script:ProjectRoot 'example/website/test/workload.guest.ubuntu.server.26.k8s.website.page.ssh.yml')
+        $ssh = Read-YamlFile (Join-Path $script:ProjectRoot 'example/website/test/workload.guest.ubuntu.server.26.k8s.website.ssh.yml')
         $chain = @($page.guestPrerequisites['ubuntu.server.26'])
         $chain.Count | Should -Be 1
         $chain[0] | Should -BeExactly 'workload.guest.ubuntu.server.26.k8s.website.ssh'
@@ -716,7 +716,7 @@ exit "$YURUNA_HTTP_EXIT"
             Should -BeExactly 'sshWaitReady,sshFetchAndExecute,webOpen,webExpect,webClick,webExpect'
         foreach ($step in $steps) { $step.Keys | Should -Not -Contain 'step' }
         $steps[2].url | Should -BeExactly 'http://localhost/Privacy'
-        $authored = @((ConvertFrom-File $source).workload | ForEach-Object { $_.description })
+        $authored = @((Read-YamlFile $source).workload | ForEach-Object { $_.description })
         $authored.Count | Should -Be 4
         ($steps[2..5] | ForEach-Object { $_.description }) -join "`n" | Should -BeExactly ($authored -join "`n")
         $installer = ($steps[1].command -split 'fetch-and-execute\.sh ', 2)[1]
@@ -833,7 +833,7 @@ cp '$srv/'"`$rel" "`$out"
     }
 
     It 'installs through the verified script and pipes no download into a shell' {
-        $sequence = ConvertFrom-File (Join-Path $script:ProjectRoot 'example/nested.host/test/nested.host.yml')
+        $sequence = Read-YamlFile (Join-Path $script:ProjectRoot 'example/nested.host/test/nested.host.yml')
         $steps = @($sequence.component) + @($sequence.workload)
         $install = @($steps | Where-Object { [string]$_.command -like '*install-yuruna.sh*' })
         $install.Count | Should -Be 1
@@ -907,9 +907,11 @@ cp '$srv/'"`$rel" "`$out"
 
 Describe 'Guest bootstrap account and phase consistency' {
     It 'defines the Windows <Workload> package helper before installation phases with discoverable help' -ForEach @(
-        @{ Workload = 'update' }, @{ Workload = 'code' }, @{ Workload = 'k8s' }
+        @{ Workload = 'update'; File = 'Update-WindowsGuest.ps1' }
+        @{ Workload = 'code'; File = 'Install-WindowsDevelopmentToolchain.ps1' }
+        @{ Workload = 'k8s'; File = 'Install-WindowsKubernetesToolchain.ps1' }
     ) {
-        $source = Get-Content (Join-Path $script:RepoRoot "guest/windows.11/windows.11.$Workload.ps1") -Raw
+        $source = Get-Content -LiteralPath (Join-Path $script:RepoRoot "guest/windows.11/$File") -Raw
         $regions = @([regex]::Matches($source, '(?m)^# --- REGION: ([^\r\n]+)') |
             ForEach-Object { $_.Groups[1].Value })
         ($regions[0..1] -join ',') | Should -BeExactly 'Elevation check,Invoke-GuestWingetInstall'

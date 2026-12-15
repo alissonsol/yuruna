@@ -7,7 +7,7 @@
 This file collects the load-bearing rationale for the three bootstrap
 installers:
 
-- [install/windows.hyper-v.ps1](../install/windows.hyper-v.ps1)
+- [install/Install-YurunaHyperVHost.ps1](../install/Install-YurunaHyperVHost.ps1)
 - [install/macos.utm.sh](../install/macos.utm.sh)
 - [install/ubuntu.kvm.sh](../install/ubuntu.kvm.sh)
 
@@ -79,7 +79,7 @@ and every stage appends to that one file.
 
 ### Outcome buckets and the facts store
 
-`install/setup.ps1` files every step into one of five buckets, and the
+`install/Invoke-YurunaSetup.ps1` files every step into one of five buckets, and the
 closing report prints all five:
 
 - **Done** -- the step did its work and nothing is left unmet.
@@ -125,7 +125,7 @@ would stall waiting for GitHub credentials this run doesn't have.
 ### Release pinning + signed integrity
 
 `VERSION` (CalVer, `YYYY.MM.DD` or `YYYY.MM.DD.N` for a patch) is the source of truth for releases.
-At release time `tools/Update-YurunaReleasePins.ps1` regenerates
+At release time `tools/Update-YurunaReleaseManifest.ps1` regenerates
 `install/install.sha256`, signs it (`install/install.sha256.sig`, RSA-4096),
 runs the ASCII/no-BOM gate as a hard precondition, and bumps the one tag still
 hard-coded in a URL -- the README verified installation -- so the per-release
@@ -163,7 +163,7 @@ on Windows PowerShell), then the hash, then run -- is documented in
 ### Tolerating a v-prefixed tag ref
 
 Canonical Yuruna release tags are **bare CalVer** (`YYYY.MM.DD`, no `v`), and
-the release tool (`tools/Update-YurunaReleasePins.ps1`) validates `VERSION` as
+the release tool (`tools/Update-YurunaReleaseManifest.ps1`) validates `VERSION` as
 bare CalVer and refuses to create a `v`-variant. A human, a tool, or a
 `-YurunaBranch` / `YURUNA_BRANCH=` argument can still ask for the wrong form,
 and a `v`-prefixed ref fails to resolve when only the bare CalVer tag exists.
@@ -245,10 +245,10 @@ caught even when one channel misses it:
 2. Command-line pattern match -- catches an ad-hoc runner started
    outside the managed runtime dir, whose pidfile location can't be
    predicted. The patterns are `Start-TestRunner.ps1`,
-   `Invoke-TestRunnerInnerLoop.ps1`, `Debug-TestSequence.ps1`,
+   `Invoke-InnerRunner.ps1`, `Debug-TestSequence.ps1`,
    `Start-HostService.ps1`, `.host-service.ps1`, `Start-SyzygyService.ps1`,
-   `.syzygy-service.ps1`, `Invoke-HostAddressBeacon.ps1`, and
-   `Start-ConfigService.ps1`. The generated `.host-service.ps1` and
+   `.syzygy-service.ps1`, `Start-HostAddressBeacon.ps1`, and
+   `Start-ConfigurationService.ps1`. The generated `.host-service.ps1` and
    `.syzygy-service.ps1` scripts have their own patterns so the installer catches
    detached instances. The beacon and configuration service write no pidfile
    the installer reads.
@@ -315,7 +315,7 @@ installer among them. So a PID read from a pidfile must also still
 belong to its owner: the process runs one of the channel-2 scripts, or
 it started, within two seconds, when the `.start` record beside the
 pidfile says (`runner.start` from the outer runner, `inner.start` from
-the inner loop, both ISO-8601 UTC). `server.pid` has no start record,
+the inner runner, both ISO-8601 UTC). `server.pid` has no start record,
 so the host service is matched by its command line alone. Windows
 reads the command line from one `Win32_Process` listing, which also
 serves channel 2, and the start time from `Get-Process`; the bash
@@ -327,7 +327,7 @@ installers read `ps -o args=` and `ps -o lstart=`.
 
 The cache VM (`yuruna-caching-proxy-service`) holds tens
 of GB of pre-fetched `.deb` / `.iso` content built up across test
-cycles. The installer never stops Hyper-V VMs (no `Stop-VM` / `Remove-VM`
+cycles. The installer never stops Hyper-V VMs (no `Stop-YurunaVM` / `Remove-YurunaVM`
 in any installer), so the cache survives re-runs by default.
 
 The process-stop step above cannot reach VMs either: on Windows each
@@ -391,7 +391,7 @@ directory, and that handle pins every parent against rename.
 `Set-Location` moves only the PowerShell location; the OS-level working
 directory the process was launched with stays put, and the elevated
 relaunch inherits it. Since the documented way to run the installer is
-from inside the checkout (`install\windows.hyper-v.ps1`), moving only
+from inside the checkout (`install\Install-YurunaHyperVHost.ps1`), moving only
 the PowerShell location leaves the installer as the one process
 blocking its own update -- a self-inflicted failure on every run.
 `[System.IO.Directory]::SetCurrentDirectory` on the checkout's parent
@@ -518,7 +518,7 @@ credentials, and previous versions. See [configuration and vault files](../confi
 
 An install is a return-to-baseline operation. Host service + runner
 processes are killed earlier (`stop_yuruna_processes` / `Stop-YurunaProcess`);
-their VMs are not. `test/Remove-TestVMFiles.ps1` enumerates VMs matching
+their VMs are not. `test/Remove-TestVM.ps1` enumerates VMs matching
 the `test-` prefix and stops + removes each. The `yuruna-caching-proxy-service`
 VM does NOT match this prefix and is preserved. Failure here is
 nonfatal -- a wedged hypervisor helper or locked image file on one VM
@@ -541,7 +541,7 @@ The cleanup therefore runs under `sg libvirt` -- see
 The entry points refuse to run as root, but refusing only stops the NEXT
 root run -- it does nothing about the machine a PREVIOUS one already
 changed, and that state is silent, durable, and reads as somebody else's
-bug. `install/setup.ps1` therefore sweeps for it through
+bug. `install/Invoke-YurunaSetup.ps1` therefore sweeps for it through
 [`test/modules/Test.RootArtifact.psm1`](../test/modules/Test.RootArtifact.psm1).
 
 | Artifact | How it misleads |
@@ -580,7 +580,7 @@ its App Nap and last-window settings. macOS privacy grants remain manual.
 ### powershell-yaml install
 
 `powershell-yaml` is required by `Resolve-CyclePlan` and every YAML
-reader in the harness. pwsh 7 does NOT ship it, and `test/Invoke-TestProject.ps1`
+reader in the harness. pwsh 7 does NOT ship it, and `test/Invoke-ProjectCycle.ps1`
 preflight fails fast with "powershell-yaml is not installed" if the
 module is missing -- the friction of every fresh-host bootstrap. Each
 installer installs `powershell-yaml` at a pinned version (CurrentUser
@@ -610,7 +610,7 @@ runner loads that line (see
 test pass requires it on the host.
 
 The installer removes nothing. An older Pester left on the host is never
-selected: `tools/Invoke-TestSuite.ps1` and `tools/_InvokeOneSuite.ps1` import
+selected: `tools/Invoke-TestSuite.ps1` and `tools/Invoke-SingleTestSuite.ps1` import
 the newest 6.x by its resolved path. A bare `Invoke-Pester` loads the newest
 installed copy, whichever line it is on, so run the suites through the runner.
 
@@ -636,7 +636,7 @@ Install-Module Pester -MinimumVersion 6.0.0 -MaximumVersion 6.999.999 -Scope Cur
 
 ### ASCII-only constraint
 
-`install/windows.hyper-v.ps1` is invoked from a fresh Windows where
+`install/Install-YurunaHyperVHost.ps1` is invoked from a fresh Windows where
 `pwsh.exe` does not yet exist, via `irm <url> | iex` from the only shell
 that ships in-box: Windows PowerShell 5.1. PS 5.1's `Invoke-RestMethod`
 does NOT strip a leading UTF-8 BOM. When the response string is piped to
@@ -921,7 +921,7 @@ fine. Fresh Windows 11 (HiDPI, 4K) ships at 125-150% by default, so
 this trap hits new hosts the first time they run a cycle.
 
 The installer's preflight in
-[install/windows.hyper-v.ps1](../install/windows.hyper-v.ps1)
+[install/Install-YurunaHyperVHost.ps1](../install/Install-YurunaHyperVHost.ps1)
 (`Test-DisplayScaling`) is **warn-only** -- it never blocks the install.
 It reads three registry sources that can override the default 100%:
 
@@ -1051,7 +1051,9 @@ is left to the App Store's updates.
 
 <a id="429fb30b-0029"></a>
 
-### Version floors are repaired, not reported
+<a id="version-floors-are-repaired-not-reported"></a>
+
+### Minimum versions are repaired, not reported
 
 `automation/Yuruna.Requirement.yml` holds the floor for every tool the
 installer manages. The run checks the tools against it, repairs what is
@@ -1143,7 +1145,7 @@ settings a cycle cannot start without, and only running it tells whether
 one is unmet), and Homebrew, UTM or the `utmctl` link when they are
 missing. It primes sudo a single time so the Homebrew installer and cask
 post-installs all reuse the same timestamp. Run on its own (by hand, from
-`install/setup.ps1` or in a host update's enable phase), the settings
+`install/Invoke-YurunaSetup.ps1` or in a host update's enable phase), the settings
 script reads each setting first and asks for the credential itself, once
 per process with every write it may make on screen, when the first one
 that needs root has to change, or when its sudoers entry is not in force
@@ -1207,7 +1209,7 @@ only when the list is not empty; an account that cannot elevate is then
 refused before anything changes.
 
 Two kinds of step are judged after the checkout, because what they compare
-with lives in it: the version floors (PowerShell, the tools of the package
+with lives in it: the minimum versions (PowerShell, the tools of the package
 set, the AMD platform's curl, qemu-img and git) and the bridge DHCP-identity
 sudoers grant. Such a step asks then, once; a refused prompt is recorded as
 an issue and the run goes on to its closing report. The grant is in force
@@ -1432,7 +1434,9 @@ stuck at and why each source fell short.
 
 <a id="429fb30b-0035"></a>
 
-### Version floors on an Ubuntu host
+<a id="version-floors-on-an-ubuntu-host"></a>
+
+### Minimum versions on an Ubuntu host
 
 On ordinary Ubuntu hosts, PowerShell's sources can lead the archive; the other
 managed tools reach the host through `apt`, whose ceiling is its Candidate.
@@ -1496,7 +1500,7 @@ qemu processes from traversing `$HOME` to reach VM disk files.
 Permission denied". The installer applies the traverse-only POSIX ACL
 (`setfacl -m u:libvirt-qemu:--x "$HOME"`, run as the account that owns
 `$HOME`, so without `sudo`) up front so the operator
-does not discover this the first time `New-VM.ps1` runs.
+does not discover this the first time `New-GuestVM.ps1` runs.
 
 The final preflight verifies `libvirt-qemu` can actually reach files
 under `$HOME` by `mktemp`-ing a probe file (mode 0644 -- `mktemp`'s
@@ -1563,7 +1567,7 @@ once per host.
 
 ### sg libvirt for the first-run cleanup
 
-The `Remove-TestVMFiles.ps1` cleanup runs right after `usermod -aG
+The `Remove-TestVM.ps1` cleanup runs right after `usermod -aG
 libvirt $USER`, so the current shell's group set does not yet include
 `libvirt` and a direct `pwsh -File` call would inherit the stale
 group set and fail with "Permission denied" on
@@ -1583,6 +1587,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

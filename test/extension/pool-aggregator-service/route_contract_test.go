@@ -28,7 +28,7 @@ import (
 // The wire contracts of the routes the other tests reach only in part: the
 // exact JSON keys a route answers with, the headers it sets and the message
 // code it refuses with. Consumers parse these bodies by key -- the guest
-// resolver with sed, Test-Config with ConvertFrom-Json, the stash UI by field
+// resolver with sed, Test-RunnerConfig with ConvertFrom-Json, the stash UI by field
 // name -- so a key that appears, vanishes or is renamed breaks a caller that
 // no compiler sees.
 
@@ -66,18 +66,18 @@ func TestExtensionHostsWireKeys(t *testing.T) {
 	const otherHost = "42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	now := time.Now()
 	s.view().Hosts[regHost] = &hostView{
-		HostId:           regHost,
+		HostID:           regHost,
 		ActiveExtensions: []string{stashArea},
 		ExtensionTargets: map[string]string{stashArea: "http://192.0.2.5"},
 		LastSeenUnixMs:   now.UnixMilli(),
 	}
 	seedExtensionHealth(s, regHost, stashArea, "http://192.0.2.5")
 	s.view().Announce[announceKey(regHost, stashArea)] = &announceView{
-		HostId: regHost, Area: stashArea, Target: "http://192.0.2.6", SourceIP: "192.0.2.6",
+		HostID: regHost, Area: stashArea, Target: "http://192.0.2.6", SourceIP: "192.0.2.6",
 		LastSeenUnixMs: now.UnixMilli(),
 	}
 	s.view().Announce[announceKey(otherHost, poolControlServiceArea)] = &announceView{
-		HostId: otherHost, Area: poolControlServiceArea, Target: "http://192.0.2.9", SourceIP: "192.0.2.9",
+		HostID: otherHost, Area: poolControlServiceArea, Target: "http://192.0.2.9", SourceIP: "192.0.2.9",
 		LastSeenUnixMs: now.UnixMilli(),
 	}
 
@@ -101,7 +101,7 @@ func TestExtensionHostsWireKeys(t *testing.T) {
 	if err := json.Unmarshal(body, &out); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	winner := []string{"area", "host", "target", "hostId", "source", "lastSeenUnixMs",
+	winner := []string{"area", "host", "target", "hostID", "source", "lastSeenUnixMs",
 		"supersededTarget", "healthy", "lastOkUnixMs"}
 	if len(out.Areas) != 1 || out.Areas[stashArea] == nil {
 		t.Fatalf("areas = %v, want only the reachable %s", out.Areas, stashArea)
@@ -111,7 +111,7 @@ func TestExtensionHostsWireKeys(t *testing.T) {
 		t.Fatalf("services has %d entries, want 2", len(out.Services))
 	}
 	assertKeys(t, "services[0]", out.Services[0], winner...)
-	assertKeys(t, "services[1]", out.Services[1], "area", "host", "target", "hostId", "source", "lastSeenUnixMs",
+	assertKeys(t, "services[1]", out.Services[1], "area", "host", "target", "hostID", "source", "lastSeenUnixMs",
 		"suppressed", "suppressedTarget", "suppressReason")
 	// How the pool learned an address ranks the entry and is never serialized.
 	for _, entry := range append([]json.RawMessage{out.Areas[stashArea]}, out.Services...) {
@@ -139,7 +139,7 @@ func TestPoolStatusWireKeys(t *testing.T) {
 	const announcer = "42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	now := time.Now()
 	s.view().Hosts[hid] = &hostView{
-		HostId:           hid,
+		HostID:           hid,
 		CurrentIP:        "192.0.2.10",
 		BaseURL:          "http://192.0.2.10:8080",
 		Reachable:        true,
@@ -150,7 +150,7 @@ func TestPoolStatusWireKeys(t *testing.T) {
 	seedExtensionHealth(s, hid, stashArea, "http://192.0.2.5")
 	s.view().SetAliases(map[string]string{retired: hid})
 	s.view().Announce[announceKey(announcer, stashArea)] = &announceView{
-		HostId: announcer, Area: stashArea, Target: "http://192.0.2.7", SourceIP: "192.0.2.77",
+		HostID: announcer, Area: stashArea, Target: "http://192.0.2.7", SourceIP: "192.0.2.77",
 		LastSeenUnixMs: now.UnixMilli(),
 	}
 
@@ -177,7 +177,7 @@ func TestPoolStatusWireKeys(t *testing.T) {
 	if len(out.Hosts) != 1 || len(out.AnnouncedExtensions) != 1 {
 		t.Fatalf("hosts=%d announcedExtensions=%d, want 1 and 1", len(out.Hosts), len(out.AnnouncedExtensions))
 	}
-	assertKeys(t, "hosts[0]", out.Hosts[0], "hostId", "currentIp", "baseUrl", "reachable", "lastSeenUnixMs",
+	assertKeys(t, "hosts[0]", out.Hosts[0], "hostID", "currentIp", "baseUrl", "reachable", "lastSeenUnixMs",
 		"activeExtensions", "extensionTargets", "stashBaseUrl", "previousHostIds", "repair")
 	var host struct {
 		StashBaseURL    string   `json:"stashBaseUrl"`
@@ -189,28 +189,28 @@ func TestPoolStatusWireKeys(t *testing.T) {
 	if host.StashBaseURL != "http://192.0.2.5" || len(host.PreviousHostIDs) != 1 || host.PreviousHostIDs[0] != retired {
 		t.Errorf("host = %+v, want the stash target and the retired id", host)
 	}
-	assertKeys(t, "announcedExtensions[0]", out.AnnouncedExtensions[0], "hostId", "area", "target", "lastSeenUnixMs")
+	assertKeys(t, "announcedExtensions[0]", out.AnnouncedExtensions[0], "hostID", "area", "target", "lastSeenUnixMs")
 	if strings.Contains(string(body), "192.0.2.77") {
 		t.Errorf("pool-status disclosed an announce's source address: %s", body)
 	}
 }
 
 // The guest resolver reads this body with sed during bootstrap, so the bytes
-// themselves are the contract: one flat object, hostId first and baseUrl next.
+// themselves are the contract: one flat object, hostID first and baseUrl next.
 func TestHostAddressBodyIsFlatAndOrdered(t *testing.T) {
 	s := newPoolState("default", 8080)
 	const hid = "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	s.view().Hosts[hid] = &hostView{
-		HostId: hid, CurrentIP: "192.0.2.10", BaseURL: "http://192.0.2.10:8080", Reachable: true,
-		Status: &hostStatus{HostId: hid, OverallStatus: "running"},
+		HostID: hid, CurrentIP: "192.0.2.10", BaseURL: "http://192.0.2.10:8080", Reachable: true,
+		Status: &hostStatus{HostID: hid, OverallStatus: "running"},
 	}
 
 	rec := httptest.NewRecorder()
-	s.handleHostAddress(rec, httptest.NewRequest(http.MethodGet, "/api/v1/host-address?hostId="+hid, nil))
+	s.handleHostAddress(rec, httptest.NewRequest(http.MethodGet, "/api/v1/host-address?hostID="+hid, nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
-	want := `{"hostId":"` + hid + `","baseUrl":"http://192.0.2.10:8080","currentIp":"192.0.2.10","reachable":true}` + "\n"
+	want := `{"hostID":"` + hid + `","baseUrl":"http://192.0.2.10:8080","currentIp":"192.0.2.10","reachable":true}` + "\n"
 	if got := rec.Body.String(); got != want {
 		t.Errorf("body = %q, want %q", got, want)
 	}
@@ -230,15 +230,15 @@ func TestHostAddressBodyIsFlatAndOrdered(t *testing.T) {
 		{"bad!id", http.StatusBadRequest, "aggregator.invalid_hostid"},
 	} {
 		rec := httptest.NewRecorder()
-		s.handleHostAddress(rec, httptest.NewRequest(http.MethodGet, "/api/v1/host-address?hostId="+url.QueryEscape(c.id), nil))
+		s.handleHostAddress(rec, httptest.NewRequest(http.MethodGet, "/api/v1/host-address?hostID="+url.QueryEscape(c.id), nil))
 		if rec.Code != c.code || rec.Header().Get("X-Yuruna-Message-Code") != c.key {
-			t.Errorf("hostId %q: status %d code %q, want %d %q", c.id, rec.Code, rec.Header().Get("X-Yuruna-Message-Code"), c.code, c.key)
+			t.Errorf("hostID %q: status %d code %q, want %d %q", c.id, rec.Code, rec.Header().Get("X-Yuruna-Message-Code"), c.code, c.key)
 		}
 	}
 }
 
 // A host announce is admitted on the same evidence a discovered host is: the
-// announced address must serve this hostId's status.json. The address comes
+// announced address must serve this hostID's status.json. The address comes
 // from the connection, so the test's client sends the announced address to a
 // local host service.
 func TestHostAnnounceConfirmsAndRelocates(t *testing.T) {
@@ -248,7 +248,7 @@ func TestHostAnnounceConfirmsAndRelocates(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		_, _ = io.WriteString(w, `{"hostId":"`+hid+`","overallStatus":"running"}`)
+		_, _ = io.WriteString(w, `{"hostID":"`+hid+`","overallStatus":"running"}`)
 	}))
 	defer status.Close()
 	var mu sync.Mutex
@@ -273,7 +273,7 @@ func TestHostAnnounceConfirmsAndRelocates(t *testing.T) {
 	}}
 	s := newPoolState("default", 8080)
 	s.httpClient, s.lokiURL = client, loki.URL+"/loki/api/v1/push"
-	s.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: "192.0.2.99", BaseURL: "http://192.0.2.99:8080", LastError: "dial tcp: timeout"}
+	s.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: "192.0.2.99", BaseURL: "http://192.0.2.99:8080", LastError: "dial tcp: timeout"}
 
 	announce := func(remote, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/host-announce", strings.NewReader(body))
@@ -283,14 +283,14 @@ func TestHostAnnounceConfirmsAndRelocates(t *testing.T) {
 		return rec
 	}
 
-	rec := announce("192.0.2.10:5555", `{"hostId":"`+hid+`","hostServicePort":8080}`)
+	rec := announce("192.0.2.10:5555", `{"hostID":"`+hid+`","hostServicePort":8080}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d (%s), want 200", rec.Code, rec.Body.String())
 	}
 	if got := rec.Header().Get("Content-Type"); got != "application/json" {
 		t.Errorf("Content-Type = %q, want application/json", got)
 	}
-	assertKeys(t, "host-announce", rec.Body.Bytes(), "ok", "hostId", "currentIp", "baseUrl")
+	assertKeys(t, "host-announce", rec.Body.Bytes(), "ok", "hostID", "currentIp", "baseUrl")
 	var reply map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &reply)
 	if reply["ok"] != true || reply["currentIp"] != "192.0.2.10" || reply["baseUrl"] != "http://192.0.2.10:8080" {
@@ -315,28 +315,28 @@ func TestHostAnnounceConfirmsAndRelocates(t *testing.T) {
 	if err := json.Unmarshal([]byte(got[0]), &push); err != nil || len(push.Streams) != 1 || len(push.Streams[0].Values) != 1 {
 		t.Fatalf("push = %s (%v)", got[0], err)
 	}
-	if labels := push.Streams[0].Stream; labels["src"] != "presence" || labels["pool"] != "default" || labels["hostId"] != hid {
+	if labels := push.Streams[0].Stream; labels["src"] != "presence" || labels["pool"] != "default" || labels["hostID"] != hid {
 		t.Errorf("stream labels = %v, want the presence stream startup reads", labels)
 	}
-	if line := push.Streams[0].Values[0][1]; line != `{"baseUrl":"http://192.0.2.10:8080","hostId":"`+hid+`"}` {
+	if line := push.Streams[0].Values[0][1]; line != `{"baseUrl":"http://192.0.2.10:8080","hostID":"`+hid+`"}` {
 		t.Errorf("presence line = %s", line)
 	}
 
-	other := announce("192.0.2.10:5555", `{"hostId":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","hostServicePort":8080}`)
+	other := announce("192.0.2.10:5555", `{"hostID":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","hostServicePort":8080}`)
 	if other.Code != http.StatusBadRequest || other.Header().Get("X-Yuruna-Message-Code") != "aggregator.announced_address_serves_a_different_hostid" {
-		t.Errorf("foreign hostId: status %d code %q", other.Code, other.Header().Get("X-Yuruna-Message-Code"))
+		t.Errorf("foreign hostID: status %d code %q", other.Code, other.Header().Get("X-Yuruna-Message-Code"))
 	}
 
 	// An address no other machine could route to is refused with the reason
 	// itself, before any probe.
-	loop := announce("127.0.0.1:5555", `{"hostId":"`+hid+`","hostServicePort":8080}`)
+	loop := announce("127.0.0.1:5555", `{"hostID":"`+hid+`","hostServicePort":8080}`)
 	if loop.Code != http.StatusBadRequest || loop.Header().Get("X-Yuruna-Message-Code") != "" ||
 		!strings.HasPrefix(loop.Body.String(), "loopback address") {
 		t.Errorf("loopback: status %d code %q body %q", loop.Code, loop.Header().Get("X-Yuruna-Message-Code"), loop.Body.String())
 	}
 
 	s.announceTtl = 0
-	off := announce("192.0.2.10:5555", `{"hostId":"`+hid+`","hostServicePort":8080}`)
+	off := announce("192.0.2.10:5555", `{"hostID":"`+hid+`","hostServicePort":8080}`)
 	if off.Code != http.StatusServiceUnavailable || off.Header().Get("X-Yuruna-Message-Code") != "aggregator.announce_disabled" {
 		t.Errorf("disabled: status %d code %q", off.Code, off.Header().Get("X-Yuruna-Message-Code"))
 	}
@@ -400,7 +400,7 @@ func TestPoolIncidentsAndHealthBodies(t *testing.T) {
 	if inc.Pool != "default" || inc.WindowMinutes != 120 || inc.FailsToOpen != 3 || inc.ActiveHosts != 1 || len(inc.Hosts) != 1 {
 		t.Fatalf("pool-incidents = %s", rec.Body.String())
 	}
-	assertKeys(t, "incident host", inc.Hosts[0], "hostId", "incidentId", "startedUtc", "dominantClass", "peakFailCount", "recentFailCount")
+	assertKeys(t, "incident host", inc.Hosts[0], "hostID", "incidentId", "startedUtc", "dominantClass", "peakFailCount", "recentFailCount")
 	var host map[string]any
 	_ = json.Unmarshal(inc.Hosts[0], &host)
 	if host["recentFailCount"] != float64(2) || host["peakFailCount"] != float64(4) || host["startedUtc"] != started.Format(time.RFC3339) {
@@ -433,7 +433,7 @@ func TestGoCycleFallsBackToTheLokiTransitionFeed(t *testing.T) {
 	folderB := "log/000123.2026-11-01.11-05-00." + hid + "/"
 	line := func(folder string, started, finished time.Time) string {
 		b, _ := json.Marshal(map[string]string{
-			"hostId": hid, "cycleStartTimeUtc": started.Format(time.RFC3339), "overallStatus": "pass",
+			"hostID": hid, "cycleStartTimeUtc": started.Format(time.RFC3339), "overallStatus": "pass",
 			"startedAt": started.Format(time.RFC3339), "finishedAt": finished.Format(time.RFC3339),
 			"baseUrl": "http://192.0.2.10:8080", "cycleFolderUrl": folder,
 		})
@@ -452,7 +452,7 @@ func TestGoCycleFallsBackToTheLokiTransitionFeed(t *testing.T) {
 			queries = append(queries, r.URL.Query().Get("query"))
 			mu.Unlock()
 			b, _ := json.Marshal(map[string]any{"data": map[string]any{"result": []map[string]any{
-				{"stream": map[string]string{"pool": "default", "hostId": hid, "src": "cycle"}, "values": values},
+				{"stream": map[string]string{"pool": "default", "hostID": hid, "src": "cycle"}, "values": values},
 			}}})
 			code, body = http.StatusOK, string(b)
 		}
@@ -476,7 +476,7 @@ func TestGoCycleFallsBackToTheLokiTransitionFeed(t *testing.T) {
 		t.Fatalf("Loki was asked %d times, want the address lookup and the cycle lookup", len(queries))
 	}
 	for _, q := range queries {
-		if q != `{pool="default", hostId="`+hid+`", src="cycle"} | json` {
+		if q != `{pool="default", hostID="`+hid+`", src="cycle"} | json` {
 			t.Errorf("query = %q, want the host's transition stream", q)
 		}
 	}
@@ -505,7 +505,7 @@ func TestRehydrateAnnouncesRestoresTheLatestLinePerService(t *testing.T) {
 	const gone = "42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	line := func(host string, active bool) string {
-		b, _ := json.Marshal(map[string]any{"hostId": host, "area": stashArea, "target": "http://192.0.2.7", "active": active})
+		b, _ := json.Marshal(map[string]any{"hostID": host, "area": stashArea, "target": "http://192.0.2.7", "active": active})
 		return string(b)
 	}
 	liveAt := now.Add(-5 * time.Minute)
@@ -520,9 +520,9 @@ func TestRehydrateAnnouncesRestoresTheLatestLinePerService(t *testing.T) {
 		params = r.URL.Query()
 		mu.Unlock()
 		_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"result": []map[string]any{
-			{"stream": map[string]string{"pool": "default", "hostId": live, "src": "announce"},
+			{"stream": map[string]string{"pool": "default", "hostID": live, "src": "announce"},
 				"values": [][2]string{{fmt.Sprint(liveAt.UnixNano()), line(live, true)}}},
-			{"stream": map[string]string{"pool": "default", "hostId": gone, "src": "announce"},
+			{"stream": map[string]string{"pool": "default", "hostID": gone, "src": "announce"},
 				"values": [][2]string{
 					{fmt.Sprint(now.Add(-2 * time.Minute).UnixNano()), line(gone, false)},
 					{fmt.Sprint(now.Add(-10 * time.Minute).UnixNano()), line(gone, true)},
@@ -580,7 +580,7 @@ func TestPoolStatusAndMetricsReadTheConfiguredRepairWindow(t *testing.T) {
 	s := newPoolState("default", 8080)
 	s.repairTTL = 10 * time.Minute
 	const hid = "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	s.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: "192.0.2.10", Reachable: true, LastSeenUnixMs: time.Now().UnixMilli(),
+	s.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: "192.0.2.10", Reachable: true, LastSeenUnixMs: time.Now().UnixMilli(),
 		Repair: sdkpool.HostRepair{Protocol: 1, Availability: sdkpool.RepairAvailable, Ceiling: sdkpool.RungStartIfStopped,
 			Remote: sdkpool.RepairRemoteProvisioned, State: sdkpool.RepairStateIdle,
 			ObservedUnixMs: time.Now().Add(-5 * time.Minute).UnixMilli()}}
@@ -600,7 +600,7 @@ func TestPoolStatusAndMetricsReadTheConfiguredRepairWindow(t *testing.T) {
 	}
 	m := httptest.NewRecorder()
 	s.handleMetrics(m, metricsRequest())
-	want := fmt.Sprintf("yuruna_pool_host_repair_available{pool=%q,hostId=%q,hostIdDashed=%q,state=%q} 1\n",
+	want := fmt.Sprintf("yuruna_pool_host_repair_available{pool=%q,hostID=%q,hostIdDashed=%q,state=%q} 1\n",
 		"default", hid, poolstate.DashedHostID(hid), sdkpool.RepairStateIdle)
 	if !strings.Contains(m.Body.String(), want) {
 		t.Errorf("exposition does not read the reading as available:\n%s", m.Body.String())

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e8abe9-fab4-421a-90ab-caa2e130911b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -274,7 +274,7 @@ namespace Yuruna
 }
 '@
 
-function Initialize-YurunaCriticalRecordIo {
+function Initialize-YurunaCriticalRecordIO {
     <#
     .SYNOPSIS
         Compile the bounded file-I/O helper once per process.
@@ -295,14 +295,14 @@ function Initialize-YurunaCriticalRecordIo {
     try {
         Add-Type -TypeDefinition $script:CriticalRecordIoSource -Language CSharp -ErrorAction Stop
     } catch {
-        Write-Verbose "Initialize-YurunaCriticalRecordIo: helper compile failed: $($_.Exception.Message)"
+        Write-Verbose "Initialize-YurunaCriticalRecordIO: helper compile failed: $($_.Exception.Message)"
     }
     if ($script:CriticalRecordIoTypeName -as [type]) { return $true }
     $script:CriticalRecordIoUnavailable = $true
     return $false
 }
 
-function Wait-YurunaCriticalIoTask {
+function Wait-YurunaCriticalIOTask {
     <#
     .SYNOPSIS
         Wait a bounded time for one helper I/O task.
@@ -312,7 +312,7 @@ function Wait-YurunaCriticalIoTask {
         on its pool thread; its eventual outcome is ignored.
     .PARAMETER Task
         The task a helper method returned.
-    .PARAMETER TimeoutMilliseconds
+    .PARAMETER TimeoutMs
         Longest wait.
     .PARAMETER Operation
         Which step the task belongs to, for diagnostics.
@@ -323,14 +323,14 @@ function Wait-YurunaCriticalIoTask {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][System.Threading.Tasks.Task]$Task,
-        [Parameter(Mandatory)][ValidateRange(0, 3600000)][int]$TimeoutMilliseconds,
+        [Parameter(Mandatory)][ValidateRange(0, 3600000)][int]$TimeoutMs,
         [Parameter(Mandatory)][ValidateSet('write-temp', 'flush-temp', 'verify-temp', 'copy-previous', 'flush-previous',
             'verify-previous', 'replace-previous', 'replace-current', 'flush-directory', 'read', 'delete', 'sweep')]
         [string]$Operation
     )
-    try { $null = $Task.Wait($TimeoutMilliseconds) } catch { $null = $_ }
+    try { $null = $Task.Wait($TimeoutMs) } catch { $null = $_ }
     if (-not $Task.IsCompleted) {
-        Write-Verbose "Wait-YurunaCriticalIoTask: '$Operation' did not finish within $TimeoutMilliseconds ms."
+        Write-Verbose "Wait-YurunaCriticalIOTask: '$Operation' did not finish within $TimeoutMs ms."
         return [pscustomobject]@{ Completed = $false; TimedOut = $true; Result = $null; Exception = $null }
     }
     if ($Task.IsFaulted -or $Task.IsCanceled) {
@@ -362,7 +362,7 @@ function Get-YurunaCriticalRecordDurability {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([ValidateSet('linux', 'macos', 'windows')][string]$Platform)
-    if (-not $Platform) { $Platform = Get-YurunaPlatformName }
+    if (-not $Platform) { $Platform = Get-YurunaOSName }
     $entry = $script:CriticalRecordDurability[$Platform]
     return [pscustomobject]@{
         Platform           = $Platform
@@ -506,8 +506,8 @@ function Read-YurunaCriticalRecordOversize {
     $remaining = Get-YurunaDeadlineRemainingMs -Deadline $Deadline
     if ($remaining -le 0) { $record.Reason = 'io-timeout'; return [pscustomobject]$record }
     $io = $script:CriticalRecordIoTypeName -as [type]
-    $wait = Wait-YurunaCriticalIoTask -Task ($io::ReadPrefixAsync($Path, $script:CriticalRecordHeaderMaxBytes + 1)) -Operation 'read' `
-        -TimeoutMilliseconds ([int][Math]::Min([long]5000, $remaining))
+    $wait = Wait-YurunaCriticalIOTask -Task ($io::ReadPrefixAsync($Path, $script:CriticalRecordHeaderMaxBytes + 1)) -Operation 'read' `
+        -TimeoutMs ([int][Math]::Min([long]5000, $remaining))
     if ($wait.TimedOut) { $record.Reason = 'io-timeout'; return [pscustomobject]$record }
     if ($wait.Exception) {
         if ($wait.Exception -is [System.IO.FileNotFoundException]) { $record.Reason = 'missing' }
@@ -549,8 +549,8 @@ function Read-YurunaCriticalRecordFile {
     $remaining = Get-YurunaDeadlineRemainingMs -Deadline $Deadline
     if ($remaining -le 0) { $record.Reason = 'io-timeout'; return [pscustomobject]$record }
     $io = $script:CriticalRecordIoTypeName -as [type]
-    $wait = Wait-YurunaCriticalIoTask -Task ($io::ReadFileAsync($Path, $MaxBytes)) -Operation 'read' `
-        -TimeoutMilliseconds ([int][Math]::Min([long]5000, $remaining))
+    $wait = Wait-YurunaCriticalIOTask -Task ($io::ReadFileAsync($Path, $MaxBytes)) -Operation 'read' `
+        -TimeoutMs ([int][Math]::Min([long]5000, $remaining))
     if ($wait.TimedOut) { $record.Reason = 'io-timeout'; return [pscustomobject]$record }
     if ($wait.Exception) {
         if ($wait.Exception -is [System.IO.InvalidDataException]) { return (Read-YurunaCriticalRecordOversize -Path $Path -Kind $Kind -Deadline $Deadline) }
@@ -613,8 +613,8 @@ function Read-YurunaCriticalRecord {
         Status = 'io-error'; Source = $null; Degraded = $false; Generation = [long]0; HighestGeneration = [long]0
         Payload = $null; WrittenUtc = $null; CurrentReason = $null; PreviousReason = $null
     }
-    if (-not (Initialize-YurunaCriticalRecordIo)) { return [pscustomobject]$record }
-    $deadlineObject = if ($PSBoundParameters.ContainsKey('Deadline')) { $Deadline } else { New-YurunaDeadline -TotalMilliseconds 15000 }
+    if (-not (Initialize-YurunaCriticalRecordIO)) { return [pscustomobject]$record }
+    $deadlineObject = if ($PSBoundParameters.ContainsKey('Deadline')) { $Deadline } else { New-YurunaDeadline -TotalMs 15000 }
     $current  = Read-YurunaCriticalRecordFile -Path $Path -Kind $Kind -Deadline $deadlineObject -MaxBytes $MaxBytes
     $previous = Read-YurunaCriticalRecordFile -Path "$Path.prev" -Kind $Kind -Deadline $deadlineObject -MaxBytes $MaxBytes
     $record.CurrentReason  = $current.Reason
@@ -751,7 +751,7 @@ function Write-YurunaCriticalRecord {
         $result.Reason = 'preview'
         return [pscustomobject]$result
     }
-    $deadlineObject = if ($PSBoundParameters.ContainsKey('Deadline')) { $Deadline } else { New-YurunaDeadline -TotalMilliseconds 15000 }
+    $deadlineObject = if ($PSBoundParameters.ContainsKey('Deadline')) { $Deadline } else { New-YurunaDeadline -TotalMs 15000 }
     $powerLoss = ($RequireDurability -eq 'PowerLoss')
     $flushCapMs = if ($powerLoss) { 5000 } else { 2000 }
     $declaration = Get-YurunaCriticalRecordDurability
@@ -769,7 +769,7 @@ function Write-YurunaCriticalRecord {
         if (-not $TempFile -or $null -eq $io) { return }
         $budget = & $stepMs 1000
         if ($budget -le 0) { return }
-        $null = Wait-YurunaCriticalIoTask -Task ($io::DeleteFileAsync($TempFile)) -TimeoutMilliseconds $budget -Operation 'delete'
+        $null = Wait-YurunaCriticalIOTask -Task ($io::DeleteFileAsync($TempFile)) -TimeoutMs $budget -Operation 'delete'
     }
     $fail = {
         param([string]$Reason, [string]$IoKind)
@@ -783,7 +783,7 @@ function Write-YurunaCriticalRecord {
     $failTask = {
         param($Wait)
         if ($Wait.TimedOut) { return (& $fail 'io-timeout' $null) }
-        $kind = Get-YurunaIoFailureKind -Exception $Wait.Exception
+        $kind = Get-YurunaIOFailureKind -Exception $Wait.Exception
         & $fail (ConvertTo-YurunaCriticalWriteReason -Kind $kind) $kind
     }
     $completeStage = {
@@ -810,7 +810,7 @@ function Write-YurunaCriticalRecord {
     }
     if (@($serializeWarnings).Count -gt 0) { return (& $fail 'payload-too-deep' $null) }
     $payloadBytes = [System.Text.UTF8Encoding]::new($false).GetBytes([string]$json)
-    if (-not (Initialize-YurunaCriticalRecordIo)) { return (& $fail 'io-error' $null) }
+    if (-not (Initialize-YurunaCriticalRecordIO)) { return (& $fail 'io-error' $null) }
     $io = $script:CriticalRecordIoTypeName -as [type]
     $fullPath  = [System.IO.Path]::GetFullPath($Path)
     $directory = [System.IO.Path]::GetDirectoryName($fullPath)
@@ -841,13 +841,13 @@ function Write-YurunaCriticalRecord {
     $result.Stage = 'temp-written'
     $token = '{0}-{1}' -f $PID, [Guid]::NewGuid().ToString('N')
     $tempPath = Join-Path $directory "$leaf.$token.tmp"
-    $wait = Wait-YurunaCriticalIoTask -Task ($io::WriteNewFileAsync($tempPath, $recordBytes)) -TimeoutMilliseconds (& $stepMs 5000) -Operation 'write-temp'
+    $wait = Wait-YurunaCriticalIOTask -Task ($io::WriteNewFileAsync($tempPath, $recordBytes)) -TimeoutMs (& $stepMs 5000) -Operation 'write-temp'
     if ($wait.TimedOut -or $wait.Exception) { return (& $failTask $wait) }
     & $completeStage 'temp-written'
 
     # --- REGION: temp-flushed
     $result.Stage = 'temp-flushed'
-    $wait = Wait-YurunaCriticalIoTask -Task ($io::FlushPathAsync($tempPath, $false)) -TimeoutMilliseconds (& $stepMs $flushCapMs) -Operation 'flush-temp'
+    $wait = Wait-YurunaCriticalIOTask -Task ($io::FlushPathAsync($tempPath, $false)) -TimeoutMs (& $stepMs $flushCapMs) -Operation 'flush-temp'
     if (-not (& $flushOk $wait)) {
         if ($powerLoss) { return (& $fail 'durability-unconfirmed' $null) }
         $flushesConfirmed = $false
@@ -856,7 +856,7 @@ function Write-YurunaCriticalRecord {
 
     # --- REGION: temp-verified
     $result.Stage = 'temp-verified'
-    $wait = Wait-YurunaCriticalIoTask -Task ($io::ReadFileAsync($tempPath, $MaxBytes)) -TimeoutMilliseconds (& $stepMs 5000) -Operation 'verify-temp'
+    $wait = Wait-YurunaCriticalIOTask -Task ($io::ReadFileAsync($tempPath, $MaxBytes)) -TimeoutMs (& $stepMs 5000) -Operation 'verify-temp'
     if ($wait.TimedOut -or $wait.Exception) { return (& $failTask $wait) }
     $readBack = [byte[]]$wait.Result
     $expectedDigest = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData($recordBytes))
@@ -870,21 +870,21 @@ function Write-YurunaCriticalRecord {
     $result.Stage = 'previous-preserved'
     if ($existing.Source -eq 'current') {
         $prevTempPath = Join-Path $directory "$leaf.prev.$token.tmp"
-        $wait = Wait-YurunaCriticalIoTask -Task ($io::CopyFileAsync($fullPath, $prevTempPath)) -TimeoutMilliseconds (& $stepMs 5000) -Operation 'copy-previous'
+        $wait = Wait-YurunaCriticalIOTask -Task ($io::CopyFileAsync($fullPath, $prevTempPath)) -TimeoutMs (& $stepMs 5000) -Operation 'copy-previous'
         if ($wait.TimedOut -or $wait.Exception) { return (& $failTask $wait) }
-        $wait = Wait-YurunaCriticalIoTask -Task ($io::FlushPathAsync($prevTempPath, $false)) -TimeoutMilliseconds (& $stepMs $flushCapMs) -Operation 'flush-previous'
+        $wait = Wait-YurunaCriticalIOTask -Task ($io::FlushPathAsync($prevTempPath, $false)) -TimeoutMs (& $stepMs $flushCapMs) -Operation 'flush-previous'
         if (-not (& $flushOk $wait)) {
             if ($powerLoss) { return (& $fail 'durability-unconfirmed' $null) }
             $flushesConfirmed = $false
         }
-        $wait = Wait-YurunaCriticalIoTask -Task ($io::ReadFileAsync($prevTempPath, $MaxBytes)) -TimeoutMilliseconds (& $stepMs 5000) -Operation 'verify-previous'
+        $wait = Wait-YurunaCriticalIOTask -Task ($io::ReadFileAsync($prevTempPath, $MaxBytes)) -TimeoutMs (& $stepMs 5000) -Operation 'verify-previous'
         if ($wait.TimedOut -or $wait.Exception) { return (& $failTask $wait) }
         $copied = Test-YurunaCriticalRecordByte -Bytes ([byte[]]$wait.Result) -Kind $Kind
         if (-not $copied.Valid) { return (& $fail 'verify-failed' $null) }
         # The record changed between the read and the copy: another writer
         # ignored the lock, and this write must not replace its decision.
         if ([long]$copied.Generation -ne $lastValid) { return (& $fail 'generation-conflict' $null) }
-        $wait = Wait-YurunaCriticalIoTask -Task ($io::ReplaceFileAsync($prevTempPath, "$fullPath.prev")) -TimeoutMilliseconds (& $stepMs 5000) -Operation 'replace-previous'
+        $wait = Wait-YurunaCriticalIOTask -Task ($io::ReplaceFileAsync($prevTempPath, "$fullPath.prev")) -TimeoutMs (& $stepMs 5000) -Operation 'replace-previous'
         if ($wait.TimedOut -or $wait.Exception) { return (& $failTask $wait) }
         $prevTempPath = $null
     }
@@ -892,7 +892,7 @@ function Write-YurunaCriticalRecord {
 
     # --- REGION: current-replaced
     $result.Stage = 'current-replaced'
-    $wait = Wait-YurunaCriticalIoTask -Task ($io::ReplaceFileAsync($tempPath, $fullPath)) -TimeoutMilliseconds (& $stepMs 5000) -Operation 'replace-current'
+    $wait = Wait-YurunaCriticalIOTask -Task ($io::ReplaceFileAsync($tempPath, $fullPath)) -TimeoutMs (& $stepMs 5000) -Operation 'replace-current'
     if ($wait.TimedOut) {
         # The rename may still land; the temp file is left for the next
         # successful write's sweep rather than deleted under it.
@@ -905,7 +905,7 @@ function Write-YurunaCriticalRecord {
 
     # --- REGION: directory-committed
     $result.Stage = 'directory-committed'
-    $wait = Wait-YurunaCriticalIoTask -Task ($io::FlushPathAsync($directory, $true)) -TimeoutMilliseconds (& $stepMs $flushCapMs) -Operation 'flush-directory'
+    $wait = Wait-YurunaCriticalIOTask -Task ($io::FlushPathAsync($directory, $true)) -TimeoutMs (& $stepMs $flushCapMs) -Operation 'flush-directory'
     # -2: this platform commits the entry through the write-through rename.
     $directoryCommitted = (& $flushOk $wait) -or ((-not $wait.TimedOut) -and ($null -eq $wait.Exception) -and ([int]$wait.Result -eq -2))
     if (-not $directoryCommitted) {
@@ -922,7 +922,7 @@ function Write-YurunaCriticalRecord {
     }
     $sweepMs = & $stepMs 2000
     if ($sweepMs -gt 0) {
-        $null = Wait-YurunaCriticalIoTask -Task ($io::RemoveOrphanTempFilesAsync($directory, $leaf)) -TimeoutMilliseconds $sweepMs -Operation 'sweep'
+        $null = Wait-YurunaCriticalIOTask -Task ($io::RemoveOrphanTempFilesAsync($directory, $leaf)) -TimeoutMs $sweepMs -Operation 'sweep'
     }
     $result.Committed        = $true
     $result.Generation       = $newGeneration
@@ -933,4 +933,4 @@ function Write-YurunaCriticalRecord {
     return [pscustomobject]$result
 }
 
-Export-ModuleMember -Function Write-YurunaCriticalRecord, Read-YurunaCriticalRecord, Get-YurunaCriticalRecordDurability, Initialize-YurunaCriticalRecordIo
+Export-ModuleMember -Function Write-YurunaCriticalRecord, Read-YurunaCriticalRecord, Get-YurunaCriticalRecordDurability, Initialize-YurunaCriticalRecordIO

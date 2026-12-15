@@ -78,14 +78,14 @@ var errChecksumMismatch = errors.New("checksum mismatch")
 
 // AuditEvent is one recorded pool mutation.
 type AuditEvent struct {
-	AtUTC    string
-	Action   string
-	HostType string
-	ImageKey string
-	Arch     string
-	Variant  string
-	Outcome  string
-	Detail   string
+	AtUTC        string
+	Action       string
+	HostPlatform string
+	ImageKey     string
+	Arch         string
+	Variant      string
+	Outcome      string
+	Detail       string
 }
 
 // AuditFunc receives every mutation the agent performs. Best effort by
@@ -144,12 +144,12 @@ type Fingerprint struct {
 
 // CatalogEntry is one row of the catalog: the on-disk facts plus the live view.
 type CatalogEntry struct {
-	HostType  string `json:"hostType"`
-	ImageKey  string `json:"imageKey"`
-	Arch      string `json:"arch"`
-	Variant   string `json:"variant"`
-	State     string `json:"state"`
-	Supported bool   `json:"supported"`
+	HostPlatform string `json:"hostPlatform"`
+	ImageKey     string `json:"imageKey"`
+	Arch         string `json:"arch"`
+	Variant      string `json:"variant"`
+	State        string `json:"state"`
+	Supported    bool   `json:"supported"`
 	// BestEffort marks a family the agent may not be able to serve at all, and
 	// UnavailableReason says why this agent cannot. Together they are what keeps
 	// a row from reading as a plain "not fetched yet": a Windows 11 row on an
@@ -157,6 +157,9 @@ type CatalogEntry struct {
 	// one until an operator installs the tooling.
 	BestEffort        bool   `json:"bestEffort,omitempty"`
 	UnavailableReason string `json:"unavailableReason,omitempty"`
+	// Only a confirmed Microsoft refusal suppresses a host's own resolver.
+	// Other failures (including a missing interpreter) are agent-local.
+	WindowsRefusedUntilUTC string `json:"windowsRefusedUntilUtc,omitempty"`
 	// ManualFallback is the way to this artifact that does not go through the
 	// agent at all, carried on a row whose resolver cannot produce one. A
 	// resolver failure the operator cannot act on is the same dead end as no row
@@ -190,14 +193,14 @@ type CatalogEntry struct {
 	LastErrorArguments map[string]any `json:"lastErrorArguments,omitempty"`
 }
 
-// Totals is the pool footprint, with the per-hostType subtotals that answer
+// Totals is the pool footprint, with the per-hostPlatform subtotals that answer
 // "what is eating the share".
 type Totals struct {
-	Images        int              `json:"images"`
-	Bytes         int64            `json:"bytes"`
-	CurrentBytes  int64            `json:"currentBytes"`
-	PreviousBytes int64            `json:"previousBytes"`
-	ByHostType    map[string]int64 `json:"byHostType"`
+	Images         int              `json:"images"`
+	Bytes          int64            `json:"bytes"`
+	CurrentBytes   int64            `json:"currentBytes"`
+	PreviousBytes  int64            `json:"previousBytes"`
+	ByHostPlatform map[string]int64 `json:"byHostType"`
 }
 
 // Status is the agent's own snapshot for /api/v1/status and the UI header.
@@ -262,17 +265,17 @@ type Agent struct {
 
 	// direct answers resolver fetches, HEAD probes and checksum fetches. It is
 	// NEVER proxied: the caching proxy pins .iso/.zip with
-	// override-expire/override-lastmod and runs offline_mode after prewarm, so a
-	// proxied probe would hand back frozen prewarm-era headers and certify
+	// override-expire/override-lastmod and runs offline_mode after cache warming, so a
+	// proxied probe would hand back headers frozen during cache warming and certify
 	// staleness as freshness forever.
 	direct      *http.Client
 	directBytes *http.Client
 	proxyBytes  *http.Client
 
-	// pool answers "which host types does this lab run", which is what the
+	// pool answers "which host platforms does this lab run", which is what the
 	// auto-seed pass downloads for. It is a separate client from direct because
 	// it talks to the aggregator rather than to an origin: the aggregator's leaf
-	// is signed by the pool CA, which this guest has no trust-store entry for, so
+	// is signed by the proxy CA, which this guest has no trust-store entry for, so
 	// a client built for public origins cannot complete that handshake at all.
 	pool *pool.Client
 
@@ -287,20 +290,12 @@ type Agent struct {
 	// lastErrAt stamps lastErr so a first-ever download that failed can be
 	// reported as failed for a back-off window instead of being restarted by
 	// every poll.
-	lastErrAt map[string]time.Time
-	deleting  map[string]bool
-	// fidoErr remembers the last Fido resolve failure so the Windows family
-	// reads as unavailable instead of as a failed image: hosts step over the
-	// former silently and warn about the latter, and a resolver that cannot run
-	// is not the host's problem to report. It expires so a transient failure
-	// does not disable the family until the daemon is restarted.
-	fidoErr        string
-	fidoErrAt      time.Time
-	knownHostTypes []string
+	lastErrAt          map[string]time.Time
+	deleting           map[string]bool
+	knownHostPlatforms []string
 
 	// lastFidoAttempt is the full capture of the most recent Fido run, whatever
-	// started it (scan, ensure, or the diagnostics test route). fidoErr above is
-	// the one-line policy answer; this is the evidence behind it.
+	// started it (scan, ensure, or the diagnostics test route).
 	lastFidoAttempt *FidoAttempt
 
 	// Interpreter facts for the diagnostics surface, probed lazily and cached:
@@ -310,7 +305,7 @@ type Agent struct {
 	pwshProbedAt   time.Time
 }
 
-// fidoFailureTTL is how long one failed Fido run keeps the Windows family marked
+// fidoFailureTTL is how long one failed Fido run keeps its architecture marked
 // unavailable.
 const fidoFailureTTL = time.Hour
 
@@ -318,7 +313,7 @@ const fidoFailureTTL = time.Hour
 // from, so an ensure that answers 202 and returns leaves the download running.
 func NewAgent(base context.Context, opts Options) (*Agent, error) {
 	if opts.ImagesMode != "" && opts.ImagesMode != "nas" && opts.ImagesMode != "local" {
-		return nil, fmt.Errorf("unknown images storage mode %q", opts.ImagesMode)
+		return nil, fmt.Errorf("unknown image storage mode %q", opts.ImagesMode)
 	}
 	if opts.ImagesMode == "nas" && strings.TrimSpace(opts.HostID) == "" {
 		return nil, errors.New("NAS images coordination requires a host id")
@@ -357,15 +352,15 @@ func NewAgent(base context.Context, opts Options) (*Agent, error) {
 		direct = opts.Transport
 	}
 	a := &Agent{
-		opts:           opts,
-		store:          NewStore(opts.PoolDir),
-		direct:         &http.Client{Transport: direct, Timeout: probeTimeout},
-		directBytes:    &http.Client{Transport: direct},
-		flights:        NewGroup(base),
-		lastErr:        map[string]string{},
-		lastErrAt:      map[string]time.Time{},
-		deleting:       map[string]bool{},
-		knownHostTypes: append([]string(nil), HostTypes...),
+		opts:               opts,
+		store:              NewStore(opts.PoolDir),
+		direct:             &http.Client{Transport: direct, Timeout: probeTimeout},
+		directBytes:        &http.Client{Transport: direct},
+		flights:            NewGroup(base),
+		lastErr:            map[string]string{},
+		lastErrAt:          map[string]time.Time{},
+		deleting:           map[string]bool{},
+		knownHostPlatforms: append([]string(nil), HostPlatforms...),
 	}
 	poolOpts := pool.Options{BaseURL: opts.AggregatorURL, Timeout: probeTimeout, CacheTTL: pool.NoCache}
 	if opts.Transport != nil {
@@ -384,7 +379,7 @@ func NewAgent(base context.Context, opts Options) (*Agent, error) {
 	leasePath := config.LeaseFileFor(opts.PoolDir)
 	if opts.ImagesMode != "" || opts.ImagesDir != "" {
 		leasePath = ""
-		a.store.imagesDir = opts.ImagesDir
+		a.store.imageStorageDirectory = opts.ImagesDir
 		a.store.mountCheck = opts.imagesMountCheck
 		if a.store.mountCheck == nil {
 			a.store.mountCheck = func() bool { return imagesMounted(opts.ImagesDir, opts.ImagesNetworkPath) }
@@ -443,7 +438,7 @@ func (a *Agent) now() time.Time { return a.opts.Now() }
 
 func (a *Agent) logf(format string, args ...any) {
 	if a.opts.Logf != nil {
-		a.opts.Logf(format, args...)
+		a.opts.Logf("%s", diagnosticText(fmt.Sprintf(format, args...)))
 	}
 }
 
@@ -452,10 +447,10 @@ func (a *Agent) audit(action string, id ImageID, outcome, detail string) {
 		return
 	}
 	a.opts.Audit(AuditEvent{
-		AtUTC:    a.now().UTC().Format(time.RFC3339),
-		Action:   action,
-		HostType: id.HostType, ImageKey: id.ImageKey, Arch: id.Arch, Variant: id.Variant,
-		Outcome: outcome, Detail: detail,
+		AtUTC:        a.now().UTC().Format(time.RFC3339),
+		Action:       action,
+		HostPlatform: id.HostPlatform, ImageKey: id.ImageKey, Arch: id.Arch, Variant: id.Variant,
+		Outcome: outcome, Detail: diagnosticText(detail),
 	})
 }
 
@@ -564,7 +559,7 @@ func (a *Agent) ScanOnce(ctx context.Context) {
 	due := 0
 	if !readOnly && a.store.Available() {
 		a.mu.Lock()
-		known := append([]string(nil), a.knownHostTypes...)
+		known := append([]string(nil), a.knownHostPlatforms...)
 		a.mu.Unlock()
 		if adopting := a.manualPass(known); adopting > 0 {
 			a.logf("scan started %d adoption(s) from a manual drop folder", adopting)
@@ -639,24 +634,17 @@ func (a *Agent) familyUnavailable(id ImageID) string {
 	if err := a.resolver.Fido.Check(); err != nil {
 		return err.Error()
 	}
-	now := a.now()
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.fidoErr != "" && now.Sub(a.fidoErrAt) < fidoFailureTTL {
-		return a.fidoErr
+	if id.Arch == "" {
+		// The family is still usable when only one architecture is down.
+		if a.resolver.Fido.Gate.failure(ArchARM64) == nil {
+			return ""
+		}
+		id.Arch = ArchAMD64
+	}
+	if failure := a.resolver.Fido.Gate.failure(id.Arch); failure != nil {
+		return failure.Error
 	}
 	return ""
-}
-
-// noteFidoOutcome records or clears the remembered Fido failure.
-func (a *Agent) noteFidoOutcome(err error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if err == nil {
-		a.fidoErr, a.fidoErrAt = "", time.Time{}
-		return
-	}
-	a.fidoErr, a.fidoErrAt = err.Error(), a.opts.Now()
 }
 
 // BestEffortStatus reports, per best-effort family, whether this agent can
@@ -674,12 +662,12 @@ func (a *Agent) BestEffortStatus() []FamilyStatus {
 	return out
 }
 
-func (a *Agent) setKnownHostTypes(hostTypes []string) {
-	if len(hostTypes) == 0 {
+func (a *Agent) setKnownHostPlatforms(hostPlatforms []string) {
+	if len(hostPlatforms) == 0 {
 		return
 	}
 	a.mu.Lock()
-	a.knownHostTypes = append([]string(nil), hostTypes...)
+	a.knownHostPlatforms = append([]string(nil), hostPlatforms...)
 	a.mu.Unlock()
 }
 
@@ -708,7 +696,7 @@ func (a *Agent) startRefresh(id ImageID, seed bool) (*Flight, bool) {
 		}
 		a.mu.Lock()
 		if err != nil {
-			a.lastErr[id.Key()] = err.Error()
+			a.lastErr[id.Key()] = diagnosticText(err.Error())
 			if a.lastErrPresentation == nil {
 				a.lastErrPresentation = map[string]errorPresentation{}
 			}
@@ -800,13 +788,14 @@ func (a *Agent) refreshNow(ctx context.Context, id ImageID, p *Progress) error {
 
 func (a *Agent) resolveOrigin(ctx context.Context, id ImageID, p *Progress) (Resolved, int64, string, error) {
 	p.SetPhase(PhaseResolving)
-	res, err := a.resolver.Resolve(ctx, id)
-	if FamilyOf(id.ImageKey) == FamilyWindows11 && ctx.Err() == nil {
-		// A canceled resolve says nothing about Fido -- it says the operator
-		// deleted the entry or the daemon is stopping -- so only a real outcome
-		// is remembered.
-		a.noteFidoOutcome(err)
+	// Scans and refreshes can reach the resolver without an Ensure request.
+	// Apply the same cooldown here, after checking for operator-supplied media.
+	if id.ImageKey == KeyWindows11 {
+		if failure := a.resolver.Fido.Gate.failure(id.Arch); failure != nil {
+			return Resolved{}, 0, "", errors.New(failure.Error)
+		}
 	}
+	res, err := a.resolver.Resolve(ctx, id)
 	if err != nil {
 		return Resolved{}, 0, "", err
 	}
@@ -868,7 +857,7 @@ func (a *Agent) downloadCandidate(ctx context.Context, id ImageID, p *Progress, 
 
 	nowStr := a.now().UTC().Format(time.RFC3339)
 	return Sidecar{
-		ImageKey: id.ImageKey, HostType: id.HostType, Arch: id.Arch, Variant: id.Variant,
+		ImageKey: id.ImageKey, HostPlatform: id.HostPlatform, Arch: id.Arch, Variant: id.Variant,
 		ResolvedVariant:  res.Variant,
 		SourceURL:        res.SourceURL,
 		UpstreamFilename: res.UpstreamFilename,
@@ -1081,7 +1070,7 @@ func (a *Agent) verifyChecksum(ctx context.Context, res Resolved, sha string) (s
 func (a *Agent) Catalog(now time.Time) ([]CatalogEntry, Totals) {
 	if a.shared != nil {
 		var rows []CatalogEntry
-		totals := Totals{ByHostType: make(map[string]int64)}
+		totals := Totals{ByHostPlatform: make(map[string]int64)}
 		counted := make(map[string]bool)
 		targets := a.sharedTargets()
 		views := a.shared.catalogViews(targets)
@@ -1096,7 +1085,7 @@ func (a *Agent) Catalog(now time.Time) ([]CatalogEntry, Totals) {
 				totals.CurrentBytes += ce.CurrentBytes
 				totals.PreviousBytes += ce.PreviousBytes
 				totals.Bytes += ce.CurrentBytes + ce.PreviousBytes
-				totals.ByHostType[ce.HostType] += ce.CurrentBytes + ce.PreviousBytes
+				totals.ByHostPlatform[ce.HostPlatform] += ce.CurrentBytes + ce.PreviousBytes
 			}
 		}
 		sortCatalog(rows)
@@ -1105,7 +1094,7 @@ func (a *Agent) Catalog(now time.Time) ([]CatalogEntry, Totals) {
 	entries, _ := a.store.List()
 	seen := map[string]bool{}
 	out := make([]CatalogEntry, 0, len(entries))
-	totals := Totals{ByHostType: map[string]int64{}}
+	totals := Totals{ByHostPlatform: map[string]int64{}}
 	for _, e := range entries {
 		ce := a.decorate(e, now)
 		seen[e.ID.Key()] = true
@@ -1114,10 +1103,10 @@ func (a *Agent) Catalog(now time.Time) ([]CatalogEntry, Totals) {
 		totals.CurrentBytes += ce.CurrentBytes
 		totals.PreviousBytes += ce.PreviousBytes
 		totals.Bytes += ce.CurrentBytes + ce.PreviousBytes
-		totals.ByHostType[e.ID.HostType] += ce.CurrentBytes + ce.PreviousBytes
+		totals.ByHostPlatform[e.ID.HostPlatform] += ce.CurrentBytes + ce.PreviousBytes
 	}
 	a.mu.Lock()
-	known := append([]string(nil), a.knownHostTypes...)
+	known := append([]string(nil), a.knownHostPlatforms...)
 	a.mu.Unlock()
 	for _, id := range CatalogTargets(known) {
 		if seen[id.Key()] {
@@ -1129,8 +1118,8 @@ func (a *Agent) Catalog(now time.Time) ([]CatalogEntry, Totals) {
 			e = Entry{ID: id}
 		}
 		out = append(out, a.decorate(e, now))
-		if _, ok := totals.ByHostType[id.HostType]; !ok {
-			totals.ByHostType[id.HostType] = 0
+		if _, ok := totals.ByHostPlatform[id.HostPlatform]; !ok {
+			totals.ByHostPlatform[id.HostPlatform] = 0
 		}
 	}
 	sortCatalog(out)
@@ -1139,8 +1128,8 @@ func (a *Agent) Catalog(now time.Time) ([]CatalogEntry, Totals) {
 
 func sortCatalog(out []CatalogEntry) {
 	sort.Slice(out, func(i, j int) bool {
-		if out[i].HostType != out[j].HostType {
-			return out[i].HostType < out[j].HostType
+		if out[i].HostPlatform != out[j].HostPlatform {
+			return out[i].HostPlatform < out[j].HostPlatform
 		}
 		if out[i].ImageKey != out[j].ImageKey {
 			return out[i].ImageKey < out[j].ImageKey
@@ -1178,7 +1167,7 @@ func (a *Agent) sharedCatalogEntry(e Entry, now time.Time, err error) CatalogEnt
 		}
 	}
 	if err != nil && ce.State != StateUnavailable {
-		ce.LastError = err.Error()
+		ce.LastError = diagnosticText(err.Error())
 		ce.State = StateFailed
 	}
 	return ce
@@ -1201,7 +1190,7 @@ func (ce *CatalogEntry) noteSharedProgress(cutoff time.Time, pending bool) {
 // on-disk entry and computes its state badge.
 func (a *Agent) decorate(e Entry, now time.Time) CatalogEntry {
 	ce := CatalogEntry{
-		HostType: e.ID.HostType, ImageKey: e.ID.ImageKey, Arch: e.ID.Arch, Variant: e.ID.Variant,
+		HostPlatform: e.ID.HostPlatform, ImageKey: e.ID.ImageKey, Arch: e.ID.Arch, Variant: e.ID.Variant,
 		Supported:       Supported(e.ID),
 		BestEffort:      IsBestEffort(e.ID.ImageKey),
 		CurrentBytes:    e.CurrentBytes,
@@ -1219,6 +1208,9 @@ func (a *Agent) decorate(e Entry, now time.Time) CatalogEntry {
 	}
 	if e.Sidecar != nil {
 		ce.SourceURL = e.Sidecar.SourceURL
+		if e.ID.ImageKey == KeyWindows11 {
+			ce.SourceURL = diagnosticText(ce.SourceURL)
+		}
 		ce.ByteCount = e.Sidecar.ByteCount
 		ce.LastModified = e.Sidecar.LastModified
 		ce.ResolvedVariant = e.Sidecar.ResolvedVariant
@@ -1237,11 +1229,14 @@ func (a *Agent) decorate(e Entry, now time.Time) CatalogEntry {
 	presentation := a.lastErrPresentation[e.ID.Key()]
 	deleting := a.deleting[e.ID.Key()]
 	a.mu.Unlock()
-	ce.LastError = lastErr
+	ce.LastError = diagnosticText(lastErr)
 	ce.LastErrorCode = presentation.code
 	if presentation.arguments != nil {
 		ce.LastErrorArguments = make(map[string]any, len(presentation.arguments))
 		for key, value := range presentation.arguments {
+			if text, ok := value.(string); ok {
+				value = diagnosticText(text)
+			}
 			ce.LastErrorArguments[key] = value
 		}
 	}
@@ -1261,6 +1256,11 @@ func (a *Agent) decorate(e Entry, now time.Time) CatalogEntry {
 	// holds is not a row to send anyone to a browser over.
 	if ce.UnavailableReason != "" && !ce.RefreshInFlight && (e.Pointer == nil || lastErr != "") {
 		ce.ManualFallback = a.manualFallback(e.ID)
+		if e.ID.ImageKey == KeyWindows11 {
+			if failure := a.resolver.Fido.Gate.failure(e.ID.Arch); failure != nil && failure.SentinelRefused {
+				ce.WindowsRefusedUntilUTC = failure.ExpiresUTC
+			}
+		}
 	}
 
 	switch {
@@ -1289,7 +1289,7 @@ func (a *Agent) decorate(e Entry, now time.Time) CatalogEntry {
 
 // FileURL is the byte-serving route for one generation.
 func FileURL(id ImageID, generation string) string {
-	return "/api/v1/images/" + url.PathEscape(id.HostType) + "/" + url.PathEscape(id.ImageKey) +
+	return "/api/v1/images/" + url.PathEscape(id.HostPlatform) + "/" + url.PathEscape(id.ImageKey) +
 		"/file/" + url.PathEscape(generation)
 }
 
@@ -1430,7 +1430,9 @@ func (a *Agent) Ensure(now time.Time, id ImageID, fp Fingerprint) EnsureResult {
 		res.BytesTotal = snap.Total
 		return res
 	}
-	if msg, failedAt, ok := a.lastFailure(id.Key()); ok && now.Sub(failedAt) < firstDownloadBackoff && !ce.RefreshInFlight {
+	// A settled manual drop is a different source. The resolver refusal above
+	// must not delay adoption, but an error checking the drop still backs off.
+	if msg, failedAt, ok := a.lastFailure(id.Key()); ok && msg != unavailable && now.Sub(failedAt) < firstDownloadBackoff && !ce.RefreshInFlight {
 		res.HTTPStatus = http.StatusOK
 		res.State = StateFailed
 		res.Error = msg
@@ -1452,7 +1454,12 @@ func (a *Agent) Ensure(now time.Time, id ImageID, fp Fingerprint) EnsureResult {
 			if errors.Is(err, errSharedPending) || errors.Is(err, errSharedChanged) {
 				return EnsureResult{HTTPStatus: http.StatusAccepted, State: StateDownloading, RefreshInFlight: true, BackupEligibleAt: ce.BackupEligibleAt, Image: ce}
 			}
-			return EnsureResult{HTTPStatus: http.StatusOK, State: StateFailed, Error: err.Error(), Image: ce}
+			// A fast refusal can complete before the first ensure returns.
+			// Give the host the same fallback as a later poll.
+			if ce.State == StateUnavailable {
+				return EnsureResult{HTTPStatus: http.StatusNotFound, State: StateUnsupported, Reason: ReasonUnsupported}
+			}
+			return EnsureResult{HTTPStatus: http.StatusOK, State: StateFailed, Error: diagnosticText(err.Error()), Image: ce}
 		}
 		ce, ready := a.Entry(now, id)
 		if a.shared != nil && !ready {

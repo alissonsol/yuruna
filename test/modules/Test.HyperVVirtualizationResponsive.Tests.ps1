@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d7e0b4-3a91-4c6f-8b25-1e9d6f4a7c80
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -203,7 +203,7 @@ BeforeAll {
         param()
         $script:Calls = [System.Collections.Generic.List[object]]::new()
         $script:Tick = [long]7000000
-        $script:Deadline = New-YurunaDeadline -TotalMilliseconds 120000 -ClockTicks { $script:Tick }
+        $script:Deadline = New-YurunaDeadline -TotalMs 120000 -ClockTicks { $script:Tick }
         $script:Elevated = $true
         $script:OnDism = { New-DismResult -State 'Enabled' }
         $script:OnProbe = { New-NativeResult -StdOut "yuruna-probe service=Running`nyuruna-probe start=Automatic`nyuruna-probe module=loaded`nyuruna-probe provider=ok`n" }
@@ -258,20 +258,20 @@ Describe 'Hyper-V probe child scripts' {
     }
 }
 
-Describe 'Test-VirtualizationResponsive (Hyper-V)' {
+Describe 'Invoke-VirtualizationProbe (Hyper-V)' {
     BeforeEach {
         Reset-HyperVFixture
         Mock -ModuleName Yuruna.Host Invoke-BoundedNativeCommand {
             Invoke-HyperVFixtureNative -FilePath $FilePath -ArgumentList $ArgumentList -TimeoutSeconds $TimeoutSeconds
         }
-        Mock -ModuleName Yuruna.Host Test-IsAdministrator { $script:Elevated }
+        Mock -ModuleName Yuruna.Host Test-AdministratorAccess { $script:Elevated }
     }
 
     It 'returns a schema-1 record with every Windows evidence key on the healthy path, and never runs DISM there' {
-        $r = Test-VirtualizationResponsive -Deadline $script:Deadline
+        $r = Invoke-VirtualizationProbe -Deadline $script:Deadline
         $r.PSObject.TypeNames | Should -Contain 'Yuruna.VirtualizationProbe'
         $r.schemaVersion | Should -Be 1
-        $r.hostType | Should -Be 'host.windows.hyper-v'
+        $r.hostPlatform | Should -Be 'host.windows.hyper-v'
         $r.state | Should -Be 'Responsive'
         $r.reason | Should -Be 'responsive'
         $r.corroborated | Should -BeFalse
@@ -287,7 +287,7 @@ Describe 'Test-VirtualizationResponsive (Hyper-V)' {
     }
 
     It 'launches one bounded -NonInteractive child that imports Hyper-V explicitly' {
-        $null = Test-VirtualizationResponsive -TimeoutSeconds 9
+        $null = Invoke-VirtualizationProbe -TimeoutSeconds 9
         $probe = Get-FixtureCall 'probe'
         $probe.Count | Should -Be 1
         $probe[0].Argv[0..3] | Should -Be @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command')
@@ -318,7 +318,7 @@ Describe 'Test-VirtualizationResponsive (Hyper-V)' {
         $script:OnProbe = $Probe
         $script:DismState = $Dism
         $script:OnDism = { New-DismResult -State $script:DismState }
-        $r = Test-VirtualizationResponsive -Deadline $script:Deadline
+        $r = Invoke-VirtualizationProbe -Deadline $script:Deadline
         $r.state | Should -Be $State
         $r.reason | Should -Be $Reason
     }
@@ -326,10 +326,10 @@ Describe 'Test-VirtualizationResponsive (Hyper-V)' {
     It 'keeps a missing vmms and a stopped vmms apart in state, reason and feature evidence' {
         $script:OnProbe = { New-NativeResult -ExitCode 2 -StdOut "yuruna-probe service=Missing`n" }
         $script:OnDism = { New-DismResult -State 'Disabled' }
-        $missing = Test-VirtualizationResponsive -Deadline $script:Deadline
+        $missing = Invoke-VirtualizationProbe -Deadline $script:Deadline
         $script:OnProbe = { New-NativeResult -ExitCode 5 -StdOut "yuruna-probe service=Stopped`nyuruna-probe start=Manual`n" }
         $script:OnDism = { New-DismResult -State 'Enabled' }
-        $stopped = Test-VirtualizationResponsive -Deadline $script:Deadline
+        $stopped = Invoke-VirtualizationProbe -Deadline $script:Deadline
         $missing.reason | Should -Not -Be 'app-stopped'
         $missing.state | Should -Not -Be $stopped.state
         $missing.evidence.featureState | Should -Be 'Disabled'
@@ -340,7 +340,7 @@ Describe 'Test-VirtualizationResponsive (Hyper-V)' {
 
     It 'reports the running-but-unresponsive VMMS case with its service evidence' {
         $script:OnProbe = { New-NativeResult -TimedOut -StdOut "yuruna-probe service=Running`nyuruna-probe start=Automatic`nyuruna-probe module=loaded`n" }
-        $r = Test-VirtualizationResponsive -Deadline $script:Deadline
+        $r = Invoke-VirtualizationProbe -Deadline $script:Deadline
         $r.state | Should -Be 'Unresponsive'
         $r.timedOut | Should -BeTrue
         $r.evidence.serviceStatus | Should -Be 'Running'
@@ -348,7 +348,7 @@ Describe 'Test-VirtualizationResponsive (Hyper-V)' {
 
     It 'reads a timeout during a slow first module load as Undetermined/timeout, still flagged timedOut' {
         $script:OnProbe = { New-NativeResult -TimedOut -StdOut "yuruna-probe service=Running`nyuruna-probe start=Automatic`n" }
-        $r = Test-VirtualizationResponsive -Deadline $script:Deadline
+        $r = Invoke-VirtualizationProbe -Deadline $script:Deadline
         $r.state | Should -Be 'Undetermined'
         $r.reason | Should -Be 'timeout'
         $r.timedOut | Should -BeTrue
@@ -360,21 +360,21 @@ Describe 'Test-VirtualizationResponsive (Hyper-V)' {
     It 'reports permission-denied when DISM needs elevation to explain a stopped vmms' {
         $script:OnProbe = { New-NativeResult -ExitCode 5 -StdOut "yuruna-probe service=Stopped`nyuruna-probe start=Manual`n" }
         $script:OnDism = { New-NativeResult -ExitCode 740 -StdOut 'Error: 740 Elevated permissions are required to run DISM.' }
-        $r = Test-VirtualizationResponsive -Deadline $script:Deadline
+        $r = Invoke-VirtualizationProbe -Deadline $script:Deadline
         $r.reason | Should -Be 'permission-denied'
         $r.evidence.featureProbe | Should -Be 'not-elevated'
     }
 
     It 'never throws: an internal fault becomes Undetermined/provider-error' {
         $script:OnProbe = { throw 'probe plumbing exploded' }
-        $r = Test-VirtualizationResponsive -Deadline $script:Deadline
+        $r = Invoke-VirtualizationProbe -Deadline $script:Deadline
         $r.state | Should -Be 'Undetermined'
         $r.reason | Should -Be 'provider-error'
         $r.diagnostic | Should -Match 'probe plumbing exploded'
     }
 
     It 'makes no call when the shared deadline is exhausted' {
-        $r = Test-VirtualizationResponsive -Deadline (New-YurunaDeadline -TotalMilliseconds 300 -ClockTicks { $script:Tick })
+        $r = Invoke-VirtualizationProbe -Deadline (New-YurunaDeadline -TotalMs 300 -ClockTicks { $script:Tick })
         $r.reason | Should -Be 'deadline-exhausted'
         $r.deadlineExhausted | Should -BeTrue
         $r.started | Should -BeFalse
@@ -460,14 +460,14 @@ Describe 'Start-VirtualizationServiceIfStopped (Hyper-V rung 2)' {
         Mock -ModuleName Yuruna.Host Invoke-BoundedNativeCommand {
             Invoke-HyperVFixtureNative -FilePath $FilePath -ArgumentList $ArgumentList -TimeoutSeconds $TimeoutSeconds
         }
-        Mock -ModuleName Yuruna.Host Test-IsAdministrator { $script:Elevated }
+        Mock -ModuleName Yuruna.Host Test-AdministratorAccess { $script:Elevated }
         Mock -ModuleName Yuruna.Host Start-Sleep { $script:Tick += [long]$Milliseconds }
     }
 
     It 'reports already-running with no start child when vmms is Running' {
         $r = Start-VirtualizationServiceIfStopped -Deadline $script:Deadline -Confirm:$false
         $r.PSObject.TypeNames | Should -Contain 'Yuruna.VirtualizationStartResult'
-        $r.hostType | Should -Be 'host.windows.hyper-v'
+        $r.hostPlatform | Should -Be 'host.windows.hyper-v'
         $r.layout | Should -Be 'not-applicable'
         $r.outcome | Should -Be 'already-running'
         (Get-FixtureCall 'start').Count | Should -Be 0
@@ -582,10 +582,10 @@ Describe 'Start-VirtualizationServiceIfStopped (Hyper-V rung 2)' {
     }
 
     It 'makes no call when the deadline is exhausted, and caps every call at the remaining time' {
-        $r = Start-VirtualizationServiceIfStopped -Deadline (New-YurunaDeadline -TotalMilliseconds 200 -ClockTicks { $script:Tick }) -Confirm:$false
+        $r = Start-VirtualizationServiceIfStopped -Deadline (New-YurunaDeadline -TotalMs 200 -ClockTicks { $script:Tick }) -Confirm:$false
         $r.reason | Should -Be 'deadline-exhausted'
         $script:Calls.Count | Should -Be 0
-        $script:Deadline = New-YurunaDeadline -TotalMilliseconds 9500 -ClockTicks { $script:Tick }
+        $script:Deadline = New-YurunaDeadline -TotalMs 9500 -ClockTicks { $script:Tick }
         Set-ServiceSequence @((New-ServiceResult -Status 'Stopped'), (New-ServiceResult -Status 'StartPending'), (New-ServiceResult -Status 'Running'))
         $null = Start-VirtualizationServiceIfStopped -Deadline $script:Deadline -Confirm:$false
         foreach ($call in $script:Calls) {
@@ -766,26 +766,26 @@ Describe 'Hyper-V VM presence: a provider failure never reads as absent' {
         Should -Invoke -ModuleName Yuruna.Host -CommandName 'Hyper-V\Stop-VM' -Times 0 -Exactly
     }
 
-    It 'Rename-VM refuses an unknown destination without calling Hyper-V\Rename-VM' {
+    It 'Rename-YurunaVM refuses an unknown destination without calling Hyper-V\Rename-VM' {
         $script:LookupBehavior = 'throw'
         Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Get-VM' {
             if ($PesterBoundParameters.ContainsKey('Name') -and $Name[0] -eq 'src') { return [pscustomobject]@{ Name = 'src'; State = 'Off' } }
             throw 'Die RPC-Verbindung ist fehlgeschlagen.'
         }
         Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Rename-VM' { }
-        Rename-VM -VMName 'src' -NewName 'dst' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
+        Rename-YurunaVM -VMName 'src' -NewName 'dst' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
         Should -Invoke -ModuleName Yuruna.Host -CommandName 'Hyper-V\Rename-VM' -Times 0 -Exactly
         $script:Keys | Should -Contain 'host.hyperv_vm_state_unknown'
     }
 
-    It 'Rename-VM refuses an unknown source without calling Hyper-V\Rename-VM' {
+    It 'Rename-YurunaVM refuses an unknown source without calling Hyper-V\Rename-VM' {
         $script:InventoryThrows = $true
         Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Rename-VM' { }
-        Rename-VM -VMName 'src' -NewName 'dst' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
+        Rename-YurunaVM -VMName 'src' -NewName 'dst' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
         Should -Invoke -ModuleName Yuruna.Host -CommandName 'Hyper-V\Rename-VM' -Times 0 -Exactly
     }
 
-    It 'Rename-VM refuses a source that is not positively stopped' {
+    It 'Rename-YurunaVM refuses a source that is not positively stopped' {
         Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Get-VM' {
             $named = $PesterBoundParameters.ContainsKey('Name')
             if ($named -and $Name[0] -eq 'src') { return [pscustomobject]@{ Name = 'src'; State = 'Running' } }
@@ -793,12 +793,12 @@ Describe 'Hyper-V VM presence: a provider failure never reads as absent' {
             return @([pscustomobject]@{ Name = 'src'; State = 'Running' })
         }
         Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Rename-VM' { }
-        Rename-VM -VMName 'src' -NewName 'dst' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
+        Rename-YurunaVM -VMName 'src' -NewName 'dst' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
         Should -Invoke -ModuleName Yuruna.Host -CommandName 'Hyper-V\Rename-VM' -Times 0 -Exactly
         $script:Keys | Should -Contain 'host.hyperv_rename_source_not_stopped'
     }
 
-    It 'Rename-VM renames a present source onto a positively absent destination' {
+    It 'Rename-YurunaVM renames a present source onto a positively absent destination' {
         Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Get-VM' {
             $named = $PesterBoundParameters.ContainsKey('Name')
             if ($named -and $Name[0] -eq 'src') { return [pscustomobject]@{ Name = 'src'; State = 'Off' } }
@@ -808,11 +808,11 @@ Describe 'Hyper-V VM presence: a provider failure never reads as absent' {
         Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Rename-VM' { }
         Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Get-VMNetworkAdapter' { }
         Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Get-VMHost' { [pscustomobject]@{ VirtualHardDiskPath = $null } }
-        Rename-VM -VMName 'src' -NewName 'dst' -Confirm:$false | Should -BeTrue
+        Rename-YurunaVM -VMName 'src' -NewName 'dst' -Confirm:$false | Should -BeTrue
         Should -Invoke -ModuleName Yuruna.Host -CommandName 'Hyper-V\Rename-VM' -Times 1 -Exactly
     }
 
-    Context 'Rename-VM into a destination folder that already exists' {
+    Context 'Rename-YurunaVM into a destination folder that already exists' {
         BeforeEach {
             Mock -ModuleName Yuruna.Host -CommandName 'Hyper-V\Get-VM' {
                 $named = $PesterBoundParameters.ContainsKey('Name')
@@ -833,7 +833,7 @@ Describe 'Hyper-V VM presence: a provider failure never reads as absent' {
         # rename it back finds that file there and must not be refused for it.
         It 'renames into a folder that holds only files the storage move does not write' {
             Set-Content -LiteralPath (Join-Path $script:Vhd 'dst/seed.iso') -Value 'seed'
-            Rename-VM -VMName 'src' -NewName 'dst' -Confirm:$false | Should -BeTrue
+            Rename-YurunaVM -VMName 'src' -NewName 'dst' -Confirm:$false | Should -BeTrue
             Should -Invoke -ModuleName Yuruna.Host -CommandName 'Hyper-V\Rename-VM' -Times 1 -Exactly
             Should -Invoke -ModuleName Yuruna.Host -CommandName 'Hyper-V\Move-VMStorage' -Times 1 -Exactly
             $script:Keys | Should -Not -Contain 'host.hyperv_rename_destination_dir_occupied'
@@ -849,7 +849,7 @@ Describe 'Hyper-V VM presence: a provider failure never reads as absent' {
             $null = New-Item -ItemType Directory -Path (Split-Path -Parent $path) -Force
             Set-Content -LiteralPath (Join-Path $script:Vhd 'dst/seed.iso') -Value 'seed'
             Set-Content -LiteralPath $path -Value 'storage'
-            Rename-VM -VMName 'src' -NewName 'dst' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
+            Rename-YurunaVM -VMName 'src' -NewName 'dst' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
             Should -Invoke -ModuleName Yuruna.Host -CommandName 'Hyper-V\Rename-VM' -Times 0 -Exactly
             $script:Keys | Should -Contain 'host.hyperv_rename_destination_dir_occupied'
         }
@@ -880,8 +880,8 @@ Describe 'Hyper-V VM presence: a provider failure never reads as absent' {
         It 'keeps a guest pinned to its promoted identity on its own address, there and back' {
             $script:Mac = (Get-YurunaGuestMacAddress -VMName 'amisad-build') -replace ':', ''
             $built = $script:Mac
-            Rename-VM -VMName 'test-guest.ubuntu.server.24-01' -NewName 'amisad-build' -Confirm:$false | Should -BeTrue
-            Rename-VM -VMName 'amisad-build' -NewName 'test-guest.ubuntu.server.24-01' -Confirm:$false | Should -BeTrue
+            Rename-YurunaVM -VMName 'test-guest.ubuntu.server.24-01' -NewName 'amisad-build' -Confirm:$false | Should -BeTrue
+            Rename-YurunaVM -VMName 'amisad-build' -NewName 'test-guest.ubuntu.server.24-01' -Confirm:$false | Should -BeTrue
             $script:Mac | Should -BeExactly $built
             $script:MacWrites | Should -Be 0
         }
@@ -889,9 +889,9 @@ Describe 'Hyper-V VM presence: a provider failure never reads as absent' {
         It 'returns a slot-pinned guest to the slot address when its promotion is undone' {
             $script:Mac = (Get-YurunaGuestMacAddress -VMName 'test-guest.ubuntu.server.24-01') -replace ':', ''
             $slot = $script:Mac
-            Rename-VM -VMName 'test-guest.ubuntu.server.24-01' -NewName 'amisad-build' -Confirm:$false | Should -BeTrue
+            Rename-YurunaVM -VMName 'test-guest.ubuntu.server.24-01' -NewName 'amisad-build' -Confirm:$false | Should -BeTrue
             $script:Mac | Should -BeExactly ((Get-YurunaGuestMacAddress -VMName 'amisad-build') -replace ':', '') -Because 'the slot address follows the slot'
-            Rename-VM -VMName 'amisad-build' -NewName 'test-guest.ubuntu.server.24-01' -Confirm:$false | Should -BeTrue
+            Rename-YurunaVM -VMName 'amisad-build' -NewName 'test-guest.ubuntu.server.24-01' -Confirm:$false | Should -BeTrue
             $script:Mac | Should -BeExactly $slot
             $script:MacWrites | Should -Be 2
         }
@@ -901,7 +901,7 @@ Describe 'Hyper-V VM presence: a provider failure never reads as absent' {
 Describe 'Hyper-V driver contract surface' {
     It 'exports the probe, the rung-2 verb and the new platform helpers' {
         $exported = @((Get-Module Yuruna.Host).ExportedFunctions.Keys)
-        foreach ($name in 'Test-VirtualizationResponsive', 'Start-VirtualizationServiceIfStopped', 'Get-HyperVFeatureState', 'Get-HyperVServiceEvidence', 'Resolve-HyperVVM', 'Assert-HyperVEnabled') {
+        foreach ($name in 'Invoke-VirtualizationProbe', 'Start-VirtualizationServiceIfStopped', 'Get-HyperVFeatureState', 'Get-HyperVServiceEvidence', 'Resolve-HyperVVM', 'Assert-HyperVEnabled') {
             $exported | Should -Contain $name
         }
     }
@@ -923,13 +923,13 @@ Describe 'Hyper-V disk snapshots require confirmed power-off' {
             $script:SnapshotCalls.Add("state:$($row.Presence):$($row.VM.State)")
             $row
         }
-        Mock -ModuleName Yuruna.Host Stop-VM { $script:SnapshotCalls.Add('graceful'); $script:SnapshotGraceful }
-        Mock -ModuleName Yuruna.Host Stop-VMForce { $script:SnapshotCalls.Add('force'); $script:SnapshotForce }
+        Mock -ModuleName Yuruna.Host Stop-YurunaVM { $script:SnapshotCalls.Add('graceful'); $script:SnapshotGraceful }
+        Mock -ModuleName Yuruna.Host Stop-YurunaVMForce { $script:SnapshotCalls.Add('force'); $script:SnapshotForce }
         Mock -ModuleName Yuruna.Host 'Hyper-V\Get-VMCheckpoint' { $script:SnapshotCalls.Add('lookup'); [pscustomobject]@{ Name = 'vm-a' } }
         Mock -ModuleName Yuruna.Host 'Hyper-V\Remove-VMCheckpoint' { $script:SnapshotCalls.Add('delete') }
         Mock -ModuleName Yuruna.Host 'Hyper-V\Checkpoint-VM' { $script:SnapshotCalls.Add('create') }
         Mock -ModuleName Yuruna.Host 'Hyper-V\Restore-VMCheckpoint' { $script:SnapshotCalls.Add('restore') }
-        Mock -ModuleName Yuruna.Host Rename-VM { throw 'Snapshot fixture must not rename its retained VM.' }
+        Mock -ModuleName Yuruna.Host Rename-YurunaVM { throw 'Snapshot fixture must not rename its retained VM.' }
         Mock -ModuleName Yuruna.Host Format-YurunaOperatorMessage { $Key }
         # No earlier save left an aside, and the checkpoint just taken is listed.
         Mock -ModuleName Yuruna.Host Get-VMState { 'absent' } -ParameterFilter { $VMName -like '*.previous' }
@@ -939,7 +939,7 @@ Describe 'Hyper-V disk snapshots require confirmed power-off' {
     It 'confirms graceful shutdown before replacing a saved checkpoint' {
         Save-VMDiskSnapshot -VMName 'vm-a' -ID 'vm-a' -Confirm:$false | Should -BeTrue
         ($script:SnapshotCalls -join '|') | Should -Be 'state:present:Running|graceful|state:present:Off|lookup|delete|create|lookup|probe'
-        Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVMForce -Times 0 -Exactly
     }
 
     It 'confirms the force-stop fallback before saving when graceful shutdown fails' {
@@ -951,7 +951,7 @@ Describe 'Hyper-V disk snapshots require confirmed power-off' {
     It 'validates the checkpoint and force-stops before restoring without requesting a flush' {
         Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'vm-a' -Confirm:$false | Should -BeTrue
         ($script:SnapshotCalls -join '|') | Should -Be 'probe|state:present:Running|force|state:present:Off|restore'
-        Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVM -Times 0 -Exactly
     }
 
     It '<Operation> skips shutdown for a positively powered-off <Raw> VM' -ForEach @(
@@ -962,8 +962,8 @@ Describe 'Hyper-V disk snapshots require confirmed power-off' {
     ) {
         $script:SnapshotStates = @([pscustomobject]@{ Presence = 'present'; VM = [pscustomobject]@{ State = $Raw } })
         & "$Operation-VMDiskSnapshot" -VMName 'vm-a' -ID 'vm-a' -Confirm:$false | Should -BeTrue
-        Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 0 -Exactly
-        Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVM -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVMForce -Times 0 -Exactly
     }
 
     It '<Operation> preserves checkpoint metadata when initial presence is <Presence>' -ForEach @(
@@ -1188,7 +1188,7 @@ Describe 'A new Hyper-V checkpoint the creating call does not list is waited for
             if ($VMName -eq 'amisad-build') { if ($script:Renamed) { return 'stopped' } else { return 'absent' } }
             return 'stopped'
         }
-        Mock -ModuleName Yuruna.Host Rename-VM { $script:Renames.Add("$VMName>$NewName"); $script:Renamed = ($NewName -eq 'amisad-build'); $true }
+        Mock -ModuleName Yuruna.Host Rename-YurunaVM { $script:Renames.Add("$VMName>$NewName"); $script:Renamed = ($NewName -eq 'amisad-build'); $true }
         Save-VMDiskSnapshot -VMName 'test-guest.ubuntu.server.24-01' -ID 'amisad-build' -Confirm:$false | Should -BeTrue
         @($script:Renames) | Should -Be @('test-guest.ubuntu.server.24-01>amisad-build')
         $script:Keys | Should -Not -Contain 'host.snapshot_save_rollback_incomplete'

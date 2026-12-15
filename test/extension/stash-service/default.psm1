@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 424f40c7-7c46-41e1-bd5e-d9b72a02a026
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -82,14 +82,14 @@ function Get-PublishedStashServiceHost {
         this host can never be answered by Get-VMIP, so the address is
         resolved once at the start of a cycle -- confirmed to answer
         /healthz there -- and written by Publish-StashServiceHost. Reading it makes
-        every later ${ext:stash-service.ResolveHost(<vm>)} expansion agree
+        every later ${ext:stash-service.ResolveStashServiceAddress(<vm>)} expansion agree
         with the address that preflight accepted, at no discovery cost and
         without each sequence re-reporting an absent VM.
 
         The file is per-cycle state, not a cache: the preflight rewrites it
         on success and clears it on failure, so a stash that moved between
         cycles never leaves a stale address behind for the next one. Within a
-        cycle the same guarantee is Resolve-Host's, which probes this value
+        cycle the same guarantee is Resolve-StashServiceAddress's, which probes this value
         before returning it and rewrites the file when it has to fall through
         -- so a stash that moves mid-cycle does not strand the rest of it
         either.
@@ -104,7 +104,7 @@ function Get-PublishedStashServiceHost {
     try {
         return ([string](Get-Content -LiteralPath $file -Raw -ErrorAction Stop)).Trim()
     } catch {
-        Write-Verbose "stash-service.ResolveHost: reading '$file' failed: $($_.Exception.Message)"
+        Write-Verbose "stash-service.ResolveStashServiceAddress: reading '$file' failed: $($_.Exception.Message)"
         return ''
     }
 }
@@ -132,7 +132,7 @@ function Test-StashServiceHost {
         may have a caching proxy in its environment that would neither reach
         it nor be meant to.
     .PARAMETER Address
-        Host name, IP literal, or host:port authority of the stash service. A
+        Hostname, IP literal, or host:port authority of the stash service. A
         bare address is probed on the daemon's default port (80); an authority
         that already carries a port -- the UTM Shared-NAT forward, for
         instance -- is used verbatim.
@@ -166,7 +166,7 @@ function Publish-StashServiceHost {
     <#
     .SYNOPSIS
         Records the stash address this cycle resolved, for every later
-        ${ext:stash-service.ResolveHost(<vm>)} expansion to read back.
+        ${ext:stash-service.ResolveStashServiceAddress(<vm>)} expansion to read back.
     .DESCRIPTION
         Written atomically (write .tmp + Move-Item) so a sequence expanding
         the variable concurrently never reads a half-written file. An empty
@@ -209,7 +209,7 @@ function Get-DiscoveredStashServiceHost {
         serves -- collapses to the same empty string rather than an error the
         caller must sort out.
 
-        The local VM source is switched off (-VMName ''): Resolve-Host already
+        The local VM source is switched off (-VMName ''): Resolve-StashServiceAddress already
         asked the host contract, and a stash on this host is nearer than any
         discovered answer. What is left is the operator pin and the pool's own
         record -- exactly the sources that can answer for a stash living
@@ -241,12 +241,12 @@ function Get-DiscoveredStashServiceHost {
     }
 }
 
-function Resolve-Host {
+function Resolve-StashServiceAddress {
     <#
     .SYNOPSIS
         Resolves the current address of the stash service, for a
         sequence's `variables:` block to consume via
-        ${ext:stash-service.ResolveHost(<vm>)}.
+        ${ext:stash-service.ResolveStashServiceAddress(<vm>)}.
     .DESCRIPTION
         Three sources, nearest first:
 
@@ -289,23 +289,23 @@ function Resolve-Host {
     $ip = ''
     if (Get-Command Get-VMIP -ErrorAction SilentlyContinue) {
         try { $ip = [string](Get-VMIP -VMName $VMName) } catch {
-            Write-Verbose "stash-service.ResolveHost: Get-VMIP '$VMName' failed: $($_.Exception.Message)"
+            Write-Verbose "stash-service.ResolveStashServiceAddress: Get-VMIP '$VMName' failed: $($_.Exception.Message)"
         }
     } else {
-        Write-Verbose "stash-service.ResolveHost: host contract has no Get-VMIP; cannot discover '$VMName'."
+        Write-Verbose "stash-service.ResolveStashServiceAddress: host contract has no Get-VMIP; cannot discover '$VMName'."
     }
     if ($ip) { return $ip }
     $published = Get-PublishedStashServiceHost
     if ($published) {
         if (Test-StashServiceHost -Address $published) {
-            Write-Verbose "stash-service.ResolveHost: using the address published for this cycle ($published)."
+            Write-Verbose "stash-service.ResolveStashServiceAddress: using the address published for this cycle ($published)."
             return $published
         }
-        Write-Warning "stash-service.ResolveHost: the address published for this cycle ($published) no longer answers /healthz; asking the pool for the stash's current address."
+        Write-Warning "stash-service.ResolveStashServiceAddress: the address published for this cycle ($published) no longer answers /healthz; asking the pool for the stash's current address."
     }
     $discovered = Get-DiscoveredStashServiceHost
     if ($discovered) {
-        Write-Verbose "stash-service.ResolveHost: using the discovered address ($discovered)."
+        Write-Verbose "stash-service.ResolveStashServiceAddress: using the discovered address ($discovered)."
         # Republish so the rest of the cycle resolves the address that answered
         # rather than each expansion paying for the same rediscovery -- and so a
         # later expansion cannot go back to the dead one this call just rejected.
@@ -313,8 +313,8 @@ function Resolve-Host {
         return $discovered
     }
     $publishedNote = if ($published) { "the address published for this cycle ($published) no longer answers" } else { 'no address published for this cycle' }
-    Write-Warning "stash-service.ResolveHost: no IPv4 for '$VMName' (is it running?), $publishedNote, and nothing -- operator pin or pool -- reports a live stash service."
+    Write-Warning "stash-service.ResolveStashServiceAddress: no IPv4 for '$VMName' (is it running?), $publishedNote, and nothing -- operator pin or pool -- reports a live stash service."
     return ''
 }
 
-Export-ModuleMember -Function Get-StashServiceInfo, Resolve-Host, Test-StashServiceHost, Publish-StashServiceHost, Get-DiscoveredStashServiceHost
+Export-ModuleMember -Function Get-StashServiceInfo, Resolve-StashServiceAddress, Test-StashServiceHost, Publish-StashServiceHost, Get-DiscoveredStashServiceHost

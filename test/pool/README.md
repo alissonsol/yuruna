@@ -9,9 +9,9 @@ configuration store -- plus the sample configuration files under [`examples/`](e
 |---|---|
 | `New-Pool.ps1` | create a pool |
 | `Remove-Pool.ps1` | delete one |
-| `Add-HostToPool.ps1` | add a host to a pool's members |
-| `Remove-HostFromPool.ps1` | remove a host from ONE pool's members |
-| `Move-PoolHostIdentity.ps1` | replace a re-keyed host ID in one pool-configuration commit |
+| `Add-PoolMembership.ps1` | add a host to a pool's members |
+| `Remove-PoolMembership.ps1` | remove a host from ONE pool's members |
+| `Move-PoolMembership.ps1` | replace a re-keyed host ID in one pool-configuration commit |
 | `Remove-PoolHost.ps1` | purge a stale host: delete its NAS records and strip ALL memberships |
 | `Set-PoolRepository.ps1` | set a pool's framework and project repository URLs (both, replacing any previous pair), or clear them with `-Clear` |
 | `Set-PoolConfiguredState.ps1` | flip a pool between `run`, `paused` and `drain` |
@@ -19,9 +19,9 @@ configuration store -- plus the sample configuration files under [`examples/`](e
 | `Get-PoolStatus.ps1` | read a pool's members and its framework and project repositories |
 | `Test-PoolConfiguration.ps1` | schema-validate `pools.yml` (+ `guests.compatibility.yml`) and enforce the one-pool-per-host invariant |
 | `Update-PoolConfigurationSchema.ps1` | migrate the configuration store to `pools.yml` schemaVersion 4 once; a re-run changes nothing |
-| `Convert-ToPoolWorker.ps1` | turn a standalone machine into a worker of an existing lab |
-| `Sync-PoolDashboardOnProxy.ps1` | push the canonical dashboard assets to the lab's caching proxy |
-| `Sync-PoolHostMetricsOnProxy.ps1` | push host metrics configuration to the lab's caching proxy |
+| `ConvertTo-PoolWorker.ps1` | turn a standalone machine into a worker of an existing lab |
+| `Sync-YurunaHostsDashboard.ps1` | push the canonical dashboard assets to the lab's caching proxy |
+| `Sync-PrometheusHostMetricFilter.ps1` | push host metrics configuration to the lab's caching proxy |
 
 ```
 pwsh test/pool/Test-PoolConfiguration.ps1
@@ -50,8 +50,8 @@ pool control VM keeps the paths it was built with until rebuilt.
 
 ## Cross-folder callers
 
-`Convert-ToPoolWorker.ps1` reaches outside this folder for
-`../lab/Sync-HostConfiguration.ps1` and `../Test-Config.ps1`, and hands
+`ConvertTo-PoolWorker.ps1` reaches outside this folder for
+`../lab/Sync-HostConfiguration.ps1` and `../Test-RunnerConfig.ps1`, and hands
 `$paths.TestRoot` (never `$PSScriptRoot`) to the `Test.PoolWorker` teardown
 helpers, which resolve service scripts under `test/service/`.
 
@@ -68,6 +68,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../README.md)

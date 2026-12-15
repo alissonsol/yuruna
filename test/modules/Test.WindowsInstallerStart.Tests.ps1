@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f51f9b-8197-490c-a7a7-1d4c95f6ed55
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -41,7 +41,7 @@ BeforeAll {
 
     function Get-WindowsInstallerStartRegion {
         param([string]$Platform)
-        $source = Get-Content (Join-Path $script:RepoRoot "host/$Platform/guest.windows.11/New-VM.ps1") -Raw
+        $source = Get-Content (Join-Path $script:RepoRoot "host/$Platform/guest.windows.11/New-GuestVM.ps1") -Raw
         $start = $source.IndexOf('# --- REGION: Start Windows installer', [StringComparison]::Ordinal)
         if ($start -lt 0) { throw "Missing Windows installer startup region on $Platform" }
         $end = $source.IndexOf('# --- REGION:', $start + 15, [StringComparison]::Ordinal)
@@ -184,8 +184,8 @@ Describe 'Already running UTM installer survives the runner start step' {
         function Remove-Item { throw 'A running installer must retain its saved state.' }
         function Find-FreeVncDisplay { throw 'A running installer must retain its VNC display.' }
         function Start-UtmDialogWatchdog { throw 'The already running guest needs no new watchdog.' }
-        function Start-UtmDetachedLaunch { throw 'The already running guest needs no new launch.' }
-        function Invoke-UtmVMStartWithRetry { throw 'The running guest must not be cold-started.' }
+        function Start-DetachedUtmProcess { throw 'The already running guest needs no new launch.' }
+        function Start-UtmVMWithRetry { throw 'The running guest must not be cold-started.' }
         $result = Start-UtmVM -VMName 'fixture-windows' -Confirm:$false
         $result.success | Should -BeTrue
         $script:LifecycleCalls.ToArray() | Should -Be @('state')
@@ -194,7 +194,7 @@ Describe 'Already running UTM installer survives the runner start step' {
 
 Describe 'UTM Windows VNC provisioning' {
     It 'renders a local VNC endpoint into the actual Windows bundle template' {
-        $path = Join-Path $script:RepoRoot 'host/macos.utm/guest.windows.11/New-VM.ps1'
+        $path = Join-Path $script:RepoRoot 'host/macos.utm/guest.windows.11/New-GuestVM.ps1'
         $ast = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
         $values = $ast.Find({ param($node)
             $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$plistValues'
@@ -246,12 +246,12 @@ Describe 'UTM Windows VNC provisioning' {
             return $script:PatchResult
         }
         function Start-UtmDialogWatchdog { $script:AllocationCalls.Add('watchdog') }
-        function Start-UtmDetachedLaunch {
+        function Start-DetachedUtmProcess {
             [CmdletBinding(SupportsShouldProcess)]
             param($Tool, $ArgumentList)
             $script:AllocationCalls.Add('launch')
         }
-        function Invoke-UtmVMStartWithRetry {
+        function Start-UtmVMWithRetry {
             [CmdletBinding(SupportsShouldProcess)]
             [OutputType([hashtable])]
             param($VMName)
@@ -385,12 +385,12 @@ Describe 'Host-specific Windows start sequences preserve KVM input' {
         Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.SequenceResolve.psm1') -Force -DisableNameChecking
         Import-Module powershell-yaml -DisableNameChecking
     }
-    It 'resolves the appropriate startup actions for <HostType>' -ForEach @(
-        @{ HostType = 'host.ubuntu.kvm'; ExpectedFile = 'start.guest.windows.11.yml'; NeedsKey = $true },
-        @{ HostType = 'host.windows.hyper-v'; ExpectedFile = 'start.guest.windows.11.windows.hyper-v.yml'; NeedsKey = $false },
-        @{ HostType = 'host.macos.utm'; ExpectedFile = 'start.guest.windows.11.macos.utm.yml'; NeedsKey = $false }
+    It 'resolves the appropriate startup actions for <HostPlatform>' -ForEach @(
+        @{ HostPlatform = 'host.ubuntu.kvm'; ExpectedFile = 'start.guest.windows.11.yml'; NeedsKey = $true },
+        @{ HostPlatform = 'host.windows.hyper-v'; ExpectedFile = 'start.guest.windows.11.windows.hyper-v.yml'; NeedsKey = $false },
+        @{ HostPlatform = 'host.macos.utm'; ExpectedFile = 'start.guest.windows.11.macos.utm.yml'; NeedsKey = $false }
     ) {
-        $path = Resolve-SequencePath -SequencesDir (Join-Path $script:RepoRoot 'test/sequences') -Name 'start.guest.windows.11' -HostType $HostType -RepoRoot $TestDrive
+        $path = Resolve-SequencePath -SequencesDir (Join-Path $script:RepoRoot 'test/sequences') -Name 'start.guest.windows.11' -HostPlatform $HostPlatform -RepoRoot $TestDrive
         Split-Path $path -Leaf | Should -Be $ExpectedFile
         $sequence = Get-Content -LiteralPath $path -Raw | ConvertFrom-Yaml
         $steps = @($sequence.component)
@@ -465,7 +465,7 @@ Describe 'UTM boot input runs while synchronous startup is blocked' {
 
 Describe 'KVM Windows installer restart policy' {
     It 'keeps Setup running through its first reboot instead of destroying the install domain' {
-        $source = Join-Path $script:RepoRoot 'host/ubuntu.kvm/guest.windows.11/New-VM.ps1'
+        $source = Join-Path $script:RepoRoot 'host/ubuntu.kvm/guest.windows.11/New-GuestVM.ps1'
         $ast = [Management.Automation.Language.Parser]::ParseFile($source, [ref]$null, [ref]$null)
         $build = @($ast.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.TryStatementAst] })[-1]
         $statements = @($build.Body.Statements)

@@ -13,8 +13,8 @@ const deliveredLocales=Object.keys(localeManifest.locales).filter(tag=>['support
 const status = fs.readFileSync(path.join(__dirname, 'yuruna.common.js'), 'utf8');
 const statusDoc = {
   overallStatus: 'running', cycleStartTimeUtc: '2026-09-18T12:00:00Z', startedAt: '2026-09-18T12:00:00Z',
-  hostname: 'cafe\u0301-茶-😀-عربي-\u2069\u202e<spoof>', host: 'host.ubuntu.kvm', hostId: '426d17ef0b88426b922180dad1a9e921',
-  guests: [{guestKey:'guest.ubuntu.server.26', status:'running', vmName:'vm-one', steps:[{name:'New-VM', status:'pass', startedAt:'2026-09-18T12:00:00Z', finishedAt:'2026-09-18T12:01:00Z'}]}],
+  hostname: 'cafe\u0301-茶-😀-عربي-\u2069\u202e<spoof>', host: 'host.ubuntu.kvm', hostID: '426d17ef0b88426b922180dad1a9e921',
+  guests: [{guestKey:'guest.ubuntu.server.26', status:'running', vmName:'vm-one', steps:[{name:'New-YurunaVM', status:'pass', startedAt:'2026-09-18T12:00:00Z', finishedAt:'2026-09-18T12:01:00Z'}]}],
   history: [], sequences: [{name:'project.smoke', guests:['guest.ubuntu.server.26']}],
   gitCommit:'abcd0123', cycleFolderUrl:'log/000001.2026-09-18.12-00-00.host/'
 };
@@ -385,8 +385,8 @@ async function checkConfigEditing() {
     if (url === 'control/config') return list;
     if (url === 'control/config/users' && init.method === 'POST') return {body: {ok: true, revision: 'written'}};
     if (url === 'control/config/users') return revisioned('users', {strict: false, users: {
-      'operator.name': {localOsUser: 'operator', vaultKey: 'host-slot', localOsPasswordRef: 'host-os-slot'}
-    }}, {hostOnlyPaths: [['users', '*', 'vaultKey'], ['users', '*', 'localOsPasswordRef']]});
+      'operator.name': {localOSUser: 'operator', vaultKey: 'host-slot', localOSPasswordRef: 'host-os-slot'}
+    }}, {hostOnlyPaths: [['users', '*', 'vaultKey'], ['users', '*', 'localOSPasswordRef']]});
   });
   await users.settle();
   await select(users, 'users');
@@ -407,8 +407,8 @@ async function checkConfigEditing() {
   await users.settle();
   const body = JSON.parse(users.calls.find(call => call.init.method === 'POST').init.body);
   assert.strictEqual(body.users['operator.name'].vaultKey, 'host-slot');
-  assert.strictEqual(body.users['operator.name'].localOsPasswordRef, 'host-os-slot');
-  assert.deepStrictEqual(body.users['__proto__'], {localOsUser: '', corporate: {domain: '', sam: '', upn: ''}, vaultKey: '', localOsPasswordRef: ''});
+  assert.strictEqual(body.users['operator.name'].localOSPasswordRef, 'host-os-slot');
+  assert.deepStrictEqual(body.users['__proto__'], {localOSUser: '', corporate: {domain: '', sam: '', upn: ''}, vaultKey: '', localOSPasswordRef: ''});
   assert.deepStrictEqual(users.returned, ['index.html']);
 
   const extension = setup((url, init) => {

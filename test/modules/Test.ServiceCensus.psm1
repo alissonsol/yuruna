@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 422e4da5-c4d3-416f-8529-84b6ec995443
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -51,7 +51,7 @@ $script:RootCache                = $null
 # this every tick would re-read the ARP table, the lease file and the
 # interfaces.
 $script:ResolveAttempt           = @{}
-# One entry per host type. Flipping a capability is one edit here, made
+# One entry per host platform. Flipping a capability is one edit here, made
 # only after that platform has shown the evidence it stands for. Each
 # withheld capability carries its own reason; the first one withheld, store
 # before corroboration, is the reason the evidence cannot be used.
@@ -482,7 +482,7 @@ function Invoke-ServiceCensusMutation {
 function Get-YurunaServiceCensusCapability {
     <#
     .SYNOPSIS
-        Which uses of census evidence this host type has qualified.
+        Which uses of census evidence this host platform has qualified.
     .DESCRIPTION
         Pure declaration, no I/O. StoreQualified means the census lock's
         two-process exclusion has been demonstrated on that platform;
@@ -491,22 +491,22 @@ function Get-YurunaServiceCensusCapability {
         census positive becomes permission to restore an unknown guest only
         when both hold. The census is written everywhere regardless, since
         the evidence has to accumulate before it can qualify anything.
-    .PARAMETER HostType
+    .PARAMETER HostPlatform
         host.macos.utm, host.ubuntu.kvm or host.windows.hyper-v. Defaults to
-        Get-HostType when that command is loaded, else ''.
+        Get-HostPlatform when that command is loaded, else ''.
     .OUTPUTS
-        [pscustomobject] @{ HostType; StoreQualified; PassiveCorroborationQualified;
+        [pscustomobject] @{ HostPlatform; StoreQualified; PassiveCorroborationQualified;
         EvidenceUsableForRepair; UnavailableReason }
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
-    param([Parameter(Position = 0)][AllowEmptyString()][string]$HostType)
-    if (-not $PSBoundParameters.ContainsKey('HostType')) {
-        $HostType = ''
-        $detector = Get-Command -Name 'Get-HostType' -ErrorAction SilentlyContinue
-        if ($detector) { try { $HostType = [string](& $detector) } catch { $HostType = '' } }
+    param([Parameter(Position = 0)][AllowEmptyString()][string]$HostPlatform)
+    if (-not $PSBoundParameters.ContainsKey('HostPlatform')) {
+        $HostPlatform = ''
+        $detector = Get-Command -Name 'Get-HostPlatform' -ErrorAction SilentlyContinue
+        if ($detector) { try { $HostPlatform = [string](& $detector) } catch { $HostPlatform = '' } }
     }
-    $entry = $script:CensusCapability[[string]$HostType]
+    $entry = $script:CensusCapability[[string]$HostPlatform]
     if ($null -eq $entry) {
         $entry = @{ Store = $false; StoreReason = 'unknown-host-type'; Corroboration = $false; CorroborationReason = 'unknown-host-type' }
     }
@@ -514,7 +514,7 @@ function Get-YurunaServiceCensusCapability {
     $withheld = if ($usable) { '' } elseif (-not $entry.Store) { [string]$entry.StoreReason } else { [string]$entry.CorroborationReason }
     return [pscustomobject]@{
         PSTypeName                    = 'Yuruna.ServiceCensusCapability'
-        HostType                      = [string]$HostType
+        HostPlatform                      = [string]$HostPlatform
         StoreQualified                = [bool]$entry.Store
         PassiveCorroborationQualified = [bool]$entry.Corroboration
         EvidenceUsableForRepair       = $usable
@@ -1736,20 +1736,20 @@ function Invoke-ServiceCensusTcpProbe {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Target,
-        [Parameter(Mandatory)][ValidateRange(0, 600000)][int]$TimeoutMilliseconds
+        [Parameter(Mandatory)][ValidateRange(0, 600000)][int]$TimeoutMs
     )
-    return Invoke-YurunaTcpProbeSet -Target $Target -TimeoutMilliseconds $TimeoutMilliseconds
+    return Invoke-YurunaTcpProbeSet -Target $Target -TimeoutMs $TimeoutMs
 }
 
 function Get-ServiceCensusHostKind {
     <#
     .SYNOPSIS
-        The provider kind of a host type: utm, libvirt, hyperv or ''.
+        The provider kind of a host platform: utm, libvirt, hyperv or ''.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([AllowEmptyString()][string]$HostType)
-    switch ($HostType) {
+    param([AllowEmptyString()][string]$HostPlatform)
+    switch ($HostPlatform) {
         'host.macos.utm'       { return 'utm' }
         'host.ubuntu.kvm'      { return 'libvirt' }
         'host.windows.hyper-v' { return 'hyperv' }
@@ -1794,8 +1794,8 @@ function Get-YurunaServiceVMIdentitySet {
         A Read-YurunaServiceCensus result; read from StateRoot when omitted.
     .PARAMETER StateRoot
         Private root for the census read.
-    .PARAMETER HostType
-        Host type; defaults to Get-HostType when loaded.
+    .PARAMETER HostPlatform
+        Host platform; defaults to Get-HostPlatform when loaded.
     .PARAMETER ResolveProvider
         Consult the passive resolver and the forwarder table.
     .PARAMETER Deadline
@@ -1818,7 +1818,7 @@ function Get-YurunaServiceVMIdentitySet {
         [AllowEmptyString()][string]$RuntimeDir = $env:YURUNA_RUNTIME_DIR,
         [AllowNull()][psobject]$Census,
         [AllowEmptyString()][string]$StateRoot,
-        [AllowEmptyString()][string]$HostType,
+        [AllowEmptyString()][string]$HostPlatform,
         [switch]$ResolveProvider,
         $Deadline,
         [AllowNull()][object[]]$Roster,
@@ -1827,10 +1827,10 @@ function Get-YurunaServiceVMIdentitySet {
         [long]$NowUnixMs
     )
     if (-not $PSBoundParameters.ContainsKey('NowUnixMs')) { $NowUnixMs = Get-ServiceCensusUtcNow }
-    if (-not $PSBoundParameters.ContainsKey('HostType')) {
-        $HostType = ''
-        $detector = Get-Command -Name 'Get-HostType' -ErrorAction SilentlyContinue
-        if ($detector) { try { $HostType = [string](& $detector) } catch { $HostType = '' } }
+    if (-not $PSBoundParameters.ContainsKey('HostPlatform')) {
+        $HostPlatform = ''
+        $detector = Get-Command -Name 'Get-HostPlatform' -ErrorAction SilentlyContinue
+        if ($detector) { try { $HostPlatform = [string](& $detector) } catch { $HostPlatform = '' } }
     }
     if ($null -eq $Census) { $Census = Read-YurunaServiceCensus -StateRoot $StateRoot -NowUnixMs $NowUnixMs }
     $union = Get-ServiceCensusRosterRow -Roster $Roster -HardCodedName $HardCodedName `
@@ -1869,14 +1869,14 @@ function Get-YurunaServiceVMIdentitySet {
         if ($identity.MarkerPresent -and $identity.HostingMode -eq 'host-process') {
             $state = $null
             if ($identity.Pid) {
-                $stateArguments = @{ ProcessId = [int]$identity.Pid; ExpectedName = [string]$base.Area }
+                $stateArguments = @{ ProcessID = [int]$identity.Pid; ExpectedName = [string]$base.Area }
                 if ($identity.ProcessStartUnixMs) { $stateArguments.ProcessStartUnixMs = [long]$identity.ProcessStartUnixMs }
                 if ($ProcessLookup) { $stateArguments.ProcessLookup = $ProcessLookup }
                 $state = Get-ExtensionServiceHostProcessState @stateArguments
             }
             $portAnswered = $false
             if ($state -and $state.IdentityVerified -and $identity.Port) {
-                $probe = Invoke-ServiceCensusTcpProbe -Target @([pscustomobject]@{ Id = 'self'; Address = '127.0.0.1'; Port = [int]$identity.Port }) -TimeoutMilliseconds 1000
+                $probe = Invoke-ServiceCensusTcpProbe -Target @([pscustomobject]@{ Id = 'self'; Address = '127.0.0.1'; Port = [int]$identity.Port }) -TimeoutMs 1000
                 $portAnswered = ($probe['self'] -eq 'answered')
             }
             $hostProcess = [pscustomobject]@{
@@ -1925,7 +1925,7 @@ function Get-YurunaServiceVMIdentitySet {
                 VMNameSource       = $vmNameSource
                 HostingMode        = $hostingMode
                 HostProcess        = $hostProcess
-                Provider           = [pscustomobject]@{ Kind = (Get-ServiceCensusHostKind -HostType $HostType); BundlePath = ''; BundleMac = ''; NetworkMode = ''; Verified = $false }
+                Provider           = [pscustomobject]@{ Kind = (Get-ServiceCensusHostKind -HostPlatform $HostPlatform); BundlePath = ''; BundleMac = ''; NetworkMode = ''; Verified = $false }
                 Advertised         = $advertised
                 Forwarders         = [object[]]@()
                 ForwardersCaptured = $false
@@ -1936,7 +1936,7 @@ function Get-YurunaServiceVMIdentitySet {
     }
 
     if ($ResolveProvider) {
-        $resolveDeadline = if ($Deadline) { $Deadline } else { New-YurunaDeadline -TotalMilliseconds 10000 }
+        $resolveDeadline = if ($Deadline) { $Deadline } else { New-YurunaDeadline -TotalMs 10000 }
         $contextCommand = Get-Command -Name 'Get-VMPassiveAddressContext' -ErrorAction SilentlyContinue
         $addressCommand = Get-Command -Name 'Get-VMPassiveAddress' -ErrorAction SilentlyContinue
         if ($contextCommand -and $addressCommand) {
@@ -2061,8 +2061,8 @@ function Invoke-YurunaServiceCensusTick {
         }
         # The record helper compiles once per process; paying that here keeps
         # it out of the tick's own budget.
-        $null = Initialize-YurunaCriticalRecordIo
-        $deadlineArguments = @{ TotalMilliseconds = $BudgetMilliseconds }
+        $null = Initialize-YurunaCriticalRecordIO
+        $deadlineArguments = @{ TotalMs = $BudgetMilliseconds }
         if ($ClockTicks) { $deadlineArguments.ClockTicks = $ClockTicks }
         $deadline = New-YurunaDeadline @deadlineArguments
         $root = Resolve-ServiceCensusRoot -StateRoot $StateRoot
@@ -2209,7 +2209,7 @@ function Invoke-YurunaServiceCensusTick {
             $result.Reason = 'budget-exhausted'
             return (& $emit)
         }
-        $answers = if ($targets.Count -gt 0) { Invoke-ServiceCensusTcpProbe -Target $targets.ToArray() -TimeoutMilliseconds $probeBudget } else { @{} }
+        $answers = if ($targets.Count -gt 0) { Invoke-ServiceCensusTcpProbe -Target $targets.ToArray() -TimeoutMs $probeBudget } else { @{} }
         $anyGuestAnswer = $false
         foreach ($observation in $observations) {
             if (-not $answers.ContainsKey($observation.Key)) { continue }

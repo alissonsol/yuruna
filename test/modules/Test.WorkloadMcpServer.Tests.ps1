@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42220101-cf44-4fb6-8774-d996d04d2df5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -63,7 +63,7 @@ BeforeAll {
         param([Parameter(Mandatory)][System.Collections.IDictionary]$Frame)
         switch -CaseSensitive ([string]$Frame['method']) {
             'session.start' {
-                return @{ ok = $true; vmName = 'vm-stub'; guestKey = 'guest.stub'; hostType = 'host.stub'; defaultSurface = 'screen'
+                return @{ ok = $true; vmName = 'vm-stub'; guestKey = 'guest.stub'; hostPlatform = 'host.stub'; defaultSurface = 'screen'
                     variables = @(); otherRunningVms = @() }
             }
             'session.end' { return @{ ok = $true; released = $true; cycleFolder = '' } }
@@ -425,7 +425,7 @@ Describe 'the protocol surface of the workload server' {
         $ast = Get-YurunaTestFileAst $script:ServerPath
         $imports = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -ceq 'Import-Module' }, $true))
         Assert-Equal 4 $imports.Count 'four Import-Module commands'
-        $expected = @('Yuruna.Globalization.psm1', 'Test.YurunaDir.psm1', 'Test.LocalizationExchange.psm1', 'Test.WorkloadProtocol.psm1')
+        $expected = @('Yuruna.Globalization.psm1', 'Test.YurunaDirectory.psm1', 'Test.LocalizationExchange.psm1', 'Test.WorkloadProtocol.psm1')
         for ($i = 0; $i -lt 4; $i++) {
             Assert-True ($imports[$i].Extent.Text.Contains($expected[$i])) "import $($i + 1) is not $($expected[$i]): $($imports[$i].Extent.Text)"
         }

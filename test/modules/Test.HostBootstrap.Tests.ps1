@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 424634a3-2e75-44bb-9daf-24331e800d3a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,10 +24,10 @@
     Every host driver here is a STUB written into a temp repo tree -- no real
     Yuruna.Host.psm1 is loaded, no VM is touched. Covered: the
     host/<short-host>/modules/Yuruna.Host.psm1 lookup for each of the three
-    host types, the -Global import (the driver must be callable from the
-    caller's session, not just inside the module), the HostType default via
-    Get-HostType, the -Force reload of a changed driver, the hard failure
-    when a driver is missing (including an unknown host type), the
+    host platforms, the -Global import (the driver must be callable from the
+    caller's session, not just inside the module), the HostPlatform default via
+    Get-HostPlatform, the -Force reload of a changed driver, the hard failure
+    when a driver is missing (including an unknown host platform), the
     Test.VMUtility co-import, and the documented "importing this module alone
     gives the full Test.Host* surface" sibling contract.
     Throw-based assertions so the file runs under Pester 5+. Run: Invoke-Pester -Path test/modules/Test.HostBootstrap.Tests.ps1
@@ -45,7 +45,7 @@ $script:bootRoot = New-YurunaTestTempDir -Prefix 'yuruna-hostbootstrap'
 
 # Builds <Root>/host/<short-host>/modules/Yuruna.Host.psm1 -- the layout
 # Initialize-YurunaHost searches -- spelled out literally rather than through
-# Get-HostFolder, so the test is an independent oracle for the path contract.
+# Get-HostDriverPath, so the test is an independent oracle for the path contract.
 # The stub exports a marker so a test can prove WHICH driver got imported and
 # that it landed in the caller's session.
 function New-HostDriverStub {
@@ -55,10 +55,10 @@ function New-HostDriverStub {
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][string]$Root,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][string]$Marker
     )
-    $shortHost = $HostType -replace '^host\.', ''
+    $shortHost = $HostPlatform -replace '^host\.', ''
     $folder    = Join-Path (Join-Path (Join-Path $Root 'host') $shortHost) 'modules'
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
     $driverPath = Join-Path $folder 'Yuruna.Host.psm1'
@@ -113,29 +113,29 @@ Describe 'Initialize-YurunaHost' {
     Context 'driver resolution and import' {
 
         It 'imports host/<shortHost>/modules/Yuruna.Host.psm1 and returns its path' -TestCases @(
-            @{ hostType = 'host.windows.hyper-v'; shortHost = 'windows.hyper-v' }
-            @{ hostType = 'host.ubuntu.kvm';      shortHost = 'ubuntu.kvm' }
-            @{ hostType = 'host.macos.utm';       shortHost = 'macos.utm' }
+            @{ hostPlatform = 'host.windows.hyper-v'; shortHost = 'windows.hyper-v' }
+            @{ hostPlatform = 'host.ubuntu.kvm';      shortHost = 'ubuntu.kvm' }
+            @{ hostPlatform = 'host.macos.utm';       shortHost = 'macos.utm' }
         ) {
-            param($hostType, $shortHost)
+            param($hostPlatform, $shortHost)
             $repoRoot = Join-Path $script:bootRoot ("repo-" + ($shortHost -replace '\.', '-'))
-            $expected = New-HostDriverStub -Root $repoRoot -HostType $hostType -Marker "driver-$shortHost"
+            $expected = New-HostDriverStub -Root $repoRoot -HostPlatform $hostPlatform -Marker "driver-$shortHost"
 
-            $returned = Initialize-YurunaHost -RepoRoot $repoRoot -HostType $hostType
+            $returned = Initialize-YurunaHost -RepoRoot $repoRoot -HostPlatform $hostPlatform
 
             Assert-True (Test-Path -LiteralPath $returned) "the returned path must be the driver that was imported"
             Assert-Equal -Expected (Resolve-Path -LiteralPath $expected).Path -Actual (Resolve-Path -LiteralPath $returned).Path `
-                -Because 'the driver lives under host/<shortHost>/modules, keyed off the HostType with the "host." prefix stripped'
+                -Because 'the driver lives under host/<shortHost>/modules, keyed off the HostPlatform with the "host." prefix stripped'
             Assert-Equal -Expected "driver-$shortHost" -Actual (Get-YurunaHostStubMarker) `
-                -Because 'the driver is imported -Global: every test/ caller must resolve the contract without a HostType branch'
+                -Because 'the driver is imported -Global: every test/ caller must resolve the contract without a HostPlatform branch'
         }
 
-        It 'defaults HostType to Get-HostType when the parameter is omitted' {
-            $currentHost = Get-HostType
-            Assert-True ([bool]$currentHost) 'Get-HostType must identify this platform, or the default is meaningless'
+        It 'defaults HostPlatform to Get-HostPlatform when the parameter is omitted' {
+            $currentHost = Get-HostPlatform
+            Assert-True ([bool]$currentHost) 'Get-HostPlatform must identify this platform, or the default is meaningless'
 
-            $repoRoot = Join-Path $script:bootRoot 'repo-default-hosttype'
-            $expected = New-HostDriverStub -Root $repoRoot -HostType $currentHost -Marker 'driver-from-default'
+            $repoRoot = Join-Path $script:bootRoot 'repo-default-hostplatform'
+            $expected = New-HostDriverStub -Root $repoRoot -HostPlatform $currentHost -Marker 'driver-from-default'
 
             $returned = Initialize-YurunaHost -RepoRoot $repoRoot
 
@@ -145,12 +145,12 @@ Describe 'Initialize-YurunaHost' {
 
         It 'reloads the driver when the file has changed' {
             $repoRoot = Join-Path $script:bootRoot 'repo-reload'
-            $null = New-HostDriverStub -Root $repoRoot -HostType 'host.windows.hyper-v' -Marker 'driver-v1'
-            $null = Initialize-YurunaHost -RepoRoot $repoRoot -HostType 'host.windows.hyper-v'
+            $null = New-HostDriverStub -Root $repoRoot -HostPlatform 'host.windows.hyper-v' -Marker 'driver-v1'
+            $null = Initialize-YurunaHost -RepoRoot $repoRoot -HostPlatform 'host.windows.hyper-v'
             Assert-Equal -Expected 'driver-v1' -Actual (Get-YurunaHostStubMarker)
 
-            $null = New-HostDriverStub -Root $repoRoot -HostType 'host.windows.hyper-v' -Marker 'driver-v2'
-            $null = Initialize-YurunaHost -RepoRoot $repoRoot -HostType 'host.windows.hyper-v'
+            $null = New-HostDriverStub -Root $repoRoot -HostPlatform 'host.windows.hyper-v' -Marker 'driver-v2'
+            $null = Initialize-YurunaHost -RepoRoot $repoRoot -HostPlatform 'host.windows.hyper-v'
             Assert-Equal -Expected 'driver-v2' -Actual (Get-YurunaHostStubMarker) `
                 -Because 'the -Force re-import is what makes the bootstrap idempotent AND edit-aware; a stale driver would silently keep running'
         }
@@ -158,11 +158,11 @@ Describe 'Initialize-YurunaHost' {
 
     Context 'missing driver' {
 
-        It 'throws, naming the host type and the path it searched, when the driver is absent' {
+        It 'throws, naming the host platform and the path it searched, when the driver is absent' {
             $repoRoot = Join-Path $script:bootRoot 'repo-no-driver'
             New-Item -ItemType Directory -Path $repoRoot -Force | Out-Null
 
-            $message = Get-ThrownMessage { Initialize-YurunaHost -RepoRoot $repoRoot -HostType 'host.ubuntu.kvm' }
+            $message = Get-ThrownMessage { Initialize-YurunaHost -RepoRoot $repoRoot -HostPlatform 'host.ubuntu.kvm' }
 
             Assert-True ($message -match 'Yuruna\.Host\.psm1 not found') 'a missing driver must fail loudly, not dispatch into nothing'
             Assert-True ($message -match 'host\.ubuntu\.kvm') 'the message names the host it looked for'
@@ -170,11 +170,11 @@ Describe 'Initialize-YurunaHost' {
             Assert-True ($message -match 'Cannot dispatch host operations')
         }
 
-        It 'throws for a host type the repo has no folder for' {
+        It 'throws for a host platform the repo has no folder for' {
             $repoRoot = Join-Path $script:bootRoot 'repo-unknown-host'
             New-Item -ItemType Directory -Path $repoRoot -Force | Out-Null
 
-            $message = Get-ThrownMessage { Initialize-YurunaHost -RepoRoot $repoRoot -HostType 'host.freebsd.bhyve' }
+            $message = Get-ThrownMessage { Initialize-YurunaHost -RepoRoot $repoRoot -HostPlatform 'host.freebsd.bhyve' }
 
             Assert-True ($message -match 'host\.freebsd\.bhyve') 'an unsupported host fails at the driver lookup rather than importing some other host driver'
             Assert-True ($message -match 'freebsd\.bhyve') 'the derived folder appears in the message'
@@ -182,9 +182,9 @@ Describe 'Initialize-YurunaHost' {
 
         It 'stops a script that loads a driver which refuses to load' {
             $repoRoot = Join-Path $script:bootRoot 'repo-refused-driver'
-            $driverPath = New-HostDriverStub -Root $repoRoot -HostType 'host.ubuntu.kvm' -Marker 'driver-refused'
+            $driverPath = New-HostDriverStub -Root $repoRoot -HostPlatform 'host.ubuntu.kvm' -Marker 'driver-refused'
             Add-Content -LiteralPath $driverPath -Value "throw 'driver refused: 2 contract verb(s) missing'"
-            # The runner's shape, in a process of its own: the inner loop loads
+            # The runner's shape, in a process of its own: the inner runner loads
             # the driver at its top level with no try around the call. A module
             # that throws while it loads stops its caller only when a try is
             # somewhere on the call stack, and every Pester test runs inside
@@ -192,7 +192,7 @@ Describe 'Initialize-YurunaHost' {
             $entry = Join-Path $repoRoot 'load-driver.ps1'
             Set-Content -LiteralPath $entry -Value @(
                 "Import-Module '$((Join-Path $here 'Test.HostBootstrap.psm1') -replace "'", "''")' -DisableNameChecking"
-                "[void](Initialize-YurunaHost -RepoRoot '$($repoRoot -replace "'", "''")' -HostType 'host.ubuntu.kvm')"
+                "[void](Initialize-YurunaHost -RepoRoot '$($repoRoot -replace "'", "''")' -HostPlatform 'host.ubuntu.kvm')"
                 "Write-Output 'continued past the driver load'"
             )
             $run = Invoke-BoundedNativeCommand -FilePath (Get-PwshApplicationPath) -TimeoutSeconds 120 `
@@ -212,8 +212,8 @@ Describe 'Initialize-YurunaHost' {
         # caller the whole Test.Host* surface, because the module pulls in the
         # detection / condition / git siblings with -Global.
         It 'lands the Test.Host* siblings in the caller session' -TestCases @(
-            @{ name = 'Get-HostType' }
-            @{ name = 'Get-HostFolder' }
+            @{ name = 'Get-HostPlatform' }
+            @{ name = 'Get-HostDriverPath' }
             @{ name = 'Get-TestVMName' }
             @{ name = 'Test-GuestFolder' }
             @{ name = 'Assert-HostConditionSet' }
@@ -233,7 +233,7 @@ Describe 'Initialize-YurunaHost' {
 
         BeforeAll {
             $vmUtilRepo = Join-Path $script:bootRoot 'repo-vmutility'
-            $null = New-HostDriverStub -Root $vmUtilRepo -HostType 'host.windows.hyper-v' -Marker 'driver-with-vmutility'
+            $null = New-HostDriverStub -Root $vmUtilRepo -HostPlatform 'host.windows.hyper-v' -Marker 'driver-with-vmutility'
             $null = New-VMUtilityStub  -Root $vmUtilRepo -Marker 'vmutility-stub'
             Remove-Module -Name 'Test.VMUtility' -Force -ErrorAction SilentlyContinue
         }
@@ -246,10 +246,10 @@ Describe 'Initialize-YurunaHost' {
         It 'imports test/modules/Test.VMUtility.psm1 from the repo root alongside the driver when it is not already loaded' {
             Assert-True (-not (Get-Module -Name 'Test.VMUtility')) 'precondition: the not-loaded branch is the one under test'
 
-            $null = Initialize-YurunaHost -RepoRoot $vmUtilRepo -HostType 'host.windows.hyper-v'
+            $null = Initialize-YurunaHost -RepoRoot $vmUtilRepo -HostPlatform 'host.windows.hyper-v'
 
             Assert-True ([bool](Get-Module -Name 'Test.VMUtility')) `
-                'the host-agnostic helpers (Wait-VMRunning, ...) must arrive with the driver, or the first New-VM step dies on a missing command'
+                'the host-agnostic helpers (Wait-VMRunning, ...) must arrive with the driver, or the first New-YurunaVM step dies on a missing command'
             Assert-Equal -Expected 'vmutility-stub' -Actual (Get-YurunaVMUtilityStubMarker) `
                 -Because 'Test.VMUtility is imported -Global too, so the runner session resolves it directly'
         }

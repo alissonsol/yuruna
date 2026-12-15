@@ -157,13 +157,13 @@ func TestHostInfoCarriesTheStampedVersion(t *testing.T) {
 		t.Errorf("hostinfo version = %v, want %s", info["version"], testVersion)
 	}
 	if info["localHostId"] != "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" {
-		t.Errorf("hostinfo hostId = %v", info["localHostId"])
+		t.Errorf("hostinfo hostID = %v", info["localHostId"])
 	}
 	if info["mode"] != string(modeLocal) {
 		t.Errorf("hostinfo mode = %v", info["mode"])
 	}
-	if info["hostName"] != hostinfo.HostName() {
-		t.Errorf("hostinfo hostName = %v, want %q (the page title shows it)", info["hostName"], hostinfo.HostName())
+	if info["hostName"] != hostinfo.Hostname() {
+		t.Errorf("hostinfo hostName = %v, want %q (the page title shows it)", info["hostName"], hostinfo.Hostname())
 	}
 }
 
@@ -448,7 +448,7 @@ func TestMcpInitializeNamesThisService(t *testing.T) {
 	}
 }
 
-// --- REGION: Dashboard landing page
+// --- REGION: Dashboard lab dashboard
 func TestIndexIsServedWhereTheDashboardLinks(t *testing.T) {
 	// The Extension hosts cell deep-links to the address this daemon
 	// announces. Before this page that link answered 404, which reads as "the

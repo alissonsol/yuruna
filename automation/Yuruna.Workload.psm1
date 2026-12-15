@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 420897b3-ba3c-4550-ba93-63e8deebf8a9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,10 +18,10 @@
 
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module powershell-yaml -ErrorAction Stop
-$yuruna_root = Resolve-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath "..")
-$validationModulePath = Join-Path -Path $yuruna_root -ChildPath "automation/Yuruna.Validation.psm1"
+$yurunaRoot = Resolve-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath "..")
+$validationModulePath = Join-Path -Path $yurunaRoot -ChildPath "automation/Yuruna.Validation.psm1"
 Import-Module -Name $validationModulePath
-Import-Module -Name (Join-Path -Path $PSScriptRoot -ChildPath "Invoke-DynamicExpression")
+Import-Module -Name (Join-Path -Path $PSScriptRoot -ChildPath "Yuruna.DynamicExpression.psm1")
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Result.psm1') -Global -Force
 # New-YurunaTimestampedBackup: the shared timestamped-backup step, so the
 # timestamp format cannot drift between the three publishers.
@@ -41,13 +41,13 @@ Import-Module (Join-Path $PSScriptRoot 'Yuruna.Retry.psm1') -Global -Force
 # Shared deployment-kind catalog (chart|kubectl|helm|shell detection,
 # error text, tool-expression mapping, retry gating) consumed by the
 # per-deployment loop below and, separately, by Confirm-WorkloadList.
-# Imported here as well as in Yuruna.Validation because Set-Workload.ps1
+# Imported here as well as in Yuruna.Validation because Deploy-Workload.ps1
 # imports Workload only; -Global -Force so the import does not evict an
 # instance another module loaded.
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.DeploymentKind.psm1') -Global -Force
 # The deployment phase ledger: the workloads phase passing ends a deployment's
 # run, and its failure is what lets a retry reuse the phases before it.
-Import-Module (Join-Path $PSScriptRoot 'Yuruna.DeployLedger.psm1') -Global -Force
+Import-Module (Join-Path $PSScriptRoot 'Yuruna.DeploymentPhaseLedger.psm1') -Global -Force
 
 function Invoke-WorkloadChartDeployment {
     <#
@@ -69,8 +69,8 @@ function Invoke-WorkloadChartDeployment {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param (
-        $project_root,
-        $config_subfolder,
+        $ProjectRoot,
+        $ConfigSubfolder,
         $contextName,
         $deployment,
         $deploymentVars,
@@ -80,18 +80,18 @@ function Invoke-WorkloadChartDeployment {
     )
     $chartName = $deployment['chart']
     if ([string]::IsNullOrEmpty($chartName)) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_1506eb75a8975ce0' -Arguments @{ workloadsFile = "$workloadsFile" }); return (New-YurunaResultManifest -Success $false -ErrorMessage "context.chart cannot be null or empty in $workloadsFile" -FailureClass 'config_error' -DurationMs $sw.ElapsedMilliseconds); }
-    $chartFolder = Resolve-Path -Path (Join-Path -Path $project_root -ChildPath "workloads/$chartName")
+    $chartFolder = Resolve-Path -Path (Join-Path -Path $ProjectRoot -ChildPath "workloads/$chartName")
     if (-Not (Test-Path -Path $chartFolder)) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_24a5e116f61aa042' -Arguments @{ contextName = "$contextName"; chartName = "$chartName"; chartFolder = "$chartFolder" }); return (New-YurunaResultManifest -Success $false -ErrorMessage "workload[$contextName] chart[$chartName] folder not found: $chartFolder" -FailureClass 'config_error' -DurationMs $sw.ElapsedMilliseconds); }
     $installName = $ExecutionContext.InvokeCommand.ExpandString($deployment.variables['installName'])
     if ([string]::IsNullOrEmpty($installName)) {
         Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_aa8bf2f60f5da888' -Arguments @{ chartName = "$chartName"; workloadsFile = "$workloadsFile" }); return (New-YurunaResultManifest -Success $false -ErrorMessage "Chart[$chartName] missing variables['installName'] in $workloadsFile" -FailureClass 'config_error' -DurationMs $sw.ElapsedMilliseconds);
     }
-    $workFolder = Join-Path -Path $project_root -ChildPath ".yuruna/$config_subfolder/workloads/$contextName/$installName"
+    $workFolder = Join-Path -Path $ProjectRoot -ChildPath ".yuruna/$ConfigSubfolder/workloads/$contextName/$installName"
     # The chart goes into an emptied folder: a template the chart no longer
     # has must not stay behind to be installed, and a copy that fails stops the
     # deployment instead of installing what half arrived. The folder is emptied
     # only inside the project's .yuruna tree.
-    $workBase = [IO.Path]::GetFullPath((Join-Path -Path $project_root -ChildPath '.yuruna'))
+    $workBase = [IO.Path]::GetFullPath((Join-Path -Path $ProjectRoot -ChildPath '.yuruna'))
     $workFolder = [IO.Path]::GetFullPath($workFolder)
     if (-not $workFolder.StartsWith($workBase + [IO.Path]::DirectorySeparatorChar, [StringComparison]::Ordinal)) {
         return (New-YurunaResultManifest -Success $false -ErrorMessage "Chart[$chartName] work folder $workFolder is outside $workBase; check variables['installName'] in $workloadsFile" -FailureClass 'config_error' -DurationMs $sw.ElapsedMilliseconds)
@@ -234,8 +234,8 @@ function Invoke-WorkloadToolDeployment {
     [OutputType([hashtable])]
     param (
         $kind,
-        $project_root,
-        $config_subfolder,
+        $ProjectRoot,
+        $ConfigSubfolder,
         $contextName,
         $deployment,
         $deploymentVars,
@@ -259,7 +259,7 @@ function Invoke-WorkloadToolDeployment {
     $expression = "$($kind.CommandPrefix)$value"
     $toolName = $kind.ToolName
 
-    $workFolder = Join-Path -Path $project_root -ChildPath ".yuruna/$config_subfolder/workloads/$contextName"
+    $workFolder = Join-Path -Path $ProjectRoot -ChildPath ".yuruna/$ConfigSubfolder/workloads/$contextName"
     $workFolder = Resolve-Path -Path $workFolder
     Set-Item -Path Env:workFolder -Value ${workFolder}
     Push-Location $workFolder -ErrorAction Stop
@@ -342,16 +342,16 @@ function Publish-WorkloadList {
     .SYNOPSIS
         Publish the workloads of a configuration through the deploy phase
         ledger: its pass ends the deployment's run, and its failure lets a
-        retry reuse the phases before it (Yuruna.DeployLedger).
+        retry reuse the phases before it (Yuruna.DeploymentPhaseLedger).
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
     param (
-        $project_root,
-        $config_subfolder
+        $ProjectRoot,
+        $ConfigSubfolder
     )
-    return (Invoke-YurunaDeployPhase -ProjectRoot ([string]$project_root) -ConfigSubfolder ([string]$config_subfolder) -Phase 'workloads' `
-        -Operation { Invoke-WorkloadListPublish $project_root $config_subfolder })
+    return (Invoke-YurunaDeployPhase -ProjectRoot ([string]$ProjectRoot) -ConfigSubfolder ([string]$ConfigSubfolder) -Phase 'workloads' `
+        -Operation { Invoke-WorkloadListPublish $ProjectRoot $ConfigSubfolder })
 }
 
 function Invoke-WorkloadListPublish {
@@ -371,34 +371,34 @@ function Invoke-WorkloadListPublish {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param (
-        $project_root,
-        $config_subfolder
+        $ProjectRoot,
+        $ConfigSubfolder
     )
 
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    if (!(Confirm-WorkloadList $project_root $config_subfolder)) { return (New-YurunaResultManifest -Success $false -ErrorMessage "Confirm-WorkloadList failed for $project_root / $config_subfolder" -FailureClass 'config_error' -DurationMs $sw.ElapsedMilliseconds); }
+    if (!(Confirm-WorkloadList $ProjectRoot $ConfigSubfolder)) { return (New-YurunaResultManifest -Success $false -ErrorMessage "Confirm-WorkloadList failed for $ProjectRoot / $ConfigSubfolder" -FailureClass 'config_error' -DurationMs $sw.ElapsedMilliseconds); }
     Write-Debug "---- Publish Workloads"
-    $workloadsFile = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/workloads.yml"
+    $workloadsFile = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/workloads.yml"
     if (-Not (Test-Path -Path $workloadsFile)) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_e62e8faba8815e88' -Arguments @{ workloadsFile = "$workloadsFile" }); return (New-YurunaResultManifest -Success $false -ErrorMessage "File not found: $workloadsFile" -FailureClass 'config_error' -DurationMs $sw.ElapsedMilliseconds); }
-    $workloadsYaml = ConvertFrom-File $workloadsFile
+    $workloadsYaml = Read-YamlFile $workloadsFile
     if ($null -eq $workloadsYaml) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_99a7029eb87427d9' -Arguments @{ workloadsFile = "$workloadsFile" }); return (New-YurunaResultManifest -Success $true -Skipped $true -DurationMs $sw.ElapsedMilliseconds); }
     if ($null -eq $workloadsYaml.workloads) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_99a7029eb87427d9' -Arguments @{ workloadsFile = "$workloadsFile" }); return (New-YurunaResultManifest -Success $true -Skipped $true -DurationMs $sw.ElapsedMilliseconds); }
 
-    $workFolder = Join-Path -Path $project_root -ChildPath ".yuruna/$config_subfolder/workloads"
+    $workFolder = Join-Path -Path $ProjectRoot -ChildPath ".yuruna/$ConfigSubfolder/workloads"
     $null = New-Item -ItemType Directory -Force -Path $workFolder -ErrorAction SilentlyContinue
     $workFolder = Resolve-Path -Path $workFolder
     New-YurunaTimestampedBackup -SourceFile $workloadsFile -WorkFolder $workFolder -Prefix 'workloads'
 
-    $resourcesOutputFile = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/resources.output.yml"
+    $resourcesOutputFile = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/resources.output.yml"
     $resourcesOutputYaml = $null
     if (Test-Path -Path $resourcesOutputFile) {
-        $resourcesOutputYaml = ConvertFrom-File $resourcesOutputFile
+        $resourcesOutputYaml = Read-YamlFile $resourcesOutputFile
     }
     else {
         # Allow phased workload deployment by reusing an upper-level resource output
-        $resourcesOutputFile = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/../resources.output.yml"
+        $resourcesOutputFile = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/../resources.output.yml"
         if (Test-Path -Path $resourcesOutputFile) {
-            $resourcesOutputYaml = ConvertFrom-File $resourcesOutputFile
+            $resourcesOutputYaml = Read-YamlFile $resourcesOutputFile
         }
     }
 
@@ -415,7 +415,7 @@ function Invoke-WorkloadListPublish {
         $contextName = $ExecutionContext.InvokeCommand.ExpandString($workload['context'])
         Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_413b7cf0cb658ee6' -Arguments @{ contextName = "$contextName" })
         if ([string]::IsNullOrEmpty($contextName)) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_5dcf5d347e3917c0' -Arguments @{ workloadsFile = "$workloadsFile" }); return (New-YurunaResultManifest -Success $false -ErrorMessage "workloads.context cannot be null or empty in $workloadsFile" -FailureClass 'config_error' -DurationMs $sw.ElapsedMilliseconds); }
-        $workFolder = Join-Path -Path $project_root -ChildPath ".yuruna/$config_subfolder/workloads/$contextName"
+        $workFolder = Join-Path -Path $ProjectRoot -ChildPath ".yuruna/$ConfigSubfolder/workloads/$contextName"
         if (-Not ([string]::IsNullOrEmpty($workFolder))) {
             $resolvedFolder = Resolve-Path -Path $workFolder -ErrorAction SilentlyContinue
             if (-Not ([string]::IsNullOrEmpty($resolvedFolder))) {
@@ -428,7 +428,7 @@ function Invoke-WorkloadListPublish {
 
         Set-ExpandedVariableHashtable -Variables $workload.variables -DebugLabel 'workloadVariables'
 
-        $workFolder = Join-Path -Path $project_root -ChildPath ".yuruna/$config_subfolder/workloads/$contextName"
+        $workFolder = Join-Path -Path $ProjectRoot -ChildPath ".yuruna/$ConfigSubfolder/workloads/$contextName"
         $null = New-Item -ItemType Directory -Force -Path $workFolder -ErrorAction SilentlyContinue
         # Restore only a successfully read original context; a failed read must
         # never overwrite the operator's selection. All context calls are bounded.
@@ -485,10 +485,10 @@ function Invoke-WorkloadListPublish {
             Set-ExpandedVariableHashtable -Variables $deployment.variables -Sink $deploymentVars -DebugLabel 'deploymentVariables' -WarnOnEmpty
 
             if ($kind.IsChart) {
-                $deploymentFailure = Invoke-WorkloadChartDeployment -project_root $project_root -config_subfolder $config_subfolder -contextName $contextName -deployment $deployment -deploymentVars $deploymentVars -workloadsFile $workloadsFile -sw $sw -GlobalVariables $workloadsYaml.globalVariables
+                $deploymentFailure = Invoke-WorkloadChartDeployment -ProjectRoot $ProjectRoot -ConfigSubfolder $ConfigSubfolder -contextName $contextName -deployment $deployment -deploymentVars $deploymentVars -workloadsFile $workloadsFile -sw $sw -GlobalVariables $workloadsYaml.globalVariables
             }
             else {
-                $deploymentFailure = Invoke-WorkloadToolDeployment -kind $kind -project_root $project_root -config_subfolder $config_subfolder -contextName $contextName -deployment $deployment -deploymentVars $deploymentVars -sw $sw -GlobalVariables $workloadsYaml.globalVariables
+                $deploymentFailure = Invoke-WorkloadToolDeployment -kind $kind -ProjectRoot $ProjectRoot -ConfigSubfolder $ConfigSubfolder -contextName $contextName -deployment $deployment -deploymentVars $deploymentVars -sw $sw -GlobalVariables $workloadsYaml.globalVariables
             }
             if ($null -ne $deploymentFailure) { return $deploymentFailure }
         }

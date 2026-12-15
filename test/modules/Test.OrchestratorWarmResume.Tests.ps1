@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4229269d-af79-433d-acb6-d4997d18a139
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,7 +44,7 @@ BeforeAll {
         & $script:Orchestrator {
             param($Entry, $Run, $Config)
             Invoke-OrchestratorWarmResume -Entry $Entry -FailedRun $Run -AttemptStartUtc ([DateTime]::UtcNow.AddMinutes(-5)) `
-                -RepoRoot '/repo' -SequencesDir '/seq' -HostType 'host.ubuntu.kvm' -Config $Config
+                -RepoRoot '/repo' -SequencesDir '/seq' -HostPlatform 'host.ubuntu.kvm' -Config $Config
         } $script:Entry $FailedRun $Config
     }
 }
@@ -125,7 +125,7 @@ Describe 'Invoke-OrchestratorGuestRun resumes at the chain step of a sequence-lo
             & $script:Orchestrator {
                 param($From, $Step)
                 Invoke-OrchestratorGuestRun -Sequence @{ guestPrerequisites = @{ 'ubuntu.server.26' = 'x' } } -SequencePath '/seq/inner-a.yml' -Name 'inner-a' `
-                    -RepoRoot '/repo' -SequencesDir '/seq' -HostType 'host.ubuntu.kvm' -Config @{ vmStart = @{} } `
+                    -RepoRoot '/repo' -SequencesDir '/seq' -HostPlatform 'host.ubuntu.kvm' -Config @{ vmStart = @{} } `
                     -ResumeFromSequence $From -ResumeFromStep $Step
             } $ResumeFromSequence $ResumeFromStep
         }

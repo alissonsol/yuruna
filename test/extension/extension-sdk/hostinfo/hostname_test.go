@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestHostNameKeepsTheVMName(t *testing.T) {
+func TestHostnameKeepsTheVMName(t *testing.T) {
 	cases := []struct {
 		read string
 		want string
@@ -20,16 +20,16 @@ func TestHostNameKeepsTheVMName(t *testing.T) {
 		{"", ""},
 	}
 	for _, c := range cases {
-		got := hostName(func() (string, error) { return c.read, nil })
+		got := readHostname(func() (string, error) { return c.read, nil })
 		if got != c.want {
-			t.Errorf("hostName(%q) = %q, want %q", c.read, got, c.want)
+			t.Errorf("readHostname(%q) = %q, want %q", c.read, got, c.want)
 		}
 	}
 }
 
-func TestHostNameIsEmptyWhenUnreadable(t *testing.T) {
-	got := hostName(func() (string, error) { return "ignored", errors.New("no host name") })
+func TestHostnameIsEmptyWhenUnreadable(t *testing.T) {
+	got := readHostname(func() (string, error) { return "ignored", errors.New("no hostname") })
 	if got != "" {
-		t.Errorf("hostName on a read error = %q, want empty", got)
+		t.Errorf("readHostname on a read error = %q, want empty", got)
 	}
 }

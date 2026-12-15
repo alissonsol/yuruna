@@ -23,8 +23,8 @@ properties:
     description: >
       When true, every logical username referenced by an
       active sequence must be declared in users.yml AND any populated
-      vaultKey must resolve to a non-empty vault.yml entry; Test-Config.ps1
-      blocks the cycle otherwise. A populated localOsPasswordRef is not
+      vaultKey must resolve to a non-empty vault.yml entry; Test-RunnerConfig.ps1
+      blocks the cycle otherwise. A populated localOSPasswordRef is not
       checked: the vault auto-generates it. Setting false reverts to a
       lenient fall-through (unknown logical user -> treat as local-only,
       vault auto-generates) for dev iterations.
@@ -40,7 +40,7 @@ properties:
       type: object
       additionalProperties: false
       properties:
-        localOsUser:
+        localOSUser:
           type: string
           description: >
             OS account name cloud-init creates on the guest. Defaults
@@ -71,9 +71,9 @@ properties:
             random password). Populate with a non-empty value when the
             password must be operator-supplied (e.g. real AD account);
             the vault NEVER auto-generates for a populated vaultKey,
-            so Test-Config.ps1 will block the cycle until the operator
+            so Test-RunnerConfig.ps1 will block the cycle until the operator
             stores the password under that key in vault.yml.
-        localOsPasswordRef:
+        localOSPasswordRef:
           type: string
           description: >
             Vault entry used to set the LOCAL OS account password at

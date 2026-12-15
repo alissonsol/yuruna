@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c7e1a9-5b3d-4f0e-9a6c-2d8f1b7e4a53
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -190,7 +190,7 @@ Describe 'Orchestration cycle repository provenance' {
                 function Get-CycleContext { return $nestedContext }
                 function Resolve-SequencePath { return (Join-Path $Root 'host-action.yml') }
                 function Read-SequenceFile { return @{ host = @{} } }
-                function Test-CachingProxyServiceAvailable { return $null }
+                function Resolve-CachingProxyUrl { return $null }
                 function Initialize-YurunaRuntimeDir { return $runtimeDir }
                 function Reset-StatusDocumentForCycleStart { $capture.reset++ }
                 function Initialize-StatusDocument {
@@ -238,7 +238,7 @@ Describe 'Orchestration cycle repository provenance' {
                     if ($BeforeSealBlock) { $sealArgument.BeforeSeal = $BeforeSealBlock }
                     if ($CycleCommits) { $sealArgument.GitCommits = $CycleCommits }
                     $capture.exitCode = Invoke-OrchestrationSequence -Sequence $sequence -SequencePath (Join-Path $Root 'suite.yml') `
-                        -RepoRoot $Root -SequencesDir $Root -TestRoot $Root -HostType 'host.ubuntu.kvm' -Config $config -InformationAction SilentlyContinue @sealArgument
+                        -RepoRoot $Root -SequencesDir $Root -TestRoot $Root -HostPlatform 'host.ubuntu.kvm' -Config $config -InformationAction SilentlyContinue @sealArgument
                 } finally {
                     Restore-YurunaTestEnvironment -Saved $savedRuntime
                     Restore-YurunaTestEnvironment -Saved $savedCache
@@ -377,11 +377,11 @@ Describe 'Orchestration cycle repository provenance' {
 }
 
 # Inner guest sequences of an orchestration ran without the VM sizing their
-# variables declared: the orchestrator built New-VM's arguments without the
+# variables declared: the orchestrator built New-YurunaVM's arguments without the
 # MemoryStartupBytes, Cores and ExposeVirtualizationExtensions that
 # Debug-TestSequence forwards for the same plan.
-Describe 'Orchestration guest VM sizing' {
-    It 'forwards the plan''s memory, cores and virtualization extensions to New-VM' {
+Describe 'Orchestration guest sizing' {
+    It 'forwards the plan''s memory, cores and virtualization extensions to New-YurunaVM' {
         $captured = Invoke-InOrchestrator {
             $capture = @{}
             function Test-GuestFolder { return $true }
@@ -392,25 +392,25 @@ Describe 'Orchestration guest VM sizing' {
             }
             function Clear-GuestSshUserOverride { }
             function Get-VMState { return 'absent' }
-            function New-VM {
+            function New-YurunaVM {
                 [CmdletBinding(SupportsShouldProcess)]
                 [OutputType([hashtable])]
-                param($GuestKey, $RepoRoot, $VMName, $CachingProxyServiceUrl, $MemoryStartupBytes, $Cores, $ExposeVirtualizationExtensions)
-                $capture.called = @($GuestKey, $RepoRoot, $CachingProxyServiceUrl)
-                if ($PSCmdlet.ShouldProcess($VMName, 'fixture New-VM')) {
+                param($GuestKey, $RepoRoot, $VMName, $CachingProxyUrl, $MemoryStartupBytes, $Cores, $ExposeVirtualizationExtensions)
+                $capture.called = @($GuestKey, $RepoRoot, $CachingProxyUrl)
+                if ($PSCmdlet.ShouldProcess($VMName, 'fixture New-YurunaVM')) {
                     $capture.memory = $MemoryStartupBytes; $capture.cores = $Cores; $capture.expose = $ExposeVirtualizationExtensions
                 }
-                return @{ success = $false; errorMessage = 'fixture stops after New-VM' }
+                return @{ success = $false; errorMessage = 'fixture stops after New-YurunaVM' }
             }
             $run = Invoke-OrchestratorGuestRun -Sequence @{ guestPrerequisites = @{ 'ubuntu.server.24' = @{} } } -SequencePath 'inner.yml' -Name 'inner' `
-                -RepoRoot $TestDrive -SequencesDir $TestDrive -HostType 'host.ubuntu.kvm' -Config @{ vmStart = @{} } -InformationAction SilentlyContinue
+                -RepoRoot $TestDrive -SequencesDir $TestDrive -HostPlatform 'host.ubuntu.kvm' -Config @{ vmStart = @{} } -InformationAction SilentlyContinue
             $capture.ok = $run.ok
             return $capture
         }
-        Assert-False $captured.ok 'the fixture stops the run at New-VM'
-        Assert-Equal 8GB $captured.memory -Because 'variables.memoryStartupBytes reaches New-VM'
-        Assert-Equal 4 $captured.cores -Because 'variables.cores reaches New-VM'
-        Assert-True ([bool]$captured.expose) 'variables.exposeVirtualizationExtensions reaches New-VM'
+        Assert-False $captured.ok 'the fixture stops the run at New-YurunaVM'
+        Assert-Equal 8GB $captured.memory -Because 'variables.memoryStartupBytes reaches New-YurunaVM'
+        Assert-Equal 4 $captured.cores -Because 'variables.cores reaches New-YurunaVM'
+        Assert-True ([bool]$captured.expose) 'variables.exposeVirtualizationExtensions reaches New-YurunaVM'
     }
 }
 
@@ -425,10 +425,10 @@ Describe 'Orchestration cycle-start host diagnostic' {
         $modules = Split-Path -Parent $PSCommandPath
         # The capture belongs to the runner's module; the orchestrator reaches it
         # through the global command table, as it does in the runner's process.
-        Import-Module (Join-Path $modules 'Test.RunnerInnerLoop.psm1') -Force -Global -DisableNameChecking
+        Import-Module (Join-Path $modules 'Test.InnerRunner.psm1') -Force -Global -DisableNameChecking
         $script:Dispatch = @{}
         foreach ($entryPoint in @(
-                @{ Name = 'runner'; Path = (Join-Path $modules 'Test.RunnerInnerLoop.psm1') }
+                @{ Name = 'runner'; Path = (Join-Path $modules 'Test.InnerRunner.psm1') }
                 @{ Name = 'standalone'; Path = (Join-Path (Split-Path -Parent $modules) 'Debug-TestSequence.ps1') }
             )) {
             $calls = @((Get-YurunaTestFileAst -Path $entryPoint.Path).FindAll({ param($n)
@@ -472,7 +472,7 @@ Describe 'Orchestration cycle-start host diagnostic' {
                     function Get-CycleContext { return $nestedContext }
                     function Resolve-SequencePath { return (Join-Path $Root 'host-action.yml') }
                     function Read-SequenceFile { return @{ host = @{} } }
-                    function Test-CachingProxyServiceAvailable { return $null }
+                    function Resolve-CachingProxyUrl { return $null }
                     function Initialize-YurunaRuntimeDir { return $env:YURUNA_RUNTIME_DIR }
                     # The real owner opens the transcript, which publishes the cycle folder.
                     function Register-StandaloneCycle {
@@ -508,11 +508,11 @@ Describe 'Orchestration cycle-start host diagnostic' {
                     $orchestrationDoc = $topLevelDoc = @{ name = 'suite'; steps = @(@{ action = 'InvokeTestSequence'; sequence = 'host-action' }) }
                     $orchestrationPath = $SequencePath = Join-Path $Root 'suite.yml'
                     $RepoRoot = $SequencesDir = $TestRoot = $Root
-                    $HostType = 'host.ubuntu.kvm'
+                    $HostPlatform = 'host.ubuntu.kvm'
                     $Config = @{ repositories = @{}; vmStart = @{} }
                     $decideBeforeSeal = { param($Status, $Reason) $null = $Status, $Reason }
                     $ShowSensitive = $false
-                    $null = @($orchestrationDoc, $topLevelDoc, $orchestrationPath, $SequencePath, $RepoRoot, $SequencesDir, $TestRoot, $HostType, $Config, $decideBeforeSeal, $ShowSensitive)
+                    $null = @($orchestrationDoc, $topLevelDoc, $orchestrationPath, $SequencePath, $RepoRoot, $SequencesDir, $TestRoot, $HostPlatform, $Config, $decideBeforeSeal, $ShowSensitive)
                     $streams = @(. ([scriptblock]::Create($Text)) 6>&1 3>&1)
                     $capture.Output = @($streams | Where-Object { $_ -isnot [System.Management.Automation.InformationRecord] -and $_ -isnot [System.Management.Automation.WarningRecord] })
                     $capture.Information = @($streams | Where-Object { $_ -is [System.Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData })
@@ -610,7 +610,7 @@ Describe 'Orchestration entry failure event' {
         # The real record builder and infra-failure writer, which the
         # orchestrator reaches through the global command table, as in the runner.
         Import-Module (Join-Path $modules 'Test.SequenceFailureState.psm1') -Force -Global -DisableNameChecking -WarningAction SilentlyContinue
-        Import-Module (Join-Path $modules 'Test.RunnerInnerLoop.psm1') -Force -Global -DisableNameChecking -WarningAction SilentlyContinue
+        Import-Module (Join-Path $modules 'Test.InnerRunner.psm1') -Force -Global -DisableNameChecking -WarningAction SilentlyContinue
         $script:EntryRoot = Join-Path $TestDrive 'entry-failure-event'
         $null = New-YurunaTestGitRepository -Path $script:EntryRoot -CommitMessage 'Fixture framework'
 
@@ -627,7 +627,7 @@ Describe 'Orchestration entry failure event' {
                 function Get-CycleContext { return $null }
                 function Resolve-SequencePath { return (Join-Path $Root 'initialize-lab.yml') }
                 function Read-SequenceFile { return @{ host = @{} } }
-                function Test-CachingProxyServiceAvailable { return $null }
+                function Resolve-CachingProxyUrl { return $null }
                 function Initialize-YurunaRuntimeDir { return $runtimeDir }
                 function Reset-StatusDocumentForCycleStart { }
                 function Initialize-StatusDocument { return '2026-01-01T00:00:00Z' }
@@ -662,7 +662,7 @@ Describe 'Orchestration entry failure event' {
                     $config = @{ repositories = @{ frameworkUrl = 'https://github.com/example/framework'; projectUrl = '' }; vmStart = @{} }
                     $sequence = @{ name = 'suite'; steps = @(@{ action = 'InvokeTestSequence'; sequence = 'initialize-lab' }) }
                     return (Invoke-OrchestrationSequence -Sequence $sequence -SequencePath (Join-Path $Root 'suite.yml') `
-                        -RepoRoot $Root -SequencesDir $Root -TestRoot $Root -HostType 'host.ubuntu.kvm' -Config $config -InformationAction SilentlyContinue)
+                        -RepoRoot $Root -SequencesDir $Root -TestRoot $Root -HostPlatform 'host.ubuntu.kvm' -Config $config -InformationAction SilentlyContinue)
                 } finally {
                     Restore-YurunaTestEnvironment -Saved $savedRuntime
                     Restore-YurunaTestEnvironment -Saved $savedCache

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42332a75-ac63-4075-9383-e02c25254b0b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,7 +34,7 @@ BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking -Global
-    Import-Module (Join-Path $repoRoot 'test/modules/Test.CachingProxyService.psm1') -Force -DisableNameChecking -Global
+    Import-Module (Join-Path $repoRoot 'test/modules/Test.CachingProxy.psm1') -Force -DisableNameChecking -Global
 
     $script:WarmSetsHeld = @'
 yuruna_prewarm_state_available 1
@@ -98,7 +98,7 @@ Describe 'A host can install another zot release without changing code' {
 
 Describe 'The cycle-start registry wait stops on an incompatible zot release' {
     It 'names the release, the refused image and the mode zot asks for, without probing a manifest' {
-        Mock Invoke-WebRequest -ModuleName Test.CachingProxyService {
+        Mock Invoke-WebRequest -ModuleName Test.CachingProxy {
             if ($Uri -like '*/zot-meta') { [pscustomobject]@{ StatusCode = 200; Content = $script:WarmSetsHeld + "`n" + $script:Incompatible } }
             else { [pscustomobject]@{ StatusCode = 200; Content = '' } }
         }
@@ -110,17 +110,17 @@ Describe 'The cycle-start registry wait stops on an incompatible zot release' {
         $r.Reason | Should -Match 'http\.compat docker2s2'
         $r.Reason | Should -Match 'not a cold cache'
         $r.Reason | Should -Match 'http://192\.0\.2\.7/cache-health'
-        Should -Invoke Invoke-WebRequest -ModuleName Test.CachingProxyService -ParameterFilter { $Uri -like '*/manifests/*' } -Times 0 -Exactly
+        Should -Invoke Invoke-WebRequest -ModuleName Test.CachingProxy -ParameterFilter { $Uri -like '*/manifests/*' } -Times 0 -Exactly
     }
     It 'lets a cache whose self-test repaired its configuration serve guests' {
-        Mock Invoke-WebRequest -ModuleName Test.CachingProxyService {
+        Mock Invoke-WebRequest -ModuleName Test.CachingProxy {
             if ($Uri -like '*/zot-meta') { [pscustomobject]@{ StatusCode = 200; Content = $script:WarmSetsHeld + "`n" + $script:Repaired } }
             else { [pscustomobject]@{ StatusCode = 200; Content = '' } }
         }
         (Test-CachingProxyRegistryReady -CacheIP '127.0.0.1' -Port 5000).Ready | Should -BeTrue
     }
     It 'ends the wait after one probe and says waiting does not help' {
-        Mock Test-CachingProxyRegistryReady -ModuleName Test.CachingProxyService {
+        Mock Test-CachingProxyRegistryReady -ModuleName Test.CachingProxy {
             @{ Ready = $false; Terminal = $true; Reason = "the cache's zot v2.1.23 is incompatible"; StatusCode = 200; Uri = 'u' }
         }
         $listener = New-YurunaTestTcpListener
@@ -128,7 +128,7 @@ Describe 'The cycle-start registry wait stops on an incompatible zot release' {
             $r = Wait-CachingProxyServiceSettled -CacheIP '127.0.0.1' -Port $listener.LocalEndpoint.Port `
                 -RegistryPort 5000 -RegistryTimeoutSeconds 600 -RequireRegistry -RequiredConsecutive 2 -IntervalSeconds 0 -TimeoutSeconds 20
             $r.Ready | Should -BeFalse
-            Should -Invoke Test-CachingProxyRegistryReady -ModuleName Test.CachingProxyService -Times 1 -Exactly
+            Should -Invoke Test-CachingProxyRegistryReady -ModuleName Test.CachingProxy -Times 1 -Exactly
             $text = $r.Lines -join "`n"
             $text | Should -Match 'waiting does not change that: the cache.s zot v2\.1\.23 is incompatible\. Kubernetes guest work was not started\.'
             $text | Should -Not -Match 'waiting up to 600s'
@@ -138,7 +138,7 @@ Describe 'The cycle-start registry wait stops on an incompatible zot release' {
 
 Describe 'The build reports the cache''s verdict on its zot release' {
     It 'fails on an incompatible release and prints the cache''s own fix instructions' {
-        Mock Invoke-WebRequest -ModuleName Test.CachingProxyService {
+        Mock Invoke-WebRequest -ModuleName Test.CachingProxy {
             if ($Uri -like '*/zot-meta') { [pscustomobject]@{ StatusCode = 200; Content = $script:Incompatible } }
             else { [pscustomobject]@{ StatusCode = 200; Content = $script:HealthPage } }
         }
@@ -152,7 +152,7 @@ Describe 'The build reports the cache''s verdict on its zot release' {
         $text | Should -Match 'Kubernetes guests stop at their control-plane warm pass'
     }
     It 'warns about a repaired configuration and passes a release that syncs' {
-        Mock Invoke-WebRequest -ModuleName Test.CachingProxyService {
+        Mock Invoke-WebRequest -ModuleName Test.CachingProxy {
             if ($Uri -like '*/zot-meta') { [pscustomobject]@{ StatusCode = 200; Content = $script:Repaired } }
             else { [pscustomobject]@{ StatusCode = 404; Content = '' } }
         }
@@ -162,8 +162,8 @@ Describe 'The build reports the cache''s verdict on its zot release' {
     }
     It 'waits for the verdict, then sets the exit code from it' {
         $script:polls = 0
-        Mock Start-Sleep -ModuleName Test.CachingProxyService { }
-        Mock Get-CachingProxyZotSelfTestReport -ModuleName Test.CachingProxyService {
+        Mock Start-Sleep -ModuleName Test.CachingProxy { }
+        Mock Get-CachingProxyZotSelfTestReport -ModuleName Test.CachingProxy {
             $script:polls++
             if ($script:polls -lt 3) { @{ Level = 'PENDING'; Lines = @('  [WAIT]') } }
             else { @{ Level = 'FAIL'; Lines = @('  [FAIL] zot sync self-test') } }
@@ -174,8 +174,8 @@ Describe 'The build reports the cache''s verdict on its zot release' {
         $script:polls | Should -Be 3
     }
     It 'leaves a build without a verdict in time to finish, and says where to look' {
-        Mock Start-Sleep -ModuleName Test.CachingProxyService { }
-        Mock Get-CachingProxyZotSelfTestReport -ModuleName Test.CachingProxyService { @{ Level = 'PENDING'; Lines = @() } }
+        Mock Start-Sleep -ModuleName Test.CachingProxy { }
+        Mock Get-CachingProxyZotSelfTestReport -ModuleName Test.CachingProxy { @{ Level = 'PENDING'; Lines = @() } }
         $r = Wait-CachingProxyZotSelfTest -CacheIP '192.0.2.7' -TimeoutSeconds 0 -InformationAction SilentlyContinue
         $r.ExitCode | Should -Be 0
         ($r.Lines -join "`n") | Should -Match 'http://192\.0\.2\.7/cache-health shows the verdict'

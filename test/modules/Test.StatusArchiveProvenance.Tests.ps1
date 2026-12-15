@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ebb62d-e1a8-4c57-811c-f982498db617
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -37,7 +37,7 @@ $script:RepoRoot    = Get-YurunaTestRepoRoot -SuiteDirectory $here
 Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
 $script:ServicePath = Join-Path $script:RepoRoot 'test/service/Start-HostService.ps1'
-$script:RuntimePath = Join-Path $script:RepoRoot 'test/service/Invoke-HostServiceRuntime.ps1'
+$script:RuntimePath = Join-Path $script:RepoRoot 'test/service/Start-HostServiceListener.ps1'
 $script:DiagnosticsGoPath = Join-Path $script:RepoRoot `
     'test/extension/pool-control-service/server/internal/httpsrv/diagnostics.go'
 

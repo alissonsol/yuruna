@@ -20,17 +20,17 @@ Prerequisite: every lab machine has completed the
 user). The shared services are built once, on the most powerful
 machine; every other machine points at them.
 
-> **Shortcut for the Syzygy host.** [install/setup.ps1](../install/setup.ps1)
+> **Shortcut for the Syzygy host.** [install/Invoke-YurunaSetup.ps1](../install/Invoke-YurunaSetup.ps1)
 > runs the shared-services half of this quickstart --
 > [A.1](#a1-enable-test-automation-every-machine)-[A.6](#a6-bring-up-the-first-machine)
 > -- as one guided command:
 >
 > ```
-> pwsh install/setup.ps1    # choose "Lab"
+> pwsh install/Invoke-YurunaSetup.ps1    # choose "Lab"
 > ```
 >
 > It runs the scripts below on the Syzygy host. On each joining machine, run
-> setup and choose **Join lab with Syzygy server?**, or follow the manual
+> setup and choose **Join an existing Syzygy lab?**, or follow the manual
 > steps in [A.7](#a7-enroll-each-additional-machine). Re-running on the Syzygy host adopts healthy
 > service VMs; `-Rebuild` replaces them (~15 minutes for the proxy).
 > Coverage, `-WhatIf`, and unattended runs:
@@ -44,7 +44,7 @@ machine; every other machine points at them.
 
 "Elevated" means an Administrator PowerShell on Windows. Run commands
 from the `yuruna` folder. The one Windows
-exception is `install/setup.ps1`: start it from any PowerShell and it
+exception is `install/Invoke-YurunaSetup.ps1`: start it from any PowerShell and it
 relaunches itself elevated once, up front.
 
 **On macOS and Ubuntu, do not put `sudo` in front of these scripts.**
@@ -71,7 +71,7 @@ pwsh test/lab/Enable-TestAutomation.ps1
 On Windows, sign out and back in if it reports display-scaling
 changes.
 
-**Guided path** -- on the Syzygy host, `install/setup.ps1` runs this step
+**Guided path** -- on the Syzygy host, `install/Invoke-YurunaSetup.ps1` runs this step
 (skipped if the machine only hosts services). Every other lab machine
 runs the command above by hand.
 
@@ -129,7 +129,7 @@ vault ([Setting the SMB passwords in the vault](test-config.md#setting-the-smb-p
 Machines enrolled in [A.7](#a7-enroll-each-additional-machine)
 receive both through the sync.
 
-**Guided path** -- `install/setup.ps1` runs `New-LocalLabStorage.ps1`
+**Guided path** -- `install/Invoke-YurunaSetup.ps1` runs `New-LocalLabStorage.ps1`
 on the Syzygy host when you answer that storage lives here. For a NAS, first
 create the shares and accounts on the NAS. Setup configures and mounts
 the existing pool and stash shares. In both interactive and unattended
@@ -149,7 +149,7 @@ On the Syzygy host; elevated on Windows, unelevated on
 macOS ([B.3](#42383647-000e)):
 
 ```
-pwsh test/service/Start-CachingProxyServiceVM.ps1
+pwsh test/service/Start-CacheVM.ps1
 ```
 
 Note the cache VM's IP the script prints -- every machine's
@@ -158,9 +158,9 @@ points at it.
 
 In Grafana, the "Lab token" tile on the Yuruna hosts dashboard shows the
 six-character lab token used to enroll hosts. It rotates about
-once a minute -- read it fresh each time you run `Set-LabToken.ps1`.
+once a minute -- read it fresh each time you run `Register-LabHost.ps1`.
 
-**Guided path** -- `install/setup.ps1` starts this VM, waits for the
+**Guided path** -- `install/Invoke-YurunaSetup.ps1` starts this VM, waits for the
 pool aggregator, and writes **this** machine's
 `vmStart.cachingProxyIPAddress`. Every other machine gets the value by hand
 or through the sync.
@@ -173,10 +173,10 @@ Elevated on Windows, unelevated on macOS; needs the A.2 configuration
 on this machine ([B.4](#b4-start-the-stash-service)):
 
 ```
-pwsh test/service/Start-StashServiceVM.ps1
+pwsh test/service/Start-StashVM.ps1
 ```
 
-**Guided path** -- `install/setup.ps1` starts it once storage is
+**Guided path** -- `install/Invoke-YurunaSetup.ps1` starts it once storage is
 configured; otherwise it lists the stash service as skipped.
 
 <a id="42383647-0007"></a>
@@ -187,15 +187,15 @@ Elevated on Windows, unelevated on macOS
 ([B.5](#b5-start-the-pool-control-service)):
 
 ```
-pwsh test/service/Start-PoolControlServiceVM.ps1
-pwsh test/lab/Set-LabToken.ps1 -LabToken <code>
+pwsh test/service/Start-PoolControlVM.ps1
+pwsh test/lab/Register-LabHost.ps1 -LabToken <code>
 ```
 
 `<code>` is the current "Lab token" tile value
-([A.3](#42383647-0005)); `Set-LabToken.ps1`
+([A.3](#42383647-0005)); `Register-LabHost.ps1`
 enrolls this host in the lab.
 
-**Guided path** -- `install/setup.ps1` does both lines, reading the
+**Guided path** -- `install/Invoke-YurunaSetup.ps1` does both lines, reading the
 rotating token where the tile reads it, from the dashboard's Prometheus
 data source -- no tile to copy -- and printing a copy-pasteable command if it could not. It
 also ensures the lab's Syzygy pool exists and validates the configuration store;
@@ -215,24 +215,24 @@ On the machine that will run cycles first: edit
 validate, and run ([B.6](#b6-configure-the-first-machine)):
 
 ```
-pwsh test/lab/Set-LabToken.ps1 -LabToken <code>
-pwsh test/Test-Config.ps1
-pwsh test/Invoke-TestProject.ps1
+pwsh test/lab/Register-LabHost.ps1 -LabToken <code>
+pwsh test/Test-RunnerConfig.ps1
+pwsh test/Invoke-ProjectCycle.ps1
 pwsh test/Start-TestRunner.ps1
 ```
 
-Skip `Set-LabToken.ps1` if this is the Syzygy host --
+Skip `Register-LabHost.ps1` if this is the Syzygy host --
 [A.5](#a5-start-the-pool-control-service) already enrolled it. Fix
-every `Test-Config` FAIL; debug `Invoke-TestProject` until green; then
+every `Test-RunnerConfig` FAIL; debug `Invoke-ProjectCycle` until green; then
 leave the runner cycling -- it serves the status page at
 `http://<host>:8080/`.
 
-**Guided path** -- on the Syzygy host, `install/setup.ps1` has already
+**Guided path** -- on the Syzygy host, `install/Invoke-YurunaSetup.ps1` has already
 created `config/current/test.config.yml`, set `repositories.projectUrl` (if
-given) and `vmStart.cachingProxyIPAddress`, and run this `Test-Config` gate;
+given) and `vmStart.cachingProxyIPAddress`, and run this `Test-RunnerConfig` gate;
 the [A.5](#a5-start-the-pool-control-service) enrollment also seeds
 `pool.enabled` and `pool.configurationRepositoryUrl`. `guestSequence` and `GH_TOKEN`
-are never touched. It runs no cycles -- `Invoke-TestProject.ps1` and
+are never touched. It runs no cycles -- `Invoke-ProjectCycle.ps1` and
 `Start-TestRunner.ps1` are left to you.
 
 <a id="42383647-0009"></a>
@@ -242,27 +242,27 @@ are never touched. It runs no cycles -- `Invoke-TestProject.ps1` and
 > **First time, or a machine that still needs its test account?**
 > [Adding a machine to a lab](lab-new-machine.md) walks this same
 > sequence in full -- creating the account, signing into it, the GitHub
-> credential, and the first `Test-Config.ps1` report.
+> credential, and the first `Test-RunnerConfig.ps1` report.
 
 On each remaining machine ([B.7](#b7-each-additional-machine)):
 
 ```
-pwsh test/lab/Set-LabToken.ps1 -LabToken <code>
+pwsh test/lab/Register-LabHost.ps1 -LabToken <code>
 pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <ip-or-name>
-pwsh test/Invoke-TestProject.ps1
+pwsh test/Invoke-ProjectCycle.ps1
 ```
 
 The sync copies the reference host's config converted for this host
-and finishes by running `Test-Config.ps1`.
+and finishes by running `Test-RunnerConfig.ps1`.
 
 If the machine was previously a **standalone host**, run
-`pwsh test/pool/Convert-ToPoolWorker.ps1 -ReferenceHost <ip-or-name>` in
+`pwsh test/pool/ConvertTo-PoolWorker.ps1 -ReferenceHost <ip-or-name>` in
 place of the sync. It does the same sync and then retires the local
 services the lab now provides -- which otherwise keep winning the
 lookup and quietly serve this host's cycles
 ([B.7](#b7-each-additional-machine)).
 
-Once `Invoke-TestProject`
+Once `Invoke-ProjectCycle`
 is green, open the pool control service UI at
 `http://<pool-control-service-vm-ip>/`, add the host to a pool on its Hosts
 page, and set that pool's Framework URL and Project URL on its Pools page,
@@ -272,17 +272,17 @@ then:
 pwsh test/Start-TestRunner.ps1
 ```
 
-**Guided path** -- run `pwsh install/setup.ps1` on the machine joining the lab.
-Choose **1** (Yes) at **Join lab with Syzygy server?** and enter the caching proxy's
+**Guided path** -- run `pwsh install/Invoke-YurunaSetup.ps1` on the machine joining the lab.
+Choose **1** (Yes) at **Join an existing Syzygy lab?** and enter the caching proxy's
 landing URL. Setup discovers the lab services, enrolls the host, configures its
 pool settings, and assigns it to the lab's Syzygy pool if it has no pool
 membership, or to `default` in a lab set up before Syzygy pools. With neither
 pool, the host stays unassigned and setup warns. It asks for confirmation
 before retiring local service VMs or shares. After joining, setup offers to
-enable test automation and then runs `Test-Config.ps1`.
+enable test automation and then runs `Test-RunnerConfig.ps1`.
 If automation was enabled and setup finishes without failures or unmet
 conditions, setup leaves the prompt in `test/` and prints
-`pwsh -NoProfile -File ./Start-Runner.ps1`.
+`pwsh -NoProfile -File ./Start-RunnerConsole.ps1`.
 
 ---
 
@@ -297,7 +297,7 @@ conditions, setup leaves the prompt in `test/` and prints
 ### B.0 Guided setup on a Syzygy host
 
 Reference for the shortcut at the top of this guide. In lab mode
-`install/setup.ps1` covers, on the Syzygy host only: host settings
+`install/Invoke-YurunaSetup.ps1` covers, on the Syzygy host only: host settings
 ([A.1](#a1-enable-test-automation-every-machine)), storage
 ([A.2](#a2-create-lab-storage)), the caching proxy
 ([A.3](#42383647-0005)), stash
@@ -325,7 +325,7 @@ An interactive run writes the answers it *resolved* to
 `config/current/setup.answers.lab.yml`; feed that back with `-AnswerFile` to
 build the next Syzygy host the same way. The only lab key is `lab.name` on
 top of the standalone set. The Syzygy's pool is not a choice. It is named
-`syzygy-<host type>-N`, as in `syzygy-macos-159`, where `N` is the suffix
+`syzygy-<host platform>-N`, as in `syzygy-macos-159`, where `N` is the suffix
 of the service VM names. Every run creates it in the configuration store
 when it is missing and leaves an existing one untouched. A `default` pool
 from an older lab stays beside it. `test/lab/Start-Syzygy.ps1` creates the
@@ -365,7 +365,7 @@ Details: `host/<platform>/Enable-TestAutomation.ps1`.
 **Putting a machine back** -- `pwsh test/lab/Disable-TestAutomation.ps1` is
 the inverse; full breakdown:
 [operator.md](operator.md#putting-the-machine-back). On a lab machine,
-`-StopServices` also stops the caching proxy, stash and pool control service
+`-StopServices` also stops the cache, stash and pool control
 VMs -- on the Syzygy host that takes the whole lab down,
 which is why it is off by default.
 
@@ -405,8 +405,8 @@ confirmation rules.
 The default backing directory for these shares is
 `host-data/lab-storage` in the checkout.
 
-When defining NAS storage, Start-Syzygy collects the pool, stash, and images
-share details in that order before mounting any share. The images prompts
+When defining NAS storage, Start-Syzygy collects the pool, stash, and image
+storage details in that order before mounting any share. The images prompts
 default to `//yimages-nas/work` and `yuruna-images`. Choose the share root.
 Syzygy creates `yuruna.images` directly under it and verifies access. Several
 labs can use that folder. The first upgraded start needs the images settings.
@@ -416,7 +416,7 @@ can reuse its images. Schedule the restart of the participating Syzygies togethe
 place. To delete it manually on the NAS or through SMB, first stop image
 writers in every lab that shares the folder.
 
-Choose a distinct `LabFolder` for another lab of the same host type, or
+Choose a distinct `LabFolder` for another lab of the same host platform, or
 accept sharing the existing storage. Choose **1** (Yes) at **Continue with
 current settings?** to keep a configured lab's paths. Choose **2** (No) to
 redefine storage. Storage without a `LabFolder` is not kept: Start-Syzygy
@@ -461,7 +461,7 @@ A **standalone** machine gets one more alias, `yuruna-dash`, pointing at
 the cache VM rather than at loopback: it makes the Yuruna hosts
 dashboard `http://yuruna-dash:3000/d/yuruna-pool/yuruna-hosts`, a URL
 worth bookmarking because it survives the cache VM being rebuilt onto a
-new DHCP lease. `setup.ps1` rewrites it every run from the same address
+new DHCP lease. `Invoke-YurunaSetup.ps1` rewrites it every run from the same address
 it writes into `vmStart.cachingProxyIPAddress`. A lab gets no such alias -- its
 proxy is shared, and every other machine reaches it through that config
 key instead.
@@ -491,7 +491,7 @@ them on the device, then point `networkStorage.*` at it as above.
 ### B.3 Start the caching proxy + dashboards
 
 ```
-pwsh test/service/Start-CachingProxyServiceVM.ps1
+pwsh test/service/Start-CacheVM.ps1
 ```
 
 One proxy serves the whole lab. Builds the
@@ -510,7 +510,7 @@ framework reinstalls. Details:
 ### B.4 Start the stash service
 
 ```
-pwsh test/service/Start-StashServiceVM.ps1
+pwsh test/service/Start-StashVM.ps1
 ```
 
 Brings up the `yuruna-stash-service` VM -- the lab-wide drop box for
@@ -537,7 +537,7 @@ peers use `<host-lan-ip>:2222` for stash SSH and SCP.
 ### B.5 Start the pool control service
 
 ```
-pwsh test/service/Start-PoolControlServiceVM.ps1
+pwsh test/service/Start-PoolControlVM.ps1
 ```
 
 Brings up the `yuruna-pool-control-service` VM -- operator UI + API for
@@ -552,9 +552,9 @@ download agent `:8082`). Cloud-init builds the daemon inside the guest
 ([B.2](#b2-lab-storage-pool-and-stash-shares-ideally-on-a-nas))
 first. The UI is on port 80 (`http://<pool-control-service-vm-ip>/`),
 also linked in the "Extension hosts" table on the Yuruna hosts dashboard
-in Grafana. Enroll this host with `test/lab/Set-LabToken.ps1 -LabToken <code>`
+in Grafana. Enroll this host with `test/lab/Register-LabHost.ps1 -LabToken <code>`
 (the "Lab token" tile value); the script fetches the shared
-internal authentication key into the host vault. `install/setup.ps1` does this
+internal authentication key into the host vault. `install/Invoke-YurunaSetup.ps1` does this
 for the Syzygy host -- but **auto-enrollment stays off** until an
 `autoEnrollment` block names a target pool in the configuration store's
 `pools.yml` *and* the daemon runs with `--auto-enroll`; until then, an
@@ -572,20 +572,20 @@ Each service VM has its own administrator account and vault key -- see
 
 On the machine that will run cycles first (any of them):
 
-1. **Enroll in the lab** -- `pwsh test/lab/Set-LabToken.ps1 -LabToken
+1. **Enroll in the lab** -- `pwsh test/lab/Register-LabHost.ps1 -LabToken
    <code>` (current "Lab token" tile value); already done for the
    Syzygy host in
    [B.5](#b5-start-the-pool-control-service). Without the token the
    host still cycles standalone but never reports to the lab
    dashboards.
 2. **Configure and validate** -- edit `config/current/test.config.yml` and run
-   `pwsh test/Test-Config.ps1`
+   `pwsh test/Test-RunnerConfig.ps1`
    ([single-host operator guide B.6](operator.md#b6-configure-and-validate));
    include the `networkStorage.*` values and share passwords from
    [B.2](#b2-lab-storage-pool-and-stash-shares-ideally-on-a-nas) and
    the `vmStart.cachingProxyIPAddress` from
    [B.3](#42383647-000e).
-3. **One local cycle** -- `pwsh test/Invoke-TestProject.ps1` until green; one
+3. **One local cycle** -- `pwsh test/Invoke-ProjectCycle.ps1` until green; one
    cycle with no loop around it is the cheapest place to debug.
 4. **Continuous cycles** -- `pwsh test/Start-TestRunner.ps1`; it
    auto-starts the status page at `http://<host>:8080/`
@@ -608,16 +608,16 @@ credential, reading the first validation report):
    host:**
 
    ```
-   pwsh test/lab/Set-LabToken.ps1 -LabToken <code>
+   pwsh test/lab/Register-LabHost.ps1 -LabToken <code>
    pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <ip-or-name>
    ```
 
-   `Set-LabToken.ps1` redeems the "Lab token" tile code at the
+   `Register-LabHost.ps1` redeems the "Lab token" tile code at the
    aggregator and stores the internal authentication key in this
    host's vault. The sync then copies the reference host's
    `test.config.yml` converted for this host (share paths, mount
-   points, host aliases) and **finishes by running Test-Config.ps1**.
-   If the aggregator is unreachable, skip `Set-LabToken.ps1` and pass
+   points, host aliases) and **finishes by running Test-RunnerConfig.ps1**.
+   If the aggregator is unreachable, skip `Register-LabHost.ps1` and pass
    the raw key (from the shared-services host's vault) to the sync:
    `-InternalAuthenticationKey '<raw-key>' -SaveInternalAuthenticationKey`. No local
    caching proxy is needed -- the synced `vmStart.cachingProxyIPAddress`
@@ -627,8 +627,8 @@ credential, reading the first validation report):
    against this host's `test.config.yml.template` and stops to ask if
    the reference host is behind it -- listing retired keys it still
    uses, current keys it lacks, and keys the schema has dropped. Fix
-   at the source (`pwsh tools/Update-TestConfigNaming.ps1` +
-   `Test-Config.ps1` there), then sync again. `-AllowStaleReference`
+   at the source (`pwsh tools/Convert-RunnerConfig.ps1` +
+   `Test-RunnerConfig.ps1` there), then sync again. `-AllowStaleReference`
    accepts the drift; under `-NonInteractive` a stale reference fails
    the run without it, so an unattended sync cannot propagate a
    half-migrated config.
@@ -643,13 +643,13 @@ credential, reading the first validation report):
    restarts every registered-but-stopped service VM. Use:
 
    ```
-   pwsh test/lab/Set-LabToken.ps1 -LabToken <code>
-   pwsh test/pool/Convert-ToPoolWorker.ps1 -ReferenceHost <ip-or-name>
+   pwsh test/lab/Register-LabHost.ps1 -LabToken <code>
+   pwsh test/pool/ConvertTo-PoolWorker.ps1 -ReferenceHost <ip-or-name>
    ```
 
    It runs the sync above, then retires every local service VM
    (caching proxy, stash, pool control service, download agent) through each
-   service's own `Stop-*ServiceVM.ps1` -- which also clears the
+   service's own `Stop-*VM.ps1` -- which also clears the
    extension marker and refreshes `host.registration.json`, so the
    host drops off the dashboard's Extension hosts row within one
    aggregator poll -- drops the hosts-file aliases those services
@@ -668,14 +668,14 @@ credential, reading the first validation report):
    `yuruna-pool` / `yuruna-stash` accounts, and the loopback
    exemptions, then prints the sizes under the storage root and the
    exact command to reclaim them. Start with `-ReportOnly`.
-4. **(Recommended) one local cycle** -- `pwsh test/Invoke-TestProject.ps1` to
+4. **(Recommended) one local cycle** -- `pwsh test/Invoke-ProjectCycle.ps1` to
    prove the host green standalone before the pool drives it.
 5. **Join a pool and take assignments** -- open the pool control service UI at
    `http://<pool-control-service-vm-ip>/` (linked as "Pool control service" in the
    "Extension hosts" table on the Yuruna hosts dashboard in Grafana), add
    this host to a pool on the Hosts page, and set that pool's Framework URL
    and Project URL on the Pools page. CLI equivalent:
-   `test/pool/Add-HostToPool.ps1` + `test/pool/Set-PoolRepository.ps1`
+   `test/pool/Add-PoolMembership.ps1` + `test/pool/Set-PoolRepository.ps1`
    ([pool-admin.md](pool-admin.md)). Then start
    `pwsh test/Start-TestRunner.ps1`.
 
@@ -724,7 +724,7 @@ symptom means the scripts are out of date.
 **A service VM reports its pool or stash share as unavailable.** The
 building host resolves the NAS server name for the VM, and a name that
 exists only in another machine's hosts file resolves nowhere on a new
-one. `Start-Syzygy.ps1` and `install/setup.ps1` ask for the address of
+one. `Start-Syzygy.ps1` and `install/Invoke-YurunaSetup.ps1` ask for the address of
 such a name; to add it by hand, run from an elevated shell
 `pwsh automation/Set-HostAlias.ps1 -Hostname ypool-nas -IPAddress <NAS address>`.
 On a VM built from the current seeds, the 30-minute NAS credential
@@ -825,10 +825,10 @@ A host belongs to **at most one pool**, which is what makes the split
 meaningful. Each `-HostID` is that host's `runtime/host.uuid`:
 
 ```powershell
-pwsh test/pool/Add-HostToPool.ps1 -PoolID poola -HostID <host-1-uuid> -ConfigurationGitUrl <configuration-url>
-pwsh test/pool/Add-HostToPool.ps1 -PoolID poola -HostID <host-2-uuid> -ConfigurationGitUrl <configuration-url>
-pwsh test/pool/Add-HostToPool.ps1 -PoolID poolb -HostID <host-3-uuid> -ConfigurationGitUrl <configuration-url>
-pwsh test/pool/Add-HostToPool.ps1 -PoolID poolb -HostID <host-4-uuid> -ConfigurationGitUrl <configuration-url>
+pwsh test/pool/Add-PoolMembership.ps1 -PoolID poola -HostID <host-1-uuid> -ConfigurationGitUrl <configuration-url>
+pwsh test/pool/Add-PoolMembership.ps1 -PoolID poola -HostID <host-2-uuid> -ConfigurationGitUrl <configuration-url>
+pwsh test/pool/Add-PoolMembership.ps1 -PoolID poolb -HostID <host-3-uuid> -ConfigurationGitUrl <configuration-url>
+pwsh test/pool/Add-PoolMembership.ps1 -PoolID poolb -HostID <host-4-uuid> -ConfigurationGitUrl <configuration-url>
 ```
 
 <a id="42383647-0018"></a>
@@ -880,8 +880,8 @@ cycle finish, then remove and re-add:
 
 ```powershell
 pwsh test/pool/Set-PoolConfiguredState.ps1  -PoolID poola -State drain  -ConfigurationGitUrl <configuration-url>
-pwsh test/pool/Remove-HostFromPool.ps1   -PoolID poola -HostID <host-2-uuid> -ConfigurationGitUrl <configuration-url>
-pwsh test/pool/Add-HostToPool.ps1        -PoolID poolb -HostID <host-2-uuid> -ConfigurationGitUrl <configuration-url>
+pwsh test/pool/Remove-PoolMembership.ps1   -PoolID poola -HostID <host-2-uuid> -ConfigurationGitUrl <configuration-url>
+pwsh test/pool/Add-PoolMembership.ps1        -PoolID poolb -HostID <host-2-uuid> -ConfigurationGitUrl <configuration-url>
 pwsh test/pool/Set-PoolConfiguredState.ps1  -PoolID poola -State run    -ConfigurationGitUrl <configuration-url>
 ```
 
@@ -896,6 +896,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

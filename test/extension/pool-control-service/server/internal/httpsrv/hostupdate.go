@@ -69,7 +69,7 @@ type updateBody struct {
 }
 
 // decodeUpdateBody reads the body strictly: at most MaxUpdateRequestBytes,
-// one JSON object whose only keys are hostId, requestId, scope, drainSeconds
+// one JSON object whose only keys are hostID, requestId, scope, drainSeconds
 // and expectCommit, each once, the first four strings and drainSeconds a JSON
 // integer. A key that names drain in any other spelling is forbidden, and
 // every other key is unsupported; both are refused before anything is signed.
@@ -81,7 +81,7 @@ func decodeUpdateBody(w http.ResponseWriter, r *http.Request) (updateBody, *repa
 	if err != nil {
 		return updateBody{}, &repairRefusal{status: http.StatusBadRequest, key: "pool.host_update_body_invalid", args: map[string]any{"detail": "unreadable"}}
 	}
-	known := map[string]bool{"hostId": true, "requestId": true, "scope": true, "drainSeconds": true, "expectCommit": true}
+	known := map[string]bool{"hostID": true, "requestId": true, "scope": true, "drainSeconds": true, "expectCommit": true}
 	values, refusal := strictjson.Scalars(raw, known, normalizeFieldName)
 	if refusal != nil {
 		if refusal.Detail != "unsupported_field" {
@@ -105,10 +105,10 @@ func decodeUpdateBody(w http.ResponseWriter, r *http.Request) (updateBody, *repa
 		return s, ok
 	}
 	body := updateBody{Scope: hostupdate.ScopeRestart, DrainSeconds: hostupdate.DefaultDrainSeconds}
-	hostID, ok := text("hostId")
+	hostID, ok := text("hostID")
 	canonical, valid := hostrepair.CanonicalHostID(hostID)
 	if !ok || !valid {
-		return updateBody{}, &repairRefusal{status: http.StatusBadRequest, key: "pool.host_repair_host_id_invalid", field: "hostId"}
+		return updateBody{}, &repairRefusal{status: http.StatusBadRequest, key: "pool.host_repair_host_id_invalid", field: "hostID"}
 	}
 	body.HostID = canonical
 	if body.RequestID, ok = text("requestId"); !ok || !hostrepair.ValidRequestID(body.RequestID) {
@@ -184,7 +184,7 @@ func (s *Server) handleHostUpdate(w http.ResponseWriter, r *http.Request) {
 		s.writeRepairReply(w, locale, refusal.status, refusal.key, refusal.args, extra)
 		return
 	}
-	ids := map[string]any{"hostId": body.HostID, "requestId": body.RequestID}
+	ids := map[string]any{"hostID": body.HostID, "requestId": body.RequestID}
 
 	host, ok := s.resolveUpdateHost(ctx, w, locale, body, ids)
 	if !ok {
@@ -198,7 +198,7 @@ func (s *Server) handleHostUpdate(w http.ResponseWriter, r *http.Request) {
 	if reason := updateRefusalReason(cs, body.Scope); reason != "" {
 		s.recordHostUpdate(body, repairOutcomeUnavailable, 0, reason)
 		s.writeRepairReply(w, locale, http.StatusConflict, "pool.host_update_unavailable",
-			map[string]any{"hostId": body.HostID, "reason": reason}, mergeFields(ids, map[string]any{"hostReason": reason}))
+			map[string]any{"hostID": body.HostID, "reason": reason}, mergeFields(ids, map[string]any{"hostReason": reason}))
 		return
 	}
 
@@ -211,13 +211,13 @@ func (s *Server) handleHostUpdate(w http.ResponseWriter, r *http.Request) {
 		log.Printf("pool-control-service: host-update %s: %v", body.HostID, err)
 		s.recordHostUpdate(body, repairOutcomeControlProofMissing, 0, "")
 		s.writeRepairReply(w, locale, http.StatusServiceUnavailable, "pool.host_repair_control_proof_unavailable",
-			map[string]any{"hostId": body.HostID, "detail": controlProofFailureReason(err)}, ids)
+			map[string]any{"hostID": body.HostID, "detail": controlProofFailureReason(err)}, ids)
 		return
 	}
 	updateProof, _, err := s.updateSigner.Mint(body.HostID, body.RequestID, body.Scope, body.DrainSeconds, body.ExpectCommit, time.Now())
 	if err != nil {
 		s.recordHostUpdate(body, repairOutcomeMintFailed, 0, "")
-		s.writeRepairReply(w, locale, http.StatusInternalServerError, "pool.host_update_mint_failed", map[string]any{"hostId": body.HostID}, ids)
+		s.writeRepairReply(w, locale, http.StatusInternalServerError, "pool.host_update_mint_failed", map[string]any{"hostID": body.HostID}, ids)
 		return
 	}
 
@@ -250,19 +250,19 @@ func (s *Server) resolveUpdateHost(ctx context.Context, w http.ResponseWriter, l
 	if err != nil {
 		s.recordHostUpdate(body, repairOutcomeUnavailable, 0, repairReasonAggregatorUnreadable)
 		s.writeRepairReply(w, locale, http.StatusConflict, "pool.host_update_unavailable",
-			map[string]any{"hostId": body.HostID, "reason": repairReasonAggregatorUnreadable},
+			map[string]any{"hostID": body.HostID, "reason": repairReasonAggregatorUnreadable},
 			mergeFields(ids, map[string]any{"hostReason": repairReasonAggregatorUnreadable}))
 		return pool.Host{}, false
 	}
 	host, found := status.Host(body.HostID)
 	if !found {
 		s.recordHostUpdate(body, repairOutcomeHostUnknown, 0, "")
-		s.writeRepairReply(w, locale, http.StatusNotFound, "pool.host_repair_host_unknown", map[string]any{"hostId": body.HostID}, ids)
+		s.writeRepairReply(w, locale, http.StatusNotFound, "pool.host_repair_host_unknown", map[string]any{"hostID": body.HostID}, ids)
 		return pool.Host{}, false
 	}
 	if strings.TrimSpace(host.HostBaseURL) == "" {
 		s.recordHostUpdate(body, repairOutcomeHostAddressUnknown, 0, "")
-		s.writeRepairReply(w, locale, http.StatusConflict, "pool.host_repair_host_address_unknown", map[string]any{"hostId": body.HostID}, ids)
+		s.writeRepairReply(w, locale, http.StatusConflict, "pool.host_repair_host_address_unknown", map[string]any{"hostID": body.HostID}, ids)
 		return pool.Host{}, false
 	}
 	return host, true
@@ -276,14 +276,14 @@ func (s *Server) refuseUnreadableCapability(w http.ResponseWriter, locale i18n.C
 		log.Printf("pool-control-service: host-update %s: control status: %v", body.HostID, err)
 		s.recordHostUpdate(body, repairOutcomeUnavailable, 0, updateReasonStatusUnreadable)
 		s.writeRepairReply(w, locale, http.StatusConflict, "pool.host_update_unavailable",
-			map[string]any{"hostId": body.HostID, "reason": updateReasonStatusUnreadable},
+			map[string]any{"hostID": body.HostID, "reason": updateReasonStatusUnreadable},
 			mergeFields(ids, map[string]any{"hostReason": updateReasonStatusUnreadable}))
 		return
 	}
 	log.Printf("pool-control-service: host-update %s: control status: %v", body.HostID, err)
 	s.recordHostUpdate(body, repairOutcomeHostUnreachable, 0, "")
 	s.writeRepairReply(w, locale, http.StatusGatewayTimeout, "pool.host_repair_host_unreachable",
-		map[string]any{"hostId": body.HostID, "requestId": body.RequestID}, mergeFields(ids, map[string]any{"retryable": true}))
+		map[string]any{"hostID": body.HostID, "requestID": body.RequestID}, mergeFields(ids, map[string]any{"retryable": true}))
 }
 
 // relayUpdateRefusal maps a host's refusal of the signed request to this
@@ -295,7 +295,7 @@ func (s *Server) relayUpdateRefusal(w http.ResponseWriter, locale i18n.Context, 
 		log.Printf("pool-control-service: host-update %s: nothing sent: %v", body.HostID, err)
 		s.recordHostUpdate(body, repairOutcomeReplyInvalid, 0, "")
 		s.writeRepairReply(w, locale, http.StatusBadGateway, "pool.host_repair_reply_invalid",
-			map[string]any{"hostId": body.HostID, "detail": updateNotSentReason(err)}, ids)
+			map[string]any{"hostID": body.HostID, "detail": updateNotSentReason(err)}, ids)
 		return
 	}
 	hostReason := boundedHostReason(herr.Reason)
@@ -303,11 +303,11 @@ func (s *Server) relayUpdateRefusal(w http.ResponseWriter, locale i18n.Context, 
 	case herr.Status == 0:
 		s.recordHostUpdate(body, repairOutcomeHostUnreachable, 0, "")
 		s.writeRepairReply(w, locale, http.StatusGatewayTimeout, "pool.host_repair_host_unreachable",
-			map[string]any{"hostId": body.HostID, "requestId": body.RequestID}, mergeFields(ids, map[string]any{"retryable": true}))
+			map[string]any{"hostID": body.HostID, "requestID": body.RequestID}, mergeFields(ids, map[string]any{"retryable": true}))
 	case herr.Reason == hostctl.RepairReasonReplyInvalid:
 		s.recordHostUpdate(body, repairOutcomeReplyInvalid, herr.Status, "")
 		s.writeRepairReply(w, locale, http.StatusBadGateway, "pool.host_repair_reply_invalid",
-			map[string]any{"hostId": body.HostID, "detail": fmt.Sprintf("HTTP %d", herr.Status)}, mergeFields(ids, map[string]any{"hostStatus": herr.Status}))
+			map[string]any{"hostID": body.HostID, "detail": fmt.Sprintf("HTTP %d", herr.Status)}, mergeFields(ids, map[string]any{"hostStatus": herr.Status}))
 	case herr.Status == http.StatusConflict && herr.Reason == hostctl.RepairReasonBusy:
 		active := ""
 		if hostrepair.ValidRequestID(herr.ActiveRequestID) {
@@ -315,23 +315,23 @@ func (s *Server) relayUpdateRefusal(w http.ResponseWriter, locale i18n.Context, 
 		}
 		s.recordHostUpdate(body, repairOutcomeBusy, herr.Status, hostReason)
 		s.writeRepairReply(w, locale, http.StatusConflict, "pool.host_update_busy",
-			map[string]any{"hostId": body.HostID, "activeRequestId": active},
+			map[string]any{"hostID": body.HostID, "activeRequestId": active},
 			mergeFields(ids, map[string]any{"activeRequestId": active, "activeKind": boundedHostReason(herr.ActiveKind), "stateUrl": herr.StateURL,
 				"hostStatus": herr.Status, "hostReason": hostReason}))
 	case herr.Status == http.StatusConflict && herr.Reason == hostctl.RepairReasonRequestConflict:
 		s.recordHostUpdate(body, repairOutcomeRequestConflict, herr.Status, hostReason)
 		s.writeRepairReply(w, locale, http.StatusConflict, "pool.host_update_request_conflict",
-			map[string]any{"requestId": body.RequestID},
+			map[string]any{"requestID": body.RequestID},
 			mergeFields(ids, map[string]any{"stateUrl": herr.StateURL, "hostStatus": herr.Status, "hostReason": hostReason}))
 	case herr.Retryable:
 		s.recordHostUpdate(body, repairOutcomeHostUnavailable, herr.Status, hostReason)
 		s.writeRepairReply(w, locale, http.StatusServiceUnavailable, "pool.host_update_host_unavailable",
-			map[string]any{"hostId": body.HostID, "status": herr.Status, "hostReason": hostReason, "requestId": body.RequestID},
+			map[string]any{"hostID": body.HostID, "status": herr.Status, "hostReason": hostReason, "requestID": body.RequestID},
 			mergeFields(ids, map[string]any{"stateUrl": herr.StateURL, "hostStatus": herr.Status, "hostReason": hostReason, "retryable": true}))
 	default:
 		s.recordHostUpdate(body, repairOutcomeHostRefused, herr.Status, hostReason)
 		s.writeRepairReply(w, locale, http.StatusBadGateway, "pool.host_update_host_refused",
-			map[string]any{"hostId": body.HostID, "status": herr.Status, "hostReason": hostReason},
+			map[string]any{"hostID": body.HostID, "status": herr.Status, "hostReason": hostReason},
 			mergeFields(ids, map[string]any{"hostStatus": herr.Status, "hostReason": hostReason}))
 	}
 }
@@ -390,11 +390,11 @@ func (s *Server) handleHostUpdatePrepare(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	body := updateBody{HostID: hostID, RequestID: requestID, Scope: scope, DrainSeconds: hostupdate.DefaultDrainSeconds}
-	host, ok := s.resolveUpdateHost(ctx, w, locale, body, map[string]any{"hostId": hostID})
+	host, ok := s.resolveUpdateHost(ctx, w, locale, body, map[string]any{"hostID": hostID})
 	if !ok {
 		return
 	}
-	out := map[string]any{"ok": true, "hostId": hostID, "address": host.HostBaseURL, "hostType": host.HostType(), "requestId": requestID,
+	out := map[string]any{"ok": true, "hostID": hostID, "address": host.HostBaseURL, "hostPlatform": host.HostPlatform(), "requestId": requestID,
 		"scope": scope, "drainSeconds": body.DrainSeconds, "expectCommit": body.ExpectCommit}
 	cs, err := s.hostctl.ControlStatus(ctx, host.HostBaseURL)
 	reason := updateReasonStatusUnreadable

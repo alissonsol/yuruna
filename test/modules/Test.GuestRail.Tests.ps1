@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d109f3-873a-4131-8420-1d54845d2805
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -95,7 +95,7 @@ Describe 'Get-GuestRailAddress' {
 Describe 'The rail is optional by construction' {
 
     It 'reports availability without throwing, on any host' {
-        # Two of the three host types this workload runs on have no libvirt at
+        # Two of the three host platforms this workload runs on have no libvirt at
         # all. Asking must be safe there, because every caller asks first.
         { Test-GuestRailAvailable } | Should -Not -Throw
         (Test-GuestRailAvailable) | Should -BeOfType [bool]

@@ -4,7 +4,7 @@
 
 package poolstate
 
-// The identity aliases map a retired hostId to the hostId that replaced it, so
+// The identity aliases map a retired hostID to the hostID that replaced it, so
 // a host handed over to a new identity keeps its history: retired ids project
 // onto the live one, and a retired id never regains a live row.
 

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42737e44-4d56-4bc8-a429-c72432343f1a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    No bare interactive `sudo` in the scripts install/setup.ps1 starts.
+    No bare interactive `sudo` in the scripts install/Invoke-YurunaSetup.ps1 starts.
 .DESCRIPTION
     WHY THIS RULE EXISTS. sudo reads its password from /dev/tty, not from stdin.
     Every other no-prompt mechanism this repo relies on -- closing the child's
@@ -35,7 +35,7 @@
     listed individually, with the reason, rather than matched by a pattern --
     a pattern is how the next one gets in.
 
-    SCOPE. The scripts reachable from install/setup.ps1's storage and host-
+    SCOPE. The scripts reachable from install/Invoke-YurunaSetup.ps1's storage and host-
     settings steps, which is where the capture-plus-tty combination actually
     occurs. Widening this to the whole tree is a deliberate act, not a default:
     there are bare `sudo` calls elsewhere in interactive operator tools, and a
@@ -84,15 +84,15 @@ $ScopedFile = @(
     # setup step graph, so they are governed by the same contract as the storage
     # scripts -- and a scan that names only the storage half would have gone on
     # passing while these two held the one shape it exists to catch.
-    'test/service/Start-CachingProxyServiceVM.ps1'
-    'test/service/Stop-CachingProxyServiceVM.ps1'
+    'test/service/Start-CacheVM.ps1'
+    'test/service/Stop-CacheVM.ps1'
     # Elevates to take the host-service port back from a holder this account
     # cannot stop. Every service bring-up in the graph above reaches it through
     # Start-HostService.ps1, so its sudo runs inside those same captured
     # children -- the module a scoped script calls is where the shape hides.
     'test/modules/Test.PortOwner.psm1'
     'test/modules/Test.PrivateStateRepair.psm1'
-    'install/setup.ps1'
+    'install/Invoke-YurunaSetup.ps1'
 )
 
 # Functions whose whole contract is "install a sudoers drop-in, prompting the
@@ -148,7 +148,7 @@ would hide both.
 '@
     }
     @{
-        File = 'install/setup.ps1'; Function = 'Initialize-SetupElevationOnce'; Max = 1
+        File = 'install/Invoke-YurunaSetup.ps1'; Function = 'Initialize-SetupElevationOnce'; Max = 1
         Reason = @'
 The run's single authorization, taken while the operator still owns the terminal
 and before the no-prompt contract is published. Every -n call for the rest of the
@@ -156,7 +156,7 @@ run spends the timestamp this obtains, so -n here would leave nothing to spend.
 '@
     }
     @{
-        File = 'test/service/Start-CachingProxyServiceVM.ps1'; Function = ''; Max = 1
+        File = 'test/service/Start-CacheVM.ps1'; Function = ''; Max = 1
         Reason = @'
 The else arm of the no-prompt branch: the captured path probes `sudo -n -v` and
 warns, and this is only reached when the environment says a person is present.
@@ -165,7 +165,7 @@ run nothing else.
 '@
     }
     @{
-        File = 'test/service/Stop-CachingProxyServiceVM.ps1'; Function = ''; Max = 1
+        File = 'test/service/Stop-CacheVM.ps1'; Function = ''; Max = 1
         Reason = @'
 Same shape as the start script's: reached only when the run is not captured, to
 stop a root-owned forwarder a previous run left behind. The captured path probes

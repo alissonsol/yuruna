@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 420d8d85-e68a-45ab-a533-01961fd6a672
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -204,7 +204,7 @@ function ConvertTo-WorkloadSequenceText {
     param(
         [Parameter(Mandatory)][string]$Description,
         [Parameter(Mandatory)][ValidateSet('gui', 'ssh')][string]$KeystrokeMechanism,
-        [Parameter(Mandatory)][string]$OsKey,
+        [Parameter(Mandatory)][string]$OSKey,
         [Parameter(Mandatory)][string[]]$Resource,
         [AllowNull()][System.Collections.IDictionary]$Variables,
         [AllowEmptyCollection()][AllowNull()][System.Collections.IDictionary[]]$ComponentStep,
@@ -226,7 +226,7 @@ function ConvertTo-WorkloadSequenceText {
     $lines.Add('')
     $lines.Add('# --- REGION: guestPrerequisites')
     $lines.Add('guestPrerequisites:')
-    $lines.Add("  ${OsKey}:")
+    $lines.Add("  ${OSKey}:")
     foreach ($name in $Resource) { $lines.Add('    - ' + (ConvertTo-WorkloadYamlScalar -Value $name)) }
     $written = @()
     if ($null -ne $Variables) { $written = @($Variables.Keys | Where-Object { $null -ne $Variables[$_] }) }
@@ -515,7 +515,7 @@ function Save-WorkloadSequenceFile {
 
     $text = $null
     try {
-        $text = ConvertTo-WorkloadSequenceText -Description $Description -KeystrokeMechanism $keystroke -OsKey $Session.OsKey -Resource $Resource `
+        $text = ConvertTo-WorkloadSequenceText -Description $Description -KeystrokeMechanism $keystroke -OSKey $Session.OSKey -Resource $Resource `
             -Variables $variables -ComponentStep $componentSteps -WorkloadStep $workloadSteps -SequenceGuid $sequenceGuid -Year ([DateTime]::UtcNow.Year)
     } catch {
         return (New-WorkloadCandidateRefusal -Check 'value-type' -Message $_.Exception.Message)
@@ -532,7 +532,7 @@ function Save-WorkloadSequenceFile {
         sequenceRevision   = 1
         description        = $Description
         keystrokeMechanism = $keystroke
-        guestPrerequisites           = [ordered]@{ ([string]$Session.OsKey) = [object[]]@($Resource) }
+        guestPrerequisites           = [ordered]@{ ([string]$Session.OSKey) = [object[]]@($Resource) }
     }
     if ($variables.Count -gt 0) { $intended['variables'] = ConvertTo-WorkloadIntendedValue -Value $variables }
     $intended['component'] = ConvertTo-WorkloadIntendedValue -Value ([object[]]$componentSteps)
@@ -581,8 +581,8 @@ function Save-WorkloadSequenceFile {
             return (New-WorkloadCandidateRefusal -Check 'read' -Message $_.Exception.Message)
         }
         try {
-            $null = Resolve-NamedSequenceChain -RepoRoot $Session.RepoRoot -SequencesDir $Session.SequencesDir -HostType $Session.HostType `
-                -SequenceName $Name -OsKey $Session.OsKey -TopLevelPath $tmp
+            $null = Resolve-SequenceDependencyChain -RepoRoot $Session.RepoRoot -SequencesDir $Session.SequencesDir -HostPlatform $Session.HostPlatform `
+                -SequenceName $Name -OSKey $Session.OSKey -TopLevelPath $tmp
         } catch {
             return (New-WorkloadCandidateRefusal -Check 'chain' -Message $_.Exception.Message)
         }

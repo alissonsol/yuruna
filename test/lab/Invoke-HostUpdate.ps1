@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42744b5f-913d-4a41-bf5f-800b9670f2d0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -110,7 +110,7 @@ try {
         $runtimeDir = Initialize-YurunaRuntimeDir
         $canonical = Resolve-YurunaCanonicalPath -Path $runtimeDir
         if ($canonical.Resolved) { $runtimeDir = [string]$canonical.Path }
-        $hostType = Get-HostType
+        $hostPlatform = Get-HostPlatform
         $capability = Get-HostUpdateCapability -RepoRoot $paths.RepoRoot -RuntimeDir $runtimeDir
         if ([string]$capability.LockState -cne 'held') {
             Write-HostUpdateLine -Key 'runner.host_update_controller_absent' -Arguments @{ lockState = [string]$capability.LockState } -Warning
@@ -127,8 +127,8 @@ try {
         $requestID = New-YurunaHostOperationRequestID
         $drainValue = if ($Drain) { 'now' } else { 'after-cycle' }
         $admissionArguments = @{
-            RequestId = $requestID; Channel = 'local'; Scope = $Scope; Drain = $drainValue; DrainSeconds = $DrainSeconds
-            RuntimeDir = $runtimeDir; HostType = $hostType
+            RequestID = $requestID; Channel = 'local'; Scope = $Scope; Drain = $drainValue; DrainSeconds = $DrainSeconds
+            RuntimeDir = $runtimeDir; HostPlatform = $hostPlatform
         }
         if ($ExpectCommit) { $admissionArguments.ExpectCommit = $ExpectCommit.ToLowerInvariant() }
         $admission = Request-HostUpdateAdmission @admissionArguments -Confirm:$false
@@ -136,7 +136,7 @@ try {
             { $_ -cin @('queued', 'taken-over') } {
                 $attach = Get-HostUpdateConsoleHint
                 Write-HostUpdateLine -Key 'runner.host_update_queued' -Arguments @{
-                    requestId = $requestID; scope = $Scope; drain = $drainValue
+                    requestID = $requestID; scope = $Scope; drain = $drainValue
                     stateFile = [System.IO.Path]::Combine($runtimeDir, 'host-update.state.json'); attach = $attach
                 }
                 if ($admission.Decision -ceq 'taken-over') {
@@ -151,7 +151,7 @@ try {
             }
             default {
                 Write-HostUpdateLine -Key 'runner.host_update_refused' -Arguments @{
-                    requestId = $requestID; decision = [string]$admission.Decision; reason = $(if ($admission.Reason) { [string]$admission.Reason } else { '-' })
+                    requestID = $requestID; decision = [string]$admission.Decision; reason = $(if ($admission.Reason) { [string]$admission.Reason } else { '-' })
                 } -Warning
                 # A journal or lock this command could not use is not a
                 # refusal of the request.
@@ -165,7 +165,7 @@ try {
         $row = Get-HostUpdateRequest -RequestID $Release
         $refuse = {
             param([string]$Reason)
-            Write-HostUpdateLine -Key 'runner.host_update_release_refused' -Arguments @{ requestId = $Release; reason = $Reason } -Warning
+            Write-HostUpdateLine -Key 'runner.host_update_release_refused' -Arguments @{ requestID = $Release; reason = $Reason } -Warning
             Get-EntryPointExitCode -Outcome Failure
         }
         if (-not $row) { exit (& $refuse 'not-found') }
@@ -184,7 +184,7 @@ try {
                     $published = (Get-HostUpdateCapability -RepoRoot $paths.RepoRoot -RuntimeDir ([string]$row['runtimeDir'])).ControllerState
                     if ($published -is [System.Collections.IDictionary]) { $controllerPid = [int]$published['pid'] }
                 }
-                Write-HostUpdateLine -Key 'runner.host_update_release_controller_running' -Arguments @{ requestId = $Release; pid = "$controllerPid" } -Warning
+                Write-HostUpdateLine -Key 'runner.host_update_release_controller_running' -Arguments @{ requestID = $Release; pid = "$controllerPid" } -Warning
                 exit (Get-EntryPointExitCode -Outcome Failure)
             }
             $mark = Request-HostUpdateRelease -RequestID $Release -Actor 'host-command' -Confirm:$false
@@ -204,9 +204,9 @@ try {
             }
             if ($ended) {
                 $verdict = if ($ended['update'] -is [System.Collections.IDictionary] -and $ended['update']['verdict']) { [string]$ended['update']['verdict'] } else { [string]$ended['verdict'] }
-                Write-HostUpdateLine -Key 'runner.host_update_released' -Arguments @{ requestId = $Release; verdict = $verdict; debt = (Get-HostUpdateDebtText -Row $ended) }
+                Write-HostUpdateLine -Key 'runner.host_update_released' -Arguments @{ requestID = $Release; verdict = $verdict; debt = (Get-HostUpdateDebtText -Row $ended) }
             } else {
-                Write-HostUpdateLine -Key 'runner.host_update_release_marked' -Arguments @{ requestId = $Release }
+                Write-HostUpdateLine -Key 'runner.host_update_release_marked' -Arguments @{ requestID = $Release }
             }
             $exitCode = Get-EntryPointExitCode -Outcome Ok
         } else {
@@ -234,7 +234,7 @@ try {
             # The first steps of a restore, before the gate opens: no step child
             # or PowerShell upgrade of this update may still be at work, every
             # transient unit (KVM) or process tree (macOS) of an install or
-            # enable phase is ended and the temporary sudo rule is removed.
+            # enable phase is ended and the temporary sudoers rule is removed.
             # Neither listener nor runner is started.
             $phases = if ($row['update'] -is [System.Collections.IDictionary] -and $row['update']['phases'] -is [System.Collections.IDictionary]) { $row['update']['phases'] } else { @{} }
             foreach ($name in @($phases.Keys)) {
@@ -260,10 +260,10 @@ try {
             # See https://yuruna.link/42f909ad-002b
             $elevationCleared = $false
             $armed = @($row['obligations'] | Where-Object { $_ -is [System.Collections.IDictionary] -and [string]$_['status'] -eq 'armed' } | ForEach-Object { [string]$_['id'] })
-            # The host type the update was admitted under, which is this host's.
-            $releaseHostType = [string]$row['hostType']
-            if ($releaseHostType -cnotin @('host.ubuntu.kvm', 'host.windows.hyper-v', 'host.macos.utm')) { $releaseHostType = Get-HostUpdateHostType }
-            if ($releaseHostType -ceq 'host.macos.utm' -and $armed -ccontains 'elevation') {
+            # The host platform the update was admitted under, which is this host's.
+            $releaseHostPlatform = [string]$row['hostPlatform']
+            if ($releaseHostPlatform -cnotin @('host.ubuntu.kvm', 'host.windows.hyper-v', 'host.macos.utm')) { $releaseHostPlatform = Get-HostUpdatePlatform }
+            if ($releaseHostPlatform -ceq 'host.macos.utm' -and $armed -ccontains 'elevation') {
                 # Identify the update's processes by their recorded checkout.
                 $checkouts = [System.Collections.Generic.List[string]]::new()
                 $controllerRoot = Get-HostUpdateControllerRoot -NoCreate
@@ -276,14 +276,14 @@ try {
                 if ($checkouts.Count -eq 0) { $checkouts.Add([string]$paths.RepoRoot) }
                 $work = Get-HostUpdateMacElevatedWork -RequestID $Release -Checkout $checkouts.ToArray()
                 $workEnded = ($null -ne $work) -and (Stop-HostUpdateMacElevatedWork -Work $work -Confirm:$false)
-                $ruleRemoved = Remove-HostUpdateSudoRule -HostType $releaseHostType -Confirm:$false
+                $ruleRemoved = Remove-HostUpdateSudoersRule -HostPlatform $releaseHostPlatform -Confirm:$false
                 $elevationCleared = $workEnded -and $ruleRemoved
-            } elseif ($releaseHostType -ceq 'host.ubuntu.kvm' -and $armed -ccontains 'elevation') {
+            } elseif ($releaseHostPlatform -ceq 'host.ubuntu.kvm' -and $armed -ccontains 'elevation') {
                 $units = Get-HostUpdateElevatedUnit
                 $unitsStopped = ($null -ne $units) -and ((@($units).Count -eq 0) -or (Stop-HostUpdateElevatedUnit -Unit @($units) -Confirm:$false))
                 # The rule goes whether or not every unit stopped; a unit that
                 # did not stop keeps the obligation as debt.
-                $ruleRemoved = Remove-HostUpdateSudoRule -HostType $releaseHostType -Confirm:$false
+                $ruleRemoved = Remove-HostUpdateSudoersRule -HostPlatform $releaseHostPlatform -Confirm:$false
                 $elevationCleared = $unitsStopped -and $ruleRemoved
             }
             # The gate is opened only when this update, or the one it took
@@ -294,7 +294,7 @@ try {
             for ($try = 0; $try -lt 2 -and -not $opened; $try++) {
                 $gate = Get-YurunaRunnerGateState -RuntimeDir ([string]$row['runtimeDir']) -PrivateRoot ([string]$privateRoot.Path)
                 if ($gate.State -ceq 'open') { $opened = $true; break }
-                if ($gate.State -cnotin @('closed', 'recovery-pending', 'handoff') -or $gateIds -cnotcontains [string]$gate.RequestId) { break }
+                if ($gate.State -cnotin @('closed', 'recovery-pending', 'handoff') -or $gateIds -cnotcontains [string]$gate.RequestID) { break }
                 $write = Set-YurunaRunnerGate -State released -RequestID ([string]$row['requestId']) -Attempt 1 -RuntimeDir ([string]$row['runtimeDir']) `
                     -ExpectedGeneration ([string]$gate.Generation) -OwnerPid $PID -OwnerRole controller -PrivateRoot ([string]$privateRoot.Path) -Confirm:$false
                 $opened = [bool]$write.Written
@@ -303,7 +303,7 @@ try {
             $released = Complete-HostUpdateRelease -RequestID $Release -Actor 'host-command' -LifetimeLock $lifetimeLock -ElevationCleared:$elevationCleared -Confirm:$false
             if (-not $released.Released) { exit (& $refuse ([string]$released.Reason)) }
             $debtText = if (@($released.Debt).Count -gt 0) { @($released.Debt) -join ',' } else { 'none' }
-            Write-HostUpdateLine -Key 'runner.host_update_released' -Arguments @{ requestId = $Release; verdict = 'released'; debt = $debtText }
+            Write-HostUpdateLine -Key 'runner.host_update_released' -Arguments @{ requestID = $Release; verdict = 'released'; debt = $debtText }
             $exitCode = Get-EntryPointExitCode -Outcome Ok
         }
     }

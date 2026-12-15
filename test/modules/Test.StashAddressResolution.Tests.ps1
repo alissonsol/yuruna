@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42393379-b183-472a-aafb-3e90a62215aa
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -59,7 +59,7 @@ function New-MarkerDir {
         Justification = 'Test fixture: writes only into the suite-owned temp root the suite removes when it ends.')]
     [CmdletBinding()]
     [OutputType([string])]
-    param([string]$Json = '{"active":true,"vmName":"yuruna-stash-service","hostType":"host.macos.utm"}')
+    param([string]$Json = '{"active":true,"vmName":"yuruna-stash-service","hostPlatform":"host.macos.utm"}')
     $dir = Join-Path $StashTestHome ([Guid]::NewGuid().ToString('N').Substring(0, 8))
     New-Item -ItemType Directory -Path $dir -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $dir 'stash-service.json') -Value $Json -Encoding ascii
@@ -146,7 +146,7 @@ function New-PoolSegment {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([Parameter(Mandatory)][string]$Address, [int]$PrefixLength = 24)
-    $addrVal = ConvertTo-Ipv4UInt32 $Address
+    $addrVal = ConvertTo-IPv4UInt32 $Address
     # Built by arithmetic rather than by shifting a hex literal: PowerShell reads
     # 0xFFFFFFFF as a signed [int] (-1), which overflows every unsigned cast.
     $maskVal = [uint32][uint64](([Math]::Pow(2, $PrefixLength) - 1) * [Math]::Pow(2, 32 - $PrefixLength))

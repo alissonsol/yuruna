@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42386fcb-9b22-4111-8798-b33f5405c9ec
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@
     a chart, <tool>.stderr.log for a kubectl / helm / shell deployment -- and
     their .rc sidecars to their exact bytes.
 .DESCRIPTION
-    A project reaches these files through Set-Workload, and the system
+    A project reaches these files through Deploy-Workload, and the system
     diagnostic reads them after a failure: every *.stderr.log is printed, and
     the .rc beside it is looked up by name. The content is therefore a contract
     with whoever reads the postmortem: one section per tool call, a
@@ -205,7 +205,7 @@ BeforeAll {
         param([Parameter(Mandatory)][string]$Root, [string]$Preference = '')
         InModuleScope Yuruna.Workload -Parameters @{ Root = $Root; Preference = $Preference } {
             if ($Preference) { $ErrorActionPreference = $Preference }
-            Invoke-WorkloadChartDeployment -project_root $Root -config_subfolder 'lab' -contextName 'fixture-context' `
+            Invoke-WorkloadChartDeployment -ProjectRoot $Root -ConfigSubfolder 'lab' -contextName 'fixture-context' `
                 -deployment @{ chart = 'sample'; variables = @{ installName = 'fixture' } } `
                 -deploymentVars ([ordered]@{ replicas = '2' }) -workloadsFile 'workloads.yml' `
                 -sw ([System.Diagnostics.Stopwatch]::StartNew())
@@ -223,8 +223,8 @@ BeforeAll {
         $null = New-Item -ItemType Directory -Force -Path (Join-Path $Root '.yuruna/lab/workloads/fixture-context')
         InModuleScope Yuruna.Workload -Parameters @{ Root = $Root; Arguments = $Arguments } {
             $deployment = @{ kubectl = $Arguments }
-            Invoke-WorkloadToolDeployment -kind (Resolve-YurunaDeploymentKind -Deployment $deployment) -project_root $Root `
-                -config_subfolder 'lab' -contextName 'fixture-context' -deployment $deployment `
+            Invoke-WorkloadToolDeployment -kind (Resolve-YurunaDeploymentKind -Deployment $deployment) -ProjectRoot $Root `
+                -ConfigSubfolder 'lab' -contextName 'fixture-context' -deployment $deployment `
                 -deploymentVars ([ordered]@{}) -sw ([System.Diagnostics.Stopwatch]::StartNew())
         }
     }
@@ -852,7 +852,7 @@ Describe 'the workload publisher appends once per chart section' {
 # A chart was copied over whatever an earlier copy left, with copy errors
 # ignored, so a template the chart dropped was still installed; the install
 # never retried a fetch that failed for a passing reason; and at the default
-# -logLevel Error a failure said which command failed but not why.
+# -LogLevel Error a failure said which command failed but not why.
 Describe 'the chart deployment starts from a fresh copy, retries a passing fetch failure and says why it failed' {
     BeforeEach {
         $script:OriginalLocation = (Get-Location).Path
@@ -886,7 +886,7 @@ Describe 'the chart deployment starts from a fresh copy, retries a passing fetch
         $null = New-Item -ItemType Directory -Force -Path $outside
         [System.IO.File]::WriteAllText((Join-Path $outside 'keep.txt'), 'keep')
         $result = InModuleScope Yuruna.Workload -Parameters @{ Root = $script:Root } {
-            Invoke-WorkloadChartDeployment -project_root $Root -config_subfolder 'lab' -contextName 'fixture-context' `
+            Invoke-WorkloadChartDeployment -ProjectRoot $Root -ConfigSubfolder 'lab' -contextName 'fixture-context' `
                 -deployment @{ chart = 'sample'; variables = @{ installName = '../../../../outside' } } `
                 -deploymentVars ([ordered]@{}) -workloadsFile 'workloads.yml' -sw ([System.Diagnostics.Stopwatch]::StartNew())
         }

@@ -461,12 +461,12 @@ workloads and both installation paths before advancing either pin.
 
 **Format is load-bearing.** Keep the file POSIX-simple -- one `export KEY=value`
 per line, value unquoted and free of spaces -- so
-[automation/Check-DependencyVersion.ps1](../automation/Check-DependencyVersion.ps1)
+[automation/Compare-DependencyVersion.ps1](../automation/Compare-DependencyVersion.ps1)
 can parse it with a line regex instead of sourcing a shell. Values are
 `export`ed so they survive into the `bash << 'EOF'` heredocs the nvm/node guest
 scripts use; a child shell only inherits exported state.
 
-**To bump a dependency.** Run `Check-DependencyVersion.ps1`; when it reports a
+**To bump a dependency.** Run `Compare-DependencyVersion.ps1`; when it reports a
 newer stable release upstream, edit the matching number here **and** replace
 its digests, taking them from the source the comment above each digest pin
 names: the release's own checksum file where upstream publishes one (Helm's
@@ -498,7 +498,7 @@ The fix is to stop asking for new leases. `Get-YurunaGuestMacAddress`
 ([automation/Yuruna.Common.psm1](../automation/Yuruna.Common.psm1)) derives a MAC
 from **identity instead of randomness**, so the same host rebuilding the same
 guest slot presents the same address and the server hands back the lease it
-already holds. Every `New-VM.ps1` on all three host types pins its NIC to it.
+already holds. Every `New-GuestVM.ps1` on all three host platforms pins its NIC to it.
 
 ```
 42 : HH:HH : VV:VV:VV
@@ -510,7 +510,7 @@ already holds. Every `New-VM.ps1` on all three host types pins its NIC to it.
 * **`42`** is not decorative. `0x42` is `0100 0010`: the locally-administered bit
   (`0x02`) is set and the multicast bit (`0x01`) is clear, so it is a valid
   unicast LAA octet needing no correction -- and it is the same `42` a Yuruna
-  `hostId` carries, so an operator reading a DHCP lease table can tell Yuruna's
+  `hostID` carries, so an operator reading a DHCP lease table can tell Yuruna's
   addresses from everything else on the LAN at a glance.
 * **The host pair is constant for every guest on one host**, so leases visibly
   group by machine in that same table.
@@ -531,7 +531,7 @@ built with: every one is built as the per-kind slot
 snapshotted -- sometimes twice, through an intermediate tier. The address must not
 move at either step, so it is derived at build time from the identity the guest keeps
 for its whole life: its cloud-init hostname, which the sequence declares and every
-`New-VM.ps1` that accepts `-Hostname` passes to `Get-YurunaGuestMacAddress` in place
+`New-GuestVM.ps1` that accepts `-Hostname` passes to `Get-YurunaGuestMacAddress` in place
 of the VM name. Promotion is then a pure metadata change and the NIC is never touched.
 
 Keying on the VM name instead is not a cosmetic mismatch. The guest is on the
@@ -548,7 +548,7 @@ to a name the VM no longer answers to, so the next build of the slot asks for on
 already in use. `virt-install` refuses that build outright (`in use by another
 VM`); UTM and Hyper-V accept it and put two live NICs with one address
 on one segment, which surfaces later as guests answering for each other and reads as
-a network fault rather than a naming one. So `Rename-VM` asks
+a network fault rather than a naming one. So `Rename-YurunaVM` asks
 `Test-YurunaGuestMacMatchesName` whether the NIC is still on the outgoing name's
 address before it rewrites anything -- libvirt in the same `define` that relocates the
 disks, UTM while the app is quit (alongside the VNC display, which is frozen at build
@@ -612,7 +612,7 @@ baseline that predates the pin entirely.
 These details are load-bearing:
 
 - The shared file matches `en*` and `eth*` by **name**, not by MAC, because one
-  file serves every netplan guest on every host type -- `enp0s1` on UTM, `eth0`
+  file serves every netplan guest on every host platform -- `enp0s1` on UTM, `eth0`
   on Hyper-V, `enp1s0` on KVM.
 - **A guest matching nothing is not a no-op, it is a guest with no network.**
   Handing cloud-init a `network-config` *replaces* the fallback it would
@@ -795,7 +795,7 @@ destroyed at cleanup minutes after it fails -- with it goes the mapping from VM
 name to MAC and bridge that the server's log has to be read through.
 
 **`dhcp.capture.txt`, beside the failure diagnostics.** The window opens at
-`Start-VM` -- the guest's first `DISCOVER` lands seconds after firmware, so no
+`Start-YurunaVM` -- the guest's first `DISCOVER` lands seconds after firmware, so no
 later hook could contain it -- and it opens at an *instant*, not a duration,
 because a duration drifts with how long the failing step took and either misses
 that first ask or drags in the previous guest's. Arming costs a timestamp and
@@ -887,7 +887,7 @@ targets Ubuntu Server and Amazon Linux 2023, which both ship `ip` and a
 systemd-networkd DHCP client. The file is `source`d by
 [fetch-and-execute.sh](../automation/fetch-and-execute.sh) (for
 `network_diag`, so a failing guest step can attach that diagnostic to
-its failure output) and invoked by the `networkRelease` sequence action
+its failure output) and invoked by the `networkRelease` action
 (for `network_release`).
 
 The same file carries two bounded helpers the Kubernetes guest script's
@@ -999,7 +999,7 @@ not installed is skipped:
 ### Defining yuruna network cli
 
 The file is dual-use: `source` it to get the functions, or run it
-directly with a verb so the `networkRelease` sequence action can invoke
+directly with a verb so the `networkRelease` action can invoke
 it by path on the guest console
 (`bash /usr/local/lib/yuruna/yuruna-network.sh release`). The
 entry point dispatches `diag` -> `network_diag` and `release` ->
@@ -1015,7 +1015,7 @@ network stack, kernel, or systemd can bounce the primary connection at
 the tail of the transaction, briefly dropping the DHCP lease. The
 harness's next sequence step is `saveSystemDiagnostic`, which opens the
 FIRST host->guest SSH of the run; if it fires during the bounce window
-the host's neighbor entry is stale (the Hyper-V External vSwitch
+the host's neighbor entry is stale (the Hyper-V external switch
 ARP-discovery trap; UTM has the vmnet analog) and SSH times out for
 the full 180 s `Wait-SshReady` budget.
 
@@ -1033,7 +1033,7 @@ and non-zero exits are swallowed so `set -e` does not abort.
 
 ## Proxy CA certificate check for rc60
 
-The Ubuntu `New-VM.ps1` scripts fetch the caching proxy CA certificate on
+The Ubuntu `New-GuestVM.ps1` scripts fetch the caching proxy CA certificate on
 the host and base64-embed it in the autoinstall seed
 (`CA_CERT_BASE64_PLACEHOLDER`). The installer's late-commands write the
 cert before any HTTPS apt fetch, so SSL-bump caching works from the first
@@ -1052,11 +1052,11 @@ flap, so the empty-CA case is recovered at two further layers without
 relaxing egress:
 
 - **Host-side fallback.** `Get-CachingProxyServiceCACertBase64` (in
-  `Test.CachingProxyService.psm1`, shared by all six ubuntu `New-VM.ps1`) persists
+  `Test.CachingProxy.psm1`, shared by all six ubuntu `New-GuestVM.ps1`) persists
   each successfully fetched CA into the `yuruna-caching-proxy-service.yml` state
   file, keyed by cache host, and reuses it when a later live fetch flaps --
   so a guest provisioned during a flap can still bake a valid CA. When even that comes up empty (retry
-  budget exhausted, nothing persisted), the `New-VM` scripts warn that the
+  budget exhausted, nothing persisted), the `New-YurunaVM` scripts warn that the
   guest boots CA-less and will self-heal at update time; plain-HTTP caching
   via `:3128` is unaffected by the missing CA -- only bumped `:3129` HTTPS
   needs the trust anchor.
@@ -1101,7 +1101,7 @@ Shared NAT cannot reach the cache VM directly, but the host can. The UTM
 scripts must also resolve **which IP** serves the CA:
 
 - An **external cache** (`YURUNA_CACHING_PROXY_SERVICE_IP` set to a valid IP) wins:
-  `$CachingProxyServiceUrl` already points at the remote IP (no VZ-gateway
+  `$CachingProxyUrl` already points at the remote IP (no VZ-gateway
   rewrite), and the remote cache image is identical to the local one -- the
   same Apache on `:80` serves `/yuruna-squid-ca.crt`. The
   `yuruna-caching-proxy-service.yml` state file is not updated for external caches,
@@ -1120,7 +1120,7 @@ scripts must also resolve **which IP** serves the CA:
 
 ### Defining utm cache vm bridged discovery
 
-The macOS UTM ubuntu `New-VM.ps1` scripts detect the caching proxy and
+The macOS UTM ubuntu `New-GuestVM.ps1` scripts detect the caching proxy and
 inject its proxy URL into the autoinstall seed when available. The cache
 VM is bridged to the host's physical NIC
 (`VZBridgedNetworkDeviceAttachment` in `config.plist.template`), so it
@@ -1128,12 +1128,12 @@ carries its own LAN DHCP IP -- e.g. `http://192.168.7.150:3128`. Install
 VMs on Shared NAT reach that LAN IP through VMnet's outbound NAT (the
 same path they use to reach Ubuntu mirrors), so no host-side TCP
 forwarder layer is needed. Discovery delegates to
-`Test-CachingProxyServiceAvailable`, which owns the (state-file fast path ->
+`Resolve-CachingProxyUrl`, which owns the (state-file fast path ->
 LAN /24 scan -> state refresh) logic.
 
 Severity policy:
 
-- `Test-CachingProxyServiceAvailable` returns a URL -> inject it.
+- `Resolve-CachingProxyUrl` returns a URL -> inject it.
 - `utmctl` sees the cache VM started but no `:3128` answer on the LAN ->
   ERROR, exit 1 (the cache came up but is not on the LAN; a bridge
   interface or DHCP problem).
@@ -1224,7 +1224,7 @@ GitHub -- a rebuild never waits on the private->public mirror.
 `$env:YURUNA_GUEST_REACHABLE_HOST_IP` overrides the resolved host IP
 on ubuntu.kvm and macos.utm (windows.hyper-v has no override); empty
 values make the build fall back to GitHub.
-`Start-CachingProxyServiceVM.ps1` ensures the Syzygy service the baked
+`Start-CacheVM.ps1` ensures the Syzygy service the baked
 address points at is running. Whichever base serves a source file, the
 build compiles it only when its SHA-256 matches the manifest the
 renderer seeds (`/etc/yuruna/build-source.sha256`, from
@@ -1262,7 +1262,7 @@ network it was derived for -- so each driver resolves the two together:
   (`Get-GuestReachableHostIP` = `192.168.64.1`).
 - **windows.hyper-v**: `Get-GuestReachableHostIP -SwitchName` derives
   the host address from the vSwitch resolved earlier in the script
-  (Default Switch = the `172.x` NAT gateway; External vSwitch = the
+  (Default Switch = the `172.x` NAT gateway; Hyper-V external switch = the
   host's LAN IP).
 
 The matched pair is what makes the Hyper-V address sources
@@ -1308,7 +1308,7 @@ On **macos.utm** the mode is resolved once per build by
 baked into the guest. `Start-Syzygy.ps1` defaults to Bridged mode so each
 service VM can obtain a LAN DHCP address. Standalone service starts select
 Shared NAT automatically on Wi-Fi when no mode is set. In Shared mode,
-`Add-PortMap` publishes service endpoints through the host. Stash takes
+`Add-PortForwarding` publishes service endpoints through the host. Stash takes
 `:2222` because the Mac's own sshd owns `:22`; the pool control service takes `:8091`
 because the caching proxy already forwards `:80` for its CA-cert endpoint --
 reusing it would publish the cache at the URL the
@@ -1409,10 +1409,10 @@ a `helm: not recognized` abort in the k8s.website workload.
 
 ## Why Hyper-V never bridges Wi-Fi or USB uplinks
 
-`Get-OrCreateYurunaExternalSwitch`
+`Initialize-YurunaExternalSwitch`
 (`host/windows.hyper-v/modules/Yuruna.Host.psm1`) opens with a
 not-bridgeable-uplink divert that mirrors macos.utm's Shared-vs-Bridged
-choice keyed on `Test-MacUplinkNotBridgeable`. An External vSwitch
+choice keyed on `Test-MacUplinkNotBridgeable`. A Hyper-V external switch
 bridges the guest MAC onto the uplink, and Wi-Fi (802.11) and USB
 Ethernet adapters both refuse to carry that MAC -- so when
 `Test-WindowsUplinkNotBridgeable` reports such an uplink the function
@@ -1446,7 +1446,9 @@ lost its uplink is an anomaly an operator has to act on, so it warns.
 
 <a id="4220a755-0021"></a>
 
-## Why a reused External vSwitch is validated before it is handed out
+<a id="why-a-reused-external-vswitch-is-validated-before-it-is-handed-out"></a>
+
+## Why a reused Hyper-V external switch is validated before it is handed out
 
 A Hyper-V vSwitch object outlives its uplink binding across a host
 reboot. `Get-VMSwitch -Name 'Yuruna-External'` can return a switch with
@@ -1456,7 +1458,7 @@ is gone, the host's IPv4 sits directly on the bare physical NIC, and
 every guest attached to that switch boots with eth0 DOWN. The object's
 survival is therefore no evidence that the bridge works, and reusing a
 switch on existence alone hands every guest of every
-subsequent cycle a dead port. `Get-OrCreateYurunaExternalSwitch`
+subsequent cycle a dead port. `Initialize-YurunaExternalSwitch`
 classifies a switch before it returns its name.
 
 **The verdicts.** `Test-YurunaExternalSwitchUplink` is driver-private
@@ -1491,7 +1493,7 @@ host IP into its seed -- strictly worse for diagnosis than declining the
 switch.
 
 **What a degraded verdict does.** The switch name is not returned. Both
-reuse branches return `$null`, which the eight `guest.*/New-VM.ps1`
+reuse branches return `$null`, which the eight `guest.*/New-GuestVM.ps1`
 scripts already map to the built-in `Default Switch` (NAT + DHCP) --
 the same fully-working topology every Wi-Fi host runs on every cycle.
 Guests get no bridged LAN address, reach the host at the Default Switch
@@ -1504,7 +1506,7 @@ Two bounds on that substitution:
 
 - `Default Switch` ships only with Windows client SKUs and an operator
   can delete it, so the fallback name is checked before it is used.
-  `New-VM` throws on a switch name that resolves to nothing, which
+  `New-YurunaVM` throws on a switch name that resolves to nothing, which
   would turn a degraded network into a failed provision for every
   guest; when the Default Switch is absent the scripts warn and attach
   to whatever vSwitch the host does have (non-External first, then by
@@ -1655,7 +1657,7 @@ identity/ownership pins so it behaves the same on every host:
 ## Host address stability, and what happens without it
 
 A host that renumbers under DHCP strands every guest it provisioned. Guests
-are seeded with the host's host-service address at `New-VM` time, and
+are seeded with the host's host-service address at `New-YurunaVM` time, and
 nothing in the guest image can notice that the address has moved: the
 host service is unreachable, and the GitHub fallback cannot stand
 in for it when the framework repository is private.
@@ -1689,7 +1691,7 @@ carrier-up interface, and a network diagnostic that can only list possibilities.
 Nothing in that output names the host that consumed the addresses.
 
 The pin and the observation are checked as a **pair**, by
-`Get-HostAddressStabilityReport`, surfaced in `pwsh test/Test-Config.ps1`. A pin
+`Get-HostAddressStabilityReport`, surfaced in `pwsh test/Test-RunnerConfig.ps1`. A pin
 the DHCP server ignores looks like a working pin from the configuration and
 like no pin at all from the address log; only the pair separates "nobody pinned
 it" (fix it here) from "it is pinned and the server does not care" (no pin will
@@ -1746,7 +1748,7 @@ host anyway -- the failure the `dhcp-identifier` line exists to prevent.
 
 Both pins apply at profile creation, and nobody rebuilds a working bridge -- so
 a host built before they existed would keep renumbering forever while the
-remedy sat in this document. `pwsh test/Test-Config.ps1` therefore **applies**
+remedy sat in this document. `pwsh test/Test-RunnerConfig.ps1` therefore **applies**
 it rather than printing it, through `Set-HostBridgeDhcpIdentity`. That check is
 the runner's pre-cycle configuration check, so it runs on every host at every runner start.
 
@@ -1778,12 +1780,12 @@ and neither implies the other.
 ### When the address moves anyway
 
 Identity is the constant, not the address. Each guest is seeded with two
-coordinates DHCP cannot invalidate -- the host's `hostId`, and the
+coordinates DHCP cannot invalidate -- the host's `hostID`, and the
 caching proxy machine's address, which is pinned by MAC reservation -- and
 the seeded host-service address is treated as a **hint**.
 
 When that hint stops answering, `yuruna-host-locate` asks the pool
-aggregator on the cache VM where the `hostId` lives now, probes
+aggregator on the cache VM where the `hostID` lives now, probes
 the answer from the guest's own vantage point, and rewrites
 `/etc/yuruna/host.env`, the `yuruna-host` alias in `/etc/hosts`, and
 `wgetrc`'s `no_proxy`. Consumers keep reading `YURUNA_HOST_SERVICE_IP` and
@@ -1834,7 +1836,7 @@ the transport. See
 [Surviving a dropped session](test-sequences.md#surviving-a-dropped-session).
 
 **Discovery answers from what is current.** A guest that renumbers leaves its old
-address in the host's neighbor table under the same MAC, aged to `STALE` but
+address in the host's neighbor cache under the same MAC, aged to `STALE` but
 still present, so the table routinely holds two addresses for one guest.
 Candidates are ranked by how recently the kernel confirmed them; the guest agent,
 which reports what the guest holds now over a channel carrying no IP, is asked
@@ -1855,7 +1857,7 @@ inside a cycle is recorded on its `cycle_end` event as
 Pairing the two shows which steps were in flight when each change landed.
 
 Where the lease is too long to produce changes on demand,
-`test/lab/Invoke-HostAddressChurn.ps1` forces renewals on an interval so the
+`test/lab/Start-HostAddressChurn.ps1` forces renewals on an interval so the
 test does not depend on the router's mood. It needs permission to activate the
 connection -- `test/lab/yuruna-churn.sudoers` grants exactly that -- and refuses
 to start without it, rather than running all cycle and injecting nothing.
@@ -1870,7 +1872,7 @@ costs.
 
 ### Diagnosing it
 
-From inside a guest, `automation/Test-YurunaHost.ps1` reports whether
+From inside a guest, `automation/Test-HostServiceEndpoint.ps1` reports whether
 `host.env`, the `yuruna-host` alias and the live service agree. A stale
 name-to-address mapping is called out explicitly.
 
@@ -1886,7 +1888,7 @@ pool's view of this host is as old as the file.
 
 ### Defining yuruna host locate lib
 
-A guest is seeded with the host's host-service address at `New-VM` time
+A guest is seeded with the host's host-service address at `New-YurunaVM` time
 and nothing refreshes it, so a host that renumbers under DHCP strands
 every guest it provisioned: the host service is unreachable at the baked
 address, and every consumer of `YURUNA_HOST_SERVICE_IP` -- the framework's
@@ -1895,9 +1897,9 @@ is no longer there. Short non-sticky leases make that the normal case in a
 lab whose DHCP server is the site router.
 
 [automation/yuruna-host-locate.sh](../automation/yuruna-host-locate.sh)
-(and its Windows peer `yuruna-host-locate.ps1`) is an indirection the
+(and its Windows peer `Resolve-YurunaHostAddress.ps1`) is an indirection the
 consumers never see. Identity is the constant on both ends: the host is
-named by its `hostId`, persistent across reboots, reimages and address
+named by its `hostID`, persistent across reboots, reimages and address
 changes, and the directory that resolves it lives on the caching proxy
 machine, whose address is pinned by MAC reservation and is therefore the
 one coordinate a guest can be born knowing. Both are seeded as **facts**;
@@ -1919,14 +1921,14 @@ That wait is paid only by a caller whose other option is to fail.
 reason it defaults the base64 script bodies: every seed wants the identical
 answer, and a per-caller copy is a per-caller chance to seed a guest that
 cannot find its way home. A caller with a better answer still wins -- the
-service-VM seeds pass a `hostId` they already resolved. Both are read from
+service-VM seeds pass a `hostID` they already resolved. Both are read from
 the ambient environment rather than through the harness modules that own
 them, keeping the leaf dependency-free, and empty is a supported outcome:
 a lab with no pool directory seeds empty values and its guests behave as
 they did before the indirection existed.
 
 **Why Windows needs it most.** The seed ISO carrying
-`windows-guest-bootstrap.ps1` is burned *before* Windows Setup runs, and
+`Initialize-WindowsGuest.ps1` is burned *before* Windows Setup runs, and
 Setup takes longer than a short lease -- so the address written into it can
 already name a host that has moved by the time the guest first reads it.
 An address cannot be the contract when the medium carrying it outlives its
@@ -2028,14 +2030,14 @@ diagnosed on one platform.
 
 ### Defining host locate directory read
 
-`__yhl_query_directory` asks the pool aggregator where this `hostId` is now.
+`__yhl_query_directory` asks the pool aggregator where this `hostID` is now.
 It deliberately does **not** use `/go/host`, which answers the same question
 in one 302: that route mints a short-lived control proof into the redirect
 fragment, and a guest holding a control proof for its own host is exactly
 the capability the host service's control-route authentication exists to
 deny. The read routes used here mint nothing.
 
-Two routes are tried in order. `/api/v1/host-address?hostId=` answers one
+Two routes are tried in order. `/api/v1/host-address?hostID=` answers one
 host in a body small enough to parse with certainty, and 404s for a host the
 pool does not know -- so the guest can tell "the pool has never heard of this
 host" from "the pool says it is nowhere", and only the first is worth
@@ -2046,12 +2048,12 @@ independently.
 
 **Parsing without jq.** Nothing is installed yet at bootstrap, so the
 fallback leg splits the payload on `{` and treats each fragment as one flat
-object. That split is what keeps a host's own `hostId` distinct from the
-`hostId` carried inside that host's nested `status` object -- a nested object
+object. That split is what keeps a host's own `hostID` distinct from the
+`hostID` carried inside that host's nested `status` object -- a nested object
 ends its parent's fragment. Both keys must land on the *same* fragment for
-the match to mean anything, so the `hostId` is required and the `baseUrl` is
+the match to mean anything, so the `hostID` is required and the `baseUrl` is
 taken from that line alone. The aggregator holds up its end by keeping
-`hostId` and `baseUrl` adjacent and ahead of anything nested in `hostView`;
+`hostID` and `baseUrl` adjacent and ahead of anything nested in `hostView`;
 reordering those fields silently breaks this parser.
 
 If the shape ever changes in a way this cannot read, the function finds
@@ -2079,7 +2081,7 @@ holding the step open until the watchdog kills the cycle. Refusing to ask is
 the only safe form of asking here.
 
 - `host.env` is rewritten in place, substituting only the two coordinate
-  lines, so the file keeps whatever else it carries -- repo, ref, `hostId`,
+  lines, so the file keeps whatever else it carries -- repo, ref, `hostID`,
   cache address.
 - `/etc/hosts` removal is **line**-based, matching `Set-HostAlias` on the
   host side: a line mapping `yuruna-host` is dropped whole, including any
@@ -2366,7 +2368,7 @@ behind from the session of the running boot.
 ### Why a proven address is remembered
 
 Every rung of address discovery is a *report* about the guest -- the guest
-agent's, the lease database's, the kernel neighbor table's -- and each rung
+agent's, the lease database's, the kernel neighbor cache's -- and each rung
 can decline. A proven address is different in kind: `ssh` completed a key
 exchange with the guest there, so it was true rather than reported. That is
 why the memo is the last word in discovery and not the first. It does not
@@ -2499,7 +2501,7 @@ opts a step out.
 
 ### Why neighbor entries are ranked, not taken in order
 
-The host's neighbor table is not a map from MAC to address -- it is a
+The host's neighbor cache is not a map from MAC to address -- it is a
 map from address to MAC, and nothing evicts the old row when a guest
 renumbers. The entry the guest has left ages to `STALE` and sits there
 alongside the new one, so `ip -4 neigh show` routinely holds two
@@ -2541,7 +2543,7 @@ whose replies are irrelevant -- the point is the ARP exchange each probe
 forces, which is what lands in the table the next read consults.
 
 The subnet to sweep comes from the host's own default-route IPv4, and a
-host between leases has none for a few seconds; `Get-HostIpv4Prefix`
+host between leases has none for a few seconds; `Get-HostIPv4Prefix`
 answers with nothing. Treating that as a reason to skip the sweep gets
 the timing exactly backward: a host that just renumbered is precisely
 when the guest's neighbor entry has gone stale and a lookup is about to
@@ -2562,8 +2564,8 @@ a running-state check, so a stopped or absent domain never pays.
 
 ### Why the guest agent is asked first
 
-`Get-VMIP` runs an ordered ladder -- agent, lease, arp, neighbor table,
-neighbor table after an active refresh -- and the first rung to produce
+`Get-VMIP` runs an ordered ladder -- agent, lease, arp, neighbor cache,
+neighbor cache after an active refresh -- and the first rung to produce
 an address ends it. That first-answer-wins shape is what makes the order
 load-bearing: a rung that answers *wrongly* ends the ladder just as
 surely as one that answers correctly, so the rung most likely to be
@@ -2623,7 +2625,7 @@ A canary host proves nothing on a quiet network. If the harness
 waits for the site router to renumber it, the evidence becomes a matter
 of luck -- the lease is what it is, the changes fall where they fall, and
 a green cycle may only mean the run happened to sit inside a calm half
-hour. `test/lab/Invoke-HostAddressChurn.ps1` drives the renewal instead,
+hour. `test/lab/Start-HostAddressChurn.ps1` drives the renewal instead,
 so "this cycle passed through N address changes" describes the harness
 rather than the router's mood. The 780-second default puts three or more
 renewals inside a typical ~50-minute cycle without landing on the cycle's
@@ -2816,7 +2818,7 @@ independent prompt-suppression settings and the helper registration.
 
 ## Local Subnet Connectivity
 
-During `setup.ps1` execution, service VMs (such as the caching proxy or stash service) must reach the host across the local subnet (typically a `/24`). If host-level firewall rules or network isolation block that traffic, the `setup.ps1` preflight fails.
+During `Invoke-YurunaSetup.ps1` execution, service VMs (such as the caching proxy or stash service) must reach the host across the local subnet (typically a `/24`). If host-level firewall rules or network isolation block that traffic, the `Invoke-YurunaSetup.ps1` preflight fails.
 
 Follow the instructions below for your OS.
 
@@ -3002,6 +3004,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 428a6a51-09a1-4515-99d2-2504e234cbcf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -41,7 +41,7 @@ $here = Split-Path -Parent $PSCommandPath
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
 Import-Module (Join-Path $here 'Test.Ssh.psm1')          -Global -Force -DisableNameChecking
-Import-Module (Join-Path $here 'Test.CachingProxyService.psm1')         -Force -DisableNameChecking
+Import-Module (Join-Path $here 'Test.CachingProxy.psm1')         -Force -DisableNameChecking
 
 function New-AliasShellFixture {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -76,7 +76,7 @@ Describe 'Sync-PoolConfigurationAliasOnProxy guards' {
 
     Context 'refuses to act without a target' {
         It 'skips when no proxy address can be resolved' {
-            Mock Read-CachingProxyServiceState -ModuleName Test.CachingProxyService { $null }
+            Mock Read-CachingProxyState -ModuleName Test.CachingProxy { $null }
             $r = Sync-PoolConfigurationAliasOnProxy -Confirm:$false
             Assert-False $r.Ok 'unresolvable proxy is not a success'
             Assert-False $r.Changed 'nothing was changed'
@@ -99,7 +99,7 @@ Describe 'Sync-PoolConfigurationAliasOnProxy guards' {
 
     Context 'maps the remote outcome faithfully' {
         It 'reports Changed when the proxy rewrote the alias' {
-            Mock Invoke-GuestSsh -ModuleName Test.CachingProxyService {
+            Mock Invoke-GuestSsh -ModuleName Test.CachingProxy {
                 @{ success = $true; exitCode = 0; output = 'CHANGED: /pool-configuration.git -> /mnt/ypool-nas/pool-configuration.git' }
             }
             $r = Sync-PoolConfigurationAliasOnProxy -ProxyAddress '192.0.2.10' -Confirm:$false
@@ -107,7 +107,7 @@ Describe 'Sync-PoolConfigurationAliasOnProxy guards' {
             Assert-True $r.Changed 'CHANGED must surface so the operator is told'
         }
         It 'reports success WITHOUT Changed when the alias was already correct' {
-            Mock Invoke-GuestSsh -ModuleName Test.CachingProxyService {
+            Mock Invoke-GuestSsh -ModuleName Test.CachingProxy {
                 @{ success = $true; exitCode = 0; output = 'OK: alias already serves /mnt/ypool-nas/pool-configuration.git' }
             }
             $r = Sync-PoolConfigurationAliasOnProxy -ProxyAddress '192.0.2.10' -Confirm:$false
@@ -115,14 +115,14 @@ Describe 'Sync-PoolConfigurationAliasOnProxy guards' {
             Assert-False $r.Changed 'an idempotent re-run must not claim a change'
         }
         It 'reports success WITHOUT Changed when the store is absent (the 404-every-runner guard)' {
-            Mock Invoke-GuestSsh -ModuleName Test.CachingProxyService {
+            Mock Invoke-GuestSsh -ModuleName Test.CachingProxy {
                 @{ success = $true; exitCode = 0; output = 'SKIP: no bare repo at /mnt/ypool-nas/pool-configuration.git' }
             }
             $r = Sync-PoolConfigurationAliasOnProxy -ProxyAddress '192.0.2.10' -Confirm:$false
             Assert-False $r.Changed 'apache must never be repointed at a missing store'
         }
         It 'reports failure when the remote step failed' {
-            Mock Invoke-GuestSsh -ModuleName Test.CachingProxyService {
+            Mock Invoke-GuestSsh -ModuleName Test.CachingProxy {
                 @{ success = $false; exitCode = 1; output = 'FAILED: apache rejected the new conf; restored the previous one' }
             }
             $r = Sync-PoolConfigurationAliasOnProxy -ProxyAddress '192.0.2.10' -Confirm:$false
@@ -130,7 +130,7 @@ Describe 'Sync-PoolConfigurationAliasOnProxy guards' {
             Assert-False $r.Changed
         }
         It 'never throws when ssh itself blows up' {
-            Mock Invoke-GuestSsh -ModuleName Test.CachingProxyService { throw 'ssh exploded' }
+            Mock Invoke-GuestSsh -ModuleName Test.CachingProxy { throw 'ssh exploded' }
             $r = Sync-PoolConfigurationAliasOnProxy -ProxyAddress '192.0.2.10' -Confirm:$false
             Assert-False $r.Ok 'a bring-up must not fail over this'
             Assert-True ($r.Message -match 'ssh exploded') $r.Message
@@ -139,7 +139,7 @@ Describe 'Sync-PoolConfigurationAliasOnProxy guards' {
 
     Context 'WhatIf' {
         It 'makes no remote call' {
-            Mock Invoke-GuestSsh -ModuleName Test.CachingProxyService { throw 'must not be called under -WhatIf' }
+            Mock Invoke-GuestSsh -ModuleName Test.CachingProxy { throw 'must not be called under -WhatIf' }
             $r = Sync-PoolConfigurationAliasOnProxy -ProxyAddress '192.0.2.10' -WhatIf
             Assert-True $r.Ok
             Assert-False $r.Changed
@@ -150,29 +150,29 @@ Describe 'Sync-PoolConfigurationAliasOnProxy guards' {
 Describe 'Caching proxy diagnostics verify pool configuration HTTP access' {
     BeforeEach {
         Import-Module (Join-Path $PSScriptRoot 'Test.VMUtility.psm1') -Global -DisableNameChecking
-        Mock Test-TcpPortReachable -ModuleName Test.CachingProxyService { $true }
-        Mock Get-CachingProxyServiceCAPem -ModuleName Test.CachingProxyService { throw 'no certificate in this fixture' }
+        Mock Test-TcpPortReachable -ModuleName Test.CachingProxy { $true }
+        Mock Get-CachingProxyServiceCAPem -ModuleName Test.CachingProxy { throw 'no certificate in this fixture' }
     }
     It 'reports HTTP 403 even when every service port answers' {
-        Mock Invoke-WebRequest -ModuleName Test.CachingProxyService { @{ StatusCode = 403; Content = 'Forbidden' } }
+        Mock Invoke-WebRequest -ModuleName Test.CachingProxy { @{ StatusCode = 403; Content = 'Forbidden' } }
         $result = Invoke-CachingProxyServiceProbe -CacheIP '192.0.2.10'
         $result.HttpProxyReachable | Should -BeTrue
         $result.Lines -join "`n" | Should -Match 'Pool configuration.*HTTP 403'
         $result.Lines -join "`n" | Should -Match 'pool-configuration-status'
     }
     It 'rejects an HTML landing page returned as Git metadata' {
-        Mock Invoke-WebRequest -ModuleName Test.CachingProxyService { @{ StatusCode = 200; Content = '<html>Ready</html>' } }
+        Mock Invoke-WebRequest -ModuleName Test.CachingProxy { @{ StatusCode = 200; Content = '<html>Ready</html>' } }
         $result = Invoke-CachingProxyServiceProbe -CacheIP '192.0.2.10'
         $result.Lines -join "`n" | Should -Match 'Pool configuration.*invalid Git'
     }
     It 'checks refs as well as HEAD before reporting successful access' {
-        Mock Invoke-WebRequest -ModuleName Test.CachingProxyService {
+        Mock Invoke-WebRequest -ModuleName Test.CachingProxy {
             if ($Uri -like '*/HEAD') { return @{ StatusCode = 200; Content = "ref: refs/heads/main`n" } }
             return @{ StatusCode = 200; Content = "$('a' * 40)`trefs/heads/main`n" }
         }
         $result = Invoke-CachingProxyServiceProbe -CacheIP '192.0.2.10'
         $result.Lines -join "`n" | Should -Match '\[PASS\] Pool configuration'
-        Should -Invoke Invoke-WebRequest -ModuleName Test.CachingProxyService -Times 1 -Exactly -ParameterFilter {
+        Should -Invoke Invoke-WebRequest -ModuleName Test.CachingProxy -Times 1 -Exactly -ParameterFilter {
             $Uri -like '*/info/refs' -and $NoProxy -and $SkipHttpErrorCheck
         }
     }
@@ -180,7 +180,7 @@ Describe 'Caching proxy diagnostics verify pool configuration HTTP access' {
 
 Describe 'Sync-PoolConfigurationAliasOnProxy migrates Apache routes' -Tag 'Host:linux,macos' -Skip:($IsWindows -or -not [bool](Get-Command bash -ErrorAction SilentlyContinue)) {
     BeforeEach {
-        Mock Invoke-GuestSsh -ModuleName Test.CachingProxyService {
+        Mock Invoke-GuestSsh -ModuleName Test.CachingProxy {
             $store = [regex]::Match($Command, "(?m)^STORE='([^']+)'$").Groups[1].Value
             $apache = Join-Path (Split-Path -Parent $store) 'apache2'
             # All file system paths and privileged commands stay inside this fixture.

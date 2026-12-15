@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 427227f6-5537-49d8-bd74-b53ec39ba8f9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@
     behind the opt-in `restoreOnContinue` flag.
 .DESCRIPTION
     A plain breakpoint pauses and resumes in place. The step's `id` is a pure
-    label and must NOT trigger Restore-VMDiskSnapshot + Start-VM on Continue --
+    label and must NOT trigger Restore-VMDiskSnapshot + Start-YurunaVM on Continue --
     a breakpoint ID legitimately matches a real snapshot name (the workload's
     requiresSnapshot / loadDiskSnapshot id) without meaning "rewind". The
     restore path is opt-in via `restoreOnContinue: true`.
@@ -163,7 +163,7 @@ Describe 'explicit character pacing' {
     It 'uses the default only when the step omits its delay' {
         $ast = [Management.Automation.Language.Parser]::ParseFile($script:modulePath, [ref]$null, [ref]$null)
         $definition = $ast.Find({ param($node)
-            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Resolve-SequenceCharDelay'
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Resolve-CharacterDelayMs'
         }, $true)
         . ([scriptblock]::Create($definition.Extent.Text))
         foreach ($case in @(
@@ -171,7 +171,7 @@ Describe 'explicit character pacing' {
             @{ Step = @{ charDelayMs = 0 }; Expected = 0 }
             @{ Step = @{ charDelayMs = 7 }; Expected = 7 }
         )) {
-            $actual = Resolve-SequenceCharDelay -Context @{ Step = $case.Step; DefaultCharDelayMs = 25 }
+            $actual = Resolve-CharacterDelayMs -Context @{ Step = $case.Step; DefaultCharDelayMs = 25 }
             Assert-Equal -Expected $case.Expected -Actual $actual -Because 'zero is a valid explicit delay'
         }
     }
@@ -277,7 +277,7 @@ Describe 'waitForTextWithNudge preserves one OCR deadline' {
         Assert-True ($t -match '-NudgeIntervalSeconds\s+\$nudgeInterval') 'the interval must reach Wait-ForText'
         Assert-True ($t -match '-FailurePattern\s+\$p\.failurePatterns') 'installer crash patterns must retain fast-fail behavior'
         $answerHandler = Get-HandlerScriptBlockAst -Path $script:modulePath -Name 'waitForAndEnter'
-        Assert-True ($answerHandler.Extent.Text -match 'skipInputPattern') 'a boot recovery must be able to recognize a later state without typing'
+        Assert-True ($answerHandler.Extent.Text -match 'skipInputPattern') 'a startup recovery must be able to recognize a later state without typing'
         Assert-True ($answerHandler.Extent.Text -match 'Get-LastWaitVerdict') 'the skip decision must inspect the frame that satisfied the wait'
         Assert-True ($answerHandler.Extent.Text -match 'Test-OcrMatch') 'skipInputPattern must use the ordinary OCR matcher'
 
@@ -288,13 +288,13 @@ Describe 'waitForTextWithNudge preserves one OCR deadline' {
         $retry = Get-HandlerScriptBlockAst -Path $script:modulePath -Name 'retry'
         $rt = $retry.Extent.Text
         Assert-True ($rt -match '\$attempt\s+-lt\s+\$maxAttempts') 'VM recovery must be unreachable after the final attempt'
-        Assert-True ($rt -match "restartVmBeforeRetry") 'retry must read the explicit recovery mode'
+        Assert-True ($rt -match "restartVMBeforeRetry") 'retry must read the explicit recovery mode'
         Assert-True ($rt -match "arm64HyperVColdPowerCycle") 'retry must require the narrow ARM64 Hyper-V mode'
         Assert-True ($rt -match 'Test-Arm64HyperVColdPowerCycleMode') 'retry must delegate host/architecture policy to the testable gate'
         Assert-True ($rt -match "LastFailedAction\s+-eq\s+'waitForTextWithNudge'") 'the login recovery must still require a nudged login wait'
         Assert-True ($rt -match 'WaitForTextMatchedFailurePattern') 'a matched installer failure must not be restarted'
         Assert-True ($rt -match 'WaitForTextConsoleFlood') 'a flooding console must not be restarted'
-        Assert-True ($rt -match 'stepsAfterVmRestart') 'the live-ISO boot recovery must run only after a real VM restart'
+        Assert-True ($rt -match 'stepsAfterVMRestart') 'the live-ISO startup recovery must run only after a real VM restart'
 
         $errs = $null
         $moduleAst = [System.Management.Automation.Language.Parser]::ParseFile($script:modulePath, [ref]$null, [ref]$errs)
@@ -314,10 +314,10 @@ Describe 'waitForTextWithNudge preserves one OCR deadline' {
             }, $true)
         Assert-True ($null -ne $coldRestart) 'the bounded cold-restart helper must exist'
         $ct = $coldRestart.Extent.Text
-        foreach ($command in 'Get-VMState', 'Stop-VMForce', 'Start-VM', 'Restart-VMConsole') {
+        foreach ($command in 'Get-VMState', 'Stop-YurunaVMForce', 'Start-YurunaVM', 'Restart-VMConsole') {
             Assert-True ($ct -match [regex]::Escape($command)) "cold restart must require and invoke $command"
         }
-        Assert-True ($ct.IndexOf('Stop-VMForce') -lt $ct.IndexOf('$startResult = Start-VM')) 'the running VM must be force-stopped before it is started'
+        Assert-True ($ct.IndexOf('Stop-YurunaVMForce') -lt $ct.IndexOf('$startResult = Start-YurunaVM')) 'the running VM must be force-stopped before it is started'
         Assert-True ($ct -match '\$startRecord\.success') 'the start record success field must be validated'
         Assert-True ($ct -match "-ne\s+'stopped'") 'the stop postcondition must be verified'
         Assert-True ($ct -match "-ne\s+'running'") 'the start postcondition must be verified'
@@ -341,12 +341,12 @@ Describe 'waitForTextWithNudge preserves one OCR deadline' {
             if ($script:coldRestartCall -contains 'stop') { return 'stopped' }
             return 'running'
         }
-        Set-Item -LiteralPath Function:\Stop-VMForce -Value {
+        Set-Item -LiteralPath Function:\Stop-YurunaVMForce -Value {
             param([string]$VMName, [int]$StopTimeoutSeconds, [switch]$Confirm)
             $null = $VMName, $StopTimeoutSeconds, $Confirm
             $script:coldRestartCall.Add('stop'); return $true
         }
-        Set-Item -LiteralPath Function:\Start-VM -Value {
+        Set-Item -LiteralPath Function:\Start-YurunaVM -Value {
             param([string]$VMName, [switch]$Confirm)
             $null = $VMName, $Confirm
             $script:coldRestartCall.Add('start'); return @{ success = $true }
@@ -391,7 +391,7 @@ Describe 'waitForTextWithNudge preserves one OCR deadline' {
             Assert-Equal -Expected 'stop,dvd' -Actual ($script:coldRestartCall -join ',') `
                 -Because 'the guest must not start into a target that lacks its late-commands'
         } finally {
-            foreach ($functionName in 'Get-VMState', 'Stop-VMForce', 'Start-VM', 'Restart-VMConsole', 'Repair-ScreenshotRing',
+            foreach ($functionName in 'Get-VMState', 'Stop-YurunaVMForce', 'Start-YurunaVM', 'Restart-VMConsole', 'Repair-ScreenshotRing',
                 'Set-VMInstallerMediaFirstBoot', 'Invoke-Arm64HyperVColdPowerCycle', 'Invoke-SequenceColdPowerCycle') {
                 Remove-Item -LiteralPath "Function:\$functionName" -ErrorAction SilentlyContinue
             }
@@ -414,7 +414,7 @@ Describe 'waitForTextWithNudge preserves one OCR deadline' {
             $fixtureSteps = @([ordered]@{
                     action = 'retry'
                     steps = @([ordered]@{ action = 'waitForTextWithNudge' })
-                    stepsAfterVmRestart = @([ordered]@{ action = 'waitForAndEnter' })
+                    stepsAfterVMRestart = @([ordered]@{ action = 'waitForAndEnter' })
                 })
             Add-SequenceActionFromStep -Steps $fixtureSteps -Verbs $verbs
             Assert-True ($verbs.Contains('waitForAndEnter')) 'capability preflight missed the recovery-only action'
@@ -460,7 +460,7 @@ Describe 'waitForTextWithNudge preserves one OCR deadline' {
         }
 
         # Exercise the retry handler itself: one failed pre-login timeout must
-        # cold-cycle, run boot recovery, and then make the next attempt. A
+        # cold-cycle, run startup recovery, and then make the next attempt. A
         # failurePattern must take the ordinary retry path without a power cut.
         $runtimeFixture = New-YurunaTestTempDir -Prefix 'yuruna-retry'
         $savedRuntimeDir = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
@@ -485,7 +485,7 @@ Describe 'waitForTextWithNudge preserves one OCR deadline' {
             $null = $Name
             return [ordered]@{ FailureClass = 'ocr_timeout'; Severity = 'soft'; SuggestedRecoveries = @('retry_immediately') }
         }
-        Set-Item -LiteralPath Function:\Get-PollDelay -Value { param([int]$Attempt) $null = $Attempt; return 0 }
+        Set-Item -LiteralPath Function:\Get-PollDelayMs -Value { param([int]$Attempt) $null = $Attempt; return 0 }
         Set-Item -LiteralPath Function:\Format-YurunaOperatorMessage -Value {
             param($Key, $FormatValues, $FormatBindings, $Arguments)
             $null = $FormatValues, $FormatBindings, $Arguments
@@ -517,26 +517,26 @@ Describe 'waitForTextWithNudge preserves one OCR deadline' {
         $retryContext = @{
             Step = [ordered]@{
                 maxAttempts = 2
-                restartVmBeforeRetry = 'arm64HyperVColdPowerCycle'
+                restartVMBeforeRetry = 'arm64HyperVColdPowerCycle'
                 steps = @([ordered]@{ action = 'waitForTextWithNudge' })
-                stepsAfterVmRestart = @([ordered]@{ action = 'waitForAndEnter' })
+                stepsAfterVMRestart = @([ordered]@{ action = 'waitForAndEnter' })
             }
             InvokeStepBlock = $invokeStepBlock
             StepNum = 2; StepCount = 5; Description = 'pre-login retry'
-            VMName = 'test-vm'; HostType = 'host.windows.hyper-v'
+            VMName = 'test-vm'; HostPlatform = 'host.windows.hyper-v'
         }
         try {
             $retryHandler = $retry.ScriptBlock.GetScriptBlock()
-            Assert-True (& $retryHandler $retryContext) 'the second attempt should pass after cold boot recovery'
+            Assert-True (& $retryHandler $retryContext) 'the second attempt should pass after cold startup recovery'
             Assert-Equal -Expected 'attempt,cold,recovery,attempt' -Actual ($script:retryCall -join ',') `
-                -Because 'cold restart and boot recovery belong strictly between attempts'
+                -Because 'cold restart and startup recovery belong strictly between attempts'
             # The post-restart recovery wait can livelock the same way the main
             # wait can; it must end early on the hypervisor's verdict too, on a
             # copy that leaves the declared step alone.
             Assert-True ($script:recoverySteps[0].endWaitOnGuestLivelock) `
-                'stepsAfterVmRestart must also end early on a livelocked guest'
-            Assert-True (-not $retryContext.Step.stepsAfterVmRestart[0].Contains('endWaitOnGuestLivelock')) `
-                'the declared stepsAfterVmRestart step must not be mutated'
+                'stepsAfterVMRestart must also end early on a livelocked guest'
+            Assert-True (-not $retryContext.Step.stepsAfterVMRestart[0].Contains('endWaitOnGuestLivelock')) `
+                'the declared stepsAfterVMRestart step must not be mutated'
 
             $script:retryCall.Clear()
             $script:failWithPattern = $true
@@ -563,7 +563,7 @@ Describe 'waitForTextWithNudge preserves one OCR deadline' {
                 -Because 'scrolling past the installer marker must not select the partly installed target disk'
         } finally {
             foreach ($functionName in 'Test-Arm64HyperVColdPowerCycleMode', 'Invoke-Arm64HyperVColdPowerCycle',
-                'Get-SequenceAction', 'Get-PollDelay', 'Format-YurunaOperatorMessage', 'Send-CycleEventSafely') {
+                'Get-SequenceAction', 'Get-PollDelayMs', 'Format-YurunaOperatorMessage', 'Send-CycleEventSafely') {
                 Remove-Item -LiteralPath "Function:\$functionName" -ErrorAction SilentlyContinue
             }
             Restore-YurunaTestEnvironment -Saved $savedRuntimeDir
@@ -924,8 +924,8 @@ Describe 'Initial ARM64 Hyper-V installer recovery' {
         . $script:bootHandlerModule {
             $script:BootModeGate = ${function:Test-Arm64HyperVColdPowerCycleMode}
             function Test-Arm64HyperVColdPowerCycleMode {
-                param($Mode, $HostType)
-                return (& $script:BootModeGate -Mode $Mode -HostType $HostType -Architecture $script:BootStub.Architecture)
+                param($Mode, $HostPlatform)
+                return (& $script:BootModeGate -Mode $Mode -HostPlatform $HostPlatform -Architecture $script:BootStub.Architecture)
             }
             function Invoke-Arm64HyperVColdPowerCycle {
                 $script:BootStub.Calls.Add('cold')
@@ -936,7 +936,11 @@ Describe 'Initial ARM64 Hyper-V installer recovery' {
                 $script:BootStub.Calls.Add('evidence')
                 return 'attempt-evidence'
             }
-            function Get-PollDelay { return 0 }
+            function Get-PollDelayMs {
+                [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
+                    Justification = 'Ms specifies the unit of one duration.')]
+                param()
+                return 0 }
             function Send-CycleEventSafely {
                 param($EventRecord)
                 $script:BootStub.Events.Add($EventRecord)
@@ -975,7 +979,7 @@ Describe 'Initial ARM64 Hyper-V installer recovery' {
         }
         $script:bootContext = @{
             Step = @{
-                maxAttempts = 5; restartVmBeforeRetry = 'arm64HyperVInstallerBoot'
+                maxAttempts = 5; restartVMBeforeRetry = 'arm64HyperVInstallerBoot'
                 steps = @(@{
                     action = 'waitForAndEnter'
                     pattern = @('Continue with autoinstall?', 'subiquity/Install/install/configure_apt', 'subiquity/Install/install/curtin_install')
@@ -986,7 +990,7 @@ Describe 'Initial ARM64 Hyper-V installer recovery' {
             }
             InvokeStepBlock = (& $script:bootHandlerModule { $script:BootInvokeSteps })
             StepNum = 1; StepCount = 17; Description = 'installer boot'
-            VMName = 'test-vm'; HostType = 'host.windows.hyper-v'
+            VMName = 'test-vm'; HostPlatform = 'host.windows.hyper-v'
         }
     }
     AfterEach { Restore-YurunaTestEnvironment -Saved $script:bootSavedRuntime }
@@ -1054,7 +1058,7 @@ Describe 'Initial ARM64 Hyper-V installer recovery' {
     ) {
         param($Architecture, $Provider)
         $script:bootStub.Architecture = $Architecture
-        $script:bootContext.HostType = $Provider
+        $script:bootContext.HostPlatform = $Provider
         (& $script:bootRetryHandler $script:bootContext) | Should -BeFalse
         ($script:bootStub.Calls -join ',') | Should -BeExactly 'attempt,evidence'
         $script:bootStub.SeenSteps[0].ContainsKey('failurePatterns') | Should -BeFalse
@@ -1120,7 +1124,11 @@ Describe 'Provider-neutral login-wait cold recovery' {
         $script:coldModule = Get-Module Test.SequenceHandler
         $script:coldHandler = (Get-SequenceAction -Name retry).Handler
         . $script:coldModule {
-            function Get-PollDelay { return 0 }
+            function Get-PollDelayMs {
+                [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
+                    Justification = 'Ms specifies the unit of one duration.')]
+                param()
+                return 0 }
             function Send-CycleEventSafely { param($EventRecord) $script:ColdStub.Events.Add($EventRecord) }
             function Save-StepFailureEvidence {
                 [CmdletBinding(SupportsShouldProcess)]
@@ -1139,7 +1147,7 @@ Describe 'Provider-neutral login-wait cold recovery' {
                 if ($script:ColdStub.Failure -eq 'initial-state') { return 'unknown' }
                 return $script:ColdStub.State
             }
-            function Stop-VMForce {
+            function Stop-YurunaVMForce {
                 [CmdletBinding(SupportsShouldProcess)]
                 [OutputType([bool])]
                 param($VMName, $StopTimeoutSeconds)
@@ -1150,7 +1158,7 @@ Describe 'Provider-neutral login-wait cold recovery' {
                 if ($script:ColdStub.Failure -ne 'stop-state') { $script:ColdStub.State = 'stopped' }
                 return $true
             }
-            function Start-VM {
+            function Start-YurunaVM {
                 [CmdletBinding(SupportsShouldProcess)]
                 [OutputType([hashtable], [bool])]
                 param($VMName)
@@ -1211,12 +1219,12 @@ Describe 'Provider-neutral login-wait cold recovery' {
             return $script:ColdStub
         }
         $script:coldContext = @{
-            Step=@{maxAttempts=3;restartVmBeforeRetry='coldPowerCycle';steps=@(
+            Step=@{maxAttempts=3;restartVMBeforeRetry='coldPowerCycle';steps=@(
                 @{action='pressKey';name='Enter'}, @{action='waitForSeconds';seconds=2},
                 @{action='waitForTextWithNudge';pattern='guest login:';nudgeKey='Enter';nudgeIntervalSeconds=60}
-            );stepsAfterVmRestart=@(@{action='waitForSeconds';seconds=15})}
+            );stepsAfterVMRestart=@(@{action='waitForSeconds';seconds=15})}
             InvokeStepBlock=(& $script:coldModule {$script:ColdInvokeSteps})
-            StepNum=2;StepCount=16;Description='installed login';VMName='test-vm';HostType='host.macos.utm'
+            StepNum=2;StepCount=16;Description='installed login';VMName='test-vm';HostPlatform='host.macos.utm'
         }
     }
     AfterAll { Remove-Module Test.SequenceHandler -Force }
@@ -1225,7 +1233,7 @@ Describe 'Provider-neutral login-wait cold recovery' {
         @{Provider='host.windows.hyper-v';Architecture='X64'}, @{Provider='host.windows.hyper-v';Architecture='Arm64'},
         @{Provider='host.ubuntu.kvm';Architecture='X64'}, @{Provider='host.macos.utm';Architecture='Arm64'}
     ) {
-        $script:coldContext.HostType = $Provider
+        $script:coldContext.HostPlatform = $Provider
         (& $script:coldHandler $script:coldContext) | Should -BeTrue
         ($script:coldStub.Calls -join ',') | Should -BeExactly 'attempt,evidence,stop,start,console,ring,recovery,attempt'
         $script:coldStub.StopBudget | Should -Be 20
@@ -1260,7 +1268,7 @@ Describe 'Provider-neutral login-wait cold recovery' {
     It 'refuses unfinished installer recovery on <Provider> before touching the VM' -ForEach @(
         @{Provider='host.macos.utm'}, @{Provider='host.ubuntu.kvm'}
     ) {
-        $script:coldContext.HostType = $Provider
+        $script:coldContext.HostPlatform = $Provider
         $script:coldStub.OcrTail = 'start: subiquity/Install/install/curtin_install'
         (& $script:coldHandler $script:coldContext) | Should -BeFalse
         ($script:coldStub.Calls -join ',') | Should -BeExactly 'attempt,evidence'
@@ -1273,7 +1281,7 @@ Describe 'Provider-neutral login-wait cold recovery' {
         @{Provider='host.macos.utm';Change='scrolls away';Tail='curtin in-target --target=/target -- apt-get install -y iptables-persistent'},
         @{Provider='host.macos.utm';Change='becomes unreadable';Tail=''}
     ) {
-        $script:coldContext.HostType = $Provider
+        $script:coldContext.HostPlatform = $Provider
         $script:coldStub.OcrTail = $Tail
         $script:coldStub.InstallerStage = 'start: subiquity/Install/install/postinstall/restore_apt_config'
         $script:coldStub.InstallerStageSeconds = 107
@@ -1301,7 +1309,7 @@ Describe 'Provider-neutral login-wait cold recovery' {
             }
         }
         try {
-            $script:coldContext.HostType = 'host.windows.hyper-v'
+            $script:coldContext.HostPlatform = 'host.windows.hyper-v'
             $script:coldStub.SelectionSucceeds = $SelectionSucceeds
             $script:coldStub.OcrTail = 'curtin in-target --target=/target -- apt-get install -y iptables-persistent'
             $script:coldStub.InstallerStage = 'start: subiquity/Install/install/postinstall/restore_apt_config'
@@ -1384,7 +1392,7 @@ Describe 'Provider-neutral login-wait cold recovery' {
         @{Reason='sensitive boot input';Action='waitForAndEnter';Sensitive=$true;Skips=@('Bahasa Indonesia','subiquity/Install/install/configure_apt','subiquity/Install/install/curtin_install')},
         @{Reason='blind answer at a later installer stage';Action='waitForAndEnter';Sensitive=$false;Skips=@('Bahasa Indonesia')}
     ) {
-        $script:coldContext.Step.stepsAfterVmRestart = @(@{
+        $script:coldContext.Step.stepsAfterVMRestart = @(@{
             action=$Action;sensitive=$Sensitive;text='yes';noSegmentMatch=$true;blindAfterSeconds=120;blindSkipPattern=$Skips
             pattern=@('Continue with autoinstall?','guest login:','subiquity/Install/install/configure_apt','subiquity/Install/install/curtin_install')
             skipInputPattern=@('guest login:','subiquity/Install/install/configure_apt','subiquity/Install/install/curtin_install')
@@ -1402,14 +1410,14 @@ Describe 'Provider-neutral login-wait cold recovery' {
         @($script:coldStub.Calls | Where-Object {$_ -eq 'stop'}).Count | Should -Be 2
     }
     It 'preserves ordinary retry capture without native startup diagnostics' {
-        $script:coldContext.Step.restartVmBeforeRetry = ''
+        $script:coldContext.Step.restartVMBeforeRetry = ''
         $script:coldStub.EmitOpinion = $false
         (& $script:coldHandler $script:coldContext) | Should -BeTrue
         ($script:coldStub.Calls -join ',') | Should -BeExactly 'attempt,evidence,attempt'
         $script:coldStub.Diagnostic | Should -BeNullOrEmpty
     }
     It 'retains an ordinary wait opinion without authorizing native startup capture' {
-        $script:coldContext.Step.restartVmBeforeRetry = ''
+        $script:coldContext.Step.restartVMBeforeRetry = ''
         (& $script:coldHandler $script:coldContext) | Should -BeTrue
         ($script:coldStub.Calls -join ',') | Should -BeExactly 'attempt,evidence,attempt'
         $script:coldStub.Diagnostic.consoleSecondOpinion.Verdict | Should -BeExactly 'guest-wedged'
@@ -1482,7 +1490,7 @@ Describe 'Provider-neutral login-wait cold recovery' {
         $attemptEvent.installerRunning | Should -BeTrue
         $script:coldStub.Events[-2].reason | Should -BeExactly 'installer-media-selection-unsupported'
         $attemptEvent.failureClass | Should -BeExactly 'ocr_timeout' -Because 'the attempt keeps the verb''s class'
-        @(Test-CycleEventSchema -Record $attemptEvent) | Should -BeNullOrEmpty
+        @(Get-CycleEventSchemaViolation -Record $attemptEvent) | Should -BeNullOrEmpty
     }
     It 'records an unmeasured processor window as null and no installer stage as empty' {
         Import-Module (Join-Path $PSScriptRoot 'Test.EventSchema.psm1') -Force -DisableNameChecking
@@ -1494,7 +1502,7 @@ Describe 'Provider-neutral login-wait cold recovery' {
         }
         $attemptEvent.installerStage | Should -BeExactly ''
         $attemptEvent.installerStageUnchangedSeconds | Should -Be 0
-        @(Test-CycleEventSchema -Record $attemptEvent) | Should -BeNullOrEmpty
+        @(Get-CycleEventSchemaViolation -Record $attemptEvent) | Should -BeNullOrEmpty
     }
     It 'hands the evidence snapshot the failed step''s start' {
         $script:coldStub.StepStartedUtc = [datetime]::new(2026, 1, 2, 3, 4, 5, [DateTimeKind]::Utc)
@@ -1508,9 +1516,9 @@ Describe 'A password prompt distinguishes an untyped display stall from an input
         Import-Module $script:modulePath -Force -DisableNameChecking
         . (Get-Module Test.SequenceHandler) {
             function Wait-ForText {
-                param($HostType, $VMName, $Pattern, $TimeoutSeconds, $PollSeconds, $FreshMatch, $FreshMatchTailLines,
+                param($HostPlatform, $VMName, $Pattern, $TimeoutSeconds, $PollSeconds, $FreshMatch, $FreshMatchTailLines,
                     [switch]$SinceStepStart, [switch]$NoSegmentMatch, $FailurePattern, [switch]$EndOnDisplayStall)
-                $null = $HostType, $VMName, $Pattern, $TimeoutSeconds, $PollSeconds, $FreshMatch, $FreshMatchTailLines,
+                $null = $HostPlatform, $VMName, $Pattern, $TimeoutSeconds, $PollSeconds, $FreshMatch, $FreshMatchTailLines,
                     $SinceStepStart, $NoSegmentMatch, $FailurePattern, $EndOnDisplayStall
                 throw 'The password wait must be mocked.'
             }
@@ -1524,7 +1532,7 @@ Describe 'A password prompt distinguishes an untyped display stall from an input
         $script:passwordContext = @{
             Step=@{pattern='Retype new password';text='fixture-password';endWaitOnDisplayStall=$true}
             Vars=@{};ExpandVariable={param($value,$variables) $null=$variables; $value}
-            DefaultTimeoutSeconds=60;DefaultPollSeconds=1;HostType='host.macos.utm';VMName='test-vm';ShowSensitive=$false
+            DefaultTimeoutSeconds=60;DefaultPollSeconds=1;HostPlatform='host.macos.utm';VMName='test-vm';ShowSensitive=$false
         }
     }
     AfterAll { Remove-Module Test.SequenceHandler -Force }
@@ -1551,10 +1559,14 @@ Describe 'ARM64 Hyper-V login-wait recovery ends a livelocked wait early' {
         . $script:loginHandlerModule {
             $script:LoginModeGate = ${function:Test-Arm64HyperVColdPowerCycleMode}
             function Test-Arm64HyperVColdPowerCycleMode {
-                param($Mode, $HostType)
-                return (& $script:LoginModeGate -Mode $Mode -HostType $HostType -Architecture $script:LoginStub.Architecture)
+                param($Mode, $HostPlatform)
+                return (& $script:LoginModeGate -Mode $Mode -HostPlatform $HostPlatform -Architecture $script:LoginStub.Architecture)
             }
-            function Get-PollDelay { return 0 }
+            function Get-PollDelayMs {
+                [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
+                    Justification = 'Ms specifies the unit of one duration.')]
+                param()
+                return 0 }
             function Send-CycleEventSafely { param($EventRecord) $null = $EventRecord }
             $script:LoginInvokeSteps = {
                 param($Steps)
@@ -1570,7 +1582,7 @@ Describe 'ARM64 Hyper-V login-wait recovery ends a livelocked wait early' {
         }
         $script:loginContext = @{
             Step = @{
-                maxAttempts = 3; restartVmBeforeRetry = 'arm64HyperVColdPowerCycle'
+                maxAttempts = 3; restartVMBeforeRetry = 'arm64HyperVColdPowerCycle'
                 steps = @(
                     @{ action = 'pressKey'; name = 'Enter' }
                     @{ action = 'waitForTextWithNudge'; pattern = 'yuhost26 login:'; nudgeKey = 'Enter'; nudgeIntervalSeconds = 60; timeoutSeconds = 2400 }
@@ -1578,7 +1590,7 @@ Describe 'ARM64 Hyper-V login-wait recovery ends a livelocked wait early' {
             }
             InvokeStepBlock = (& $script:loginHandlerModule { $script:LoginInvokeSteps })
             StepNum = 2; StepCount = 17; Description = 'installed login'
-            VMName = 'test-vm'; HostType = 'host.windows.hyper-v'
+            VMName = 'test-vm'; HostPlatform = 'host.windows.hyper-v'
         }
     }
     AfterAll { Remove-Module Test.SequenceHandler -Force }
@@ -1598,7 +1610,7 @@ Describe 'ARM64 Hyper-V login-wait recovery ends a livelocked wait early' {
     ) {
         param($Architecture, $Provider)
         & $script:loginHandlerModule { param($a) $script:LoginStub.Architecture = $a } $Architecture
-        $script:loginContext.HostType = $Provider
+        $script:loginContext.HostPlatform = $Provider
         (& $script:loginRetryHandler $script:loginContext) | Should -BeTrue
         $seen = @(& $script:loginHandlerModule { $script:LoginStub.SeenSteps })
         $seen[1].ContainsKey('endWaitOnGuestLivelock') | Should -BeFalse
@@ -1623,7 +1635,7 @@ Describe 'ARM64 Hyper-V login-wait recovery ends a livelocked wait early' {
     }
 }
 
-Describe 'stopVm requests the shutdown through the host and observes it' {
+Describe 'stopVM requests the shutdown through the host and observes it' {
     BeforeAll {
         Import-Module $script:modulePath -Force -DisableNameChecking -Global
         $script:stopStub = @{ State = 'running'; StopAfterRequest = $false; Calls = [Collections.Generic.List[string]]::new() }
@@ -1636,7 +1648,7 @@ Describe 'stopVm requests the shutdown through the host and observes it' {
                 $null = $VMName
                 return $script:StopStub.State
             }
-            function Stop-VM {
+            function Stop-YurunaVM {
                 [CmdletBinding(SupportsShouldProcess)]
                 param([string]$VMName, [switch]$Force, [int]$ShutdownTimeoutSeconds, [switch]$NoForce)
                 if (-not $PSCmdlet.ShouldProcess($VMName, 'stub shutdown request')) { return $false }
@@ -1650,7 +1662,7 @@ Describe 'stopVm requests the shutdown through the host and observes it' {
                 }
                 return $false
             }
-            function Stop-VMForce {
+            function Stop-YurunaVMForce {
                 [CmdletBinding(SupportsShouldProcess)]
                 param([string]$VMName, [int]$StopTimeoutSeconds)
                 if (-not $PSCmdlet.ShouldProcess($VMName, 'stub forced stop')) { return $false }
@@ -1661,11 +1673,11 @@ Describe 'stopVm requests the shutdown through the host and observes it' {
             }
         }
         & (Get-Module Test.SequenceHandler) { $script:StopStub = $args[0] } $script:stopStub
-        $script:stopHandler = (Get-SequenceAction -Name stopVm).Handler
+        $script:stopHandler = (Get-SequenceAction -Name stopVM).Handler
         $script:stopContext = @{
             Step = @{ timeoutSeconds = 1; frameIntervalSeconds = 0 }
             StepNum = 15; StepCount = 19; Description = 'Power off after provisioning'
-            VMName = 'test-vm'; HostType = 'host.windows.hyper-v'; GuestKey = 'guest.ubuntu.server.26'
+            VMName = 'test-vm'; HostPlatform = 'host.windows.hyper-v'; GuestKey = 'guest.ubuntu.server.26'
             LogDir = $TestDrive; ScreenshotDir = $TestDrive
             ExpandVariable = { param($v) $v }; Vars = @{}
         }
@@ -1679,7 +1691,7 @@ Describe 'stopVm requests the shutdown through the host and observes it' {
     AfterAll { Remove-Module Test.SequenceHandler -Force }
 
     It 'is registered as a state-changing verb that times out rather than failing provisioning' {
-        $entry = Get-SequenceAction -Name stopVm
+        $entry = Get-SequenceAction -Name stopVM
         $entry.ReplaySafety | Should -BeExactly 'state-changing'
         $entry.FailureClass | Should -BeExactly 'wait_timeout'
         $entry.SuggestedRecoveries | Should -Not -Contain 'retry_immediately' -Because 'waiting again for an ignored shutdown changes nothing'
@@ -1695,10 +1707,10 @@ Describe 'stopVm requests the shutdown through the host and observes it' {
         $script:stopStub.Calls | Should -Not -Contain 'force'
         $state = Get-SequenceFailureState
         $state.StepVmNotStopped.observedState | Should -BeExactly 'running'
-        $state.StepVmNotStopped.action | Should -BeExactly 'stopVm'
+        $state.StepVmNotStopped.action | Should -BeExactly 'stopVM'
         [int]$state.StepVmNotStopped.waitedSeconds | Should -BeGreaterOrEqual 1
         $state.FirstGuestSilenceUtc | Should -Not -BeNullOrEmpty -Because 'an ignored shutdown is the first sign the guest stopped answering'
-        $state.FirstGuestSilenceSource | Should -Match '^stopVm:'
+        $state.FirstGuestSilenceSource | Should -Match '^stopVM:'
     }
     It 'records the evidence, forces the VM off, and continues when forceOnTimeout is set' {
         $script:stopContext.Step.forceOnTimeout = $true
@@ -1716,11 +1728,11 @@ Describe 'stopVm requests the shutdown through the host and observes it' {
 }
 
 # See https://yuruna.link/42885ada-0014
-Describe 'startVm waits for an install''s own power-off' {
+Describe 'startVM waits for an install''s own power-off' {
     BeforeAll {
         Import-Module $script:modulePath -Force -DisableNameChecking -Global
         $script:startStub = @{ State = 'running'; Calls = [Collections.Generic.List[string]]::new() }
-        # Dot-sourced into the module, as the stopVm stubs above are, so they
+        # Dot-sourced into the module, as the stopVM stubs above are, so they
         # shadow the host contract for this module only.
         . (Get-Module Test.SequenceHandler) {
             function Get-VMState {
@@ -1728,7 +1740,7 @@ Describe 'startVm waits for an install''s own power-off' {
                 $null = $VMName
                 return $script:StartStub.State
             }
-            function Start-VM {
+            function Start-YurunaVM {
                 [CmdletBinding(SupportsShouldProcess)]
                 [OutputType([hashtable])]
                 param([string]$VMName)
@@ -1738,11 +1750,11 @@ Describe 'startVm waits for an install''s own power-off' {
             }
         }
         & (Get-Module Test.SequenceHandler) { $script:StartStub = $args[0] } $script:startStub
-        $script:startHandler = (Get-SequenceAction -Name startVm).Handler
+        $script:startHandler = (Get-SequenceAction -Name startVM).Handler
         $script:startContext = @{
             Step = @{}
             StepNum = 2; StepCount = 20; Description = 'Wait for the install to power off, then cold-start the installed system'
-            VMName = 'test-vm'; HostType = 'host.macos.utm'; GuestKey = 'guest.ubuntu.server.26'
+            VMName = 'test-vm'; HostPlatform = 'host.macos.utm'; GuestKey = 'guest.ubuntu.server.26'
             LogDir = $TestDrive; ScreenshotDir = $TestDrive
             ExpandVariable = { param($v) $v }; Vars = @{}
         }
@@ -1760,7 +1772,7 @@ Describe 'startVm waits for an install''s own power-off' {
         $script:startStub.Calls.Count | Should -Be 0 -Because 'a VM still installing must not be started again'
         $state = Get-SequenceFailureState
         $state.StepVmNotStopped.installPowerOff | Should -BeTrue -Because 'the failure filing reads this to keep the start verb''s provisioning_failure'
-        $state.StepVmNotStopped.action | Should -BeExactly 'startVm'
+        $state.StepVmNotStopped.action | Should -BeExactly 'startVM'
         $state.StepVmNotStopped.observedState | Should -BeExactly 'running'
         [int]$state.StepVmNotStopped.waitedSeconds | Should -BeGreaterOrEqual 1
         $state.FirstGuestSilenceUtc | Should -BeNullOrEmpty -Because 'an installer still drawing its own screen is not a guest that stopped answering'
@@ -1805,7 +1817,7 @@ Describe 'startVm waits for an install''s own power-off' {
         $state = Get-SequenceFailureState
         $state.StepVmNotStopped.Contains('installPowerOff') | Should -BeFalse -Because 'a step that requested the shutdown is filed as a guest that ignored it'
         $state.FirstGuestSilenceUtc | Should -Not -BeNullOrEmpty
-        $state.FirstGuestSilenceSource | Should -Match '^startVm:'
+        $state.FirstGuestSilenceSource | Should -Match '^startVM:'
     }
 }
 
@@ -1832,8 +1844,8 @@ Describe 'saveDiskSnapshot carries the guest''s SSH host key pin to its new name
             function Write-SnapshotManifest {
                 [CmdletBinding(SupportsShouldProcess)]
                 [OutputType([string])]
-                param([string]$VMName, [string]$SnapshotID, [string]$HostType, [hashtable]$Extra)
-                $null = $HostType, $Extra
+                param([string]$VMName, [string]$SnapshotID, [string]$HostPlatform, [hashtable]$Extra)
+                $null = $HostPlatform, $Extra
                 if (-not $PSCmdlet.ShouldProcess("$VMName/$SnapshotID", 'stub manifest write')) { return '' }
                 return 'manifest.json'
             }
@@ -1844,7 +1856,7 @@ Describe 'saveDiskSnapshot carries the guest''s SSH host key pin to its new name
     BeforeEach {
         $script:saveStub.Ok = $true; $script:saveStub.Moves.Clear()
         $script:saveContext = @{
-            Step = @{ id = 'amisad-build' }; VMName = 'test-guest.ubuntu.server.24-01'; HostType = 'host.ubuntu.kvm'
+            Step = @{ id = 'amisad-build' }; VMName = 'test-guest.ubuntu.server.24-01'; HostPlatform = 'host.ubuntu.kvm'
             ExpandVariable = { param($v) $v }; Vars = @{}
         }
     }
@@ -1866,9 +1878,9 @@ Describe 'saveDiskSnapshot carries the guest''s SSH host key pin to its new name
     }
 }
 
-Describe 'startVm and typeTextAndPressEnter leave evidence when the guest goes quiet' {
-    It 'startVm observes the stopped boundary through the shared wait and records a timeout as not stopped' {
-        $h = Get-HandlerScriptBlockAst -Path $script:modulePath -Name 'startVm'
+Describe 'startVM and typeTextAndPressEnter leave evidence when the guest goes quiet' {
+    It 'startVM observes the stopped boundary through the shared wait and records a timeout as not stopped' {
+        $h = Get-HandlerScriptBlockAst -Path $script:modulePath -Name 'startVM'
         $h.Extent.Text | Should -Match 'Wait-VMStopped' -Because 'the wait captures console frames while it runs'
         $h.Extent.Text | Should -Match 'Save-VMNotStoppedEvidence' -Because 'a guest that never stops must leave its state, frame and counters behind'
         $h.Extent.Text | Should -Match 'Set-HyperVArm64LinuxGuestProcessorCount'
@@ -2066,7 +2078,7 @@ Describe 'A detached step whose last re-attach its own cap cut off is filed as a
         $fail.LastFailureLabel = 'sshFetchAndExecute: "run.sh"'
         $fail.LastFailedStepNumber = 3
         try {
-            $record = New-SequenceFailureRecord -Reason step -VMName 'fixture-vm' -GuestKey 'guest.ubuntu.server.26' -HostType 'host.ubuntu.kvm' `
+            $record = New-SequenceFailureRecord -Reason step -VMName 'fixture-vm' -GuestKey 'guest.ubuntu.server.26' -HostPlatform 'host.ubuntu.kvm' `
                 -SequencePath 'x.yml' -LogDir $TestDrive -TotalSteps 5
             Assert-Equal -Expected 'network_timeout' -Actual $record.File.failureClass
             Assert-Equal -Expected 'reconnect,retry_with_backoff' -Actual (@($record.File.suggestedRecoveries) -join ',')
@@ -2113,7 +2125,7 @@ Describe 'retry stops on a send the host can never make' {
             $null = $Name
             return [ordered]@{ FailureClass = 'host_io_blocked'; Severity = 'soft'; SuggestedRecoveries = @('retry_immediately') }
         }
-        Set-Item -LiteralPath Function:\Get-PollDelay -Value { param([int]$Attempt) $null = $Attempt; return 0 }
+        Set-Item -LiteralPath Function:\Get-PollDelayMs -Value { param([int]$Attempt) $null = $Attempt; return 0 }
         Set-Item -LiteralPath Function:\Format-YurunaOperatorMessage -Value {
             param($Key, $FormatValues, $FormatBindings, $Arguments)
             $null = $FormatValues, $FormatBindings, $Arguments
@@ -2129,15 +2141,15 @@ Describe 'retry stops on a send the host can never make' {
                 $script:Fail.LastFailedAction = 'inputText'
                 $script:Fail.LastFailureLabel = 'inputText'
                 $script:Fail.LastFailedStepInvocationId = "leaf-$($script:InputAttempts)"
-                $script:Fail.StepHostInputFault = [ordered]@{ action = 'Send-Text'; stepInvocationId = "leaf-$($script:InputAttempts)"
+                $script:Fail.StepHostInputFault = [ordered]@{ action = 'Send-VMText'; stepInvocationId = "leaf-$($script:InputAttempts)"
                     kind = $script:InputFaultKind; reason = 'unmappable-character'; transport = 'VNC'; detail = 'U+00E9 at 0'; delivered = 0; total = 1 }
                 return $false
             }
-            StepNum = 4; StepCount = 9; Description = 'type the password'; VMName = 'test-vm'; HostType = 'host.macos.utm'
+            StepNum = 4; StepCount = 9; Description = 'type the password'; VMName = 'test-vm'; HostPlatform = 'host.macos.utm'
         }
     }
     AfterEach {
-        foreach ($functionName in 'Test-Arm64HyperVColdPowerCycleMode', 'Get-SequenceAction', 'Get-PollDelay',
+        foreach ($functionName in 'Test-Arm64HyperVColdPowerCycleMode', 'Get-SequenceAction', 'Get-PollDelayMs',
             'Format-YurunaOperatorMessage', 'Send-CycleEventSafely') {
             Remove-Item -LiteralPath "Function:\$functionName" -ErrorAction SilentlyContinue
         }
@@ -2187,7 +2199,7 @@ Describe 'retry does not replay a click that may have landed' {
             $null = $Name
             return [ordered]@{ FailureClass = 'ocr_timeout'; Severity = 'hard'; SuggestedRecoveries = @('restart_from_snapshot') }
         }
-        Set-Item -LiteralPath Function:\Get-PollDelay -Value { param([int]$Attempt) $null = $Attempt; return 0 }
+        Set-Item -LiteralPath Function:\Get-PollDelayMs -Value { param([int]$Attempt) $null = $Attempt; return 0 }
         Set-Item -LiteralPath Function:\Format-YurunaOperatorMessage -Value {
             param($Key, $FormatValues, $FormatBindings, $Arguments)
             $null = $FormatValues, $FormatBindings, $Arguments
@@ -2203,16 +2215,16 @@ Describe 'retry does not replay a click that may have landed' {
                 $script:Fail.LastFailedAction = 'tapOn'
                 $script:Fail.LastFailureLabel = 'tapOn'
                 $script:Fail.LastFailedStepInvocationId = "leaf-$($script:ClickAttempts)"
-                $script:Fail.StepHostInputFault = [ordered]@{ action = 'Send-Click'; stepInvocationId = "leaf-$($script:ClickAttempts)"
+                $script:Fail.StepHostInputFault = [ordered]@{ action = 'Send-VMClick'; stepInvocationId = "leaf-$($script:ClickAttempts)"
                     kind = 'transient'; reason = $script:ClickFaultReason; transport = 'KVM'; detail = 'press 1: fixture'
                     delivered = $script:ClickFaultDelivered; total = 2 }
                 return $false
             }
-            StepNum = 4; StepCount = 9; Description = 'press Next'; VMName = 'test-vm'; HostType = 'host.ubuntu.kvm'
+            StepNum = 4; StepCount = 9; Description = 'press Next'; VMName = 'test-vm'; HostPlatform = 'host.ubuntu.kvm'
         }
     }
     AfterEach {
-        foreach ($functionName in 'Test-Arm64HyperVColdPowerCycleMode', 'Get-SequenceAction', 'Get-PollDelay',
+        foreach ($functionName in 'Test-Arm64HyperVColdPowerCycleMode', 'Get-SequenceAction', 'Get-PollDelayMs',
             'Format-YurunaOperatorMessage', 'Send-CycleEventSafely') {
             Remove-Item -LiteralPath "Function:\$functionName" -ErrorAction SilentlyContinue
         }
@@ -2273,7 +2285,7 @@ Describe 'the sequence schema types the blank-console expectation on the pure wa
     }
 }
 
-Describe 'the sequence schema types the install power-off wait on startVm' {
+Describe 'the sequence schema types the install power-off wait on startVM' {
     # The UTM Ubuntu start sequences opt into the install's own power-off with
     # this key; the engine reads it as a boolean, so a misspelled value is a
     # schema violation rather than an opt-in the engine then reads as false.
@@ -2286,27 +2298,27 @@ Describe 'the sequence schema types the install power-off wait on startVm' {
             return ([ordered]@{
                 description = 'schema probe'; keystrokeMechanism = 'gui'
                 guestPrerequisites = [ordered]@{ 'ubuntu.server.26' = @('start.guest.ubuntu.server.26') }
-                component = @([ordered]@{ action = 'startVm'; timeoutSeconds = 2400; frameIntervalSeconds = 30; installPowerOff = $InstallPowerOff })
+                component = @([ordered]@{ action = 'startVM'; timeoutSeconds = 2400; frameIntervalSeconds = 30; installPowerOff = $InstallPowerOff })
             } | ConvertTo-Json -Depth 32)
         }
     }
-    It 'types installPowerOff on startVm as a boolean' {
+    It 'types installPowerOff on startVM as a boolean' {
         Assert-True (Test-Json -Json (ConvertTo-StartVMSequenceJson -InstallPowerOff $true) -Schema $script:startSchemaJson -ErrorAction SilentlyContinue) `
-            'a startVm step may declare installPowerOff: true'
+            'a startVM step may declare installPowerOff: true'
         Assert-False (Test-Json -Json (ConvertTo-StartVMSequenceJson -InstallPowerOff 'yes') -Schema $script:startSchemaJson -ErrorAction SilentlyContinue) `
-            'a startVm step with a non-boolean installPowerOff is a schema violation'
+            'a startVM step with a non-boolean installPowerOff is a schema violation'
     }
-    It 'types failurePatterns on startVm as a pattern or a pattern list' {
+    It 'types failurePatterns on startVM as a pattern or a pattern list' {
         function ConvertTo-FailurePatternSequenceJson {
             param($FailurePatterns)
             return ([ordered]@{
                 description = 'schema probe'; keystrokeMechanism = 'gui'
                 guestPrerequisites = [ordered]@{ 'ubuntu.server.26' = @('start.guest.ubuntu.server.26') }
-                component = @([ordered]@{ action = 'startVm'; timeoutSeconds = 2400; failurePatterns = $FailurePatterns })
+                component = @([ordered]@{ action = 'startVM'; timeoutSeconds = 2400; failurePatterns = $FailurePatterns })
             } | ConvertTo-Json -Depth 32)
         }
         Assert-True (Test-Json -Json (ConvertTo-FailurePatternSequenceJson -FailurePatterns @('Press enter to start a shell')) -Schema $script:startSchemaJson -ErrorAction SilentlyContinue) `
-            'a startVm step may declare failure patterns'
+            'a startVM step may declare failure patterns'
         Assert-False (Test-Json -Json (ConvertTo-FailurePatternSequenceJson -FailurePatterns 7) -Schema $script:startSchemaJson -ErrorAction SilentlyContinue) `
             'a failure pattern must be text'
     }
@@ -2324,7 +2336,11 @@ Describe 'A failed retry attempt keeps only OCR text its own step read' {
         $script:ocrModule = Get-Module Test.SequenceHandler
         $script:ocrHandler = (Get-SequenceAction -Name retry).Handler
         . $script:ocrModule {
-            function Get-PollDelay { return 0 }
+            function Get-PollDelayMs {
+                [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
+                    Justification = 'Ms specifies the unit of one duration.')]
+                param()
+                return 0 }
             function Send-CycleEventSafely { param($EventRecord) $null = $EventRecord }
             $script:OcrInvokeSteps = {
                 param($Steps)
@@ -2365,7 +2381,7 @@ Describe 'A failed retry attempt keeps only OCR text its own step read' {
         $context = @{
             Step = @{ maxAttempts = 2; steps = @(@{ action = 'waitForTextWithNudge'; pattern = 'guest login:'; nudgeKey = 'Enter'; nudgeIntervalSeconds = 60 }) }
             InvokeStepBlock = (& $script:ocrModule { $script:OcrInvokeSteps })
-            StepNum = 18; StepCount = 19; Description = 'post-provision login'; VMName = 'test-vm'; HostType = 'host.windows.hyper-v'
+            StepNum = 18; StepCount = 19; Description = 'post-provision login'; VMName = 'test-vm'; HostPlatform = 'host.windows.hyper-v'
         }
         (& $script:ocrHandler $context) | Should -BeTrue
         $copied = Join-Path $script:ocrCycle 'test-vm/failed_step18-attempt1/failure_ocr.txt'
@@ -2397,7 +2413,7 @@ Describe 'retry keeps a page step''s own class' {
             param([scriptblock]$Leaf)
             return @{
                 Step = @{ action = 'retry'; maxAttempts = 1; steps = @(@{ action = 'webClick' }) }
-                StepNum = 4; StepCount = 9; VMName = 'vm1'; HostType = 'host.ubuntu.kvm'; Description = 'retry page'
+                StepNum = 4; StepCount = 9; VMName = 'vm1'; HostPlatform = 'host.ubuntu.kvm'; Description = 'retry page'
                 StepInvocationId = 'wrapper'; InvokeStepBlock = $Leaf
             }
         }
@@ -2662,7 +2678,7 @@ Describe 'sshWaitReady rotates an expired password once when the step carries bo
         $state.LastFailedStepNumber = 9
         $state.LastFailedStepInvocationId = 'step-9'
         try {
-            $record = New-SequenceFailureRecord -Reason step -VMName vm1 -GuestKey $context.GuestKey -HostType host.ubuntu.kvm -SequencePath $context.SequencePath -LogDir $TestDrive -TotalSteps 17
+            $record = New-SequenceFailureRecord -Reason step -VMName vm1 -GuestKey $context.GuestKey -HostPlatform host.ubuntu.kvm -SequencePath $context.SequencePath -LogDir $TestDrive -TotalSteps 17
             $text = (ConvertTo-Json -InputObject $record.File -Depth 12) + (ConvertTo-Json -InputObject $record.Event -Depth 12) + ($warnings -join "`n")
             Assert-False $text.Contains($script:rotationCurrent) 'the current password leaked'
             Assert-False $text.Contains($script:rotationNew) 'the new password leaked'
@@ -2714,7 +2730,7 @@ Describe 'sshWaitReady rotates an expired password once when the step carries bo
         $state.LastFailedStepNumber = 9
         $state.LastFailedStepInvocationId = 'step-9'
         try {
-            $record = New-SequenceFailureRecord -Reason step -VMName vm1 -GuestKey $context.GuestKey -HostType host.ubuntu.kvm -SequencePath $context.SequencePath -LogDir $TestDrive -TotalSteps 17
+            $record = New-SequenceFailureRecord -Reason step -VMName vm1 -GuestKey $context.GuestKey -HostPlatform host.ubuntu.kvm -SequencePath $context.SequencePath -LogDir $TestDrive -TotalSteps 17
             $text = (ConvertTo-Json -InputObject $record.File -Depth 12) + (ConvertTo-Json -InputObject $record.Event -Depth 12) + ($warnings -join "`n")
             Assert-False $text.Contains($script:rotationCurrent) 'the current password leaked'
             Assert-False $text.Contains($script:rotationNew) 'the new password leaked'

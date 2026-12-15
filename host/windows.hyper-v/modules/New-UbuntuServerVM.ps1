@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42aeab54-8f84-4752-b632-c84283524072
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@ param(
     [string]$VMName = "ubuntu-server01",
     # A bound URL, including empty for direct fetching, overrides discovery.
     # See https://yuruna.link/42e220c4-0004
-    [string]$CachingProxyServiceUrl,
+    [string]$CachingProxyUrl,
     # Versioned usernames keep release-specific guest logs distinguishable.
     [string]$Username = 'yuuser26',
     # An empty hostname follows the VM name for host-side lookup.
@@ -59,7 +59,7 @@ if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLeve
 
 # --- REGION: Validate the VM name
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
-    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e147c2f7708fdd27' -Arguments @{ vMName = "$VMName" })
+    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e147c2f7708fdd27' -Arguments @{ vmName = "$VMName" })
     exit 1
 }
 
@@ -114,7 +114,7 @@ if ($ExposeVirtualizationExtensions) {
     }
 }
 if ($exposeVirt -and [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne [System.Runtime.InteropServices.Architecture]::X64) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_09429947681e4567' -Arguments @{ oSArchitecture = "$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)" }) -ErrorAction Continue
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_09429947681e4567' -Arguments @{ osArchitecture = "$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)" }) -ErrorAction Continue
     exit 1
 }
 
@@ -146,7 +146,7 @@ if (-not (Assert-YurunaBaseImage -BaseImageFile $baseImageFile -GuestFolder $Gue
 $_repoRootForExt = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))
 Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.Extension.psm1') -Global -Force -Verbose:$false
 $_authActiveName = @(Import-Extension -Area 'authentication' -RequireSingle)[0]
-$Password = Get-LocalOsPassword -Username $Username
+$Password = Get-LocalOSPassword -Username $Username
 if (-not $Password) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a8c8c2c47e517a44' -Arguments @{ username = "$Username" }) -ErrorAction Continue; exit 1 }
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_762658980a25b8fb' -Arguments @{ authActiveName = "$_authActiveName" })
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42' -Arguments @{ authentication = "$(Resolve-ExtensionAreaDir -Area 'authentication')" })
@@ -219,19 +219,19 @@ try {
     # See https://yuruna.link/42e220c4-0004
     # A bound URL, including empty for direct fetching, overrides discovery. A missing
     # or stopped cache permits direct fetching; a running but unresponsive cache fails.
-    if ($PSBoundParameters.ContainsKey('CachingProxyServiceUrl')) {
+    if ($PSBoundParameters.ContainsKey('CachingProxyUrl')) {
         # URL forwarded by the test runner. Skip discovery so this script
         # and the runner agree on one cache URL. On Hyper-V the race is
         # narrower than UTM (MAC-scoped neighbor lookup, not subnet scan),
         # but one source of truth still simplifies debugging.
-        if ($CachingProxyServiceUrl) {
-            Write-Verbose "  caching proxy URL forwarded by caller: $CachingProxyServiceUrl -- skipping local discovery."
+        if ($CachingProxyUrl) {
+            Write-Verbose "  caching proxy URL forwarded by caller: $CachingProxyUrl -- skipping local discovery."
         } else {
             Write-Verbose "  No proxy forwarded by caller -- guest will download directly."
         }
     } else {
-    $CachingProxyServiceUrl = ""
-    $cacheVMName = Get-CachingProxyServiceVMName
+    $CachingProxyUrl = ""
+    $cacheVMName = Get-CacheVMName
     $cacheVM = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VM' -Parameter @{ Name = $cacheVMName } -Optional
     if (-not $cacheVM) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_ebeb445282eb5c15')
@@ -241,13 +241,13 @@ try {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_e0834681caaac111')
     } else {
         # KVP+ARP discovery + :3128 probe live in Yuruna.Host.psm1
-        # (Get-WorkingCachingProxyServiceUrl). One module means this consumer, the
-        # producer, and Start-CachingProxyServiceVM.ps1's summary all see the same
+        # (Get-WorkingCachingProxyUrl). One module means this consumer, the
+        # producer, and Start-CacheVM.ps1's summary all see the same
         # answer (avoids the regression class where a KVP-only summary
         # reports "discovery failed" while the ARP path already found it).
-        $CachingProxyServiceUrl = Get-WorkingCachingProxyServiceUrl -VMName $cacheVMName
-        if ($CachingProxyServiceUrl) {
-            Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_21498b86b803ec5f' -Arguments @{ cachingProxyServiceUrl = "$CachingProxyServiceUrl" })
+        $CachingProxyUrl = Get-WorkingCachingProxyUrl -VMName $cacheVMName
+        if ($CachingProxyUrl) {
+            Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_21498b86b803ec5f' -Arguments @{ cachingProxyServiceUrl = "$CachingProxyUrl" })
         } else {
             $cacheIps = Get-CacheVMCandidateIP -VM $cacheVM
             $ipList = if ($cacheIps) { $cacheIps -join ', ' } else { '(none discovered)' }
@@ -271,10 +271,10 @@ Accessing the cache VM for debugging:
   * SSH:      ssh caching-proxy-service-admin@<ip>
 
 Rebuild the cache VM:
-  host\windows.hyper-v\guest.caching-proxy-service\New-VM.ps1
+  host\windows.hyper-v\guest.caching-proxy-service\New-GuestVM.ps1
 
 To intentionally skip the cache:
-  Stop-VM $cacheVMName   (guest will then WARN and download direct).
+  Hyper-V\Stop-VM -Name $cacheVMName   (guest will then WARN and download direct).
 ========
 "@
             $Host.UI.WriteLine([ConsoleColor]::Red, $Host.UI.RawUI.BackgroundColor, $detail)
@@ -290,12 +290,12 @@ To intentionally skip the cache:
         'X64'   { $primaryUri = 'http://archive.ubuntu.com/ubuntu' }
         'Arm64' { $primaryUri = 'http://ports.ubuntu.com/ubuntu-ports' }
         default {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_1f5a3a41f93d6b9f' -Arguments @{ oSArchitecture = "$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)" }) -ErrorAction Continue
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_1f5a3a41f93d6b9f' -Arguments @{ osArchitecture = "$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)" }) -ErrorAction Continue
             exit 1
         }
     }
     Import-Module (Join-Path $RepoRoot 'automation/Yuruna.GuestSeed.psm1') -Force
-    $AptProxyBlock = New-AptProxyBlock -PrimaryUri $primaryUri -CachingProxyServiceUrl $CachingProxyServiceUrl
+    $AptProxyBlock = New-AptProxyBlock -PrimaryUri $primaryUri -CachingProxyUrl $CachingProxyUrl
 
     # --- REGION: Select the guest network
     # See https://yuruna.link/42e220c4-0004
@@ -316,9 +316,9 @@ To intentionally skip the cache:
     # See https://yuruna.link/4220a755-0015
     # An empty $CACertBase64 is NOT a harmless no-op (curl rc=60 SSL-bump gate).
     $CACertBase64 = ""
-    if ($CachingProxyServiceUrl) {
-        Import-Module -Name (Join-Path $GuestScriptRoot '../../../test/modules/Test.CachingProxyService.psm1') -Force -DisableNameChecking
-        $uri = [System.Uri]$CachingProxyServiceUrl
+    if ($CachingProxyUrl) {
+        Import-Module -Name (Join-Path $GuestScriptRoot '../../../test/modules/Test.CachingProxy.psm1') -Force -DisableNameChecking
+        $uri = [System.Uri]$CachingProxyUrl
         $cacheHost = Format-IPUrlHost $uri.IdnHost
         $ca = Get-CachingProxyServiceCACertBase64 -CacheCAUrl "http://$cacheHost/yuruna-squid-ca.crt" -CacheHost $uri.IdnHost
         $CACertBase64 = $ca.CaCertBase64
@@ -328,7 +328,7 @@ To intentionally skip the cache:
         if ($ca.Refused) {
             # A guest seeded with another root would meet a proxy that bumps with
             # this one; the refusal is reported as source_integrity, not built around.
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.proxy_ca_refused_build' -Arguments @{ vMName = "$VMName"; cacheHost = "$($uri.IdnHost)"; reason = "$($ca.Reason)" }) -ErrorAction Continue
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.proxy_ca_refused_build' -Arguments @{ vmName = "$VMName"; cacheHost = "$($uri.IdnHost)"; reason = "$($ca.Reason)" }) -ErrorAction Continue
             exit (Get-YurunaSourceIntegrityExitCode)
         }
     }
@@ -348,7 +348,7 @@ To intentionally skip the cache:
             HASH_PLACEHOLDER               = $PasswordHash
             SSH_AUTHORIZED_KEY_PLACEHOLDER = $SshAuthorizedKey
             APT_PROXY_BLOCK_PLACEHOLDER    = $AptProxyBlock
-            CACHING_PROXY_URL_PLACEHOLDER  = $CachingProxyServiceUrl
+            CACHING_PROXY_URL_PLACEHOLDER  = $CachingProxyUrl
             CA_CERT_BASE64_PLACEHOLDER     = $CACertBase64
             YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $YurunaHostIP
             YURUNA_HOST_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
@@ -366,7 +366,7 @@ To intentionally skip the cache:
     # --- REGION: Generate cloud-init seed ISO
     $SeedIso = Join-Path $vmDir "seed.iso"
     Write-Verbose "Generating seed.iso with autoinstall configuration..."
-    CreateIso -SourceDir $SeedDir -OutputFile $seedWorkspace.Image -VolumeID "cidata"
+    New-IsoImage -SourceDir $SeedDir -OutputFile $seedWorkspace.Image -VolumeID "cidata"
     Publish-SeedMediaImage -Workspace $seedWorkspace -Path $SeedIso -Confirm:$false
 
     # --- REGION: Create and configure the Hyper-V VM
@@ -385,7 +385,7 @@ To intentionally skip the cache:
     Write-Verbose "Deterministic guest MAC for '$GuestHostname': $YurunaGuestMac"
 
     if (-not (Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VM' -Parameter @{ Name = $VMName } -Optional)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b99bf50072be5d3d' -Arguments @{ vMName = "$VMName" }) -ErrorAction Continue
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b99bf50072be5d3d' -Arguments @{ vmName = "$VMName" }) -ErrorAction Continue
         exit 1
     }
     # Static (min=max=startup, dynamic disabled) so a hung swap/paging never

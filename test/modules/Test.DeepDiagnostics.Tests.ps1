@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b0450c-414d-47ec-b744-a45b9c2c8588
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -487,7 +487,7 @@ Describe 'Deep diagnostics mode' {
         }
     }
 
-    Context 'Enable-DeepDiagnostics plan' {
+    Context 'Enable-DeepDiagnosticsMode plan' {
         It 'reports every value it will change as key: previous -> new, the operator value included' {
             [void](New-FakeHost -Sysctl @{ 'kernel.panic' = '10' })
             $run = Invoke-FakeEnable -Preview
@@ -543,7 +543,7 @@ Describe 'Deep diagnostics mode' {
             Assert-Match '(?m)^After=systemd-pstore\.service systemd-journal-flush\.service$' $files['/etc/systemd/system/yuruna-boot-evidence.service'] 'the bundle waits for pstore and the journal flush'
             Assert-Match '(?m)^After=network-online\.target$' $files['/etc/systemd/system/yuruna-netconsole.service'] 'the target is set once the network is up'
             Assert-Match '(?m)^ExecStart=/sbin/modprobe %i$' $files['/etc/systemd/system/yuruna-watchdog-driver@.service'] 'the driver is loaded by name at boot'
-            Assert-Equal "# Written by host/ubuntu.kvm/Enable-DeepDiagnostics.ps1; Disable-DeepDiagnostics.ps1 removes it.`nTARGET=192.168.7.50:6666`n" $files['/etc/yuruna/deep-diagnostics/netconsole.conf'] 'the default port is 6666'
+            Assert-Equal "# Written by host/ubuntu.kvm/Enable-DeepDiagnosticsMode.ps1; Disable-DeepDiagnosticsMode.ps1 removes it.`nTARGET=192.168.7.50:6666`n" $files['/etc/yuruna/deep-diagnostics/netconsole.conf'] 'the default port is 6666'
             foreach ($script in @('yuruna-netconsole.sh', 'yuruna-vitals.sh', 'yuruna-boot-evidence.sh')) {
                 Assert-Equal '0755' $script:Fake.Modes["/usr/local/lib/yuruna/deep-diagnostics/$script"] "$script is executable"
             }
@@ -556,7 +556,7 @@ Describe 'Deep diagnostics mode' {
         It 'turns efi-pstore on through a module option only where the kernel build disables it' {
             [void](New-FakeHost)
             [void](Invoke-FakeEnable)
-            Assert-Equal "# Written by host/ubuntu.kvm/Enable-DeepDiagnostics.ps1; Disable-DeepDiagnostics.ps1 removes it.`nefi_pstore`n" $script:Fake.Files['/etc/modules-load.d/yuruna-deep-diagnostics.conf'] 'efi_pstore loads at every boot'
+            Assert-Equal "# Written by host/ubuntu.kvm/Enable-DeepDiagnosticsMode.ps1; Disable-DeepDiagnosticsMode.ps1 removes it.`nefi_pstore`n" $script:Fake.Files['/etc/modules-load.d/yuruna-deep-diagnostics.conf'] 'efi_pstore loads at every boot'
             Assert-False ($script:Fake.Files.ContainsKey('/etc/modprobe.d/yuruna-deep-diagnostics.conf')) 'no option where the build enables it'
             Assert-True $script:Fake.Modules.Contains('efi_pstore') 'efi_pstore is loaded now'
             [void](New-FakeHost -KernelConfig "CONFIG_EFI_VARS_PSTORE=m`nCONFIG_EFI_VARS_PSTORE_DEFAULT_DISABLE=y`n")
@@ -636,7 +636,7 @@ Describe 'Deep diagnostics mode' {
         }
     }
 
-    Context 'Enable-DeepDiagnostics state record' {
+    Context 'Enable-DeepDiagnosticsMode state record' {
         It 'records the prior state before the first change' {
             [void](New-FakeHost -Sysctl @{ 'kernel.panic' = '10' })
             [void](Invoke-FakeEnable)
@@ -657,7 +657,7 @@ Describe 'Deep diagnostics mode' {
             # The file on disk is the contract, so the timestamp is read as text.
             Assert-Match '"enabledAtUtc":\s*"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"' $script:Fake.Files[$script:StatePath] 'enabledAtUtc is ISO-8601 UTC'
             Assert-True ([bool]$state.enabledBy) 'enabledBy names the account'
-            Assert-Equal 'host.ubuntu.kvm' $state.hostType 'hostType'
+            Assert-Equal 'host.ubuntu.kvm' $state.hostPlatform 'hostPlatform'
             Assert-Equal '192.168.7.50:6666' $state.netconsoleTarget 'netconsoleTarget'
             foreach ($name in @('sysctl', 'pstore', 'watchdog', 'journald', 'rasdaemon', 'netconsole', 'vitals', 'bootEvidence')) {
                 Assert-Equal 'applied' $state.components[$name].status "$name is applied"
@@ -818,7 +818,7 @@ Describe 'Deep diagnostics mode' {
         It 'runs the real scripts as a no-change preview, or refuses on a host without Linux and systemd' {
             $statePresent = Test-Path -LiteralPath $script:StatePath
             $stateText = if ($statePresent) { Get-Content -Raw -LiteralPath $script:StatePath } else { '' }
-            foreach ($name in @('Enable-DeepDiagnostics.ps1', 'Disable-DeepDiagnostics.ps1')) {
+            foreach ($name in @('Enable-DeepDiagnosticsMode.ps1', 'Disable-DeepDiagnosticsMode.ps1')) {
                 $r = Invoke-BoundedNativeCommand -FilePath ([Environment]::ProcessPath) -TimeoutSeconds 180 -Environment @{ NO_COLOR = '1' } -ArgumentList @(
                     '-NoLogo', '-NoProfile', '-NonInteractive', '-File', (Join-Path $script:RepoRoot "host/ubuntu.kvm/$name"), '-WhatIf')
                 Assert-True ($r.Started -and -not $r.TimedOut) "$name finished inside its cap"
@@ -830,7 +830,7 @@ Describe 'Deep diagnostics mode' {
         }
     }
 
-    Context 'Disable-DeepDiagnostics' {
+    Context 'Disable-DeepDiagnosticsMode' {
         It 'puts the whole host back as it was, operator values and files included' {
             [void](New-FakeHost -RasdaemonInstalled -Sysctl @{ 'kernel.panic' = '10' } -File @{
                     '/etc/sysctl.d/60-operator.conf'                    = "kernel.panic = 10`n"

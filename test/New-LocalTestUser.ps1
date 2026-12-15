@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4271255a-d0dd-4c45-8932-15f35ae51cf4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -243,8 +243,8 @@ if ($YamlAvailable) {
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_96c44416adfc3cc0')
 }
 
-# --- REGION: Test-IsElevated
-function Test-IsElevated {
+# --- REGION: Test-ProcessElevation
+function Test-ProcessElevation {
     if ($IsWindows) {
         $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
         return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -299,7 +299,7 @@ if ($WhatIfPreference) {
     Write-Information ""
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_85f773939904ad98')
 } elseif ($IsWindows) {
-    if (-not (Test-IsElevated)) {
+    if (-not (Test-ProcessElevation)) {
         Write-Information ""
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_03f133aca57bd2cb')
         Write-Information "  account : $AccountName ($FullName)"
@@ -351,8 +351,8 @@ if ($WhatIfPreference) {
     throw "Unsupported OS. This script supports Windows, macOS, and Ubuntu."
 }
 
-# --- REGION: Test-OsUser
-function Test-OsUser {
+# --- REGION: Test-OSUser
+function Test-OSUser {
     param([string]$Name)
     if ($IsWindows) {
         return [bool](Get-LocalUser -Name $Name -ErrorAction SilentlyContinue)
@@ -362,8 +362,8 @@ function Test-OsUser {
     return ($LASTEXITCODE -eq 0)
 }
 
-# --- REGION: Get-OsUserFact
-function Get-OsUserFact {
+# --- REGION: Get-OSUserFact
+function Get-OSUserFact {
     <#
         What deleting the account would take with it, plus the two
         properties that decide whether it may be deleted at all. A numeric
@@ -411,8 +411,8 @@ function Get-OsUserFact {
     return $fact
 }
 
-# --- REGION: Remove-OsUserHome
-function Remove-OsUserHome {
+# --- REGION: Remove-OSUserHome
+function Remove-OSUserHome {
     <# See https://yuruna.link/42010605-002b. #>
     [CmdletBinding(SupportsShouldProcess)]
     param([string]$Path)
@@ -447,14 +447,14 @@ function Remove-OsUserHome {
     }
 }
 
-# --- REGION: Remove-OsUser
-function Remove-OsUser {
+# --- REGION: Remove-OSUser
+function Remove-OSUser {
     <#
         Delete an existing account and its home directory, so the account
         recreated over it starts clean. A home directory left behind keeps
         the old owner's uid, which the new account cannot read and cannot
         be given without a recursive chown nobody asked for. Each platform's
-        delete takes the directory with it; Remove-OsUserHome is what makes
+        delete takes the directory with it; Remove-OSUserHome is what makes
         that true when it does not.
     #>
     [CmdletBinding(SupportsShouldProcess)]
@@ -486,7 +486,7 @@ function Remove-OsUser {
         $rc  = $LASTEXITCODE
         # sysadminctl reports some failures on stderr while still exiting 0,
         # so the account itself is the verification.
-        if (Test-OsUser -Name $Name) {
+        if (Test-OSUser -Name $Name) {
             throw "sysadminctl -deleteUser did not remove '$Name' (exit $rc): $out"
         }
     } else {
@@ -494,22 +494,22 @@ function Remove-OsUser {
         $out = & sudo userdel -r $Name 2>&1
         $rc  = $LASTEXITCODE
         if ($rc -ne 0) {
-            if (Test-OsUser -Name $Name) { throw "userdel -r exited $rc`: $out" }
+            if (Test-OSUser -Name $Name) { throw "userdel -r exited $rc`: $out" }
             # Exit 12 is "account removed, home directory could not be": the
             # recreate still works, on a directory the sweep below clears.
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_d3c149b79d6b0f5b' -Arguments @{ rc = "$rc"; name = "$Name"; out = "$out" })
         }
     }
 
-    Remove-OsUserHome -Path $Fact.Home
+    Remove-OSUserHome -Path $Fact.Home
 }
 
 $Recreated   = $false
 $RemovedHome = ''
 $existing = $null
 
-if (Test-OsUser -Name $AccountName) {
-    $existing = Get-OsUserFact -Name $AccountName
+if (Test-OSUser -Name $AccountName) {
+    $existing = Get-OSUserFact -Name $AccountName
     $homeNote = if ($existing.Home) { $existing.Home } else { 'not found' }
 
     $invokingAccount = if ($IsWindows) { $env:USERNAME } else { $env:USER }
@@ -601,16 +601,16 @@ if ($UsersEntryReused) {
     }
 }
 
-# --- REGION: Get-VaultLocalOsPassword
+# --- REGION: Get-VaultLocalOSPassword
 # Resolved here, once, and only once: past the elevation gate (so the UAC
 # relaunch does not re-ask) and past the preflight checks (so nobody types
 # a secret for an account the run is about to refuse). Under -WhatIf nothing
 # is created, so there is nothing to protect and no reason to prompt.
-function Get-VaultLocalOsPassword {
+function Get-VaultLocalOSPassword {
     <#
-        Read-only mirror of the extension's localOsPasswordRef indirection
-        (extension/authentication/default.psm1, Get-LocalOsPassword): the
-        vault key is the users.yml entry's localOsPasswordRef when it is
+        Read-only mirror of the extension's localOSPasswordRef indirection
+        (extension/authentication/default.psm1, Get-LocalOSPassword): the
+        vault key is the users.yml entry's localOSPasswordRef when it is
         populated, and the account's own name otherwise. Nothing is
         generated and nothing is written, so a missing entry simply means
         "nothing to reuse". Returns @{ Key; Password } or $null.
@@ -623,8 +623,8 @@ function Get-VaultLocalOsPassword {
         try {
             $cfg   = Get-YurunaConfigContent -ID users -Path $UsersPath -RepoRoot $RepoRoot -ThrowOnError
             $entry = if ($cfg -and $cfg.users -and $cfg.users.Contains($Name)) { $cfg.users[$Name] } else { $null }
-            if ($entry -is [System.Collections.IDictionary] -and $entry.Contains('localOsPasswordRef')) {
-                $ref = "$($entry['localOsPasswordRef'])".Trim()
+            if ($entry -is [System.Collections.IDictionary] -and $entry.Contains('localOSPasswordRef')) {
+                $ref = "$($entry['localOSPasswordRef'])".Trim()
                 if ($ref) { $key = $ref }
             }
         } catch {
@@ -649,7 +649,7 @@ function Get-VaultLocalOsPassword {
 # Reuse the stored password by default, and when something overrides it, say
 # plainly that the two have parted ways.
 $usersForKey       = if (Test-Path -LiteralPath $UsersRuntime) { $UsersRuntime } else { $UsersTemplate }
-$StoredCredential  = Get-VaultLocalOsPassword -Name $AccountName -UsersPath $usersForKey -Path $VaultPath
+$StoredCredential  = Get-VaultLocalOSPassword -Name $AccountName -UsersPath $usersForKey -Path $VaultPath
 $PasswordFromVault = $false
 $ReuseStored       = $false
 
@@ -713,7 +713,7 @@ if ($existing) {
             throw "Declined: '$AccountName' is untouched and nothing was created. Re-run with -Force to answer that confirmation in advance, or with a different -AccountName to leave this account alone."
         }
     }
-    Remove-OsUser -Name $AccountName -Fact $existing
+    Remove-OSUser -Name $AccountName -Fact $existing
     $Recreated   = $true
     $RemovedHome = $existing.Home
 }
@@ -821,7 +821,7 @@ function New-MacLocalUser {
         # newPasswordRequired=1 forces a password change on the next login.
         $out = & sudo pwpolicy -u $Name -setpolicy "newPasswordRequired=1" 2>&1
         if ($LASTEXITCODE -ne 0) {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_f47e5116da805733' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE"; out = "$out" })
+            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_f47e5116da805733' -Arguments @{ lastExitCode = "$LASTEXITCODE"; out = "$out" })
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_7b20400706381dc6' -Arguments @{ name = "$Name" })
         }
     }
@@ -1160,10 +1160,10 @@ if ($IsWindows) {
 $YamlEntry = @"
 
   ${AccountName}:
-    localOsUser: $AccountName
+    localOSUser: $AccountName
     corporate:   { domain: "", sam: "", upn: "" }
     vaultKey:           ""
-    localOsPasswordRef: ""
+    localOSPasswordRef: ""
 "@
 
 # --- REGION: Initialize-UsersRuntimeFile

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f9ba9c-c42d-40ac-831a-41f654880e31
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -79,7 +79,7 @@ sys.exit(code)
         param([hashtable]$Suite)
         $root = Join-Path $TestDrive ('impact-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
         $null = New-Item -ItemType Directory -Force -Path (Join-Path $root 'tools'), (Join-Path $root 'test/modules'), (Join-Path $root 'inputs')
-        foreach ($name in 'Invoke-TestSuite.ps1', '_InvokeOneSuite.ps1', 'suite_impact.py') {
+        foreach ($name in 'Invoke-TestSuite.ps1', 'Invoke-SingleTestSuite.ps1', 'suite_impact.py') {
             Copy-Item -LiteralPath (Join-Path $script:RepoRoot "tools/$name") -Destination (Join-Path $root "tools/$name")
         }
         foreach ($name in $Suite.Keys) {

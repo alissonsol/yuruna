@@ -28,7 +28,7 @@ class RotationTests(unittest.TestCase):
         self.key.chmod(0o600)
         self.original = self.key.read_bytes()
         self.directory = self.base / ('a' * 32)
-        self.request = {'runId': 'a' * 32}
+        self.request = {'runID': 'a' * 32}
         self.key_patch = patch.object(rotation, 'KEY', self.key)
         self.key_patch.start()
         self.real_command = rotation.command

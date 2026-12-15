@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e220c4-9472-4e35-bf37-59a7e003196b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -113,7 +113,7 @@ BeforeAll {
                 if (($SequenceRoot -or $Step) -and
                     $key -in @('description', 'descriptionLocalized')) { continue }
                 $isStepList = ($SequenceRoot -and $key -in @('component', 'workload', 'steps')) -or
-                    ($Step -and $key -in @('steps', 'stepsAfterVmRestart'))
+                    ($Step -and $key -in @('steps', 'stepsAfterVMRestart'))
                 $copy[$key] = Copy-SequenceExecutionStructure -Node $Node[$key] -Step:$isStepList
             }
             return $copy
@@ -319,7 +319,7 @@ Describe 'Ubuntu installer parity' {
         $digest = (Get-FileHash -LiteralPath $shared -Algorithm SHA256).Hash.ToLowerInvariant()
         foreach ($release in '24', '26') {
             $entrypoint = Get-Content (Join-Path $script:RepoRoot "guest/ubuntu.server.$release/ubuntu.server.$release.$Workload.sh") -Raw
-            $entrypoint | Should -Match ([regex]::Escape('workflow="guest/shared/ubuntu.' + $Workload + '.sh"'))
+            $entrypoint | Should -Match ([regex]::Escape('workload_script="guest/shared/ubuntu.' + $Workload + '.sh"'))
             $entrypoint | Should -Match ([regex]::Escape('expected="' + $digest + '"'))
         }
         if ($Workload -eq 'k8s') {
@@ -331,7 +331,7 @@ Describe 'Ubuntu installer parity' {
 Describe 'Host installer phase parity' {
     It 'keeps the shared bootstrap phases in order' {
         $phases = @('Installation log', 'Machine-readable installation result', 'Preserve checkout state', 'Clone / update the repo')
-        foreach ($installer in 'macos.utm.sh', 'ubuntu.kvm.sh', 'windows.hyper-v.ps1') {
+        foreach ($installer in 'macos.utm.sh', 'ubuntu.kvm.sh', 'Install-YurunaHyperVHost.ps1') {
             $source = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot "install/$installer")
             $observed = @([regex]::Matches($source, '(?m)^# --- REGION: ([^\r\n]+)') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -cin $phases })
             ($observed -join '|') | Should -BeExactly ($phases -join '|') -Because $installer
@@ -346,7 +346,7 @@ Describe 'Guest updater parity' {
         @{ Path = 'shared/ubuntu.update.sh' }
         @{ Path = 'amazon.linux.2023/amazon.linux.2023.update.sh' }
         @{ Path = 'macos.26/macos.26.update.sh' }
-        @{ Path = 'windows.11/windows.11.update.ps1' }
+        @{ Path = 'windows.11/Update-WindowsGuest.ps1' }
     ) {
         $phases = @('Detect architecture', 'Ensure PowerShell is installed', 'Install powershell-yaml module',
             'Early yuruna framework extraction', 'Disable services that may suspend the machine',
@@ -405,10 +405,10 @@ Describe 'Ubuntu test-sequence parity' {
         $second.workload[$beforeIndex].action | Should -BeExactly 'saveGuestClockSnapshot'
         $second.workload[-1].action | Should -BeExactly 'saveGuestClockSnapshot'
         $second['workload'] = @($second.workload | Where-Object action -NE 'saveGuestClockSnapshot')
-        $start = [ordered]@{ action = 'startVm'; arm64HyperVProcessorCount = 2; timeoutSeconds = 180 }
+        $start = [ordered]@{ action = 'startVM'; arm64HyperVProcessorCount = 2; timeoutSeconds = 180 }
         if ($Flow -eq 'GUI') {
             $second.component[0].action | Should -BeExactly 'retry'
-            $second.component[0].restartVmBeforeRetry | Should -BeExactly 'arm64HyperVInstallerBoot'
+            $second.component[0].restartVMBeforeRetry | Should -BeExactly 'arm64HyperVInstallerBoot'
             $second.component[0].maxAttempts | Should -Be 2
             $second.component[0].steps.Count | Should -Be 1
             # The boot-stall wrapper retains the same prompt and timeout on
@@ -416,24 +416,24 @@ Describe 'Ubuntu test-sequence parity' {
             $second.component[0] = $second.component[0].steps[0]
             $first.component[1].steps[2].action | Should -BeExactly 'waitForTextWithNudge'
             $second.component[1].steps[2].action | Should -BeExactly 'waitForTextWithNudge'
-            $first.component[1].restartVmBeforeRetry | Should -BeExactly 'coldPowerCycle'
-            $second.component[1].restartVmBeforeRetry | Should -BeExactly 'coldPowerCycle'
-            $first.workload[-1].restartVmBeforeRetry | Should -BeExactly 'coldPowerCycle'
-            $second.workload[-1].restartVmBeforeRetry | Should -BeExactly 'coldPowerCycle'
+            $first.component[1].restartVMBeforeRetry | Should -BeExactly 'coldPowerCycle'
+            $second.component[1].restartVMBeforeRetry | Should -BeExactly 'coldPowerCycle'
+            $first.workload[-1].restartVMBeforeRetry | Should -BeExactly 'coldPowerCycle'
+            $second.workload[-1].restartVMBeforeRetry | Should -BeExactly 'coldPowerCycle'
             $first.component[1].steps[2].timeoutSeconds | Should -Be 1800
             $second.component[1].steps[2].timeoutSeconds | Should -Be 2400
             $second.component[1].steps[2]['timeoutSeconds'] = 1800
             $first.workload.Count | Should -Be 5
             $second.workload.Count | Should -Be 6
             ($first.workload[2] | ConvertTo-Json -Compress) | Should -BeExactly ([ordered]@{ action = 'typeTextAndPressEnter'; text = 'clear; sudo reboot now' } | ConvertTo-Json -Compress)
-            ($second.workload[2] | ConvertTo-Json -Compress) | Should -BeExactly ([ordered]@{ action = 'stopVm'; timeoutSeconds = 120; forceOnTimeout = $true; frameIntervalSeconds = 30 } | ConvertTo-Json -Compress)
+            ($second.workload[2] | ConvertTo-Json -Compress) | Should -BeExactly ([ordered]@{ action = 'stopVM'; timeoutSeconds = 120; forceOnTimeout = $true; frameIntervalSeconds = 30 } | ConvertTo-Json -Compress)
             ($second.workload[3] | ConvertTo-Json -Compress) | Should -BeExactly ($start | ConvertTo-Json -Compress)
             $second['workload'] = @($second.workload[0], $second.workload[1], $first.workload[2], $second.workload[4], $second.workload[5])
         } else {
             $first.workload.Count | Should -Be 2
             $second.workload.Count | Should -Be 4
             ($first.workload[1] | ConvertTo-Json -Compress) | Should -BeExactly ([ordered]@{ action = 'sshExec'; command = 'sudo reboot now && while :; do sleep 1; done'; timeoutSeconds = 60; allowFailure = $true } | ConvertTo-Json -Compress)
-            ($second.workload[1] | ConvertTo-Json -Compress) | Should -BeExactly ([ordered]@{ action = 'stopVm'; timeoutSeconds = 120; forceOnTimeout = $true; frameIntervalSeconds = 30 } | ConvertTo-Json -Compress)
+            ($second.workload[1] | ConvertTo-Json -Compress) | Should -BeExactly ([ordered]@{ action = 'stopVM'; timeoutSeconds = 120; forceOnTimeout = $true; frameIntervalSeconds = 30 } | ConvertTo-Json -Compress)
             ($second.workload[2] | ConvertTo-Json -Compress) | Should -BeExactly ($start | ConvertTo-Json -Compress)
             ($second.workload[3] | ConvertTo-Json -Compress) | Should -BeExactly ([ordered]@{ action = 'sshWaitReady'; timeoutSeconds = 600 } | ConvertTo-Json -Compress)
             $second['workload'] = @($second.workload[0], $first.workload[1])
@@ -454,7 +454,7 @@ Describe 'Ubuntu test-sequence parity' {
         # The autoinstall answer stays first; the wait for the install's own
         # power-off and the cold start's settle follow it, outside any retry.
         ($utm.component[1] | ConvertTo-Json -Compress) | Should -BeExactly (
-            [ordered]@{ action = 'startVm'; timeoutSeconds = 2400; frameIntervalSeconds = 30; installPowerOff = $true
+            [ordered]@{ action = 'startVM'; timeoutSeconds = 2400; frameIntervalSeconds = 30; installPowerOff = $true
                 failurePatterns = @('install_fail.crash', 'Press enter to start a shell', 'An error occurred') } | ConvertTo-Json -Compress)
         ($utm.component[2] | ConvertTo-Json -Compress) | Should -BeExactly ([ordered]@{ action = 'waitForSeconds'; seconds = 15 } | ConvertTo-Json -Compress)
         $utm['component'] = @($utm.component[0]) + @($utm.component[3..($utm.component.Count - 1)])
@@ -462,18 +462,18 @@ Describe 'Ubuntu test-sequence parity' {
             -Because "start.guest.ubuntu.server.$Version.macos.utm.yml is start.guest.ubuntu.server.$Version.yml plus the power-off wait; port every edit of the generic file into it"
     }
 
-    It 'resolves the UTM Ubuntu <Version> start sequence only on macOS UTM: <HostType>' -TestCases @(
-        @{ Version = '24'; HostType = 'host.macos.utm'; Leaf = 'start.guest.ubuntu.server.24.macos.utm.yml' },
-        @{ Version = '24'; HostType = 'host.ubuntu.kvm'; Leaf = 'start.guest.ubuntu.server.24.yml' },
-        @{ Version = '24'; HostType = 'host.windows.hyper-v'; Leaf = 'start.guest.ubuntu.server.24.yml' },
-        @{ Version = '26'; HostType = 'host.macos.utm'; Leaf = 'start.guest.ubuntu.server.26.macos.utm.yml' },
-        @{ Version = '26'; HostType = 'host.ubuntu.kvm'; Leaf = 'start.guest.ubuntu.server.26.yml' },
-        @{ Version = '26'; HostType = 'host.windows.hyper-v'; Leaf = 'start.guest.ubuntu.server.26.yml' }
+    It 'resolves the UTM Ubuntu <Version> start sequence only on macOS UTM: <HostPlatform>' -TestCases @(
+        @{ Version = '24'; HostPlatform = 'host.macos.utm'; Leaf = 'start.guest.ubuntu.server.24.macos.utm.yml' },
+        @{ Version = '24'; HostPlatform = 'host.ubuntu.kvm'; Leaf = 'start.guest.ubuntu.server.24.yml' },
+        @{ Version = '24'; HostPlatform = 'host.windows.hyper-v'; Leaf = 'start.guest.ubuntu.server.24.yml' },
+        @{ Version = '26'; HostPlatform = 'host.macos.utm'; Leaf = 'start.guest.ubuntu.server.26.macos.utm.yml' },
+        @{ Version = '26'; HostPlatform = 'host.ubuntu.kvm'; Leaf = 'start.guest.ubuntu.server.26.yml' },
+        @{ Version = '26'; HostPlatform = 'host.windows.hyper-v'; Leaf = 'start.guest.ubuntu.server.26.yml' }
     ) {
-        param($Version, $HostType, $Leaf)
+        param($Version, $HostPlatform, $Leaf)
         Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.SequenceResolve.psm1') -Force -DisableNameChecking
         $path = Resolve-SequencePath -SequencesDir (Join-Path $script:RepoRoot 'test/sequences') `
-            -Name "start.guest.ubuntu.server.$Version" -HostType $HostType -RepoRoot $TestDrive
+            -Name "start.guest.ubuntu.server.$Version" -HostPlatform $HostPlatform -RepoRoot $TestDrive
         Split-Path -Leaf $path | Should -BeExactly $Leaf -Because "the KVM and Hyper-V seeds keep the installer's reboot, so only UTM waits for a power-off"
     }
 
@@ -516,7 +516,7 @@ Describe 'KVM replacement ordering' {
         @{ Guest = 'pool-control-service' }, @{ Guest = 'download-agent-service' }
     ) {
         param($Guest)
-        $path = Join-Path $script:RepoRoot "host/ubuntu.kvm/guest.$Guest/New-VM.ps1"
+        $path = Join-Path $script:RepoRoot "host/ubuntu.kvm/guest.$Guest/New-GuestVM.ps1"
         $errors = $null
         $ast = [Management.Automation.Language.Parser]::ParseFile((Resolve-ConsistencyWorkflowPath $path), [ref]$null, [ref]$errors)
         $errors | Should -BeNullOrEmpty
@@ -591,7 +591,7 @@ Describe 'VM seed overlay contracts' {
     ) {
         $keys = @('HOST_ID', 'HOST_SERVICE_IP', 'HOST_SERVICE_PORT', 'CACHING_PROXY_SERVICE_IP')
         if ($Guest -eq 'windows.11') {
-            $source = Get-ConsistencySourceText -Path (Join-Path $script:RepoRoot 'automation/windows-guest-bootstrap.ps1')
+            $source = Get-ConsistencySourceText -Path (Join-Path $script:RepoRoot 'automation/Initialize-WindowsGuest.ps1')
             $block = [regex]::Match($source, '(?ms)^Set-Content [^\r\n]*host\.env[^\r\n]*\r?\n(.*?)^"@')
         } else {
             $keys += 'CA_SHA256'
@@ -620,7 +620,7 @@ Describe 'VM seed overlay contracts' {
                 # was spliced into a comment instead of its own line.
                 $merged = $merged.Replace('APT_PROXY_BLOCK_PLACEHOLDER', (New-AptProxyBlock `
                             -PrimaryUri 'http://archive.ubuntu.com/ubuntu' `
-                            -CachingProxyServiceUrl 'http://192.0.2.1:3128'))
+                            -CachingProxyUrl 'http://192.0.2.1:3128'))
                 { ConvertFrom-Yaml $merged -ErrorAction Stop } | Should -Not -Throw
             }
         }
@@ -635,7 +635,7 @@ Describe 'VM seed overlay contracts' {
         $at.Count | Should -Be 1 -Because 'the base names what the install does when it ends, once'
         $baseLines[$at[0] - 1] | Should -BeExactly '  interactive-sections: []' -Because 'the shutdown key is an autoinstall key like its neighbors'
         $baseLines[$at[0] + 1] | Should -BeExactly '# === YURUNA_OVERLAY_EARLY_COMMANDS ==='
-        $aptBlock = New-AptProxyBlock -PrimaryUri 'http://archive.ubuntu.com/ubuntu' -CachingProxyServiceUrl 'http://192.0.2.1:3128'
+        $aptBlock = New-AptProxyBlock -PrimaryUri 'http://archive.ubuntu.com/ubuntu' -CachingProxyUrl 'http://192.0.2.1:3128'
         $utm = Merge-CloudInitUserData -BasePath $basePath -OverlayPath (Join-Path $script:SeedRoot 'ubuntu.server.utm.overlay.yml')
         (ConvertFrom-Yaml $utm.Replace('APT_PROXY_BLOCK_PLACEHOLDER', $aptBlock)).autoinstall.shutdown |
             Should -BeExactly 'poweroff' -Because 'the runner cold-starts the installed system instead of letting the installer warm-reset UTM''s QEMU'
@@ -679,7 +679,7 @@ Describe 'VM seed overlay contracts' {
             $seed.packages | Should -Contain 'qemu-guest-agent'
             $seed.runcmd | Should -Contain 'systemctl enable qemu-guest-agent.service || true'
             $seed.runcmd | Should -Contain 'systemctl start qemu-guest-agent.service || true'
-            $builder = Get-Content (Join-Path $script:RepoRoot "host/ubuntu.kvm/guest.$service/New-VM.ps1") -Raw
+            $builder = Get-Content (Join-Path $script:RepoRoot "host/ubuntu.kvm/guest.$service/New-GuestVM.ps1") -Raw
             $builder | Should -Match 'New-KvmServiceDomain'
             $driver = Get-YurunaDriverText -Driver ubuntu.kvm
             $driver | Should -Match 'org\.qemu\.guest_agent\.0'
@@ -781,10 +781,10 @@ Describe 'Project workload parity' {
     It 'keeps the website and text-to-sql <Family> flow aligned' -TestCases @(
         @{ Family = 'application workload'; Website = 'test/ubuntu.server.24/ubuntu.server.24.workload.k8s.website.sh';
             TextToSql = 'test/ubuntu.server.24/ubuntu.server.24.workload.k8s.text-to-sql.sh' },
-        @{ Family = 'certificate copy'; Website = 'components/frontend/website/copy-pfx.ps1';
-            TextToSql = 'components/frontend/text-to-sql-ui/copy-pfx.ps1' },
-        @{ Family = 'base-image seed'; Website = 'components/frontend/website/seed-base-images.ps1';
-            TextToSql = 'components/frontend/text-to-sql-ui/seed-base-images.ps1' },
+        @{ Family = 'certificate copy'; Website = 'components/frontend/website/Assert-DevelopmentTlsCertificate.ps1';
+            TextToSql = 'components/frontend/text-to-sql-ui/Assert-DevelopmentTlsCertificate.ps1' },
+        @{ Family = 'base-image seed'; Website = 'components/frontend/website/Publish-BaseContainerImage.ps1';
+            TextToSql = 'components/frontend/text-to-sql-ui/Publish-BaseContainerImage.ps1' },
         @{ Family = 'bundled build module'; Website = 'components/frontend/website/Example.Build.psm1';
             TextToSql = 'components/frontend/text-to-sql-ui/Example.Build.psm1' }
     ) {
@@ -803,7 +803,7 @@ Describe 'Project workload parity' {
         foreach ($context in 'example/website/components/frontend/website', 'example/text-to-sql/components/frontend/text-to-sql-ui') {
             $bundled = Get-Content -LiteralPath (Join-Path $script:ProjectRoot "$context/Example.Build.psm1") -Raw
             ($bundled -replace '\r\n', "`n") | Should -BeExactly ($canonical -replace '\r\n', "`n")
-            foreach ($wrapper in 'copy-pfx.ps1', 'seed-base-images.ps1') {
+            foreach ($wrapper in 'Assert-DevelopmentTlsCertificate.ps1', 'Publish-BaseContainerImage.ps1') {
                 Get-Content -LiteralPath (Join-Path $script:ProjectRoot "$context/$wrapper") -Raw |
                     Should -Match 'Join-Path \$PSScriptRoot ''Example\.Build\.psm1'''
             }
@@ -853,7 +853,7 @@ Describe 'Shared source regions' {
         foreach ($hostKind in 'windows.hyper-v', 'macos.utm', 'ubuntu.kvm') {
             $expected = $null
             foreach ($service in 'stash-service', 'pool-control-service', 'download-agent-service', 'caching-proxy-service') {
-                $path = Join-Path $script:RepoRoot "host/$hostKind/guest.$service/Get-Image.ps1"
+                $path = Join-Path $script:RepoRoot "host/$hostKind/guest.$service/Initialize-GuestImage.ps1"
                 $text = Get-ConsistencyWorkflowSource -Path $path
                 $bootstrapCall = 'Save-UbuntuExtensionImage -Image $image -ServiceBootstrap -Verbose:'
                 $needsBootstrap = $service -in 'download-agent-service', 'caching-proxy-service'
@@ -864,7 +864,7 @@ Describe 'Shared source regions' {
                 foreach ($name in 'stash-service', 'pool-control-service', 'download-agent-service', 'caching-proxy-service') {
                     $text = $text.Replace($name, 'SERVICE')
                 }
-                foreach ($name in 'Stash', 'PoolControl', 'DownloadAgent', 'CachingProxy') {
+                foreach ($name in 'Stash', 'PoolControl', 'DownloadAgent', 'Cache') {
                     $text = $text.Replace($name, 'SERVICE')
                 }
                 $text = $text -replace '\r\n', "`n"
@@ -881,7 +881,7 @@ Describe 'Shared source regions' {
             foreach ($guest in 'stash-service', 'pool-control-service', 'download-agent-service',
                 'caching-proxy-service', 'ubuntu.server.24', 'ubuntu.server.26',
                 'amazon.linux.2023', 'windows.11') {
-                $path = Join-Path $script:RepoRoot "host/$hostKind/guest.$guest/New-VM.ps1"
+                $path = Join-Path $script:RepoRoot "host/$hostKind/guest.$guest/New-GuestVM.ps1"
                 # Indented markers count: a builder's seed-folder try/finally
                 # encloses the later phases.
                 $regions = @([regex]::Matches((Get-ConsistencyWorkflowSource -Path $path),
@@ -923,7 +923,7 @@ Describe 'Shared source regions' {
             $names = @($common + $providerPhases[$hostKind])
             $expected = $null
             foreach ($service in 'stash-service', 'pool-control-service', 'download-agent-service', 'caching-proxy-service') {
-                $path = Join-Path $script:RepoRoot "host/$hostKind/guest.$service/New-VM.ps1"
+                $path = Join-Path $script:RepoRoot "host/$hostKind/guest.$service/New-GuestVM.ps1"
                 # Indented markers count: a builder's seed-folder try/finally
                 # encloses the later phases. The disk size in the grow phase is
                 # the service's own; the phase's place is shared.
@@ -940,8 +940,8 @@ Describe 'Shared source regions' {
 
     It 'starts every service lifecycle script with the common regions' {
         foreach ($verb in 'Start', 'Stop') {
-            foreach ($service in 'CachingProxy', 'Stash', 'PoolControl', 'DownloadAgent') {
-                $path = Join-Path $script:RepoRoot "test/service/${verb}-${service}ServiceVM.ps1"
+            foreach ($service in 'Cache', 'Stash', 'PoolControl', 'DownloadAgent') {
+                $path = Join-Path $script:RepoRoot "test/service/${verb}-${service}VM.ps1"
                 $text = Get-ConsistencyWorkflowSource -Path $path
                 $confirm = $text.IndexOf('# --- REGION: Confirm the service operation', [StringComparison]::Ordinal)
                 $runtime = $text.IndexOf('# --- REGION: Initialize service runtime', [StringComparison]::Ordinal)
@@ -949,9 +949,9 @@ Describe 'Shared source regions' {
                 $runtime | Should -BeGreaterThan $confirm
             }
         }
-        $configStop = Get-ConsistencyWorkflowSource -Path (Join-Path $script:RepoRoot 'test/service/Stop-ConfigService.ps1')
+        $configStop = Get-ConsistencyWorkflowSource -Path (Join-Path $script:RepoRoot 'test/service/Stop-ConfigurationService.ps1')
         $confirm = $configStop.IndexOf('# --- REGION: Confirm the service operation', [StringComparison]::Ordinal)
-        $confirm | Should -BeGreaterOrEqual 0 -Because 'Stop-ConfigService.ps1 follows the same lifecycle opening'
+        $confirm | Should -BeGreaterOrEqual 0 -Because 'Stop-ConfigurationService.ps1 follows the same lifecycle opening'
         $configStop.IndexOf('# --- REGION: Initialize service runtime', [StringComparison]::Ordinal) | Should -BeGreaterThan $confirm
         $statusStop = Get-ConsistencyWorkflowSource -Path (Join-Path $script:RepoRoot 'test/service/Stop-HostService.ps1')
         $confirm = $statusStop.IndexOf('# --- REGION: Confirm the service operation', [StringComparison]::Ordinal)
@@ -966,8 +966,8 @@ Describe 'Shared source regions' {
     It 'marks the shared controller restart phases in execution order' {
         $phases = @('Select the controller snapshot', 'Start the controller',
             'Handle the controller exit', 'Retry or reject the snapshot')
-        foreach ($extension in 'ps1', 'sh') {
-            $path = Join-Path $script:RepoRoot "test/lab/yuruna-host-controller-shim.$extension"
+        foreach ($shim in 'Start-HostUpdateSupervisor.ps1', 'yuruna-host-controller-shim.sh') {
+            $path = Join-Path $script:RepoRoot "test/lab/$shim"
             $regions = [regex]::Matches([IO.File]::ReadAllText($path), '(?m)^[ \t]*# --- REGION: ([^\r\n]+)') |
                 ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -in $phases }
             ($regions -join '|') | Should -BeExactly ($phases -join '|') -Because $path
@@ -977,7 +977,7 @@ Describe 'Shared source regions' {
     It 'keeps host and config service launch phases in the same order' {
         $phases = @('Initialize service runtime', 'Check for an existing server',
             'Launch the server as a detached process', 'Verify server started')
-        foreach ($service in 'Host', 'Config') {
+        foreach ($service in 'Host', 'Configuration') {
             $path = Join-Path $script:RepoRoot "test/service/Start-${service}Service.ps1"
             $regions = [regex]::Matches([IO.File]::ReadAllText($path), '(?m)^[ \t]*# --- REGION: ([^\r\n]+)') |
                 ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -in $phases }
@@ -995,7 +995,7 @@ Describe 'Shared source regions' {
     It 'labels dispatch consistently in the extension service VM entry points' {
         foreach ($verb in 'Start', 'Stop') {
             foreach ($service in 'Stash', 'PoolControl', 'DownloadAgent') {
-                $path = Join-Path $script:RepoRoot "test/service/${verb}-${service}ServiceVM.ps1"
+                $path = Join-Path $script:RepoRoot "test/service/${verb}-${service}VM.ps1"
                 $source = [IO.File]::ReadAllText($path)
                 $region = $source.IndexOf('# --- REGION: Dispatch the service operation', [StringComparison]::Ordinal)
                 $delegate = $source.IndexOf("'$verb-ExtensionService.ps1'", [StringComparison]::Ordinal)
@@ -1015,30 +1015,30 @@ Describe 'Shared source regions' {
             'Report the deployed source', 'Decide the start outcome',
             'Publish service readiness', 'Collect failure diagnostics')
         foreach ($service in 'Stash', 'PoolControl', 'DownloadAgent') {
-            $path = Join-Path $script:RepoRoot "test/service/Start-${service}ServiceVM.ps1"
+            $path = Join-Path $script:RepoRoot "test/service/Start-${service}VM.ps1"
             $regions = @([regex]::Matches((Get-ConsistencyWorkflowSource -Path $path),
                     '(?m)^[ \t]*# --- REGION: ([^\r\n]+)') | ForEach-Object { $_.Groups[1].Value })
             $observed = @($regions | Where-Object { $_ -in $phases })
-            ($observed -join '|') | Should -BeExactly ($phases -join '|') -Because "Start-${service}ServiceVM.ps1 shares the service bring-up order"
+            ($observed -join '|') | Should -BeExactly ($phases -join '|') -Because "Start-${service}VM.ps1 shares the service bring-up order"
             (Get-ConsistencyWorkflowSource -Path $path) | Should -Match 'Invoke-YurunaServiceVMBuild'
-            $shared = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'test/modules/Test.ServiceVm.psm1'))
-            $shared | Should -Match '(?s)function Invoke-YurunaServiceVMBuild.*?Test-Path.*?Start-VM.*?Wait-VMRunning'
+            $shared = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'test/modules/Test.ServiceGuest.psm1'))
+            $shared | Should -Match '(?s)function Invoke-YurunaServiceVMBuild.*?Test-Path.*?Start-YurunaVM.*?Wait-VMRunning'
         }
     }
 
     It 'keeps service VM teardown phases in the common order for <Service>' -ForEach @(
-        @{ Service = 'CachingProxy' }, @{ Service = 'Stash' },
+        @{ Service = 'Cache' }, @{ Service = 'Stash' },
         @{ Service = 'PoolControl' }, @{ Service = 'DownloadAgent' }
     ) {
         $phases = @('Confirm the service operation', 'Initialize service runtime',
             'Initialize host access', 'Record the stop intent')
-        if ($Service -eq 'CachingProxy') {
+        if ($Service -eq 'Cache') {
             $phases += 'Clear the host proxy', 'Clear the cached service address'
         } else {
             $phases += 'Clear the service marker only after stopping a verified host process', 'Publish the service withdrawal'
         }
         $phases += 'Release the host port forwards', 'Stop the VM', 'Remove the VM and its files', 'Verify the final VM state'
-        $path = Join-Path $script:RepoRoot "test/service/Stop-${Service}ServiceVM.ps1"
+        $path = Join-Path $script:RepoRoot "test/service/Stop-${Service}VM.ps1"
         $regions = [regex]::Matches((Get-ConsistencyWorkflowSource -Path $path), '(?m)^[ \t]*# --- REGION: ([^\r\n]+)') |
             ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -in $phases }
         ($regions -join '|') | Should -BeExactly ($phases -join '|') -Because $path
@@ -1362,15 +1362,15 @@ Describe 'Shared source regions' {
 
     It 'discovers documented parameters in <Path>' -TestCases @(
         @{ Path = 'test/Debug-TestSequence.ps1' },
-        @{ Path = 'test/Invoke-TestProject.ps1' },
+        @{ Path = 'test/Invoke-ProjectCycle.ps1' },
         @{ Path = 'test/Start-TestRunner.ps1' },
-        @{ Path = 'test/Test-CachingProxyService.ps1' },
-        @{ Path = 'test/modules/Invoke-TestRunnerInnerLoop.ps1' },
-        @{ Path = 'test/service/Start-CachingProxyServiceVM.ps1' },
+        @{ Path = 'test/Test-CachingProxy.ps1' },
+        @{ Path = 'test/modules/Invoke-InnerRunner.ps1' },
+        @{ Path = 'test/service/Start-CacheVM.ps1' },
         @{ Path = 'test/service/Start-ExtensionService.ps1' },
-        @{ Path = 'test/service/Start-StashServiceVM.ps1' },
-        @{ Path = 'test/service/Stop-CachingProxyServiceVM.ps1' },
-        @{ Path = 'test/service/Stop-StashServiceVM.ps1' }
+        @{ Path = 'test/service/Start-StashVM.ps1' },
+        @{ Path = 'test/service/Stop-CacheVM.ps1' },
+        @{ Path = 'test/service/Stop-StashVM.ps1' }
     ) {
         param($Path)
         $tokens = $null
@@ -1389,11 +1389,11 @@ Describe 'Shared source regions' {
     }
 
     It 'discovers pseudo-locale help in every service entrypoint' {
-        $paths = @(foreach ($service in 'CachingProxy', 'DownloadAgent', 'PoolControl', 'Stash') {
-            Join-Path $script:RepoRoot "test/service/Start-${service}ServiceVM.ps1"
+        $paths = @(foreach ($service in 'Cache', 'DownloadAgent', 'PoolControl', 'Stash') {
+            Join-Path $script:RepoRoot "test/service/Start-${service}VM.ps1"
         }) + @(foreach ($hostKind in 'windows.hyper-v', 'macos.utm', 'ubuntu.kvm') {
             foreach ($service in 'caching-proxy', 'download-agent', 'pool-control', 'stash') {
-                Join-Path $script:RepoRoot "host/$hostKind/guest.$service-service/New-VM.ps1"
+                Join-Path $script:RepoRoot "host/$hostKind/guest.$service-service/New-GuestVM.ps1"
             }
         })
         foreach ($path in $paths) {
@@ -1446,7 +1446,7 @@ Describe 'Host scripts keep the console to outcomes and hand each refusal to the
                     $body = $clause.Item2
                     if ($Node.Extent.StartOffset -lt $body.Extent.StartOffset -or $Node.Extent.EndOffset -gt $body.Extent.EndOffset) { continue }
                     $condition = $clause.Item1.Extent.Text
-                    if ($condition -match '^\s*-not\b' -and $condition -match 'IsInRole|Test-IsAdministrator') { return $body }
+                    if ($condition -match '^\s*-not\b' -and $condition -match 'IsInRole|Test-AdministratorAccess') { return $body }
                 }
             }
             return $null
@@ -1484,19 +1484,19 @@ Describe 'Host scripts keep the console to outcomes and hand each refusal to the
     }
 
     It 'states the elevation requirement of <Script> only as the opening of its refusal' -ForEach @(
-        @{ Script = 'host/windows.hyper-v/guest.caching-proxy-service/Get-Image.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.stash-service/Get-Image.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.pool-control-service/Get-Image.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.download-agent-service/Get-Image.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.caching-proxy-service/New-VM.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.stash-service/New-VM.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.pool-control-service/New-VM.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.download-agent-service/New-VM.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.windows.11/Get-Image.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.windows.11/New-VM.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/Get-Image.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/New-VM.ps1' }
-        @{ Script = 'host/windows.hyper-v/modules/Get-UbuntuServerImage.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.caching-proxy-service/Initialize-GuestImage.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.stash-service/Initialize-GuestImage.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.pool-control-service/Initialize-GuestImage.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.download-agent-service/Initialize-GuestImage.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.caching-proxy-service/New-GuestVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.stash-service/New-GuestVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.pool-control-service/New-GuestVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.download-agent-service/New-GuestVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.windows.11/Initialize-GuestImage.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.windows.11/New-GuestVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/Initialize-GuestImage.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/New-GuestVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/modules/Initialize-UbuntuServerImage.ps1' }
         @{ Script = 'host/windows.hyper-v/modules/New-UbuntuServerVM.ps1' }
     ) {
         $nodes = Get-ElevationRequirementNode -Ast (Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot $Script))
@@ -1528,7 +1528,7 @@ Describe 'Host scripts keep the console to outcomes and hand each refusal to the
         @{ Service = 'caching-proxy-service' }, @{ Service = 'stash-service' },
         @{ Service = 'pool-control-service' }, @{ Service = 'download-agent-service' }
     ) {
-        $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot "host/windows.hyper-v/guest.$Service/Get-Image.ps1")
+        $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot "host/windows.hyper-v/guest.$Service/Initialize-GuestImage.ps1")
         $key = $ast.Find({
                 param($node)
                 $node -is [Management.Automation.Language.StringConstantExpressionAst] -and $node.Value -ceq 'host.operator_2dfa662521f0753f'
@@ -1548,7 +1548,7 @@ Describe 'Host scripts keep the console to outcomes and hand each refusal to the
             }
         }
     ) {
-        $path = Join-Path $script:RepoRoot "host/$HostKind/guest.$Service/Get-Image.ps1"
+        $path = Join-Path $script:RepoRoot "host/$HostKind/guest.$Service/Initialize-GuestImage.ps1"
         $ast = Get-YurunaTestFileAst -Path $path
         $writes = @($ast.FindAll({
                     param($node)
@@ -1561,24 +1561,24 @@ Describe 'Host scripts keep the console to outcomes and hand each refusal to the
             }
             $last = @($block.Statements)[-1]
             $refuses = $last -is [Management.Automation.Language.ExitStatementAst] -and $last.Pipeline -and $last.Pipeline.Extent.Text -ne '0'
-            $refuses | Should -BeTrue -Because "line $($write.Extent.StartLineNumber) of $HostKind/guest.$Service/Get-Image.ps1 prints on a fetch that succeeds"
+            $refuses | Should -BeTrue -Because "line $($write.Extent.StartLineNumber) of $HostKind/guest.$Service/Initialize-GuestImage.ps1 prints on a fetch that succeeds"
         }
     }
 
     It 'lets every refusal of <Script> reach its exit under a caller that stops on errors' -ForEach @(
-        @{ Script = 'host/windows.hyper-v/guest.caching-proxy-service/Get-Image.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.stash-service/Get-Image.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.pool-control-service/Get-Image.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.download-agent-service/Get-Image.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.caching-proxy-service/New-VM.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.stash-service/New-VM.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.pool-control-service/New-VM.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.download-agent-service/New-VM.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.windows.11/Get-Image.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.windows.11/New-VM.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/Get-Image.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/New-VM.ps1' }
-        @{ Script = 'host/windows.hyper-v/modules/Get-UbuntuServerImage.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.caching-proxy-service/Initialize-GuestImage.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.stash-service/Initialize-GuestImage.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.pool-control-service/Initialize-GuestImage.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.download-agent-service/Initialize-GuestImage.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.caching-proxy-service/New-GuestVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.stash-service/New-GuestVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.pool-control-service/New-GuestVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.download-agent-service/New-GuestVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.windows.11/Initialize-GuestImage.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.windows.11/New-GuestVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/Initialize-GuestImage.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/New-GuestVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/modules/Initialize-UbuntuServerImage.ps1' }
         @{ Script = 'host/windows.hyper-v/modules/New-UbuntuServerVM.ps1' }
         @{ Script = 'host/windows.hyper-v/Enable-TestAutomation.ps1' }
         @{ Script = 'host/windows.hyper-v/Disable-TestAutomation.ps1' }
@@ -1808,7 +1808,7 @@ Describe 'Structural region guard fixtures' {
 
 Describe 'Stable documentation anchors beside legacy aliases' {
     BeforeAll {
-        $path = Join-Path $script:RepoRoot 'tools/Invoke-DocAnchor.ps1'
+        $path = Join-Path $script:RepoRoot 'tools/Sync-DocumentAnchor.ps1'
         $ast = [Management.Automation.Language.Parser]::ParseFile((Resolve-ConsistencyWorkflowPath $path), [ref]$null, [ref]$null)
         $definition = $ast.Find({ param($n)
             $n -is [Management.Automation.Language.FunctionDefinitionAst] -and

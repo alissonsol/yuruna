@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 425dfdd4-fd92-4c1a-9012-e60152b4c11b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     Coverage for telling a refused connection from an unreachable one
-    (Test-TcpConnectOutcome / Get-TcpOutcomeExplanation) and for the
+    (Get-TcpConnectionOutcome / Get-TcpOutcomeExplanation) and for the
     stay-up confirmation a cycle applies before committing to a cache
     (Wait-CachingProxyServiceSettled).
 .DESCRIPTION
@@ -49,7 +49,7 @@ $here = Split-Path -Parent $PSCommandPath
 $TcpRepoRoot = Split-Path -Parent (Split-Path -Parent $here)
 
 Import-Module (Join-Path $TcpRepoRoot 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking -Global
-Import-Module (Join-Path $TcpRepoRoot 'test/modules/Test.CachingProxyService.psm1') -Force -DisableNameChecking -Global
+Import-Module (Join-Path $TcpRepoRoot 'test/modules/Test.CachingProxy.psm1') -Force -DisableNameChecking -Global
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
@@ -77,7 +77,7 @@ Describe 'A refused connection is not an unreachable one' {
     It 'reports a listening port as reachable' {
         $l = New-LoopbackListener
         try {
-            $r = Test-TcpConnectOutcome -IPAddress '127.0.0.1' -Port $l.LocalEndpoint.Port -TimeoutMs 3000
+            $r = Get-TcpConnectionOutcome -IPAddress '127.0.0.1' -Port $l.LocalEndpoint.Port -TimeoutMs 3000
             Assert-StringEqual -Expected 'reachable' -Actual $r.Outcome
             Assert-True $r.Reachable 'the convenience flag agrees with the outcome'
         } finally { $l.Stop() }
@@ -86,7 +86,7 @@ Describe 'A refused connection is not an unreachable one' {
     It 'reports a closed port on a live host as refused, not timeout' {
         # The distinction the incident turned on: the cache VM answered, squid
         # did not. Calling that a timeout points at the network instead.
-        $r = Test-TcpConnectOutcome -IPAddress '127.0.0.1' -Port (Get-ClosedLoopbackPort) -TimeoutMs 3000
+        $r = Get-TcpConnectionOutcome -IPAddress '127.0.0.1' -Port (Get-ClosedLoopbackPort) -TimeoutMs 3000
         Assert-StringEqual -Expected 'refused' -Actual $r.Outcome
         Assert-True (-not $r.Reachable) 'a refusal is still a failure'
     }
@@ -94,7 +94,7 @@ Describe 'A refused connection is not an unreachable one' {
     It 'records the socket family and actual connected peer without guessing from DNS' {
         $l = New-LoopbackListener
         try {
-            $r = Test-TcpConnectOutcome -IPAddress 'localhost' -Port $l.LocalEndpoint.Port -TimeoutMs 3000
+            $r = Get-TcpConnectionOutcome -IPAddress 'localhost' -Port $l.LocalEndpoint.Port -TimeoutMs 3000
             $r.Reachable | Should -BeTrue
             $r.SocketAddressFamily | Should -BeIn @('InterNetwork', 'InterNetworkV6')
             $peer = [Net.IPAddress]::Parse($r.RemoteAddress)
@@ -106,7 +106,7 @@ Describe 'A refused connection is not an unreachable one' {
     }
 
     It 'preserves the socket error code without inventing a connected peer on refusal' {
-        $r = Test-TcpConnectOutcome -IPAddress '127.0.0.1' -Port (Get-ClosedLoopbackPort) -TimeoutMs 3000
+        $r = Get-TcpConnectionOutcome -IPAddress '127.0.0.1' -Port (Get-ClosedLoopbackPort) -TimeoutMs 3000
         $r.Outcome | Should -Be 'refused'
         $r.SocketErrorCode | Should -Be 'ConnectionRefused'
         $r.SocketAddressFamily | Should -BeNullOrEmpty
@@ -118,7 +118,7 @@ Describe 'A refused connection is not an unreachable one' {
         # The elapsed time IS the tell. A refusal comes back in milliseconds; if
         # it ever consumed the budget the two failures would be indistinguishable
         # to a reader, which is the state this replaced.
-        $r = Test-TcpConnectOutcome -IPAddress '127.0.0.1' -Port (Get-ClosedLoopbackPort) -TimeoutMs 3000
+        $r = Get-TcpConnectionOutcome -IPAddress '127.0.0.1' -Port (Get-ClosedLoopbackPort) -TimeoutMs 3000
         # The Windows stack retransmits the SYN to a closed loopback port before it
         # reports the refusal, so the answer arrives after about two seconds there.
         $ceiling = if ($IsWindows) { 2600 } else { 1500 }
@@ -127,7 +127,7 @@ Describe 'A refused connection is not an unreachable one' {
 
     It 'reports a silent address as a timeout, bounded by the deadline' {
         # TEST-NET-1 (RFC 5737): reserved for documentation, routed nowhere.
-        $r = Test-TcpConnectOutcome -IPAddress '192.0.2.1' -Port 3128 -TimeoutMs 1200
+        $r = Get-TcpConnectionOutcome -IPAddress '192.0.2.1' -Port 3128 -TimeoutMs 1200
         Assert-True ($r.Outcome -in @('timeout', 'unreachable')) "got '$($r.Outcome)', want timeout or unreachable"
         Assert-True (-not $r.Reachable) 'nothing answered'
         Assert-True ($r.ElapsedMs -lt 6000) "the deadline bounded the wait ($($r.ElapsedMs) ms)"
@@ -194,7 +194,7 @@ Describe 'A cache is confirmed to stay up before a cycle commits to it' {
         # One accept is what the probe suite already proved. If a single success
         # anywhere in the window were enough, a restart that happened to answer
         # once between two failures would pass the gate -- which is the bug.
-        $body = (Get-Content -Raw (Join-Path $TcpRepoRoot 'test/modules/Test.CachingProxyService.psm1'))
+        $body = (Get-Content -Raw (Join-Path $TcpRepoRoot 'test/modules/Test.CachingProxy.psm1'))
         # The run logic lives in the shared port waiter, which both the proxy and the registry legs call.
         $fn = [regex]::Match($body, '(?ms)^function Wait-PortConsecutiveSuccess\b.*?\n\}').Value
         Assert-True ($fn -match '\$consecutive\s*=\s*0') 'a miss resets the run'
@@ -219,7 +219,7 @@ Describe 'Kubernetes cache readiness uses the registry HTTP API' {
     }
 
     It 'accepts complete warm sets and an actual required manifest' {
-        Mock Invoke-WebRequest -ModuleName Test.CachingProxyService {
+        Mock Invoke-WebRequest -ModuleName Test.CachingProxy {
             if ($Uri -like '*/zot-meta') {
                 [pscustomobject]@{ StatusCode = 200; Content = @'
 yuruna_prewarm_state_available 1
@@ -237,7 +237,7 @@ yuruna_prewarm_manifest_seconds{set="k8s",image="registry.k8s.io/kube-apiserver:
     }
 
     It 'rejects a manifest 503 even when the registry root returns 200' {
-        Mock Invoke-WebRequest -ModuleName Test.CachingProxyService {
+        Mock Invoke-WebRequest -ModuleName Test.CachingProxy {
             if ($Uri -like '*/zot-meta') {
                 [pscustomobject]@{ StatusCode = 200; Content = @'
 yuruna_prewarm_state_available 1
@@ -257,7 +257,7 @@ yuruna_prewarm_manifest_seconds{set="k8s",image="registry.k8s.io/kube-apiserver:
     }
 
     It 'rejects an incomplete Kubernetes warm set before probing a manifest' {
-        Mock Invoke-WebRequest -ModuleName Test.CachingProxyService {
+        Mock Invoke-WebRequest -ModuleName Test.CachingProxy {
             if ($Uri -like '*/zot-meta') {
                 [pscustomobject]@{ StatusCode = 200; Content = @'
 yuruna_prewarm_state_available 1
@@ -274,7 +274,7 @@ yuruna_prewarm_images_resident{set="cni"} 2
     }
 
     It 'keeps a non-Kubernetes caller optional and does not probe the registry' {
-        Mock Test-CachingProxyRegistryReady -ModuleName Test.CachingProxyService {
+        Mock Test-CachingProxyRegistryReady -ModuleName Test.CachingProxy {
             throw 'the optional path must not call the registry probe'
         }
         $l = New-LoopbackListener
@@ -283,12 +283,12 @@ yuruna_prewarm_images_resident{set="cni"} 2
                 -RequiredConsecutive 2 -IntervalSeconds 0 -TimeoutSeconds 20
             Assert-True $r.Ready 'the healthy proxy is enough for an ordinary sequence'
             Assert-True ($null -eq $r.RegistrySettled) 'the optional registry was not evaluated'
-            Should -Invoke Test-CachingProxyRegistryReady -ModuleName Test.CachingProxyService -Times 0 -Exactly
+            Should -Invoke Test-CachingProxyRegistryReady -ModuleName Test.CachingProxy -Times 0 -Exactly
         } finally { $l.Stop() }
     }
 
     It 'blocks Kubernetes work when the required manifest keeps returning 503' {
-        Mock Test-CachingProxyRegistryReady -ModuleName Test.CachingProxyService {
+        Mock Test-CachingProxyRegistryReady -ModuleName Test.CachingProxy {
             @{ Ready = $false; Reason = 'required manifest HTTP 503'; StatusCode = 503; Uri = 'http://127.0.0.1:5000/v2/kube-apiserver/manifests/v1.37.1?ns=registry.k8s.io' }
         }
         $l = New-LoopbackListener
@@ -320,7 +320,7 @@ Describe 'The cycle-start commit is gated, the diagnostic is not' {
     It 'the orchestrator waits before pinning the address for the cycle' {
         $body = Get-Content -Raw (Join-Path $TcpRepoRoot 'test/modules/Test.Orchestrator.psm1')
         $waitAt = $body.IndexOf('Wait-CachingProxyServiceSettled')
-        $pinAt  = $body.IndexOf('$env:YURUNA_CACHING_PROXY_SERVICE_IP = $endpoint.EffectiveIp')
+        $pinAt  = $body.IndexOf('$env:YURUNA_CACHING_PROXY_SERVICE_IP = $endpoint.EffectiveIP')
         Assert-True ($waitAt -ge 0) 'the orchestrator confirms the cache'
         Assert-True ($pinAt -ge 0) 'and pins the resolved address'
         Assert-True ($waitAt -lt $pinAt) 'confirmation happens BEFORE the address is committed'
@@ -350,8 +350,8 @@ Describe 'The cycle-start commit is gated, the diagnostic is not' {
         # unroutable addresses. A real wait in there would turn each of those
         # into a multi-minute hang, and it would also charge the wait to callers
         # that only want to report the cache's state.
-        $body = Get-Content -Raw (Join-Path $TcpRepoRoot 'test/modules/Test.CachingProxyService.psm1')
-        $fn = [regex]::Match($body, '(?ms)^function Resolve-CachingProxyServiceEndpoint\b.*?\n\}').Value
+        $body = Get-Content -Raw (Join-Path $TcpRepoRoot 'test/modules/Test.CachingProxy.psm1')
+        $fn = [regex]::Match($body, '(?ms)^function Resolve-CachingProxyEndpoint\b.*?\n\}').Value
         Assert-True ($fn.Length -gt 0) 'the resolver is defined'
         Assert-True ($fn -notmatch 'Wait-CachingProxyServiceSettled') 'and it does not wait'
     }

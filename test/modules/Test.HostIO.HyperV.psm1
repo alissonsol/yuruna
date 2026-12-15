@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42805ef5-4d7a-434d-8db7-3469a1f99e07
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,18 +22,18 @@
 Import-Module (Join-Path $PSScriptRoot 'Test.HostIO.psm1')   -Force -DisableNameChecking -Global
 Import-Module (Join-Path $PSScriptRoot 'Test.Transport.psm1') -Force -DisableNameChecking -Global
 
-# --- REGION: Register Send-Key
-Register-HostIOProvider -HostType 'host.windows.hyper-v' -Action 'Send-Key' -Implementation {
+# --- REGION: Register Send-VMKey
+Register-HostIOProvider -HostPlatform 'host.windows.hyper-v' -Action 'Send-VMKey' -Implementation {
     param([hashtable]$a)
     return (Send-KeyHyperV -VMName $a.VMName -KeyName $a.KeyName)
 }
-# --- REGION: Register Send-Text
-Register-HostIOProvider -HostType 'host.windows.hyper-v' -Action 'Send-Text' -Implementation {
+# --- REGION: Register Send-VMText
+Register-HostIOProvider -HostPlatform 'host.windows.hyper-v' -Action 'Send-VMText' -Implementation {
     param([hashtable]$a)
     return (Send-TextHyperV -VMName $a.VMName -Text $a.Text -CharDelayMs $a.CharDelayMs)
 }
-# --- REGION: Register Send-Click
-Register-HostIOProvider -HostType 'host.windows.hyper-v' -Action 'Send-Click' -Implementation {
+# --- REGION: Register Send-VMClick
+Register-HostIOProvider -HostPlatform 'host.windows.hyper-v' -Action 'Send-VMClick' -Implementation {
     param([hashtable]$a)
     # This backend presses and releases the left button only. Another kind is
     # refused before anything is sent, as a fault no retry can repair; the

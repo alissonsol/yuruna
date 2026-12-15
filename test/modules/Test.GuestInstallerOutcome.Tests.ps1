@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 427c26ad-413b-4523-82d5-2c48297ba74d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,12 @@ BeforeAll {
     $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
     $script:Pwsh = (Get-Command pwsh -ErrorAction Stop).Source
-    $source = Get-Content (Join-Path $script:RepoRoot 'guest/windows.11/windows.11.code.ps1') -Raw
+    $script:WindowsWorkflow = @{
+        code   = Join-Path $script:RepoRoot 'guest/windows.11/Install-WindowsDevelopmentToolchain.ps1'
+        k8s    = Join-Path $script:RepoRoot 'guest/windows.11/Install-WindowsKubernetesToolchain.ps1'
+        update = Join-Path $script:RepoRoot 'guest/windows.11/Update-WindowsGuest.ps1'
+    }
+    $source = Get-Content -LiteralPath $script:WindowsWorkflow.code -Raw
     $start = $source.IndexOf('# --- REGION: Install JDK')
     $end = $source.IndexOf('# --- REGION: Install .NET SDK', $start)
     if ($start -lt 0 -or $end -lt 0) { throw 'JDK installer phase was not found' }
@@ -174,7 +179,7 @@ Write-Output '<<< .NET SDK installation complete.'
     function Invoke-WingetOutcomeFixture {
         <# Executes the shared native gate and a shipped package phase with isolated commands. #>
         param([string]$Package, [long]$Code = 0, [string]$Mode = 'healthy', [string]$Workflow = 'code', [string]$Region, [switch]$PwshPresent)
-        $source = Get-Content (Join-Path $script:RepoRoot "guest/windows.11/windows.11.$Workflow.ps1") -Raw
+        $source = Get-Content -LiteralPath $script:WindowsWorkflow[$Workflow] -Raw
         $sourceAst = [Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
         $helperAst = $sourceAst.Find({ param($node)
             $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-GuestWingetInstall'
@@ -529,7 +534,7 @@ Describe 'Windows guest prerequisite outcome parity' {
         @{ Workflow='k8s'; Packages=12 }, @{ Workflow='update'; Packages=2 }
     ) {
         $definitions = foreach ($entry in 'code', $Workflow) {
-            $path = Join-Path $script:RepoRoot "guest/windows.11/windows.11.$entry.ps1"
+            $path = $script:WindowsWorkflow[$entry]
             $ast = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
             $helper = $ast.Find({ param($node)
                 $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-GuestWingetInstall'
@@ -617,7 +622,7 @@ Describe 'Windows <Workflow> installs PowerShell only when it is absent' -ForEac
 
     It 'matches the update workflow statement for statement' {
         $regions = foreach ($entry in 'update', $Workflow) {
-            $source = Get-Content (Join-Path $script:RepoRoot "guest/windows.11/windows.11.$entry.ps1") -Raw
+            $source = Get-Content -LiteralPath $script:WindowsWorkflow[$entry] -Raw
             $start = $source.IndexOf('# --- REGION: Ensure PowerShell is installed')
             $end = $source.IndexOf('# --- REGION: ', $start + 1)
             # Pointer lines name the documentation of each script's own reason.
@@ -784,7 +789,7 @@ Describe 'Windows workloads leave an irm | iex console open when they refuse to 
     # the refusal text printed just before it closes with the window; a throw
     # keeps the console and still fails a -File or -Command run.
     It '<Name> holds no exit statement' -ForEach @(
-        Get-ChildItem -LiteralPath (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'guest/windows.11') -Filter 'windows.11.*.ps1' |
+        Get-ChildItem -LiteralPath (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'guest/windows.11') -File -Filter '*.ps1' |
             ForEach-Object { @{ Name = $_.Name; Path = $_.FullName } }
     ) {
         $tokens = $null; $errors = $null

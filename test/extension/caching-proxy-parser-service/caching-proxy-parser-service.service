@@ -3,7 +3,7 @@
 # GUID: 42a47e6a-b66b-43fd-af32-b3ebc017c18e
 # --- REGION: [Unit]
 [Unit]
-Description=Yuruna caching-proxy-parser-service (in-memory last-100 squid requests)
+Description=Yuruna Squid access log parser (last 100 requests in memory)
 Documentation=https://yuruna.link/caching-proxy-parser-service
 After=squid.service network-online.target
 PartOf=squid.service

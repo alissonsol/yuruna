@@ -6,7 +6,7 @@
 sequenceGuid: 42dc7fce-320e-46e1-9801-fd1516edc705
 sequenceRevision: 1
 
-description: "Windows 11: New-VM starts the installer; autounattend.xml drives the installation."
+description: "Windows 11: New-YurunaVM starts the installer; autounattend.xml drives the installation."
 keystrokeMechanism: gui
 
 # --- REGION: guestPrerequisites

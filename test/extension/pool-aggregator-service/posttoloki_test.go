@@ -36,7 +36,7 @@ func TestPostToLoki(t *testing.T) {
 	defer srv.Close()
 
 	payload := map[string]any{"streams": []map[string]any{{
-		"stream": map[string]string{"pool": "p", "hostId": "h", "src": "cycle"},
+		"stream": map[string]string{"pool": "p", "hostID": "h", "src": "cycle"},
 		"values": [][]string{{"1", "line"}},
 	}}}
 	postToLoki(srv.Client(), srv.URL, payload, "test push")

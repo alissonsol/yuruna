@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b4e120-ffe3-4090-9478-c0444af48a73
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -122,7 +122,7 @@ Describe 'Test.SequenceRunner value-returning functions avoid Write-Output' {
 Describe 'A failed chain gathers its own evidence' {
     # A failing step leaves a screenshot; the guest diagnostics and the last
     # fetch-and-execute log -- the failing script's own output -- come from
-    # Copy-FailureArtifactsToStatusLog, which the runner's inner loop calls on
+    # Copy-FailureArtifactsToStatusLog, which the inner runner calls on
     # its paths and neither chain caller reaches.
     It 'Save-ChainFailureArtifact routes the capture output away from the success stream' {
         # The capture reports artifacts with Write-Output. Its callers return a
@@ -221,7 +221,7 @@ Describe 'Invoke-TestSequenceChain accepts the planner List shape' {
         # "Argument types do not match", so the bug surfaced only on this path.
         $r = Invoke-TestSequenceChain -ChainEntries $list -ChainPlan $plan `
             -StartStep 99 -EffectiveStop 99 -StopStep 0 -ChainTotalSteps 3 `
-            -HostType 'h' -GuestKey 'g' -VMName 'orig' -SequenceName 's'
+            -HostPlatform 'h' -GuestKey 'g' -VMName 'orig' -SequenceName 's'
         Assert-True ($r.ok) 'single-entry List binds and the chain completes'
     }
 }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 429e84c5-0bc5-487b-b851-b34fccf102c0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -333,7 +333,7 @@ Describe 'Every warm request names the upstream it belongs to' {
 }
 
 Describe 'The warm job is installed and armed by the seed' {
-    It 'writes the prewarm script and its units' {
+    It 'writes the cache warming script and its units' {
         foreach ($p in @('/usr/local/bin/zot-prewarm.sh',
                          '/etc/systemd/system/zot-prewarm.service',
                          '/etc/systemd/system/zot-prewarm.timer')) {

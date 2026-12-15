@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d41f07-9c3b-4a15-8e62-5b0f3ca9d7e1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -64,7 +64,7 @@ BeforeAll {
     }
 
     $script:MacModulePath   = Join-Path $here 'Test.HostCondition.Mac.psm1'
-    $script:TestConfigPath  = Join-Path $repoRoot 'test/Test-Config.ps1'
+    $script:TestConfigPath  = Join-Path $repoRoot 'test/Test-RunnerConfig.ps1'
     $script:TestConfigText  = Get-Content -LiteralPath $script:TestConfigPath -Raw
 }
 
@@ -102,7 +102,7 @@ Describe 'the operator-grant registry' {
     }
 
     It 'reports the skip variable as an override rather than as a grant' {
-        Mock Test-MacScreenRecordingGrant -ModuleName Test.HostCondition.Mac { 'denied' }
+        Mock Get-MacScreenRecordingGrant -ModuleName Test.HostCondition.Mac { 'denied' }
         $sr = @(Get-MacOperatorGrant -ID 'ScreenRecording')[0]
         $saved = Save-YurunaTestEnvironment -Name $sr.SkipEnvVar
         try {
@@ -177,7 +177,7 @@ Describe 'the instruction renderer' {
     }
 
     It 'keeps the compact form self-contained' {
-        # The config gate's FAIL rows carry one string into the end-of-run
+        # The pre-cycle configuration check's FAIL rows carry one string into the end-of-run
         # summary. A compact line that points at the long form leaves the
         # operator reading a summary that tells them to scroll.
         foreach ($g in @(Get-MacOperatorGrant)) {
@@ -208,7 +208,7 @@ Describe 'the pre-cycle gate and the per-cycle assertion' {
     It 'both render from the one instruction source' {
         $macText = Get-Content -LiteralPath $script:MacModulePath -Raw
         Assert-Match 'Get-MacOperatorGrantInstruction' $script:TestConfigText `
-            'Test-Config must print the shared instructions, not wording of its own'
+            'Test-RunnerConfig must print the shared instructions, not wording of its own'
         Assert-Match 'Get-MacOperatorGrantInstruction' $macText `
             'the per-cycle assertion must print the shared instructions'
     }
@@ -220,7 +220,7 @@ Describe 'the pre-cycle gate and the per-cycle assertion' {
         $paneWording = @(Get-MacOperatorGrant | ForEach-Object { $_.Pane })
         foreach ($pane in $paneWording) {
             $hits = @([regex]::Matches($script:TestConfigText, [regex]::Escape($pane))).Count
-            Assert-Equal 0 $hits "Test-Config spells out '$pane' itself instead of rendering it from the registry"
+            Assert-Equal 0 $hits "Test-RunnerConfig spells out '$pane' itself instead of rendering it from the registry"
         }
     }
 
@@ -358,7 +358,7 @@ Describe 'the host-settings sweep' {
     }
 }
 
-Describe 'Compact grant guidance in Test-Config' {
+Describe 'Compact grant guidance in Test-RunnerConfig' {
     It 'retains the full instruction when the provider emits exactly one string' {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:TestConfigPath, [ref]$null, [ref]$null)
         $assignment = $ast.Find({param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$compactFix'}, $true)

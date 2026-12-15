@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e3bcc4-f80a-473e-9173-4d943fa7def8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,7 +44,7 @@ Import-Module (Join-Path $PSScriptRoot 'Yuruna.Configuration.psm1') -DisableName
       * Test.SequenceHandler, which TYPES the coordinates into the guest console
         next to the digest, so they describe the commit being served right now.
       * Yuruna.CloudInitTemplate, which BAKES them into /etc/yuruna/host.env at
-        New-VM time, so a hand-run fetch-and-execute in a guest still has a
+        New-YurunaVM time, so a hand-run fetch-and-execute in a guest still has a
         fallback when nothing was typed.
 
     Both need the same answer, so it lives here rather than in either of them.
@@ -172,7 +172,7 @@ function Get-YurunaGitHubSource {
         return $result
     }
 
-    # powershell-yaml is present wherever the runner or a New-VM script runs; a
+    # powershell-yaml is present wherever the runner or a New-GuestVM script runs; a
     # context without it still gets a usable Repo/Ref from git below, just no token.
     if (-not (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue)) {
         Import-Module powershell-yaml -ErrorAction SilentlyContinue -Verbose:$false

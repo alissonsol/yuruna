@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f56ee0-83ba-488d-ab51-753cfedca196
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -150,7 +150,7 @@ try {
         It 'revalidates and terminates an owned child before its parent using the native single-PID path' {
             $tree = Start-NativeRunnerTree -Depth 1
             $plan = Get-NativeReclaimPlan -Tree $tree
-            $result = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMilliseconds 30000) -GraceMilliseconds 300 -Confirm:$false
+            $result = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMs 30000) -GraceMilliseconds 300 -Confirm:$false
             Assert-True $result.Converged 'the native termination path stopped every planned target'
             Assert-Equal "$($tree.Nodes.'root-0'.pid),$($tree.Process.Id)" ((@($result.Targets) | ForEach-Object Pid) -join ',') 'child first, then parent'
             Assert-True (@($result.Targets | Where-Object Action -notin @('exited-after-term', 'exited-after-kill', 'already-exited')).Count -eq 0) 'all targets exited'
@@ -160,7 +160,7 @@ try {
             $tree = Start-NativeRunnerTree -Depth 1 -FanOut 2
             $excluded = [int]$tree.Nodes.'root-1'.pid
             $result = Stop-YurunaRunnerProcessTarget -Plan (Get-NativeReclaimPlan -Tree $tree -ExcludedPid @($excluded)) `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 30000) -GraceMilliseconds 300 -Confirm:$false
+                -Deadline (New-YurunaDeadline -TotalMs 30000) -GraceMilliseconds 300 -Confirm:$false
             Assert-True $result.Converged
             Assert-False (@($result.Targets | ForEach-Object Pid) -contains $excluded) 'the excluded child was not targeted'
             Assert-NotNull (Get-Process -ID $excluded -ErrorAction SilentlyContinue) 'terminating the parent did not kill an excluded descendant'
@@ -170,7 +170,7 @@ try {
             $tree = Start-NativeRunnerTree
             $plan = Get-NativeReclaimPlan -Tree $tree
             foreach ($row in $plan.Target.Descendants) { $row.StartTimeUnixMs -= 60000 }
-            $result = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMilliseconds 10000) -Confirm:$false
+            $result = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMs 10000) -Confirm:$false
             Assert-Equal 'recycled-skipped' (@($result.Targets)[0].Action)
             Assert-False $tree.Process.HasExited 'the real native identity lookup rejected the stale generation'
         }
@@ -178,9 +178,9 @@ try {
         It 'leaves owned processes running after WhatIf or an exhausted deadline' {
             $tree = Start-NativeRunnerTree
             $plan = Get-NativeReclaimPlan -Tree $tree
-            $preview = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMilliseconds 10000) -WhatIf
+            $preview = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMs 10000) -WhatIf
             Assert-Equal 'whatif' (@($preview.Targets)[0].Action)
-            $expired = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMilliseconds 0) -Confirm:$false
+            $expired = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMs 0) -Confirm:$false
             Assert-Equal 'skipped-deadline' (@($expired.Targets)[0].Action)
             Assert-False $tree.Process.HasExited
         }
@@ -204,7 +204,7 @@ Import-Module (Join-Path $fixture.modules '../../automation/Yuruna.Common.psm1')
 Import-Module (Join-Path $fixture.modules 'Test.InnerSpawn.psm1') -DisableNameChecking
 Import-Module (Join-Path $fixture.modules 'Test.SingleInstance.psm1') -DisableNameChecking
 if ($Role -eq 'outer') {
-    $wait = Wait-YurunaDetachedHopExit -Deadline (New-YurunaDeadline -TotalMilliseconds 20000)
+    $wait = Wait-YurunaDetachedHopExit -Deadline (New-YurunaDeadline -TotalMs 20000)
     if (-not $wait.Exited) { throw "hop did not exit: $($wait.Reason)" }
 }
 $identity = @{ pid = $PID; startTimeUnixMs = Get-YurunaProcessStartUnixMs -ProcessID $PID }
@@ -248,7 +248,7 @@ Start-Sleep -Seconds 120
             try {
                 $launch = Read-YurunaRunnerLaunchRecord -RuntimeDir $paths.Runtime -PrivateRoot $paths.Private
                 $result = Invoke-YurunaRunnerHandoffResume -LaunchRecord $launch -RequestID $script:RequestID -Attempt 1 -RuntimeDir $paths.Runtime -RepoRoot $repo `
-                    -ExpectedGateGeneration $closed.Generation -Reclaimed @{} -PrivateDirectory $streams -Deadline (New-YurunaDeadline -TotalMilliseconds 60000) -PrivateRoot $paths.Private -Confirm:$false
+                    -ExpectedGateGeneration $closed.Generation -Reclaimed @{} -PrivateDirectory $streams -Deadline (New-YurunaDeadline -TotalMs 60000) -PrivateRoot $paths.Private -Confirm:$false
                 $detail = ''
                 if ($result.Outcome -ne 'ready') {
                     try { $detail = [IO.File]::ReadAllText((Join-Path $streams "runner.$($script:RequestID).err")) } catch { $detail = 'worker capture is still open' }
@@ -290,11 +290,11 @@ Start-Sleep -Seconds 120
             Assert-True $token.Issued
             $null = Write-YurunaRunnerReadinessAck -TokenID $token.TokenId -Role inner -State ready -Chain $chain -PreservedControl @('control.cycle-pause') `
                 -RuntimeDir $paths.Runtime -PrivateRoot $paths.Private -Confirm:$false
-            $ready = Wait-YurunaRunnerReadiness -TokenID $token.TokenId -Deadline (New-YurunaDeadline -TotalMilliseconds 10000) -PrivateRoot $paths.Private
+            $ready = Wait-YurunaRunnerReadiness -TokenID $token.TokenId -Deadline (New-YurunaDeadline -TotalMs 10000) -PrivateRoot $paths.Private
             Assert-Equal 'ready' $ready.State "native chain: $($ready.Reason)"
             $chain.inner = $chain.cycle
             $null = Write-YurunaRunnerReadinessAck -TokenID $token.TokenId -Role inner -State ready -Chain $chain -RuntimeDir $paths.Runtime -PrivateRoot $paths.Private -Confirm:$false
-            $mismatch = Wait-YurunaRunnerReadiness -TokenID $token.TokenId -Deadline (New-YurunaDeadline -TotalMilliseconds 10000) -PrivateRoot $paths.Private
+            $mismatch = Wait-YurunaRunnerReadiness -TokenID $token.TokenId -Deadline (New-YurunaDeadline -TotalMs 10000) -PrivateRoot $paths.Private
             Assert-Equal 'identity-mismatch' $mismatch.State
             $completed = Complete-YurunaRunnerHandoff -TokenID $token.TokenId -Verdict recovery-pending -ExpectedGeneration $token.Generation -PrivateRoot $paths.Private -Confirm:$false
             Assert-True $completed.Completed

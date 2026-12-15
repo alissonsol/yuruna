@@ -218,7 +218,7 @@
       "lifecycle": "active"
     },
     "remediation.kernel_stall_action_family": {
-      "message": "On the ARM64 Hyper-V host, read the guest kernel wedges section of docs/host-hyperv.md (https://yuruna.link/42dc5bb9-0014) to date the wedge and tell its shape",
+      "message": "On the ARM64 Hyper-V host, read the guest kernel stalls section of docs/host-hyperv.md (https://yuruna.link/42dc5bb9-0014) to date the stall and tell its shape",
       "description": "Action of the wait_timeout recovery handler in test/modules/Test.Remediation.psm1 when the record shows a wedged guest kernel.",
       "lifecycle": "active"
     },
@@ -344,7 +344,7 @@
       "lifecycle": "active"
     },
     "remediation.operator_2fa001ad26748ebc": {
-      "message": "Wait 5-30 s with jitter (see Get-PollDelay)",
+      "message": "Wait 5-30 s with jitter (see Get-PollDelayMs)",
       "description": "Recovery guidance from test/modules/Test.Remediation.psm1. Preserve failure codes, file paths, configuration keys and command tokens; values are untrusted display data.",
       "lifecycle": "active"
     },
@@ -867,7 +867,7 @@
       }
     },
     "remediation.operator_abd632fb4ee5d5b1": {
-      "message": "host_io_blocked on {vmName}: Send-Key / Send-Text / Send-Click could not deliver to the guest. The transport handle (VNC socket, Hyper-V keyboard CIM) likely went stale.",
+      "message": "host_io_blocked on {vmName}: Send-VMKey / Send-VMText / Send-VMClick could not deliver to the guest. The transport handle (VNC socket, Hyper-V keyboard CIM) likely went stale.",
       "description": "Recovery guidance from test/modules/Test.Remediation.psm1. Preserve failure codes, file paths, configuration keys and command tokens; values are untrusted display data.",
       "lifecycle": "active",
       "placeholders": {
@@ -1128,7 +1128,7 @@
       "lifecycle": "active"
     },
     "remediation.operator_daf1c9bf1f1bad50": {
-      "message": "Delete old cycle archives on the share under hosts/<hostId>/cycles/ -- they are immutable folders, so removing whole ones is safe",
+      "message": "Delete old cycle archives on the share under hosts/<hostID>/cycles/ -- they are immutable folders, so removing whole ones is safe",
       "description": "Recovery guidance from test/modules/Test.Remediation.psm1. Preserve failure codes, file paths, configuration keys and command tokens; values are untrusted display data.",
       "lifecycle": "active"
     },
@@ -1257,7 +1257,7 @@
       }
     },
     "remediation.operator_efc4491d25c27bc3": {
-      "message": "  Refusing to start so the cycle does not run without its status dashboard / breakpoint controls.\n  Resolve by stopping that process (it may belong to another user), or set a different\n  hostService.port in config/current/test.config.yml and rerun.",
+      "message": "  Refusing to start so the cycle does not run without its status page / breakpoint controls.\n  Resolve by stopping that process (it may belong to another user), or set a different\n  hostService.port in config/current/test.config.yml and rerun.",
       "description": "Recovery guidance from test/modules/Test.PortOwner.psm1. Preserve failure codes, file paths, configuration keys and command tokens; values are untrusted display data.",
       "lifecycle": "active"
     },
@@ -1449,6 +1449,11 @@
       },
       "lifecycle": "active"
     },
+    "remediation.image_media_required_action": {
+      "message": "Download the ISO for the specified architecture from the publisher. Copy it to the listed folder and verify that the guest runs when quarantine ends.",
+      "description": "Manual recovery when the Windows installer image is unavailable.",
+      "lifecycle": "active"
+    },
     "remediation.source_integrity_rationale": {
       "message": "source_integrity: source verification failed. Keep the installed checkout and inspect the evidence before retrying. {detail}",
       "description": "Source verification recovery guidance. Keep stable codes, sourceSelections, key IDs and SHA unchanged.",
@@ -1484,8 +1489,8 @@
       }
     },
     "remediation.vm_not_stopped_action_power": {
-      "message": "Power the VM off from the host -- a stopVm step with forceOnTimeout: true does this in the sequence, or turn it off from the hypervisor -- and run the step again.",
-      "description": "Action of the vm_not_stopped recovery handler in test/modules/Test.Remediation.psm1; keep the action name stopVm and the sequence key and value forceOnTimeout: true.",
+      "message": "Power the VM off from the host -- a stopVM step with forceOnTimeout: true does this in the sequence, or turn it off from the hypervisor -- and run the step again.",
+      "description": "Action of the vm_not_stopped recovery handler in test/modules/Test.Remediation.psm1; keep the action name stopVM and the sequence key and value forceOnTimeout: true.",
       "lifecycle": "active"
     },
     "remediation.vm_not_stopped_action_inspect": {

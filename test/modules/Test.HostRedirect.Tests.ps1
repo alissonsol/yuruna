@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42059317-b175-4928-938e-8776d088f5e7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,7 +20,7 @@
 .SYNOPSIS
     Pester coverage for automation/Yuruna.HostRedirect.psm1: the hop from a
     host-neutral entry point in test/ to this host's copy of a script under
-    host/<host type>/.
+    host/<host platform>/.
 .DESCRIPTION
     Throw-based assertions, helpers in the file's BeforeAll -- the scope Pester 5
     shares with the It blocks.
@@ -40,8 +40,8 @@
         with no edit to the redirector.
 
     Host-independent by construction: fixtures build a throwaway repo carrying
-    all three host folders, so the -HostType cases run identically on every
-    host, and the end-to-end cases use whatever Get-HostType reports here.
+    all three host folders, so the -HostPlatform cases run identically on every
+    host, and the end-to-end cases use whatever Get-HostPlatform reports here.
 #>
 
 BeforeAll {
@@ -168,7 +168,7 @@ Describe 'Test-ScriptRequiresElevation' {
 
 Describe 'Resolve-YurunaHostScript' {
 
-    It 'maps every host type to its own folder, and takes a name with or without .ps1' {
+    It 'maps every host platform to its own folder, and takes a name with or without .ps1' {
         $fx = New-RedirectFixture
         try {
             foreach ($pair in @(
@@ -176,10 +176,10 @@ Describe 'Resolve-YurunaHostScript' {
                 @{ Type = 'host.macos.utm';       Short = 'macos.utm' },
                 @{ Type = 'host.ubuntu.kvm';      Short = 'ubuntu.kvm' })) {
 
-                $withSuffix = Resolve-YurunaHostScript -ScriptName 'Probe.ps1' -RepoRoot $fx.Root -HostType $pair.Type
-                $bareName   = Resolve-YurunaHostScript -ScriptName 'Probe'     -RepoRoot $fx.Root -HostType $pair.Type
+                $withSuffix = Resolve-YurunaHostScript -ScriptName 'Probe.ps1' -RepoRoot $fx.Root -HostPlatform $pair.Type
+                $bareName   = Resolve-YurunaHostScript -ScriptName 'Probe'     -RepoRoot $fx.Root -HostPlatform $pair.Type
 
-                Assert-Equal -Expected $pair.Type -Actual $withSuffix.HostType
+                Assert-Equal -Expected $pair.Type -Actual $withSuffix.HostPlatform
                 Assert-Equal -Expected "host/$($pair.Short)/Probe.ps1" -Actual $withSuffix.RelativePath
                 Assert-Equal -Expected $withSuffix.Path -Actual $bareName.Path -Because '.ps1 is appended when omitted'
                 Assert-True  (Test-Path -LiteralPath $withSuffix.Path) 'resolved path exists'
@@ -190,17 +190,17 @@ Describe 'Resolve-YurunaHostScript' {
     It 'surfaces the elevation requirement it read from the target' {
         $fx = New-RedirectFixture
         try {
-            $plain = Resolve-YurunaHostScript -ScriptName 'Probe'      -RepoRoot $fx.Root -HostType 'host.windows.hyper-v'
-            $admin = Resolve-YurunaHostScript -ScriptName 'ProbeAdmin' -RepoRoot $fx.Root -HostType 'host.windows.hyper-v'
+            $plain = Resolve-YurunaHostScript -ScriptName 'Probe'      -RepoRoot $fx.Root -HostPlatform 'host.windows.hyper-v'
+            $admin = Resolve-YurunaHostScript -ScriptName 'ProbeAdmin' -RepoRoot $fx.Root -HostPlatform 'host.windows.hyper-v'
             Assert-False $plain.RequiresElevation
             Assert-True  $admin.RequiresElevation
         } finally { Remove-RedirectFixture -Fixture $fx }
     }
 
-    It 'throws naming the host type when the script is not available for it' {
+    It 'throws naming the host platform when the script is not available for it' {
         $fx = New-RedirectFixture
         try {
-            Assert-Throw { Resolve-YurunaHostScript -ScriptName 'NotThere' -RepoRoot $fx.Root -HostType 'host.macos.utm' } `
+            Assert-Throw { Resolve-YurunaHostScript -ScriptName 'NotThere' -RepoRoot $fx.Root -HostPlatform 'host.macos.utm' } `
                 -Match 'not available for host\.macos\.utm' -Because 'the error must say which host lacks it'
         } finally { Remove-RedirectFixture -Fixture $fx }
     }
@@ -267,12 +267,12 @@ Describe 'Sync-HostConfiguration key persistence and forwarding' {
             }
             function Use-LogLevelFromEnv {}
             function Resolve-YurunaHostScript { @{ RequiresElevation = $false } }
-            function Set-InternalAuthKey {
+            function Set-InternalAuthenticationKey {
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                     Justification = 'Records a dummy key in a local fixture.')]
-                param([string]$Token, [switch]$BounceHostService)
-                $record.Saved += $Token
-                return @{ ok = $BounceHostService.IsPresent }
+                param([string]$InternalAuthenticationKey, [switch]$RestartHostService)
+                $record.Saved += $InternalAuthenticationKey
+                return @{ ok = $RestartHostService.IsPresent }
             }
             function Invoke-YurunaHostScript {
                 param([string]$ScriptName, [string[]]$ArgumentList)
@@ -315,7 +315,7 @@ Describe 'Sync-HostConfiguration key persistence and forwarding' {
 
     It 'declares the same key parameter on each host and the pool worker' {
         foreach ($relative in 'host/macos.utm/Sync-HostConfiguration.ps1', 'host/ubuntu.kvm/Sync-HostConfiguration.ps1',
-            'host/windows.hyper-v/Sync-HostConfiguration.ps1', 'test/pool/Convert-ToPoolWorker.ps1') {
+            'host/windows.hyper-v/Sync-HostConfiguration.ps1', 'test/pool/ConvertTo-PoolWorker.ps1') {
             $parameters = (Get-YurunaTestFileAst -Path (Join-Path $repoRoot $relative)).ParamBlock.Parameters
             $key = @($parameters | Where-Object { $_.Name.VariablePath.UserPath -ceq 'InternalAuthenticationKey' })
             Assert-Equal 1 $key.Count $relative
@@ -341,7 +341,7 @@ Describe 'Invoke-YurunaHostScript' {
 
             # The child reports its physical directory; macOS reaches the temp
             # root through /var -> /private/var, which Resolve-Path leaves alone.
-            $expectedCwd = (Resolve-YurunaCanonicalPath -Path (Join-Path $fx.Root (Get-HostFolder (Get-HostType)))).Path
+            $expectedCwd = (Resolve-YurunaCanonicalPath -Path (Join-Path $fx.Root (Get-HostDriverPath (Get-HostPlatform)))).Path
             Assert-Equal -Expected 7 -Actual $code -Because 'the child exit code is the result, not an error'
             Assert-True  ($out -contains "CWD=$expectedCwd")        "child ran in the host folder; saw: $($out -join ' / ')"
             Assert-True  ($out -contains 'REFHOST=[alius202607a1]') 'named argument crossed the process boundary'
@@ -367,8 +367,8 @@ Describe 'Invoke-YurunaHostScript' {
         try {
             $loud  = @(Invoke-YurunaHostScript -ScriptName 'Probe' -RepoRoot $fx.Root)
             $quiet = @(Invoke-YurunaHostScript -ScriptName 'Probe' -RepoRoot $fx.Root -Quiet)
-            Assert-True  ($loud  | Where-Object { $_ -match '^Host type: host\.' }) 'banner names the detected host'
-            Assert-False ($quiet | Where-Object { $_ -match '^Host type: host\.' }) '-Quiet drops the banner'
+            Assert-True  ($loud  | Where-Object { $_ -match '^Host platform: host\.' }) 'banner names the detected host'
+            Assert-False ($quiet | Where-Object { $_ -match '^Host platform: host\.' }) '-Quiet drops the banner'
             Assert-True  ($quiet | Where-Object { $_ -match '^REFHOST=' })          '-Quiet never silences the child'
         } finally { Remove-RedirectFixture -Fixture $fx }
     }
@@ -389,7 +389,7 @@ Describe 'Invoke-YurunaHostScript' {
         }
         # The module's own answer about elevation is replaced, so the refusal
         # is exercised from an elevated session as well as from a plain one.
-        Mock Test-IsAdministrator -ModuleName Yuruna.HostRedirect { $false }
+        Mock Test-AdministratorAccess -ModuleName Yuruna.HostRedirect { $false }
         $fx = New-RedirectFixture
         $startLocation = (Get-Location).Path
         try {

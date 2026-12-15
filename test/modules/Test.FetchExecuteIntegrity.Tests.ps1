@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 425ba29c-8d06-4e43-bef3-ad4d3ee670fd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -490,7 +490,7 @@ Describe 'The guest GitHub token reaches github.com alone' {
         $text | Should -Match 'chmod 0600 \S+/\.config/yuruna/github-token'
     }
     It 'gates the Windows askpass on github.com' {
-        $text = [IO.File]::ReadAllText((Join-Path $repoRoot 'automation/windows-guest-bootstrap.ps1'))
+        $text = [IO.File]::ReadAllText((Join-Path $repoRoot 'automation/Initialize-WindowsGuest.ps1'))
         $text | Should -Match ([regex]::Escape(@'
 findstr /i /c:"//github.com'" /c:"@github.com'" >nul
 '@.Trim()))
@@ -1202,7 +1202,7 @@ __GITHUB__
 }
 
 Describe 'envelope name compatibility (guest side)' {
-    # The host types the short names, but a short-name guest can still meet an
+    # The host platforms the short names, but a short-name guest can still meet an
     # older host that types EXEC_*, and a hand-run guest has only the host.env
     # values. All three levels must resolve, newest first, or the pairing breaks
     # on a name mismatch rather than on anything real. (The opposite direction --
@@ -1253,7 +1253,7 @@ Describe 'guidance when the GitHub fallback cannot work' {
         $fae = Get-Content -Raw -LiteralPath $script:faePath
         Assert-True ($fae -match "'Project'")        'the pool column carrying the verdict is named'
         Assert-True ($fae -match 'DENIED')           'the verdict no retry can fix is named'
-        Assert-True ($fae -match 'Test-Config\.ps1') 'the standalone host check is named'
+        Assert-True ($fae -match 'Test-RunnerConfig\.ps1') 'the standalone host check is named'
     }
 
     # Guidance that names a page is only as good as the page. Tying the two
@@ -1265,7 +1265,7 @@ Describe 'guidance when the GitHub fallback cannot work' {
         Assert-True (Test-Path -LiteralPath $hostsPage) "pool control hosts page present at $hostsPage"
         Assert-True ((Get-Content -Raw -LiteralPath $hostsPage) -match '>Project</button>') `
             'the hosts page still renders the Project column the guest banner names'
-        Assert-True (Test-Path -LiteralPath (Join-Path $repo 'test/Test-Config.ps1')) `
+        Assert-True (Test-Path -LiteralPath (Join-Path $repo 'test/Test-RunnerConfig.ps1')) `
             'the standalone check the banner names still exists'
     }
 }
@@ -1325,11 +1325,11 @@ Describe 'the Windows updater verifies host archives through the guest channel' 
         Import-Module (Join-Path $repoRoot 'test/modules/Test.HostGit.psm1') -Force -DisableNameChecking
         $script:ChannelKey = 'd4' * 32
         $script:ChannelHost = '42cccccccccccccccccccccccccccccc'
-        $updater = Get-Content -LiteralPath (Join-Path $repoRoot 'guest/windows.11/windows.11.update.ps1') -Raw
+        $updater = Get-Content -LiteralPath (Join-Path $repoRoot 'guest/windows.11/Update-WindowsGuest.ps1') -Raw
         $script:UpdaterText = $updater
         $ast = [Management.Automation.Language.Parser]::ParseInput($updater, [ref]$null, [ref]$null)
         $script:GuestArchiveFn = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-GuestHostArchive' }, $true).Extent.Text
-        $runtime = Get-Content -LiteralPath (Join-Path $repoRoot 'test/service/Invoke-HostServiceRuntime.ps1') -Raw
+        $runtime = Get-Content -LiteralPath (Join-Path $repoRoot 'test/service/Start-HostServiceListener.ps1') -Raw
         $rast = [Management.Automation.Language.Parser]::ParseInput($runtime, [ref]$null, [ref]$null)
         $script:DigestFn = $rast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Send-ArchiveDigest' }, $true).Extent.Text
     }
@@ -1339,7 +1339,7 @@ Describe 'the Windows updater verifies host archives through the guest channel' 
             . ([scriptblock]::Create($script:DigestFn))
             $script:Repo = Join-Path $TestDrive 'framework'
             $null = New-Item -ItemType Directory -Path (Join-Path $script:Repo 'docs') -Force
-            Set-Content -LiteralPath (Join-Path $script:Repo 'VERSION') -Value '2026.12.13'
+            Set-Content -LiteralPath (Join-Path $script:Repo 'VERSION') -Value '2026.12.14'
             Set-Content -LiteralPath (Join-Path $script:Repo 'docs/x.md') -Value 'excluded'
             $null = New-YurunaTestGitRepository -Path $script:Repo -AddExisting -CommitMessage 'seed'
             $script:Commit = ([string](Invoke-YurunaTestGit -Path $script:Repo -Argument @('rev-parse', 'HEAD'))).Trim()
@@ -1391,7 +1391,7 @@ Describe 'the Windows updater verifies host archives through the guest channel' 
                 $nonce = ([regex]::Match($Uri, 'nonce=([0-9a-f]+)')).Groups[1].Value
                 $key = if ($script:ServerKey) { $script:ServerKey } else { $script:ChannelKey }
                 $proof = Get-YurunaGuestChannelProof -Key $key -HostID $script:ChannelHost -Nonce $nonce -Scope 'archive-digest' -Value @('framework', $script:ArchiveCommit, $script:ArchiveSha)
-                [pscustomobject]@{ ok = $true; archive = 'framework'; commit = $script:ArchiveCommit; sha256 = $script:ArchiveSha; hostId = $script:ChannelHost; proof = $proof }
+                [pscustomobject]@{ ok = $true; archive = 'framework'; commit = $script:ArchiveCommit; sha256 = $script:ArchiveSha; hostID = $script:ChannelHost; proof = $proof }
             }
             Mock Invoke-WebRequest {
                 $script:FetchedUri = $Uri
@@ -1452,7 +1452,7 @@ Describe 'the updaters take clone URLs only from a test-config answer that prove
     BeforeAll {
         Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
         Import-Module (Join-Path $repoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
-        Import-Module (Join-Path $repoRoot 'test/modules/Test.ConfigSync.psm1') -DisableNameChecking
+        Import-Module (Join-Path $repoRoot 'test/modules/Test.TemplateReconciliation.psm1') -DisableNameChecking
         $script:TcKey = 'e6' * 32
         $script:TcOtherKey = 'f7' * 32
         $script:TcHost = '42eeeeeeeeeeeeeeeeeeeeeeeeeeeeee'
@@ -1461,7 +1461,7 @@ Describe 'the updaters take clone URLs only from a test-config answer that prove
         $script:TcConfig = Join-Path $TestDrive 'test.config.yml'
         [IO.File]::WriteAllText($script:TcConfig, "repositories:`n  frameworkUrl: https://example.invalid/framework.git`n  projectUrl: file:///operator/project`nsecrets:`n  token: fixture-token`n")
         # See https://yuruna.link/42e220c4-0014
-        $runtime = Get-Content -LiteralPath (Join-Path $repoRoot 'test/service/Invoke-HostServiceRuntime.ps1') -Raw
+        $runtime = Get-Content -LiteralPath (Join-Path $repoRoot 'test/service/Start-HostServiceListener.ps1') -Raw
         $runtimeAst = [Management.Automation.Language.Parser]::ParseInput($runtime, [ref]$null, [ref]$null)
         $proofFn = $runtimeAst.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-TestConfigChannelProof' }, $true)
         $routeStart = $runtime.IndexOf('# --- REGION: /control/test-config', [StringComparison]::Ordinal)
@@ -1518,7 +1518,7 @@ Describe 'the updaters take clone URLs only from a test-config answer that prove
     Context 'host route' {
         It 'answers a nonce with the host id and a proof of the served clone URLs' {
             $answer = Get-TestConfigBody proof | ConvertFrom-Json -AsHashtable
-            $answer.guestChannel.hostId | Should -BeExactly $script:TcHost
+            $answer.guestChannel.hostID | Should -BeExactly $script:TcHost
             $answer.guestChannel.proof | Should -BeExactly (Get-YurunaGuestChannelProof -Key $script:TcKey -HostID $script:TcHost -Nonce $script:TcNonce -Scope 'test-config' -Value @('https://example.invalid/framework.git', 'file:///operator/project'))
             $answer.guestChannel.proof | Should -Not -Be (Get-YurunaGuestChannelProof -Key $script:TcKey -HostID $script:TcHost -Nonce $script:TcNonce)
             $answer.repositories.projectUrl | Should -BeExactly 'file:///operator/project'
@@ -1651,7 +1651,7 @@ cat "$FIXTURE_ROOT/requests" 2>/dev/null || true
 
     Context 'Windows updater' {
         BeforeAll {
-            $script:TcUpdaterText = Get-Content -LiteralPath (Join-Path $repoRoot 'guest/windows.11/windows.11.update.ps1') -Raw
+            $script:TcUpdaterText = Get-Content -LiteralPath (Join-Path $repoRoot 'guest/windows.11/Update-WindowsGuest.ps1') -Raw
             $updaterAst = [Management.Automation.Language.Parser]::ParseInput($script:TcUpdaterText, [ref]$null, [ref]$null)
             $urlFn = $updaterAst.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-GuestRepositoryUrl' }, $true)
             $script:TcUrlFn = if ($urlFn) { $urlFn.Extent.Text } else { '' }

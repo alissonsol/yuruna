@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42bf15a1-0a45-4de9-b937-54eada83f868
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -438,7 +438,7 @@ reclone_checkout '$from' '$root/remote.git'
 
 Describe 'Windows installer test/status runtime state' {
     BeforeAll {
-        $winText = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1') -Raw
+        $winText = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'install/Install-YurunaHyperVHost.ps1') -Raw
         $script:WinStatusText = $winText
         $ast = [Management.Automation.Language.Parser]::ParseInput($winText, [ref]$null, [ref]$null)
         $fn = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Move-YurunaStatusFromCheckout' }, $true)
@@ -625,7 +625,7 @@ Describe 'installer outcome record' -Skip:$IsWindows {
             param([int]$Code, [string[]]$Issue = @(), [string]$Installer = 'ubuntu.kvm')
             $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
             $null = New-Item -ItemType Directory -Path (Join-Path $root 'state'), (Join-Path $root 'checkout'), (Join-Path $root 'logs') -Force
-            Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.13'
+            Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.14'
             $issueLines = ($Issue | ForEach-Object { "YURUNA_ISSUES+=('" + $_.Replace("'", "'\''") + "')" }) -join "`n"
             $body = @(
                 'set -euo pipefail', 'YURUNA_ISSUES=()', $issueLines,
@@ -652,7 +652,7 @@ Describe 'installer outcome record' -Skip:$IsWindows {
         $record = Get-Content -LiteralPath $r.File -Raw | ConvertFrom-Json
         $record.outcome | Should -Be 'succeeded'
         $record.exitCode | Should -Be 0
-        $record.version | Should -Be '2026.12.13'
+        $record.version | Should -Be '2026.12.14'
         $record.step | Should -Be 'Installing libvirt'
         @($record.issues).Count | Should -Be 0
         Test-Path -LiteralPath (Join-Path $r.Root 'logs/ubuntu.kvm.install.1.result.json') | Should -BeTrue
@@ -688,7 +688,7 @@ Describe 'installer outcome record' -Skip:$IsWindows {
         Assert-True ($start -ge 0 -and $end -gt $start) 'fixture sanity: the writer region is found'
         $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path (Join-Path $root 'state'), (Join-Path $root 'checkout'), (Join-Path $root 'bin') -Force
-        Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.13'
+        Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.14'
         # A pwsh that answers the version the test last wrote: the region asks
         # once when it is read and once more from the writer.
         Set-Content -LiteralPath (Join-Path $root 'pwsh.version') -Value '7.7.0' -NoNewline
@@ -749,14 +749,14 @@ Describe 'installer outcome record' -Skip:$IsWindows {
     }
 
     It 'has the Windows installer write the same record at its end and from its trap' {
-        $text = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1') -Raw
+        $text = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'install/Install-YurunaHyperVHost.ps1') -Raw
         $text | Should -Match 'Write-InstallationResult\r?\n# Close the transcript'
         $text | Should -Match "trap \{\r?\n    Write-InstallationResult -Outcome 'failed'\r?\n    break\r?\n\}"
         $ast = [Management.Automation.Language.Parser]::ParseInput($text, [ref]$null, [ref]$null)
         $fn = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Write-InstallationResult' }, $true)
         $root = Join-Path $TestDrive 'win'
         $null = New-Item -ItemType Directory -Path (Join-Path $root 'checkout'), (Join-Path $root 'local') -Force
-        Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.13'
+        Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.14'
         $record = & ([scriptblock]::Create(@"
 Set-Variable -Name HOME -Scope Local -Value '$root/local' -Force
 `$YurunaDir = '$root/checkout'; `$LogPath = '$root/windows.hyper-v.install.1.log'
@@ -779,7 +779,7 @@ Describe 'Windows installer elevation runs only a checked, administrator-only co
     # installer into a folder only Administrators and SYSTEM can write, checks
     # the copy against the hash taken at startup, and runs the copy.
     BeforeAll {
-        $script:WinText = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1') -Raw
+        $script:WinText = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'install/Install-YurunaHyperVHost.ps1') -Raw
         $ast = [Management.Automation.Language.Parser]::ParseInput($script:WinText, [ref]$null, [ref]$null)
         $fn = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'New-ElevatedInstallerCommand' }, $true)
         . ([scriptblock]::Create($fn.Extent.Text))

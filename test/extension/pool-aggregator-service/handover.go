@@ -166,7 +166,7 @@ func (s *poolState) handoverHostLocked(view *poolstate.View, oldID, newID string
 }
 
 func (s *poolState) handleHandoverHost(w http.ResponseWriter, r *http.Request) {
-	if s.authToken == "" || s.handoverFile == "" {
+	if s.internalAuthenticationKey == "" || s.handoverFile == "" {
 		http.Error(w, "host handover is not configured", http.StatusServiceUnavailable)
 		return
 	}
@@ -221,9 +221,9 @@ func (s *poolState) hostAliasIDs(id string) (string, []string) {
 // handleHostAliases lets clients query historical IDs belonging to one current
 // host so raw Loki records and archive links remain addressable.
 func (s *poolState) handleHostAliases(w http.ResponseWriter, r *http.Request) {
-	id := r.URL.Query().Get("hostId")
+	id := r.URL.Query().Get("hostID")
 	if !validForgetHostID(id) {
-		http.Error(w, "hostId must be a 42-prefixed host ID", http.StatusBadRequest)
+		http.Error(w, "hostID must be a 42-prefixed host ID", http.StatusBadRequest)
 		return
 	}
 	id = strings.ToLower(id)
@@ -237,21 +237,21 @@ func (s *poolState) handleHostAliases(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleHostHistory projects the original Loki streams into one logical host
-// history. The records keep their source hostId for audit and old deep links.
+// history. The records keep their source hostID for audit and old deep links.
 func (s *poolState) handleHostHistory(w http.ResponseWriter, r *http.Request) {
-	if s.authToken == "" {
+	if s.internalAuthenticationKey == "" {
 		http.Error(w, "history access is not configured", http.StatusServiceUnavailable)
 		return
 	}
 	if !s.requireInternalBearer(w, r) {
 		return
 	}
-	id, window := r.URL.Query().Get("hostId"), r.URL.Query().Get("range")
+	id, window := r.URL.Query().Get("hostID"), r.URL.Query().Get("range")
 	if window == "" {
 		window = "30d"
 	}
 	if !validForgetHostID(id) || !poolStatsRanges[window] {
-		http.Error(w, "valid hostId and range (1h, 24h, 7d, 30d) required", http.StatusBadRequest)
+		http.Error(w, "valid hostID and range (1h, 24h, 7d, 30d) required", http.StatusBadRequest)
 		return
 	}
 	id = strings.ToLower(id)
@@ -269,7 +269,7 @@ func (s *poolState) handleHostHistory(w http.ResponseWriter, r *http.Request) {
 	duration := durations[window]
 	now := time.Now().UTC()
 	params := url.Values{}
-	params.Set("query", fmt.Sprintf(`{pool=~".+",hostId=~%q,src=~"cycle|event|incident"}`, "^("+strings.Join(ids, "|")+")$"))
+	params.Set("query", fmt.Sprintf(`{pool=~".+",hostID=~%q,src=~"cycle|event|incident"}`, "^("+strings.Join(ids, "|")+")$"))
 	params.Set("start", strconv.FormatInt(now.Add(-duration).UnixNano(), 10))
 	params.Set("end", strconv.FormatInt(now.UnixNano(), 10))
 	params.Set("limit", "1000")
@@ -305,14 +305,14 @@ func (s *poolState) handleHostHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	type historyEntry struct {
 		Timestamp string `json:"timestampUnixNs"`
-		HostID    string `json:"hostId"`
+		HostID    string `json:"hostID"`
 		Source    string `json:"source"`
 		Line      string `json:"line"`
 	}
 	entries := make([]historyEntry, 0)
 	for _, stream := range result.Data.Result {
 		for _, pair := range stream.Values {
-			entries = append(entries, historyEntry{pair[0], stream.Stream["hostId"], stream.Stream["src"], pair[1]})
+			entries = append(entries, historyEntry{pair[0], stream.Stream["hostID"], stream.Stream["src"], pair[1]})
 		}
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Timestamp > entries[j].Timestamp })

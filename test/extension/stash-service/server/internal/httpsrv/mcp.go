@@ -50,17 +50,17 @@ func (s *Server) mcpRegistry() *mcp.Registry {
 		Description: "Read ONE stash's metadata -- its size, content class, original filename, owning host and status -- without pulling the whole catalog. " +
 			"The five path parts come straight from a stash_list entry.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{` +
-			`"hostId":{"type":"string","description":"owning host id, as listed by stash_list"},` +
+			`"hostID":{"type":"string","description":"owning host id, as listed by stash_list"},` +
 			`"year":{"type":"string","description":"four-digit year, e.g. 2026"},` +
 			`"month":{"type":"string","description":"two-digit month, e.g. 08"},` +
 			`"day":{"type":"string","description":"two-digit day, e.g. 21"},` +
 			`"id":{"type":"string","description":"stash id"}},` +
-			`"required":["hostId","year","month","day","id"],"additionalProperties":false}`),
+			`"required":["hostID","year","month","day","id"],"additionalProperties":false}`),
 		ReadOnly: true,
 		// FromPattern, not FromRouteWithArgs: handleGetMeta reads r.PathValue,
 		// which resolves only for a ROUTED request -- called directly it saw
 		// five empty placeholders.
-		Handler: mcp.FromPattern("GET /api/stashes/{hostId}/{year}/{month}/{day}/{id}", s.handleGetMeta, http.MethodGet,
+		Handler: mcp.FromPattern("GET /api/stashes/{hostID}/{year}/{month}/{day}/{id}", s.handleGetMeta, http.MethodGet,
 			func(args json.RawMessage) (string, []byte, error) {
 				var in struct {
 					HostID, Year, Month, Day, ID string
@@ -71,10 +71,10 @@ func (s *Server) mcpRegistry() *mcp.Registry {
 						return "", nil, &mcp.ReasonError{Reason: "invalid-arguments", Message: "arguments must be an object of strings"}
 					}
 				}
-				in.HostID, in.Year, in.Month, in.Day, in.ID = raw["hostId"], raw["year"], raw["month"], raw["day"], raw["id"]
+				in.HostID, in.Year, in.Month, in.Day, in.ID = raw["hostID"], raw["year"], raw["month"], raw["day"], raw["id"]
 				if in.HostID == "" || in.Year == "" || in.Month == "" || in.Day == "" || in.ID == "" {
 					return "", nil, &mcp.ReasonError{Reason: "invalid-arguments",
-						Message: "hostId, year, month, day and id are all required"}
+						Message: "hostID, year, month, day and id are all required"}
 				}
 				return "/api/stashes/" + url.PathEscape(in.HostID) + "/" + url.PathEscape(in.Year) + "/" +
 					url.PathEscape(in.Month) + "/" + url.PathEscape(in.Day) + "/" + url.PathEscape(in.ID), nil, nil

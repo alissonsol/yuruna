@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 420cd1af-0555-401a-9098-1c8630bba45a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -66,11 +66,11 @@ function global:Write-CycleInfraFailure {
         Justification = 'Test stub standing in for the failure-record writer; appends to a throwaway file.')]
     param(
         [string]$Stage, [string]$FailureClass, [string]$Severity,
-        [string]$GuestKey, [string]$VMName, [string]$ErrorMessage, [string]$HostType, [hashtable[]]$DependencyFailures
+        [string]$GuestKey, [string]$VMName, [string]$ErrorMessage, [string]$HostPlatform, [hashtable[]]$DependencyFailures
     )
     Add-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'lh-failures.ndjson') -Value (@{
         Stage = $Stage; FailureClass = $FailureClass; Severity = $Severity
-        GuestKey = $GuestKey; VMName = $VMName; ErrorMessage = $ErrorMessage; HostType = $HostType
+        GuestKey = $GuestKey; VMName = $VMName; ErrorMessage = $ErrorMessage; HostPlatform = $HostPlatform
         DependencyFailures = @($DependencyFailures)
     } | ConvertTo-Json -Depth 6 -Compress)
 }
@@ -137,8 +137,8 @@ Describe 'Lab-health gate' {
         $env:YURUNA_RUNTIME_DIR = $script:dir
         Clear-LabHealthVerdictCache -Confirm:$false
         # Every hold test would otherwise sit through the real 59 s-capped
-        # backoff; the cadence itself is asserted separately against Get-PollDelay.
-        Mock -ModuleName Test.LabHealth Get-LabHoldPollDelay { 1 }
+        # backoff; the cadence itself is asserted separately against Get-PollDelayMs.
+        Mock -ModuleName Test.LabHealth Get-LabHoldPollDelayMs { 1 }
         Mock -ModuleName Test.LabHealth Get-LabHealthProbeSet { @((New-LhManifest)) }
     }
 
@@ -233,7 +233,7 @@ Describe 'Lab-health gate' {
             Mock -ModuleName Test.LabHealth Invoke-LabHealthProbe { $false }
 
             $sidecar = ''
-            Mock -ModuleName Test.LabHealth Get-LabHoldPollDelay {
+            Mock -ModuleName Test.LabHealth Get-LabHoldPollDelayMs {
                 # Read the sidecar from INSIDE the hold, the only moment it exists.
                 $script:seen = Get-Content -Raw -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'lab-hold.json')
                 return 1
@@ -257,7 +257,7 @@ Describe 'Lab-health gate' {
                 return ($Address -eq '10.0.0.44' -and $script:allowNew)
             }
             $script:allowNew = $false
-            Mock -ModuleName Test.LabHealth Get-LabHoldPollDelay { $script:allowNew = $true; return 1 }
+            Mock -ModuleName Test.LabHealth Get-LabHoldPollDelayMs { $script:allowNew = $true; return 1 }
 
             $r = Wait-LabHealthy -Label '[1/1]' -Config (New-LhConfig -MaxHold 5)
             $r.Outcome | Should -Be 'recovered'
@@ -314,7 +314,7 @@ Describe 'Lab-health gate' {
             $caught = $null
             try {
                 Invoke-LabHealthGate -Label '[1/11]' -Config (New-LhConfig -MaxHold 2) `
-                    -HostType 'host.macos.utm' -Stage 'initialize-lab'
+                    -HostPlatform 'host.macos.utm' -Stage 'initialize-lab'
             } catch { $caught = $_ }
 
             # Tagged as a control-flow marker, not a crash. Both call sites test
@@ -329,7 +329,7 @@ Describe 'Lab-health gate' {
             $failures[0].FailureClass | Should -Be 'lab_dependency_down'
             $failures[0].Severity     | Should -Be 'hard'
             $failures[0].Stage        | Should -Be 'initialize-lab'
-            $failures[0].HostType     | Should -Be 'host.macos.utm'
+            $failures[0].HostPlatform     | Should -Be 'host.macos.utm'
             $failures[0].ErrorMessage | Should -Match 'Stash service'
             $failures[0].DependencyFailures[0].area | Should -Be 'stash-service'
             $failures[0].DependencyFailures[0].triedAddresses | Should -Contain '10.0.0.9'
@@ -343,7 +343,7 @@ Describe 'Lab-health gate' {
             Set-LhRecord -RuntimeDir $script:dir -AgeHours 1 -Confirm:$false
             Mock -ModuleName Test.LabHealth Resolve-LabHealthAddress { @('10.0.0.9') }
             Mock -ModuleName Test.LabHealth Invoke-LabHealthProbe { $false }
-            Mock -ModuleName Test.LabHealth Get-LabHoldPollDelay {
+            Mock -ModuleName Test.LabHealth Get-LabHoldPollDelayMs {
                 Set-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'control.lab-hold-release') -Value 'x'
                 return 1
             }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4229b3e5-247e-423a-a9c5-8ffd8e93a5ab
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -40,7 +40,7 @@ $script:HostUpdateSnapshotSingleFile = @(
     'globalization/locale-manifest.json'
     'globalization/manifests/catalog-set.json'
     'test/extension/pool-aggregator-service/default.psm1'
-    'test/lab/Invoke-HostUpdateController.ps1'
+    'test/lab/Start-HostUpdateController.ps1'
     'test/lab/Invoke-HostUpdateStep.ps1'
     'test/host-update.protocol-version'
 )
@@ -54,7 +54,7 @@ $script:HostUpdateDirectoryMode = [System.IO.UnixFileMode]::UserRead -bor [Syste
 # replace itself there, so the shim runs it) and the host settings.
 $script:HostUpdateRestartPhase = @('preflight', 'drain', 'stop_runner', 'update_source', 'start_listener', 'start_runner')
 $script:HostUpdateFullPhase = @('preflight', 'drain', 'stop_runner', 'update_source', 'install', 'upgrade_pwsh', 'enable', 'start_listener', 'start_runner')
-# Bounds in seconds per host type: the installer on Windows runs longer, and
+# Bounds in seconds per host platform: the installer on Windows runs longer, and
 # the enable phase on macOS waits on settings the repair's catalog already
 # estimates at 300 s.
 $script:HostUpdatePhaseBoundSeconds = @{
@@ -65,7 +65,7 @@ $script:HostUpdatePhaseBoundOverride = @{
     'host.windows.hyper-v' = @{ install = 3600 }
     'host.macos.utm'       = @{ enable = 600 }
 }
-# The scopes each host type declares it can run. A host lists full only when
+# The scopes each host platform declares it can run. A host lists full only when
 # its declaration has it and the controller's elevation probe passes.
 $script:HostUpdateScopeDeclaration = @{
     'host.ubuntu.kvm'      = @('restart', 'full')
@@ -103,15 +103,15 @@ $script:HostUpdateResultMaxBytes = 65536
 # How long a controller waits for the listener it stopped to exit.
 $script:HostUpdateListenerStopMs = [long]15000
 
-# --- REGION: Host type
-function Get-HostUpdateHostType {
+# --- REGION: Host platform
+function Get-HostUpdatePlatform {
     <#
     .SYNOPSIS
         This host's type, from the platform: host.windows.hyper-v,
         host.macos.utm or host.ubuntu.kvm.
     .DESCRIPTION
         The controller does not load Test.HostContract, so the platform is
-        mapped here. Functions that branch on the host type take it as a
+        mapped here. Functions that branch on the host platform take it as a
         parameter or from the controller's context, so a test can drive the
         macOS rules on any host.
     #>
@@ -126,15 +126,15 @@ function Get-HostUpdateHostType {
 function Get-HostUpdatePhaseBound {
     <#
     .SYNOPSIS
-        The bound of every phase and activity, in seconds, for a host type.
+        The bound of every phase and activity, in seconds, for a host platform.
     .OUTPUTS
         [hashtable] a copy the caller may change.
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param([string]$HostType = (Get-HostUpdateHostType))
+    param([string]$HostPlatform = (Get-HostUpdatePlatform))
     $bound = $script:HostUpdatePhaseBoundSeconds.Clone()
-    $override = $script:HostUpdatePhaseBoundOverride[$HostType]
+    $override = $script:HostUpdatePhaseBoundOverride[$HostPlatform]
     if ($override) { foreach ($name in $override.Keys) { $bound[$name] = $override[$name] } }
     return $bound
 }
@@ -501,7 +501,7 @@ function Get-HostUpdateControllerShimSpec {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param()
-    if ($IsWindows) { return @{ Name = 'shim.ps1'; Source = 'test/lab/yuruna-host-controller-shim.ps1' } }
+    if ($IsWindows) { return @{ Name = 'shim.ps1'; Source = 'test/lab/Start-HostUpdateSupervisor.ps1' } }
     return @{ Name = 'shim'; Source = 'test/lab/yuruna-host-controller-shim.sh' }
 }
 
@@ -519,7 +519,7 @@ function Get-HostUpdateControllerShimPath {
     return [System.IO.Path]::Combine($root, (Get-HostUpdateControllerShimSpec).Name)
 }
 
-function Test-HostUpdateControllerDeployment {
+function Get-HostUpdateControllerDeploymentState {
     <#
     .SYNOPSIS
         Whether the deployed controller is the one this checkout would
@@ -562,7 +562,7 @@ function Test-HostUpdateControllerDeployment {
         $b = [System.Security.Cryptography.SHA256]::HashData([System.IO.File]::ReadAllBytes($source))
         if ([Convert]::ToHexString($a) -cne [Convert]::ToHexString($b)) { return 'shim-differs' }
     } catch {
-        Write-Verbose "Test-HostUpdateControllerDeployment: shim unreadable: $($_.Exception.Message)"
+        Write-Verbose "Get-HostUpdateControllerDeploymentState: shim unreadable: $($_.Exception.Message)"
         return 'shim-missing'
     }
     if ($NoDefinition) {
@@ -581,7 +581,7 @@ function Install-HostUpdateControllerFile {
     .SYNOPSIS
         Deploy the shim and the checkout's snapshot under the controller
         root, and point current at that snapshot. On Windows the shim is
-        yuruna-host-controller-shim.ps1, deployed as shim.ps1.
+        Start-HostUpdateSupervisor.ps1, deployed as shim.ps1.
     .DESCRIPTION
         The shim is written only when its bytes differ, owner-only. The
         checkout's snapshot is staged when missing and current names it,
@@ -881,7 +881,7 @@ function Unregister-HostUpdateControllerTask {
         Replacements for Get-HostUpdateControllerTaskService.
     .OUTPUTS
         [pscustomobject] @{ Outcome absent|removed|claimed|claimed-not-restarted|
-        unknown|unknown-not-restarted|failed|preview; RequestId; Status (the
+        unknown|unknown-not-restarted|failed|preview; RequestID; Status (the
         journal read status once the task stopped, or empty); Detail }
     #>
     [CmdletBinding(SupportsShouldProcess)]
@@ -892,7 +892,7 @@ function Unregister-HostUpdateControllerTask {
         [hashtable]$Service = @{}
     )
     $calls = Get-HostUpdateControllerTaskService -Service $Service
-    $result = [ordered]@{ Outcome = 'absent'; RequestId = ''; Status = ''; Detail = '' }
+    $result = [ordered]@{ Outcome = 'absent'; RequestID = ''; Status = ''; Detail = '' }
     if (-not (& $calls.Get $TaskName)) { return [pscustomobject]$result }
     if (-not $PSCmdlet.ShouldProcess($TaskName, (Format-YurunaOperatorMessage -Key 'host.operator_f61cceb0afee5ae4'))) {
         $result.Outcome = 'preview'
@@ -911,7 +911,7 @@ function Unregister-HostUpdateControllerTask {
     $unknown = $result.Status -notin @('ok', 'absent', 'recovered-previous')
     if ($unknown -or $queue.Claimed) {
         $kind = if ($unknown) { 'unknown' } else { 'claimed' }
-        if (-not $unknown) { $result.RequestId = [string]$queue.Claimed['requestId'] }
+        if (-not $unknown) { $result.RequestID = [string]$queue.Claimed['requestId'] }
         try {
             if ($StopPath -and [System.IO.File]::Exists($StopPath)) { [System.IO.File]::Delete($StopPath) }
             & $calls.Start $TaskName
@@ -1030,7 +1030,7 @@ function Get-HostUpdateScreenSessionID {
     return , [string[]]$ids.ToArray()
 }
 
-function Test-HostUpdateControllerSessionExist {
+function Get-HostUpdateControllerSessionState {
     <#
     .SYNOPSIS
         Whether the yuruna-controller session exists: yes, no or unknown.
@@ -1069,7 +1069,7 @@ function Start-HostUpdateControllerSession {
         the runner's environment less the multiplexer's own variables and
         every YURUNA_* variable but the documented operator overrides
         (YURUNA_SKIP_*), so the controller resolves its runtime directory as
-        on the other host types, while an override that lets this desktop
+        on the other host platforms, while an override that lets this desktop
         session run a runner holds for the controller, its session probe and
         the runner it starts too; then the lock is watched for 10 s. A
         create that fails while the session exists is a second start that
@@ -1107,7 +1107,7 @@ function Start-HostUpdateControllerSession {
     if (-not $multiplexer) { return (& $done 'no_multiplexer') }
     $state.Multiplexer = [string]$multiplexer.Kind
     $named = @{ multiplexer = $state.Multiplexer; attach = (Get-HostUpdateControllerAttachCommand -Kind $state.Multiplexer) }
-    switch (Test-HostUpdateControllerSessionExist -Calls $calls -Multiplexer $multiplexer) {
+    switch (Get-HostUpdateControllerSessionState -Calls $calls -Multiplexer $multiplexer) {
         'yes' { return (& $done 'session_exists' $named) }
         'unknown' { return (& $done 'session_unknown') }
     }
@@ -1123,7 +1123,7 @@ function Start-HostUpdateControllerSession {
         & $calls.Native '/bin/sh' @('-c', 'exec "$@" </dev/null >/dev/null 2>&1', 'sh', $multiplexer.Path, '-c', '/dev/null', '-dmS', $name, '/bin/sh', $shim) 5 $remove.ToArray()
     }
     if (-not $create -or $create.TimedOut -or [int]$create.ExitCode -ne 0) {
-        if ((Test-HostUpdateControllerSessionExist -Calls $calls -Multiplexer $multiplexer) -eq 'yes') { return (& $done 'session_exists' $named) }
+        if ((Get-HostUpdateControllerSessionState -Calls $calls -Multiplexer $multiplexer) -eq 'yes') { return (& $done 'session_exists' $named) }
         return (& $done 'start_failed' @{ multiplexer = $state.Multiplexer })
     }
     $state.LockState = Wait-HostUpdateControllerLock -Service $calls -Until @('held') -Attempts 20
@@ -1159,7 +1159,7 @@ function Stop-HostUpdateControllerSession {
     $tmux = & $calls.FindTool 'tmux'
     if ($tmux) {
         $kind = @{ Kind = 'tmux'; Path = [string]$tmux }
-        $exists = Test-HostUpdateControllerSessionExist -Calls $calls -Multiplexer $kind
+        $exists = Get-HostUpdateControllerSessionState -Calls $calls -Multiplexer $kind
         if ($exists -eq 'yes') {
             $r = & $calls.Native $tmux @('-L', $name, '-f', '/dev/null', 'kill-session', '-t', "=$name") 10 @()
             if ($r -and -not $r.TimedOut -and [int]$r.ExitCode -eq 0) { $ended = $true } else { $failed = $true }
@@ -1264,7 +1264,7 @@ function Invoke-HostUpdateMacSessionProbe {
 $script:HostUpdateSudoRulePath = '/etc/sudoers.d/yuruna-host-update'
 $script:HostUpdateSudoExpiryUnit = 'yuruna-host-update-expire'
 $script:HostUpdateAccessEntryPath = '/etc/sudoers.d/yuruna-host-update-access'
-$script:HostUpdateHostTypes = @('host.ubuntu.kvm', 'host.windows.hyper-v', 'host.macos.utm')
+$script:HostUpdateHostPlatforms = @('host.ubuntu.kvm', 'host.windows.hyper-v', 'host.macos.utm')
 
 function Invoke-HostUpdateNative {
     <#
@@ -1288,7 +1288,7 @@ function Invoke-HostUpdateNative {
     return (Invoke-BoundedNativeCommand -FilePath $FilePath -ArgumentList $ArgumentList -TimeoutSeconds $TimeoutSeconds)
 }
 
-function Get-HostUpdateSudoRuleText {
+function Get-HostUpdateSudoersRuleText {
     <#
     .SYNOPSIS
         The temporary rule for one account: everything, without a password.
@@ -1357,7 +1357,7 @@ function Get-HostUpdateElevatedUnit {
             Where-Object { $_ -cmatch '\Ayuruna-host-update-(install|enable)-[0-9]{1,4}\.service\z' })
 }
 
-function Remove-HostUpdateSudoRule {
+function Remove-HostUpdateSudoersRule {
     <#
     .SYNOPSIS
         Remove the temporary rule through the runner's passwordless rm, then
@@ -1376,10 +1376,10 @@ function Remove-HostUpdateSudoRule {
     param(
         [AllowNull()][scriptblock]$Native,
         [ValidateRange(1, 600)][int]$TimeoutSeconds = 30,
-        [ValidateScript({ $_ -cin $script:HostUpdateHostTypes })][string]$HostType = (Get-HostUpdateHostType)
+        [ValidateScript({ $_ -cin $script:HostUpdateHostPlatforms })][string]$HostPlatform = (Get-HostUpdatePlatform)
     )
     if (-not $PSCmdlet.ShouldProcess($script:HostUpdateSudoRulePath, (Format-YurunaOperatorMessage -Key 'runner.host_update_elevation_action'))) { return $false }
-    if ($HostType -ceq 'host.macos.utm') {
+    if ($HostPlatform -ceq 'host.macos.utm') {
         $removed = Invoke-HostUpdateNative -Native $Native -FilePath 'sudo' -ArgumentList @('-n', '/bin/rm', '-f', $script:HostUpdateSudoRulePath) -TimeoutSeconds $TimeoutSeconds
         return [bool]($removed -and [int]$removed.ExitCode -eq 0)
     }
@@ -1389,7 +1389,7 @@ function Remove-HostUpdateSudoRule {
     return $gone
 }
 
-function Set-HostUpdateSudoRule {
+function Set-HostUpdateSudoersRule {
     <#
     .SYNOPSIS
         Write the temporary rule, confirm it, and have root start the timer
@@ -1411,8 +1411,8 @@ function Set-HostUpdateSudoRule {
         A private folder for the text visudo checks.
     .PARAMETER Native
         A replacement for the native calls.
-    .PARAMETER HostType
-        The host type; this host's by default.
+    .PARAMETER HostPlatform
+        The host platform; this host's by default.
     .OUTPUTS
         [pscustomobject] @{ Written; Reason ok|visudo-refused|write-failed|
         not-confirmed|timer-failed|preview }
@@ -1424,40 +1424,40 @@ function Set-HostUpdateSudoRule {
         [Parameter(Mandatory)][ValidateRange(60, 86400)][int]$ExpirySeconds,
         [Parameter(Mandatory)][string]$WorkDirectory,
         [AllowNull()][scriptblock]$Native,
-        [ValidateScript({ $_ -cin $script:HostUpdateHostTypes })][string]$HostType = (Get-HostUpdateHostType)
+        [ValidateScript({ $_ -cin $script:HostUpdateHostPlatforms })][string]$HostPlatform = (Get-HostUpdatePlatform)
     )
     $answer = { param([bool]$Written, [string]$Reason) [pscustomobject]@{ Written = $Written; Reason = $Reason } }
     if (-not $PSCmdlet.ShouldProcess($script:HostUpdateSudoRulePath, (Format-YurunaOperatorMessage -Key 'runner.host_update_elevation_action'))) { return (& $answer $false 'preview') }
     $text = [System.IO.Path]::Combine($WorkDirectory, "sudo-rule.$PID")
-    if ($HostType -ceq 'host.macos.utm') {
+    if ($HostPlatform -ceq 'host.macos.utm') {
         try {
             $notAfter = [DateTimeOffset]::UtcNow.AddSeconds($ExpirySeconds)
-            [System.IO.File]::WriteAllText($text, (Get-HostUpdateSudoRuleText -Account $Account -NotAfterUtc $notAfter))
+            [System.IO.File]::WriteAllText($text, (Get-HostUpdateSudoersRuleText -Account $Account -NotAfterUtc $notAfter))
             if (-not $IsWindows) { [System.IO.File]::SetUnixFileMode($text, [System.IO.UnixFileMode]::UserRead -bor [System.IO.UnixFileMode]::UserWrite) }
             $check = Invoke-HostUpdateNative -Native $Native -FilePath '/usr/sbin/visudo' -ArgumentList @('-cf', $text) -TimeoutSeconds 30
             if (-not $check -or [int]$check.ExitCode -ne 0) { return (& $answer $false 'visudo-refused') }
             $write = Invoke-HostUpdateNative -Native $Native -FilePath '/bin/sh' -TimeoutSeconds 30 -ArgumentList @(
                 '-c', 'umask 0227; exec sudo -n /usr/bin/tee "$1" < "$2" > /dev/null', 'sh', $script:HostUpdateSudoRulePath, $text)
             if (-not $write -or [int]$write.ExitCode -ne 0) {
-                $null = Remove-HostUpdateSudoRule -Native $Native -HostType $HostType -Confirm:$false
+                $null = Remove-HostUpdateSudoersRule -Native $Native -HostPlatform $HostPlatform -Confirm:$false
                 return (& $answer $false 'write-failed')
             }
             $confirm = Invoke-HostUpdateNative -Native $Native -FilePath 'sudo' -ArgumentList @('-n', '-k', 'true') -TimeoutSeconds 30
             if (-not $confirm -or [int]$confirm.ExitCode -ne 0) {
-                $null = Remove-HostUpdateSudoRule -Native $Native -HostType $HostType -Confirm:$false
+                $null = Remove-HostUpdateSudoersRule -Native $Native -HostPlatform $HostPlatform -Confirm:$false
                 return (& $answer $false 'not-confirmed')
             }
             return (& $answer $true 'ok')
         } catch {
-            Write-Verbose "Set-HostUpdateSudoRule: $($_.Exception.Message)"
-            $null = Remove-HostUpdateSudoRule -Native $Native -HostType $HostType -Confirm:$false
+            Write-Verbose "Set-HostUpdateSudoersRule: $($_.Exception.Message)"
+            $null = Remove-HostUpdateSudoersRule -Native $Native -HostPlatform $HostPlatform -Confirm:$false
             return (& $answer $false 'write-failed')
         } finally {
-            try { [System.IO.File]::Delete($text) } catch { Write-Verbose "Set-HostUpdateSudoRule: '$text' left: $($_.Exception.Message)" }
+            try { [System.IO.File]::Delete($text) } catch { Write-Verbose "Set-HostUpdateSudoersRule: '$text' left: $($_.Exception.Message)" }
         }
     }
     try {
-        [System.IO.File]::WriteAllText($text, (Get-HostUpdateSudoRuleText -Account $Account))
+        [System.IO.File]::WriteAllText($text, (Get-HostUpdateSudoersRuleText -Account $Account))
         if (-not $IsWindows) { [System.IO.File]::SetUnixFileMode($text, [System.IO.UnixFileMode]::UserRead -bor [System.IO.UnixFileMode]::UserWrite) }
         $visudo = if ([System.IO.File]::Exists('/usr/sbin/visudo')) { '/usr/sbin/visudo' } else { 'visudo' }
         $check = Invoke-HostUpdateNative -Native $Native -FilePath $visudo -ArgumentList @('-cf', $text) -TimeoutSeconds 30
@@ -1467,12 +1467,12 @@ function Set-HostUpdateSudoRule {
         $write = Invoke-HostUpdateNative -Native $Native -FilePath '/bin/sh' -TimeoutSeconds 30 -ArgumentList @(
             '-c', 'exec sudo -n tee "$1" < "$2" > /dev/null', 'sh', $script:HostUpdateSudoRulePath, $text)
         if (-not $write -or [int]$write.ExitCode -ne 0) {
-            $null = Remove-HostUpdateSudoRule -Native $Native -Confirm:$false
+            $null = Remove-HostUpdateSudoersRule -Native $Native -Confirm:$false
             return (& $answer $false 'write-failed')
         }
         $confirm = Invoke-HostUpdateNative -Native $Native -FilePath 'sudo' -ArgumentList @('-n', '-k', 'true') -TimeoutSeconds 30
         if (-not $confirm -or [int]$confirm.ExitCode -ne 0) {
-            $null = Remove-HostUpdateSudoRule -Native $Native -Confirm:$false
+            $null = Remove-HostUpdateSudoersRule -Native $Native -Confirm:$false
             return (& $answer $false 'not-confirmed')
         }
         $null = Invoke-HostUpdateNative -Native $Native -FilePath 'sudo' -ArgumentList @('-n', 'chmod', '0440', $script:HostUpdateSudoRulePath) -TimeoutSeconds 30
@@ -1483,16 +1483,16 @@ function Set-HostUpdateSudoRule {
             '-n', 'systemd-run', "--unit=$($script:HostUpdateSudoExpiryUnit)", "--on-active=$($ExpirySeconds)s", '--timer-property=AccuracySec=1s',
             '--quiet', '/usr/bin/rm', '-f', $script:HostUpdateSudoRulePath)
         if (-not $timer -or [int]$timer.ExitCode -ne 0) {
-            $null = Remove-HostUpdateSudoRule -Native $Native -Confirm:$false
+            $null = Remove-HostUpdateSudoersRule -Native $Native -Confirm:$false
             return (& $answer $false 'timer-failed')
         }
         return (& $answer $true 'ok')
     } catch {
-        Write-Verbose "Set-HostUpdateSudoRule: $($_.Exception.Message)"
-        $null = Remove-HostUpdateSudoRule -Native $Native -Confirm:$false
+        Write-Verbose "Set-HostUpdateSudoersRule: $($_.Exception.Message)"
+        $null = Remove-HostUpdateSudoersRule -Native $Native -Confirm:$false
         return (& $answer $false 'write-failed')
     } finally {
-        try { [System.IO.File]::Delete($text) } catch { Write-Verbose "Set-HostUpdateSudoRule: '$text' left: $($_.Exception.Message)" }
+        try { [System.IO.File]::Delete($text) } catch { Write-Verbose "Set-HostUpdateSudoersRule: '$text' left: $($_.Exception.Message)" }
     }
 }
 
@@ -1515,7 +1515,7 @@ function Test-HostUpdateFullScopeReady {
         } catch { return $false }
     }
     if ($IsMacOS) { return $false }
-    $commands = @(Get-RunnerElevationCommand -HostType 'host.ubuntu.kvm')
+    $commands = @(Get-RunnerElevationCommand -HostPlatform 'host.ubuntu.kvm')
     if ($commands.Count -eq 0) { return $false }
     return (Test-RunnerElevationReady -Command $commands)
 }
@@ -1724,7 +1724,7 @@ function Get-HostUpdateProcessTreeMember {
         $id = [int]$item.Process.Pid
         if ($id -eq $PID -or -not $seen.Add($id)) { continue }
         $members.Add([pscustomobject]@{
-                ProcessId = $id; StartTimeUnixMs = $item.Process.StartTimeUnixMs; Kind = [string]$item.Kind; Root = ("$($item.Process.OwnerId)" -eq '0')
+                ProcessID = $id; StartTimeUnixMs = $item.Process.StartTimeUnixMs; Kind = [string]$item.Kind; Root = ("$($item.Process.OwnerId)" -eq '0')
             })
         if ($byParent.ContainsKey($id)) { foreach ($child in $byParent[$id]) { $queue.Enqueue(@{ Process = $child; Kind = $item.Kind }) } }
     }
@@ -1780,7 +1780,7 @@ function Get-HostUpdateMacElevatedWork {
     .PARAMETER Service
         ProcessTable: a replacement for Get-YurunaProcessTable.
     .OUTPUTS
-        [pscustomobject[]] @{ ProcessId; StartTimeUnixMs; Kind install|
+        [pscustomobject[]] @{ ProcessID; StartTimeUnixMs; Kind install|
         enable; Root }, or $null when the process table is incomplete.
     #>
     [CmdletBinding()]
@@ -1874,22 +1874,22 @@ function Stop-HostUpdateMacElevatedWork {
     foreach ($key in @($Service.Keys)) { $calls[$key] = $Service[$key] }
     $members = @($Work | Where-Object { $_ })
     if ($members.Count -eq 0) { return $true }
-    if (-not $PSCmdlet.ShouldProcess(((@($members | ForEach-Object { $_.ProcessId })) -join ','), (Format-YurunaOperatorMessage -Key 'runner.host_update_elevated_work_action'))) { return $false }
-    $alive = { param($Member) (& $calls.Liveness $Member.ProcessId $Member.StartTimeUnixMs) -eq 'alive' }
+    if (-not $PSCmdlet.ShouldProcess(((@($members | ForEach-Object { $_.ProcessID })) -join ','), (Format-YurunaOperatorMessage -Key 'runner.host_update_elevated_work_action'))) { return $false }
+    $alive = { param($Member) (& $calls.Liveness $Member.ProcessID $Member.StartTimeUnixMs) -eq 'alive' }
     foreach ($member in @($members | Where-Object { -not $_.Root })) {
-        if (& $alive $member) { & $calls.StopProcess ([int]$member.ProcessId) }
+        if (& $alive $member) { & $calls.StopProcess ([int]$member.ProcessID) }
     }
     $root = @($members | Where-Object { $_.Root })
     foreach ($signal in @('-TERM', '-KILL')) {
         $left = @($root | Where-Object { & $alive $_ })
         if ($left.Count -eq 0) { break }
         foreach ($member in $left) {
-            $null = Invoke-HostUpdateNative -Native $Native -FilePath 'sudo' -ArgumentList @('-n', '/bin/kill', $signal, "$([int]$member.ProcessId)") -TimeoutSeconds 10
+            $null = Invoke-HostUpdateNative -Native $Native -FilePath 'sudo' -ArgumentList @('-n', '/bin/kill', $signal, "$([int]$member.ProcessID)") -TimeoutSeconds 10
         }
         for ($wait = 0; $wait -lt 10 -and @($root | Where-Object { & $alive $_ }).Count -gt 0; $wait++) { & $calls.Sleep 500 }
     }
     foreach ($member in $members) {
-        if ((& $calls.Liveness $member.ProcessId $member.StartTimeUnixMs) -ne 'dead') { return $false }
+        if ((& $calls.Liveness $member.ProcessID $member.StartTimeUnixMs) -ne 'dead') { return $false }
     }
     return $true
 }
@@ -1952,7 +1952,7 @@ function New-HostUpdateControllerContext {
         child), StepLiveness (alive, dead or unknown for a pid and start
         time), StopStep (end a step child's tree), FindStep (the live step
         children of a phase and request, found by command line), Log (one
-        event line), SupportedScope (the scopes this host type declares),
+        event line), SupportedScope (the scopes this host platform declares),
         ElevationProbe (whether the full scope can run here), SessionProbe
         (on macOS, whether this session can start a working runner),
         StopListener (stop the listener of a runtime directory),
@@ -1961,7 +1961,7 @@ function New-HostUpdateControllerContext {
         end them), Native (a replacement for the sudo and systemctl calls,
         $null for the real ones), ShouldStop (end the idle loop),
         OnPhaseWritten (after each journaled phase
-        change). Services that depend on the host type receive it as their
+        change). Services that depend on the host platform receive it as their
         first argument; a replacement may ignore it.
     .PARAMETER ControllerRoot
         The controller root.
@@ -1971,8 +1971,8 @@ function New-HostUpdateControllerContext {
         The checkout every checkout step runs from.
     .PARAMETER Service
         Replacements for the default services.
-    .PARAMETER HostType
-        The host type; this host's by default.
+    .PARAMETER HostPlatform
+        The host platform; this host's by default.
     .OUTPUTS
         [hashtable]
     #>
@@ -1985,7 +1985,7 @@ function New-HostUpdateControllerContext {
         [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{16}$', Options = 'None')][string]$Snapshot,
         [Parameter(Mandatory)][string]$Checkout,
         [hashtable]$Service = @{},
-        [ValidateScript({ $_ -cin $script:HostUpdateHostTypes })][string]$HostType = (Get-HostUpdateHostType)
+        [ValidateScript({ $_ -cin $script:HostUpdateHostPlatforms })][string]$HostPlatform = (Get-HostUpdatePlatform)
     )
     $snapshotRoot = [System.IO.Path]::Combine($ControllerRoot, 'versions', $Snapshot)
     $services = @{
@@ -1997,20 +1997,20 @@ function New-HostUpdateControllerContext {
         # On macOS a step child of a privileged phase can have root
         # descendants the test account cannot signal.
         StopStep     = {
-            param($ProcessID, $HostType, $Native)
-            if ($HostType -ceq 'host.macos.utm') { Stop-HostUpdateMacStepTree -ProcessID $ProcessID -Native $Native -Confirm:$false }
+            param($ProcessID, $HostPlatform, $Native)
+            if ($HostPlatform -ceq 'host.macos.utm') { Stop-HostUpdateMacStepTree -ProcessID $ProcessID -Native $Native -Confirm:$false }
             else { Stop-YurunaProcessTree -ProcessID $ProcessID -Confirm:$false }
         }
         FindStep     = { param($Phase, $RequestID) Find-HostUpdateStepProcess -Phase $Phase -RequestID $RequestID }
         Log          = { param([string]$Line) Write-HostUpdateControllerLine -Line $Line }
-        SupportedScope = { param($HostType) Get-HostUpdateSupportedScope -HostType $HostType }
+        SupportedScope = { param($HostPlatform) Get-HostUpdateSupportedScope -HostPlatform $HostPlatform }
         ElevationProbe = {
-            param($HostType, $Native)
-            if ($HostType -ceq 'host.macos.utm') { Test-HostUpdateMacElevationEntry -Native $Native } else { Test-HostUpdateFullScopeReady }
+            param($HostPlatform, $Native)
+            if ($HostPlatform -ceq 'host.macos.utm') { Test-HostUpdateMacElevationEntry -Native $Native } else { Test-HostUpdateFullScopeReady }
         }
         SessionProbe = {
-            param($HostType, $SnapshotRoot, $Native)
-            if ($HostType -ceq 'host.macos.utm') { Invoke-HostUpdateMacSessionProbe -SnapshotRoot $SnapshotRoot -Native $Native } else { $null }
+            param($HostPlatform, $SnapshotRoot, $Native)
+            if ($HostPlatform -ceq 'host.macos.utm') { Invoke-HostUpdateMacSessionProbe -SnapshotRoot $SnapshotRoot -Native $Native } else { $null }
         }
         StopListener = { param([string]$RuntimeDir) Stop-HostUpdateListenerProcess -RuntimeDir $RuntimeDir -Confirm:$false }
         ElevatedWork = { param($RequestID, $Checkout) Get-HostUpdateMacElevatedWork -RequestID $RequestID -Checkout $Checkout }
@@ -2030,9 +2030,9 @@ function New-HostUpdateControllerContext {
         CheckoutStepScript = [System.IO.Path]::Combine($Checkout, 'test', 'lab', 'Invoke-HostUpdateStep.ps1')
         SnapshotStepScript = [System.IO.Path]::Combine($snapshotRoot, 'test', 'lab', 'Invoke-HostUpdateStep.ps1')
         ControllerPid = $PID; ControllerStartTimeUnixMs = $start; StartedUtc = $null
-        PrivateRoot = $null; RuntimeDir = $null; HostType = $HostType
+        PrivateRoot = $null; RuntimeDir = $null; HostPlatform = $HostPlatform
         Session = 'system-unit'; SessionUsable = $true
-        Bound = (Get-HostUpdatePhaseBound -HostType $HostType)
+        Bound = (Get-HostUpdatePhaseBound -HostPlatform $HostPlatform)
         LifetimeLock = $null; ControllerLock = $null; ActiveRequestId = $null; Activity = 'idle'
         LastPublishTick = [long]::MinValue; LastProjection = @{}; LastVerdict = $null; StageFailed = @{}
         Scopes = [string[]]@('restart'); LastProbeTick = [long]::MinValue; PreClaimProbe = $null
@@ -2221,13 +2221,13 @@ function Get-HostUpdateScopePhase {
 function Get-HostUpdateSupportedScope {
     <#
     .SYNOPSIS
-        The scopes a host type declares it can run at all, from the
-        declaration table; an unknown host type runs restart only.
+        The scopes a host platform declares it can run at all, from the
+        declaration table; an unknown host platform runs restart only.
     #>
     [CmdletBinding()]
     [OutputType([string[]])]
-    param([string]$HostType = (Get-HostUpdateHostType))
-    $declared = $script:HostUpdateScopeDeclaration[$HostType]
+    param([string]$HostPlatform = (Get-HostUpdatePlatform))
+    $declared = $script:HostUpdateScopeDeclaration[$HostPlatform]
     if (-not $declared) { return [string[]]@('restart') }
     return [string[]]@($declared)
 }
@@ -2237,7 +2237,7 @@ function Test-HostUpdateProbeAllowed {
     .SYNOPSIS
         Whether the controller may run its elevation probe now.
     .DESCRIPTION
-        Only a host type whose declaration has the full scope is probed. On
+        Only a host platform whose declaration has the full scope is probed. On
         macOS the probe writes the temporary rule's own path, so it never
         runs while a host update is claimed: it would overwrite and remove a
         live rule. A journal that cannot be read cannot rule a claim out, so
@@ -2246,8 +2246,8 @@ function Test-HostUpdateProbeAllowed {
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][hashtable]$Context)
-    if (@(& $Context.Service.SupportedScope $Context.HostType) -cnotcontains 'full') { return $false }
-    if ($Context.HostType -cne 'host.macos.utm') { return $true }
+    if (@(& $Context.Service.SupportedScope $Context.HostPlatform) -cnotcontains 'full') { return $false }
+    if ($Context.HostPlatform -cne 'host.macos.utm') { return $true }
     $queue = Get-HostUpdateQueue -UtcNow $Context.Service.UtcNow
     return ($queue.Status -cin @('ok', 'recovered-previous', 'absent')) -and -not $queue.Claimed
 }
@@ -2258,7 +2258,7 @@ function Update-HostUpdateScopeList {
         Probe whether this host can run the full scope and record the scopes
         the controller's state publishes.
     .DESCRIPTION
-        A host type that does not declare the full scope is not probed. Where
+        A host platform that does not declare the full scope is not probed. Where
         the probe may not run now (macOS while a host update is claimed, or
         while the journal cannot say whether one is), the full scope the
         last published state listed is kept, so a claimed update that
@@ -2268,7 +2268,7 @@ function Update-HostUpdateScopeList {
         Justification = 'Changes the in-memory context only.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][hashtable]$Context)
-    $declared = [string[]]@(& $Context.Service.SupportedScope $Context.HostType)
+    $declared = [string[]]@(& $Context.Service.SupportedScope $Context.HostPlatform)
     $Context.LastProbeTick = Get-HostUpdateTick -Context $Context
     if ($declared -cnotcontains 'full') { $Context.Scopes = $declared; return }
     if (-not (Test-HostUpdateProbeAllowed -Context $Context)) {
@@ -2276,7 +2276,7 @@ function Update-HostUpdateScopeList {
         return
     }
     $ready = $false
-    try { $ready = [bool](& $Context.Service.ElevationProbe $Context.HostType $Context.Service.Native) } catch { Write-Verbose "Update-HostUpdateScopeList: probe threw: $($_.Exception.Message)" }
+    try { $ready = [bool](& $Context.Service.ElevationProbe $Context.HostPlatform $Context.Service.Native) } catch { Write-Verbose "Update-HostUpdateScopeList: probe threw: $($_.Exception.Message)" }
     $Context.Scopes = if ($ready) { $declared } else { [string[]]@('restart') }
 }
 
@@ -2317,10 +2317,10 @@ function Update-HostUpdateSession {
         Justification = 'Changes the in-memory context only.')]
     [CmdletBinding()]
     param([Parameter(Mandatory)][hashtable]$Context)
-    if ($Context.HostType -cne 'host.macos.utm') { return }
+    if ($Context.HostPlatform -cne 'host.macos.utm') { return }
     $Context.Session = if ($env:TMUX) { 'tmux' } elseif ($env:STY) { 'screen' } else { 'terminal' }
     $reading = $null
-    try { $reading = & $Context.Service.SessionProbe $Context.HostType $Context.SnapshotRoot $Context.Service.Native } catch {
+    try { $reading = & $Context.Service.SessionProbe $Context.HostPlatform $Context.SnapshotRoot $Context.Service.Native } catch {
         Write-Verbose "Update-HostUpdateSession: probe threw: $($_.Exception.Message)"
     }
     $usable = $true
@@ -2345,8 +2345,8 @@ function ConvertTo-HostUpdatePublicState {
         The heartbeat instant.
     .PARAMETER FirstCycle
         The first cycle's note: pass, fail or pending.
-    .PARAMETER HostType
-        The host type whose phase bounds the state names; this host's by
+    .PARAMETER HostPlatform
+        The host platform whose phase bounds the state names; this host's by
         default.
     .OUTPUTS
         [System.Collections.Specialized.OrderedDictionary]
@@ -2357,7 +2357,7 @@ function ConvertTo-HostUpdatePublicState {
         [Parameter(Mandatory)][System.Collections.IDictionary]$Row,
         [Parameter(Mandatory)][DateTimeOffset]$Now,
         [AllowNull()][string]$FirstCycle,
-        [string]$HostType = (Get-HostUpdateHostType)
+        [string]$HostPlatform = (Get-HostUpdatePlatform)
     )
     $update = Get-HostUpdateRowBlock -Row $Row
     $request = if ($update['request'] -is [System.Collections.IDictionary]) { $update['request'] } else { @{} }
@@ -2386,7 +2386,7 @@ function ConvertTo-HostUpdatePublicState {
     if ($state -in @('running', 'recovering') -and $name) {
         $bound = if ($name -eq 'drain') {
             $seconds = 0; [void][int]::TryParse("$($request['drainSeconds'])", [ref]$seconds); $seconds
-        } else { [int](Get-HostUpdatePhaseBound -HostType $HostType)[$name] }
+        } else { [int](Get-HostUpdatePhaseBound -HostPlatform $HostPlatform)[$name] }
         $phase = [ordered]@{
             index = [array]::IndexOf($phases, $name) + 1
             count = $phases.Count
@@ -2457,8 +2457,8 @@ function Write-HostUpdatePublicState {
     param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][System.Collections.IDictionary]$Row)
     $runtime = [string]$Row['runtimeDir']
     if (-not $runtime -or -not [System.IO.Directory]::Exists($runtime)) { return $null }
-    $note = if ($Context.LastVerdict -and $Context.LastVerdict.RequestId -ceq [string]$Row['requestId']) { $Context.LastVerdict.FirstCycle } else { $null }
-    $state = ConvertTo-HostUpdatePublicState -Row $Row -Now ([DateTimeOffset](& $Context.Service.UtcNow)) -FirstCycle $note -HostType $Context.HostType
+    $note = if ($Context.LastVerdict -and $Context.LastVerdict.RequestID -ceq [string]$Row['requestId']) { $Context.LastVerdict.FirstCycle } else { $null }
+    $state = ConvertTo-HostUpdatePublicState -Row $Row -Now ([DateTimeOffset](& $Context.Service.UtcNow)) -FirstCycle $note -HostPlatform $Context.HostPlatform
     $copy = [ordered]@{}
     foreach ($key in $state.Keys) { if ($key -ne 'heartbeatUtc') { $copy[$key] = $state[$key] } }
     $hash = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes(($copy | ConvertTo-Json -Depth 6 -Compress))))
@@ -2546,7 +2546,7 @@ function Write-HostUpdatePhaseRecord {
         [Parameter(Mandatory)][string]$RequestID,
         [Parameter(Mandatory)][hashtable]$Change
     )
-    $arguments = @{ RequestId = $RequestID; ControllerPid = $Context.ControllerPid; UtcNow = $Context.Service.UtcNow; Confirm = $false }
+    $arguments = @{ RequestID = $RequestID; ControllerPid = $Context.ControllerPid; UtcNow = $Context.Service.UtcNow; Confirm = $false }
     foreach ($key in $Change.Keys) { if ($null -ne $Change[$key]) { $arguments[$key] = $Change[$key] } }
     $write = Set-HostUpdatePhase @arguments
     if (-not $write.Written) {
@@ -2576,7 +2576,7 @@ function Set-HostUpdateObligationRecord {
         [string]$Evidence,
         [string]$Actor
     )
-    $arguments = @{ RequestId = $RequestID; ControllerPid = $Context.ControllerPid; ObligationId = $ObligationID; State = $State; UtcNow = $Context.Service.UtcNow; Confirm = $false }
+    $arguments = @{ RequestID = $RequestID; ControllerPid = $Context.ControllerPid; ObligationId = $ObligationID; State = $State; UtcNow = $Context.Service.UtcNow; Confirm = $false }
     if ($Evidence) { $arguments.Evidence = $Evidence }
     if ($Actor) { $arguments.Actor = $Actor }
     $write = Set-HostUpdateObligation @arguments
@@ -2642,7 +2642,7 @@ function Test-HostUpdateGateOwnership {
     $ids = @([string]$Row['requestId'])
     $inherited = [string](Get-HostUpdateRowBlock -Row $Row)['inheritedGateRequestId']
     if ($inherited) { $ids += $inherited }
-    return ($ids -ccontains [string]$Gate.RequestId)
+    return ($ids -ccontains [string]$Gate.RequestID)
 }
 
 function Set-HostUpdateGateRecord {
@@ -2823,7 +2823,7 @@ function Wait-HostUpdateStepChild {
         $live = & $Context.Service.StepLiveness $ProcessID $StartTimeUnixMs
         if ($live -eq 'dead') { return }
         if ((Get-HostUpdateTick -Context $Context) -ge $ExpiryTick) {
-            if ($live -eq 'alive') { & $Context.Service.StopStep $ProcessID $Context.HostType $Context.Service.Native }
+            if ($live -eq 'alive') { & $Context.Service.StopStep $ProcessID $Context.HostPlatform $Context.Service.Native }
             Write-HostUpdateControllerLog -Context $Context -EventName 'step-bound-reached' -Detail @{ pid = "$ProcessID" }
             return
         }
@@ -2917,7 +2917,7 @@ function Resume-HostUpdateUnrecordedStep {
             }
         }
         Write-HostUpdateControllerLog -Context $Context -EventName 'step-unrecorded-stopped' -Detail @{ requestId = $RequestID; step = $Phase; attempt = "$($child.Attempt)" }
-        & $Context.Service.StopStep $child.Pid $Context.HostType $Context.Service.Native
+        & $Context.Service.StopStep $child.Pid $Context.HostPlatform $Context.Service.Native
         $deadline = (Get-HostUpdateTick -Context $Context) + 10000
         while ((& $Context.Service.StepLiveness $child.Pid $child.StartTimeUnixMs) -ne 'dead') {
             if ((Get-HostUpdateTick -Context $Context) -ge $deadline) {
@@ -3022,7 +3022,7 @@ function Invoke-HostUpdateStepPhase {
                 ScriptPath = $ScriptPath; ArgumentList = [string[]]$arguments; WorkingDirectory = $Context.Checkout
                 Environment = @{ YURUNA_RUNTIME_DIR = [string]$row['runtimeDir'] }
                 StdOutPath = [System.IO.Path]::Combine($work, "$Phase.$attempt.out"); StdErrPath = [System.IO.Path]::Combine($work, "$Phase.$attempt.err")
-                PrivateDirectory = $work; Step = $Phase; Attempt = $attempt; ResultPath = $resultPath; RequestId = $RequestID
+                PrivateDirectory = $work; Step = $Phase; Attempt = $attempt; ResultPath = $resultPath; RequestID = $RequestID
             }
             $started = & $Context.Service.StartStep $launch
             if ($started.Launched) {
@@ -3147,7 +3147,7 @@ function Complete-HostUpdateOperation {
     $armed = Get-HostUpdateArmedObligation -Row (Get-HostUpdateRow -RequestID $RequestID)
     $debt = @($armed | Where-Object { $_ -in @('listener', 'elevation') })
     $arguments = @{
-        RequestId = $RequestID; ControllerPid = $Context.ControllerPid; Verdict = $Verdict; OperatorAction = $Action
+        RequestID = $RequestID; ControllerPid = $Context.ControllerPid; Verdict = $Verdict; OperatorAction = $Action
         UtcNow = $Context.Service.UtcNow; Confirm = $false
     }
     if ($Reason) { $arguments.Reason = $Reason }
@@ -3189,7 +3189,7 @@ function Set-HostUpdateLastVerdict {
     }
     $terminal = [long]0
     [void][long]::TryParse("$($Row['terminalUnixMs'])", [ref]$terminal)
-    $Context.LastVerdict = @{ RequestId = [string]$Row['requestId']; RuntimeDir = [string]$Row['runtimeDir']; SinceUnixMs = $since; TerminalUnixMs = $terminal; FirstCycle = 'pending' }
+    $Context.LastVerdict = @{ RequestID = [string]$Row['requestId']; RuntimeDir = [string]$Row['runtimeDir']; SinceUnixMs = $since; TerminalUnixMs = $terminal; FirstCycle = 'pending' }
 }
 
 function Get-HostUpdateFailureAction {
@@ -3412,7 +3412,7 @@ function Test-HostUpdateProtocolAfterSource {
     return [pscustomobject]@{ Disposition = 'cannot-stage' }
 }
 
-function Invoke-HostUpdateStartRunner {
+function Restore-HostUpdateRunner {
     <#
     .SYNOPSIS
         The start_runner phase, also as the last step of restore: start the
@@ -3470,7 +3470,7 @@ function Invoke-HostUpdateRestore {
     <#
     .SYNOPSIS
         Give back what the update took away: the transient units and the
-        sudo rule of a privileged phase, the listener, then the runner on the
+        sudoers rule of a privileged phase, the listener, then the runner on the
         checkout as it is, or the gate when no runner is to start.
     .DESCRIPTION
         Journaled like a phase, and each step acts only on an obligation
@@ -3486,7 +3486,7 @@ function Invoke-HostUpdateRestore {
         return (Invoke-HostUpdateRecovering -Context $Context -RequestID $RequestID -Reason 'step_interrupted' -Action $null -Enter)
     }
     $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = 'restore'; State = 'started' }
-    # The transient units end and the sudo rule goes first: nothing of a
+    # The transient units end and the sudoers rule goes first: nothing of a
     # privileged phase may outlive the restore.
     if ((Get-HostUpdateArmedObligation -Row (Get-HostUpdateRow -RequestID $RequestID)) -ccontains 'elevation') {
         $null = Clear-HostUpdateElevation -Context $Context -RequestID $RequestID
@@ -3495,7 +3495,7 @@ function Invoke-HostUpdateRestore {
         $listener = Invoke-HostUpdateStepPhase -Context $Context -RequestID $RequestID -Phase 'start_listener'
         if ($listener.Outcome -ne 'failed') { Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'listener' -State 'discharged' -Evidence 'listener-ready' }
     }
-    $runner = Invoke-HostUpdateStartRunner -Context $Context -RequestID $RequestID
+    $runner = Restore-HostUpdateRunner -Context $Context -RequestID $RequestID
     if ($runner.Outcome -eq 'failed') {
         $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = 'restore'; State = 'finished'; Outcome = 'failed'; Reason = $runner.Reason }
         return (Invoke-HostUpdateRecovering -Context $Context -RequestID $RequestID -Reason $runner.Reason -Action $runner.Action -Enter)
@@ -3605,7 +3605,7 @@ function Invoke-HostUpdateRecovering {
                         Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'listener' -State 'discharged' -Evidence 'listener-ready'
                     }
                 }
-                $start = Invoke-HostUpdateStartRunner -Context $Context -RequestID $RequestID -Unlimited
+                $start = Restore-HostUpdateRunner -Context $Context -RequestID $RequestID -Unlimited
                 if ($start.Outcome -eq 'failed') {
                     $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = 'recover'; State = 'finished'; Outcome = 'failed'; Reason = $start.Reason }
                     & $schedule $start.Reason $start.Action
@@ -3638,7 +3638,7 @@ function Stop-HostUpdateListenerProcess {
         its write time and calls a healthy listener, which started before the
         write, Unknown (no-exact-identity). Such a process is the listener
         when its command line names this runtime's generated server script,
-        the rule Get-StatusServerOwnership applies; nothing else is stopped.
+        the rule Get-HostServiceOwnership applies; nothing else is stopped.
     .OUTPUTS
         [bool] no owned listener is alive afterwards.
     #>
@@ -3701,7 +3701,7 @@ function Clear-HostUpdateElevation {
     <#
     .SYNOPSIS
         End the transient units of the install and enable phases (KVM), or
-        their process trees (macOS), and remove the temporary sudo rule, then
+        their process trees (macOS), and remove the temporary sudoers rule, then
         disarm the elevation obligation.
     .DESCRIPTION
         The step removes both itself, however its work ends; this covers a
@@ -3717,11 +3717,11 @@ function Clear-HostUpdateElevation {
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestID)
-    if ($Context.HostType -ceq 'host.windows.hyper-v') { return $true }
-    if ($Context.HostType -ceq 'host.macos.utm') {
+    if ($Context.HostPlatform -ceq 'host.windows.hyper-v') { return $true }
+    if ($Context.HostPlatform -ceq 'host.macos.utm') {
         $work = & $Context.Service.ElevatedWork $RequestID $Context.Checkout
         $ended = ($null -ne $work) -and [bool](& $Context.Service.StopElevatedWork $work $Context.Service.Native)
-        $removed = Remove-HostUpdateSudoRule -Native $Context.Service.Native -HostType $Context.HostType -Confirm:$false
+        $removed = Remove-HostUpdateSudoersRule -Native $Context.Service.Native -HostPlatform $Context.HostPlatform -Confirm:$false
         Write-HostUpdateControllerLog -Context $Context -EventName 'elevation-cleared' -Detail @{ requestId = $RequestID; work = "$ended"; rule = "$removed" }
         if ($ended -and $removed) {
             Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'elevation' -State 'discharged' -Evidence 'rule-removed'
@@ -3733,7 +3733,7 @@ function Clear-HostUpdateElevation {
     # update left; a list systemctl could not give leaves the obligation armed.
     $units = Get-HostUpdateElevatedUnit -Native $Context.Service.Native
     $stopped = ($null -ne $units) -and ((@($units).Count -eq 0) -or (Stop-HostUpdateElevatedUnit -Unit $units -Native $Context.Service.Native -Confirm:$false))
-    $removed = Remove-HostUpdateSudoRule -Native $Context.Service.Native -Confirm:$false
+    $removed = Remove-HostUpdateSudoersRule -Native $Context.Service.Native -Confirm:$false
     Write-HostUpdateControllerLog -Context $Context -EventName 'elevation-cleared' -Detail @{ requestId = $RequestID; units = "$stopped"; rule = "$removed" }
     if ($stopped -and $removed) {
         Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'elevation' -State 'discharged' -Evidence 'rule-removed'
@@ -3752,7 +3752,7 @@ function Invoke-HostUpdatePrivilegedPhase {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][string]$RequestID, [Parameter(Mandatory)][ValidateSet('install', 'enable')][string]$Phase)
-    if ($Context.HostType -cne 'host.windows.hyper-v') { Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'elevation' -State 'armed' }
+    if ($Context.HostPlatform -cne 'host.windows.hyper-v') { Set-HostUpdateObligationRecord -Context $Context -RequestID $RequestID -ObligationID 'elevation' -State 'armed' }
     $run = Invoke-HostUpdateStepPhase -Context $Context -RequestID $RequestID -Phase $Phase
     $null = Clear-HostUpdateElevation -Context $Context -RequestID $RequestID
     return $run
@@ -3805,7 +3805,7 @@ function Invoke-HostUpdatePwshUpgrade {
     $null = Write-HostUpdatePhaseRecord -Context $Context -RequestID $RequestID -Change @{ Phase = 'upgrade_pwsh'; State = 'started' }
     if (-not $pending) { return (& $finish 'skipped' $false) }
     $copyDirectory = Get-HostUpdateInstallerCopyDirectory -RequestID $RequestID -Attempt ([Math]::Max(1, [int]$install['attempts']))
-    $copy = if ($copyDirectory) { [System.IO.Path]::Combine($copyDirectory, 'windows.hyper-v.ps1') } else { $null }
+    $copy = if ($copyDirectory) { [System.IO.Path]::Combine($copyDirectory, 'Install-YurunaHyperVHost.ps1') } else { $null }
     # The shim runs the copy elevated, maybe long after the install phase made
     # it: it must still be the file the install phase checked, in a folder only
     # Administrators can change.
@@ -3921,7 +3921,7 @@ function Invoke-HostUpdateOperation {
     }
     if ([string]$row['state'] -eq 'recovery-pending') { return (Invoke-HostUpdateRecovering -Context $Context -RequestID $RequestID -Reason $null -Action $null) }
     $scope = [string]$update['request']['scope']
-    if (@(& $Context.Service.SupportedScope $Context.HostType) -cnotcontains $scope) {
+    if (@(& $Context.Service.SupportedScope $Context.HostPlatform) -cnotcontains $scope) {
         if (Test-HostUpdateInherited -Row $row) { return (Invoke-HostUpdateRestore -Context $Context -RequestID $RequestID -Reason 'scope_unavailable') }
         Complete-HostUpdateOperation -Context $Context -RequestID $RequestID -Verdict 'refused' -Action 'none' -Reason 'scope_unavailable'
         return $null
@@ -3987,7 +3987,7 @@ function Invoke-HostUpdateOperation {
                     $outcome = $run.Outcome; $reason = $run.Reason; $action = $run.Action
                 }
                 'start_runner' {
-                    $run = Invoke-HostUpdateStartRunner -Context $Context -RequestID $RequestID
+                    $run = Restore-HostUpdateRunner -Context $Context -RequestID $RequestID
                     if ($run.Outcome -eq 'none') {
                         Complete-HostUpdateOperation -Context $Context -RequestID $RequestID -Verdict 'updated_not_started' -Action 'start_runner'
                         return $null
@@ -4145,8 +4145,8 @@ function Publish-HostUpdateIdleProjection {
     if (-not $newest -or [string]$newest['state'] -in @('running', 'recovery-pending')) { return }
     $id = [string]$newest['requestId']
     if ([string]$newest['state'] -eq 'queued') { $null = Write-HostUpdatePublicState -Context $Context -Row $newest -Confirm:$false; return }
-    $note = if ($Context.LastVerdict -and $Context.LastVerdict.RequestId -ceq $id) { $Context.LastVerdict.FirstCycle } else { $null }
-    $projection = ConvertTo-HostUpdatePublicState -Row $newest -Now ([DateTimeOffset](& $Context.Service.UtcNow)) -FirstCycle $note -HostType $Context.HostType
+    $note = if ($Context.LastVerdict -and $Context.LastVerdict.RequestID -ceq $id) { $Context.LastVerdict.FirstCycle } else { $null }
+    $projection = ConvertTo-HostUpdatePublicState -Row $newest -Now ([DateTimeOffset](& $Context.Service.UtcNow)) -FirstCycle $note -HostPlatform $Context.HostPlatform
     $copy = [ordered]@{}
     foreach ($key in $projection.Keys) { if ($key -ne 'heartbeatUtc') { $copy[$key] = $projection[$key] } }
     $hash = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes(($copy | ConvertTo-Json -Depth 6 -Compress))))
@@ -4191,7 +4191,7 @@ function Update-HostUpdateFirstCycle {
     $path = [System.IO.Path]::Combine($last.RuntimeDir, 'host-update.state.json')
     try {
         $state = [System.IO.File]::ReadAllText($path) | ConvertFrom-Json -AsHashtable -ErrorAction Stop
-        if ([string]$state['requestId'] -cne $last.RequestId) { return }
+        if ([string]$state['requestId'] -cne $last.RequestID) { return }
         $ordered = [ordered]@{}
         foreach ($key in $state.Keys) { $ordered[$key] = $state[$key] }
         $ordered['firstCycle'] = $note
@@ -4337,11 +4337,11 @@ function Invoke-HostUpdateController {
                         # so one request is probed at most once a minute.
                         $scope = [string](Get-HostUpdateRowBlock -Row $queue.Queued)['request']['scope']
                         $last = $Context.PreClaimProbe
-                        if ($Context.HostType -ceq 'host.macos.utm' -and $scope -ceq 'full' -and
-                            (-not $last -or $last.RequestId -cne $id -or $tick - $last.Tick -ge 60000)) {
+                        if ($Context.HostPlatform -ceq 'host.macos.utm' -and $scope -ceq 'full' -and
+                            (-not $last -or $last.RequestID -cne $id -or $tick - $last.Tick -ge 60000)) {
                             Update-HostUpdateScopeList -Context $Context
                             Step-HostUpdateHeartbeat -Context $Context -Force
-                            $Context.PreClaimProbe = @{ RequestId = $id; Tick = $tick }
+                            $Context.PreClaimProbe = @{ RequestID = $id; Tick = $tick }
                         }
                         $exit = Invoke-HostUpdateClaimed -Context $Context -RequestID $id -Mode claim
                     }
@@ -4381,12 +4381,12 @@ function Invoke-HostUpdateController {
 
 Export-ModuleMember -Function New-HostUpdatePrivateDirectory, Get-HostUpdateSnapshotManifest, Test-HostUpdateSnapshotParse, New-HostUpdateSnapshot, `
     Read-HostUpdateControllerCurrent, Write-HostUpdateControllerCurrent, Get-HostUpdateRejected, Remove-HostUpdateStaleSnapshot, `
-    Install-HostUpdateControllerFile, Get-HostUpdateControllerShimPath, Test-HostUpdateControllerDeployment, `
+    Install-HostUpdateControllerFile, Get-HostUpdateControllerShimPath, Get-HostUpdateControllerDeploymentState, `
     Get-HostUpdateControllerUnitText, Get-HostUpdateControllerTaskXml, Register-HostUpdateControllerTask, `
     Unregister-HostUpdateControllerTask, Write-HostUpdateControllerLine, `
-    Invoke-HostUpdateNative, Get-HostUpdateSudoRuleText, Set-HostUpdateSudoRule, Remove-HostUpdateSudoRule, Stop-HostUpdateElevatedUnit, Get-HostUpdateElevatedUnit, `
+    Invoke-HostUpdateNative, Get-HostUpdateSudoersRuleText, Set-HostUpdateSudoersRule, Remove-HostUpdateSudoersRule, Stop-HostUpdateElevatedUnit, Get-HostUpdateElevatedUnit, `
     Test-HostUpdateFullScopeReady, Get-HostUpdateScopePhase, `
-    Get-HostUpdateHostType, Get-HostUpdatePhaseBound, Get-HostUpdateSupportedScope, `
+    Get-HostUpdatePlatform, Get-HostUpdatePhaseBound, Get-HostUpdateSupportedScope, `
     Test-HostUpdateMacElevationEntry, Get-HostUpdateAccessEntryText, Test-HostUpdateAccessEntryInForce, Install-HostUpdateAccessEntry, Remove-HostUpdateAccessEntry, `
     Get-HostUpdateMacElevatedWork, Stop-HostUpdateMacElevatedWork, Clear-HostUpdateElevation, `
     Find-HostUpdateMultiplexerTool, Get-HostUpdateControllerAttachCommand, Start-HostUpdateControllerSession, Stop-HostUpdateControllerSession, `

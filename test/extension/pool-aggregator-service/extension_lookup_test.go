@@ -23,11 +23,11 @@ func TestExtensionHostsResolvesStashAndPoolControlService(t *testing.T) {
 	hid := "422dd0cac87e4cc6831c3228f12ae689"
 	now := time.Now()
 	s.view().Announce[announceKey(hid, stashArea)] = &announceView{
-		HostId: hid, Area: stashArea, Target: "http://192.168.7.227",
+		HostID: hid, Area: stashArea, Target: "http://192.168.7.227",
 		LastSeenUnixMs: now.UnixMilli(),
 	}
 	s.view().Announce[announceKey(hid, poolControlServiceArea)] = &announceView{
-		HostId: hid, Area: poolControlServiceArea, Target: "http://192.168.7.88",
+		HostID: hid, Area: poolControlServiceArea, Target: "http://192.168.7.88",
 		LastSeenUnixMs: now.UnixMilli(),
 	}
 	seedExtensionHealth(s, hid, stashArea, "http://192.168.7.227")
@@ -69,7 +69,7 @@ func TestExtensionHostsSingleArea(t *testing.T) {
 	s := newPoolState("default", 8080)
 	hid := "422dd0cac87e4cc6831c3228f12ae689"
 	s.view().Announce[announceKey(hid, stashArea)] = &announceView{
-		HostId: hid, Area: stashArea, Target: "http://192.168.7.227",
+		HostID: hid, Area: stashArea, Target: "http://192.168.7.227",
 		LastSeenUnixMs: time.Now().UnixMilli(),
 	}
 	seedExtensionHealth(s, hid, stashArea, "http://192.168.7.227")
@@ -108,12 +108,12 @@ func TestExtensionHostsLiveAnnounceBeatsRegistration(t *testing.T) {
 	hid := "422dd0cac87e4cc6831c3228f12ae689"
 	now := time.Now()
 	s.view().Hosts[hid] = &hostView{
-		HostId:           hid,
+		HostID:           hid,
 		ExtensionTargets: map[string]string{stashArea: "http://10.0.0.9"},
 		LastSeenUnixMs:   now.UnixMilli(),
 	}
 	s.view().Announce[announceKey(hid, stashArea)] = &announceView{
-		HostId: hid, Area: stashArea, Target: "http://10.0.0.5",
+		HostID: hid, Area: stashArea, Target: "http://10.0.0.5",
 		LastSeenUnixMs: now.UnixMilli(), SourceIP: "10.0.0.5",
 	}
 	// Both sources name a reachable address; the ranking is what decides, which
@@ -141,12 +141,12 @@ func TestExtensionHostsRehydratedAnnounceLosesToRegistration(t *testing.T) {
 	hid := "422dd0cac87e4cc6831c3228f12ae689"
 	now := time.Now()
 	s.view().Hosts[hid] = &hostView{
-		HostId:           hid,
+		HostID:           hid,
 		ExtensionTargets: map[string]string{stashArea: "http://10.0.0.9"},
 		LastSeenUnixMs:   now.UnixMilli(),
 	}
 	s.view().Announce[announceKey(hid, stashArea)] = &announceView{
-		HostId: hid, Area: stashArea, Target: "http://10.0.0.5",
+		HostID: hid, Area: stashArea, Target: "http://10.0.0.5",
 		LastSeenUnixMs: now.UnixMilli(), // sourceIP deliberately unset
 	}
 	seedExtensionHealth(s, hid, stashArea, "http://10.0.0.9")
@@ -171,12 +171,12 @@ func TestExtensionHostsRehydratedAnnounceBeatsAddresslessRegistration(t *testing
 	hid := "422dd0cac87e4cc6831c3228f12ae689"
 	now := time.Now()
 	s.view().Hosts[hid] = &hostView{
-		HostId:           hid,
+		HostID:           hid,
 		ActiveExtensions: []string{stashArea}, // runs it, publishes no address
 		LastSeenUnixMs:   now.UnixMilli(),
 	}
 	s.view().Announce[announceKey(hid, stashArea)] = &announceView{
-		HostId: hid, Area: stashArea, Target: "http://10.0.0.5",
+		HostID: hid, Area: stashArea, Target: "http://10.0.0.5",
 		LastSeenUnixMs: now.UnixMilli(), // sourceIP unset: rehydrated, not live
 	}
 	seedExtensionHealth(s, hid, stashArea, "http://10.0.0.5")
@@ -197,7 +197,7 @@ func TestExtensionHostsSkipsExpiredAnnounce(t *testing.T) {
 	hid := "422dd0cac87e4cc6831c3228f12ae689"
 	now := time.Now()
 	s.view().Announce[announceKey(hid, stashArea)] = &announceView{
-		HostId: hid, Area: stashArea, Target: "http://10.0.0.5",
+		HostID: hid, Area: stashArea, Target: "http://10.0.0.5",
 		LastSeenUnixMs: now.Add(-90 * time.Minute).UnixMilli(),
 	}
 	entries := s.resolveExtensionHostsLocked(s.view(), now)
@@ -207,7 +207,7 @@ func TestExtensionHostsSkipsExpiredAnnounce(t *testing.T) {
 }
 
 // Two hosts announcing the same area resolve to ONE deterministic answer -- the
-// freshest, then the lower hostId. A consumer that re-asks must not be walked
+// freshest, then the lower hostID. A consumer that re-asks must not be walked
 // between equally valid addresses.
 func TestExtensionHostsPicksDeterministically(t *testing.T) {
 	s := newPoolState("default", 8080)
@@ -215,11 +215,11 @@ func TestExtensionHostsPicksDeterministically(t *testing.T) {
 	older := "4200000000000000000000000000000a"
 	newer := "4200000000000000000000000000000b"
 	s.view().Announce[announceKey(older, stashArea)] = &announceView{
-		HostId: older, Area: stashArea, Target: "http://10.0.0.5",
+		HostID: older, Area: stashArea, Target: "http://10.0.0.5",
 		LastSeenUnixMs: now.Add(-5 * time.Minute).UnixMilli(),
 	}
 	s.view().Announce[announceKey(newer, stashArea)] = &announceView{
-		HostId: newer, Area: stashArea, Target: "http://10.0.0.6",
+		HostID: newer, Area: stashArea, Target: "http://10.0.0.6",
 		LastSeenUnixMs: now.UnixMilli(),
 	}
 	seedExtensionHealth(s, older, stashArea, "http://10.0.0.5")
@@ -238,7 +238,7 @@ func TestExtensionHostsIgnoresTargetlessAnnounce(t *testing.T) {
 	hid := "422dd0cac87e4cc6831c3228f12ae689"
 	now := time.Now()
 	s.view().Announce[announceKey(hid, stashArea)] = &announceView{
-		HostId: hid, Area: stashArea, Target: "", LastSeenUnixMs: now.UnixMilli(),
+		HostID: hid, Area: stashArea, Target: "", LastSeenUnixMs: now.UnixMilli(),
 	}
 	if _, ok := s.resolveExtensionHostsLocked(s.view(), now)[stashArea]; ok {
 		t.Errorf("a target-less announce was served as an address")

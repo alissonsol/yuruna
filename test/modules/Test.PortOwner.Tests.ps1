@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 422c5625-91a1-43b2-91dd-a1303b05e3a4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -183,7 +183,7 @@ Describe 'Resolve-PortOrphan names a program that holds the port with a socket o
         Mock -ModuleName Test.PortOwner Test-PortListenerFree { $false }
         Mock -ModuleName Test.PortOwner Get-PortListenerPid { @() }
         Mock -ModuleName Test.PortOwner Test-PortPrivilegeBlocked { $false }
-        Mock -ModuleName Test.PortOwner Get-PortHolderServiceInfo { @{ IsYuruna = $false; Hostname = ''; Host = ''; HostId = '' } }
+        Mock -ModuleName Test.PortOwner Get-PortHolderServiceInfo { @{ IsYuruna = $false; Hostname = ''; Host = ''; HostID = '' } }
         Mock -ModuleName Test.PortOwner Get-ProcessOwnerName { '' }
         Mock -ModuleName Test.PortOwner Invoke-PortTakeover { @{ Attempted = [bool]$Enabled; Freed = $false; Stopped = @(); Detail = 'fixture takeover detail' } }
         Mock -ModuleName Test.PortOwner Stop-Process { }
@@ -230,7 +230,7 @@ Describe 'Resolve-PortOrphan names a program that holds the port with a socket o
     }
 
     It 'says a Yuruna host service answers there when one does' {
-        Mock -ModuleName Test.PortOwner Get-PortHolderServiceInfo { @{ IsYuruna = $true; Hostname = 'fixture-host'; Host = ''; HostId = '' } }
+        Mock -ModuleName Test.PortOwner Get-PortHolderServiceInfo { @{ IsYuruna = $true; Hostname = 'fixture-host'; Host = ''; HostID = '' } }
         Mock -ModuleName Test.PortOwner Get-PortSocketOwnerPid { $PID }
         $r = Resolve-PortOrphan -Port $script:SocketPort -Confirm:$false
         $holder = Format-YurunaOperatorMessage -Key 'remediation.port_holder' -Arguments @{ port = $script:SocketPort; pid = $PID; process = $script:SelfName }
@@ -281,7 +281,7 @@ Describe 'Resolve-PortOrphan names a program that holds the port with a socket o
         $unreadQueue = Format-YurunaOperatorMessage -Key 'runner.port_netsh_queue_unrecognized' -Arguments @{ command = 'netsh http show servicestate'; port = "$($script:SocketPort)" }
         Mock -ModuleName Test.PortOwner Get-PortListenerPid { $Diagnostic.Value = $unreadQueue; if ($QueueLabelUnreadable) { $QueueLabelUnreadable.Value = $true }; @() }
         Mock -ModuleName Test.PortOwner Get-PortSocketOwnerPid { 4 }
-        Mock -ModuleName Test.PortOwner Get-PortHolderServiceInfo { @{ IsYuruna = $IsYuruna; Hostname = 'fixture-host'; Host = ''; HostId = '' } }
+        Mock -ModuleName Test.PortOwner Get-PortHolderServiceInfo { @{ IsYuruna = $IsYuruna; Hostname = 'fixture-host'; Host = ''; HostID = '' } }
         # What the Windows takeover answers when it can stop nothing.
         Mock -ModuleName Test.PortOwner Invoke-PortTakeover { @{ Attempted = [bool]$Enabled; Freed = $false; Stopped = @(); Detail = $script:NoWindowsTakeoverText } }
         $r = Resolve-PortOrphan -Port $script:SocketPort -Elevate -Confirm:$false
@@ -578,12 +578,12 @@ Start-Sleep -Seconds 120
     }
 
     It 'reports a port nothing listens on as Free' {
-        (Resolve-YurunaConfigPortHolder -Port (Get-YurunaTestFreePort) -ScriptPath (Join-Path $TestDrive 'tree/test/service/Start-ConfigService.ps1') -Confirm:$false).Status | Should -Be 'Free'
+        (Resolve-YurunaConfigPortHolder -Port (Get-YurunaTestFreePort) -ScriptPath (Join-Path $TestDrive 'tree/test/service/Start-ConfigurationService.ps1') -Confirm:$false).Status | Should -Be 'Free'
     }
 
     It 'stops a configuration service this user left running from this tree, and frees its port' -Skip:(-not $IsWindows -and -not (Get-Command lsof -ErrorAction SilentlyContinue)) {
         $port = Get-YurunaTestFreePort
-        $path = Join-Path $TestDrive 'old tree/test/service/Start-ConfigService.ps1'
+        $path = Join-Path $TestDrive 'old tree/test/service/Start-ConfigurationService.ps1'
         $holder = Start-PortHolder -Path $path -Port $port
         try {
             $result = Resolve-YurunaConfigPortHolder -Port $port -ScriptPath $path -Confirm:$false
@@ -596,11 +596,11 @@ Start-Sleep -Seconds 120
 
     It 'leaves the configuration service of another tree running and names its path' -Skip:(-not $IsWindows -and -not (Get-Command lsof -ErrorAction SilentlyContinue)) {
         $port = Get-YurunaTestFreePort
-        $holder = Start-PortHolder -Path (Join-Path $TestDrive 'worktree/test/service/Start-ConfigService.ps1') -Port $port
+        $holder = Start-PortHolder -Path (Join-Path $TestDrive 'worktree/test/service/Start-ConfigurationService.ps1') -Port $port
         try {
-            $result = Resolve-YurunaConfigPortHolder -Port $port -ScriptPath (Join-Path $TestDrive 'main/test/service/Start-ConfigService.ps1') -Confirm:$false
+            $result = Resolve-YurunaConfigPortHolder -Port $port -ScriptPath (Join-Path $TestDrive 'main/test/service/Start-ConfigurationService.ps1') -Confirm:$false
             $result.Status | Should -Be 'Conflict'
-            $result.Detail | Should -Match "^PID $($holder.Id), Start-ConfigService\.ps1 -Serve from another checkout or worktree: .*worktree"
+            $result.Detail | Should -Match "^PID $($holder.Id), Start-ConfigurationService\.ps1 -Serve from another checkout or worktree: .*worktree"
             Start-Sleep -Milliseconds 500
             $holder.HasExited | Should -BeFalse -Because 'another tree''s service serves that tree''s guests'
         } finally { Stop-PortHolder $holder }
@@ -610,7 +610,7 @@ Start-Sleep -Seconds 120
         $port = Get-YurunaTestFreePort
         $holder = Start-PortHolder -Path (Join-Path $TestDrive 'Other-Listener.ps1') -Port $port
         try {
-            $result = Resolve-YurunaConfigPortHolder -Port $port -ScriptPath (Join-Path $TestDrive 'tree/test/service/Start-ConfigService.ps1') -Confirm:$false
+            $result = Resolve-YurunaConfigPortHolder -Port $port -ScriptPath (Join-Path $TestDrive 'tree/test/service/Start-ConfigurationService.ps1') -Confirm:$false
             $result.Status | Should -Be 'Conflict'
             $result.Detail | Should -Match "^PID $($holder.Id) \("
             $result.Detail | Should -Not -Match 'Other-Listener' -Because 'another program''s arguments can hold a secret'
@@ -620,11 +620,11 @@ Start-Sleep -Seconds 120
 
     It 'keeps a listener with the service name only in <Case>, even with verbose logging' -Skip:(-not $IsWindows -and -not (Get-Command lsof -ErrorAction SilentlyContinue)) -ForEach @(
         @{ Case = 'the arguments to another script'; Script = 'Other-Listener.ps1'; Tag = 'service'; WithoutServe = $false }
-        @{ Case = 'a longer script path'; Script = 'Start-ConfigService.ps1.copy.ps1'; Tag = 'secret'; WithoutServe = $false }
-        @{ Case = 'a string containing the Serve switch'; Script = 'Start-ConfigService.ps1'; Tag = 'switch'; WithoutServe = $true }
+        @{ Case = 'a longer script path'; Script = 'Start-ConfigurationService.ps1.copy.ps1'; Tag = 'secret'; WithoutServe = $false }
+        @{ Case = 'a string containing the Serve switch'; Script = 'Start-ConfigurationService.ps1'; Tag = 'switch'; WithoutServe = $true }
     ) {
         $port = Get-YurunaTestFreePort
-        $path = Join-Path $TestDrive 'Start-ConfigService.ps1'
+        $path = Join-Path $TestDrive 'Start-ConfigurationService.ps1'
         $privateTag = 'unrelated-fixture-argument'
         $tagValue = switch ($Tag) {
             'service' { "$path $privateTag" }

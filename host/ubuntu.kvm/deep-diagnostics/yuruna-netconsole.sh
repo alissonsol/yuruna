@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.13
+# Version: 2026.12.14
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42c2a0b9-0c0c-4daf-85f4-2ae933afa367
@@ -13,7 +13,7 @@
 # until this script runs again.
 #
 # Usage: yuruna-netconsole.sh apply
-# Disable-DeepDiagnostics.ps1 removes the target with rmdir, which needs no
+# Disable-DeepDiagnosticsMode.ps1 removes the target with rmdir, which needs no
 # script.
 
 # --- REGION: Initialize environment
@@ -74,7 +74,7 @@ netconsole_route() {
 }
 
 # --- REGION: netconsole_mac
-# Prints the next hop's MAC address from the neighbor table. One ping first
+# Prints the next hop's MAC address from the neighbor cache. One ping first
 # makes the kernel resolve it; a firewall that drops the echo still answers
 # the address resolution, which is all this needs.
 netconsole_mac() {

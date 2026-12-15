@@ -4,15 +4,15 @@
 
 Canonical documentation (setup, configuration, monitoring, credentials,
 management): **[Caching](../../../docs/caching.md)**.
-Test-harness wrappers (`Start-CachingProxyServiceVM.ps1`,
-`Test-CachingProxyService.ps1`, `YURUNA_CACHING_PROXY_SERVICE_IP`):
+Test-harness wrappers (`Start-CacheVM.ps1`,
+`Test-CachingProxy.ps1`, `YURUNA_CACHING_PROXY_SERVICE_IP`):
 **[Caching proxy operator guide](../../../docs/caching.md#42f6b05f-003c)**.
 
 Scripts and config in this folder:
 
-- [Get-Image.ps1](Get-Image.ps1) -- base Ubuntu Server cloud image
+- [Initialize-GuestImage.ps1](Initialize-GuestImage.ps1) -- base Ubuntu Server cloud image
   (arm64, qcow2, resized to 512 GB sparse).
-- [New-VM.ps1](New-VM.ps1) -- assembles the UTM bundle and seeds via
+- [New-GuestVM.ps1](New-GuestVM.ps1) -- assembles the UTM bundle and seeds via
   cloud-init.
 - [config.plist.template](config.plist.template) -- UTM VM template
   (QEMU backend with `-vnc`, 12 GB RAM / core-count-policy vCPUs
@@ -31,6 +31,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../README.md)

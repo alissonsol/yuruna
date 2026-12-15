@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 420eae9d-b5a9-4ca6-af97-df678c83b820
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@ param(
     [string]$VMName = "ubuntu-server01",
     # A bound URL, including empty for direct fetching, overrides discovery.
     # See https://yuruna.link/42e220c4-0004
-    [string]$CachingProxyServiceUrl,
+    [string]$CachingProxyUrl,
     # Versioned usernames keep release-specific guest logs distinguishable.
     [string]$Username = 'yuuser26',
     # An empty hostname follows the VM name for host-side lookup.
@@ -57,7 +57,7 @@ if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLeve
 
 # --- REGION: Validate the VM name
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
-    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e147c2f7708fdd27' -Arguments @{ vMName = "$VMName" })
+    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e147c2f7708fdd27' -Arguments @{ vmName = "$VMName" })
     exit 1
 }
 
@@ -152,7 +152,7 @@ if (-not (Assert-YurunaBaseImage -BaseImageFile $baseImageFile -GuestFolder $Gue
 $_repoRootForExt = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))
 Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.Extension.psm1') -Global -Force -Verbose:$false
 $_authActiveName = @(Import-Extension -Area 'authentication' -RequireSingle)[0]
-$Password = Get-LocalOsPassword -Username $Username
+$Password = Get-LocalOSPassword -Username $Username
 if (-not $Password) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a8c8c2c47e517a44' -Arguments @{ username = "$Username" }) -ErrorAction Continue; exit 1 }
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_762658980a25b8fb' -Arguments @{ authActiveName = "$_authActiveName" })
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42' -Arguments @{ authentication = "$(Resolve-ExtensionAreaDir -Area 'authentication')" })
@@ -232,17 +232,17 @@ try {
     # A bound URL, including empty for direct fetching, overrides discovery. A missing
     # or stopped cache permits direct fetching; a running but unresponsive cache fails.
     # See https://yuruna.link/4220a755-0017
-    if ($PSBoundParameters.ContainsKey('CachingProxyServiceUrl')) {
+    if ($PSBoundParameters.ContainsKey('CachingProxyUrl')) {
         # URL was forwarded by the caller (test runner). Skip the probe so this
         # script and the runner's detection agree on a single cache URL.
-        if ($CachingProxyServiceUrl) {
-            Write-Verbose "  caching proxy URL forwarded by caller: $CachingProxyServiceUrl -- skipping local probe."
+        if ($CachingProxyUrl) {
+            Write-Verbose "  caching proxy URL forwarded by caller: $CachingProxyUrl -- skipping local probe."
         } else {
             Write-Verbose "  No proxy forwarded by caller -- guest will download directly."
         }
     } else {
-    $CachingProxyServiceUrl = ""
-    $cacheVMName = Get-CachingProxyServiceVMName
+    $CachingProxyUrl = ""
+    $cacheVMName = Get-CacheVMName
     $cacheState = Get-VMStateRecord -VMName $cacheVMName
     $squidStatus = [string]$cacheState.State
 
@@ -251,13 +251,13 @@ try {
     # by the caller via Initialize-YurunaHost. Returns http://<lan-ip>:3128
     # or $null.
     $probedUrl = $null
-    try { $probedUrl = Test-CachingProxyServiceAvailable } catch {
-        Write-Verbose "Test-CachingProxyServiceAvailable threw: $($_.Exception.Message)"
+    try { $probedUrl = Resolve-CachingProxyUrl } catch {
+        Write-Verbose "Resolve-CachingProxyUrl threw: $($_.Exception.Message)"
     }
 
     if ($probedUrl) {
-        $CachingProxyServiceUrl = $probedUrl
-        Write-Verbose "  caching-proxy-service reachable on LAN -- guest will use $CachingProxyServiceUrl."
+        $CachingProxyUrl = $probedUrl
+        Write-Verbose "  caching-proxy-service reachable on LAN -- guest will use $CachingProxyUrl."
     } elseif ($squidStatus -eq 'running') {
         # VM is up but no :3128 answer was found on the LAN. Could be: the
         # bridged DHCP lease failed (Wi-Fi AP MAC filter), cloud-init still
@@ -283,10 +283,10 @@ same /24 the host is on. If it doesn't answer:
   * LAN may not be /24 (the scan assumes a single contiguous /24).
 
 Fix:
-  test/service/Start-CachingProxyServiceVM.ps1   (rebuilds and re-discovers; safe to re-invoke)
+  test/service/Start-CacheVM.ps1   (rebuilds and re-discovers; safe to re-invoke)
 
 To intentionally skip the cache:
-  test/service/Stop-CachingProxyServiceVM.ps1     (guest will then WARN and download direct).
+  test/service/Stop-CacheVM.ps1     (guest will then WARN and download direct).
 ========
 "@
         $Host.UI.WriteLine([ConsoleColor]::Red, $Host.UI.RawUI.BackgroundColor, $detail)
@@ -312,7 +312,7 @@ To intentionally skip the cache:
     # See https://yuruna.link/429f3d06-000a
     # Use the shared apt builder to keep mirror selection and retry budgets identical.
     Import-Module (Join-Path $RepoRoot 'automation/Yuruna.GuestSeed.psm1') -Force
-    $AptProxyBlock = New-AptProxyBlock -PrimaryUri 'http://ports.ubuntu.com/ubuntu-ports' -CachingProxyServiceUrl $CachingProxyServiceUrl
+    $AptProxyBlock = New-AptProxyBlock -PrimaryUri 'http://ports.ubuntu.com/ubuntu-ports' -CachingProxyUrl $CachingProxyUrl
 
     # --- REGION: Yuruna host coordinates
     # See https://yuruna.link/4220a755-001b
@@ -326,13 +326,13 @@ To intentionally skip the cache:
     # Embedded in the seed as base64.
     # See https://yuruna.link/4220a755-0015
     # An empty $CACertBase64 is NOT a harmless no-op (curl rc=60 SSL-bump gate).
-    Import-Module (Join-Path $RepoRoot "test/modules/Test.CachingProxyService.psm1") -Force -DisableNameChecking
+    Import-Module (Join-Path $RepoRoot "test/modules/Test.CachingProxy.psm1") -Force -DisableNameChecking
     $CACertBase64 = ""
     $cacheVMIP = $null
-    if ($CachingProxyServiceUrl) {
-        try { $cacheVMIP = ([uri]$CachingProxyServiceUrl).IdnHost } catch { $cacheVMIP = $null }
+    if ($CachingProxyUrl) {
+        try { $cacheVMIP = ([uri]$CachingProxyUrl).IdnHost } catch { $cacheVMIP = $null }
     }
-    if ($CachingProxyServiceUrl -and $cacheVMIP) {
+    if ($CachingProxyUrl -and $cacheVMIP) {
         $cacheVMHost = Format-IPUrlHost $cacheVMIP
         $ca = Get-CachingProxyServiceCACertBase64 -CacheCAUrl "http://${cacheVMHost}/yuruna-squid-ca.crt" -CacheHost $cacheVMIP
         $CACertBase64 = $ca.CaCertBase64
@@ -342,12 +342,12 @@ To intentionally skip the cache:
         if ($ca.Refused) {
             # A guest seeded with another root would meet a proxy that bumps with
             # this one; the refusal is reported as source_integrity, not built around.
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.proxy_ca_refused_build' -Arguments @{ vMName = "$VMName"; cacheHost = "$cacheVMIP"; reason = "$($ca.Reason)" }) -ErrorAction Continue
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.proxy_ca_refused_build' -Arguments @{ vmName = "$VMName"; cacheHost = "$cacheVMIP"; reason = "$($ca.Reason)" }) -ErrorAction Continue
             exit (Get-YurunaSourceIntegrityExitCode)
         }
-    } elseif ($CachingProxyServiceUrl) {
+    } elseif ($CachingProxyUrl) {
         # No cache IP resolved: surface it rather than skipping silently.
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_3116a0bcc76026cb' -Arguments @{ cachingProxyServiceUrl = "$CachingProxyServiceUrl" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_3116a0bcc76026cb' -Arguments @{ cachingProxyServiceUrl = "$CachingProxyUrl" })
     }
 
     # --- REGION: Render user-data / meta-data
@@ -365,7 +365,7 @@ To intentionally skip the cache:
             HASH_PLACEHOLDER               = $PasswordHash
             SSH_AUTHORIZED_KEY_PLACEHOLDER = $SshAuthorizedKey
             APT_PROXY_BLOCK_PLACEHOLDER    = $AptProxyBlock
-            CACHING_PROXY_URL_PLACEHOLDER  = $CachingProxyServiceUrl
+            CACHING_PROXY_URL_PLACEHOLDER  = $CachingProxyUrl
             CA_CERT_BASE64_PLACEHOLDER     = $CACertBase64
             YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $YurunaHostIP
             YURUNA_HOST_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort

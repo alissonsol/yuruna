@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42089573-8998-4e24-a068-6a573905dd7d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     Pester coverage for the two guards against a guest whose address moves while
-    it boots: the settle window in Invoke-WaitVMIP, and the re-resolving
+    it boots: the settle window in Wait-StableVMIP, and the re-resolving
     readiness wait in Wait-YurunaServiceVMEndpoint.
 .DESCRIPTION
     A guest's DHCP client identity is derived from its machine-id by default, and
@@ -59,20 +59,20 @@ BeforeAll {
     }
 }
 
-Describe 'Invoke-WaitVMIP settle window' {
+Describe 'Wait-StableVMIP settle window' {
 
     It 'returns the address the guest SETTLED on, not the first one it was seen at' {
         # .13 -> .14 -> .15 is the observed churn: two re-requests under changed
         # client identities before the guest keeps an address.
         $r = Get-SequenceResolver -Answer @('192.168.64.13', '192.168.64.14', '192.168.64.15')
-        $got = Invoke-WaitVMIP -VMName 'guest' -TimeoutSeconds 30 -PollSeconds 1 -StableForSeconds 3 -ResolveVMIP $r.Script
+        $got = Wait-StableVMIP -VMName 'guest' -TimeoutSeconds 30 -PollSeconds 1 -StableForSeconds 3 -ResolveVMIP $r.Script
         Assert-StringEqual -Expected '192.168.64.15' -Actual $got -Because 'the first answer is the one the guest abandons; the settle window exists to outlast that.'
     }
 
     It 'returns promptly when the address never moves' {
         $r = Get-SequenceResolver -Answer @('10.0.0.5')
         $start = Get-Date
-        $got = Invoke-WaitVMIP -VMName 'guest' -TimeoutSeconds 30 -PollSeconds 1 -StableForSeconds 2 -ResolveVMIP $r.Script
+        $got = Wait-StableVMIP -VMName 'guest' -TimeoutSeconds 30 -PollSeconds 1 -StableForSeconds 2 -ResolveVMIP $r.Script
         $elapsed = ((Get-Date) - $start).TotalSeconds
         Assert-StringEqual -Expected '10.0.0.5' -Actual $got
         Assert-True ($elapsed -lt 10) 'a stable address must cost one settle window, not the whole timeout.'
@@ -83,20 +83,20 @@ Describe 'Invoke-WaitVMIP settle window' {
         # guest moved; an empty answer must not restart the window or, worse,
         # replace a good address with nothing.
         $r = Get-SequenceResolver -Answer @('10.0.0.5', '', '', '10.0.0.5')
-        $got = Invoke-WaitVMIP -VMName 'guest' -TimeoutSeconds 30 -PollSeconds 1 -StableForSeconds 3 -ResolveVMIP $r.Script
+        $got = Wait-StableVMIP -VMName 'guest' -TimeoutSeconds 30 -PollSeconds 1 -StableForSeconds 3 -ResolveVMIP $r.Script
         Assert-StringEqual -Expected '10.0.0.5' -Actual $got
     }
 
     It 'honors StableForSeconds 0 as the first-answer behavior' {
         $r = Get-SequenceResolver -Answer @('10.0.0.5', '10.0.0.9')
-        $got = Invoke-WaitVMIP -VMName 'guest' -TimeoutSeconds 30 -PollSeconds 1 -StableForSeconds 0 -ResolveVMIP $r.Script
+        $got = Wait-StableVMIP -VMName 'guest' -TimeoutSeconds 30 -PollSeconds 1 -StableForSeconds 0 -ResolveVMIP $r.Script
         Assert-StringEqual -Expected '10.0.0.5' -Actual $got -Because 'a caller that re-resolves on its own must be able to waive the wait.'
         Assert-StringEqual -Expected 1 -Actual $r.State.Calls -Because 'waiving the window must not cost extra resolver calls.'
     }
 
     It 'still returns nothing when no address ever appears' {
         $r = Get-SequenceResolver -Answer @('')
-        $got = Invoke-WaitVMIP -VMName 'guest' -TimeoutSeconds 3 -PollSeconds 1 -ResolveVMIP $r.Script
+        $got = Wait-StableVMIP -VMName 'guest' -TimeoutSeconds 3 -PollSeconds 1 -ResolveVMIP $r.Script
         Assert-True ([string]::IsNullOrEmpty([string]$got)) 'no address is still no address.'
     }
 }

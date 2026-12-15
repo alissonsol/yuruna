@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d7f870-73af-4342-b771-c578f6b19167
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@
     The probe renames the checkout to a '<dir>.locktest' sibling and back to
     learn early whether a re-clone could move it aside. Three properties are
     load-bearing and are asserted here against the real function bodies lifted
-    out of install/windows.hyper-v.ps1:
+    out of install/Install-YurunaHyperVHost.ps1:
 
       * the rename stays a rename. Move-Item degrades a failed directory rename
         into a recursive copy-then-delete, which half-moves a held-open checkout
@@ -46,7 +46,7 @@
 BeforeAll {
 $here      = Split-Path -Parent $PSCommandPath
 $repoRoot  = (Resolve-Path (Join-Path -Path $here -ChildPath '..' -AdditionalChildPath '..')).Path
-$installer = Join-Path $repoRoot 'install/windows.hyper-v.ps1'
+$installer = Join-Path $repoRoot 'install/Install-YurunaHyperVHost.ps1'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
@@ -89,13 +89,13 @@ $probeSource  = Import-InstallerFunction -RootAst $installerAst -Name @(
     'Restore-YurunaCheckoutAfterFailedClone', 'Add-InstallIssue')
 . ([scriptblock]::Create($probeSource))
 
-# Output stubs. Write-Die is the installer's fatal exit (Write-Error under
+# Output stubs. Write-InstallerError is the installer's fatal exit (Write-Error under
 # $ErrorActionPreference='Stop'), so it throws here; every message is captured
 # so a test can assert on what the operator was told.
 $script:Said = New-Object System.Collections.Generic.List[string]
 function Write-Step { param([string]$m) $script:Said.Add("STEP $m") }
-function Write-Warn { param([string]$m) $script:Said.Add("WARN $m") }
-function Write-Die  { param([string]$m) $script:Said.Add("DIE $m"); throw $m }
+function Write-InstallerWarning { param([string]$m) $script:Said.Add("WARN $m") }
+function Write-InstallerError  { param([string]$m) $script:Said.Add("DIE $m"); throw $m }
 function Test-SaidMatch {
     [CmdletBinding()]
     [OutputType([bool])]
@@ -121,7 +121,7 @@ function New-CheckoutFixture {
     Set-Content -LiteralPath (Join-Path $dir '.git/objects/pack.idx') -Value 'objects'
     Set-Content -LiteralPath (Join-Path $dir 'VERSION')    -Value '2026.07.27'
     Set-Content -LiteralPath (Join-Path $dir 'README.md')  -Value 'readme'
-    Set-Content -LiteralPath (Join-Path $dir 'install/windows.hyper-v.ps1') -Value 'installer'
+    Set-Content -LiteralPath (Join-Path $dir 'install/Install-YurunaHyperVHost.ps1') -Value 'installer'
     return $dir
 }
 

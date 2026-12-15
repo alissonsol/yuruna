@@ -77,7 +77,7 @@ func pickCycleForTime(cands []cycleCand, t time.Time) (cycleCand, bool) {
 	return best, found
 }
 
-// lookupCycleAt queries the Loki transition feed ({pool,hostId,src=cycle}) for the
+// lookupCycleAt queries the Loki transition feed ({pool,hostID,src=cycle}) for the
 // cycle a host was running at time t and returns its results-folder URL + the
 // baseURL recorded then. Best-effort + bounded (a 6h window each side, line cap):
 // any Loki error or no usable match returns ok=false, and the caller degrades to
@@ -89,7 +89,7 @@ func (s *Server) lookupCycleAt(pool, hostID string, t time.Time) (folderURL, bas
 	queryURL := queryRangeURL(s.lokiURL)
 	const win = 6 * time.Hour
 	params := url.Values{}
-	params.Set("query", fmt.Sprintf(`{pool=%q, hostId=%q, src="cycle"} | json`, pool, hostID))
+	params.Set("query", fmt.Sprintf(`{pool=%q, hostID=%q, src="cycle"} | json`, pool, hostID))
 	params.Set("start", strconv.FormatInt(t.Add(-win).UnixNano(), 10))
 	params.Set("end", strconv.FormatInt(t.Add(win).UnixNano(), 10))
 	params.Set("limit", "200")
@@ -157,7 +157,7 @@ func (s *Server) LastKnownBaseURL(pool, hostID string) string {
 	now := time.Now().UTC()
 	queryURL := queryRangeURL(s.lokiURL)
 	params := url.Values{}
-	params.Set("query", fmt.Sprintf(`{pool=%q, hostId=%q, src="cycle"} | json`, pool, hostID))
+	params.Set("query", fmt.Sprintf(`{pool=%q, hostID=%q, src="cycle"} | json`, pool, hostID))
 	params.Set("start", strconv.FormatInt(now.Add(-s.deepLinkLookback).UnixNano(), 10))
 	params.Set("end", strconv.FormatInt(now.UnixNano(), 10))
 	params.Set("limit", "1")
@@ -194,7 +194,7 @@ func (s *Server) LastKnownBaseURL(pool, hostID string) string {
 	return ""
 }
 
-// ResolveHostBase resolves a hostId to the host's CURRENT status-page base URL -- the
+// ResolveHostBase resolves a hostID to the host's CURRENT status-page base URL -- the
 // uuid->IP step shared by the dashboard deep-links (/go/cycle and /go/host). Prefers
 // the live in-memory IP (freshest -- survives an IP change), else the last IP the Loki
 // transition feed recorded (host not in the live view, e.g. just after a collector
@@ -221,7 +221,7 @@ func (s *Server) ResolveHostBase(hostID, pool string) (base, resolvedPool string
 	return base, pool
 }
 
-// The two spellings of one hostId (dashed for display, plain as the view's key)
+// The two spellings of one hostID (dashed for display, plain as the view's key)
 // are rendered and folded back in internal/poolstate. plainHostIDRE there
 // deliberately does NOT reuse HostIDRe, which spells the same shape: that one is
 // the /archive/ route's authorization gate, and tightening a gate must not
@@ -235,7 +235,7 @@ var (
 // the host's CURRENT IP server-side (the same uuid->IP resolution as /go/cycle, so the
 // link survives a host IP change). Distinct from /go/cycle, which targets a specific
 // cycle-results folder; this always lands on the status root. The state-timeline series
-// is intentionally IP-free (keyed on hostId so a host's row doesn't split on an IP
+// is intentionally IP-free (keyed on hostID so a host's row doesn't split on an IP
 // change), so the link can't carry the IP and must resolve it here. Host unknown -> 404.
 func (s *Server) HandleGoHost(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
@@ -263,9 +263,9 @@ func (s *Server) HandleGoHost(w http.ResponseWriter, r *http.Request) {
 	// the (to-be-authenticated) Grafana dashboard, without the host trusting the whole LAN.
 	// No token configured -> no fragment -> the host accepts only loopback control.
 	dest := strings.TrimRight(base, "/")
-	proof := MintControlProof(s.authToken, hostID, controlProofTTL)
+	proof := MintControlProof(s.internalAuthenticationKey, hostID, controlProofTTL)
 	if scope != "" {
-		proof = controlproof.MintForScope(s.authToken, hostID, scope, controlProofTTL)
+		proof = controlproof.MintForScope(s.internalAuthenticationKey, hostID, scope, controlProofTTL)
 	}
 	if proof != "" {
 		dest += "#yctl=" + proof
@@ -308,11 +308,11 @@ func (s *Server) HandleGoStash(w http.ResponseWriter, r *http.Request) {
 	// makes to a host's status page: a fragment never reaches a server and never lands
 	// in an access log, and the service UI reads it off location.hash. It is what lets
 	// an operator who arrived through the (to-be-authenticated) dashboard act on the
-	// service's gated routes without retyping the rotating lab code -- the service
+	// service's gated routes without retyping the rotating lab token -- the service
 	// revalidates it, here if it holds no token of its own. No token configured -> no
 	// fragment -> the UI prompts for the lab token.
 	dest := strings.TrimRight(target, "/")
-	if proof := MintControlProof(s.authToken, "svc-"+area, controlProofTTL); proof != "" {
+	if proof := MintControlProof(s.internalAuthenticationKey, "svc-"+area, controlProofTTL); proof != "" {
 		dest += "#yctl=" + proof
 	}
 	http.Redirect(w, r, dest, http.StatusFound)
@@ -467,7 +467,7 @@ func (s *Server) ResolveFolderByArchive(hostID string, t time.Time) string {
 }
 
 // HandleArchive serves archived cycle results straight off the pool share:
-// GET /archive/<hostId>/cycles/<cycle>/... . Read-only, GET/HEAD only, and
+// GET /archive/<hostID>/cycles/<cycle>/... . Read-only, GET/HEAD only, and
 // contained by os.Root, so no "..", symlink or case trick escapes the archive
 // root. The root is opened per request, because the share is mounted after the
 // service starts.
@@ -697,7 +697,7 @@ func (s *Server) HandleGoCycleShare(w http.ResponseWriter, r *http.Request) {
 }
 
 // ResolveFolderByListing fetches the host's /log/ index and returns the results
-// folder ("log/<n>.<date>.<time>.<hostId>/") of the cycle that was active at time
+// folder ("log/<n>.<date>.<time>.<hostID>/") of the cycle that was active at time
 // t. Works for any cycle still on disk regardless of what Loki recorded -- the
 // folder name itself encodes the start time. Best-effort: unreachable / non-200 /
 // unparseable -> "".
@@ -774,7 +774,7 @@ func (s *Server) fetchListing(u string) string {
 // cycle active at that moment, "" when the listing holds none that old) and the
 // earliest leaf present. Separating them lets a caller tell a real hit from the
 // oldest-retained consolation prize, which reads identically once returned.
-// A folder the boot sweep kept as <identity>.aborted.<UTC> matches too: the host's
+// A folder the startup recovery kept as <identity>.aborted.<UTC> matches too: the host's
 // index lists only that folder for such a cycle, folding any archive copy, which is
 // named by the bare identity, into the local entry.
 func ScanListingForHost(body, hostID string, t time.Time) (best, earliest string) {
@@ -800,7 +800,7 @@ func ScanListingForHost(body, hostID string, t time.Time) (best, earliest string
 }
 
 // CycleStartFromFolder parses the UTC start encoded in a cycle folder leaf
-// ("NNNNNN.YYYY-MM-DD.HH-MM-SS.<hostId>"). One parser for both resolvers, so the
+// ("NNNNNN.YYYY-MM-DD.HH-MM-SS.<hostID>"). One parser for both resolvers, so the
 // archive and the host listing can never disagree about which cycle covers a click.
 func CycleStartFromFolder(name string) (time.Time, bool) {
 	m := cycleStartRe.FindStringSubmatch(name)
@@ -817,7 +817,7 @@ func CycleStartFromFolder(name string) (time.Time, bool) {
 var cycleStartRe = regexp.MustCompile(`^\d{6}\.(\d{4}-\d{2}-\d{2})\.(\d{2}-\d{2}-\d{2})\.`)
 
 // PickFolderFromListing scans a /log/ index page for this host's cycle folders
-// (`<6-digit cycle number>.<YYYY-MM-DD>.<HH-mm-ss>.<hostId>`, the
+// (`<6-digit cycle number>.<YYYY-MM-DD>.<HH-mm-ss>.<hostID>`, the
 // Format-CycleFolderBaseName shape, then `[.incomplete|.aborted.<UTC>]/`) and
 // returns the one whose encoded start is the latest at or before t, else the
 // earliest; "" when nothing matches. Pure: no I/O.
@@ -870,7 +870,7 @@ func (s *Server) HandleCycleLinks(w http.ResponseWriter, r *http.Request) {
 
 	payload := map[string]any{
 		"ok":            true,
-		"hostId":        hostID,
+		"hostID":        hostID,
 		"resultsUrl":    results,
 		"hostStatusUrl": strings.TrimRight(base, "/"),
 	}

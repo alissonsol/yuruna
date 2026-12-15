@@ -48,7 +48,7 @@ of `yuruna_access.log` are not consulted either way.
 Applies to: `HandleHostAnnounce` in `internal/routes/ingest.go`
 
 `POST /api/v1/host-announce` is the host-presence write surface: a host posts its
-own `hostId` when its address changes, on service start, and on a periodic
+own `hostID` when its address changes, on service start, and on a periodic
 beacon, so the pool view follows it across a DHCP renumber. It exists because
 squid-log discovery is pull-only and lags exactly when it matters: a host enters
 the log only when it or its guests pull through the proxy, so between cycles the
@@ -63,11 +63,11 @@ stronger:
 1. Self-identity bound: the address comes from the connection, never the body,
    so an announcer can only advertise itself.
 2. Confirmed, not believed: `/announce` probes `/healthz`; this route probes
-   `/runtime/status.json` and requires the `hostId` there to equal the claimed
+   `/runtime/status.json` and requires the `hostID` there to equal the claimed
    one. The claim is an identity, so identity is what gets checked, and a machine
    that cannot serve a host's `status.json` cannot rename itself into that host's
    place.
-3. Bounded: the same body cap and `hostId` character set as `/announce`.
+3. Bounded: the same body cap and `hostID` character set as `/announce`.
 4. No bearer, for the reason `/announce` has none: requiring the internal
    authentication key would kill the beacon in exactly the labs that need it.
    The route only relocates an existing identity and confers no control.
@@ -114,7 +114,9 @@ Applies to: `HostView.StatusLabel` and `HostView.StatusCode` in
 `StatusCode` is its numeric twin for the state-timeline panel, derived from the
 same source so they never disagree: unreachable 0, running 1, pass 2, fail 3,
 idle 4 (reachable with no or another cycle status), paused 5, pausing-cycle 6,
-pausing-step 7, stopped 8, preflight-failed 9, lost 10.
+pausing-step 7, stopped 8, preflight-failed 9, lost 10, degraded 11.
+The degraded label identifies a pass with at least one guest skipped by
+quarantine. The terminal verdict remains `pass`.
 
 The ladder mirrors the status page's banner state for state, so a host reads
 the same on both surfaces. Two readings exist because `status.json` cannot supply
@@ -161,7 +163,7 @@ silent drop would hide. A TTL-expired announce is skipped rather than trusted
 until the next poll reaps it.
 
 `Better` is deterministic all the way down -- usable, then
-source, then recency, then `hostId` -- so two aggregators holding the same facts
+source, then recency, then `hostID` -- so two aggregators holding the same facts
 answer identically and a consumer that asks again gets a stable address.
 Usability comes first: an address this aggregator has reached beats one it has
 not, whoever named it, since the source ranking chooses between addresses that
@@ -170,7 +172,7 @@ Having an address at all is part of usability. A host that runs an area but
 publishes no address for it is a normal, permanent state -- a service VM on a
 hypervisor-private network is withheld from the pool on purpose -- and the
 service's own announce, confirmed by this aggregator's probe, is meant to carry
-it. Since the merge keeps one candidate per `(hostId, area)`, ranking a
+it. Since the merge keeps one candidate per `(hostID, area)`, ranking a
 presence-only entry above an address-bearing one would destroy that address.
 
 `SourceRank` orders the evidence behind an address, not its sender:
@@ -206,7 +208,7 @@ area, and 404 when the pool knows no live host for it: a consumer must be able
 to tell "not there" from "here it is", because falling back to a guess is what
 the hard-coded literal already did. Without `?area` it returns every area the
 pool knows, so an operator sees the whole coordinate set in one call, beside the
-`services` list of every `(hostId, area)` the pool holds, suppressed entries
+`services` list of every `(hostID, area)` the pool holds, suppressed entries
 included. The route is unauthenticated and read-only, like
 `/api/v1/pool-status`: it discloses service addresses to a caller that is
 already on the LAN those services listen on.
@@ -219,24 +221,24 @@ Applies to: the `extRow` export in `Render`, `internal/metrics/metrics.go`
 
 The Extension hosts rows list hosts actively running an extension function
 (such as a stash VM), learned from two sources in the pool table's
-`hostId` namespace: each host's registration record (`activeExtensions`, read
+`hostID` namespace: each host's registration record (`activeExtensions`, read
 through its host service) and the service's own presence announce, so a row
 survives the owning host's host service being down. One row per
-`(hostId, area)`; the dashboard maps the area to a friendly label.
+`(hostID, area)`; the dashboard maps the area to a friendly label.
 
 The advertised service URL (`target`) rides as a label so the dashboard can
 link the Extension cell directly; `baseUrl` (the host's status page) rides
 beside it unlinked. A Grafana table built from an instant query turns labels into
-string columns with no field labels, so a `${__field.labels.hostId}` redirect
+string columns with no field labels, so a `${__field.labels.hostID}` redirect
 resolves to an empty host; the working pattern, the same one the Pool hosts
 table uses for `yuruna_pool_host_info`'s `baseUrl`, is a hidden URL column linked
 through `${__data.fields.<col>}`. As with `host_info`, a changed address exports
 a fresh label set and the stale one drops. `/go/stash` stays for consumers that
-know only a `hostId`; `target` is empty until the host resolves the service VM's
+know only a `hostID`; `target` is empty until the host resolves the service VM's
 address.
 
 The rows come from `extensions.Candidates`, the one merge every consumer
-reads. When the two sources cover the same `(hostId, area)` and disagree, a
+reads. When the two sources cover the same `(hostID, area)` and disagree, a
 live announce wins: its target came off the source address of a request this
 process received, while the registration is a value the owning host wrote into
 a file a cycle ago. An announce-only row still resolves `baseUrl` from the view
@@ -260,7 +262,7 @@ Applies to: `resolveClickedCycle`, `cycleFolderAt`, `ResolveFolderByListing`,
 Every cycle deep link asks the same question: which host, and which cycle
 folder, is under that point on the timeline? `resolveClickedCycle` answers it
 for all of them. The state-timeline series carries no address -- it is keyed on
-`hostId`, so a host's row does not split when its address changes -- so a link
+`hostID`, so a host's row does not split when its address changes -- so a link
 cannot carry one either, and the host's current address is resolved when the
 link is followed: from the live view, or from the last address the transition
 feed recorded for a host the view no longer holds. That is what lets a link
@@ -282,11 +284,11 @@ sources in order of cost and of how much they survive:
 4. Loki's recorded `cycleFolderUrl`: the last resort when neither the share nor
    the host can be read.
 
-A folder name encodes its start time and `hostId`, so the first three work for
+A folder name encodes its start time and `hostID`, so the first three work for
 any retained cycle and supply the cycle-number prefix a transition line cannot.
 The listing step accepts every name a cycle folder takes on the host: the bare
-identity, `.incomplete` while the cycle runs, and `.aborted.<UTC>` once the boot
-sweep has kept a cycle whose runner died. The host lists only that kept folder
+identity, `.incomplete` while the cycle runs, and `.aborted.<UTC>` once startup
+recovery has kept a cycle whose runner died. The host lists only that kept folder
 for such a cycle, folding any archive copy into it, so skipping the suffix would
 resolve a click inside the cycle to the one before it.
 
@@ -332,11 +334,11 @@ Applies to: `HandlePrometheusTargets` in `internal/routes/routes.go`
 `/api/v1/prometheus-targets` serves the pool's supported hosts as a Prometheus
 HTTP service-discovery document, so Prometheus scrapes machine metrics at the
 addresses the pool is on now. Discovery belongs here rather than in a targets
-file: this process already resolves `hostId` to the current address every poll
+file: this process already resolves `hostID` to the current address every poll
 on a DHCP-served lab, and a second copy of that mapping goes stale while still
 looking right. The labels are the ones the pool exposition carries (`pool`,
-`hostId`, `hostIdDashed`, `hostType`), so a machine series joins a pool series on
-`hostId` with no translation table and no hostname. Only reachable hosts are
+`hostID`, `hostIdDashed`, `hostPlatform`), so a machine series joins a pool series on
+`hostID` with no translation table and no hostname. Only reachable hosts are
 published: a host switched off leaves the document within one refresh instead of
 failing in the scrape pool forever. The route is open, like
 `/api/v1/pool-status`, whose addresses it reshapes; `/metrics` is the exposition
@@ -503,7 +505,7 @@ it applies to both: a registration-sourced address is re-asserted by its owning
 host on every poll, so removing it would achieve nothing, and an
 announce-sourced one belongs to a service that is most likely still up at an
 address it has yet to re-announce. Removal is left to the announce TTL, a
-goodbye, or the owning host retracting its marker, which `Stop-StashServiceVM`
+goodbye, or the owning host retracting its marker, which `Stop-StashVM`
 does.
 
 A refused entry survives the refusal, suppressed rather than removed. A service
@@ -603,15 +605,15 @@ from `internal/metrics`, inside the same `Do`.
 Applies to: `DashedHostID` and `NormalizeHostID` in `internal/poolstate/hosts.go`,
 the `hostIdDashed` label in `internal/metrics/metrics.go`
 
-A hostId has two spellings: the undashed 32-hex form the view keys hosts on,
+A hostID has two spellings: the undashed 32-hex form the view keys hosts on,
 and the GUID-formatted rendering (8-4-4-4-12) every operator-facing surface
 shows a full id in, because 32 undifferentiated hex characters cannot be
 checked by eye against another screen or pasted into a command. `DashedHostID`
 renders one and `NormalizeHostID` folds the other back, so a `/go/*` link built
 from a rendered value resolves either way.
 
-The dashed form rides as a separate `hostIdDashed` label beside `hostId` rather
-than replacing it: `hostId` is the join key the dashboard's Loki frames and
+The dashed form rides as a separate `hostIdDashed` label beside `hostID` rather
+than replacing it: `hostID` is the join key the dashboard's Loki frames and
 every deep link are keyed on, and re-spelling it would fork those series and
 break the join. It is the same kind of precomputed display value as `goPath`,
 `commitUrl` and `cycleFolderUrl`: a Grafana data link interpolates a field's
@@ -634,7 +636,7 @@ A pool aggregator restart wipes the volatile host view, and squid-log discovery 
 finds a host that is generating fresh proxy traffic. A host that is up and
 reachable but quiet -- a paused runner, or a stash-only host that runs no test
 cycles -- would drop off the dashboard until it next pulled through the proxy.
-The startup reads therefore seed an unreachable stub for every hostId whose
+The startup reads therefore seed an unreachable stub for every hostID whose
 last-known address Loki recorded (the transition feed carries `baseUrl`, and the
 presence feed exists for hosts that push no transition), so the first poll's
 candidate set -- the squid-log addresses plus every in-view host's current
@@ -644,12 +646,12 @@ it until a real probe confirms it.
 
 The poll and the host-presence announce write the presence feed. In the poll,
 `Sender.PushPresence` records a host's address under
-`{pool,hostId,src=presence}` when the host is first discovered or its address
+`{pool,hostID,src=presence}` when the host is first discovered or its address
 changes -- an on-change beacon, not a per-poll one, so a steady pool writes
 nothing there; the announce writes the address it confirmed to the same stream.
 The feed is what keeps a host that runs no cycles, and so pushes no
 `src=cycle` transition, discoverable across a restart, while it is up,
-reachable and advertising its extension. A line carries only the `hostId`
+reachable and advertising its extension. A line carries only the `hostID`
 and the base URL, so the feed stays hostname-free like the rest of the pool
 view.
 
@@ -678,14 +680,14 @@ constant. A replaced label set does not leave the instant query at once: it
 keeps its final sample and stays inside the staleness window a table reads, so
 for about five minutes both the old and the new series answer and the host
 occupies two rows. Exporting last-seen makes the two comparable, so a reader can
-take the newest with `topk(1, ...) by (hostId)`, which is what the Pool hosts
+take the newest with `topk(1, ...) by (hostID)`, which is what the Pool hosts
 panel does. A constant cannot be ranked, ties resolve arbitrarily, and the panel
 would be as likely to show the stale row as the current one.
 
 The labels stay hostname-free, since the pool view is. `cycleFolderUrl` stays
 because the table's cycle-folder deep link needs it, and the folder name is the
-opaque hostId, so the value is hostname-free too (a legacy folder named before
-the host adopted hostId naming still embeds the hostname until that host's next
+opaque hostID, so the value is hostname-free too (a legacy folder named before
+the host adopted hostID naming still embeds the hostname until that host's next
 cycle renames it). `commit`, `commitUrl` and `projectCommitUrl` are a commit id
 and repository URLs. `control` is the state name only (ready, none, mismatch,
 skew or unknown): the token tag it was derived from is compared inside the
@@ -755,12 +757,12 @@ A host's pool, the pool's gating policy and the extension services the host
 runs come from its registration record, `/runtime/host.registration.json`,
 which the poll reads beside every status probe. The runner derives the pool and
 its gating from `pools.yml`, the single source of truth, and the host
-advertises `extensionTargets` for the service it runs, such as the stash
-service VM's UI base URL.
+advertises `extensionTargets` for the service it runs, such as the
+stash VM's UI base URL.
 
 A failed read is not a change of membership. On a transient miss the poll keeps
 the host's prior pool and gating, and it falls back to the `-pool` flag only
-for a host whose pool it has never learned. An empty `poolId` is different: it
+for a host whose pool it has never learned. An empty `poolID` is different: it
 is a successful read of an unpooled host, not an error. A pool that authored no
 gating block gets none, so it is observed through the gauges but never paged; a
 partial block is completed field by field with the schema defaults, and a value
@@ -775,7 +777,7 @@ Applies to: `Poller.TailEvents` in `internal/poll/events.go`, and
 in `internal/feed/feed.go`
 
 The poll forwards each host's current-cycle event file -- `cycle.events.ndjson`
-in the cycle's results folder -- to Loki under `{pool,hostId,src=event}`. It is
+in the cycle's results folder -- to Loki under `{pool,hostID,src=event}`. It is
 the incident drill-down feed: `step_failure`, `step_end` and the typed
 sub-events become queryable across hosts.
 
@@ -835,7 +837,7 @@ stream: `runner_lost` when a poll first reads a host as lost mid-cycle,
 and `host_dropped` when the host TTL removes it. They are diagnostics: they
 change no status, health count, incident or alert.
 
-Each line goes to `{pool,hostId,src=event}` with one more label,
+Each line goes to `{pool,hostID,src=event}` with one more label,
 `emitter="pool-aggregator-service"`. A query of the host's event stream selects
 it like any other event, but Loki keeps it in a stream of its own. Loki refuses
 an entry more than about an hour older than the newest entry of its stream, so a
@@ -978,11 +980,16 @@ Applies to: `HandlePoolStats`, `countCyclesByHost` and `PoolStatsRanges` in
 `/api/v1/pool-stats` serves per-host terminal-cycle counts over a preset
 window, and only what Loki can answer. Pool membership lives in the intent
 store, which this service has never read and deliberately does not: its only
-notion of a pool is the `poolId` a host advertises for itself. The pool control service owns the join -- it already reads `members[]` -- so the board can
+notion of a pool is the `poolID` a host advertises for itself. The pool control service owns the join -- it already reads `members[]` -- so the board can
 render a card for a pool whose hosts are all silent ("0 reporting") instead of
 that pool vanishing because no Loki stream mentioned it.
 
-The count is lab-wide (`{pool=~".+"}`) and grouped by host, not by pool. The
+Each terminal verdict query groups cycles by `hostID` and
+`quarantinedGuestCount`. The route counts each cycle once in `passed` or
+`failed`. The `degraded` count is the subset of passes with skips, while
+`quarantinedGuestCount` sums skipped guest runs across both outcomes.
+
+The count is lab-wide (`{pool=~".+"}`). The
 `pool` stream label is stamped at push time and falls back to the literal
 `default` for a host the aggregator has not yet identified, so summing by that
 label would silently fold unpooled hosts into the target pool's numbers.
@@ -1040,12 +1047,12 @@ because "no token" is not "not valid".
 
 ## The lab token
 
-Applies to: `HandleLabToken`, `NewLabCode`, `RotateLabToken`, `sealLabToken`
+Applies to: `HandleLabToken`, `NewLabCode`, `RotateLabToken`, `sealInternalAuthenticationKey`
 and the lab constants in `internal/routes/labtoken.go`
 
 Enrolling a host means giving it the pool's internal authentication key. The
 lab token turns that into "read the 6-character code off the Yuruna
-hosts dashboard and run `test/lab/Set-LabToken.ps1`" instead of opening an SSH
+hosts dashboard and run `test/lab/Register-LabHost.ps1`" instead of opening an SSH
 session into the proxy for the secret: `POST /api/v1/lab-token` exchanges a
 current code for the key.
 
@@ -1063,7 +1070,7 @@ in clear and only the redeemer can open it; the listener is plain HTTP whenever
 the proxy has no TLS leaf. The seal is AES-256-GCM under a key derived with
 PBKDF2 from the code and a fresh salt, in the envelope shape
 `Protect-ConfigSyncCredential` uses (`v`, `salt`, `nonce`, `ciphertext`, `tag`,
-all base64), and `Unprotect-LabTokenEnvelope` in the `Test.ConfigServiceSync`
+all base64), and `Unprotect-LabTokenEnvelope` in the `Test.HostConfigSync`
 module is the twin that opens it. Sealing is what authenticates the answer, not
 only what hides it. The enrolling host cannot verify the aggregator's TLS leaf,
 so without the binding anything on the path could answer the exchange and hand
@@ -1087,7 +1094,7 @@ one alphabet size only and silently skews the distribution for any other.
 Applies to: `HandleArchive`, `HostIDRe`, `ArchiveCycleRe` and
 `ArchiveCommitted` in `internal/routes/deeplinks.go`
 
-`GET /archive/<hostId>/cycles/<cycle>/...` serves archived cycle results
+`GET /archive/<hostID>/cycles/<cycle>/...` serves archived cycle results
 straight off the pool share, so a cycle committed there keeps answering when
 its host is switched off or reimaged -- the durable tier's whole promise. The
 route is read-only and answers only GET and HEAD.
@@ -1180,13 +1187,13 @@ The route is an inbound write, contained five ways:
 1. It is gated on a configured internal authentication key. With none, the
    route is disabled (503), never exposed unauthenticated.
 2. The bearer is checked in constant time before the body is read.
-3. Identity binding: the `{pool,hostId}` labels come from resolving the
+3. Identity binding: the `{pool,hostID}` labels come from resolving the
    sender's source address against the pull-discovered view, not from the
    body. A key holder can push only as the host currently at its own address,
    so a compromised member cannot forge another host's telemetry, and an
    undiscovered address is refused: a push never bypasses discovery. A body
-   `hostId` must be one of the hosts at that address, a batch may not mix
-   `hostId`s, and a batch with none binds only when exactly one host sits at
+   `hostID` must be one of the hosts at that address, a batch may not mix
+   `hostID`s, and a batch with none binds only when exactly one host sits at
    the address.
 4. Each line goes through the same hostname scrub as the pull path.
 5. The body size and the line count mirror the pull side's caps, and the body
@@ -1205,7 +1212,7 @@ tell backpressure from a fault on the aggregator.
 
 Applies to: `HandleHostAddress` in `internal/routes/ingest.go`
 
-`GET /api/v1/host-address?hostId=<id>` is the guest resolver's route: where one
+`GET /api/v1/host-address?hostID=<id>` is the guest resolver's route: where one
 host is now. It is a narrow alternative to pool-status because a guest parses
 it during bootstrap, before anything is installed -- no `jq`, no JSON library,
 only `sed` over the body -- and a single flat object is something a
@@ -1256,7 +1263,7 @@ Applies to: the listener setup in `main` (`main.go`), and
 
 With the TLS leaf present, port 9400 answers both protocols on the one port:
 TLS for the clients that carry a credential -- the ingest forwarder's bearer,
-`Set-LabToken`'s exchange and the Prometheus scrape -- and plain HTTP for the
+`Register-LabHost`'s exchange and the Prometheus scrape -- and plain HTTP for the
 browser-facing `/go/*` deep links. The deep-link hop only redirects the
 operator's browser to a host's plain-HTTP status page, so TLS there would add a
 proxy-CA interstitial -- operator browsers do not trust the proxy's CA -- while

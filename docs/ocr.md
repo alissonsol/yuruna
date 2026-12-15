@@ -234,15 +234,15 @@ Every neighboring mode drops text the harness depends on:
    ```powershell
    Register-OcrProvider -Name 'whatever' `
        -Invoke      { param([string]$ImagePath) Invoke-WhateverOcr -ImagePath $ImagePath } `
-       -IsAvailable { [bool](Get-Command whatever -ErrorAction SilentlyContinue) }
+       -AvailabilityProbe { [bool](Get-Command whatever -ErrorAction SilentlyContinue) }
    ```
 3. The startup capability matrix lists it under `OCR:` when the
-   `IsAvailable` check passes. See
+   `AvailabilityProbe` check passes. See
    [Capability matrix](test-harness.md#42d38664-000f).
 
 The capability gate fails the cycle when a sequence references an
 OCR-requiring action (`waitForText`, `passwdPrompt`, ...) and no
-provider's `IsAvailable` returns `$true`.
+provider's `AvailabilityProbe` returns `$true`.
 
 <a id="42607283-0009"></a>
 
@@ -250,7 +250,7 @@ provider's `IsAvailable` returns `$true`.
 
 The last-resort diagnostics path types a command at a console and reads back
 what OCR saw echoed, to judge whether the terminal is actually receiving
-keystrokes or a stuck key is mangling them. `Test-ConsoleEchoIntact`
+keystrokes or a stuck key is mangling them. `Get-ConsoleEchoIntegrity`
 (`test/modules/Test.Diagnostic.psm1`) makes that judgment as a pure
 function -- given only the text that was typed and the text OCR read off the
 screen, with no screenshot, engine or host contact -- which is what makes its
@@ -316,6 +316,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

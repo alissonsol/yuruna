@@ -212,7 +212,7 @@ func TestMirrorWorkerReportsFailurePhaseAndClearsItOnRecovery(t *testing.T) {
 		t.Fatalf("status does not identify the failed phase: %+v", rows[0])
 	}
 	if !strings.Contains(captured.String(), "phase=persist") || strings.Contains(captured.String(), statePath) {
-		t.Fatal("worker log omitted the phase or exposed the raw filesystem error")
+		t.Fatal("worker log omitted the phase or exposed the raw file system error")
 	}
 	if err := os.Remove(statePath); err != nil {
 		t.Fatal(err)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42074735-e5df-4b56-b216-96e6299e53f9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -108,7 +108,7 @@ Describe 'Test-YurunaPoolConfigurationFile enforces required vs optional configu
         Set-Content -LiteralPath $tmp -Value 'schemaVersion: 1'
         try {
             Mock -ModuleName Test.PoolAdmin ConvertFrom-Yaml { @{ schemaVersion = 1 } }
-            Mock -ModuleName Test.PoolAdmin Test-YurunaPoolDocValid { @{ Ok = $false; Errors = @('pools[0].poolId required') } }
+            Mock -ModuleName Test.PoolAdmin Test-YurunaPoolDocValid { @{ Ok = $false; Errors = @('pools[0].poolID required') } }
             Test-YurunaPoolConfigurationFile -Path $tmp -SchemaName 'pools.schema.yml' -Label 'pools.yml' -Required -WarningAction SilentlyContinue | Should -Be $false
         } finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
     }

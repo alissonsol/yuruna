@@ -49,28 +49,28 @@
   // The auto-enrollment target pool, from the same /api/state reply as the
   // pools. Hosts land there on their own and keep running their own projects,
   // so that row takes no framework or project URL.
-  var targetPoolId = '';
+  var targetPoolID = '';
 
-  // Framework / Project text typed but not yet saved, by poolId, as
+  // Framework / Project text typed but not yet saved, by poolID, as
   // { framework, project }. Every read rebuilds the rows -- the countdown's,
   // the one after an action in another row, the one Y.holdRepaint runs once
   // focus leaves the table -- and a rebuilt row fills its boxes from here
   // before the saved values, so typing survives until it is saved.
   var drafts = {};
-  // Pools whose save is on its way, by poolId. A row rebuilt while the request
+  // Pools whose save is on its way, by poolID. A row rebuilt while the request
   // is out must not offer the same save a second time.
   var saving = {};
 
   // renderStatus fills one pool's status cell from whatever member states are
   // in hand. It is called twice per load -- once with the states from the
   // previous read, once when the fresh ones arrive -- so the table (and the
-  // hostId box someone may be typing into) is never held up by a lab where half
+  // hostID box someone may be typing into) is never held up by a lab where half
   // the hosts are powered off.
   function renderStatus(cell, p) {
     cell.textContent = '';
-    var view = control[p.poolId] || {};
+    var view = control[p.poolID] || {};
     var current = view.state || 'unknown';
-    var sel = Y.el('select', { 'aria-label': window.YurunaI18n.t("pool.pool_status_for_value1", {value1: (p.poolId)}) });
+    var sel = Y.el('select', { 'aria-label': window.YurunaI18n.t("pool.pool_status_for_value1", {value1: (p.poolID)}) });
     if (OBSERVED[current]) {
       // A placeholder, not a choice: re-selecting it would mean nothing, so it
       // is disabled and drops out as soon as the operator picks a real state.
@@ -89,7 +89,7 @@
       if (applying) { return; }
       var action = sel.value;
       var count = (p.members || []).length;
-      if (!window.confirm(window.YurunaI18n.t("pool.apply_value1_to_all_value2_host_s_in_pool_value3", {value1: (LABEL[action]), value2: (count), value3: (p.poolId)}))) {
+      if (!window.confirm(window.YurunaI18n.t("pool.apply_value1_to_all_value2_host_s_in_pool_value3", {value1: (LABEL[action]), value2: (count), value3: (p.poolID)}))) {
         load();
         return;
       }
@@ -103,19 +103,19 @@
       });
       var finish = function () {
         try { unblock(); } finally { applying = false; }
-        var row = poolRow(p.poolId);
+        var row = poolRow(p.poolID);
         var replacement = row && row.querySelector('select');
         if (replacement && !replacement.disabled) { replacement.focus(); }
       };
       // Readback clears notices; report its per-host outcome afterward.
       var response, error;
       Promise.resolve().then(function () {
-        return Y.mutate('/api/pool/host-control', { method: 'POST', timeoutMs: 90000, body: { poolId: p.poolId, action: action } });
+        return Y.mutate('/api/pool/host-control', { method: 'POST', timeoutMs: 90000, body: { poolID: p.poolID, action: action } });
       }).then(function (res) { response = res; }, function (failure) { error = failure; }).then(function () {
         return load({ statusAction: true });
       }).then(function () {
         if (error) { throw error; }
-        reportApply(p.poolId, action, response);
+        reportApply(p.poolID, action, response);
       }).then(finish, function (failure) {
         try {
           Y.notice('error', window.YurunaI18n.t("pool.pool_status_change_failed_value1", {value1: (failure.message)}));
@@ -130,7 +130,7 @@
     if (hosts.length && (current === 'mixed' || current === 'unknown')) {
       for (var hi = 0; hi < hosts.length; hi++) {
         var h = hosts[hi];
-        var text = Y.shortHost(h.hostId) + ': ' + (h.ok ? (LABEL[h.state] || h.state) : (h.error || 'no answer'));
+        var text = Y.shortHost(h.hostID) + ': ' + (h.ok ? (LABEL[h.state] || h.state) : (h.error || 'no answer'));
         cell.appendChild(Y.el('div', { class: 'muted', text: text }));
       }
     }
@@ -140,7 +140,7 @@
   // the way they read. A pool whose state is unknown has nothing to order by --
   // its cell is an em dash -- so it sorts as a blank, which ranks last.
   function statusValue(p) {
-    var current = (control[p.poolId] || {}).state || 'unknown';
+    var current = (control[p.poolID] || {}).state || 'unknown';
     return current === 'unknown' ? '' : (LABEL[current] || current);
   }
 
@@ -163,17 +163,17 @@
   // reportApply says what actually happened per host. A fan-out is partial by
   // nature -- one member never enrolled a lab token while the rest paused -- and
   // a bare "done" would hide exactly the host that needs attention.
-  function reportApply(poolId, action, res) {
+  function reportApply(poolID, action, res) {
     var failed = (res.hosts || []).filter(function (h) { return !h.ok; });
     if (!res.applied && !failed.length) {
-      Y.notice('ok', window.YurunaI18n.t("pool.pool_value1_has_no_members_nothing_to_drive", {value1: (poolId)}));
+      Y.notice('ok', window.YurunaI18n.t("pool.pool_value1_has_no_members_nothing_to_drive", {value1: (poolID)}));
       return;
     }
     if (!failed.length) {
-      Y.notice('ok', window.YurunaI18n.t("pool.value1_applied_to_value2_host_s_in_pool_value3", {value1: (LABEL[action]), value2: (res.applied), value3: (poolId)}));
+      Y.notice('ok', window.YurunaI18n.t("pool.value1_applied_to_value2_host_s_in_pool_value3", {value1: (LABEL[action]), value2: (res.applied), value3: (poolID)}));
       return;
     }
-    var detail = failed.map(function (h) { return Y.shortHost(h.hostId) + ' (' + (h.error || 'failed') + ')'; }).join('; ');
+    var detail = failed.map(function (h) { return Y.shortHost(h.hostID) + ' (' + (h.error || 'failed') + ')'; }).join('; ');
     Y.notice('error', window.YurunaI18n.t("pool.value1_value2_applied_value3_failed_value4", {value1: (LABEL[action]), value2: (res.applied), value3: (failed.length), value4: (detail)}));
   }
 
@@ -208,7 +208,7 @@
       if (readId !== latestRead) { return; }
       chrome.markLoaded();
       goBaseUrl = both[1].goBaseUrl || '';
-      targetPoolId = (both[0].autoEnrollment && both[0].autoEnrollment.targetPoolId) || '';
+      targetPoolID = (both[0].autoEnrollment && both[0].autoEnrollment.targetPoolID) || '';
       return paintPools(both[0].pools || [], readId);
     }, function (e) {
       if (readId !== latestRead) { return; }
@@ -224,7 +224,7 @@
     // A draft outlives its row but not its pool: text typed for a pool that is
     // gone must not reappear in a new pool created under the same id.
     var present = {};
-    for (var pi = 0; pi < pools.length; pi++) { present[pools[pi].poolId] = true; }
+    for (var pi = 0; pi < pools.length; pi++) { present[pools[pi].poolID] = true; }
     for (var stale in drafts) {
       if (Object.prototype.hasOwnProperty.call(drafts, stale) && !present[stale]) { delete drafts[stale]; }
     }
@@ -239,8 +239,8 @@
     var rows = [];
     for (var i = 0; i < pools.length; i++) {
       var built = buildRow(pools[i]);
-      statusCells[pools[i].poolId] = built.statusTd;
-      rowsByPool[pools[i].poolId] = built.row;
+      statusCells[pools[i].poolID] = built.statusTd;
+      rowsByPool[pools[i].poolID] = built.row;
       rows.push(built.row);
     }
     sorter.set(rows);
@@ -255,8 +255,8 @@
       if (readId !== latestRead) { return; }
       for (var j = 0; j < pools.length; j++) {
         var p = pools[j];
-        if (statusCells[p.poolId] && !Y.holdRepaint(statusCells[p.poolId], renderPools)) { renderStatus(statusCells[p.poolId], p); }
-        if (rowsByPool[p.poolId]) { rowsByPool[p.poolId].values.status = statusValue(p); }
+        if (statusCells[p.poolID] && !Y.holdRepaint(statusCells[p.poolID], renderPools)) { renderStatus(statusCells[p.poolID], p); }
+        if (rowsByPool[p.poolID]) { rowsByPool[p.poolID].values.status = statusValue(p); }
       }
       // The column these states feed is sortable, so the table has to answer
       // for the values it just took on. Rows already in order are left alone.
@@ -266,15 +266,15 @@
   }
 
   // Reloads replace rows; focus and feedback must find the current pool.
-  function poolRow(poolId) {
+  function poolRow(poolID) {
     var rows = document.getElementById('pool-rows').children;
     for (var i = 0; i < rows.length; i++) {
-      if (rows[i].getAttribute('data-pool-id') === poolId) { return rows[i]; }
+      if (rows[i].getAttribute('data-pool-id') === poolID) { return rows[i]; }
     }
   }
 
-  function feedbackOnRow(poolId, kind, text) {
-    var row = poolRow(poolId);
+  function feedbackOnRow(poolID, kind, text) {
+    var row = poolRow(poolID);
     if (row) { Y.rowFeedback(row, kind, text); }
   }
 
@@ -286,15 +286,15 @@
   function sendRepositories(p, framework, project, landed) {
     return Y.mutate('/api/pool/repositories', {
       method: 'POST',
-      body: { poolId: p.poolId, frameworkUrl: framework, projectUrl: project }
+      body: { poolID: p.poolID, frameworkUrl: framework, projectUrl: project }
     }).then(function () {
       landed();
       return load({ quiet: true }).then(function () {
         var text = framework
-          ? window.YurunaI18n.t("pool.repositories_saved", {pool: (p.poolId)})
-          : window.YurunaI18n.t("pool.repositories_cleared", {pool: (p.poolId)});
+          ? window.YurunaI18n.t("pool.repositories_saved", {pool: (p.poolID)})
+          : window.YurunaI18n.t("pool.repositories_cleared", {pool: (p.poolID)});
         Y.notice('ok', text);
-        feedbackOnRow(p.poolId, 'ok', text);
+        feedbackOnRow(p.poolID, 'ok', text);
       });
     });
   }
@@ -309,9 +309,9 @@
   // row has nothing to commit.
   function buildRepositoryCell(p) {
     var saved = savedRepositories(p);
-    var draft = drafts[p.poolId] || null;
+    var draft = drafts[p.poolID] || null;
     if (draft && draft.framework.trim() === saved.framework && draft.project.trim() === saved.project) {
-      delete drafts[p.poolId];
+      delete drafts[p.poolID];
       draft = null;
     }
     var shown = draft || saved;
@@ -324,13 +324,13 @@
       type: 'text', class: 'repo-url', dir: 'ltr', 'data-repo': 'framework',
       spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', inputmode: 'url',
       placeholder: window.YurunaI18n.t("pool.framework_url"),
-      'aria-label': window.YurunaI18n.t("pool.repositories_framework_label", {pool: (p.poolId)})
+      'aria-label': window.YurunaI18n.t("pool.repositories_framework_label", {pool: (p.poolID)})
     });
     var projectBox = Y.el('input', {
       type: 'text', class: 'repo-url', dir: 'ltr', 'data-repo': 'project',
       spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', inputmode: 'url',
       placeholder: window.YurunaI18n.t("pool.project_url"),
-      'aria-label': window.YurunaI18n.t("pool.repositories_project_label", {pool: (p.poolId)})
+      'aria-label': window.YurunaI18n.t("pool.repositories_project_label", {pool: (p.poolID)})
     });
     // Properties, never Y.el attributes: Y.el writes every key with
     // setAttribute, and a value attribute is only the default a box resets to
@@ -339,7 +339,7 @@
     projectBox.value = shown.project;
     var cell = Y.el('td', { class: 'repo-cell' }, [frameworkBox, projectBox]);
 
-    if (targetPoolId && p.poolId === targetPoolId) {
+    if (targetPoolID && p.poolID === targetPoolID) {
       frameworkBox.disabled = true;
       projectBox.disabled = true;
       cell.appendChild(Y.el('div', { class: 'muted', text: window.YurunaI18n.t("pool.diagnostic_auto_enrollment_assignment") }));
@@ -351,18 +351,18 @@
       var clearBtn = Y.el('button', {
         type: 'button', 'data-action': 'clear-repositories',
         text: window.YurunaI18n.t("pool.repositories_clear"),
-        'aria-label': window.YurunaI18n.t("pool.repositories_clear_label", {pool: (p.poolId)})
+        'aria-label': window.YurunaI18n.t("pool.repositories_clear_label", {pool: (p.poolID)})
       });
-      clearBtn.disabled = !!saving[p.poolId];
+      clearBtn.disabled = !!saving[p.poolID];
       clearBtn.addEventListener('click', function () {
-        saving[p.poolId] = true;
+        saving[p.poolID] = true;
         clearBtn.disabled = true;
         sendRepositories(p, '', '', function () {
-          delete saving[p.poolId];
+          delete saving[p.poolID];
           frameworkBox.value = '';
           projectBox.value = '';
         }).then(null, function (e) {
-          delete saving[p.poolId];
+          delete saving[p.poolID];
           clearBtn.disabled = false;
           saveFailed(e);
         });
@@ -373,10 +373,10 @@
     var saveBtn = Y.el('button', {
       type: 'button', 'data-action': 'set-repositories',
       text: window.YurunaI18n.t("pool.repositories_save"),
-      'aria-label': window.YurunaI18n.t("pool.repositories_save_label", {pool: (p.poolId)})
+      'aria-label': window.YurunaI18n.t("pool.repositories_save_label", {pool: (p.poolID)})
     });
     function refreshSave() {
-      saveBtn.disabled = !!saving[p.poolId] || !drafts[p.poolId];
+      saveBtn.disabled = !!saving[p.poolID] || !drafts[p.poolID];
     }
     refreshSave();
 
@@ -384,9 +384,9 @@
     // surrounding spaces are not a difference, because the save trims them.
     function track() {
       if (frameworkBox.value.trim() === saved.framework && projectBox.value.trim() === saved.project) {
-        delete drafts[p.poolId];
+        delete drafts[p.poolID];
       } else {
-        drafts[p.poolId] = { framework: frameworkBox.value, project: projectBox.value };
+        drafts[p.poolID] = { framework: frameworkBox.value, project: projectBox.value };
       }
       refreshSave();
     }
@@ -410,20 +410,20 @@
           : window.YurunaI18n.t('pool.hosts_switch_own_projects', {count: count});
         if (!window.confirm(question)) { return; }
       }
-      saving[p.poolId] = true;
+      saving[p.poolID] = true;
       refreshSave();
       sendRepositories(p, framework, project, function () {
-        delete saving[p.poolId];
+        delete saving[p.poolID];
         // Compared with the draft rather than the boxes: text typed while the
         // request was out is newer than what it carried, and it stays.
         saved = { framework: framework, project: project };
-        var pending = drafts[p.poolId];
+        var pending = drafts[p.poolID];
         if (pending && pending.framework.trim() === framework && pending.project.trim() === project) {
-          delete drafts[p.poolId];
+          delete drafts[p.poolID];
         }
         refreshSave();
       }).then(null, function (e) {
-        delete saving[p.poolId];
+        delete saving[p.poolID];
         refreshSave();
         saveFailed(e);
       });
@@ -455,18 +455,18 @@
     // nameless -- but the name disappears the moment a character is typed,
     // which is exactly when someone interrupted mid-entry needs it. The
     // aria-label persists and names the pool the id will join.
-    var hostInput = Y.el('input', { placeholder: window.YurunaI18n.t("pool.hostid_42_30hex"), size: '20', 'aria-label': window.YurunaI18n.t("pool.host_id_to_add_to_pool_value1", {value1: (p.poolId)}) });
+    var hostInput = Y.el('input', { placeholder: window.YurunaI18n.t("pool.hostid_42_30hex"), size: '20', 'aria-label': window.YurunaI18n.t("pool.host_id_to_add_to_pool_value1", {value1: (p.poolID)}) });
     var addBtn = Y.el('button', { text: window.YurunaI18n.t("pool.host") });
     addBtn.addEventListener('click', function () {
       var hid = hostInput.value.trim();
       if (!hid) { return; }
       addBtn.disabled = true;
-      Y.mutate('/api/pool/host', { method: 'POST', body: { poolId: p.poolId, hostId: hid } }).then(function () {
+      Y.mutate('/api/pool/host', { method: 'POST', body: { poolID: p.poolID, hostID: hid } }).then(function () {
         return load({ quiet: true }).then(function () {
-          Y.notice('ok', window.YurunaI18n.t("pool.added_value1_to_value2", {value1: (hid), value2: (p.poolId)}));
+          Y.notice('ok', window.YurunaI18n.t("pool.added_value1_to_value2", {value1: (hid), value2: (p.poolID)}));
           var rows = document.getElementById('pool-rows').children;
           for (var i = 0; i < rows.length; i++) {
-            if (rows[i].getAttribute('data-pool-id') === p.poolId) {
+            if (rows[i].getAttribute('data-pool-id') === p.poolID) {
               Y.rowFeedback(rows[i], 'ok', window.YurunaI18n.t("pool.added_value1", {value1: (Y.shortHost(hid))}));
             }
           }
@@ -477,19 +477,19 @@
       });
     });
 
-    var delBtn = Y.el('button', { text: window.YurunaI18n.t("pool.delete_pool"), 'aria-label': window.YurunaI18n.t("pool.delete_pool_value1", {value1: (p.poolId)}) });
+    var delBtn = Y.el('button', { text: window.YurunaI18n.t("pool.delete_pool"), 'aria-label': window.YurunaI18n.t("pool.delete_pool_value1", {value1: (p.poolID)}) });
     delBtn.addEventListener('click', function () {
-      if (members.length > 0) { Y.notice('error', window.YurunaI18n.t("pool.pool_value1_has_members_remove_them_first", {value1: (p.poolId)})); return; }
+      if (members.length > 0) { Y.notice('error', window.YurunaI18n.t("pool.pool_value1_has_members_remove_them_first", {value1: (p.poolID)})); return; }
       // The empty-members check bounds the blast radius but is not a
       // confirmation: the pool, its display name and its framework and project
       // URLs still go. Every other destructive control on this service asks, in
       // these words, and one that does not is the inconsistency users learn
       // to distrust.
-      if (!window.confirm(window.YurunaI18n.t("pool.delete_pool_value1_this_cannot_be_undone", {value1: (p.poolId)}))) { return; }
+      if (!window.confirm(window.YurunaI18n.t("pool.delete_pool_value1_this_cannot_be_undone", {value1: (p.poolID)}))) { return; }
       delBtn.disabled = true;
-      Y.mutate('/api/pool?poolId=' + encodeURIComponent(p.poolId), { method: 'DELETE' }).then(function () {
+      Y.mutate('/api/pool?poolID=' + encodeURIComponent(p.poolID), { method: 'DELETE' }).then(function () {
         return load().then(function () {
-          Y.notice('ok', window.YurunaI18n.t("pool.deleted_pool_value1", {value1: (p.poolId)}));
+          Y.notice('ok', window.YurunaI18n.t("pool.deleted_pool_value1", {value1: (p.poolID)}));
         });
       }, function (e) {
         Y.notice('error', window.YurunaI18n.t("pool.delete_failed_value1", {value1: (e.message)}));
@@ -513,8 +513,8 @@
     return {
       statusTd: statusTd,
       row: {
-        tr: Y.el('tr', { 'data-pool-id': p.poolId }, [
-          Y.el('td', { text: p.poolId }),
+        tr: Y.el('tr', { 'data-pool-id': p.poolID }, [
+          Y.el('td', { text: p.poolID }),
           Y.el('td', {}, [Y.idCell(p.poolGuid)]),
           Y.el('td', { text: p.displayName || '' }),
           memCell,
@@ -523,7 +523,7 @@
           Y.el('td', {}, repositories.action ? [repositories.action, ' ', delBtn] : [delBtn])
         ]),
         values: {
-          pool: p.poolId || '',
+          pool: p.poolID || '',
           poolGuid: p.poolGuid || '',
           name: p.displayName || '',
           members: members.length,
@@ -539,11 +539,11 @@
     // control does nor which of the rows above it acts on -- and every member
     // row carries one. The visible text stays, so the button keeps its size and
     // shape; the accessible name names the target.
-    var rm = Y.el('button', { text: 'x', 'aria-label': window.YurunaI18n.t("pool.remove_host_value1_from_pool_value2", {value1: (Y.shortHost(m)), value2: (p.poolId)}) });
+    var rm = Y.el('button', { text: 'x', 'aria-label': window.YurunaI18n.t("pool.remove_host_value1_from_pool_value2", {value1: (Y.shortHost(m)), value2: (p.poolID)}) });
     rm.addEventListener('click', function () {
       // Every sibling destructive path on this service confirms, in these words.
-      if (!window.confirm(window.YurunaI18n.t("pool.remove_host_value1_from_pool_value2_this_cannot_be_undone", {value1: (m), value2: (p.poolId)}))) { return; }
-      Y.mutate('/api/pool/host?poolId=' + encodeURIComponent(p.poolId) + '&hostId=' + encodeURIComponent(m), { method: 'DELETE' })
+      if (!window.confirm(window.YurunaI18n.t("pool.remove_host_value1_from_pool_value2_this_cannot_be_undone", {value1: (m), value2: (p.poolID)}))) { return; }
+      Y.mutate('/api/pool/host?poolID=' + encodeURIComponent(p.poolID) + '&hostID=' + encodeURIComponent(m), { method: 'DELETE' })
         .then(function () {
           load();
         }, function (e) {
@@ -551,20 +551,20 @@
           Y.rowFeedback(rm.closest('tr'), 'error', window.YurunaI18n.t("pool.remove_failed_value1", {value1: (e.message)}));
         });
     });
-    return Y.el('div', {}, [Y.hostLink(m, p.poolId, goBaseUrl), ' ', rm]);
+    return Y.el('div', {}, [Y.hostLink(m, p.poolID, goBaseUrl), ' ', rm]);
   }
 
   document.getElementById('create').addEventListener('click', function () {
     // Lowercased here, so a phone keyboard that capitalized the first letter
     // still names the dns-safe id New-Pool.ps1 accepts.
-    var poolId = document.getElementById('new-poolid').value.trim().toLowerCase();
+    var poolID = document.getElementById('new-poolid').value.trim().toLowerCase();
     var display = document.getElementById('new-display').value.trim();
-    if (!poolId) { Y.notice('error', window.YurunaI18n.t("pool.enter_a_pool_id")); return; }
-    Y.mutate('/api/pool', { method: 'POST', body: { poolId: poolId, displayName: display } }).then(function () {
+    if (!poolID) { Y.notice('error', window.YurunaI18n.t("pool.enter_a_pool_id")); return; }
+    Y.mutate('/api/pool', { method: 'POST', body: { poolID: poolID, displayName: display } }).then(function () {
       document.getElementById('new-poolid').value = '';
       document.getElementById('new-display').value = '';
       return load().then(function () {
-        Y.notice('ok', window.YurunaI18n.t("pool.created_pool_value1", {value1: (poolId)}));
+        Y.notice('ok', window.YurunaI18n.t("pool.created_pool_value1", {value1: (poolID)}));
       });
     }, function (e) {
       Y.notice('error', window.YurunaI18n.t("pool.create_failed_value1", {value1: (e.message)}));

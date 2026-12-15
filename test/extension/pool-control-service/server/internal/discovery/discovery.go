@@ -32,9 +32,9 @@ type Host struct {
 	BaseURL string `json:"baseUrl"`
 	// HostID is the host's own stable id, read from its registration record.
 	// Empty when that read failed -- see the type comment.
-	HostID       string `json:"hostId,omitempty"`
+	HostID       string `json:"hostID,omitempty"`
 	Hostname     string `json:"hostname,omitempty"`
-	HostType     string `json:"hostType,omitempty"`
+	HostPlatform string `json:"hostPlatform,omitempty"`
 	FirstSeenUTC string `json:"firstSeenUtc"`
 	LastSeenUTC  string `json:"lastSeenUtc"`
 	// FoundBy is "scan" for an operator's own run and "sweep" for the timer,
@@ -185,8 +185,8 @@ func (s *Store) Add(h Host, now time.Time) bool {
 		if h.Hostname == "" {
 			h.Hostname = prev.Hostname
 		}
-		if h.HostType == "" {
-			h.HostType = prev.HostType
+		if h.HostPlatform == "" {
+			h.HostPlatform = prev.HostPlatform
 		}
 		if h.FoundBy == "" {
 			h.FoundBy = prev.FoundBy

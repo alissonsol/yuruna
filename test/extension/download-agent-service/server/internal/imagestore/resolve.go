@@ -117,7 +117,7 @@ func CodenameFor(imageKey string) (string, bool) {
 }
 
 // Supported reports whether the agent has a resolver for this identity and its
-// host type can use it. It is a statement about the identity alone: whether the
+// host platform can use it. It is a statement about the identity alone: whether the
 // resolver can actually run on THIS agent is a separate question, because a
 // best-effort family depends on tooling the agent VM may not have.
 func Supported(id ImageID) bool {
@@ -125,13 +125,13 @@ func Supported(id ImageID) bool {
 	if family == "" {
 		return false
 	}
-	// An arch the host type cannot run, or a best-effort family it does not
+	// An arch the host platform cannot run, or a best-effort family it does not
 	// take, is media no guest will ever boot from; answering for it would let
 	// any LAN client start a multi-gigabyte download that never serves a host.
-	if !slices.Contains(ArchesForHostType(id.HostType), id.Arch) {
+	if !slices.Contains(ArchitecturesForHostPlatform(id.HostPlatform), id.Arch) {
 		return false
 	}
-	if IsBestEffort(id.ImageKey) && !slices.Contains(bestEffortKeysFor(id.HostType), id.ImageKey) {
+	if IsBestEffort(id.ImageKey) && !slices.Contains(bestEffortKeysFor(id.HostPlatform), id.ImageKey) {
 		return false
 	}
 	// Only the Ubuntu ISO family has a daily preference; everything else is
@@ -175,7 +175,7 @@ func ubuntuManifest(codename, arch string) ubuntuURLs {
 	}
 }
 
-// al2023PlatformDir maps a host type + arch onto the AL2023 publisher's
+// al2023PlatformDir maps a host platform + arch onto the AL2023 publisher's
 // platform directory. Hyper-V takes the zipped VHDX; the two qemu-family hosts
 // take the native qcow2.
 //
@@ -183,19 +183,19 @@ func ubuntuManifest(codename, arch string) ubuntuURLs {
 // therefore takes the same ARM64 qcow2 the qemu hosts do and converts it to
 // VHDX itself, so answering that request with the x86-64 zip would hand it an
 // artifact of the wrong architecture in a container its converter cannot open.
-func al2023PlatformDir(hostType, arch string) (dir, suffix string, ok bool) {
-	switch hostType {
-	case HostTypeHyperV:
+func al2023PlatformDir(hostPlatform, arch string) (dir, suffix string, ok bool) {
+	switch hostPlatform {
+	case HostPlatformHyperV:
 		if arch == ArchARM64 {
 			return "kvm-arm64", ".qcow2", true
 		}
 		return "hyperv", ".zip", true
-	case HostTypeKVM:
+	case HostPlatformKVM:
 		if arch == ArchARM64 {
 			return "kvm-arm64", ".qcow2", true
 		}
 		return "kvm", ".qcow2", true
-	case HostTypeUTM:
+	case HostPlatformUTM:
 		return "kvm-arm64", ".qcow2", true
 	}
 	return "", "", false
@@ -304,7 +304,7 @@ func (r *Resolver) ubuntuDaily(ctx context.Context, u ubuntuURLs) (Resolved, err
 }
 
 // resolveUbuntuCloudImage is a fixed URL -- the shared extension-service base
-// image, one artifact per host type rather than one per service guest.
+// image, one artifact per host platform rather than one per service guest.
 func (r *Resolver) resolveUbuntuCloudImage(ctx context.Context, id ImageID) (Resolved, error) {
 	codename, ok := CodenameFor(id.ImageKey)
 	if !ok {
@@ -327,9 +327,9 @@ func (r *Resolver) resolveUbuntuCloudImage(ctx context.Context, id ImageID) (Res
 // exposes exactly one artifact plus its .sha256 sidecar per release, so the
 // first matching link is the release.
 func (r *Resolver) resolveAmazonLinux(ctx context.Context, id ImageID) (Resolved, error) {
-	dir, suffix, ok := al2023PlatformDir(id.HostType, id.Arch)
+	dir, suffix, ok := al2023PlatformDir(id.HostPlatform, id.Arch)
 	if !ok {
-		return Resolved{}, fmt.Errorf("no AL2023 platform directory for %s/%s", id.HostType, id.Arch)
+		return Resolved{}, fmt.Errorf("no AL2023 platform directory for %s/%s", id.HostPlatform, id.Arch)
 	}
 	base := "https://cdn.amazonlinux.com/al2023/os-images/latest/" + dir + "/"
 	body, err := r.getText(ctx, base)

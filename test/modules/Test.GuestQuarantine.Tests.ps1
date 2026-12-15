@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42aadd98-3c26-4f0c-9a81-eaa6c787aaa2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -140,18 +140,18 @@ Describe 'Clear-GuestQuarantineEntry' {
 
 Describe 'New-GuestQuarantineEvent (schema)' {
     It 'builds a schema-valid guest_quarantined event' {
-        $ev = New-GuestQuarantineEvent -GuestKey 'guest.a' -VMName 'test-a' -FailureClass 'ocr_timeout' -ConsecutiveFailures 3 -SkipCycles 5 -GitCommit 'abc1234' -ProjectGitCommit '' -HostType 'host.ubuntu.kvm'
+        $ev = New-GuestQuarantineEvent -GuestKey 'guest.a' -VMName 'test-a' -FailureClass 'ocr_timeout' -ConsecutiveFailures 3 -SkipCycles 5 -GitCommit 'abc1234' -ProjectGitCommit '' -HostPlatform 'host.ubuntu.kvm'
         Assert-Equal -Expected 'guest_quarantined' -Actual $ev.event
         Assert-Equal -Expected 'ocr_timeout' -Actual $ev.failureClass
         Assert-Equal -Expected 'abc1234' -Actual $ev.quarantinedUntilCommit
-        $violations = @(Test-CycleEventSchema -Record ([hashtable]$ev))
+        $violations = @(Get-CycleEventSchemaViolation -Record ([hashtable]$ev))
         Assert-Equal -Expected 0 -Actual $violations.Count -Because "schema violations: $($violations -join '; ')"
     }
     It 'drops blank context fields so the typed-string check passes' {
-        $ev = New-GuestQuarantineEvent -GuestKey 'guest.a' -VMName '' -FailureClass 'unknown' -ConsecutiveFailures 3 -SkipCycles 5 -GitCommit 'abc' -ProjectGitCommit '' -HostType ''
+        $ev = New-GuestQuarantineEvent -GuestKey 'guest.a' -VMName '' -FailureClass 'unknown' -ConsecutiveFailures 3 -SkipCycles 5 -GitCommit 'abc' -ProjectGitCommit '' -HostPlatform ''
         Assert-True (-not $ev.Contains('vmName'))   'blank vmName dropped'
-        Assert-True (-not $ev.Contains('hostType')) 'blank hostType dropped'
-        $violations = @(Test-CycleEventSchema -Record ([hashtable]$ev))
+        Assert-True (-not $ev.Contains('hostPlatform')) 'blank hostPlatform dropped'
+        $violations = @(Get-CycleEventSchemaViolation -Record ([hashtable]$ev))
         Assert-Equal -Expected 0 -Actual $violations.Count -Because "schema violations: $($violations -join '; ')"
     }
 }
@@ -241,7 +241,7 @@ Describe 'Invoke-GuestQuarantineGate + Register-GuestQuarantineOutcome (orchestr
         try {
             [void](Register-GuestQuarantineOutcome -RuntimeDir $rd -GuestKey 'guest.e' -Outcome 'fail' -FailureClass 'wait_timeout' -GitCommit 'c1' -FailuresToQuarantine 2 -SkipCycles 3)
             Assert-Equal -Expected 0 -Actual $global:__QEmitted.Count -Because 'first failure below threshold: no event'
-            [void](Register-GuestQuarantineOutcome -RuntimeDir $rd -GuestKey 'guest.e' -Outcome 'fail' -FailureClass 'wait_timeout' -VMName 'test-e' -GitCommit 'c1' -HostType 'host.ubuntu.kvm' -FailuresToQuarantine 2 -SkipCycles 3)
+            [void](Register-GuestQuarantineOutcome -RuntimeDir $rd -GuestKey 'guest.e' -Outcome 'fail' -FailureClass 'wait_timeout' -VMName 'test-e' -GitCommit 'c1' -HostPlatform 'host.ubuntu.kvm' -FailuresToQuarantine 2 -SkipCycles 3)
             Assert-Equal -Expected 1 -Actual $global:__QEmitted.Count -Because 'exactly one event on the trip'
             Assert-Equal -Expected 'guest_quarantined' -Actual $global:__QEmitted[0].event
             Assert-Equal -Expected 'guest.e' -Actual $global:__QEmitted[0].guestKey

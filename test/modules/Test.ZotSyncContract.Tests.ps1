@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4230f2fc-1a17-4a20-b766-368eff24c01c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -119,7 +119,7 @@ function Invoke-StubbedBash {
 $prewarm = (Get-SeedFileBody -Path '/usr/local/bin/zot-prewarm.sh') -split "`n"
 $settings = @($prewarm | Where-Object { $_ -match '^(ACCEPT|PREWARM_MAX|COLD_FLOOR|WARM_PLATFORMS)=' })
 $start = [array]::IndexOf($prewarm, 'warm_one() {')
-if ($start -lt 0) { throw 'The prewarm script defines no warm_one function.' }
+if ($start -lt 0) { throw 'The cache warming script defines no warm_one function.' }
 $end = $start
 while ($end -lt $prewarm.Count -and $prewarm[$end] -ne '}') { $end++ }
 $script:warmOne = ($settings + $prewarm[$start..$end]) -join "`n"

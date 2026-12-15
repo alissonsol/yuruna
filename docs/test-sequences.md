@@ -1,6 +1,8 @@
 <a id="428e4df6-0001"></a>
 
-# Sequence actions and host contracts
+<a id="sequence-actions-and-host-contracts"></a>
+
+# Actions and host contracts
 
 Authoritative reference for the actions available in sequence files
 under [`test/sequences/`](../test/sequences/) and `project/<...>/test/`,
@@ -32,7 +34,7 @@ Every step is a YAML map with exactly one of `action`, `snippet` or `step`.
 The loader expands snippets and step sentences into actions. An action step carries a free-form
 `description` shown in the cycle log. The engine substitutes `${var}`
 references (sequence-level `variables`, built-ins `${vmName}`,
-`${hostType}`, `${guestKey}`, plus `${ext:area.Method(args)}` extension
+`${hostPlatform}`, `${guestKey}`, plus `${ext:area.Method(args)}` extension
 calls) before dispatching to the per-action handler. A step succeeds
 when its handler returns `$true`; the sequence stops on the first
 failure (with retry-wrapping as documented under `retry`).
@@ -91,7 +93,7 @@ reading as a guest that never printed.
 | Name | Value |
 |---|---|
 | `${vmName}` | Current VM name. Updated mid-sequence by `saveDiskSnapshot` after a successful rename -- see [saveDiskSnapshot](#savedisksnapshot). |
-| `${hostType}` | `host.windows.hyper-v` / `host.macos.utm` / `host.ubuntu.kvm`. |
+| `${hostPlatform}` | `host.windows.hyper-v` / `host.macos.utm` / `host.ubuntu.kvm`. |
 | `${guestKey}` | `guest.<os>` key the sequence is bound to. |
 
 <a id="428e4df6-0005"></a>
@@ -126,7 +128,7 @@ reading as a guest that never printed.
   standalone-invocation fallback for `Debug-TestSequence.ps1` runs with no
   cascade context.
 - **`${hostname}` defaults to the VM name** -- that is what the guest is
-  called when nothing pins it (`New-VM` falls back to
+  called when nothing pins it (`New-YurunaVM` falls back to
   `-VMName` for cloud-init's `local-hostname`), so a sequence can match
   the shell prompt on `${hostname}` unconditionally; the sequence's own
   `variables:` block or the planner cascade overwrites it when
@@ -143,15 +145,17 @@ and no top-level import is needed in this module.
 
 <a id="428e4df6-0006"></a>
 
-### New-VM-consumed variables
+<a id="new-vm-consumed-variables"></a>
 
-Five sequence `variables:` are also forwarded to the per-guest `New-VM.ps1`
+### New-YurunaVM-consumed variables
+
+Five sequence `variables:` are also forwarded to the per-guest `New-GuestVM.ps1`
 when it declares the matching parameter (a "declare-or-drop" rule -- a guest
 that does not take the parameter ignores it, logged on the Verbose
 stream). They cascade top-down like any other variable, so a top-level
 sequence sets the value for its whole chain:
 
-| Variable | New-VM param | Effect | Default when unset |
+| Variable | New-YurunaVM param | Effect | Default when unset |
 |---|---|---|---|
 | `username` | `-Username` | cloud-init account | per-guest (`yuuser24`) |
 | `hostname` | `-Hostname` | cloud-init `local-hostname` | the VM name |
@@ -175,7 +179,7 @@ Windows guest running WSL2). It is consumed by the Hyper-V guest scripts
 (`guest.windows.11`, `guest.ubuntu.server.24`, `guest.ubuntu.server.26`);
 KVM and UTM guests drop it (nested virtualization is a host-level setting
 on KVM and unavailable on UTM). Hyper-V supports it only on AMD64 hosts:
-on an ARM64 host a `true` request fails the New-VM step fast, before any
+on an ARM64 host a `true` request fails the New-YurunaVM step fast, before any
 VM state is created, instead of failing later at VM start with
 "this platform does not support nested virtualization". Example:
 
@@ -296,7 +300,7 @@ snapshotPolicy:
     - automation/yuruna-host-locate.sh
     - test/modules/Test.Ssh.psm1
     - test/modules/Test.Config.psm1
-    - test/modules/Test.CachingProxyService.psm1
+    - test/modules/Test.CachingProxy.psm1
 ```
 
 The producer's `saveDiskSnapshot` stores a managed marker, checkout revisions
@@ -394,7 +398,7 @@ Schema: [`test/schemas/snippets.schema.yml`](../test/schemas/snippets.schema.yml
   a reference cycle is a fatal error.
 - **Each use gets its own copy.** `Expand-StepList` copies the steps and
   expands snippets and sentences inside both `retry.steps` and
-  `stepsAfterVmRestart`. All nested sentences share the enclosing sequence's
+  `stepsAfterVMRestart`. All nested sentences share the enclosing sequence's
   default surface and phrase library, which loads once on first use. The
   resolver tracks active snippet names to detect cycles, bounds nesting depth
   and includes the step path in form errors, such as `workload[3].steps[1]`.
@@ -406,7 +410,7 @@ Schema: [`test/schemas/snippets.schema.yml`](../test/schemas/snippets.schema.yml
   names, so a typo fails fast instead of silently dropping steps.
 
 Every sequence in the framework and the project tree is read (and thus
-snippet-expanded) by [`Test-Config.ps1`](../test/Test-Config.ps1), so a
+snippet-expanded) by [`Test-RunnerConfig.ps1`](../test/Test-RunnerConfig.ps1), so a
 broken or missing snippet reference is caught before a cycle starts.
 
 <a id="428e4df6-000d"></a>
@@ -462,7 +466,7 @@ workload:
 
 A step sentence accepts no other key. It is written wherever an action step
 is in a guest sequence (a file with `guestPrerequisites:`): in `component` and
-`workload`, under `steps` and `stepsAfterVmRestart` of a `retry`, and in a
+`workload`, under `steps` and `stepsAfterVMRestart` of a `retry`, and in a
 snippet such a sequence uses. An orchestration sequence takes none.
 
 - **Words.** The fixed words of a sentence match without regard to case or
@@ -491,7 +495,7 @@ snippet such a sequence uses. An orchestration sequence takes none.
 - **Step numbers.** `-StartStep` and `-StopStep` count the generated steps, as
   they do for snippets: `login` occupies two positions.
 - **Errors.** Every error is raised when the file is read, so
-  [`Test-Config.ps1`](../test/Test-Config.ps1) reports it before a cycle
+  [`Test-RunnerConfig.ps1`](../test/Test-RunnerConfig.ps1) reports it before a cycle
   starts. A sentence that matches no phrase names the file and the step's
   position (for example `workload[3]`), shows the sentence with each word
   that is not in the vocabulary as `***`, and lists the three nearest
@@ -609,7 +613,7 @@ phrases:
   ordinal order, so the order is the same on every file system. A sequence
   read from outside a framework checkout, such as a project working tree
   beside it, uses the library of the framework that reads it.
-- Every `_phrases.yml` is checked by [`Test-Config.ps1`](../test/Test-Config.ps1),
+- Every `_phrases.yml` is checked by [`Test-RunnerConfig.ps1`](../test/Test-RunnerConfig.ps1),
   also when no sequence uses it.
 
 Schema: [`test/schemas/phrases.schema.yml`](../test/schemas/phrases.schema.yml).
@@ -649,7 +653,7 @@ a real snapshot name such as the workload's `requiresSnapshot` /
   place; only when the step set `restoreOnContinue: true` (and `id`
   names an existing snapshot) does it call
   [`Restore-VMDiskSnapshot`](#restore-vmdisksnapshot) with `breakpoint.id`
-  then [`Start-VM`](#yurunahost-contract) (snapshot restore always
+  then [`Start-YurunaVM`](#yurunahost-contract) (snapshot restore always
   leaves the VM stopped) before resuming.
 
 <a id="428e4df6-0010"></a>
@@ -701,7 +705,7 @@ rm "$(cat <cycleGuestDataFolder>/.yuruna-break-NNN.lock | grep marker | ...)"
 
 The HTTP and direct-write paths are indistinguishable from the UI
 Continue button to the sequence, so they honor `restoreOnContinue` the
-same way: in place by default, snapshot-restore + `Start-VM` only when
+same way: in place by default, snapshot-restore + `Start-YurunaVM` only when
 the step opted in.
 
 Login after a snapshot-restore is **the sequence author's
@@ -722,7 +726,7 @@ similar steps after the breakpoint.
 > and Yuruna can't infer that from the YAML. A `breakpoint` (optionally paired with a
 > [`saveDiskSnapshot`](#savedisksnapshot)) is the author's explicit
 > assertion that "resumption here is well-defined", which is also what
-> snapshot-restore + Start-VM materializes at runtime. For ad-hoc dev
+> snapshot-restore + Start-YurunaVM materializes at runtime. For ad-hoc dev
 > iteration on a specific step, [`Debug-TestSequence.ps1`](../test/Debug-TestSequence.ps1)
 > takes `-StartStep` / `-StopStep` and indexes into the concatenated
 > dependency chain.
@@ -880,7 +884,7 @@ Revert the VM to a previously saved disk-only snapshot via the
 [`Restore-VMDiskSnapshot`](#restore-vmdisksnapshot) contract, then start
 the VM so the next step interacts with a live guest. The host driver
 stops the VM first if running, restores the disk, and the sequence
-engine then calls [`Start-VM`](#other-contract-surface) (Hyper-V / KVM / UTM all
+engine then calls [`Start-YurunaVM`](#other-contract-surface) (Hyper-V / KVM / UTM all
 implement the contract). No RAM state is restored -- guest boots fresh
 from the snapshot disk, so re-DHCP and SSH re-handshake are expected
 (gate downstream consumers on `sshWaitReady`, and on-screen consumers
@@ -899,8 +903,8 @@ sequence so the address returns to the pool instead of lingering until
 lease expiry (keeps a churning fleet from exhausting a shared LAN's DHCP
 pool). In GUI mode types `bash /usr/local/lib/yuruna/yuruna-network.sh
 release` on the guest console for Ubuntu / Amazon Linux guests;
-Windows.11 is a no-op reminder (TODO). Uses the `Send-Text` and
-`Send-Key` host I/O contracts.
+Windows.11 is a no-op reminder (TODO). Uses the `Send-VMText` and
+`Send-VMKey` host I/O contracts.
 
 | Parameter | Type | Notes |
 |---|---|---|
@@ -941,7 +945,7 @@ the prior step succeeded; on prior-step failure, it validates the
 snapshot exists (and matches the
 [snapshot manifest](definition.md#snapshot-manifest-sidecars), if one
 was written), runs [`Restore-VMDiskSnapshot`](#restore-vmdisksnapshot),
-then `Start-VM`, and clears the engine's `LastFailed*` markers so the
+then `Start-YurunaVM`, and clears the engine's `LastFailed*` markers so the
 sequence continues with a clean guest.
 
 | Parameter | Type | Notes |
@@ -985,8 +989,8 @@ whose click may have reached the guest ends the block with the reason
 |---|---|---|
 | `maxAttempts` | integer | Default `3`, must be `>= 1`. |
 | `steps` | array | Step objects, recursive (same shape as a top-level `steps:`). |
-| `restartVmBeforeRetry` | string | Optional. `coldPowerCycle` cold-restarts a guest after a safe login-wait timeout, or an untyped password wait ended by a display stall, on Windows Hyper-V (AMD64 or ARM64), Ubuntu KVM, and macOS UTM. Another attempt must remain. `arm64HyperVColdPowerCycle` retains its native ARM64 Hyper-V restriction for existing sequences. `arm64HyperVInstallerBoot` provides the separately gated initial-installer recovery described below. |
-| `stepsAfterVmRestart` | array | Optional recursive steps run only after that cold restart succeeds. Use this to restore or settle boot state (for example, re-answering an installer confirmation or waiting for an installed guest's console) before the next attempt. |
+| `restartVMBeforeRetry` | string | Optional. `coldPowerCycle` cold-restarts a guest after a safe login-wait timeout, or an untyped password wait ended by a display stall, on Windows Hyper-V (AMD64 or ARM64), Ubuntu KVM, and macOS UTM. Another attempt must remain. `arm64HyperVColdPowerCycle` retains its native ARM64 Hyper-V restriction for existing sequences. `arm64HyperVInstallerBoot` provides the separately gated initial-installer recovery described below. |
+| `stepsAfterVMRestart` | array | Optional recursive steps run only after that cold restart succeeds. Use this to restore or settle boot state (for example, re-answering an installer confirmation or waiting for an installed guest's console) before the next attempt. |
 
 The portable cold-restart mode accepts the bounded first-login flow used by
 the Ubuntu startup sequences: console redraw keys and a login wait, optionally
@@ -1069,7 +1073,7 @@ of the DVD when it installs the bootloader, so without that step a wedge
 between the bootloader and the late-commands would boot a target that lacks
 the changes its late-commands make: the first login would skip the forced password change
 and the sequence would fail later on a missing `Current password` prompt. With
-the DVD first, the guest reinstalls and `stepsAfterVmRestart` answers the
+the DVD first, the guest reinstalls and `stepsAfterVMRestart` answers the
 installer confirmation again. Recovery ends if selecting exactly one
 installer DVD fails; a failure after the stop leaves the VM stopped for
 inspection. A missing selection capability is detected before stopping the
@@ -1135,7 +1139,7 @@ configured watchdog budget. With the shipped 3600-second watchdog, the
 
 <a id="428e4df6-0039"></a>
 
-### startVm
+### startVM
 
 Wait for a guest-requested clean shutdown, optionally change the processor
 count of an ARM64 Hyper-V guest while it is off, then start it through the host
@@ -1164,7 +1168,7 @@ console frame and OCR text at that moment, and the host sampler's livelock
 verdict, and the guest is recorded as silent (`firstGuestSilenceUtc`). A step
 with `installPowerOff` instead keeps the action's `provisioning_failure`, with
 the same evidence and no silence marker, because no shutdown was requested.
-Otherwise, precede it with `stopVm` so the shutdown itself is requested and
+Otherwise, precede it with `stopVM` so the shutdown itself is requested and
 observed through the host.
 
 <a id="428e4df6-0048"></a>
@@ -1178,7 +1182,7 @@ Windows start sequence answers the prompt when the host builder leaves it open.
 
 <a id="428e4df6-003b"></a>
 
-### stopVm
+### stopVM
 
 Request a guest shutdown through the host driver and wait for the VM to report
 stopped. This replaces typing a power-off command into the console: a guest
@@ -1206,7 +1210,7 @@ Disk-only snapshot of the sequence's VM via the
 [`Save-VMDiskSnapshot`](#save-vmdisksnapshot--rename-vm) contract. It first
 RENAMES the VM (and relocates its storage, where supported) to the
 snapshot id before taking the snapshot, so the next cycle's
-[`Remove-TestVMFiles.ps1`](../test/Remove-TestVMFiles.ps1) -- which sweeps
+[`Remove-TestVM.ps1`](../test/Remove-TestVM.ps1) -- which sweeps
 every VM whose name matches the `test-*` prefix -- leaves the persisted
 VM alone. After a successful rename the engine updates its internal
 `$VMName` to the snapshot id, so subsequent steps target the persisted
@@ -1218,12 +1222,12 @@ that name left behind.
 |---|---|---|
 | `id` | string | Required. **Snapshot name AND the new VM name** -- must be valid as a VM name on every host you target. Dots, dashes, underscores, alphanumerics are safe; `/`, `:`, embedded `"` are not. |
 
-VM is stopped before the snapshot (graceful -> `Stop-VMForce` fallback)
+VM is stopped before the snapshot (graceful -> `Stop-YurunaVMForce` fallback)
 and left stopped -- a sequence wanting to keep going must explicitly
 start the VM. Pre-existing snapshots with the same id are overwritten.
 
 Per-host backend and rename support: see
-[Save-VMDiskSnapshot + Rename-VM](#save-vmdisksnapshot--rename-vm).
+[Save-VMDiskSnapshot + Rename-YurunaVM](#save-vmdisksnapshot--rename-vm).
 
 <a id="428e4df6-003a"></a>
 
@@ -1251,7 +1255,7 @@ the address proven before. The
 complete names why in `reason`: `ssh-timeout`, `ssh-not-ready`, `ssh-failed`,
 or `samples-incomplete`.
 Ubuntu Server 26 places these captures before clean shutdown and after the
-existing SSH readiness or console login steps. `startVm` separately brackets
+existing SSH readiness or console login steps. `startVM` separately brackets
 the offline processor change with bounded host Hyper-V context.
 
 Raw text, parsed samples, and analysis are written under the guest's cycle
@@ -1461,7 +1465,7 @@ step.
 **Checks before the first capture.** In this order: the options (a `match`,
 `nth` or `click` outside the values above, no usable label, or a label with no
 letter or digit under `match: word`), a pointer provider for the host
-(`Test-HostIOActionAvailable` for `Send-Click`) and a Tesseract install
+(`Test-HostIOActionAvailable` for `Send-VMClick`) and a Tesseract install
 (`Find-Tesseract`). The first that is missing fails the step at once, as
 `plan_invalid`, and a `retry` around it stops after one attempt. A host whose
 pointer provider cannot send the requested click kind (Hyper-V and UTM send
@@ -1749,7 +1753,7 @@ step.
 
 Three modules carry the contract:
 
-- **[`Test.SequenceAction.psm1`](../test/modules/Test.SequenceAction.psm1)** --
+- **[`Test.Action.psm1`](../test/modules/Test.Action.psm1)** --
   registry primitives (`Register-`, `Get-`, `Invoke-`,
   `Test-...HasHandler`, `Clear-`). Owns the field shape and the
   `FailureClass` / `Severity` / `SuggestedRecoveries` value sets.
@@ -1789,14 +1793,14 @@ dispatch.
 | `Vars`                 | `hashtable` (writable)        | Variable scope. `Expand-Variable` reads from it; some actions write back.    |
 | `VMName`               | `string`                      | Target VM name on the current host.                                        |
 | `GuestKey`             | `string`                      | Planner identity for the guest (e.g. `ubuntu.server.24`).                  |
-| `HostType`             | `string`                      | Host platform (`host.windows.hyper-v`, `host.macos.utm`, `host.ubuntu.kvm`, ...).         |
+| `HostPlatform`             | `string`                      | Host platform (`host.windows.hyper-v`, `host.macos.utm`, `host.ubuntu.kvm`, ...).         |
 | `LogDir`               | `string`                      | Per-cycle log directory.                                                   |
 | `RuntimeDir`           | `string`                      | Per-cycle runtime/control-flag directory.                                  |
 | `ScreenshotDir`        | `string`                      | Where OCR snapshots and screenshots go.                                    |
 | `SequencePath`         | `string`                      | Path to the YAML sequence currently being executed.                        |
 | `Description`          | `string`                      | Engine-expanded human description for this step.                           |
 | `ShowSensitive`        | `bool`                        | When `$true`, masked text (passwords) may be logged literally.             |
-| `ExpandVariable`       | `scriptblock` reference       | Live `Expand-Variable` function (Test.SequenceAction does not import it).  |
+| `ExpandVariable`       | `scriptblock` reference       | Live `Expand-Variable` function (Test.Action does not import it).  |
 | `DefaultTimeoutSeconds`| `int`                         | Engine default for actions that take a `timeoutSeconds:` field.              |
 | `DefaultPollSeconds`   | `int`                         | Engine default for actions that poll.                                        |
 | `DefaultCharDelayMs`   | `int`                         | Engine default per-character delay for text-typing actions.                  |
@@ -1834,14 +1838,14 @@ A bare `return` (no value) is coerced to `$false`. Always be explicit.
 |----------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `Name`               | `[string]` (mandatory)                                                                                                                                                                                                                                                                         | Verb as it appears in YAML `action:` fields. Case-sensitive on read, OrdinalIgnoreCase on registry lookup.                                                  |
 | `FailureLabel`       | `[scriptblock]` `param($Context)` -> `[string]`                                                                                                                                                                                                                                                 | Builds the human-readable failure label. Defaults to the action name when omitted.                                                                            |
-| `HostIORequirement`  | `[string[]]` from `Send-Key`, `Send-Text`, `Send-Click`                                                                                                                                                                                                                                        | Consumed by `Test-CyclePlanCapability` to refuse cycles on hosts that can't drive the needed I/O.                                                           |
+| `HostIORequirement`  | `[string[]]` from `Send-VMKey`, `Send-VMText`, `Send-VMClick`                                                                                                                                                                                                                                        | Consumed by `Test-CyclePlanCapability` to refuse cycles on hosts that can't drive the needed I/O.                                                           |
 | `HostCommandRequirement` | `[string[]]` of host command names, such as `ssh`                                                                                                                                                                                                                                              | Host commands the Handler runs, looked up with `Get-Command -CommandType Application` the way `Invoke-BoundedNativeCommand` finds what it launches. `Test-CyclePlanCapability` refuses a plan whose steps need one this host lacks, as `plan_invalid`, before any VM is built. `sshWaitReady`, `sshExec` and `sshFetchAndExecute` declare `ssh` and `ssh-keygen`. |
 | `OcrRequired`        | `[bool]`                                                                                                                                                                                                                                                                                       | `$true` when the action needs at least one enabled OCR provider.                                                                                              |
 | `OcrEngineRequirement` | `[string[]]` of OCR provider names, such as `tesseract` | The OCR providers, named as `Register-OcrProvider` names them, that the Handler calls directly whatever providers are enabled. `Test-CyclePlanCapability` refuses a plan whose steps need one this host lacks (`missingOcrEngine`), as `plan_invalid`. `tapOn` declares `tesseract`. |
 | `Description`        | `[string]`                                                                                                                                                                                                                                                                                     | Free-form note carried on the entry. Nothing in the engine reads it; it is there for `Get-SequenceAction` consumers (matrix dumps, docs generators).         |
 | `Aliases`            | `[string[]]`                                                                                                                                                                                                                                                                                   | Alternate YAML names that resolve to the same entry (legacy renames).                                                                                       |
 | `Handler`            | `[scriptblock]` `param([hashtable]$c)` -> `[bool]`                                                                                                                                                                                                                                              | The body that runs when the action dispatches.                                                                                                                |
-| `FailureClass`       | `ValidateSet`: `ocr_timeout`, `console_flooded`, `network_timeout`, `credential_expired`, `host_io_blocked`, `pattern_matched_failure`, `retry_exhausted`, `snapshot_restore_failed`, `script_error`, `wait_timeout`, `extension_error`, `instrumentation_failure`, `provisioning_failure`, `bootstrap_sync`, `plan_invalid`, `elevation_required`, `project_access_denied`, `host_network_degraded`, `ip_not_discovered`, `payload_unavailable`, `pool_storage_full`, `dhcp_identity_unbounded`, `lab_dependency_down`, `input_lost`, `hypervisor_unresponsive`, `source_integrity`, `vm_not_stopped`, `guest_run_lost`, `guest_kernel_stalled`, `guest_display_stalled`, `web_step_failed`, `unknown` | Machine-readable failure category for downstream routing (no regex-on-label needed). The canonical list lives in `Test.FailureTaxonomy.psm1`; the ValidateSet is a literal copy because an attribute argument must be a constant expression, and `Assert-FailureTaxonomyInSync` at module load catches the two drifting apart. |
+| `FailureClass`       | `ValidateSet`: `ocr_timeout`, `console_flooded`, `network_timeout`, `credential_expired`, `host_io_blocked`, `pattern_matched_failure`, `retry_exhausted`, `snapshot_restore_failed`, `script_error`, `wait_timeout`, `extension_error`, `instrumentation_failure`, `provisioning_failure`, `bootstrap_sync`, `plan_invalid`, `elevation_required`, `project_access_denied`, `host_network_degraded`, `ip_not_discovered`, `payload_unavailable`, `pool_storage_full`, `dhcp_identity_unbounded`, `lab_dependency_down`, `input_lost`, `hypervisor_unresponsive`, `source_integrity`, `image_media_required`, `vm_not_stopped`, `guest_run_lost`, `guest_kernel_stalled`, `guest_display_stalled`, `web_step_failed`, `unknown` | Machine-readable failure category for downstream routing (no regex-on-label needed). The canonical list lives in `Test.FailureTaxonomy.psm1`; the ValidateSet is a literal copy because an attribute argument must be a constant expression, and `Assert-FailureTaxonomyInSync` at module load catches the two drifting apart. |
 | `Severity`           | `ValidateSet`: `hard`, `soft`, `unknown`                                                                                                                                                                                                                                                       | `soft` = retry is plausible; `hard` = retry won't help (e.g. snapshot restore failed); `unknown` = no claim either way.                                     |
 | `SuggestedRecoveries`| `[string[]]` -- free-form, ordered                                                                                                                                                                                                                                                              | Hints for an autonomous remediation loop. Common values: `retry_immediately`, `retry_with_backoff`, `restart_from_snapshot`, `operator_intervention_required`. A token outside the remediation dispatcher's vocabulary warns at registration. |
 | `UsesWaitSignals`    | `[bool]`                                                                                                                                                                                                                                                                                       | **Changes engine behavior.** `$true` lets the engine append `-- matched failurePattern "..."` to the step's failure label when the action short-circuited on an anti-pattern. Set it on any action that writes that signal: without it the step is labeled as a plain "pattern not found within Ns" timeout, so the ERROR banner and `last_failure.json` both hide the real cause -- a guest process that crashed and printed why. |
@@ -1900,20 +1904,20 @@ An action that drives host I/O adds the `HostIORequirement` plus a
 
 ```
 Register-SequenceAction -Name 'pressKey' -ReplaySafety 'input' `
-    -HostIORequirement @('Send-Key') -OcrRequired $false `
+    -HostIORequirement @('Send-VMKey') -OcrRequired $false `
     -FailureClass 'host_io_blocked' -Severity 'soft' `
     -SuggestedRecoveries @('retry_immediately') `
     -Description 'Send a single named keystroke.' `
     -FailureLabel { param($c) "pressKey: $($c.Step.name)" } `
     -Handler {
         param([hashtable]$c)
-        return [bool](Test.SequenceEngine\Send-Key `
-            -HostType $c.HostType -VMName $c.VMName `
+        return [bool](Test.SequenceEngine\Send-VMKey `
+            -HostPlatform $c.HostPlatform -VMName $c.VMName `
             -KeyName $c.Step.name)
     }
 ```
 
-The `Test.SequenceEngine\Send-Key` qualified call is mandatory, not
+The `Test.SequenceEngine\Send-VMKey` qualified call is mandatory, not
 stylistic -- see [Naming collisions to watch](#naming-collisions-to-watch).
 
 <a id="428e4df6-002e"></a>
@@ -1930,7 +1934,7 @@ stylistic -- see [Naming collisions to watch](#naming-collisions-to-watch).
    [`Test.SequenceHandler.psm1`](../test/modules/Test.SequenceHandler.psm1).
 3. Fill in the metadata: `FailureClass` (pick from the ValidateSet --
    if none fits, prefer `unknown` over inventing a new class without
-   updating the ValidateSet in `Test.SequenceAction.psm1`), `Severity`,
+   updating the ValidateSet in `Test.Action.psm1`), `Severity`,
    ordered `SuggestedRecoveries`.
 4. Write the Handler body. Use `$c.ExpandVariable` for any
    user-supplied string fields; `$c.Vars` for variable expansion
@@ -1983,7 +1987,9 @@ know what happens on each host.
 
 <a id="428e4df6-0030"></a>
 
-### `Save-VMDiskSnapshot` + `Rename-VM`
+<a id="save-vmdisksnapshot--rename-vm"></a>
+
+### `Save-VMDiskSnapshot` + `Rename-YurunaVM`
 
 Backs the [`saveDiskSnapshot`](#savedisksnapshot) action. Two
 operations run in sequence through the shared save
@@ -1997,7 +2003,7 @@ fails, after renaming the VMs back.
 
 #### Hyper-V -- full support
 
-- **Snapshot:** stop VM (`Stop-VM` graceful, `Stop-VMForce` fallback
+- **Snapshot:** stop VM (`Stop-YurunaVM` graceful, `Stop-YurunaVMForce` fallback
   that escalates to killing `vmwp.exe`), drop any prior disk-only snapshot with
   the same ID, then call `Hyper-V\Checkpoint-VM` on the offline guest. With
   no RAM to capture, the resulting `.avhdx` differencing disk + `.vmrs`
@@ -2007,7 +2013,7 @@ fails, after renaming the VMs back.
   <VirtualHardDiskPath>\<id>\`. The storage move is essential --
   Hyper-V's rename only touches the registry, leaving VHDX files at the
   old path. Without the move,
-  [`Remove-OrphanedVMFiles.ps1`](../host/windows.hyper-v/Remove-OrphanedVMFiles.ps1)
+  [`Remove-OrphanedVMArtifact.ps1`](../host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1)
   on the next cycle would reclaim the orphan dir and kill the persisted
   snapshot.
 
@@ -2039,7 +2045,7 @@ fails, after renaming the VMs back.
 
 UTM has no first-class rename API, and macOS 26 builds mark the
 AppleScript `name` property of `virtual machine` as read-only, so
-Rename-VM performs direct on-disk surgery while UTM is offline:
+Rename-YurunaVM performs direct on-disk surgery while UTM is offline:
 
 - **Snapshot:** stop VM (`utmctl stop`), 2-second settle pause (QEMU
   helper can keep the qcow2 open briefly), then for each `*.qcow2`
@@ -2100,7 +2106,9 @@ reading of `Get-VMDiskSnapshotState`, which answers `present`, `absent` or
 
 <a id="428e4df6-0036"></a>
 
-### `Send-Text`, `Send-Key`, `Send-Click`
+<a id="send-text-send-key-send-click"></a>
+
+### `Send-VMText`, `Send-VMKey`, `Send-VMClick`
 
 Back the keystroke and click actions. The mechanism differs sharply
 per host (and per the sequence's own `keystrokeMechanism`):
@@ -2118,9 +2126,9 @@ per-host driver routes the gui vs ssh backend.
 
 ### Other contract surface
 
-For VM lifecycle (`New-VM`, `Start-VM`, `Stop-VM`, `Remove-VM`,
-`Get-VMState`), image fetch (`Get-Image`, `Get-ImagePath`),
-discovery (`Wait-VMIP`, `Get-VMIP`, `Get-VMMac`), networking,
+For VM lifecycle (`New-YurunaVM`, `Start-YurunaVM`, `Stop-YurunaVM`, `Remove-YurunaVM`,
+`Get-VMState`), image fetch (`Save-YurunaVMImage`, `Get-YurunaVMImagePath`),
+discovery (`Wait-VMIP`, `Get-VMIP`, `Get-VMMacAddress`), networking,
 caching proxy port maps, and host-side proxy:
 see [Test harness -- Yuruna.Host contract](test-harness.md#yurunahost-contract) for the per-function
 summary, and each driver's source under
@@ -2133,8 +2141,8 @@ canonical signatures.
 
 ## Naming collisions to watch
 
-`Yuruna.Host` exports `New-VM`, `Start-VM`, `Stop-VM`, `Remove-VM`,
-`Rename-VM` -- every one of these is also a cmdlet name in Windows'
+`Yuruna.Host` exports `New-YurunaVM`, `Start-YurunaVM`, `Stop-YurunaVM`, `Remove-YurunaVM`,
+`Rename-YurunaVM` -- every one of these is also a cmdlet name in Windows'
 `Hyper-V` module. Per-guest scripts under
 [`host/windows.hyper-v/`](../host/windows.hyper-v) that import
 `Yuruna.Host.psm1` AND call those cmdlets directly to drive Hyper-V
@@ -2142,11 +2150,11 @@ must qualify with `Hyper-V\` (e.g. `Hyper-V\Rename-VM -Name ...`).
 `Get-VM`, `Set-VM`, `Set-VMMemory`, `Add-VMDvdDrive`, `Enable-VMTPM`
 are NOT in `Yuruna.Host`'s exports and remain safe unqualified.
 
-The same hazard reaches into Handler bodies: `Send-Key` is also a
+The same hazard reaches into Handler bodies: `Send-VMKey` is also a
 platform cmdlet name in some host modules, so a Handler calling host
 I/O must qualify with `Test.SequenceEngine\` (e.g.
-`Test.SequenceEngine\Send-Key`). The rule extends to `New-VM` /
-`Start-VM` / `Stop-VM` / `Remove-VM` and any other contract export
+`Test.SequenceEngine\Send-VMKey`). The rule extends to `New-YurunaVM` /
+`Start-YurunaVM` / `Stop-YurunaVM` / `Remove-YurunaVM` and any other contract export
 whose unqualified name collides with a platform cmdlet.
 
 ---
@@ -2155,6 +2163,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

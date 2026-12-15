@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42670b9e-4ecd-4c4f-b0e0-628a4e11334c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,7 +28,7 @@
     See https://yuruna.link/428405a0-0011 for platform and elevation details.
 
 .PARAMETER ReferenceHost
-    Network name or IP address of the host to copy from. Any host type
+    Network name or IP address of the host to copy from. Any host platform
     (macos.utm / ubuntu.kvm / windows.hyper-v).
 
 .PARAMETER ReferencePort
@@ -45,7 +45,7 @@
     warning.
 
 .PARAMETER SkipValidation
-    Skip the final test/Test-Config.ps1 run.
+    Skip the final test/Test-RunnerConfig.ps1 run.
 
 .PARAMETER NoPool
     Sync the reference config but do NOT join the pool: the pool + networkStorage
@@ -104,7 +104,7 @@ foreach ($k in @('WhatIf', 'Confirm')) {
 Initialize-HostSetupModule -RepoRoot $RepoRoot -BoundParameters $bootstrapParams
 
 # --- REGION: Synchronize host configuration
-Import-Module (Join-Path $RepoRoot 'test/modules/Test.ConfigServiceSync.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostConfigSync.psm1') -Force -DisableNameChecking
 
 Sync-HostConfiguration -ReferenceHost $ReferenceHost -ReferencePort $ReferencePort -RepoRoot $RepoRoot `
     -InternalAuthenticationKey $InternalAuthenticationKey -NonInteractive:$NonInteractive -SkipValidation:$SkipValidation -NoPool:$NoPool `

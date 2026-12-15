@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 427dfb8c-82bb-4431-af76-61f416d968b1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -78,9 +78,9 @@ function New-FixtureRunner {
     $directory = Join-Path $fixtureRoot '.runner-tools'
     $null = New-Item -ItemType Directory -Force -Path $directory
     $runner = Join-Path $directory 'Invoke-TestSuite.ps1'
-    $shim = Join-Path $directory '_InvokeOneSuite.ps1'
+    $shim = Join-Path $directory 'Invoke-SingleTestSuite.ps1'
     [IO.File]::WriteAllBytes($runner, [IO.File]::ReadAllBytes($script:Runner))
-    $shimText = [IO.File]::ReadAllText((Join-Path (Split-Path -Parent $script:Runner) '_InvokeOneSuite.ps1'))
+    $shimText = [IO.File]::ReadAllText((Join-Path (Split-Path -Parent $script:Runner) 'Invoke-SingleTestSuite.ps1'))
     $marker = '    Import-Module $pesterModule.Path -Force -ErrorAction Stop'
     if ([regex]::Matches($shimText, [regex]::Escape($marker)).Count -ne 1) {
         throw 'The fixture shim cannot identify exactly one Pester import.'

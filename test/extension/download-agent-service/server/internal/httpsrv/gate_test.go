@@ -108,7 +108,7 @@ func login(t *testing.T, srv *httptest.Server, code string) *http.Response {
 // rules (window, ceiling, forgery, who verifies it) live in the labgate suite.
 func TestAControlProofFromTheDashboardUnlocksTheGatedRoutes(t *testing.T) {
 	const internalAuthKey = "internal-auth-key-for-the-whole-pool"
-	srv, _ := newServer(t, Options{AuthToken: internalAuthKey})
+	srv, _ := newServer(t, Options{InternalAuthenticationKey: internalAuthKey})
 
 	if r := post(t, srv, imgPath+"/refresh"+imgQuery, "", nil); r.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("no session = %d, want 401", r.StatusCode)
@@ -147,14 +147,14 @@ func hmacB64(key, data string) string {
 }
 
 func TestAValidLabTokenGrantsASessionForTheGatedRoutes(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
+	agg := newFakeAggregator(t, labToken)
 	srv, f := newServer(t, Options{AggregatorURL: agg.srv.URL})
 
 	if r := post(t, srv, imgPath+"/refresh"+imgQuery, "", nil); r.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("no session = %d, want 401", r.StatusCode)
 	}
 
-	resp := login(t, srv, labCode)
+	resp := login(t, srv, labToken)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("login with the displayed code = %d, want 200", resp.StatusCode)
 	}
@@ -162,8 +162,8 @@ func TestAValidLabTokenGrantsASessionForTheGatedRoutes(t *testing.T) {
 	if len(cookies) == 0 {
 		t.Fatal("login minted no session cookie")
 	}
-	if got := agg.calls(); len(got) != 1 || got[0] != labCode {
-		t.Fatalf("aggregator was asked %v, want exactly [%s]", got, labCode)
+	if got := agg.calls(); len(got) != 1 || got[0] != labToken {
+		t.Fatalf("aggregator was asked %v, want exactly [%s]", got, labToken)
 	}
 	if r := post(t, srv, imgPath+"/refresh"+imgQuery, "", cookies); r.StatusCode != http.StatusAccepted {
 		t.Fatalf("with the session = %d, want 202", r.StatusCode)
@@ -174,7 +174,7 @@ func TestAValidLabTokenGrantsASessionForTheGatedRoutes(t *testing.T) {
 }
 
 func TestARejectedLabTokenLeavesTheMutatingRoutesShut(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
+	agg := newFakeAggregator(t, labToken)
 	srv, _ := newServer(t, Options{AggregatorURL: agg.srv.URL})
 
 	resp := login(t, srv, "zz9999")
@@ -194,21 +194,21 @@ func TestARejectedLabTokenLeavesTheMutatingRoutesShut(t *testing.T) {
 func TestAnUnavailableAggregatorFailsClosedNamingTheReason(t *testing.T) {
 	// Three ways the check cannot be made, one answer: never an open gate.
 	t.Run("unreachable", func(t *testing.T) {
-		agg := newFakeAggregator(t, labCode)
+		agg := newFakeAggregator(t, labToken)
 		url := agg.srv.URL
 		agg.srv.Close() // nothing is listening on that port any more
 		srv, _ := newServer(t, Options{AggregatorURL: url})
-		assertLabTokenUnavailable(t, login(t, srv, labCode))
+		assertLabTokenUnavailable(t, login(t, srv, labToken))
 	})
 	t.Run("exchange disabled", func(t *testing.T) {
-		agg := newFakeAggregator(t, labCode)
+		agg := newFakeAggregator(t, labToken)
 		agg.force(http.StatusServiceUnavailable)
 		srv, _ := newServer(t, Options{AggregatorURL: agg.srv.URL})
-		assertLabTokenUnavailable(t, login(t, srv, labCode))
+		assertLabTokenUnavailable(t, login(t, srv, labToken))
 	})
 	t.Run("no aggregator configured", func(t *testing.T) {
-		srv, _ := newServer(t, Options{AuthToken: internalAuthKey})
-		assertLabTokenUnavailable(t, login(t, srv, labCode))
+		srv, _ := newServer(t, Options{InternalAuthenticationKey: internalAuthKey})
+		assertLabTokenUnavailable(t, login(t, srv, labToken))
 	})
 }
 
@@ -231,7 +231,7 @@ func assertLabTokenUnavailable(t *testing.T, resp *http.Response) {
 func TestAMalformedLabTokenNeverReachesTheAggregator(t *testing.T) {
 	// The aggregator throttles by source address, and every operator arrives as
 	// this daemon: a typo must not spend one of the lab's shared attempts.
-	agg := newFakeAggregator(t, labCode)
+	agg := newFakeAggregator(t, labToken)
 	srv, _ := newServer(t, Options{AggregatorURL: agg.srv.URL})
 
 	for _, bad := range []string{"", "abc", "abcdefg", "ab-12c", "abc123 x", "AB 12C"} {
@@ -244,7 +244,7 @@ func TestAMalformedLabTokenNeverReachesTheAggregator(t *testing.T) {
 	}
 	// A locally-rejected string is not a guess, so it must not push the operator
 	// toward the throttle either.
-	if r := login(t, srv, labCode); r.StatusCode != http.StatusOK {
+	if r := login(t, srv, labToken); r.StatusCode != http.StatusOK {
 		t.Fatalf("login after six malformed submissions = %d, want 200", r.StatusCode)
 	}
 }
@@ -252,7 +252,7 @@ func TestAMalformedLabTokenNeverReachesTheAggregator(t *testing.T) {
 func TestTheDaemonThrottlesPerClientRatherThanLeaningOnTheAggregator(t *testing.T) {
 	// Without a local throttle, one brute-forcer would burn the aggregator's
 	// per-source budget for the whole lab, because that source is this daemon.
-	agg := newFakeAggregator(t, labCode)
+	agg := newFakeAggregator(t, labToken)
 	srv, _ := newServer(t, Options{AggregatorURL: agg.srv.URL})
 
 	for i := 0; i < labgate.MaxFailedAttempts; i++ {
@@ -260,7 +260,7 @@ func TestTheDaemonThrottlesPerClientRatherThanLeaningOnTheAggregator(t *testing.
 			t.Fatalf("attempt %d = %d, want 401", i, r.StatusCode)
 		}
 	}
-	if r := login(t, srv, labCode); r.StatusCode != http.StatusTooManyRequests {
+	if r := login(t, srv, labToken); r.StatusCode != http.StatusTooManyRequests {
 		t.Fatalf("attempt %d = %d, want 429", labgate.MaxFailedAttempts+1, r.StatusCode)
 	}
 	if got := agg.calls(); len(got) != labgate.MaxFailedAttempts {
@@ -272,12 +272,12 @@ func TestTheDaemonThrottlesPerClientRatherThanLeaningOnTheAggregator(t *testing.
 // it. The aggregator's own audit cannot answer that question: from there, every
 // operator in the lab is this one source address.
 func TestUnlockAttemptsAreAudited(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
+	agg := newFakeAggregator(t, labToken)
 	dir := t.TempDir()
 	srv, _ := newServer(t, Options{AggregatorURL: agg.srv.URL, Store: state.New(dir, "agent-a", time.Now())})
 
 	login(t, srv, "zz9999")
-	login(t, srv, labCode)
+	login(t, srv, labToken)
 
 	var outcomes []string
 	for _, line := range strings.Split(strings.TrimSpace(readFile(t, filepath.Join(dir, state.AuditFile("agent-a")))), "\n") {

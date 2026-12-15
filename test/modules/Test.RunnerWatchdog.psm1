@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42547b68-a60f-4a35-be1d-21d02f08f7bf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -90,6 +90,33 @@ return ($s -eq $ExpectedStartUtc)
 '@
 }
 
+function Get-RunnerImageStallDetail {
+    <#
+    .SYNOPSIS
+        Describe an image wait owned by this inner process and attempt.
+    .DESCRIPTION
+        A hard kill can leave the previous child's snapshot on disk. Never
+        attribute that snapshot to another attempt, nor echo arbitrary
+        diagnostic fields into the public cycle failure.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([string]$RuntimeDir, [int]$InnerPid, [string]$CycleGeneration)
+    if (-not $CycleGeneration) { return '' }
+    try {
+        $path = Join-Path $RuntimeDir 'runner.image-progress.json'
+        if (-not [IO.File]::Exists($path)) { return '' }
+        $row = [IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop
+        if ($row.innerPid -ne $InnerPid -or $row.attemptGeneration -cne $CycleGeneration -or
+            $row.guestKey -cnotmatch '^guest\.[a-z0-9.-]{1,64}$' -or $row.imageKey -cnotmatch '^[a-z0-9.-]{1,64}$' -or
+            $row.phase -cnotin 'resolve', 'agent', 'transfer', 'verify') { return '' }
+        return " Save-YurunaVMImage guest=$($row.guestKey) image=$($row.imageKey) phase=$($row.phase) bytes=$([long]$row.bytes)/$([long]$row.totalBytes) retryCount=$([int]$row.retryCount)"
+    } catch {
+        # Diagnostic evidence must never delay or prevent the stop.
+        return ''
+    }
+}
+
 function Start-Watchdog {
     <#
     .SYNOPSIS
@@ -140,6 +167,7 @@ function Start-Watchdog {
     # (a separate-process Start-Job cannot see this module's functions), so the
     # tests and the watchdog exercise one definition.
     $innerIdentityScript = Get-WatchdogInnerIdentityScript
+    $imageDetailScript = ${function:Get-RunnerImageStallDetail}.ToString()
     # The same text Stop-YurunaProcessTree runs, for the same reason.
     $treeKillScript = Get-YurunaProcessTreeKillScript
     # $using: pulls $RuntimeDir/$thresholdSeconds/$PollSeconds straight from the
@@ -154,6 +182,7 @@ function Start-Watchdog {
         $pollSeconds      = $using:PollSeconds
         # Rebuild the shared identity predicate in this separate-process job.
         $sameInner    = [scriptblock]::Create($using:innerIdentityScript)
+        $imageDetail  = [scriptblock]::Create($using:imageDetailScript)
         $treeKill     = [scriptblock]::Create($using:treeKillScript)
         $stepHbFile = Join-Path $runtimeDir 'runner.stepHeartbeat'
         $phaseFile  = Join-Path $runtimeDir 'runner.phase'
@@ -269,7 +298,8 @@ function Start-Watchdog {
                     # where a bare step-timeout message sends the operator
                     # hunting through a cycle that never reached step 1.
                     $whereMsg = if ($phase) { "preamble phase '$phase' (bound ${preambleSeconds}s)" } else { "bound ${thresholdSeconds}s" }
-                    Add-Content -LiteralPath $outerLog -Value "$((Get-Date).ToString('o')) [watchdog] step heartbeat stale $([int]$age)s > $whereMsg; killing inner PID $innerPid and its descendants"
+                    $image = if (-not $phase) { & $imageDetail $runtimeDir $innerPid $using:CycleGeneration } else { '' }
+                    Add-Content -LiteralPath $outerLog -Value "$((Get-Date).ToString('o')) [watchdog] step heartbeat stale $([int]$age)s > $whereMsg; killing inner PID $innerPid and its descendants$image"
                     # Record the decision while the armed identity is still proven.
                     # A phase marker or old heartbeat alone cannot establish a kill.
                     $killRecord = [ordered]@{
@@ -281,7 +311,7 @@ function Start-Watchdog {
                         innerPid = $innerPid
                         phase = [string]$phase
                         failureClass = if ($phase) { 'preamble_stall' } else { 'wait_timeout' }
-                        description = "step heartbeat stale $([int]$age)s > ${effectiveThreshold}s; watchdog killing inner PID $innerPid"
+                        description = "step heartbeat stale $([int]$age)s > ${effectiveThreshold}s; watchdog killing inner PID $innerPid$image"
                         stepHeartbeatAgeSeconds = [int]$age
                         timeoutSeconds = $effectiveThreshold
                     }
@@ -330,4 +360,4 @@ function Stop-Watchdog {
     Remove-Job -Job $Job -Force -ErrorAction SilentlyContinue
 }
 
-Export-ModuleMember -Function Get-WatchdogInnerIdentityScript, Start-Watchdog, Stop-Watchdog
+Export-ModuleMember -Function Get-WatchdogInnerIdentityScript, Get-RunnerImageStallDetail, Start-Watchdog, Stop-Watchdog

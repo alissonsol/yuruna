@@ -46,10 +46,10 @@ const (
 	announceBodyCap = 1 << 16
 )
 
-// Beacon posts presence announcements for one (hostId, area).
+// Beacon posts presence announcements for one (hostID, area).
 type Beacon struct {
 	AggregatorURL string        // aggregator base, e.g. https://<proxy>:9400
-	HostID        string        // OWNING host's hostId (pool-table namespace)
+	HostID        string        // OWNING host's hostID (pool-table namespace)
 	Area          string        // extension area, e.g. "stash-service"
 	TargetPort    int           // this service's UI port (0 = no UI to link)
 	Interval      time.Duration // steady-state re-announce period
@@ -98,7 +98,7 @@ func nextHelloRetry(d time.Duration) time.Duration {
 }
 
 // Enabled reports whether the beacon has everything it needs: an aggregator to
-// announce to, a hostId to announce as, and a non-zero period.
+// announce to, a hostID to announce as, and a non-zero period.
 func (b *Beacon) Enabled() bool {
 	return b.AggregatorURL != "" && b.HostID != "" && b.Interval > 0
 }
@@ -165,7 +165,7 @@ func (b *Beacon) goodbye() {
 func (b *Beacon) announce(ctx context.Context, active bool) error {
 	body, err := json.Marshal(map[string]any{
 		"schemaVersion": 1,
-		"hostId":        b.HostID,
+		"hostID":        b.HostID,
 		"area":          b.Area,
 		"targetPort":    b.TargetPort,
 		"active":        active,

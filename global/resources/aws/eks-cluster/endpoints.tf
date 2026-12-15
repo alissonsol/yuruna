@@ -104,13 +104,13 @@ resource "aws_security_group_rule" "ingress_nodes" {
   source_security_group_id = aws_security_group.ingress.id
 }
 
-output "frontendIp" {
+output "frontendIP" {
   description = "First static ingress IPv4 address; frontendIps contains all availability zones."
   value       = aws_eip.frontend[0].public_ip
   depends_on  = [aws_lb.ingress, aws_lb_listener.ingress, aws_autoscaling_attachment.ingress]
 }
 
-output "frontendIps" {
+output "frontendIPs" {
   description = "Static ingress IPv4 addresses, one per availability zone."
   value       = aws_eip.frontend[*].public_ip
 }

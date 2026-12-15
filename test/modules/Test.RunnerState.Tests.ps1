@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d64f5a-8fc4-44e1-a87f-16aacb2e4fa0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     Pester coverage for Test.RunnerState.psm1: the state enum, the transition
-    adjacency map, boot recovery (the synthetic fault pair a crashed prior
+    adjacency map, startup recovery (the synthetic fault pair a crashed prior
     runner leaves behind), and the persistence contract of Set-RunnerState.
 .DESCRIPTION
     The module's two loudest invariants are pinned here:
@@ -148,7 +148,7 @@ Describe 'Get-RunnerStatePath' {
     }
     It 'falls back to the platform temp dir when the runtime dir is not published yet' {
         # GetTempPath, not $env:TEMP: the latter is Windows-only, and a test
-        # fixture reading the fallback path has to work on every host type.
+        # fixture reading the fallback path has to work on every host platform.
         Remove-Item Env:\YURUNA_RUNTIME_DIR -ErrorAction SilentlyContinue
         Assert-Equal -Expected (Join-Path ([System.IO.Path]::GetTempPath()) 'runner.state.json') -Actual (Get-RunnerStatePath)
     }
@@ -173,11 +173,11 @@ Describe 'Get-RunnerState' {
     }
     It 'parses a well-formed state file into a dictionary' {
         Set-Content -LiteralPath (Get-RunnerStatePath) -Encoding utf8NoBOM `
-            -Value '{"current":"in-cycle","runId":"run-7","writerPid":1234,"history":[]}'
+            -Value '{"current":"in-cycle","runID":"run-7","writerPid":1234,"history":[]}'
         $s = Get-RunnerState
         Assert-True ($s -is [System.Collections.IDictionary]) 'state reads back as a dictionary'
         Assert-Equal -Expected 'in-cycle' -Actual $s['current']
-        Assert-Equal -Expected 'run-7' -Actual $s['runId']
+        Assert-Equal -Expected 'run-7' -Actual $s['runID']
         Assert-Equal -Expected 1234 -Actual $s['writerPid']
     }
 }
@@ -216,7 +216,7 @@ Describe 'Initialize-RunnerState' {
         Initialize-TestRunID -RunID 'run-A'
         $s = Initialize-RunnerState -Confirm:$false
         Assert-Equal -Expected 'idle' -Actual $s.current
-        Assert-Equal -Expected 'run-A' -Actual $s.runId
+        Assert-Equal -Expected 'run-A' -Actual $s.runID
         Assert-Equal -Expected $PID -Actual $s.writerPid
         Assert-Equal -Expected 0 -Actual @($s.history).Count -Because 'a fresh boot narrates no crash'
         Assert-Equal -Expected 'idle' -Actual (Get-RunnerState).current -Because 'the state is persisted, not just returned'
@@ -242,8 +242,8 @@ Describe 'Initialize-RunnerState' {
         Initialize-TestRunID -RunID 'run-B'
         $s = Initialize-RunnerState -Confirm:$false
 
-        Assert-Equal -Expected 'idle' -Actual $s.current -Because 'boot recovery always lands on idle'
-        Assert-Equal -Expected 'run-B' -Actual $s.runId
+        Assert-Equal -Expected 'idle' -Actual $s.current -Because 'startup recovery always lands on idle'
+        Assert-Equal -Expected 'run-B' -Actual $s.runID
         Assert-Equal -Expected 2 -Actual @($s.history).Count -Because 'the crash boundary and its resolution are both narrated'
         Assert-Equal -Expected 'in-cycle' -Actual $s.history[0].from
         Assert-Equal -Expected 'fault' -Actual $s.history[0].to

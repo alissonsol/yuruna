@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4284df2f-52a5-4145-9114-1e901d60121e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -47,7 +47,7 @@
 
     Literal extraction is not re-implemented here. The prose test, the shape
     exclusions and the comment-aware scanner are lifted out of
-    Invoke-DomainInventory.ps1 at startup, so a candidate set that drifts from
+    Get-TranslationInventory.ps1 at startup, so a candidate set that drifts from
     the inventory is impossible by construction. Classification needs source
     positions that those helpers do not return, so PowerShell literals are read
     from the parser's own tokens -- the same token kinds the inventory selects --
@@ -136,7 +136,7 @@ if (-not $Update) { $Check = $true }
 # definitions are read out of the inventory itself and evaluated in this scope.
 # A rename over there fails here loudly, at startup, instead of quietly
 # producing a different number.
-$InventoryPath = Join-Path $PSScriptRoot 'Invoke-DomainInventory.ps1'
+$InventoryPath = Join-Path $PSScriptRoot 'Get-TranslationInventory.ps1'
 $SharedFunction = @('Test-IsProseCandidate', 'Get-ScannedStringLiteral', 'Test-IsSentenceFragment')
 $SharedVariable = @('NotProse', 'Domains')
 
@@ -317,7 +317,7 @@ function Get-PowerShellContextRange {
         if (-not $name) { continue }
         $tag = switch -Regex ($name) {
             '^(Write-Verbose|Write-Debug)$' { 'diagnostic-stream' }
-            '^(Write-Host|Write-Information|Write-Progress|Write-Warning|Write-Output|Read-Host|Write-Pass|Write-Fail|Write-Warn|Write-Info|Write-Section)$' { 'operator-stream' }
+            '^(Write-Host|Write-Information|Write-Progress|Write-Warning|Write-Output|Read-Host|Write-Pass|Write-Fail|Write-InstallerWarning|Write-Info|Write-Section)$' { 'operator-stream' }
             '^(Assert-[A-Za-z]+|Should|It|Describe|Context)$' { 'test-assertion' }
             '^(Write-Error)$' { 'exception-text' }
             '^(Format-CatalogMessage|Format-YurunaOperatorMessage|Get-CatalogMessage|Import-Catalog|Resolve-CatalogMessage)$' { 'catalog-argument' }
@@ -495,7 +495,7 @@ function Get-FileCandidate {
         $tokens = $null
         $ast = [Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$null)
         $ranges = @(Get-PowerShellContextRange -Ast $ast)
-        $bootstrap = $Path.Replace('\', '/') -match '/(?:install/windows\.hyper-v\.ps1|automation/windows-guest-bootstrap\.ps1|guest/windows\.11/[^/]+\.ps1)$'
+        $bootstrap = $Path.Replace('\', '/') -match '/(?:install/Install-YurunaHyperVHost\.ps1|automation/Initialize-WindowsGuest\.ps1|guest/windows\.11/[^/]+\.ps1)$'
         foreach ($token in @($tokens)) {
             if ($token.Kind -ne 'StringLiteral' -and $token.Kind -ne 'StringExpandable') { continue }
             if ($null -eq $token.Value) { continue }

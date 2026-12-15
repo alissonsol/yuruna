@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4274f795-11a9-4183-b8be-e0da0ebdbc52
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Guard: an External vSwitch is classified before it is handed to a guest,
+    Guard: a Hyper-V external switch is classified before it is handed to a guest,
     and the classification never demotes a working bridge.
 .DESCRIPTION
     A Hyper-V vSwitch object outlives its uplink binding across a host
@@ -564,7 +564,7 @@ Describe 'hyper-v-uplink-classifier: vocabulary and cross-function agreement' {
 Describe 'hyper-v-uplink-classifier: the reuse branches consult it and can decline' {
 
     It 'classifies in both reuse branches before the create path' {
-        $fn = Get-FunctionAst -Name 'Get-OrCreateYurunaExternalSwitch'
+        $fn = Get-FunctionAst -Name 'Initialize-YurunaExternalSwitch'
         Assert-True ($null -ne $fn) 'the switch resolver must exist'
         $verdictLines = @(Get-CallLine -FunctionAst $fn -CommandName 'Test-YurunaExternalSwitchUplink')
         $bindLines    = @(Get-CallLine -FunctionAst $fn -CommandName 'New-VMSwitch')
@@ -577,7 +577,7 @@ Describe 'hyper-v-uplink-classifier: the reuse branches consult it and can decli
     }
 
     It 'routes every degraded verdict through the shared decline path' {
-        $fn = Get-FunctionAst -Name 'Get-OrCreateYurunaExternalSwitch'
+        $fn = Get-FunctionAst -Name 'Initialize-YurunaExternalSwitch'
         $declineLines = @(Get-CallLine -FunctionAst $fn -CommandName 'Resolve-DegradedExternalSwitchFallback')
         $bindLines    = @(Get-CallLine -FunctionAst $fn -CommandName 'New-VMSwitch')
         Assert-True ($declineLines.Count -ge 2) "each reuse branch must decline through one place (found $($declineLines.Count))"
@@ -607,7 +607,7 @@ Describe 'hyper-v-uplink-classifier: the reuse branches consult it and can decli
         # The seed-IP suite compares the minimum Wait-ExternalSwitchHostIpv4
         # line against the minimum New-VMSwitch line; a wait added to a reuse
         # branch would sit above the bind and invert that ordering.
-        $fn = Get-FunctionAst -Name 'Get-OrCreateYurunaExternalSwitch'
+        $fn = Get-FunctionAst -Name 'Initialize-YurunaExternalSwitch'
         $waitLines = @(Get-CallLine -FunctionAst $fn -CommandName 'Wait-ExternalSwitchHostIpv4')
         $bindLines = @(Get-CallLine -FunctionAst $fn -CommandName 'New-VMSwitch')
         Assert-StringEqual -Expected 1 -Actual $waitLines.Count 'exactly one settle wait, on the create path'
@@ -626,7 +626,7 @@ Describe 'hyper-v-uplink-classifier: cache-reachability discriminator' {
     }
 
     It 'maps an unevaluable uplink back to the bridged fast path' {
-        # The inverse is the destructive direction: Add-PortMap is
+        # The inverse is the destructive direction: Add-PortForwarding is
         # clear-all-first, so a false "not bridged" tears down every mapping
         # and republishes a NAT path that loses the real client IP.
         $fn = Get-FunctionAst -Name 'Test-CacheVMOnYurunaExternalSwitch'
@@ -710,7 +710,7 @@ Describe 'hyper-v-uplink-classifier: the state a real host presented' {
 
     It 'has a Default Switch to decline to' {
         # The companion record from the same host: the switch the guest scripts
-        # substitute for the declined bridge. New-VM throws on a name that
+        # substitute for the declined bridge. Hyper-V\New-VM throws on a name that
         # resolves to nothing, so its own classification matters too.
         $captured = Get-CapturedHostState
         $verdict = Invoke-UplinkVerdict -SwitchName 'Default Switch' `

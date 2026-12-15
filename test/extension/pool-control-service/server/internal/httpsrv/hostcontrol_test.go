@@ -85,7 +85,7 @@ func (h *ctlHost) lastProof() string {
 	return h.proofs[len(h.proofs)-1]
 }
 
-// ctlAggregator serves pool-status for the given hostId -> baseUrl map, and
+// ctlAggregator serves pool-status for the given hostID -> baseUrl map, and
 // optionally the /go/host redirect the proof fallback reads.
 func ctlAggregator(t *testing.T, addr map[string]string, fallbackProof string) *httptest.Server {
 	t.Helper()
@@ -94,7 +94,7 @@ func ctlAggregator(t *testing.T, addr map[string]string, fallbackProof string) *
 		case strings.HasSuffix(r.URL.Path, "/pool-status"):
 			hosts := make([]map[string]any, 0, len(addr))
 			for id, base := range addr {
-				hosts = append(hosts, map[string]any{"hostId": id, "baseUrl": base, "control": "ready"})
+				hosts = append(hosts, map[string]any{"hostID": id, "baseUrl": base, "control": "ready"})
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"hosts": hosts})
 		case r.URL.Path == "/go/host":
@@ -122,14 +122,14 @@ func ctlConfiguration(members ...string) *fakeConfiguration {
 	for _, m := range members {
 		quoted = append(quoted, `"`+m+`"`)
 	}
-	doc := `{"ok":true,"pools":[{"poolId":"lab","poolGuid":"42l","members":[` + strings.Join(quoted, ",") + `]},
-	         {"poolId":"empty","poolGuid":"42e","members":[]}]}`
+	doc := `{"ok":true,"pools":[{"poolID":"lab","poolGuid":"42l","members":[` + strings.Join(quoted, ",") + `]},
+	         {"poolID":"empty","poolGuid":"42e","members":[]}]}`
 	return &fakeConfiguration{stateRes: configuration.Result{OK: true, Stdout: doc}}
 }
 
 func ctlServer(t *testing.T, f *fakeConfiguration, aggURL, token string) *httptest.Server {
 	t.Helper()
-	srv := httptest.NewServer(New(f, Options{AggregatorURL: aggURL, AuthToken: token}).Handler())
+	srv := httptest.NewServer(New(f, Options{AggregatorURL: aggURL, InternalAuthenticationKey: token}).Handler())
 	t.Cleanup(srv.Close)
 	return srv
 }
@@ -162,7 +162,7 @@ func hostRows(t *testing.T, m map[string]any) map[string]map[string]any {
 	rows, _ := m["hosts"].([]any)
 	for _, r := range rows {
 		row := r.(map[string]any)
-		out[row["hostId"].(string)] = row
+		out[row["hostID"].(string)] = row
 	}
 	return out
 }
@@ -175,7 +175,7 @@ func TestApplyDrivesEveryMember(t *testing.T) {
 	agg := ctlAggregator(t, map[string]string{"42aa": a.srv.URL, "42bb": b.srv.URL}, "")
 	srv := ctlServer(t, ctlConfiguration("42aa", "42bb"), agg.URL, testBearer)
 
-	resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolId":"lab","action":"pause-after-cycle"}`)
+	resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolID":"lab","action":"pause-after-cycle"}`)
 	if resp.StatusCode != 200 || m["ok"] != true {
 		t.Fatalf("apply: %d %v", resp.StatusCode, m)
 	}
@@ -197,7 +197,7 @@ func TestApplyPresentsAProofFromTheServiceToken(t *testing.T) {
 	agg := ctlAggregator(t, map[string]string{"42aa": h.srv.URL}, "")
 	srv := ctlServer(t, ctlConfiguration("42aa"), agg.URL, testBearer)
 
-	if _, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolId":"lab","action":"continue"}`); m["ok"] != true {
+	if _, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolID":"lab","action":"continue"}`); m["ok"] != true {
 		t.Fatalf("apply: %v", m)
 	}
 	wire := h.lastProof()
@@ -228,7 +228,7 @@ func TestApplyReportsEachMemberSeparately(t *testing.T) {
 	agg := ctlAggregator(t, map[string]string{"42aa": ok.srv.URL, "42bb": refusing.srv.URL}, "")
 	srv := ctlServer(t, ctlConfiguration("42aa", "42bb", "42cc"), agg.URL, testBearer)
 
-	resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolId":"lab","action":"pause-after-step"}`)
+	resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolID":"lab","action":"pause-after-step"}`)
 	if resp.StatusCode != 200 {
 		t.Fatalf("a partial fan-out must still be 200; got %d %v", resp.StatusCode, m)
 	}
@@ -242,7 +242,7 @@ func TestApplyReportsEachMemberSeparately(t *testing.T) {
 	if rows["42aa"]["ok"] != true {
 		t.Errorf("the reachable host was not applied: %v", rows["42aa"])
 	}
-	if detail, _ := rows["42bb"]["error"].(string); !strings.Contains(detail, "Set-LabToken") {
+	if detail, _ := rows["42bb"]["error"].(string); !strings.Contains(detail, "Register-LabHost") {
 		t.Errorf("the refusing host does not name its fix: %v", rows["42bb"])
 	}
 	if detail, _ := rows["42cc"]["error"].(string); !strings.Contains(detail, "no address") {
@@ -261,7 +261,7 @@ func TestApplyDrivesMembersNotAdvertisers(t *testing.T) {
 	agg := ctlAggregator(t, map[string]string{"42aa": member.srv.URL, "42no": stranger.srv.URL}, "")
 	srv := ctlServer(t, ctlConfiguration("42aa"), agg.URL, testBearer)
 
-	if _, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolId":"lab","action":"continue"}`); m["ok"] != true {
+	if _, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolID":"lab","action":"continue"}`); m["ok"] != true {
 		t.Fatalf("apply: %v", m)
 	}
 	if got := stranger.recorded(); len(got) != 0 {
@@ -280,12 +280,12 @@ func TestApplyFallsBackToTheAggregatorForAProof(t *testing.T) {
 	h := newCtlHost(t, "")
 	const minted = "1900000000.aggregator-minted="
 	agg := ctlAggregator(t, map[string]string{"42aa": h.srv.URL}, minted)
-	// No AuthToken: the bearer route into the gate is closed too, so this call
+	// No InternalAuthenticationKey: the bearer route into the gate is closed too, so this call
 	// arrives on a lab-token session instead.
 	srv := httptest.NewServer(New(ctlConfiguration("42aa"), Options{AggregatorURL: agg.URL}).Handler())
 	defer srv.Close()
 
-	req, _ := http.NewRequest("POST", srv.URL+"/api/pool/host-control", strings.NewReader(`{"poolId":"lab","action":"continue"}`))
+	req, _ := http.NewRequest("POST", srv.URL+"/api/pool/host-control", strings.NewReader(`{"poolID":"lab","action":"continue"}`))
 	req.AddCookie(sessionCookieFor(t, srv.URL))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -313,7 +313,7 @@ func TestApplyWithoutAnyProofRefusesOnce(t *testing.T) {
 	srv := httptest.NewServer(New(ctlConfiguration("42aa"), Options{AggregatorURL: agg.URL}).Handler())
 	defer srv.Close()
 
-	req, _ := http.NewRequest("POST", srv.URL+"/api/pool/host-control", strings.NewReader(`{"poolId":"lab","action":"continue"}`))
+	req, _ := http.NewRequest("POST", srv.URL+"/api/pool/host-control", strings.NewReader(`{"poolID":"lab","action":"continue"}`))
 	req.AddCookie(sessionCookieFor(t, srv.URL))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -344,12 +344,12 @@ func TestApplyValidatesItsRequest(t *testing.T) {
 		want int
 	}{
 		{`{"action":"continue"}`, http.StatusBadRequest},
-		{`{"poolId":"lab"}`, http.StatusBadRequest},
+		{`{"poolID":"lab"}`, http.StatusBadRequest},
 		// The configuration store's vocabulary is a different mechanism, and silently
 		// accepting it would look like it had done something.
-		{`{"poolId":"lab","action":"paused"}`, http.StatusBadRequest},
-		{`{"poolId":"lab","action":"drain"}`, http.StatusBadRequest},
-		{`{"poolId":"nope","action":"continue"}`, http.StatusNotFound},
+		{`{"poolID":"lab","action":"paused"}`, http.StatusBadRequest},
+		{`{"poolID":"lab","action":"drain"}`, http.StatusBadRequest},
+		{`{"poolID":"nope","action":"continue"}`, http.StatusNotFound},
 	}
 	for _, c := range cases {
 		resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", c.body)
@@ -373,7 +373,7 @@ func TestApplyRefusesRepairOverHTTPRegardlessOfKnownAction(t *testing.T) {
 	agg := ctlAggregator(t, map[string]string{"42aa": h.srv.URL}, "")
 	srv := ctlServer(t, ctlConfiguration("42aa"), agg.URL, testBearer)
 
-	resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolId":"lab","action":"repair"}`)
+	resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolID":"lab","action":"repair"}`)
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d (%v)", resp.StatusCode, http.StatusBadRequest, m)
 	}
@@ -394,13 +394,13 @@ func TestApplyRefusesRepairOverHTTPRegardlessOfKnownAction(t *testing.T) {
 func TestApplyRefusesRepairOverMCPRegardlessOfKnownAction(t *testing.T) {
 	h := newCtlHost(t, "")
 	agg := ctlAggregator(t, map[string]string{"42aa": h.srv.URL}, "")
-	srv := New(ctlConfiguration("42aa"), Options{AggregatorURL: agg.URL, AuthToken: testBearer})
+	srv := New(ctlConfiguration("42aa"), Options{AggregatorURL: agg.URL, InternalAuthenticationKey: testBearer})
 
 	tool, ok := srv.mcpRegistry().Get("pool_control_set_host_control")
 	if !ok {
 		t.Fatal("pool_control_set_host_control not registered")
 	}
-	_, err := tool.Handler(context.Background(), json.RawMessage(`{"poolId":"lab","action":"repair"}`))
+	_, err := tool.Handler(context.Background(), json.RawMessage(`{"poolID":"lab","action":"repair"}`))
 	if err == nil {
 		t.Fatal("expected the MCP tool to refuse action=repair, got no error")
 	}
@@ -416,7 +416,7 @@ func TestApplyRefusesRepairOverMCPRegardlessOfKnownAction(t *testing.T) {
 func TestApplyToAnEmptyPool(t *testing.T) {
 	agg := ctlAggregator(t, map[string]string{}, "")
 	srv := ctlServer(t, ctlConfiguration("42aa"), agg.URL, testBearer)
-	resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolId":"empty","action":"continue"}`)
+	resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolID":"empty","action":"continue"}`)
 	if resp.StatusCode != 200 || m["ok"] != true {
 		t.Fatalf("empty pool: %d %v", resp.StatusCode, m)
 	}
@@ -435,7 +435,7 @@ func TestControlStateIncludesConfiguredPause(t *testing.T) {
 			h := newCtlHost(t, tc.host)
 			agg := ctlAggregator(t, map[string]string{"42aa": h.srv.URL}, "")
 			f := ctlConfiguration("42aa")
-			f.stateRes.Stdout = strings.Replace(f.stateRes.Stdout, `"poolId":"lab"`, `"configuredState":"`+tc.configured+`","poolId":"lab"`, 1)
+			f.stateRes.Stdout = strings.Replace(f.stateRes.Stdout, `"poolID":"lab"`, `"configuredState":"`+tc.configured+`","poolID":"lab"`, 1)
 			srv := ctlServer(t, f, agg.URL, testBearer)
 			resp, m := do(t, "GET", srv.URL+"/api/pool/host-control", "")
 			if resp.StatusCode != http.StatusOK {
@@ -459,10 +459,10 @@ func TestContinueReleasesConfiguredPause(t *testing.T) {
 			if empty {
 				id = "empty"
 			}
-			f.stateRes.Stdout = strings.Replace(f.stateRes.Stdout, `"poolId":"`+id+`"`, `"configuredState":"paused","poolId":"`+id+`"`, 1)
+			f.stateRes.Stdout = strings.Replace(f.stateRes.Stdout, `"poolID":"`+id+`"`, `"configuredState":"paused","poolID":"`+id+`"`, 1)
 			f.ret = configuration.Result{OK: true}
 			srv := ctlServer(t, f, agg.URL, testBearer)
-			resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolId":"`+id+`","action":"continue"}`)
+			resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolID":"`+id+`","action":"continue"}`)
 			if resp.StatusCode != http.StatusOK || m["ok"] != true {
 				t.Fatalf("continue: %d %v", resp.StatusCode, m)
 			}
@@ -480,10 +480,10 @@ func TestContinueRefusesWhenConfiguredPauseCannotBeReleased(t *testing.T) {
 	h := newCtlHost(t, "")
 	agg := ctlAggregator(t, map[string]string{"42aa": h.srv.URL}, "")
 	f := ctlConfiguration("42aa")
-	f.stateRes.Stdout = strings.Replace(f.stateRes.Stdout, `"poolId":"lab"`, `"configuredState":"paused","poolId":"lab"`, 1)
+	f.stateRes.Stdout = strings.Replace(f.stateRes.Stdout, `"poolID":"lab"`, `"configuredState":"paused","poolID":"lab"`, 1)
 	f.ret = configuration.Result{OK: false, Error: "configuration push refused"}
 	srv := ctlServer(t, f, agg.URL, testBearer)
-	resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolId":"lab","action":"continue"}`)
+	resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolID":"lab","action":"continue"}`)
 	if resp.StatusCode != http.StatusInternalServerError || !strings.Contains(fmt.Sprint(m["error"]), "configuration push refused") {
 		t.Fatalf("failed publication reported as success: %d %v", resp.StatusCode, m)
 	}
@@ -498,9 +498,9 @@ func TestPauseActionsPreserveConfiguredHold(t *testing.T) {
 			h := newCtlHost(t, "")
 			agg := ctlAggregator(t, map[string]string{"42aa": h.srv.URL}, "")
 			f := ctlConfiguration("42aa")
-			f.stateRes.Stdout = strings.Replace(f.stateRes.Stdout, `"poolId":"lab"`, `"configuredState":"paused","poolId":"lab"`, 1)
+			f.stateRes.Stdout = strings.Replace(f.stateRes.Stdout, `"poolID":"lab"`, `"configuredState":"paused","poolID":"lab"`, 1)
 			srv := ctlServer(t, f, agg.URL, testBearer)
-			resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolId":"lab","action":"`+action+`"}`)
+			resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolID":"lab","action":"`+action+`"}`)
 			if resp.StatusCode != http.StatusOK || m["ok"] != true || f.lastCall != "State" {
 				t.Fatalf("pause changed configured state: %d %v %s", resp.StatusCode, m, f.lastCall)
 			}
@@ -514,9 +514,9 @@ func TestContinuePreservesOtherConfiguredStates(t *testing.T) {
 			h := newCtlHost(t, "")
 			agg := ctlAggregator(t, map[string]string{"42aa": h.srv.URL}, "")
 			f := ctlConfiguration("42aa")
-			f.stateRes.Stdout = strings.Replace(f.stateRes.Stdout, `"poolId":"lab"`, `"configuredState":"`+configured+`","poolId":"lab"`, 1)
+			f.stateRes.Stdout = strings.Replace(f.stateRes.Stdout, `"poolID":"lab"`, `"configuredState":"`+configured+`","poolID":"lab"`, 1)
 			srv := ctlServer(t, f, agg.URL, testBearer)
-			resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolId":"lab","action":"continue"}`)
+			resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolID":"lab","action":"continue"}`)
 			if resp.StatusCode != http.StatusOK || m["ok"] != true || f.lastCall != "State" {
 				t.Fatalf("continue rewrote unrelated configuration: %d %v %s", resp.StatusCode, m, f.lastCall)
 			}
@@ -526,12 +526,12 @@ func TestContinuePreservesOtherConfiguredStates(t *testing.T) {
 
 func TestConfiguredPauseReleaseIsAudited(t *testing.T) {
 	f := ctlConfiguration()
-	f.stateRes.Stdout = strings.Replace(f.stateRes.Stdout, `"poolId":"lab"`, `"configuredState":"paused","poolId":"lab"`, 1)
+	f.stateRes.Stdout = strings.Replace(f.stateRes.Stdout, `"poolID":"lab"`, `"configuredState":"paused","poolID":"lab"`, 1)
 	f.ret = configuration.Result{OK: true}
 	store := state.New(filepath.Join(t.TempDir(), "pc"), time.Now())
-	srv := httptest.NewServer(New(f, Options{AuthToken: testBearer, Store: store}).Handler())
+	srv := httptest.NewServer(New(f, Options{InternalAuthenticationKey: testBearer, Store: store}).Handler())
 	defer srv.Close()
-	resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolId":"lab","action":"continue"}`)
+	resp, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolID":"lab","action":"continue"}`)
 	if resp.StatusCode != http.StatusOK || m["ok"] != true {
 		t.Fatalf("continue: %d %v", resp.StatusCode, m)
 	}
@@ -554,10 +554,10 @@ func TestApplyIsAudited(t *testing.T) {
 	store.Record(time.Now(), state.AuditEntry{
 		Publish: true, TimeUTC: publishedAt, Action: "new-pool", Target: "lab", OK: true,
 	})
-	srv := httptest.NewServer(New(ctlConfiguration("42aa", "42bb"), Options{AggregatorURL: agg.URL, AuthToken: testBearer, Store: store}).Handler())
+	srv := httptest.NewServer(New(ctlConfiguration("42aa", "42bb"), Options{AggregatorURL: agg.URL, InternalAuthenticationKey: testBearer, Store: store}).Handler())
 	defer srv.Close()
 
-	resp, result := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolId":"lab","action":"pause-after-cycle"}`)
+	resp, result := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolID":"lab","action":"pause-after-cycle"}`)
 	if resp.StatusCode != http.StatusOK || result["ok"] != true || result["applied"] != float64(1) || result["failed"] != float64(1) {
 		t.Fatalf("apply: HTTP %d %v", resp.StatusCode, result)
 	}
@@ -676,7 +676,7 @@ func TestHostControlGating(t *testing.T) {
 		t.Errorf("uncredentialed read = %d, want 200", resp.StatusCode)
 	}
 
-	resp, err = http.Post(srv.URL+"/api/pool/host-control", "application/json", strings.NewReader(`{"poolId":"lab","action":"continue"}`))
+	resp, err = http.Post(srv.URL+"/api/pool/host-control", "application/json", strings.NewReader(`{"poolID":"lab","action":"continue"}`))
 	if err != nil {
 		t.Fatalf("write: %v", err)
 	}
@@ -694,7 +694,7 @@ func TestApplyBindsEachMembersProofToThatMember(t *testing.T) {
 	a, b := newCtlHost(t, ""), newCtlHost(t, "")
 	agg := ctlAggregator(t, map[string]string{"42aa": a.srv.URL, "42bb": b.srv.URL}, "")
 	srv := ctlServer(t, ctlConfiguration("42aa", "42bb"), agg.URL, testBearer)
-	if _, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolId":"lab","action":"continue"}`); m["ok"] != true {
+	if _, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolID":"lab","action":"continue"}`); m["ok"] != true {
 		t.Fatalf("apply: %v", m)
 	}
 	for id, h := range map[string]*ctlHost{"42aa": a, "42bb": b} {
@@ -724,7 +724,7 @@ func bindingAggregator(t *testing.T, addr map[string]string, bound, scopes bool)
 		case strings.HasSuffix(r.URL.Path, "/pool-status"):
 			hosts := make([]map[string]any, 0, len(addr))
 			for id, base := range addr {
-				hosts = append(hosts, map[string]any{"hostId": id, "baseUrl": base, "control": "ready"})
+				hosts = append(hosts, map[string]any{"hostID": id, "baseUrl": base, "control": "ready"})
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"hosts": hosts})
 		case r.URL.Path == "/go/host":
@@ -764,7 +764,7 @@ func TestApplyAsksTheAggregatorPerMemberAndReusesAnUnboundProof(t *testing.T) {
 			agg, asked := bindingAggregator(t, map[string]string{"42aa": a.srv.URL, "42bb": b.srv.URL}, tc.bound, tc.scopes)
 			srv := httptest.NewServer(New(ctlConfiguration("42aa", "42bb"), Options{AggregatorURL: agg.URL}).Handler())
 			defer srv.Close()
-			req, _ := http.NewRequest("POST", srv.URL+"/api/pool/host-control", strings.NewReader(`{"poolId":"lab","action":"continue"}`))
+			req, _ := http.NewRequest("POST", srv.URL+"/api/pool/host-control", strings.NewReader(`{"poolID":"lab","action":"continue"}`))
 			req.AddCookie(sessionCookieFor(t, srv.URL))
 			resp, err := http.DefaultClient.Do(req)
 			if err != nil {
@@ -805,7 +805,7 @@ func TestApplyRetriesAHostThatPredatesScopedProofsWithItsFullProof(t *testing.T)
 	defer old.Close()
 	agg := ctlAggregator(t, map[string]string{"42aa": old.URL}, "")
 	srv := ctlServer(t, ctlConfiguration("42aa"), agg.URL, testBearer)
-	if _, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolId":"lab","action":"continue"}`); m["ok"] != true || m["applied"] != float64(1) {
+	if _, m := do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolID":"lab","action":"continue"}`); m["ok"] != true || m["applied"] != float64(1) {
 		t.Fatalf("apply: %v", m)
 	}
 	mu.Lock()
@@ -823,7 +823,7 @@ func TestApplyDoesNotRetryAnotherRefusal(t *testing.T) {
 	h.body = `{"ok":false,"reason":"proof-expired"}`
 	agg := ctlAggregator(t, map[string]string{"42aa": h.srv.URL}, "")
 	srv := ctlServer(t, ctlConfiguration("42aa"), agg.URL, testBearer)
-	_, _ = do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolId":"lab","action":"continue"}`)
+	_, _ = do(t, "POST", srv.URL+"/api/pool/host-control", `{"poolID":"lab","action":"continue"}`)
 	if calls := h.recorded(); len(calls) != 1 {
 		t.Fatalf("calls = %q, want the one refused call", calls)
 	}

@@ -1,6 +1,8 @@
 <a id="427fb0be-0001"></a>
 
-# Software bill of materials
+<a id="software-bill-of-materials"></a>
+
+# SBOM
 
 Each repository carries separate inventories for repository dependencies, host
 software, and guest software. Host and guest inventories cover software

@@ -35,7 +35,7 @@ const (
 )
 
 // Registration is a host's /runtime/host.registration.json as the pool reads it:
-// poolId (derived by the runner from pools.yml, the single source of truth), the
+// poolID (derived by the runner from pools.yml, the single source of truth), the
 // optional gating block as authored, the active extension areas and the
 // per-area extension deep-links. PoolID may be "" for an unpooled host -- a
 // successful read, not an error.
@@ -71,7 +71,7 @@ func FetchRegistration(client *http.Client, base string) (Registration, error) {
 		return Registration{}, fmt.Errorf("host.registration.json HTTP %d", status)
 	}
 	var reg struct {
-		PoolID           string            `json:"poolId"`
+		PoolID           string            `json:"poolID"`
 		PoolGuid         string            `json:"poolGuid"`
 		ActiveExtensions []string          `json:"activeExtensions"`
 		ExtensionTargets map[string]string `json:"extensionTargets"`
@@ -109,8 +109,8 @@ const SyzygyServiceName = "yuruna-syzygy-service"
 type SyzygyIdentity struct {
 	SchemaVersion int             `json:"schemaVersion"`
 	Service       string          `json:"service"`
-	HostID        string          `json:"hostId"`
-	HostType      string          `json:"hostType"`
+	HostID        string          `json:"hostID"`
+	HostPlatform  string          `json:"hostPlatform"`
 	Hostname      string          `json:"hostname"`
 	Version       string          `json:"version"`
 	NAS           *pool.SyzygyNAS `json:"nas,omitempty"`
@@ -180,20 +180,22 @@ func (g *GitCommitRefs) UnmarshalJSON(b []byte) error {
 // HostStatus mirrors the subset of each host's /runtime/status.json the pool
 // view needs. Unknown fields ignored; missing fields tolerated.
 type HostStatus struct {
-	HostId string `json:"hostId"`
-	Host   string `json:"host"` // hostType, e.g. host.windows.hyper-v
+	HostID string `json:"hostID"`
+	Host   string `json:"host"` // hostPlatform, e.g. host.windows.hyper-v
 	// Hostname is deliberately NOT parsed or emitted (json:"-"): the pool view --
 	// including the unauthenticated /api/v1/pool-status JSON snapshot, which
 	// serializes this struct -- is hostname-free, so it stays safe to expose
-	// without auth. Hosts are identified by hostId; the hostname lives only on the
+	// without auth. Hosts are identified by hostID; the hostname lives only on the
 	// host's own (separately authenticated) status page. The field is retained
 	// (not deleted) to document that status.json carries a hostname we drop.
-	Hostname          string `json:"-"`
-	CycleStartTimeUTC string `json:"cycleStartTimeUtc"`
-	OverallStatus     string `json:"overallStatus"`
-	StartedAt         string `json:"startedAt"`
-	FinishedAt        string `json:"finishedAt"`
-	CycleFolderUrl    string `json:"cycleFolderUrl"`
+	Hostname              string `json:"-"`
+	CycleStartTimeUTC     string `json:"cycleStartTimeUtc"`
+	OverallStatus         string `json:"overallStatus"`
+	Degraded              bool   `json:"degraded,omitempty"`
+	QuarantinedGuestCount int    `json:"quarantinedGuestCount,omitempty"`
+	StartedAt             string `json:"startedAt"`
+	FinishedAt            string `json:"finishedAt"`
+	CycleFolderUrl        string `json:"cycleFolderUrl"`
 	// Only verdict fields are accepted from history: host diagnostics and names
 	// must not escape through the unauthenticated pool snapshot.
 	History []CycleVerdict `json:"history,omitempty"`
@@ -211,7 +213,7 @@ type HostStatus struct {
 	// has already told to stop -- see statusLabel.
 	StepPaused bool `json:"stepPaused"`
 	// GitCommits mirrors status.json's gitCommits array (framework FIRST, project
-	// SECOND by the runner's convention -- see Test.RunnerInnerLoop's
+	// SECOND by the runner's convention -- see Test.InnerRunner's
 	// GitCommitsList): the source-tree commit(s) the current cycle ran. Drives the
 	// pool table's Commit column -- short SHAs plus a per-repo deep-link. Only the
 	// machine-routable sha + repoUrl are parsed; a commit id and a repo URL are
@@ -239,10 +241,12 @@ type RunnerFault struct {
 }
 
 type CycleVerdict struct {
-	CycleStartTimeUTC string `json:"cycleStartTimeUtc"`
-	OverallStatus     string `json:"overallStatus"`
-	FinishedAt        string `json:"finishedAt"`
-	LastFailure       struct {
+	CycleStartTimeUTC     string `json:"cycleStartTimeUtc"`
+	OverallStatus         string `json:"overallStatus"`
+	Degraded              bool   `json:"degraded,omitempty"`
+	QuarantinedGuestCount int    `json:"quarantinedGuestCount,omitempty"`
+	FinishedAt            string `json:"finishedAt"`
+	LastFailure           struct {
 		FailureClass string `json:"failureClass"`
 		Severity     string `json:"severity"`
 	} `json:"lastFailure"`
@@ -256,6 +260,8 @@ func (st *HostStatus) CycleStatus() *HostStatus {
 		if row.CycleStartTimeUTC == st.CycleStartTimeUTC && row.CycleStartTimeUTC != "" && (IsTerminal(row.OverallStatus) || row.OverallStatus == "skipped") {
 			completed := *st
 			completed.OverallStatus = row.OverallStatus
+			completed.Degraded = row.Degraded
+			completed.QuarantinedGuestCount = row.QuarantinedGuestCount
 			completed.FinishedAt = row.FinishedAt
 			completed.LastFailure = row.LastFailure
 			return &completed
@@ -469,7 +475,7 @@ const StepPauseCode = "sequence_paused_waiting_resume"
 
 // FetchCurrentAction reads /runtime/current-action.json and reports ONLY whether
 // the runner is parked at a step boundary. The sidecar also carries the in-progress
-// step's text and the guest VM name; neither is decoded into anything this process
+// step's text and the guest name; neither is decoded into anything this process
 // stores or exports, because /api/v1/pool-status is unauthenticated by
 // design and a step line is host detail -- the same deliberately narrow read as
 // HostStatus.LastFailure. A missing sidecar (404: no sequence has written one this
@@ -575,7 +581,7 @@ func FetchControlStatus(client *http.Client, base string) (ControlStatus, error)
 
 const (
 	// Control-proof lifetime, and the ceiling the host-side verifier
-	// (Test.ConfigServiceSync\Test-YurunaControlProof -MaxTtlSeconds) accepts.
+	// (Test.HostConfigSync\Test-YurunaControlProof -MaxTtlSeconds) accepts.
 	// 15 min, not 5: the proof is minted once on arrival and never refreshed, so
 	// a config edit that takes longer than the window would fail at Save with
 	// the typing already done. The verifier's ceiling is held strictly ABOVE the

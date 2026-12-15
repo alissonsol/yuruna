@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d688a7-5a4c-4a38-bf7b-1bde823ce93b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,17 +19,17 @@
 BeforeAll {
     $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
-    Import-Module (Join-Path $PSScriptRoot 'Test.ConfigServiceSync.psm1') -Force -Global -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot 'Test.HostConfigSync.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $repoRoot 'automation/Yuruna.Configuration.psm1') -Global -DisableNameChecking
     Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -Global -DisableNameChecking
     Import-Module powershell-yaml -ErrorAction Stop
-    $setupAst = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'install/setup.ps1')
+    $setupAst = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'install/Invoke-YurunaSetup.ps1')
     $folderStep = $setupAst.Find({ param($node)
         $node -is [Management.Automation.Language.CommandAst] -and
         $node.GetCommandName() -eq 'Invoke-SetupStep' -and $node.Extent.Text.Contains('Create the image, VM, log and runtime folders')
     }, $true)
     $script:SetupFolderAction = ($folderStep.CommandElements | Where-Object { $_ -is [Management.Automation.Language.ScriptBlockExpressionAst] }).ScriptBlock.GetScriptBlock()
-    # The NAS functions setup.ps1 calls live in Test.LabStorageSetup, which a lab
+    # The NAS functions Invoke-YurunaSetup.ps1 calls live in Test.LabStorageSetup, which a lab
     # start shares; they are defined here, beside the stand-ins below, rather than
     # imported, so the stand-ins answer their calls.
     $storageAst = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'test/modules/Test.LabStorageSetup.psm1')
@@ -181,12 +181,12 @@ BeforeAll {
 }
 
 Describe 'Setup host runtime folders' {
-    It 'creates only the framework directories used by <HostType>' -ForEach @(
-        @{ HostType = 'host.ubuntu.kvm'; Expected = @('checkout/host-data/image', 'checkout/host-data/vms') }
-        @{ HostType = 'host.macos.utm'; Expected = @('home/.yuruna/image', 'home/.yuruna/guest.nosync') }
-        @{ HostType = 'host.windows.hyper-v'; Expected = @() }
+    It 'creates only the framework directories used by <HostPlatform>' -ForEach @(
+        @{ HostPlatform = 'host.ubuntu.kvm'; Expected = @('checkout/host-data/image', 'checkout/host-data/vms') }
+        @{ HostPlatform = 'host.macos.utm'; Expected = @('home/.yuruna/image', 'home/.yuruna/guest.nosync') }
+        @{ HostPlatform = 'host.windows.hyper-v'; Expected = @() }
     ) {
-        $fixture = Join-Path $TestDrive $HostType
+        $fixture = Join-Path $TestDrive $HostPlatform
         $RepoRoot = Join-Path $fixture 'checkout'
         $TestRoot = Join-Path $RepoRoot 'test'
         $fixtureHome = Join-Path $fixture 'home'
@@ -205,14 +205,14 @@ Describe 'Setup host runtime folders' {
         Test-Path -LiteralPath (Join-Path $TestRoot 'status/runtime') -PathType Container | Should -BeTrue
         foreach ($relative in $Expected) { Test-Path -LiteralPath (Join-Path $fixture $relative) -PathType Container | Should -BeTrue }
         Test-Path -LiteralPath (Join-Path $fixtureHome 'yuruna') | Should -BeFalse
-        if ($HostType -eq 'host.windows.hyper-v') { Test-Path -LiteralPath (Join-Path $fixtureHome '.yuruna') | Should -BeFalse }
+        if ($HostPlatform -eq 'host.windows.hyper-v') { Test-Path -LiteralPath (Join-Path $fixtureHome '.yuruna') | Should -BeFalse }
     }
 }
 
 Describe 'NAS storage coordinates' {
     BeforeEach { Initialize-StorageFixture }
     It 'keeps existing pool and stash coordinates when no replacement was supplied' {
-        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm')
+        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostPlatform 'host.ubuntu.kvm')
         foreach ($i in 0..1) {
             Assert-Equal $script:Tier[$i].NetworkPath $tier[$i].NetworkPath
             Assert-Equal $script:Tier[$i].NetworkUser $tier[$i].NetworkUser
@@ -220,7 +220,7 @@ Describe 'NAS storage coordinates' {
         }
     }
     It 'applies selected replacements while preserving custom local mount points' {
-        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' `
+        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostPlatform 'host.ubuntu.kvm' `
             -NetworkPath '//replacement/pool' -NetworkUser 'replacement-pool' `
             -StashNetworkPath '//replacement/stash' -StashNetworkUser 'replacement-stash')
         Assert-Equal '//replacement/pool' $tier[0].NetworkPath
@@ -235,9 +235,9 @@ Describe 'NAS storage coordinates' {
         $script:Config.networkStorage.poolStorageMountPoint = ''
         $script:Config.networkStorage.stashStorageMountPoint = ''
         foreach ($platform in @('host.ubuntu.kvm', 'host.macos.utm', 'host.windows.hyper-v')) {
-            $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType $platform)
-            Assert-Equal (Get-ConfigSyncLocalPathDefault -HostType $platform -Tier pool -ServerName nas-pool) $tier[0].LocalPath
-            Assert-Equal (Get-ConfigSyncLocalPathDefault -HostType $platform -Tier stash -ServerName nas-stash) $tier[1].LocalPath
+            $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostPlatform $platform)
+            Assert-Equal (Get-ConfigSyncLocalPathDefault -HostPlatform $platform -Tier pool -ServerName nas-pool) $tier[0].LocalPath
+            Assert-Equal (Get-ConfigSyncLocalPathDefault -HostPlatform $platform -Tier stash -ServerName nas-stash) $tier[1].LocalPath
         }
     }
     It 'gives two shares on the same NAS distinct conventional mount points' {
@@ -245,7 +245,7 @@ Describe 'NAS storage coordinates' {
         $script:Config.networkStorage.stashStorageNetworkPath = '//nas/stash'
         $script:Config.networkStorage.poolStorageMountPoint = ''
         $script:Config.networkStorage.stashStorageMountPoint = ''
-        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm')
+        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostPlatform 'host.ubuntu.kvm')
         Assert-Equal '/mnt/ypool-nas' $tier[0].LocalPath
         Assert-Equal '/mnt/ystash-nas' $tier[1].LocalPath
     }
@@ -254,20 +254,20 @@ Describe 'NAS storage coordinates' {
         $script:Config.networkStorage.stashStorageNetworkPath = '//nas/stash'
         $script:Config.networkStorage.poolStorageMountPoint = '/mnt/nas'
         $script:Config.networkStorage.stashStorageMountPoint = ''
-        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm')
+        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostPlatform 'host.ubuntu.kvm')
         Assert-Equal '/mnt/nas' $tier[0].LocalPath
         Assert-Equal '/mnt/ystash-nas' $tier[1].LocalPath
     }
     It 'refuses configured mount collisions without replacing either operator value' {
         $script:Config.networkStorage.stashStorageMountPoint = '/custom/pool'
-        Assert-Throw { Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' } 'poolStorageMountPoint.*stashStorageMountPoint'
+        Assert-Throw { Resolve-LabNasStorageTier -Config $script:Config -HostPlatform 'host.ubuntu.kvm' } 'poolStorageMountPoint.*stashStorageMountPoint'
         Assert-Equal '/custom/pool' $script:Config.networkStorage.stashStorageMountPoint
     }
     It 'preserves operator values on disk when applying the resolved existing settings' {
         $path = Join-Path $TestDrive 'preserve.yml'
         $original = ConvertTo-Yaml $script:Config
         [IO.File]::WriteAllText($path, $original)
-        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm')
+        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostPlatform 'host.ubuntu.kvm')
         $null = Set-LabNasStorageConfig -ConfigPath $path -RepoRoot $TestDrive -Tier $tier -Report ${function:Write-SetupMessage}
         Assert-Equal $original ([IO.File]::ReadAllText($path))
         Assert-False (Test-Path -LiteralPath "$path.previous") 'no previous version or rewrite for an unchanged file'
@@ -277,7 +277,7 @@ Describe 'NAS storage coordinates' {
         $original = "# Operator configuration`n" + (ConvertTo-Yaml $script:Config)
         [IO.File]::WriteAllText($path, $original)
         $script:ReportConfigPath = $path
-        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' -NetworkPath '//new/pool' -StashNetworkPath '//new/stash')
+        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostPlatform 'host.ubuntu.kvm' -NetworkPath '//new/pool' -StashNetworkPath '//new/stash')
         $null = Set-LabNasStorageConfig -ConfigPath $path -RepoRoot $TestDrive -Tier $tier -Report ${function:Write-SetupMessage}
         $actual = [IO.File]::ReadAllText($path)
         $doc = ConvertFrom-Yaml $actual
@@ -338,7 +338,7 @@ Describe 'NAS storage coordinates' {
         $job = Start-ConfigLockHolderJob -ConfigPath $path -ReadyPath $ready -Find 'file:///operator/project' -Replace 'file:///operator/edited' -HoldSeconds 4
         try {
             Wait-ConfigLockHolderReady -Job $job -ReadyPath $ready
-            $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' -NetworkPath '//new/pool')
+            $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostPlatform 'host.ubuntu.kvm' -NetworkPath '//new/pool')
             $watch = [Diagnostics.Stopwatch]::StartNew()
             $null = Set-LabNasStorageConfig -ConfigPath $path -RepoRoot $TestDrive -Tier $tier -Report ${function:Write-SetupMessage}
             $watch.Stop()
@@ -445,7 +445,7 @@ Describe 'both NAS mounts and their failures' {
         Assert-Throw { Invoke-LabNasStorage -Tier $script:Tier -Detail ${function:Write-SetupDetail} } 'stash.*//nas-stash/work/stash.*Permission denied'
         Assert-Equal 2 $script:MountCalls.Count
     }
-    It 'stops before mounting when Linux cannot install its noninteractive sudo rule' -Skip:(-not $IsLinux) {
+    It 'stops before mounting when Linux cannot install its noninteractive sudoers rule' -Skip:(-not $IsLinux) {
         $script:SudoersResult = @{ Action = 'skipped'; Message = 'sudo is not authorized; run sudo -v' }
         Assert-Throw { Invoke-LabNasStorage -Tier $script:Tier -Detail ${function:Write-SetupDetail} } 'sudo is not authorized'
         Assert-Equal 0 $script:MountCalls.Count
@@ -457,7 +457,7 @@ Describe 'both NAS mounts and their failures' {
         $RepoRoot = Join-Path $TestDrive 'repo'
         $storageKind = 'nas'; $projectUrl = ''; $nasCredentialError = ''; $nasAddressError = ''
         $nasAddresses = [ordered]@{ selected = '192.0.2.25' }
-        $nasStorageTiers = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' `
+        $nasStorageTiers = @(Resolve-LabNasStorageTier -Config $script:Config -HostPlatform 'host.ubuntu.kvm' `
             -NetworkPath '//selected/pool' -StashNetworkPath '//selected/stash')
         # The extracted production actions consume these through dynamic scope.
         $null = $TestRoot, $RepoRoot, $storageKind, $projectUrl, $nasCredentialError, $nasAddressError, $nasAddresses, $nasStorageTiers
@@ -491,7 +491,7 @@ Describe 'both NAS mounts and their failures' {
         $TestRoot = Join-Path $TestDrive 'test'
         $nasCredentialError = ''; $nasAddressError = "the pool share server 'selected' does not resolve on this machine"
         $nasAddresses = [ordered]@{}
-        $nasStorageTiers = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' -NetworkPath '//selected/pool')
+        $nasStorageTiers = @(Resolve-LabNasStorageTier -Config $script:Config -HostPlatform 'host.ubuntu.kvm' -NetworkPath '//selected/pool')
         $null = $TestRoot, $nasCredentialError, $nasAddressError, $nasAddresses, $nasStorageTiers
         $call = $setupAst.FindAll({ param($n)
             $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Invoke-SetupStep' -and $n.Extent.Text.Contains('Mount the NAS share')

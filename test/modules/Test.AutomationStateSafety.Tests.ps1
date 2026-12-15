@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42741ee4-f795-4b5e-ab28-a68625394829
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 BeforeAll {
     $repoRoot = Split-Path (Split-Path $PSScriptRoot)
-    Import-Module (Join-Path $repoRoot 'automation/Import.Yaml.psm1') -Force
+    Import-Module (Join-Path $repoRoot 'automation/Yuruna.Yaml.psm1') -Force
     Import-Module (Join-Path $repoRoot 'automation/Yuruna.Resource.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $repoRoot 'automation/Yuruna.Clear.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
@@ -90,7 +90,7 @@ Describe 'resource state survives failed provisioning and teardown' {
         foreach ($name in @('terraform.tfstate', 'terraform.tfstate.backup')) { Set-Content -LiteralPath "$work/$name" -Value "original $name" }
         Set-Content -LiteralPath "$work.new/partial" -Value 'an earlier staging'
         $before = Get-StateSafetySnapshot -Root $work
-        $result = Publish-ResourceListHelper -project_root $root -config_subfolder lab -isInitialization $true
+        $result = Publish-ResourceListHelper -ProjectRoot $root -ConfigSubfolder lab -isInitialization $true
         Assert-True $result.success 'the initialization runs again'
         $after = Get-StateSafetySnapshot -Root $work
         foreach ($key in 'terraform.tfstate', 'terraform.tfstate.backup', '.terraform/providers') { Assert-StringEqual $before[$key] $after[$key] $key }
@@ -112,7 +112,7 @@ Describe 'resource state survives failed provisioning and teardown' {
             [pscustomobject]@{ Success = $false; Attempts = 6; MaxAttempts = 6; LastExit = 1; TimedOut = $false; FetchFailure = $fetchFailure }
         }
         $thrown = ''
-        try { $null = Publish-ResourceListHelper -project_root $root -config_subfolder lab -isInitialization $true } catch { $thrown = $_.Exception.Message }
+        try { $null = Publish-ResourceListHelper -ProjectRoot $root -ConfigSubfolder lab -isInitialization $true } catch { $thrown = $_.Exception.Message }
         $log = Join-Path (Resolve-Path -LiteralPath $work).Path 'tofu.stderr.log'
         $arguments = @{ resourceName = 'sample'; attempts = '6'; lastExit = '1'; tofuLogFile = $log }
         $expected = if ($Fetch) {
@@ -127,15 +127,15 @@ Describe 'resource state survives failed provisioning and teardown' {
     # created a second set beside the first.
     It 'keeps the run id an earlier run recorded, and draws one only for a first run' {
         $root = Join-Path $TestDrive 'run-id'
-        $null = New-StateSafetyFixture -Root $root -Variables ([ordered]@{ runId = '$(-join ((97..122) | Get-Random -Count 6 | %{[char]$_}))' })
-        $first = Publish-ResourceListHelper -project_root $root -config_subfolder lab -isInitialization $true
+        $null = New-StateSafetyFixture -Root $root -Variables ([ordered]@{ runID = '$(-join ((97..122) | Get-Random -Count 6 | %{[char]$_}))' })
+        $first = Publish-ResourceListHelper -ProjectRoot $root -ConfigSubfolder lab -isInitialization $true
         Assert-True $first.success 'fixture sanity: the first initialization'
-        Assert-Match -Pattern '^[a-z]{6}$' -Actual $env:runId -Because 'a first run draws a run id'
-        Set-Content -LiteralPath "$root/config/lab/resources.output.yml" -Value (ConvertTo-Yaml ([ordered]@{ globalVariables = [ordered]@{ runId = 'kept' } }))
-        $second = Publish-ResourceListHelper -project_root $root -config_subfolder lab -isInitialization $true
+        Assert-Match -Pattern '^[a-z]{6}$' -Actual $env:runID -Because 'a first run draws a run id'
+        Set-Content -LiteralPath "$root/config/lab/resources.output.yml" -Value (ConvertTo-Yaml ([ordered]@{ globalVariables = [ordered]@{ runID = 'kept' } }))
+        $second = Publish-ResourceListHelper -ProjectRoot $root -ConfigSubfolder lab -isInitialization $true
         Assert-True $second.success 'the second initialization'
-        Assert-StringEqual 'kept' $env:runId 'the recorded run id'
-        Assert-StringEqual 'kept' (& (Get-Module Yuruna.Resource) { [string]$script:globalVariables['runId'] }) 'and the globals the apply pass records'
+        Assert-StringEqual 'kept' $env:runID 'the recorded run id'
+        Assert-StringEqual 'kept' (& (Get-Module Yuruna.Resource) { [string]$script:globalVariables['runID'] }) 'and the globals the apply pass records'
     }
 
     It 'carries local state, its backup, custom state and workspace state through template staging' {
@@ -146,7 +146,7 @@ Describe 'resource state survives failed provisioning and teardown' {
             Set-Content -LiteralPath "$work/$name" -Value "state $name"
         }
         $before = Get-StateSafetySnapshot -Root $work
-        $result = Publish-ResourceListHelper -project_root $root -config_subfolder lab -isInitialization $true
+        $result = Publish-ResourceListHelper -ProjectRoot $root -ConfigSubfolder lab -isInitialization $true
         Assert-True $result.success
         $after = Get-StateSafetySnapshot -Root $work
         foreach ($key in $before.Keys) { Assert-StringEqual $before[$key] $after[$key] $key }
@@ -157,7 +157,7 @@ Describe 'resource state survives failed provisioning and teardown' {
         $env:stateSafetySecret = 'Xy$9zQ$abc$(throw 123)'
         $work = New-StateSafetyFixture -Root $root -Variables @{ adminPassword = '$env:stateSafetySecret' }
         foreach ($initializing in @($true, $false)) {
-            $result = Publish-ResourceListHelper -project_root $root -config_subfolder lab -isInitialization $initializing
+            $result = Publish-ResourceListHelper -ProjectRoot $root -ConfigSubfolder lab -isInitialization $initializing
             Assert-True $result.success
             Assert-StringEqual $env:stateSafetySecret $env:adminPassword
             $vars = Get-Content -Raw -LiteralPath "$work/terraform.tfvars.json" | ConvertFrom-Json
@@ -174,16 +174,16 @@ Describe 'resource state survives failed provisioning and teardown' {
         Mock Invoke-WithYurunaRetry -ModuleName Yuruna.Resource {
             param($Label)
             if ($Label -like 'tofu apply*') {
-                $registered = ConvertFrom-File '../../../../config/lab/resources.output.yml'
+                $registered = Read-YamlFile '../../../../config/lab/resources.output.yml'
                 if (-not $registered.Contains('sample')) { throw 'resource was not registered before apply' }
                 Set-Content -LiteralPath './terraform.tfstate' -Value '{"resources":[{"name":"partial"}]}'
                 return @{ LastExit = 1; LastOutput = @('apply failed') }
             }
             throw 'unexpected output call after failed apply'
         }
-        Assert-Throw { Publish-ResourceListHelper -project_root $root -config_subfolder lab -isInitialization $false } -Match 'tofu apply'
+        Assert-Throw { Publish-ResourceListHelper -ProjectRoot $root -ConfigSubfolder lab -isInitialization $false } -Match 'tofu apply'
         Assert-True (Test-Path -LiteralPath "$work/terraform.tfstate")
-        $manifest = ConvertFrom-File $output
+        $manifest = Read-YamlFile $output
         Assert-True $manifest.Contains('sample')
         Assert-True $manifest.Contains('earlier')
         Assert-Equal 0 $manifest.sample.Count
@@ -203,9 +203,9 @@ Describe 'resource state survives failed provisioning and teardown' {
             }
             return @{ LastExit = $OutputExit; LastOutput = @($OutputBody) }
         }
-        Assert-Throw { Publish-ResourceListHelper -project_root $root -config_subfolder lab -isInitialization $false }
+        Assert-Throw { Publish-ResourceListHelper -ProjectRoot $root -ConfigSubfolder lab -isInitialization $false }
         Assert-True (Test-Path -LiteralPath "$work/terraform.tfstate")
-        Assert-True (ConvertFrom-File "$root/config/lab/resources.output.yml").Contains('sample')
+        Assert-True (Read-YamlFile "$root/config/lab/resources.output.yml").Contains('sample')
     }
 
     It 'refuses a malformed existing ownership manifest without overwriting it' -ForEach @(
@@ -218,7 +218,7 @@ Describe 'resource state survives failed provisioning and teardown' {
         $null = New-StateSafetyFixture -Root $root
         $output = "$root/config/lab/resources.output.yml"
         [IO.File]::WriteAllText($output, $Body)
-        Assert-Throw { Publish-ResourceListHelper -project_root $root -config_subfolder lab -isInitialization $false }
+        Assert-Throw { Publish-ResourceListHelper -ProjectRoot $root -ConfigSubfolder lab -isInitialization $false }
         Assert-StringEqual $Body ([IO.File]::ReadAllText($output))
         Assert-StringEqual $script:originalLocation (Get-Location).Path
         Should -Invoke Invoke-TofuInitWithRetry -ModuleName Yuruna.Resource -Times 0 -Exactly
@@ -238,9 +238,9 @@ Describe 'resource state survives failed provisioning and teardown' {
         Mock Save-ResourceOutput -ModuleName Yuruna.Resource { throw 'manifest storage unavailable' } -ParameterFilter {
             $Resources.Contains('sample') -and (($null -ne $Resources['sample'].id) -eq $FailAtOutput)
         }
-        Assert-Throw { Publish-ResourceListHelper -project_root $root -config_subfolder lab -isInitialization $false } -Match 'manifest storage unavailable'
+        Assert-Throw { Publish-ResourceListHelper -ProjectRoot $root -ConfigSubfolder lab -isInitialization $false } -Match 'manifest storage unavailable'
         Assert-StringEqual $script:originalLocation (Get-Location).Path
-        $saved = ConvertFrom-File $output
+        $saved = Read-YamlFile $output
         Assert-StringEqual 'retained' $saved.earlier.id
         Assert-Equal $FailAtOutput $saved.Contains('sample')
         Assert-Equal $FailAtOutput (Test-Path -LiteralPath "$work/terraform.tfstate")
@@ -251,10 +251,10 @@ Describe 'resource state survives failed provisioning and teardown' {
     It 'replaces the ownership placeholder without duplicate YAML keys' {
         $root = Join-Path $TestDrive 'success'
         $null = New-StateSafetyFixture -Root $root
-        $result = Publish-ResourceListHelper -project_root $root -config_subfolder lab -isInitialization $false
+        $result = Publish-ResourceListHelper -ProjectRoot $root -ConfigSubfolder lab -isInitialization $false
         Assert-True $result.success
         $output = "$root/config/lab/resources.output.yml"
-        Assert-StringEqual 'sample-id' (ConvertFrom-File $output).sample.id.value
+        Assert-StringEqual 'sample-id' (Read-YamlFile $output).sample.id.value
         Assert-Equal 1 @([regex]::Matches((Get-Content -Raw -LiteralPath $output), '(?m)^sample:')).Count
     }
 
@@ -275,7 +275,7 @@ Describe 'resource state survives failed provisioning and teardown' {
     }
 
     # A kill between the two moves of the folder swap leaves the state only in
-    # <resource>.old: Set-Resource restored it, but a clear saw no folder and
+    # <resource>.old: Deploy-Resource restored it, but a clear saw no folder and
     # left the resources the state describes running.
     It 'destroys from the state a broken swap left in .old' {
         $root = Join-Path $TestDrive 'old-only'

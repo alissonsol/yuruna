@@ -374,10 +374,10 @@ variable from the KUBE section doesn't mislead.
 
 #### Heuristic 1: tofu state without helm releases
 
-If `Set-Resource` (tofu) wrote state, the project intends to deploy
+If `Deploy-Resource` (tofu) wrote state, the project intends to deploy
 something; if the matching workloads phase didn't produce a single
 helm release across **all** namespaces, the wrapper script most
-likely exited 0 without invoking `Set-Workload` (or `Set-Workload`
+likely exited 0 without invoking `Deploy-Workload` (or `Deploy-Workload`
 silently short-circuited).
 
 <a id="423ef7f5-0010"></a>
@@ -403,14 +403,14 @@ catches a deploy-nothing-at-all failure even when
 `resources.output.yml` and `tofu.tfstate` are both missing. A fresh
 kubeadm cluster only ships `kube-system` + `kube-flannel` +
 `kube-public` + `kube-node-lease`; anything outside that set is
-"user content" that should appear once `Set-Workload` /
-`Set-Component` land.
+"user content" that should appear once `Deploy-Workload` /
+`Publish-Component` land.
 
 <a id="423ef7f5-0012"></a>
 
 #### Heuristic 4: local registry image not referenced by any pod
 
-If `Set-Component` pushed an image to the `localhost:5000` registry
+If `Publish-Component` pushed an image to the `localhost:5000` registry
 and nothing in the cluster is pulling it, either the workloads
 phase didn't run (covered by 1/3) or it ran but the chart's image
 ref doesn't match what was pushed (e.g. `registryLocation` rendered
@@ -514,7 +514,7 @@ with a 5-second cap, because PID 1 answers it and may not on a host in trouble.
 
 A host switched into deep diagnostics mode records what was applied in
 `/var/lib/yuruna/deep-diagnostics/state.json`. HOST DETAIL prints when the mode
-was enabled, then the schema, who enabled it, the host type, the netconsole
+was enabled, then the schema, who enabled it, the host platform, the netconsole
 target where a freeze's last kernel lines went, and each component's status and
 reason, every field named by its path in the document and shown as its JSON
 value. Fields the report does not know are left out. A file that is not a
@@ -648,6 +648,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

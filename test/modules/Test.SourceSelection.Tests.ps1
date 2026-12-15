@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ad5782-14c1-45bd-8f19-ea58d1b6d0f4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,7 +16,7 @@ BeforeAll {
     $script:repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     $script:head = ([string](& git -C $script:repo rev-parse HEAD)).Trim()
     $script:generation = ('a' * 32) + ':1'
-    $configAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repo 'test/Test-Config.ps1'), [ref]$null, [ref]$null)
+    $configAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repo 'test/Test-RunnerConfig.ps1'), [ref]$null, [ref]$null)
     $freshness = $configAst.FindAll({ param($node)
         $node -is [Management.Automation.Language.IfStatementAst] -and $node.Extent.Text -match 'Test-RepoFreshness -Label "framework'
     }, $true) | Sort-Object { $_.Extent.Text.Length } | Select-Object -First 1
@@ -39,7 +39,7 @@ Describe 'Source configuration snapshot and cycle handoff' {
             vmStart=@{cachingProxyIPAddress='192.168.50.4'}
         } | ConvertTo-Yaml | Set-Content $script:configPath
         Mock Get-YurunaPrivateStatePath -ModuleName Test.SourceSelection { param($Name) @{ Resolved=$true;Path=$(if ($Name -eq 'installed-sources.json') { $script:installedPath } else { $script:recordPath }) } }
-        Mock Get-CachingProxyServiceStateIP -ModuleName Test.SourceSelection { '192.168.50.8' }
+        Mock Get-CachingProxyStateIP -ModuleName Test.SourceSelection { '192.168.50.8' }
         Mock Read-YurunaPoolManifest -ModuleName Test.SourceSelection { $null }
     }
     AfterEach { Restore-YurunaTestEnvironment -Saved $script:priorProxy }
@@ -65,7 +65,7 @@ Describe 'Source configuration snapshot and cycle handoff' {
         (Get-GitSourceConfiguration -ConfigPath $script:configPath).context.url | Should -Be 'http://[2001:db8::7]'
         $env:YURUNA_CACHING_PROXY_SERVICE_IP = ''
         (Get-GitSourceConfiguration -ConfigPath $script:configPath).context.url | Should -Be 'http://192.168.50.8'
-        Should -Invoke Get-CachingProxyServiceStateIP -ModuleName Test.SourceSelection -Times 1 -ParameterFilter { $ReadOnly }
+        Should -Invoke Get-CachingProxyStateIP -ModuleName Test.SourceSelection -Times 1 -ParameterFilter { $ReadOnly }
     }
 
     It 'accepts pool URL assignments without enrolling pool trust or policy' {

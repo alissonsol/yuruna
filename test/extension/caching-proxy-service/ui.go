@@ -31,7 +31,7 @@ import (
 const indexHTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-i18n="cache.caching_proxy_service">Caching proxy service</title>
+<title data-i18n="cache.caching_proxy_service">Caching proxy</title>
 <style>
   /* The same dark surface and banding the parser page on this VM uses, so the
      two services on one machine read as one product. */
@@ -70,7 +70,7 @@ const indexHTML = `<!doctype html>
   a { color: #93c5fd; }
 </style>
 </head><body>
-<h1 data-i18n="cache.caching_proxy_service">Caching proxy service</h1>
+<h1 data-i18n="cache.caching_proxy_service">Caching proxy</h1>
 <!-- The refresh timestamp is rewritten on every tick, so it sits beside the
      heading rather than inside it: a document whose h1 changes six times a
      minute has no stable name to navigate to. -->

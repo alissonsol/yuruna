@@ -4,9 +4,9 @@
   "locale": "he-IL",
   "messages": {
     "download.catalog_pending": {
-      "sourceHash": "b0615db39c220074b4ea334a9a70a8b72f084ad6b3e5791006640d778bbce7d5",
+      "sourceHash": "f2af236144542b842401e864a62f8811ca0d5b9fa51cfbb899ff2b2dd037d7c8",
       "origin": "machine",
-      "message": "הסוכן קורא את קטלוג התמונות כבר {seconds} שניות. אם העיכוב נמשך, בדקו את שיתוף התמונות."
+      "message": "הסוכן קורא את קטלוג התמונות כבר {seconds} שניות. אם העיכוב נמשך, בדקו את אחסון התמונות."
     },
     "download.catalog_refresh_pending": {
       "sourceHash": "8d451710f493a0ba9c53cab439444b764ce7b3a90ea5ad208e1721e350e95495",
@@ -265,8 +265,8 @@
       "message": "הפענוח נכשל -- הפלט שנלכד בהמשך מציג את הסיבה."
     },
     "download.resolve_succeeded_the_family_is_usable_on_this_agent": {
-      "sourceHash": "47c044295f0768cd36814d80119b82a5cf8c8292cba3bbbe9a4180cca44a1ef8",
-      "message": "הפענוח הצליח -- ניתן להשתמש במשפחה בסוכן זה."
+      "sourceHash": "91bff68ead10f68cbeb7986b84bdc9ff80e4060afad9ecd7a00b56f3824a010e",
+      "message": "איתור הקישור הצליח עבור הארכיטקטורה שנבחרה."
     },
     "download.resolved_variant": {
       "sourceHash": "d1ac2208d5a03a32365c4b30f11ed2a56cb4f09c8d07ef8c3961ebf511e5d79b",

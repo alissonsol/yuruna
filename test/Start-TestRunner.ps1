@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4246a89e-2ebb-49a1-87a4-31d719f44bf1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,7 +20,7 @@
 .SYNOPSIS
     Resilient outer runner. Eternal loop:
       1. git pull the framework repo (this clone)
-      2. spawn modules/Invoke-TestRunnerInnerLoop.ps1 in a fresh pwsh per cycle
+      2. spawn modules/Invoke-InnerRunner.ps1 in a fresh pwsh per cycle
          (so module/Add-Type caches are reset on every cycle, uniformly
           on Windows AND macOS)
       3. on inner success -- immediately loop (next iteration pulls + respawns)
@@ -41,11 +41,11 @@
     Skip git pull (forwarded; outer also skips its own pull)
 .PARAMETER NoHostService
     Skip the built-in HTTP host service (forwarded)
-.PARAMETER NoConfigGate
-    Skip the startup and per-cycle Test-Config.ps1 gate (forwarded)
+.PARAMETER SkipPreCycleConfigCheck
+    Skip the startup and per-cycle Test-RunnerConfig.ps1 gate (forwarded)
 .PARAMETER CycleDelaySeconds
     Pause between cycles inside the inner (forwarded; default 30)
-.PARAMETER logLevel
+.PARAMETER LogLevel
     Error|Warning|Information|Verbose|Debug (forwarded)
 .PARAMETER HandoffResume
     Internal: set only by a host-operation worker restarting this
@@ -69,21 +69,21 @@ test/lab/Invoke-HostRepair.ps1 -Resume.
 #>
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
-    Justification = '$global:__YurunaHostID is the cross-host pool-identity channel; set at script top so NDJSON events + status.json carry hostId for pool joins.')]
+    Justification = '$global:__YurunaHostID is the cross-host pool-identity channel; set at script top so NDJSON events + status.json carry hostID for pool joins.')]
 [CmdletBinding()]
 param(
     [string]$ConfigPath        = $null,
     [switch]$NoGitPull,
     [switch]$NoHostService,
-    # Skip the pre-cycle Test-Config.ps1 gate. Use only for ad-hoc /
+    # Skip the pre-cycle Test-RunnerConfig.ps1 gate. Use only for ad-hoc /
     # in-progress edit runs where the operator knowingly accepts that
     # a misconfigured test.config.yml / vault.yml / users.yml will fail
     # at first cycle instead of at startup. Production / CI / scheduled
     # runs MUST NOT pass this switch.
-    [switch]$NoConfigGate,
+    [switch]$SkipPreCycleConfigCheck,
     [int]$CycleDelaySeconds    = 30,
     [ValidateSet('Error', 'Warning', 'Information', 'Verbose', 'Debug', IgnoreCase = $true)]
-    [string]$logLevel,
+    [string]$LogLevel,
     [switch]$HandoffResume,
     [ValidatePattern('^[0-9a-f]{32}$')]
     [string]$HandoffToken
@@ -97,9 +97,9 @@ Import-Module (Join-Path $PSScriptRoot '../automation/Yuruna.Globalization.psm1'
 
 # --- REGION: https://yuruna.link/42d69dfa-000d
 $script:ForwardEnvNames = @(
-    'YURUNA_CACHING_PROXY_SERVICE_IP',  # Test-CachingProxyService / external-cache branch
-    'YURUNA_RUNTIME_DIR',         # Test.YurunaDir override
-    'YURUNA_LOG_DIR',           # Test.YurunaDir override
+    'YURUNA_CACHING_PROXY_SERVICE_IP',  # Test-CachingProxy / external-cache branch
+    'YURUNA_RUNTIME_DIR',         # Test.YurunaDirectory override
+    'YURUNA_LOG_DIR',           # Test.YurunaDirectory override
     'YURUNA_LOG_LEVEL',         # cascade visibility
     'YURUNA_OCR_COMBINE',       # OCR combine mode (And|Or)
     'YURUNA_ROOT',              # framework checkout for child entry points
@@ -109,7 +109,7 @@ $script:ForwardEnvNames = @(
 
 # --- REGION: Resolve paths
 # Canonical path bundle from Test.Prelude. Same call shape used by
-# Invoke-TestProject, Debug-TestSequence, and Invoke-TestRunnerInnerLoop -- adding a
+# Invoke-ProjectCycle, Debug-TestSequence, and Invoke-InnerRunner -- adding a
 # new entry point uses the same one-liner.
 Import-Module (Join-Path $PSScriptRoot 'modules/Test.Prelude.psm1') -Global -Force
 # The two handoff transport parameters travel together or not at all.
@@ -124,9 +124,9 @@ $ModulesDir  = $paths.ModulesDir
 $ConfigPath  = $paths.ConfigPath
 # See https://yuruna.link/42010605-0039
 $env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -ID test-config -Path $ConfigPath -RepoRoot $RepoRoot -OverrideOnly
-$InnerScript = Join-Path $ModulesDir 'Invoke-TestRunnerInnerLoop.ps1'
+$InnerScript = Join-Path $ModulesDir 'Invoke-InnerRunner.ps1'
 if (-not (Test-Path -LiteralPath $InnerScript)) {
-    Write-Error "Invoke-TestRunnerInnerLoop.ps1 not found at $InnerScript"
+    Write-Error "Invoke-InnerRunner.ps1 not found at $InnerScript"
     exit (Get-EntryPointExitCode -Outcome Failure)
 }
 
@@ -137,13 +137,13 @@ if (-not (Test-Path -LiteralPath $InnerScript)) {
 Initialize-YurunaEntryPointModuleSet -For Outer -ModulesDir $ModulesDir
 # The runner's timing defaults (failure-pause cap, watchdog bounds, retry
 # sleeps): one table, shared with the cycle worker. Tune them in
-# Get-RunnerTunableDefault (test/modules/Test.RunnerOuterLoop.psm1).
+# Get-RunnerTunableDefault (test/modules/Test.OuterRunner.psm1).
 $script:RunnerTunable = Get-RunnerTunableDefault
-# -logLevel, else test.config.yml's logLevel, applied to this process and
+# -LogLevel, else test.config.yml's logLevel, applied to this process and
 # published in YURUNA_LOG_LEVEL before the environment snapshot below, so the
 # jobs, workers and cycle processes this runner starts inherit it.
 $startupConfig = Get-YurunaConfigContent -ID test-config -Path $ConfigPath
-$null = Resolve-LogLevel -CmdLineLevel $(if ($PSBoundParameters.ContainsKey('logLevel')) { $logLevel }) `
+$null = Resolve-LogLevel -CmdLineLevel $(if ($PSBoundParameters.ContainsKey('LogLevel')) { $LogLevel }) `
     -ConfigLevel $(if ($startupConfig -is [System.Collections.IDictionary]) { [string]$startupConfig['logLevel'] })
 
 # --- REGION: Private startup state
@@ -164,14 +164,14 @@ if (-not $HandoffResume) {
 }
 
 # See https://yuruna.link/42010605-0038
-Invoke-LibvirtGroupReExecIfNeeded -HostType (Get-HostType) -ScriptPath $PSCommandPath -BoundParameters $PSBoundParameters
+Invoke-LibvirtGroupReExecIfNeeded -HostPlatform (Get-HostPlatform) -ScriptPath $PSCommandPath -BoundParameters $PSBoundParameters
 
 # Surface the credential a cycle may need BEFORE the operator walks away from a
-# loop that runs for hours. On a NAT-networked caching proxy the inner loop's
+# loop that runs for hours. On a NAT-networked caching proxy the inner runner's
 # port-map refresh installs and removes systemd forwarder units with sudo. The
 # prompt itself stays where the work is -- priming here would ask on hosts whose
 # cycles never touch the port map, and a sudo timestamp is long dead by cycle 2.
-if ((Get-HostType) -eq 'host.ubuntu.kvm') {
+if ((Get-HostPlatform) -eq 'host.ubuntu.kvm') {
     Write-Output ""
     Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_783976daaabd38c7')
     Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_319b8b8ddbb44d44')
@@ -192,7 +192,7 @@ if ((Get-HostType) -eq 'host.ubuntu.kvm') {
 $null = Initialize-YurunaRuntimeDir
 $null = Initialize-YurunaLogDir
 # Stable per-host pool identity, cached on the process global so NDJSON events
-# (Write-CycleNdjsonEvent) and status.json carry hostId for cross-host joins.
+# (Write-CycleNdjsonEvent) and status.json carry hostID for cross-host joins.
 # Set at script top (not inside a function) -- same pattern as $global:__YurunaRunID.
 $global:__YurunaHostID = Get-YurunaHostID
 
@@ -204,7 +204,7 @@ $global:__YurunaHostID = Get-YurunaHostID
 # A resumed start never runs it: a host operation started that runner, not an
 # operator's desktop terminal. Nothing here ends the start.
 $controllerStart = $null
-if (-not $HandoffResume -and (Get-HostType) -eq 'host.macos.utm') {
+if (-not $HandoffResume -and (Get-HostPlatform) -eq 'host.macos.utm') {
     try {
         Import-Module (Join-Path $ModulesDir 'Test.HostOperationJournal.psm1') -DisableNameChecking -ErrorAction Stop
         Import-Module (Join-Path $ModulesDir 'Test.HostUpdate.psm1') -DisableNameChecking -ErrorAction Stop
@@ -236,13 +236,13 @@ if ($HandoffResume) {
 } else {
     $startGate = Get-YurunaRunnerGateState -RuntimeDir $env:YURUNA_RUNTIME_DIR
     if (-not $startGate.SpawnAllowed) {
-        $gateBlocks = Format-YurunaOperatorMessage -Key 'runner.runner_gate_blocks_start' -Arguments @{ requestId = "$($startGate.RequestId)"; state = "$($startGate.State)" }
+        $gateBlocks = Format-YurunaOperatorMessage -Key 'runner.runner_gate_blocks_start' -Arguments @{ requestID = "$($startGate.RequestID)"; state = "$($startGate.State)" }
         # A gate the host controller closed belongs to a host update: the
         # repair's remedy does not apply, and the line follows the controller
         # lock, read again here; on macOS it repeats the controller step's line.
         if ($startGate.Owner -is [System.Collections.IDictionary] -and [string]$startGate.Owner['role'] -ceq 'controller') {
             Import-Module (Join-Path $ModulesDir 'Test.HostOperationJournal.psm1') -DisableNameChecking
-            $gateBlocks = Format-HostUpdateGateRefusal -RequestID "$($startGate.RequestId)" -ControllerStart $controllerStart
+            $gateBlocks = Format-HostUpdateGateRefusal -RequestID "$($startGate.RequestID)" -ControllerStart $controllerStart
         }
         Write-Warning $gateBlocks
         Write-OuterLog $gateBlocks
@@ -253,7 +253,7 @@ if ($HandoffResume) {
                 $ensureDecision = Start-YurunaHostServiceIfEnabled -Config (Get-YurunaConfigContent -ID test-config -Path $ConfigPath) `
                     -StartScript (Join-Path $RepoRoot 'test/service/Start-HostService.ps1')
                 if ($ensureDecision.ShouldStart) {
-                    $ensured = Format-YurunaOperatorMessage -Key 'runner.runner_gate_status_ensured' -Arguments @{ requestId = "$($startGate.RequestId)"; port = "$($ensureDecision.Port)" }
+                    $ensured = Format-YurunaOperatorMessage -Key 'runner.runner_gate_status_ensured' -Arguments @{ requestID = "$($startGate.RequestID)"; port = "$($ensureDecision.Port)" }
                     Write-Information $ensured -InformationAction Continue
                     Write-OuterLog $ensured
                 }
@@ -271,14 +271,14 @@ if ($HandoffResume) {
             $resumeLine = switch -Regex ($bootResume.Reason) {
                 '^launched$' {
                     Format-YurunaOperatorMessage -Key 'runner.host_repair_boot_resume' -Arguments @{
-                        requestId = "$($bootResume.RequestId)"; pid = "$($bootResume.Pid)"; stdErrPath = "$($bootResume.StdErrPath)" }
+                        requestID = "$($bootResume.RequestID)"; pid = "$($bootResume.Pid)"; stdErrPath = "$($bootResume.StdErrPath)" }
                 }
                 '^already-tried$' {
-                    Format-YurunaOperatorMessage -Key 'runner.host_repair_boot_resume_tried' -Arguments @{ requestId = "$($bootResume.RequestId)" }
+                    Format-YurunaOperatorMessage -Key 'runner.host_repair_boot_resume_tried' -Arguments @{ requestID = "$($bootResume.RequestID)" }
                 }
                 '^(marker-failed|no-private-root|launch-failed)' {
                     Format-YurunaOperatorMessage -Key 'runner.host_repair_boot_resume_failed' -Arguments @{
-                        requestId = "$($bootResume.RequestId)"; reason = "$($bootResume.Reason)" }
+                        requestID = "$($bootResume.RequestID)"; reason = "$($bootResume.Reason)" }
                 }
                 default { $null }
             }
@@ -306,7 +306,7 @@ foreach ($n in $script:ForwardEnvNames) {
 
 # --- REGION: Startup refusals
 # See https://yuruna.link/42f909ad-0008
-# A fresh start runs every refusal before the boot recovery and the takeover
+# A fresh start runs every refusal before the startup recovery and the takeover
 # below. The one definition of the launch record, written here by a refusing
 # start or at the Launch record region by the runner that owns the runtime.
 $launchScriptPath = $PSCommandPath
@@ -351,9 +351,9 @@ $refuseStart = {
     # A missing powershell-yaml is a hard stop rather than a warning.
     # See https://yuruna.link/42f909ad-0009
     if (-not (Get-Module -ListAvailable -Name powershell-yaml -ErrorAction SilentlyContinue)) {
-        # exit is a bounded, noninteractive stop; the outer loop must never block
+        # exit is a bounded, noninteractive stop; the outer runner must never block
         # on a prompt.
-        $yamlMissing = "powershell-yaml is not installed. The cycle planner cannot parse test.runner.yml, so every cycle would fall back to the legacy guestSequence and SKIP Start-GuestOS for every guest -- refusing to start a silently-degraded loop. Fix with: Install-Module powershell-yaml -Scope CurrentUser  (or re-run test/lab/Enable-TestAutomation.ps1)"
+        $yamlMissing = "powershell-yaml is not installed. The cycle planner cannot parse test.runner.yml, so every cycle would fall back to the legacy guestSequence and SKIP Invoke-GuestOSSequence for every guest -- refusing to start a silently-degraded loop. Fix with: Install-Module powershell-yaml -Scope CurrentUser  (or re-run test/lab/Enable-TestAutomation.ps1)"
         if ($HandoffResume) {
             $null = Write-YurunaRunnerReadinessAck -TokenID $HandoffToken -Role outer -State failed -FailureReason 'yaml-missing' -Confirm:$false
         }
@@ -365,11 +365,11 @@ $refuseStart = {
 
     # --- REGION: Elevation check
     # See https://yuruna.link/42010605-0032
-    $elevationHostType = Get-HostType
+    $elevationHostType = Get-HostPlatform
     # A resumed start has nobody at a console, so it never prompts: a missing
     # credential is a refusal the worker reports.
     if ($elevationHostType -and (Get-Command Assert-RunnerElevation -ErrorAction SilentlyContinue)) {
-        if (-not (Assert-RunnerElevation -HostType $elevationHostType -NonInteractive:$HandoffResume)) {
+        if (-not (Assert-RunnerElevation -HostPlatform $elevationHostType -NonInteractive:$HandoffResume)) {
             if ($HandoffResume) {
                 $null = Write-YurunaRunnerReadinessAck -TokenID $HandoffToken -Role outer -State failed -FailureReason 'elevation-refused' -Confirm:$false
             }
@@ -380,15 +380,15 @@ $refuseStart = {
     }
 
     # --- REGION: One-shot run in progress
-    # An Invoke-TestProject or Debug-TestSequence run holds the runtime for its
-    # whole duration; the boot recovery and takeover below would reclaim the
+    # An Invoke-ProjectCycle or Debug-TestSequence run holds the runtime for its
+    # whole duration; the startup recovery and takeover below would reclaim the
     # checkout, status rows and VMs it is using.
     # See https://yuruna.link/42010605-0013
     & $refuseOneShot
 
     # --- REGION: Pre-cycle configuration check
     # See https://yuruna.link/42f909ad-000a
-    $gate = Invoke-ConfigGate -TestRoot $TestRoot -ConfigPath $ConfigPath -Skip:$NoConfigGate -CallerName 'outer startup'
+    $gate = Invoke-PreCycleConfigCheck -TestRoot $TestRoot -ConfigPath $ConfigPath -Skip:$SkipPreCycleConfigCheck -CallerName 'outer startup'
     if (-not $gate.passed) {
         if ($HandoffResume) {
             $null = Write-YurunaRunnerReadinessAck -TokenID $HandoffToken -Role outer -State failed -FailureReason 'config-gate-failed' -Confirm:$false
@@ -403,12 +403,12 @@ if (-not $HandoffResume) { . $refuseStart }
 # Recover stale runtime state before starting a fresh outer runner.
 # See https://yuruna.link/42e220c4-0008
 $runStartupRecovery = {
-    if (Get-Command Invoke-YurunaBootRecovery -ErrorAction SilentlyContinue) {
+    if (Get-Command Invoke-RunnerRecovery -ErrorAction SilentlyContinue) {
         if ($HandoffResume) {
-            $null = Invoke-YurunaBootRecovery -HandoffPreservation -ReclaimedInner $handoffCheck.Reclaimed.inner -Confirm:$false
-            Write-OuterLog (Format-YurunaOperatorMessage -Key 'runner.handoff_resume_started' -Arguments @{ requestId = "$($handoffCheck.RequestId)" })
+            $null = Invoke-RunnerRecovery -HandoffPreservation -ReclaimedInner $handoffCheck.Reclaimed.inner -Confirm:$false
+            Write-OuterLog (Format-YurunaOperatorMessage -Key 'runner.handoff_resume_started' -Arguments @{ requestID = "$($handoffCheck.RequestID)" })
         } else {
-            $null = Invoke-YurunaBootRecovery -Confirm:$false
+            $null = Invoke-RunnerRecovery -Confirm:$false
         }
     }
     if (Get-Command Initialize-RunnerState -ErrorAction SilentlyContinue) {
@@ -525,12 +525,12 @@ $completeLaunchRecord = {
 $script:ShutdownState = Register-EntryPointCancelHandler -ExitAfterLabel 'cycle'
 
 # --- REGION: Build inner argument list
-# Canonical builder: Test.InnerSpawn\New-InnerRunnerArgList. Why -Command,
+# Canonical builder: Test.InnerSpawn\New-InnerRunnerArgumentList. Why -Command,
 # -NoProfile, and single-quote escaping live in the helper, not here:
 # see test/modules/Test.InnerSpawn.psm1.
 $pwshExe = Get-PwshExePath
 # See https://yuruna.link/42010605-0034
-$argList = New-InnerRunnerArgList -ScriptPath $InnerScript -Parameters $PSBoundParameters `
+$argList = New-InnerRunnerArgumentList -ScriptPath $InnerScript -Parameters $PSBoundParameters `
     -ExcludeParameter @('HandoffResume', 'HandoffToken')
 
 # --- REGION: Helpers
@@ -542,7 +542,7 @@ $argList = New-InnerRunnerArgList -ScriptPath $InnerScript -Parameters $PSBoundP
 # the inner emitted output to the console), Write-OuterLog itself is broken
 # (env var, permissions, encoding) -- investigate before trusting outer.log
 # absence as evidence that Start-Process -Wait hung.
-Write-OuterLog (Format-YurunaOperatorMessage -Key 'runner.operator_60c1179c7c8d2b83' -Arguments @{ pID = "$PID" })
+Write-OuterLog (Format-YurunaOperatorMessage -Key 'runner.operator_60c1179c7c8d2b83' -Arguments @{ pid = "$PID" })
 Write-Output ""
 Write-Output "========"
 Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_c38026188af9ed4c')
@@ -610,12 +610,12 @@ $supervisorState = @{
     # builds that child's argument vector from these keys; a key missing here
     # would revert the child to that script's own default on every cycle.
     NoHostService           = [bool]$NoHostService
-    NoConfigGate              = [bool]$NoConfigGate
+    SkipPreCycleConfigCheck              = [bool]$SkipPreCycleConfigCheck
     CycleDelaySeconds         = $CycleDelaySeconds
-    LogLevel                  = $logLevel
+    LogLevel                  = $LogLevel
     # A resumed runner's first dispatch is the preflight chain of its handoff.
     RunnerHandoff            = if ($HandoffResume) {
-        @{ TokenId = $HandoffToken; RequestId = [string]$handoffCheck.RequestId; Generation = [string]$handoffCheck.Generation; Purpose = 'new-outer' }
+        @{ TokenId = $HandoffToken; RequestID = [string]$handoffCheck.RequestID; Generation = [string]$handoffCheck.Generation; Purpose = 'new-outer' }
     } else { $null }
     HandoffBarrierRequestId   = $null
     RunnerGateHoldSeconds    = 15

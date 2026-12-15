@@ -314,7 +314,7 @@ func (r *Runner) State(ctx context.Context) Result {
 }
 
 func (r *Runner) NewPool(ctx context.Context, poolID, displayName, configuredState string) Result {
-	args := []string{"-PoolId", poolID}
+	args := []string{"-PoolID", poolID}
 	if displayName != "" {
 		args = append(args, "-DisplayName", displayName)
 	}
@@ -325,7 +325,7 @@ func (r *Runner) NewPool(ctx context.Context, poolID, displayName, configuredSta
 }
 
 func (r *Runner) RemovePool(ctx context.Context, poolID string, force bool) Result {
-	args := []string{"-PoolId", poolID}
+	args := []string{"-PoolID", poolID}
 	if force {
 		args = append(args, "-Force")
 	}
@@ -337,30 +337,30 @@ func (r *Runner) SetConfiguredState(ctx context.Context, poolID, state string) R
 	// takes, while New-Pool.ps1 (which sets the same field as one of several
 	// properties) names it -ConfiguredState. A mismatch here is invisible until an
 	// operator flips a pool and pwsh rejects the parameter at bind time.
-	return r.exec(ctx, "pool/Set-PoolConfiguredState.ps1", "-PoolId", poolID, "-State", state)
+	return r.exec(ctx, "pool/Set-PoolConfiguredState.ps1", "-PoolID", poolID, "-State", state)
 }
 
 func (r *Runner) AddHost(ctx context.Context, poolID, hostID string, moveExisting ...bool) Result {
-	args := []string{"-PoolId", poolID, "-HostId", hostID}
+	args := []string{"-PoolID", poolID, "-HostID", hostID}
 	if len(moveExisting) > 0 && moveExisting[0] {
 		args = append(args, "-MoveExisting")
 	}
-	return r.exec(ctx, "pool/Add-HostToPool.ps1", args...)
+	return r.exec(ctx, "pool/Add-PoolMembership.ps1", args...)
 }
 
 func (r *Runner) RemoveHost(ctx context.Context, poolID, hostID string, exclude ...bool) Result {
-	args := []string{"-HostId", hostID}
+	args := []string{"-HostID", hostID}
 	if poolID != "" {
-		args = append(args, "-PoolId", poolID)
+		args = append(args, "-PoolID", poolID)
 	}
 	if len(exclude) > 0 && exclude[0] {
 		args = append(args, "-Exclude")
 	}
-	return r.exec(ctx, "pool/Remove-HostFromPool.ps1", args...)
+	return r.exec(ctx, "pool/Remove-PoolMembership.ps1", args...)
 }
 
 func (r *Runner) MoveHostIdentity(ctx context.Context, oldID, newID string) Result {
-	return r.exec(ctx, "pool/Move-PoolHostIdentity.ps1", "-OldHostId", oldID, "-NewHostId", newID)
+	return r.exec(ctx, "pool/Move-PoolMembership.ps1", "-OldHostID", oldID, "-NewHostID", newID)
 }
 
 // SetPoolRepositories points every member of the pool at one framework and
@@ -368,11 +368,11 @@ func (r *Runner) MoveHostIdentity(ctx context.Context, oldID, newID string) Resu
 // runner that overrode only one of them would pair a framework with a project
 // it was never tested against.
 func (r *Runner) SetPoolRepositories(ctx context.Context, poolID, frameworkURL, projectURL string) Result {
-	return r.exec(ctx, "pool/Set-PoolRepository.ps1", "-PoolId", poolID, "-FrameworkUrl", frameworkURL, "-ProjectUrl", projectURL)
+	return r.exec(ctx, "pool/Set-PoolRepository.ps1", "-PoolID", poolID, "-FrameworkUrl", frameworkURL, "-ProjectUrl", projectURL)
 }
 
 // ClearPoolRepositories removes the pool's repository pair, so each member goes
 // back to the repositories it configured for itself from its next cycle.
 func (r *Runner) ClearPoolRepositories(ctx context.Context, poolID string) Result {
-	return r.exec(ctx, "pool/Set-PoolRepository.ps1", "-PoolId", poolID, "-Clear")
+	return r.exec(ctx, "pool/Set-PoolRepository.ps1", "-PoolID", poolID, "-Clear")
 }

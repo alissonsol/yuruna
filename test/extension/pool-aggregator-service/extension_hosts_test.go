@@ -23,7 +23,7 @@ import (
 func TestFetchRegistrationActiveExtensions(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/runtime/host.registration.json" {
-			_, _ = w.Write([]byte(`{"poolId":"default","activeExtensions":["stash-service"],"extensionTargets":{"stash-service":"http://10.0.0.5"}}`))
+			_, _ = w.Write([]byte(`{"poolID":"default","activeExtensions":["stash-service"],"extensionTargets":{"stash-service":"http://10.0.0.5"}}`))
 			return
 		}
 		http.NotFound(w, r)
@@ -50,7 +50,7 @@ func TestFetchRegistrationActiveExtensions(t *testing.T) {
 
 func TestFetchRegistrationNoActiveExtensions(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"poolId":"default"}`))
+		_, _ = w.Write([]byte(`{"poolID":"default"}`))
 	}))
 	defer srv.Close()
 	client := &http.Client{Timeout: 5 * time.Second}
@@ -70,7 +70,7 @@ func TestExtensionMetricFromActiveExtensions(t *testing.T) {
 	s := newPoolState("default", 8080)
 	hid := "42512149e3dc437ca677a40828382528"
 	s.view().Hosts[hid] = &hostView{
-		HostId:           hid,
+		HostID:           hid,
 		BaseURL:          "http://10.0.0.1:8080",
 		ActiveExtensions: []string{"stash-service"},
 		ExtensionTargets: map[string]string{"stash-service": "http://10.0.0.5"},
@@ -87,7 +87,7 @@ func TestExtensionMetricFromActiveExtensions(t *testing.T) {
 	// a control proof. baseUrl is exported but NOT linked: an extension host that
 	// runs no cycles has no status page, so a Host ID hop to /go/host would land
 	// on "host not known to the pool" -- that cell's menu opens the extension UI.
-	want := "yuruna_pool_host_extension{pool=\"default\",hostId=\"" + hid + "\",hostIdDashed=\"" + dashedHostID(hid) + "\",area=\"stash-service\",address=\"10.0.0.5\",baseUrl=\"http://10.0.0.1:8080\",target=\"http://10.0.0.5\",goPath=\"/go/stash?host=" + hid + "&area=stash-service\"} 1"
+	want := "yuruna_pool_host_extension{pool=\"default\",hostID=\"" + hid + "\",hostIdDashed=\"" + dashedHostID(hid) + "\",area=\"stash-service\",address=\"10.0.0.5\",baseUrl=\"http://10.0.0.1:8080\",target=\"http://10.0.0.5\",goPath=\"/go/stash?host=" + hid + "&area=stash-service\"} 1"
 	if !strings.Contains(body, want) {
 		t.Errorf("/metrics missing the extension row.\nwant: %s", want)
 	}
@@ -97,7 +97,7 @@ func TestExtensionMetricAbsentWhenNoActiveExtension(t *testing.T) {
 	s := newPoolState("default", 8080)
 	hid := "42512149e3dc437ca677a40828382528"
 	// A host with NO activeExtensions (capability-only) must NOT appear.
-	s.view().Hosts[hid] = &hostView{HostId: hid, LastSeenUnixMs: time.Now().UnixMilli()}
+	s.view().Hosts[hid] = &hostView{HostID: hid, LastSeenUnixMs: time.Now().UnixMilli()}
 
 	rec := httptest.NewRecorder()
 	s.handleMetrics(rec, metricsRequest())
@@ -106,15 +106,15 @@ func TestExtensionMetricAbsentWhenNoActiveExtension(t *testing.T) {
 	}
 }
 
-// /go/stash 302s to the stash-service VM UI URL the owning host advertised in
-// extensionTargets, resolving hostId -> stashBaseUrl server-side (the Extension
-// cell's deep-link). The dashboard passes the RAW hostId label, so the undashed id
+// /go/stash 302s to the stash VM UI URL the owning host advertised in
+// extensionTargets, resolving hostID -> stashBaseUrl server-side (the Extension
+// cell's deep-link). The dashboard passes the RAW hostID label, so the undashed id
 // keys the view's hosts directly.
 func TestGoStashRedirectsToAdvertisedTarget(t *testing.T) {
 	s := newPoolState("default", 8080)
 	hid := "42512149e3dc437ca677a40828382528"
 	s.view().Hosts[hid] = &hostView{
-		HostId:           hid,
+		HostID:           hid,
 		ExtensionTargets: map[string]string{"stash-service": "http://10.0.0.5"},
 		LastSeenUnixMs:   time.Now().UnixMilli(),
 	}
@@ -134,7 +134,7 @@ func TestGoStashRedirectsToAdvertisedTarget(t *testing.T) {
 func TestGoStashUnknownTarget404(t *testing.T) {
 	s := newPoolState("default", 8080)
 	hid := "42512149e3dc437ca677a40828382528"
-	s.view().Hosts[hid] = &hostView{HostId: hid, LastSeenUnixMs: time.Now().UnixMilli()}
+	s.view().Hosts[hid] = &hostView{HostID: hid, LastSeenUnixMs: time.Now().UnixMilli()}
 	rec := httptest.NewRecorder()
 	s.handleGoStash(rec, httptest.NewRequest("GET", "/go/stash?host="+hid, nil))
 	if rec.Code != http.StatusNotFound {
@@ -166,6 +166,7 @@ func TestStatusLabelPaused(t *testing.T) {
 		wantLabel string
 		wantCode  int
 	}{
+		{"partial pass", mk(true, &hostStatus{OverallStatus: "pass", Degraded: true, QuarantinedGuestCount: 1}), "degraded", 11},
 		{"paused after a pass", mk(true, &hostStatus{OverallStatus: "pass", CyclePaused: true}), "paused", 5},
 		{"paused after a fail", mk(true, &hostStatus{OverallStatus: "fail", CyclePaused: true}), "paused", 5},
 		{"cycle pause pending mid-cycle", mk(true, &hostStatus{OverallStatus: "running", CyclePaused: true}), "pausing-cycle", 6},

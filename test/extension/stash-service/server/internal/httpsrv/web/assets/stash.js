@@ -23,7 +23,7 @@
     var add = function (k, val) { Y.append(dl, Y.el('dt', { text: k }), Y.el('dd', { text: val })); };
     add('ID', v.id);
     add(window.YurunaI18n.t("stash.name"), v.originalFilename || window.YurunaI18n.t('stash.unnamed'));
-    add(window.YurunaI18n.t("stash.host"), v.local ? window.YurunaI18n.t('stash.local_host_name', {host: Y.guid(v.hostId)}) : Y.guid(v.hostId));
+    add(window.YurunaI18n.t("stash.host"), v.local ? window.YurunaI18n.t('stash.local_host_name', {host: Y.guid(v.hostID)}) : Y.guid(v.hostID));
     add(window.YurunaI18n.t("stash.type"), (v.mimeType || v.contentClass) + (v.typeLabel ? '  [' + v.typeLabel + ']' : ''));
     add(window.YurunaI18n.t("stash.size"), Y.humanSize(v.sizeBytes));
     add(window.YurunaI18n.t("stash.user"), v.username);
@@ -55,7 +55,7 @@
       Y.append(box, Y.el('span', { class: 'muted' }, gate.labToken ? window.YurunaI18n.t("stash.locked_unlock_actions_with_the_lab_token_above_or_open_this_page_") : window.YurunaI18n.t("stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu_9d79c432")));
     }
     if (!v.local) {
-      var where = Y.el('span', { class: 'muted', title: Y.guid(v.hostId), text: window.YurunaI18n.t('stash.received_host', {host: Y.shortHost(v.hostId)}) });
+      var where = Y.el('span', { class: 'muted', title: Y.guid(v.hostID), text: window.YurunaI18n.t('stash.received_host', {host: Y.shortHost(v.hostID)}) });
       if (v.remoteStashUrl) {
         Y.append(where, ' -- ', Y.el('a', { href: v.remoteStashUrl, text: window.YurunaI18n.t("stash.open_on_that_host") }));
       }

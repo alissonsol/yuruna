@@ -45,31 +45,31 @@ next:
 ## CLI entry points
 
 Run any of these from a project folder under `project/` (after
-`./Add-AutomationToPath.ps1`):
+`./Add-AutomationPath.ps1`):
 
 ```
-Set-Resource.ps1  [project_root] [config_subfolder] [options]
-Set-Component.ps1 [project_root] [config_subfolder] [options]
-Set-Workload.ps1  [project_root] [config_subfolder] [options]
-Invoke-Clear.ps1  [project_root] [config_subfolder]
-Test-Configuration.ps1
+Deploy-Resource.ps1  [ProjectRoot] [ConfigSubfolder] [options]
+Publish-Component.ps1 [ProjectRoot] [ConfigSubfolder] [options]
+Deploy-Workload.ps1  [ProjectRoot] [ConfigSubfolder] [options]
+Remove-DeploymentResource.ps1  [ProjectRoot] [ConfigSubfolder]
+Test-DeploymentConfig.ps1
 Test-Requirement.ps1
 Test-Runtime.ps1
 ```
 
-- `Set-Resource.ps1` -- `tofu apply` in the configured work folder.
-- `Set-Component.ps1` -- build and push images to the registry.
-- `Set-Workload.ps1` -- `helm upgrade --install --atomic` in the configured work folder.
-- `Invoke-Clear.ps1` -- `tofu destroy` in the configured work folder; see
+- `Deploy-Resource.ps1` -- `tofu apply` in the configured work folder.
+- `Publish-Component.ps1` -- build and push images to the registry.
+- `Deploy-Workload.ps1` -- `helm upgrade --install --atomic` in the configured work folder.
+- `Remove-DeploymentResource.ps1` -- `tofu destroy` in the configured work folder; see
   [cleanup](kubernetes.md#cleaning-up-cloud-resources).
-- `Test-Configuration.ps1` -- validate configuration files.
+- `Test-DeploymentConfig.ps1` -- validate configuration files.
 - `Test-Requirement.ps1` -- check required tools and versions.
 
-`config_subfolder` selects the cloud: `localhost`, `aws`, or `azure`
+`ConfigSubfolder` selects the cloud: `localhost`, `aws`, or `azure`
 (`gcp` is planned). Cloud variants require a one-time auth step
 (`az login`, `aws configure`, `gcloud auth ...`) -- see
 [Yuruna Authentication](authentication.md). Which streams reach the
-console is set by `-logLevel`: [Yuruna Log Levels](loglevels.md).
+console is set by `-LogLevel`: [Yuruna Log Levels](loglevels.md).
 
 <a id="42e568c8-0005"></a>
 
@@ -87,7 +87,7 @@ yuruna/
 +-- test/               # Continuous test harness
 ```
 
-- A `.yuruna` folder is created under `project_root` for temporary files.
+- A `.yuruna` folder is created under `ProjectRoot` for temporary files.
 
 Directories are not system blocks, and several of these do
 not line up with one -- `automation/` is a shared library root rather than only
@@ -175,7 +175,7 @@ Per-phase paths, the producer of each pair, and how the diagnostic reads them:
 
 ### Atomic resource work-folder staging
 
-`Set-Resource` (Yuruna.Resource.psm1) never edits a live resource working directory
+`Deploy-Resource` (Yuruna.Resource.psm1) never edits a live resource working directory
 in place. It copies the template to `<workFolder>.new`, carries the existing
 `.terraform`, lock file, plan file and `*.tfstate*` files into that staging
 directory, then moves the live folder to `<workFolder>.old` and moves `.new`
@@ -205,7 +205,7 @@ read-only, and the apply changes only what differs from the carried-over
 state. Refusing it and advising a clear first would destroy the resources it
 found.
 
-`runId` in `globalVariables` is the configuration's identity: the examples draw
+`runID` in `globalVariables` is the configuration's identity: the examples draw
 it at random, and the resource names carry it, so one drawn again at every run
 would make a second run create a second set of resources beside the first. Once a run
 has recorded it in `resources.output.yml`, later runs keep that value instead
@@ -360,7 +360,7 @@ configuration.
 Every tool call the three phases and `yuruna clear` make that can wait on a
 service -- `tofu`, `helm`, a `kubectl`, `helm` or `shell` deployment, the Azure
 CLI subscription lookup and the image probe of the
-[deploy phase ledger](#42e568c8-0010) -- runs under a deadline
+[deployment phase ledger](#42e568c8-0010) -- runs under a deadline
 (`Invoke-YurunaToolWithDeadline`, and `Invoke-WithYurunaRetry -TimeoutSeconds`
 for a retried call, in Yuruna.Retry.psm1). The `kubectl config` calls that read
 and switch kubeconfig contexts run under a `kubectl` deployment's bound as the
@@ -401,11 +401,11 @@ made for that entry, as it does for a component.
 
 ### Deployment phase ledger
 
-The three phases run as three processes (`Set-Resource`, `Set-Component`,
-`Set-Workload`), so a deployment script run again after its workloads phase
+The three phases run as three processes (`Deploy-Resource`, `Publish-Component`,
+`Deploy-Workload`), so a deployment script run again after its workloads phase
 failed would provision and rebuild everything before it reached the phase that
 failed. `.yuruna/<config>/deploy-ledger.json`
-([Yuruna.DeployLedger.psm1](../automation/Yuruna.DeployLedger.psm1)) records
+([Yuruna.DeploymentPhaseLedger.psm1](../automation/Yuruna.DeploymentPhaseLedger.psm1)) records
 each phase's outcome, and a phase that passed is skipped, with a passing result
 that has `skipped` set, only when all of these hold:
 
@@ -435,7 +435,7 @@ over 20,000 files or 512 MiB are not hashed, so that phase always runs.
 ## Service VM memory budget
 
 Each service guest (cache, stash, download agent, and the rest of the
-always-on pool) is sized in its own per-host `New-VM.ps1` builder and
+always-on pool) is sized in its own per-host `New-GuestVM.ps1` builder and
 nowhere else. Every hypervisor pins that size rather than letting the guest
 grow into it -- the UTM guests carry no balloon driver, Hyper-V builds them
 with `DynamicMemoryEnabled $false`, and virt-install is given a flat
@@ -474,6 +474,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

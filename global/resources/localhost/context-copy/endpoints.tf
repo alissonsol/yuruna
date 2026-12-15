@@ -8,7 +8,7 @@
 data "external" "originalIp" {
   program = [
     "pwsh",
-    "./localhost-ip.ps1",
+    "./Get-LocalIPv4Address.ps1",
   ]
 
   query = {}
@@ -17,7 +17,7 @@ data "external" "originalIp" {
 data "external" "hostname" {
   program = [
     "pwsh",
-    "./localhost-name.ps1",
+    "./Get-LocalIPv4AddressAsHostname.ps1",
   ]
 
   query = {}
@@ -28,11 +28,11 @@ locals {
   host_ip = data.external.originalIp.result.ip_address
 }
 
-output "frontendIp" {
+output "frontendIP" {
   value = local.host_ip
 }
 
-output "clusterIp" {
+output "clusterIP" {
   value = local.host_ip
 }
 

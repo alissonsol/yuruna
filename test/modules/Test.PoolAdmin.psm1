@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42771d17-19c8-478e-adde-9418cf0f9f10
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.PoolSync.psm1') -Global -DisableNam
 Import-Module (Join-Path $PSScriptRoot 'Test.LocalizationExchange.psm1') -DisableNameChecking
 
 
-# Shared helpers for the pool administrator CLI (New-Pool / Add-HostToPool / ... /
+# Shared helpers for the pool administrator CLI (New-Pool / Add-PoolMembership / ... /
 # Test-PoolConfiguration). See ../../docs/pool-admin.md#before-you-start for the
 # write path vs the runner's read-only pull path. -- Test.PoolAdmin.psm1
 
@@ -476,14 +476,14 @@ function Get-YurunaPoolFromDoc {
         [Parameter(Mandatory)][string]$PoolID
     )
     foreach ($p in @($Doc['pools'])) {
-        if (($p -is [System.Collections.IDictionary]) -and ([string]$p['poolId'] -eq $PoolID)) { return $p }
+        if (($p -is [System.Collections.IDictionary]) -and ([string]$p['poolID'] -eq $PoolID)) { return $p }
     }
     return $null
 }
 
 <#
 .SYNOPSIS
-Keeps a pool's frameworkRing.canaryMembers in step with a change to its members[]:
+Keeps a pool's canaryRing.canaryMembers in step with a change to its members[]:
 -NewHostID replaces $HostID, its absence removes it. Returns $true when the list changed.
 .DESCRIPTION
 A canary that left the pool, or kept a retired id, would leave the ring waiting on
@@ -500,7 +500,7 @@ function Update-YurunaPoolRingCanary {
         [Parameter(Mandatory)][string]$HostID,
         [string]$NewHostID = ''
     )
-    $ring = $Pool['frameworkRing']
+    $ring = $Pool['canaryRing']
     if ($ring -isnot [System.Collections.IDictionary] -or -not $ring.Contains('canaryMembers')) { return $false }
     $current = @($ring['canaryMembers'] | Where-Object { $null -ne $_ })
     if ($current -notcontains $HostID) { return $false }
@@ -514,7 +514,7 @@ function Update-YurunaPoolRingCanary {
 
 <#
 .SYNOPSIS
-Normalizes an operator-typed hostId to its canonical form (42-prefixed 32-hex, no
+Normalizes an operator-typed hostID to its canonical form (42-prefixed 32-hex, no
 separators). Returns $null when the value is not a host uuid in any accepted form.
 .DESCRIPTION
 The stored and on-wire form is always the bare 32 hex chars, but every surface that
@@ -522,7 +522,7 @@ shows an operator a FULL id spells it GUID-formatted (8-4-4-4-12, what
 Format-YurunaHostID renders) because a dozen near-identical 42-prefixed ids are not
 tellable apart without the dashes -- the Grafana Yuruna hosts dashboard reveals one that way
 from its Host ID column, and so does the pool-control UI. An operator copying a
-hostId off either therefore pastes a hyphenated string that no store ever contains,
+hostID off either therefore pastes a hyphenated string that no store ever contains,
 so accept it here and hand callers the canonical form. This is the inverse of
 Format-YurunaHostID; the pair is what makes an id readable in one place and usable
 in the other. Braces and surrounding whitespace are
@@ -530,7 +530,7 @@ tolerated for the same reason -- they come free with a copy from other tooling. 
 is preserved as lowercase: hex comparisons against pools.yml members[] and the NAS
 record filenames are ordinal, and every producer writes lowercase.
 .OUTPUTS
-System.String -- the canonical hostId, or $null if $Value is not one.
+System.String -- the canonical hostID, or $null if $Value is not one.
 #>
 function ConvertTo-YurunaHostID {
     [CmdletBinding()]
@@ -600,7 +600,7 @@ function New-YurunaPoolConfigurationStore {
             $null = New-Item -ItemType Directory -Path $parent -Force -ErrorAction Stop
         }
         $init = Invoke-PoolSyncGitCapture -ArgumentList @('init', '--quiet', '--bare', '--initial-branch=main', '--', $store) -TimeoutSeconds $timeout
-        if ($init.ExitCode -ne 0) { throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_d3b174912efd30ac' -Arguments @{ path = "$store"; lASTEXITCODE = "$($init.ExitCode)"; detail = (Get-PoolAdminGitReason -Result $init) }) }
+        if ($init.ExitCode -ne 0) { throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_d3b174912efd30ac' -Arguments @{ path = "$store"; lastExitCode = "$($init.ExitCode)"; detail = (Get-PoolAdminGitReason -Result $init) }) }
     }
     foreach ($setting in @(@('core.fileMode', 'false'), @('receive.updateServerInfo', 'true'))) {
         $set = Invoke-PoolSyncGitCapture -ArgumentList (@("--git-dir=$store", 'config') + $setting) -TimeoutSeconds $timeout
@@ -632,7 +632,7 @@ function New-YurunaPoolConfigurationStore {
                 # Another writer may have seeded the store meanwhile (the pool control VM
                 # seeds the same share); its main is kept as it is.
                 if ((Get-PoolAdminStoreState -Path $store).State -ne 'ready') {
-                    throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_a4fb11bebe1b1114' -Arguments @{ path = "$store"; lASTEXITCODE = "$($push.ExitCode)"; detail = (Get-PoolAdminGitReason -Result $push) })
+                    throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_a4fb11bebe1b1114' -Arguments @{ path = "$store"; lastExitCode = "$($push.ExitCode)"; detail = (Get-PoolAdminGitReason -Result $push) })
                 }
                 $created = $false
             }
@@ -780,7 +780,7 @@ function Open-YurunaPoolAdminStore {
     if ([string]::IsNullOrWhiteSpace($target.ConfigurationGitUrl)) {
         return @{ Ok = $false; Target = $target; Error = (Format-YurunaOperatorMessage -Key 'runner.operator_7dd0aa845d3a93ea') }
     }
-    if (-not $PSCmdlet.ShouldProcess($target.ConfigurationDir, 'Open pool configuration store')) { return @{ Ok = $false; Target = $target; Error = 'Open declined.' } }
+    if (-not $PSCmdlet.ShouldProcess($target.ConfigurationDir, 'Open pool configuration repository')) { return @{ Ok = $false; Target = $target; Error = 'Open declined.' } }
     $opened = Open-YurunaPoolConfiguration -ConfigurationGitUrl $target.ConfigurationGitUrl -ConfigurationDir $target.ConfigurationDir -Confirm:$false
     $errorText = if ($opened.Ok) { '' } else { Format-YurunaOperatorMessage -Key 'runner.operator_5080fa98b3c9b51c' -Arguments @{ configurationRepositoryUrl = "$($target.ConfigurationGitUrl)"; error = "$($opened.Error)" } }
     return @{ Ok = [bool]$opened.Ok; Target = $target; Error = $errorText }

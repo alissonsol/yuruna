@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42dd28f9-7cee-4413-a3f4-cd86d58bb561
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -152,7 +152,7 @@ Describe 'Measure-PermanentStorage counts each pool once' {
 }
 
 Describe 'macOS mount table and pool identity' {
-    It 'reads device, mount point and filesystem, including a name with spaces' {
+    It 'reads device, mount point and file system, including a name with spaces' {
         $rows = ConvertFrom-MacMountTable -Line $script:MacMountText
         Assert-Equal -Expected 9 -Actual $rows.Count -Because ''
         $backup = $rows | Where-Object { $_.Device -eq '/dev/disk4s2' }

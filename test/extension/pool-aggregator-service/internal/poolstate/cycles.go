@@ -11,14 +11,14 @@ import (
 
 // cycleLedger is the per-cycle dedup set and the terminal cycle counters. The
 // dedup records are keyed by CycleKey and expire; the counters are cumulative
-// per hostId and leave only through ForgetCycles, so a reaped host keeps
+// per hostID and leave only through ForgetCycles, so a reaped host keeps
 // reporting its totals.
 type cycleLedger struct {
 	seen    map[string]string    // CycleKey -> the overallStatus last recorded for that cycle
 	seenAt  map[string]time.Time // CycleKey -> when that status was last observed
 	counted map[string]bool      // CycleKey -> its terminal status has been counted
-	pass    map[string]int64     // hostId -> terminal passing cycles
-	fail    map[string]int64     // hostId -> terminal failing cycles
+	pass    map[string]int64     // hostID -> terminal passing cycles
+	fail    map[string]int64     // hostID -> terminal failing cycles
 }
 
 func newCycleLedger() cycleLedger {
@@ -95,7 +95,7 @@ func (v *View) ForgetCycles(hostID string) {
 }
 
 // CycleTotals returns copies of the terminal pass and fail counters, keyed by
-// the hostId each cycle was counted under (a retired id keeps its own entry).
+// the hostID each cycle was counted under (a retired id keeps its own entry).
 func (v *View) CycleTotals() (pass, fail map[string]int64) {
 	pass = make(map[string]int64, len(v.cycles.pass))
 	for k, n := range v.cycles.pass {

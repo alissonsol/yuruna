@@ -66,14 +66,14 @@ type Options struct {
 	// DefaultPoolID is the pool the lab that started this service created for
 	// joining hosts. /api/hostinfo reports it; it grants nothing.
 	DefaultPoolID string
-	// AuthToken is the internal authentication key accepted as a bearer on
+	// InternalAuthenticationKey is the internal authentication key accepted as a bearer on
 	// the routes that change pool configuration. Empty leaves the dashboard's
 	// lab token as the only way in; it never leaves those routes open.
-	AuthToken string
-	// AuthTokenFile is where AuthToken was read from. Carried so the one error
+	InternalAuthenticationKey string
+	// InternalAuthenticationKeyFile is where InternalAuthenticationKey was read from. Carried so the one error
 	// an operator can act on -- "this service can prove control to no host" --
 	// names the file THIS daemon was launched with rather than the default.
-	AuthTokenFile string
+	InternalAuthenticationKeyFile string
 	// RepairAuthority is the host repair signing authority. With
 	// OperatorCredential it enables the per-host repair route and its MCP
 	// tool; without either, both stay disabled. Neither is ever reported by a
@@ -162,7 +162,7 @@ func New(api ConfigurationAPI, opts Options) *Server {
 	s.gate = labgate.New(labgate.Options{
 		Language: opts.Language, AllowPseudoLocale: opts.AllowPseudoLocale,
 		AggregatorURL: opts.AggregatorURL,
-		BearerToken:   opts.AuthToken,
+		BearerToken:   opts.InternalAuthenticationKey,
 		ProofAudience: "svc-pool-control-service",
 		CookieName:    sessionCookie,
 		Audit:         s.auditUnlock,

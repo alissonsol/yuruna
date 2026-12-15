@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 425c4e99-8eb0-4875-95bc-856e3d36c7fc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,7 +32,7 @@ BeforeAll {
     $here = Split-Path -Parent $PSCommandPath
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
-    Import-Module (Join-Path $script:RepoRoot 'automation/Import.Yaml.psm1') -Force
+    Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Yaml.psm1') -Force
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Retry.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Result.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Workload.psm1') -Force -DisableNameChecking
@@ -149,7 +149,7 @@ Describe 'a phase ends a stopped tool call as tool_timeout' {
         $watch = [Diagnostics.Stopwatch]::StartNew()
         $result = & (Get-Module Yuruna.Workload) {
             param($Root, $Deployment)
-            Invoke-WorkloadChartDeployment -project_root $Root -config_subfolder 'lab' -contextName 'ctx' -deployment $Deployment -deploymentVars ([ordered]@{}) -workloadsFile 'workloads.yml' -sw ([Diagnostics.Stopwatch]::StartNew())
+            Invoke-WorkloadChartDeployment -ProjectRoot $Root -ConfigSubfolder 'lab' -contextName 'ctx' -deployment $Deployment -deploymentVars ([ordered]@{}) -workloadsFile 'workloads.yml' -sw ([Diagnostics.Stopwatch]::StartNew())
         } $root $deployment 3>$null 6>$null
         Assert-True ($watch.Elapsed.TotalSeconds -lt 40) 'the install was stopped at its bound'
         Assert-False $result.success
@@ -168,7 +168,7 @@ Describe 'a phase ends a stopped tool call as tool_timeout' {
         $result = & (Get-Module Yuruna.Workload) {
             param($Root, $Deployment)
             $kind = Resolve-YurunaDeploymentKind -Deployment $Deployment
-            Invoke-WorkloadToolDeployment -kind $kind -project_root $Root -config_subfolder 'lab' -contextName 'ctx' -deployment $Deployment -deploymentVars ([ordered]@{}) -sw ([Diagnostics.Stopwatch]::StartNew()) -GlobalVariables @{ commandTimeoutSeconds = 2 }
+            Invoke-WorkloadToolDeployment -kind $kind -ProjectRoot $Root -ConfigSubfolder 'lab' -contextName 'ctx' -deployment $Deployment -deploymentVars ([ordered]@{}) -sw ([Diagnostics.Stopwatch]::StartNew()) -GlobalVariables @{ commandTimeoutSeconds = 2 }
         } $root $deployment 3>$null 6>$null
         Assert-False $result.success
         Assert-StringEqual 'tool_timeout' $result.failureClass
@@ -191,7 +191,7 @@ Describe 'a phase ends a stopped tool call as tool_timeout' {
         Assert-StringEqual 'tool_timeout' $result.failureClass
         Assert-Equal 124 $result.exitCode
         Assert-Match 'tofu plan' $result.errorMessage
-        $ledger = Get-Content -Raw -LiteralPath (Get-YurunaDeployLedgerPath -ProjectRoot $root -ConfigSubfolder lab) | ConvertFrom-Json -AsHashtable
+        $ledger = Get-Content -Raw -LiteralPath (Get-YurunaDeploymentPhaseLedgerPath -ProjectRoot $root -ConfigSubfolder lab) | ConvertFrom-Json -AsHashtable
         Assert-StringEqual 'fail' $ledger.phases.resources.outcome
         Assert-StringEqual 'tool_timeout' $ledger.phases.resources.failureClass
     }
@@ -223,7 +223,7 @@ Describe 'a phase ends a stopped tool call as tool_timeout' {
         Assert-Equal 124 $result.exitCode
         Assert-Match "kubectl config $ContextCall" $result.errorMessage
         Assert-True (-not ((Get-Content -LiteralPath $env:YURUNA_DEADLINE_CONTEXT_LOG) -match '^apply ')) 'a stopped context call prevents deployment'
-        $ledger = Get-Content -Raw -LiteralPath (Get-YurunaDeployLedgerPath -ProjectRoot $root -ConfigSubfolder lab) | ConvertFrom-Json -AsHashtable
+        $ledger = Get-Content -Raw -LiteralPath (Get-YurunaDeploymentPhaseLedgerPath -ProjectRoot $root -ConfigSubfolder lab) | ConvertFrom-Json -AsHashtable
         Assert-StringEqual 'fail' $ledger.phases.workloads.outcome
         Assert-StringEqual 'tool_timeout' $ledger.phases.workloads.failureClass
     }

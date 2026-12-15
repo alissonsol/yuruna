@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e79a16-80d2-4aa2-9fd8-20b3b66b79ee
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -38,8 +38,8 @@ $here = Split-Path -Parent $PSCommandPath
 Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
-$script:Exporter = Join-Path $script:RepoRoot 'tools/Export-GeneratedPages.ps1'
-$script:A11y = Join-Path $script:RepoRoot 'tools/Invoke-A11yCheck.ps1'
+$script:Exporter = Join-Path $script:RepoRoot 'tools/Export-GeneratedPage.ps1'
+$script:A11y = Join-Path $script:RepoRoot 'tools/Invoke-AccessibilityCheck.ps1'
 $script:Output = Join-Path $TestDrive 'generated'
 $null = & $script:Exporter -OutputDirectory $script:Output -Quiet
 

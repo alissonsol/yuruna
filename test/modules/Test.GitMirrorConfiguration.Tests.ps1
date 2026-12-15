@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b9a171-fd96-4867-9e82-432cf026c341
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -12,8 +12,8 @@
 BeforeAll {
     $script:root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     Import-Module (Join-Path $script:root 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
-    Import-Module (Join-Path $PSScriptRoot 'Test.ConfigSync.psm1') -Force
-    Import-Module (Join-Path $PSScriptRoot 'Test.ConfigServiceSync.psm1') -Force
+    Import-Module (Join-Path $PSScriptRoot 'Test.TemplateReconciliation.psm1') -Force
+    Import-Module (Join-Path $PSScriptRoot 'Test.HostConfigSync.psm1') -Force
     Import-Module powershell-yaml -Force
     $rsa = [Security.Cryptography.RSA]::Create(3072)
     try { $script:key = [Convert]::ToBase64String($rsa.ExportSubjectPublicKeyInfo()) }
@@ -42,10 +42,10 @@ Describe 'Operator-named reference host enrollment' {
         $script:local | ConvertTo-Yaml | Set-Content $script:syncPath
         $script:reference = @{repositories=@{projectUrl='file:///reference/project.git';mirror=@{mode='prefer';verificationPublicKeys=@($script:key)}}}
         $script:syncReports = [Collections.Generic.List[object]]::new()
-        Mock Get-HostType -ModuleName Test.ConfigServiceSync { 'host.ubuntu.kvm' }
-        Mock Get-ConfigSyncReferenceConfig -ModuleName Test.ConfigServiceSync { $script:reference }
-        Mock Test-ConfigSyncReferenceFreshness -ModuleName Test.ConfigServiceSync { @{Checked=$false;Behind=$false} }
-        Mock Write-Information -ModuleName Test.ConfigServiceSync {
+        Mock Get-HostPlatform -ModuleName Test.HostConfigSync { 'host.ubuntu.kvm' }
+        Mock Get-ConfigSyncReferenceConfig -ModuleName Test.HostConfigSync { $script:reference }
+        Mock Test-ConfigSyncReferenceFreshness -ModuleName Test.HostConfigSync { @{Checked=$false;Behind=$false} }
+        Mock Write-Information -ModuleName Test.HostConfigSync {
             param($MessageData)
             $script:syncReports.Add(@{text=[string]$MessageData;disk=[IO.File]::ReadAllText($script:syncPath)})
         }

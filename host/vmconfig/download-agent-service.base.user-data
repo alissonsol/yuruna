@@ -138,7 +138,7 @@ write_files:
     owner: root:root
     content: |
       YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER
-  # --- REGION: Service host names
+  # --- REGION: Service hostnames
   # See https://yuruna.link/42b11c32-0015
   # Read the configured aliases with sed. Never source this file.
   - path: /etc/yuruna/service-host-names.env
@@ -161,7 +161,7 @@ write_files:
     permissions: '0644'
     owner: root:root
     content: |
-      Download agent VM. New-VM.ps1 seeds the service coordinates.
+      Download agent VM. New-GuestVM.ps1 seeds the service coordinates.
       The pool and images credentials are fetched separately at first boot
       from the configuration service. The bring-up script
       reads them. The board's "Unlock actions" prompt takes the 6-character Lab

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4271842b-e024-4afd-9528-b8212179e1c4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -177,7 +177,7 @@ Describe 'Native outage observations use production state records' {
         [IO.File]::WriteAllText($ConfigPath, '{}')
         [IO.File]::WriteAllText((Join-Path $target test/Start-TestRunner.ps1), @'
 [CmdletBinding()]
-param([string]$ConfigPath, [switch]$NoHostService, [switch]$NoGitPull, [string]$logLevel)
+param([string]$ConfigPath, [switch]$NoHostService, [switch]$NoGitPull, [string]$LogLevel)
 $module = New-Module -ScriptBlock {
     function Invoke-RecoveryProbe { Write-Verbose 'Repository access recovered; ending the transient network hold.' }
     Export-ModuleMember -Function Invoke-RecoveryProbe

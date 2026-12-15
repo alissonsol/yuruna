@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c7f1a9-3e60-4b2d-9a55-1f0c8b6d24ae
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -56,7 +56,7 @@
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking
 # Get-YurunaRulePortFilter: the firewall-rule port read the status rule uses too.
-Import-Module (Join-Path $PSScriptRoot 'Test.StatusFirewall.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'Test.HostServiceFirewall.psm1') -DisableNameChecking
 $script:HostMetricsPort = 9182
 
 # The Windows service name the exporter's own installer registers.
@@ -514,17 +514,17 @@ function Invoke-YurunaHostMetricsProbe {
         Endpoint readiness does not establish firewall reachability from the monitor.
     .PARAMETER Port
         Existing exporter listen port.
-    .PARAMETER TimeoutSec
+    .PARAMETER TimeoutSeconds
         Maximum duration of the local HTTP request.
     #>
     [CmdletBinding()]
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][int]$Port,
-        [int]$TimeoutSec = 10
+        [int]$TimeoutSeconds = 10
     )
     try {
-        $response = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/metrics" -UseBasicParsing -TimeoutSec $TimeoutSec
+        $response = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/metrics" -UseBasicParsing -TimeoutSec $TimeoutSeconds
         return "$($response.Content)"
     } catch {
         Write-Verbose "host-metrics probe failed: $($_.Exception.Message)"
@@ -934,7 +934,7 @@ function Invoke-YurunaWingetInstall {
     param(
         [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$WingetPath,
         [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$PackageID,
-        [Parameter(Mandatory)][ValidateRange(10, 3600)][int]$TimeoutSec,
+        [Parameter(Mandatory)][ValidateRange(10, 3600)][int]$TimeoutSeconds,
         [Parameter(Mandatory)][AllowEmptyString()][string]$LogPath
     )
     $outcome = [pscustomobject]@{ Started = $false; TimedOut = $false; ExitCode = $null; Message = '' }
@@ -957,9 +957,9 @@ function Invoke-YurunaWingetInstall {
         return $outcome
     }
     $outcome.Started = $true
-    if (-not $process.WaitForExit($TimeoutSec * 1000)) {
+    if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
         $outcome.TimedOut = $true
-        $outcome.Message = (Format-YurunaOperatorMessage -Key 'runner.operator_9472d99a6c0bb198' -Arguments @{ timeoutSec = "$TimeoutSec" })
+        $outcome.Message = (Format-YurunaOperatorMessage -Key 'runner.operator_9472d99a6c0bb198' -Arguments @{ timeoutSec = "$TimeoutSeconds" })
         Stop-Process -ID $process.Id -Force -ErrorAction SilentlyContinue
         return $outcome
     }
@@ -1006,7 +1006,7 @@ function Install-YurunaHostMetricsExporter {
         and nothing about the failure looks like a bound. Neither bound can fail
         anything -- every path here returns a result, and the caller treats an
         absent exporter as a warning.
-    .PARAMETER TimeoutSec
+    .PARAMETER TimeoutSeconds
         How long one attempt may run before it is stopped. The default is
         several times what the download and a service registration cost, which
         makes reaching it evidence that something is wrong rather than slow --
@@ -1023,7 +1023,7 @@ function Install-YurunaHostMetricsExporter {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
-        [ValidateRange(10, 3600)][int]$TimeoutSec = $script:HostMetricsInstallTimeoutSec,
+        [ValidateRange(10, 3600)][int]$TimeoutSeconds = $script:HostMetricsInstallTimeoutSec,
         [ValidateRange(1, 168)][int]$RetryHours = $script:HostMetricsInstallRetryHours
     )
     $result = [pscustomobject]@{
@@ -1069,7 +1069,7 @@ function Install-YurunaHostMetricsExporter {
             $result.Reason = $due.Reason
             return $result
         }
-        if (-not $PSCmdlet.ShouldProcess($packageID, (Format-YurunaOperatorMessage -Key 'runner.operator_eff8c88ff946be21' -Arguments @{ timeoutSec = "$TimeoutSec" }))) {
+        if (-not $PSCmdlet.ShouldProcess($packageID, (Format-YurunaOperatorMessage -Key 'runner.operator_eff8c88ff946be21' -Arguments @{ timeoutSec = "$TimeoutSeconds" }))) {
             $result.Outcome = 'skipped-whatif'
             $result.Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_4910589d71246ed0')
             return $result
@@ -1081,9 +1081,9 @@ function Install-YurunaHostMetricsExporter {
         # capturing this function's value cannot pick the line up as data, and
         # forced to Continue because that stream is silent at the runner's
         # default preference -- an announcement nobody sees is not one.
-        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_c9c81f06f88e3fea' -Arguments @{ serviceName = "$serviceName"; packageId = "$packageID"; reason = "$($due.Reason)"; timeoutSec = "$TimeoutSec" }) -InformationAction Continue
+        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_c9c81f06f88e3fea' -Arguments @{ serviceName = "$serviceName"; packageId = "$packageID"; reason = "$($due.Reason)"; timeoutSec = "$TimeoutSeconds" }) -InformationAction Continue
         $attemptSpent = $true
-        $run = Invoke-YurunaWingetInstall -WingetPath $winget -PackageID $packageID -TimeoutSec $TimeoutSec -LogPath $logPath
+        $run = Invoke-YurunaWingetInstall -WingetPath $winget -PackageID $packageID -TimeoutSeconds $TimeoutSeconds -LogPath $logPath
         $result.ExitCode = $run.ExitCode
         if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
             $result.Installed = $true
@@ -1217,7 +1217,7 @@ function Set-YurunaHostMetricsExporter {
         is for the caller that wants a reading of the host rather than a change
         to it, and for the caller that has just installed the exporter itself
         and is now only configuring it.
-    .PARAMETER TimeoutSec
+    .PARAMETER TimeoutSeconds
         Bound the whole convergence in a separate process. Zero retains the
         direct setup path; unattended callers supply a positive limit.
     .OUTPUTS
@@ -1231,7 +1231,7 @@ function Set-YurunaHostMetricsExporter {
         [string]$ConfigIP,
         [string]$EnvIP,
         [switch]$SkipInstall,
-        [ValidateRange(0, 300)][int]$TimeoutSec = 0
+        [ValidateRange(0, 300)][int]$TimeoutSeconds = 0
     )
     $result = [pscustomobject]@{ Installed = $false; Running = $false; Ensured = $false; Changed = $false; Message = '' }
     if (-not $IsWindows) {
@@ -1241,7 +1241,7 @@ function Set-YurunaHostMetricsExporter {
     $serviceName = Get-YurunaHostMetricsServiceName
     $port = Get-YurunaHostMetricsPort
     try {
-        if ($TimeoutSec -gt 0) {
+        if ($TimeoutSeconds -gt 0) {
             if (-not $PSCmdlet.ShouldProcess($serviceName, (Format-YurunaOperatorMessage -Key 'runner.operator_8182f7798d10a687'))) { return $result }
             # Keep service-control calls off the runner thread. Information
             # records are forwarded separately so a previous -> new report
@@ -1257,13 +1257,13 @@ $reply = Set-YurunaHostMetricsExporter -ConfigIP $env:YURUNA_METRICS_CONFIG_IP -
 $reply | ConvertTo-Json -Depth 4 -Compress
 '@
             $run = Invoke-BoundedNativeCommand -FilePath (Get-PwshApplicationPath) `
-                -ArgumentList @('-NoLogo','-NoProfile','-NonInteractive','-Command',$command) -TimeoutSeconds $TimeoutSec -MaxCapturedChars 65536 `
+                -ArgumentList @('-NoLogo','-NoProfile','-NonInteractive','-Command',$command) -TimeoutSeconds $TimeoutSeconds -MaxCapturedChars 65536 `
                 -StreamEncoding ([Text.UTF8Encoding]::new($false)) `
                 -Environment @{ YURUNA_METRICS_MODULE=(Join-Path $PSScriptRoot 'Test.HostMetricsExporter.psm1'); YURUNA_METRICS_CONFIG_IP=$ConfigIP;
                     YURUNA_METRICS_ENV_IP=$EnvIP; YURUNA_METRICS_SKIP_INSTALL=$SkipInstall.IsPresent.ToString() }
             foreach ($line in ([string]$run.StdErr -split '\r?\n' | Where-Object { $_ })) { Write-Information $line -InformationAction Continue }
             if (-not (Test-BoundedNativeResultComplete -Result $run) -or $run.ExitCode -ne 0) {
-                $result.Message = "host-metrics-convergence-incomplete: timeoutSeconds=$TimeoutSec exitCode=$($run.ExitCode)"
+                $result.Message = "host-metrics-convergence-incomplete: timeoutSeconds=$TimeoutSeconds exitCode=$($run.ExitCode)"
                 return $result
             }
             try {
@@ -1385,11 +1385,11 @@ function Test-YurunaHostMetricsAnswering {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][int]$Port,
-        [int]$TimeoutSec = 20
+        [int]$TimeoutSeconds = 20
     )
-    $deadlineUtc = [DateTime]::UtcNow.AddSeconds($TimeoutSec)
+    $deadlineUtc = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     do {
-        if ((Invoke-YurunaHostMetricsProbe -Port $Port -TimeoutSec 5)) { return $true }
+        if ((Invoke-YurunaHostMetricsProbe -Port $Port -TimeoutSeconds 5)) { return $true }
         Start-Sleep -Seconds 2
     } while ([DateTime]::UtcNow -lt $deadlineUtc)
     return $false

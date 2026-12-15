@@ -15,12 +15,12 @@ Hypervisor) to run a Windows 11 ARM64 VM.
 | **UTM**   | v4.0.0 or later |
 | **Backend** | QEMU (aarch64, Hypervisor enabled) |
 
-`New-VM.ps1` checks these and exits with an error if unmet.
+`New-GuestVM.ps1` checks these and exits with an error if unmet.
 
 ## 1) Get the image
 
 Prerequisites: `brew install --cask utm`, `brew install powershell qemu`.
-[`Get-Image.ps1`](./Get-Image.ps1) checks for a staged Windows 11 ARM64 ISO
+[`Initialize-GuestImage.ps1`](./Initialize-GuestImage.ps1) checks for a staged Windows 11 ARM64 ISO
 in `~/.yuruna/image/windows.env/`, then requests the ISO from the lab's
 download agent. When host fallback is permitted, it uses a hash-pinned Fido
 release (pbatard/Fido v1.72) to resolve a publisher URL. The script fetches
@@ -28,7 +28,7 @@ Fido into a temporary directory for that run and deletes it afterward. If
 Fido cannot obtain the ISO, the script prints manual download instructions:
 
 ```
-pwsh ./Get-Image.ps1
+pwsh ./Initialize-GuestImage.ps1
 ```
 
 Three sourcing options:
@@ -44,7 +44,7 @@ Three sourcing options:
 
 ## 2) Create the VM
 
-[`New-VM.ps1`](./New-VM.ps1) assembles a UTM bundle under
+[`New-GuestVM.ps1`](./New-GuestVM.ps1) assembles a UTM bundle under
 `~/.yuruna/guest.nosync/`:
 
 - Copies the ISO as `<vmname>.iso`.
@@ -60,8 +60,8 @@ Three sourcing options:
   the initial DVD boot prompt through QEMU's local VNC connection.
 
 ```
-pwsh ./New-VM.ps1                    # default windows11-01
-pwsh ./New-VM.ps1 -VMName myhost
+pwsh ./New-GuestVM.ps1                    # default windows11-01
+pwsh ./New-GuestVM.ps1 -VMName myhost
 ```
 
 The installer starts automatically and runs unattended via
@@ -98,9 +98,9 @@ stack, and a corporate VPN sends that traffic over the tunnel -- Windows
 reports "a VPN that cannot be reset." Bridged bypasses it.
 
 ```
-pwsh ./New-VM.ps1 -VMName myhost                                     # Shared
-pwsh ./New-VM.ps1 -VMName myhost -NetworkMode Bridged                # Bridged
-pwsh ./New-VM.ps1 -VMName myhost -NetworkMode Bridged -BridgeInterface en1
+pwsh ./New-GuestVM.ps1 -VMName myhost                                     # Shared
+pwsh ./New-GuestVM.ps1 -VMName myhost -NetworkMode Bridged                # Bridged
+pwsh ./New-GuestVM.ps1 -VMName myhost -NetworkMode Bridged -BridgeInterface en1
 ```
 
 Find the active interface: `route get default | grep interface`.
@@ -137,7 +137,7 @@ UTM rejected the `config.plist`. Diagnose:
    sw_vers -productVersion
    ```
 
-3. Inspect the config (`New-VM.ps1` runs `plutil -lint`):
+3. Inspect the config (`New-GuestVM.ps1` runs `plutil -lint`):
 
    ```bash
    cat ~/.yuruna/guest.nosync/windows11-01.utm/config.plist
@@ -157,6 +157,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../README.md)

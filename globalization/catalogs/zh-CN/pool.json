@@ -4,16 +4,16 @@
   "locale": "zh-CN",
   "messages": {
     "pool.host_repair_reply_invalid": {
-      "sourceHash": "5be0438d740d879df62774c732b060755d7866a17a6d34e205669ea361c9c438",
-      "message": "宿主机{hostId}返回了本服务无法使用的响应（{detail}）。"
+      "sourceHash": "0e629d6f4b29ea46efe42837c68baf9553d7dc281cca2097cf70bb8b6edca00e",
+      "message": "宿主机{hostID}返回了本服务无法使用的响应（{detail}）。"
     },
     "pool.host_repair_request_closed": {
-      "sourceHash": "1e7495e21e5c07a1d3f357313401ca84ade5285a336858f7f61dcecd4a1b88b7",
-      "message": "宿主机{hostId}上的请求{requestId}已结束（{state}，{verdict}）；请生成新的请求标识符以再次修复。"
+      "sourceHash": "621b103f2bdb89d5afe5640642d1160ef04e90c7f3b560bb31a00c6fe5a95ac9",
+      "message": "宿主机{hostID}上的请求{requestID}已结束（{state}，{verdict}）；请生成新的请求标识符以再次修复。"
     },
     "pool.host_repair_request_conflict": {
-      "sourceHash": "eeaef110ea6c5d9d1875da08b3d2c7c9e08681935073895c0af557e7bce2d3eb",
-      "message": "请求{requestId}已用于不同的层级或上限；请重新发送原始策略或生成新的请求标识符。"
+      "sourceHash": "673aaa532f66a0eb2c5111adc86947e3b983141b02ba00108bc5cf38334d9f80",
+      "message": "请求{requestID}已用于不同的层级或上限；请重新发送原始策略或生成新的请求标识符。"
     },
     "pool.host_repair_request_id_invalid": {
       "sourceHash": "92f5aa0515e8c3c28966d4e115fa875d3beefa57660b038bae713e8a395d580e",
@@ -32,16 +32,16 @@
       "message": "远程只能请求restart层级；full层级仅限本地使用。"
     },
     "pool.host_repair_unavailable": {
-      "sourceHash": "304dbc3c629bc4fdbc4c531cb691340e9aa2054ab4aef2ff9bfbefbe7c3e7672",
-      "message": "宿主机{hostId}未公布远程修复能力（{reason}）。"
+      "sourceHash": "9ac6d52ffc58a6d84571d360e3cbf41741a7ddfc6d5d275b1fa65fc50c023e2c",
+      "message": "宿主机{hostID}未公布远程修复能力（{reason}）。"
     },
     "pool.host_update_body_invalid": {
-      "sourceHash": "ba28c957f1e589f48c60a704d18fb9e0acb9a678df0946584f5c5fc8b239bc02",
+      "sourceHash": "f3803f57cc6a7f066c0eb0aa6a1c4cfad52ed4ae10d6636146463807b9f85950",
       "origin": "machine",
-      "message": "更新请求必须是一个JSON对象，且仅包含hostId、requestId、scope、drainSeconds和expectCommit，每项只出现一次（{detail}）。"
+      "message": "更新请求必须是一个JSON对象，且仅包含hostID、requestId、scope、drainSeconds和expectCommit，每项只出现一次（{detail}）。"
     },
     "pool.host_update_field_unsupported": {
-      "sourceHash": "fc99980e00a5bb63febd671861ece31ff02247ab1e1688386dc430939bdf9baf",
+      "sourceHash": "666f662893db17969506d67d8e857e32e4e2d3f8ba937ce40f5eb088377ad028",
       "origin": "machine",
       "message": "更新请求包含不受支持的字段{field}。"
     },
@@ -71,34 +71,34 @@
       "message": "远程宿主机更新已禁用：本服务未持有更新签名密钥或操作员凭据（{path}）。"
     },
     "pool.host_update_unavailable": {
-      "sourceHash": "74facbaad0fe33d123f4d279d444f16c01a54430d6abb6d0ec9a439cfe8de105",
+      "sourceHash": "af2f0ad0e8a00661b5a69aa1de082ef0c3d72bed49efa8dd87ebccef6e21e5bb",
       "origin": "machine",
-      "message": "宿主机{hostId}目前无法接受远程宿主机更新（{reason}）。"
+      "message": "宿主机{hostID}目前无法接受远程宿主机更新（{reason}）。"
     },
     "pool.host_update_mint_failed": {
-      "sourceHash": "51d442d8ce8f1fa78b9435bdb1b482039fdee7bff22e010d0516bb3d89bd4d78",
+      "sourceHash": "2db9d782e992356b1c420a276f82c4efdbcdc1bf2c05e1550866e839e0012486",
       "origin": "machine",
-      "message": "本服务无法为宿主机{hostId}签署更新请求。"
+      "message": "本服务无法为宿主机{hostID}签署更新请求。"
     },
     "pool.host_update_busy": {
-      "sourceHash": "7169e8f6eb0fe54c0a6c1e94c5c3b8c64bee70136e387aab4a85698804a27f39",
+      "sourceHash": "5668f9d0d0c723d1a85672bfe66f98597a34aa6a1763a451bd7380208ea4fbbe",
       "origin": "machine",
-      "message": "宿主机{hostId}正在处理请求{activeRequestId}；请跟踪该请求，不要启动新请求。"
+      "message": "宿主机{hostID}正在处理请求{activeRequestId}；请跟踪该请求，不要启动新请求。"
     },
     "pool.host_update_request_conflict": {
-      "sourceHash": "6e8918d70002d078207f3875f9f885bd9ebabacacd63cc9d712069154132b3c6",
+      "sourceHash": "756392cb7fce0acc6b9a0b991783a83ca24961bf71883029db016271cb4be9b6",
       "origin": "machine",
-      "message": "请求{requestId}已以不同的范围、排空时限或预期提交使用过；请重新发送原始请求或发起新请求。"
+      "message": "请求{requestID}已以不同的范围、排空时限或预期提交使用过；请重新发送原始请求或发起新请求。"
     },
     "pool.host_update_host_refused": {
-      "sourceHash": "49ae982dfb6b5ac2be356e454983bb75a71b33e5d2562254b77163f39fb00ef8",
+      "sourceHash": "19080f0caed9ca62d281edcd8e941bf11f2543d5807d4fdbddea19993ec66ac5",
       "origin": "machine",
-      "message": "宿主机{hostId}拒绝了更新（HTTP {status}，{hostReason}）。"
+      "message": "宿主机{hostID}拒绝了更新（HTTP {status}，{hostReason}）。"
     },
     "pool.host_update_host_unavailable": {
-      "sourceHash": "166cdeda3607ffe287544d4c6a862302e3339e7e339b95be01870f71da231cee",
+      "sourceHash": "8f8e497ab91ea923bc02f27e42e1bd721f75717e0be8d693ce6fbf6c176ff6fd",
       "origin": "machine",
-      "message": "宿主机{hostId}无法将更新加入队列（HTTP {status}，{hostReason}）；请使用相同的请求ID {requestId}重试。"
+      "message": "宿主机{hostID}无法将更新加入队列（HTTP {status}，{hostReason}）；请使用相同的请求ID {requestID}重试。"
     },
     "pool.host_update_page_title": {
       "sourceHash": "a800f7fc621fd731e3343485360fda3c1610498ec850b8afe54a1391b75abb98",
@@ -172,9 +172,9 @@
       "message": "{seconds} 秒（{minutes} 分钟）"
     },
     "pool.host_update_not_offered": {
-      "sourceHash": "6075130dc0f22194a450b839ecf93a993d161fac9207eb69801b7a1c394c5b64",
+      "sourceHash": "b698a54df67dbd0ff368259db6ad4251ecb8d966b02611e015990e4a0cffc054",
       "origin": "machine",
-      "message": "宿主机{hostId}目前无法接受远程宿主机更新（{reason}）。"
+      "message": "宿主机{hostID}目前无法接受远程宿主机更新（{reason}）。"
     },
     "pool.host_update_loading": {
       "sourceHash": "3c278fc3bbcf83b82e8cd323c51e682f62d4fd9b74a39d6af14db0334092d90a",
@@ -192,14 +192,14 @@
       "message": "正在签署并发送更新…"
     },
     "pool.host_update_sent": {
-      "sourceHash": "339a8d93884d0156bd673738ff0dcf96583530bae7760ab458ead1dc7e44d1d1",
+      "sourceHash": "60c507e02e1c77129985473c8362555e87f0e40b5a36a0b43bb56b5c890f974a",
       "origin": "machine",
-      "message": "宿主机{hostId}已将更新{requestId}加入队列；正在打开其诊断页面。"
+      "message": "宿主机{hostID}已将更新{requestID}加入队列；正在打开其诊断页面。"
     },
     "pool.host_update_completed": {
-      "sourceHash": "f6772a2fd39f2fe11c70551c4f1a5cb9355804858c9e45a7ea2a9f7f3024e8f5",
+      "sourceHash": "12ebb9010ccfc8d31dde98b727993736c7556cdba197a94451407c0b39451f2a",
       "origin": "machine",
-      "message": "请求{requestId}已在宿主机{hostId}上结束（{verdict}）。"
+      "message": "请求{requestID}已在宿主机{hostID}上结束（{verdict}）。"
     },
     "pool.host_update_action": {
       "sourceHash": "683d21f268652edf555bd3ae8583746df16c0e5006d6b4f252bfdf2c5a9100e1",
@@ -346,8 +346,8 @@
       "message": "网络"
     },
     "pool.never_enrolled_a_lab_token_run_set_labtoken_ps1_on_the_host": {
-      "sourceHash": "20b6516b971ee6622d9acdd2c351874cbb92d8ca343b8ca1d2c3df93a76a1dc8",
-      "message": "尚未注册过实验室令牌，请在宿主机上运行Set-LabToken.ps1。"
+      "sourceHash": "209ba50f4d21d77b9b0777b704339af8028d671ee5720ecffc30449ca4427399",
+      "message": "尚未注册过实验室令牌，请在宿主机上运行Register-LabHost.ps1。"
     },
     "pool.no_hosts_discovered_yet": {
       "sourceHash": "fa833b4087538ab45cb020eb06b30b51811b13f0c1df88e8414f62c2a75a071e",
@@ -404,6 +404,11 @@
     "pool.pages": {
       "sourceHash": "79a09fd2aa8179ab67207fe9c97a816f89dc957265dff4cd7952fd34a946e849",
       "message": "页面"
+    },
+    "pool.partial_coverage": {
+      "sourceHash": "ad81bc96a924a2d66d43840cba2fa9d92c3119ce71271ee18edd8828b80c09db",
+      "message": "覆盖不完整的通过周期数：{count}",
+      "origin": "machine"
     },
     "pool.pass": {
       "sourceHash": "5a716fa9054fc50ce9d1071cf669d7bb0f644c44a9c84771c7dc51dce9c97428",
@@ -863,49 +868,49 @@
       "origin": "machine"
     },
     "pool.host_repair_body_invalid": {
-      "sourceHash": "27048042b4b7086a14c2e87ca3f2a8a76736a3a2dbbd09f1f01826a454af2a7e",
-      "message": "修复请求必须为JSON对象，值均为字符串，且仅包含hostId、requestId、tier和maxRung（{detail}）。"
+      "sourceHash": "3ff86d60fa48ac61a9cfeb303bbcd3d95d5ade2cc3202c0865ea780c18336fe6",
+      "message": "修复请求必须为JSON对象，值均为字符串，且仅包含hostID、requestId、tier和maxRung（{detail}）。"
     },
     "pool.host_repair_busy": {
-      "sourceHash": "0ff5c5eeb2e5a44954429cddda7d90fe54d1daa674d747a280f41aab17a78141",
-      "message": "宿主机{hostId}正在处理修复请求{activeRequestId}；请跟踪该请求，不要启动新请求。"
+      "sourceHash": "7a361d0db51ec506e7f1eff6012c18f094655107f4c30bb0db1adc650f8587a9",
+      "message": "宿主机{hostID}正在处理修复请求{activeRequestId}；请跟踪该请求，不要启动新请求。"
     },
     "pool.host_repair_control_proof_unavailable": {
-      "sourceHash": "460bb5ae241e6b6cd0c4eca4d860ba655d5c730ae9a62889db90ce018f42d673",
-      "message": "无法获取宿主机{hostId}的控制凭证（{detail}）。"
+      "sourceHash": "a02d5c43072a1603157af06438313dfa69144aaee734fc71df297cf964c42c45",
+      "message": "无法获取宿主机{hostID}的控制凭证（{detail}）。"
     },
     "pool.host_repair_field_unsupported": {
-      "sourceHash": "38a3bbb093f0f357186fe7020d0c22c6ef2d29c41ef0554c36f1de72a8a4f4ab",
+      "sourceHash": "2cd552a9a55fcde3ba2d05157c685647ec019577fa084bad2445a19c6837e1f4",
       "message": "修复请求包含不支持的字段{field}；远程请求一律不接受强制和硬停止选项。"
     },
     "pool.host_repair_host_address_unknown": {
-      "sourceHash": "9dc18bc36ef7106c1617f141015dbb0ec3d2f06d730748d0129846799afc0e07",
-      "message": "池聚合器已知宿主机{hostId}，但没有其地址。"
+      "sourceHash": "78db68bf14e9084f24ff1655780c0626b610aa8617548ebae082c77831048219",
+      "message": "池聚合器已知宿主机{hostID}，但没有其地址。"
     },
     "pool.host_repair_host_id_invalid": {
-      "sourceHash": "3b0109de00f8f913fed9dd9a49518cff9fa032c3efe599bcf9b9359c2e9f82d2",
-      "message": "hostId必须是由32个十六进制字符组成的宿主机ID。",
+      "sourceHash": "3770a1567741733384ae689b0e2a270cfa378ebc26d08cc9aa3a589fe70aa97d",
+      "message": "hostID必须是由32个十六进制字符组成的宿主机ID。",
       "origin": "machine"
     },
     "pool.host_repair_host_refused": {
-      "sourceHash": "1d27446eee4231507dd8fb3ba830ac393da2d60cf4ebf9b0fc956f254f16d057",
-      "message": "宿主机{hostId}拒绝了修复（HTTP {status}，{hostReason}）。"
+      "sourceHash": "58b75faf7c211a6574b80f3b9f5531507944077dbd9eeb274d4a275d91badcbe",
+      "message": "宿主机{hostID}拒绝了修复（HTTP {status}，{hostReason}）。"
     },
     "pool.host_repair_host_unavailable": {
-      "sourceHash": "96c4d278b66a48321d6b37996b243830d61e6cb694f09eca6598414dba330290",
-      "message": "宿主机{hostId}无法启动修复（HTTP {status}，{hostReason}）；请使用相同的请求ID {requestId}重试。"
+      "sourceHash": "ee2bb1eaf44034abf28c68c4447e6c8e1e0769338cb2c8f0a3fcc4df9bfda938",
+      "message": "宿主机{hostID}无法启动修复（HTTP {status}，{hostReason}）；请使用相同的请求ID {requestID}重试。"
     },
     "pool.host_repair_host_unknown": {
-      "sourceHash": "7f7f99d0e379a1effbade8f61f900069a23d6afc99c8691fdd50be1150fb104b",
-      "message": "池聚合器未知宿主机{hostId}。"
+      "sourceHash": "f11dbd5b38d482c05bbb3f6d565ad95ee7a6e86edd797e26178cfb2666598154",
+      "message": "池聚合器未知宿主机{hostID}。"
     },
     "pool.host_repair_host_unreachable": {
-      "sourceHash": "2a99a80a1d8d2f33330b7baa748c8ba75eadd7404afad3898256e4defb8697f8",
-      "message": "宿主机{hostId}未响应；请使用相同的请求ID {requestId}重试。"
+      "sourceHash": "ca86cc2b3afed58004788ac38fb51608378b5d36ce030224cca76c77377a2585",
+      "message": "宿主机{hostID}未响应；请使用相同的请求ID {requestID}重试。"
     },
     "pool.host_repair_mint_failed": {
-      "sourceHash": "bb4eac28afd5edff0afb1d22fb91bc893f47783b281c2b82dd68afc67825e1ed",
-      "message": "此服务无法为宿主机{hostId}的修复请求签名。"
+      "sourceHash": "850aa4d311dc01c6e96ed855bdc4bee827be3dcda54952b71948daafc0f5d3ef",
+      "message": "此服务无法为宿主机{hostID}的修复请求签名。"
     },
     "pool.a_pool_groups_hosts_under_a_stable_pool_id_guid_a_host_belongs_to": {
       "sourceHash": "17b5a565cb8b9f9f0c8ef944da33fbeeaf787fcf752a5c238d087e310b419387",
@@ -1401,8 +1406,8 @@
       "message": "主目录（HOME）"
     },
     "pool.hostid_42_30hex": {
-      "sourceHash": "cd1c3d62b8ba8c1260ca771e906be1dc055665884acc41da6c4f0a123697e040",
-      "message": "宿主机标识hostId（42+30hex）"
+      "sourceHash": "3ea348758a7375e7ba3af291288f3f6d704e4b98b06b736a4530a582b0c91d2e",
+      "message": "宿主机标识hostID（42+30hex）"
     },
     "pool.label_1h": {
       "sourceHash": "0ad73be809f3f69ccfc344c50093ac7c0d9f26b31b8a086e7698faa6fd66b03a",
@@ -1432,6 +1437,11 @@
       "sourceHash": "0f69e1b4e42de4c5652e40e9010725e7b4fc337d4dfc8c2796c2edf11f7644de",
       "origin": "machine",
       "message": "进程标识（PID）"
+    },
+    "pool.quarantine_skips": {
+      "sourceHash": "3f6b5fc51e142500a8d2e46e243aae58b0d55e9c307be3d1b662822cd77ff78f",
+      "message": "因隔离跳过的客户机运行次数：{count}",
+      "origin": "machine"
     },
     "pool.re_keyed": {
       "sourceHash": "c16ce9cba1ec390aa3bd320069e42d6a168cfe12aec593ee8ad8687e0a3ea14d",

@@ -175,12 +175,12 @@
       "origin": "machine"
     },
     "cache.prewarm_held": {
-      "sourceHash": "2395023ad7ef2e692bb4a917b3f69f4bb4c2778b0c76a550452985dc417f173b",
-      "message": "טעינה מראש מעוכבת"
+      "sourceHash": "22d0fc0a0ec60576436060b764b842050ea5d8fed6be250ef1fad6e0fef44027",
+      "message": "תמונות במטמון"
     },
     "cache.prewarm_last_run": {
-      "sourceHash": "a2233c682af974ed56ff70174d69ff8f3ee1c9b27d57d20997c41bc548fc5481",
-      "message": "ההרצה האחרונה של טעינה מראש"
+      "sourceHash": "5996945424fb6ae9c0e315a9530e263d6587ac46b57b3c22b72f77ab88a15c65",
+      "message": "ההרצה האחרונה של חימום המטמון"
     },
     "cache.reachable": {
       "sourceHash": "ced5610c44526099a955c8458cd6a2fe970c7954f8f2296166155fa100f26b66",

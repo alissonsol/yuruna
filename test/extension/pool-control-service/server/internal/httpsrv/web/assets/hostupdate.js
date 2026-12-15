@@ -43,9 +43,9 @@
 
   function render(d) {
     prepared = d;
-    $('field-host').textContent = Y.guid(d.hostId);
+    $('field-host').textContent = Y.guid(d.hostID);
     $('field-address').textContent = Y.bidiIsolate(String(d.address || ''));
-    $('field-type').textContent = String(d.hostType || '-');
+    $('field-type').textContent = String(d.hostPlatform || '-');
     $('field-scope').textContent = t('pool.host_update_scope', { scope: String(d.scope) });
     $('field-drain').textContent = t('pool.host_update_drain_value', { seconds: d.drainSeconds, minutes: Math.round(d.drainSeconds / 60) });
     $('field-commit').textContent = d.expectCommit ? String(d.expectCommit) : t('pool.none');
@@ -54,7 +54,7 @@
     $('update-form').hidden = false;
     if (!d.offer) {
       $('submit').disabled = true;
-      Y.notice('error', t('pool.host_update_not_offered', { hostId: Y.guid(d.hostId), reason: String(d.reason || '') }));
+      Y.notice('error', t('pool.host_update_not_offered', { hostID: Y.guid(d.hostID), reason: String(d.reason || '') }));
     }
     window.YurunaFirstUsable.mark(PAGE, 'data');
   }
@@ -82,7 +82,7 @@
     var send = function () {
       return Y.api('/api/host/update', {
         method: 'POST', timeoutMs: 30000, headers: headers,
-        body: { hostId: prepared.hostId, requestId: prepared.requestId, scope: prepared.scope, drainSeconds: prepared.drainSeconds }
+        body: { hostID: prepared.hostID, requestId: prepared.requestId, scope: prepared.scope, drainSeconds: prepared.drainSeconds }
       });
     };
     return send().then(null, function (e) {
@@ -99,8 +99,8 @@
     $('submit').disabled = true;
     var target = safeDiagnosticsUrl(d.diagnosticsUrl);
     var text = d.replay ?
-      t('pool.host_update_completed', { hostId: Y.guid(d.hostId), requestId: d.requestId, verdict: String(d.verdict || '') }) :
-      t('pool.host_update_sent', { hostId: Y.guid(d.hostId), requestId: d.requestId });
+      t('pool.host_update_completed', { hostID: Y.guid(d.hostID), requestID: d.requestId, verdict: String(d.verdict || '') }) :
+      t('pool.host_update_sent', { hostID: Y.guid(d.hostID), requestID: d.requestId });
     Y.notice('ok', text);
     if (!target) { return; }
     $('diagnostics-link').href = target;

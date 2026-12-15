@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4274cfbc-3e20-4a5b-846e-afc72bc0f9b7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -266,14 +266,14 @@ Describe 'Get-KvmNeighborIP ranks the entries a renumbered guest leaves behind' 
     }
 }
 
-Describe 'Get-HostIpv4Prefix' {
+Describe 'Get-HostIPv4Prefix' {
 
     It 'reads the prefix length rather than assuming /24' {
         # The sweep is only defensible on a /24; a driver that assumed one would
         # scan 65k addresses of the operator's LAN from a /16 host.
         Mock -ModuleName Yuruna.Host -CommandName Get-BestHostIP -MockWith { '10.0.0.5' }
         $addr = @('2: eth0    inet 10.0.0.5/16 brd 10.0.255.255 scope global eth0')
-        $got = & $script:Driver { Get-HostIpv4Prefix -AddrLine $args[0] } $addr
+        $got = & $script:Driver { Get-HostIPv4Prefix -AddrLine $args[0] } $addr
         $got.Length  | Should -Be 16
         $got.Prefix  | Should -Be '10.0.0'
         $got.Address | Should -Be '10.0.0.5'
@@ -282,14 +282,14 @@ Describe 'Get-HostIpv4Prefix' {
     It 'returns nothing when no address line matches this host' {
         Mock -ModuleName Yuruna.Host -CommandName Get-BestHostIP -MockWith { '10.0.0.5' }
         $addr = @('2: eth0    inet 172.31.0.9/20 brd 172.31.15.255 scope global eth0')
-        (& $script:Driver { Get-HostIpv4Prefix -AddrLine $args[0] } $addr) | Should -BeNullOrEmpty
+        (& $script:Driver { Get-HostIPv4Prefix -AddrLine $args[0] } $addr) | Should -BeNullOrEmpty
     }
 
     It 'refuses to sweep a prefix wider than /24' {
         # The guard that turns a lookup back into a lookup instead of a scan.
         Mock -ModuleName Yuruna.Host -CommandName Get-BestHostIP -MockWith { '10.0.0.5' }
         Mock -ModuleName Yuruna.Host -CommandName Get-VMState -MockWith { 'running' }
-        Mock -ModuleName Yuruna.Host -CommandName Get-HostIpv4Prefix -MockWith {
+        Mock -ModuleName Yuruna.Host -CommandName Get-HostIPv4Prefix -MockWith {
             @{ Address = '10.0.0.5'; Length = 16; Prefix = '10.0.0' }
         }
         $swept = & $script:Driver { Update-GuestNeighborCache -VMName 'any' -Confirm:$false }
@@ -298,7 +298,7 @@ Describe 'Get-HostIpv4Prefix' {
 
     It 'sweeps at most once per VM inside the cooldown' {
         Mock -ModuleName Yuruna.Host -CommandName Get-VMState -MockWith { 'running' }
-        Mock -ModuleName Yuruna.Host -CommandName Get-HostIpv4Prefix -MockWith {
+        Mock -ModuleName Yuruna.Host -CommandName Get-HostIPv4Prefix -MockWith {
             @{ Address = '198.51.100.5'; Length = 24; Prefix = '198.51.100' }
         }
         # RFC 5737 documentation range: nothing on it answers, so the sweep is a

@@ -35,11 +35,11 @@
       "message": "Esta é a variante Ubuntu KVM; execute host/<type>/Sync-HostConfiguration.ps1 para esta plataforma."
     },
     "exceptions.host_1c714189825ec0e2": {
-      "sourceHash": "01e28a898344e8b19777b2650c099fbc63195c3eb0e77d7f65de11ff7391d5d7",
-      "message": "Hyper-V\\Remove-VM falhou para '{vMName}': {message}\nEstado de Hyper-V vivo:\n{diag}"
+      "sourceHash": "2b4f4df3a8bb7e1023b9169ca99b781fc700c50a782ed45fa8b10a7a10692ae9",
+      "message": "Hyper-V\\Remove-VM falhou para '{vmName}': {message}\nEstado de Hyper-V vivo:\n{diag}"
     },
     "exceptions.host_29df6c21ee80406c": {
-      "sourceHash": "48e7179d992250366b3858a5c9d80896237ea4e5f2428f3392b63f4568a1f430",
+      "sourceHash": "009a4f01cfc4862094b68065bc524bc7fc7338cb7c63a813cdc32fbd4c43b67d",
       "message": "download não escreveu nenhum arquivo para {tmp}"
     },
     "exceptions.host_29ec111859986081": {
@@ -47,7 +47,7 @@
       "message": "A gravação do '{leasePath}' falhou (saída do {exitCode}): {trim}"
     },
     "exceptions.host_3229f8d0887eda42": {
-      "sourceHash": "aa1295c3ab84f1f0d5ebb59a372fdb9a0fbaccc29abb9a751294bf42d532ac84",
+      "sourceHash": "e7665779f1331d05bc6b369e5f528962cd6fdb01c1b8c68257347df728b0393d",
       "message": "O Fido não devolveu uma URL de download."
     },
     "exceptions.host_34a5ef05cab6ab38": {
@@ -67,8 +67,8 @@
       "message": "HTTP {statusCode} {reasonPhrase} para {uri}"
     },
     "exceptions.host_4e1b665678bb8be4": {
-      "sourceHash": "de5778d6b7437a53922b0216a5a80bb7b6adaedf8e937a4e7c39c82c00bff96c",
-      "message": "os padrões de escrita {dLabel} falharam (saída {lASTEXITCODE})"
+      "sourceHash": "ec3b639e146ff34755513ce008c996f678c52f1752833997dd41446536e972e4",
+      "message": "os padrões de escrita {dLabel} falharam (saída {lastExitCode})"
     },
     "exceptions.host_4ff2b596d293bb78": {
       "sourceHash": "7ed8335dcd48565115cb661b9989d9df479ddff8d7008d8e51ea236e22a16c08",
@@ -83,12 +83,12 @@
       "message": "Arquitetura não suportada para a imagem base do serviço de extensão: {osArch}. Um host Hyper-V deve ser AMD64 ou ARM64."
     },
     "exceptions.host_607d7ff275d56f40": {
-      "sourceHash": "79621f4c2952927527cd4ca67b40b7ef25164c1f2f95a59afa36decd6f196b8e",
-      "message": "Get-Image.ps1 para guest.macos.26 só é executado no macOS (necessário virtualização da maçã)."
+      "sourceHash": "acaf1e288cc38a3b45c4029bccf9f0cdb6502cd86dbec4cad1fbf97fe2b50705",
+      "message": "Initialize-GuestImage.ps1 para guest.macos.26 só é executado no macOS (necessário virtualização da maçã)."
     },
     "exceptions.host_634b857addaa8df5": {
-      "sourceHash": "d60611de009556822d7774ade495a533a24164233cd707fa7f3de44332a53773",
-      "message": "Hyper-V\\Remove-VM retornou o sucesso para '{vMName}' mas Get-VM ainda o encontra; abortando antes da recriação."
+      "sourceHash": "c26f4b61df7d26a26d835b0b89aea3e6299f73026616af61ba0de13e433b2920",
+      "message": "Hyper-V\\Remove-VM retornou o sucesso para '{vmName}' mas Get-VM ainda o encontra; abortando antes da recriação."
     },
     "exceptions.host_674dd7c6c0448e92": {
       "sourceHash": "ba18e9178ab79d7096a160c87338336822e1470987d97bb4eb3acde509f947fe",
@@ -99,7 +99,7 @@
       "message": "A pasta VHDX padrão do Hyper-V não existe: {dir}"
     },
     "exceptions.host_6ac6dfe19b3c2194": {
-      "sourceHash": "56e4b8c27c0cc2a8847b1082f7c81b9ad842f0de564c270afb20ff0aa2a6b830",
+      "sourceHash": "118d2163bf0cff1187236d2e077f64ec6d96d34c17a9728622e96508503436c8",
       "message": "Inválido -ExposeVirtualizationExtensions '{exposeVirtualizationExtensions}': esperado 'verdadeiro' ou 'falso'."
     },
     "exceptions.host_6ce33651bd210b55": {
@@ -107,8 +107,8 @@
       "message": "Get-VMName: virsh não encontrado no PATH; não é possível enumerar domínios libvirt."
     },
     "exceptions.host_74d716391a86a463": {
-      "sourceHash": "ca38fc560d7191f820841e44847c60e9d1c32363bee56722f0c7c654a247031e",
-      "message": "New-VM.ps1 para guest.macos.26 só é executado no macOS (necessário virtualização da maçã)."
+      "sourceHash": "690f8be766fe0eac198413cc764a3f324e4afb9096ae4e7d6a47988ca95f8043",
+      "message": "New-GuestVM.ps1 para guest.macos.26 só é executado no macOS (necessário virtualização da maçã)."
     },
     "exceptions.host_75249e3feb95694e": {
       "sourceHash": "3bf1a72ab8f0ea73bd1cc546cfe29fd1f6acce9c62045b159374c8364e94b4f5",
@@ -135,7 +135,7 @@
       "message": "Get-VMName: utmctl não encontrado no PATH; não é possível enumerar VMs UTM."
     },
     "exceptions.host_870df3a8573355af": {
-      "sourceHash": "1498fd52e40f3ec72bac544bc1dd435496948e9cff9d359d092d1d225ef2d3f2",
+      "sourceHash": "427e82d2e2b50f20d95539c3abc746ce9ab8c12dd81fce85c73d71279cf893af",
       "message": "A transferência falhou: o arquivo não foi encontrado."
     },
     "exceptions.host_8829c3d9ffaef2dd": {
@@ -143,11 +143,11 @@
       "message": "Enable-TestAutomation.ps1 (host/ubuntu.kvm) só é executado no Linux."
     },
     "exceptions.host_88d0b2dc03ee17c2": {
-      "sourceHash": "dad9bd673ce16db1d387242f79a1b7bb8289dd466cf8c1cb9c6f9f8a9b65aff0",
+      "sourceHash": "446a7703cc27364f63fe3a4a9b0e83ff30d2866acfd24f529b71222b854a91d6",
       "message": "O download do virtio-win.iso falhou após {attempts}/{maxAttempts} tentativa(s) [lastExit={lastExit}]: {detail}\nsaída da última tentativa:\n{tail}\nlog completo por tentativa: {dlLog}"
     },
     "exceptions.host_88e5a12c10f16189": {
-      "sourceHash": "04d850c148b0307eb3b542ff2fc047dedbf145df509a50b9c72dc065353c50f3",
+      "sourceHash": "c6af213cd04ba96b3258383fb0fbcc88291d1eca76c6054d30faf023a71aa673",
       "message": "O arquivo transferido é suspeitomente pequeno (< 1 GB). Pode não ser uma ISO válida."
     },
     "exceptions.host_8c0479442a041d98": {
@@ -163,12 +163,12 @@
       "message": "gsettings não está presente nesta máquina"
     },
     "exceptions.host_8fa181c2fe215cd1": {
-      "sourceHash": "0c15d249796360ada14267ede4b33a9342551ebc8da20bc884caad37d74a6c94",
+      "sourceHash": "76b33401fbcc45dd7891e6abcd07b77214aba60f58e2c5fe3a23a0c02c320f2a",
       "message": "Língua configurada inválida '{languageRaw}'."
     },
     "exceptions.host_9174df31c5ee6350": {
-      "sourceHash": "784a8578ebddf12e99c932438724d8cfad15b7921b4045039237cc40610bb44c",
-      "message": "virsh destroy + indefined left '{vMName}' definido; abortando antes da recriação.\ndominfo:\n{dominfo}"
+      "sourceHash": "077b45bb1f3377812d9d435635547e08bcf2ba7c725e489aee4bdca5b3137051",
+      "message": "virsh destroy + indefined left '{vmName}' definido; abortando antes da recriação.\ndominfo:\n{dominfo}"
     },
     "exceptions.host_9a18fc9562c73b34": {
       "sourceHash": "ad7d446656e8698f9bd0c29a99780f177be2b3aa51baad92db446600e585ca1b",
@@ -179,8 +179,8 @@
       "message": "pmset {flag} {key} {v} falhou (saída {exitCode}): {output}"
     },
     "exceptions.host_9aec44ead873e6bc": {
-      "sourceHash": "70d27ba43b4ed5a558ad8b0d85b62962f13cdcab0acabbb323be45b4b452824e",
-      "message": "genisoimage (autounattend) falhou (saída do {lASTEXITCODE})"
+      "sourceHash": "e37099aab31b722fb75737e34a6bd5033e1b6bd9831f44418a34eb9a9b11fb15",
+      "message": "genisoimage (autounattend) falhou (saída do {lastExitCode})"
     },
     "exceptions.host_9bbc5dc302229fc3": {
       "sourceHash": "a686980d8d4018739ed34d289bc10b7d40be3716788bbd73862f95b658f60e81",
@@ -203,7 +203,7 @@
       "message": "Get-VMName: o virsh não conseguiu enumerar os domínios (a libvirtd está em execução e esta shell no grupo libvirt?): {join}"
     },
     "exceptions.host_a937232a82280ebc": {
-      "sourceHash": "a6e38d4160ab17900569d11252aa0ddc0ff1466831dec46a8c9a91e5f8f0797a",
+      "sourceHash": "957ba89293964853e341ee556379ebb0e5caa76185fdf47d1722320cf0c2e2b9",
       "message": "o download produziu um arquivo vazio no {tmp}"
     },
     "exceptions.host_b0946878b754a138": {
@@ -239,15 +239,15 @@
       "message": "networksetup precisa de root e esta execução não pode pedir uma senha. Execute 'sudo -v' no terminal que possui esta execução antes de iniciar, ou conceda a esta conta uma regra sem senha para /usr/sbin/networksetup em /etc/sudoers.d."
     },
     "exceptions.host_d35eaa0aac5124a8": {
-      "sourceHash": "10d673909c618241ca4ff75b605784cbc1e47fb90cef6137ab6bf6b0dff80287",
+      "sourceHash": "3e7f4b44b312a3986b6ead3defe81d8a175c9d2fcb0cd1ff7aeb3c1efeab05e1",
       "message": "O arquivo transferido é demasiado pequeno (bytes {spiceSize}). Pode não ser uma ISO válida."
     },
     "exceptions.host_d43d0cab95add9be": {
-      "sourceHash": "2591189b53e2330c8bb14fef4dcd18c7bdaa75a0e1888970157d644bfdd59172",
-      "message": "Não foi possível verificar a remoção do '{vMName}': a lista de virsh falhou: {join}"
+      "sourceHash": "163159d13d8296db5f59a63c274599dce0ea4bbc4dad5704edaeafee7dc37e48",
+      "message": "Não foi possível verificar a remoção do '{vmName}': a lista de virsh falhou: {join}"
     },
     "exceptions.host_dd6d74db4a58cc9d": {
-      "sourceHash": "429ec6221811a1cf769580215b7eccd487246aaabaa496f4e3bb8fb67d6bacf6",
+      "sourceHash": "77f5cf6b81d52a0014f83b7b7d021a88fb64d0b5b924f1eac4447c5b3663569e",
       "message": "Hash de Fido.ps1 diferente do esperado (versão fixa v1.72): esperado {fidoSha256}, obtido {fidoActual}"
     },
     "exceptions.host_de8cc2205b118bfb": {
@@ -263,12 +263,12 @@
       "message": "systemctl disable --now {unit} falhou: {output}"
     },
     "exceptions.host_ede3d2a333ea0452": {
-      "sourceHash": "f3057a817b0371ac5530cdfd237bccf4fd9ef3f54e8957914974d4dab6cc1d8b",
-      "message": "Test-UtmVMRegistered: o estado de registro para '{vMName}' não pôde ser determinado (cliente ausente, sonda negada, tempo limite ou resposta não reconhecida). Chame Get-UtmVMRegistrationState diretamente para lidar com 'Desconhecido' explicitamente em vez de ler isso como ausência."
+      "sourceHash": "d6a8fb577b123cc9d7147095aa3e5ce91e7348164d56ce840bb2ebda5c2a0611",
+      "message": "Test-UtmVMRegistered: o estado de registro para '{vmName}' não pôde ser determinado (cliente ausente, sonda negada, tempo limite ou resposta não reconhecida). Chame Get-UtmVMRegistrationState diretamente para lidar com 'Desconhecido' explicitamente em vez de ler isso como ausência."
     },
     "exceptions.host_ee375a40b48f886b": {
-      "sourceHash": "548d40acf1dd7c2f167b357ad6dd9c92a34530bfb2220f30c65578d3b1d101cb",
-      "message": "o conjunto de gsettings {schema} {key} '{v}' falhou (saída {lASTEXITCODE})"
+      "sourceHash": "47ebacb8261a384e94801e8ec051c798e0fbe57aeaa0e0011215b8f58c1f7ff6",
+      "message": "o conjunto de gsettings {schema} {key} '{v}' falhou (saída {lastExitCode})"
     },
     "exceptions.host_fec98f88ac3a6a73": {
       "sourceHash": "9895cbadd5a8556c6c9dd15b5d753ecf18b8f4425875bd4723f6b10e2e9fd909",
@@ -287,7 +287,7 @@
       "message": "O modo Tesseract TSV falhou com o código de saída {exitCode}.\n{errMsg}"
     },
     "exceptions.runner_0ace35c12511a385": {
-      "sourceHash": "93c588dd4bd0a52db67728d3be4a45c7c3e40a3cfbb4c198b023862791669d66",
+      "sourceHash": "448a74f75b023f60348da2f345950a76c187ef80dcfa38cf39db5e8bee2ffbfe",
       "message": "New-YurunaConfigServerCertificate: -WhatIf declined cutting and no server leaf existe ainda."
     },
     "exceptions.runner_0c36e11e9915d052": {
@@ -299,12 +299,12 @@
       "message": "O OCR de visão falhou: {errMsg}"
     },
     "exceptions.runner_0f52ca7e110a77a5": {
-      "sourceHash": "737b12361e0d5e5749c029cdfe5158974e9f7765c368a72627cccee989f886a3",
-      "message": "Não foi possível assegurar a chave privada SSH '{sshKeyPath}': chmod saiu {lASTEXITCODE} ({join})"
+      "sourceHash": "7ac3a7094989fa899b35de815f1c356835e35385275c509467db7ddb1810a0b5",
+      "message": "Não foi possível assegurar a chave privada SSH '{sshKeyPath}': chmod saiu {lastExitCode} ({join})"
     },
     "exceptions.runner_1365372513779503": {
-      "sourceHash": "6d5d8d9b5f46213d262f99b777b0388888caaa135099e01d93b7851515f9973a",
-      "message": "Get-YurunaConfigCADir: não é possível resolver o diretório de tempo de execução (configurar $env:{setting} ou importar Test.YurunaDir).",
+      "sourceHash": "d6d5d6742edff7592a6a06d04d883c47d0be30658fd730109df250478aa0a41a",
+      "message": "Get-ConfigurationServiceCADirectory: não é possível resolver o diretório de tempo de execução (configurar $env:{setting} ou importar Test.YurunaDirectory).",
       "origin": "machine"
     },
     "exceptions.runner_140e410616042231": {
@@ -316,8 +316,8 @@
       "message": "Não foi possível gravar o apelido do arquivo '{n}' (sudo pwsh terminado {exitCode}): {output}\nSe isso nomear um tempo de execução .NET em falta, o PowerShell desta máquina é a compilação de fórmulas Homebrew e não pode começar com um ambiente despojado. Corrija-o uma vez, em toda a máquina:\n{command}\nentão re-execute este script -- é idempotente e irá convergir."
     },
     "exceptions.runner_187b34999bcb56f2": {
-      "sourceHash": "abf5286f1978aee0ee43b701aa41f7e3a5abb6673eadb4af855a279c6ece7de0",
-      "message": "Invoke-TestRunnerInnerLoop.ps1 não encontrado em {innerScript}",
+      "sourceHash": "b9909888ebc2bc553553e201589648acacd70a4799a5ec1b3aed18ed9efaed0e",
+      "message": "Invoke-InnerRunner.ps1 não encontrado em {innerScript}",
       "origin": "machine"
     },
     "exceptions.runner_192d44cf22fa5b5c": {
@@ -353,13 +353,13 @@
       "message": "Arquivo de configuração não encontrado: {path}"
     },
     "exceptions.runner_2b1a4abe77bcd371": {
-      "sourceHash": "e2eeb39029b3fd77432117c28b5c317e832b30d9f6e4a4612108c887aca917e8",
+      "sourceHash": "46d41afc3452f06f244c69cdc0ac8eabaa1d2269389daa6b1d3a25b4b5ac6907",
       "message": "caching-proxy-service retornado status={statusCode} length={rawContentLength}",
       "origin": "machine"
     },
     "exceptions.runner_2e7c522081d7df58": {
-      "sourceHash": "3ffeee774b05ab9dbd6358cc79307e7f7725ec6695bda01e6e18ca57aab023fa",
-      "message": "A ação I/O do host '{action}' não está disponível em '{hostType}' (ações disponíveis: {known})."
+      "sourceHash": "faec269eed84d07fa2a82bf37ca2ffbb83545c1b1eabfc7a1f7309c3e800195f",
+      "message": "A ação I/O do host '{action}' não está disponível em '{hostPlatform}' (ações disponíveis: {known})."
     },
     "exceptions.runner_30370fb77a74bcc8": {
       "sourceHash": "abc37b39faedc48b9b3f7e8e0a95f7c2c79f6a7be41595434050235595392967",
@@ -388,8 +388,8 @@
       "origin": "machine"
     },
     "exceptions.runner_44419ed3590574a4": {
-      "sourceHash": "3227b56eed01daaa9bc65937aaec7e45f6d58f7be6603619760714b8cbf8ec03",
-      "message": "Sequência ação '{name}' não tem scriptblock Handler registrado.",
+      "sourceHash": "6dd21dd8ec8145e57edc43c50fbfb072636d7d5c614c4650057c00a5acaff02e",
+      "message": "A ação '{name}' não tem scriptblock Handler registrado.",
       "origin": "machine"
     },
     "exceptions.runner_4600bf42e8f5c6cb": {
@@ -417,15 +417,15 @@
       "message": "Samba rejeitou a configuração gerada; os compartilhamentos NÃO foram ativados: {output}"
     },
     "exceptions.runner_58320111b08e6feb": {
-      "sourceHash": "7b58b7475a3db852a3347e19865adfffe9c966d25ca7e7312ea59aeaebcd060b",
-      "message": "Initialize-YurunaConfigCA: -WhatIf recusou a cunhagem e ainda não existe CA."
+      "sourceHash": "966d976d13ba7e473190a34ab9ba31a21748ab2302dfbad2fbccba3bcb56488d",
+      "message": "Initialize-ConfigurationServiceCA: -WhatIf recusou a cunhagem e ainda não existe CA."
     },
     "exceptions.runner_62eaa799b46f377c": {
-      "sourceHash": "cc279e97d445af6e2881649f0282175ef7ec7cce0dc1c8113dfb7cec27e43a18",
-      "message": "Yuruna.Host.psm1 não foi encontrado para {hostType} (olhado para {modulePath}). Não foi possível enviar as operações da máquina."
+      "sourceHash": "1b764200a9f2f96022bc91a3cd19adb2dd1cb0a2ec981f36cbed25ee33c468e7",
+      "message": "Yuruna.Host.psm1 não foi encontrado para {hostPlatform} (olhado para {modulePath}). Não foi possível enviar as operações da máquina."
     },
     "exceptions.runner_6305b986d1a90039": {
-      "sourceHash": "961a898ff1c773eff58b69bf094aaebd9c812ff025c4658471ac374cb72a1ef9",
+      "sourceHash": "da4b8b6a48cf8c08a6b262ef313b663702cadea996d0fa3c6a18494a3c81314e",
       "message": "caching-proxy-service CA não é um PEM X509 válido",
       "origin": "machine"
     },
@@ -446,8 +446,8 @@
       "message": "callExtension: 'método' deve ser 'área.método' (tem '{methodFqn}')."
     },
     "exceptions.runner_7387b2930b7001c9": {
-      "sourceHash": "cdffac6b896e0e056b9fbea77d4d621d051db243180368047ce3159e4af42e39",
-      "message": "chmod 600 no arquivo de credenciais falhou (rc={lASTEXITCODE})"
+      "sourceHash": "49c5e07a26422e955502aed49560956902e68141c718f96e2185200001bf4d7e",
+      "message": "chmod 600 no arquivo de credenciais falhou (rc={lastExitCode})"
     },
     "exceptions.runner_7b768110a092cc93": {
       "sourceHash": "41cd05a94d79183d8cef20ede8cccbf5592a4ce27d7ee207a26e9f3ae401ce8d",
@@ -510,9 +510,9 @@
       "message": "O diretório da área de extensão não foi encontrado: {dir}"
     },
     "exceptions.runner_a4fb11bebe1b1114": {
-      "sourceHash": "9648b6fe3f515c473e1f04cfce670beef9fb55eb5084111a408f943bac3ab786",
+      "sourceHash": "ab6db7c9f6540102babdd0c7dc9bcc3bf02b751a2c50397c4c1554593c04d56a",
       "origin": "machine",
-      "message": "o push inicial para '{path}' falhou (código de saída {lASTEXITCODE}). {detail}"
+      "message": "o push inicial para '{path}' falhou (código de saída {lastExitCode}). {detail}"
     },
     "exceptions.runner_a6e757fc71fd4874": {
       "sourceHash": "33ae066c2eae00aa07f504d7d8e94b896ea05a7fc5ea101af59fcd0b69d8c4de",
@@ -551,13 +551,13 @@
       "message": "O ssh-keygen falhou ao criar a chave no {sshKeyPath}"
     },
     "exceptions.runner_d3b174912efd30ac": {
-      "sourceHash": "c0041d76bbe0618849ebec7249c6c8e0b384c07386deb7ddb0165a35e432302c",
+      "sourceHash": "0f5a2be50be3f0e959f27ffdb3e85bf7f27ebe0eb25f695a92d359d261d4ed9f",
       "origin": "machine",
-      "message": "git init --bare falhou para '{path}' (código de saída {lASTEXITCODE}). {detail}"
+      "message": "git init --bare falhou para '{path}' (código de saída {lastExitCode}). {detail}"
     },
     "exceptions.runner_d4288d81f5c5acb3": {
-      "sourceHash": "f7bb33aa4ac75c76cf05c1eee0686c70b0bcb0f14c32200bd6422eff795648eb",
-      "message": "A ação de sequência '{name}' não está registrada."
+      "sourceHash": "6036f23b912a591db5886bb455341ef4d0e1877f32b8ef1e825d0d12aad0592b",
+      "message": "A ação '{name}' não está registrada."
     },
     "exceptions.runner_d65c529aa94bc884": {
       "sourceHash": "bc5db335625d9d55613ac838fb00ba82c83f66a3d4c2e714bf6915501926c406",
@@ -580,8 +580,8 @@
       "message": "sudo {join} saiu {exitCode}: {output}"
     },
     "exceptions.runner_e80a19e94ca9be85": {
-      "sourceHash": "af6d840384e68f4a4da9ed07cfd9273fc934ac0f622115788512dfa55c95dbad",
-      "message": "Nome VM composto '{vmName}' tem caracteres fora [A-Za-z0-9._-]; corrigir vmStart.testVmNamePrefix ('{prefix}') -- Os nomes VM devem ser seguros."
+      "sourceHash": "a45601b42b969bf3e8a6ef6d45e2d6d2c98707c8294f8481abfa4b509c81cad0",
+      "message": "Nome VM composto '{vmName}' tem caracteres fora [A-Za-z0-9._-]; corrigir vmStart.testVMNamePrefix ('{prefix}') -- Os nomes VM devem ser seguros."
     },
     "exceptions.runner_ea88e75707522b67": {
       "sourceHash": "f0a39d2849ee3f352c581be720e7732fccbbabb523293f697b322149e9fadbce",
@@ -612,12 +612,12 @@
       "message": "Erro de análise YAML no {path} na linha {line}:{col}: {message}"
     },
     "exceptions.host_repair_auth_authority_missing": {
-      "sourceHash": "da2c365ba60a2932f1bd8644169d0e9da7e06a6fb4b289a8b776a2354ea8777c",
-      "message": "Nenhuma autoridade de reparo foi encontrada em {path}; primeiro, crie uma com -NewAuthority."
+      "sourceHash": "b246a5fb03840c3c999bd2db109dc34e1bafffc1fc1dc29b91264812f188fa49",
+      "message": "Nenhuma autoridade de assinatura de reparo foi encontrada em {path}; primeiro, crie uma com -NewAuthority."
     },
     "exceptions.host_repair_auth_host_id_mismatch": {
-      "sourceHash": "baaa94f721edb5141b95128362cf26ea20211e192fa358a875647111070b9e38",
-      "message": "A chave de verificação de reparo foi emitida para o hospedeiro {keyHostId}, mas este hospedeiro é {hostId}; em vez disso, exporte uma chave para este hospedeiro."
+      "sourceHash": "49db94e860ab428b4ab7980fc9ac96e28840de1c1682faad8590262777aba028",
+      "message": "A chave de verificação de reparo foi emitida para o hospedeiro {keyHostId}, mas este hospedeiro é {hostID}; em vez disso, exporte uma chave para este hospedeiro."
     },
     "exceptions.host_repair_auth_host_id_unavailable": {
       "sourceHash": "44793d7dc446f984882f054e9dca19d5afdbe6cdb1d6d3f08f42f6973ffb3cce",
@@ -625,37 +625,37 @@
       "origin": "machine"
     },
     "exceptions.host_repair_auth_invalid_claim": {
-      "sourceHash": "6f61ec6b235e2bc5a8a9cfdedb7d2160361ef61fd0b3219074ea72a575fd6ebe",
+      "sourceHash": "ad059ecc92c05fb7177a8afbed32b03fba032d7b8b38b740558f5059356d0e34",
       "message": "O campo {field} da prova de reparo não é válido."
     },
     "exceptions.host_repair_auth_key_malformed": {
-      "sourceHash": "c963b016b58c98a44dbf3a1496b2d5f86048e13422528478f21911f2fe4e6b82",
-      "message": "{path} não é um arquivo de autoridade ou de chave de verificação de reparo (era esperada uma única linha iniciada por {prefix})."
+      "sourceHash": "800ccf7022947cbfef68f27a22e9a9ceafd3596f98015c643d461f90ee698fb8",
+      "message": "{path} não é um arquivo de autoridade de assinatura ou de chave de verificação de reparo (era esperada uma única linha iniciada por {prefix})."
     },
     "exceptions.host_repair_auth_key_permissions_open": {
-      "sourceHash": "28f7c2058066e5b3e143ef9fdc9fc78c0229e0375382689f933f1459654ce641",
+      "sourceHash": "2eb0f3bba04c6a72505482fc18101cdfa11fdc4e2828c8cbc497700353db875c",
       "message": "{path} pode ser lido por outros usuários; restrinja o acesso ao proprietário (chmod 600) e tente novamente."
     },
     "exceptions.host_repair_auth_key_write_failed": {
-      "sourceHash": "31e435fb3f44db0b0ae2f082059e1e42698c0cf010c654f5ab563a052b9cffe6",
+      "sourceHash": "7e906b18a0ed155fbb232a16fa1cf71cfcb810bf1d65dc6f2a3bfa871bcc7d7c",
       "message": "Não foi possível gravar {path} com permissões exclusivas do proprietário ({detail})."
     },
     "exceptions.host_repair_auth_private_root_unavailable": {
-      "sourceHash": "6a18453b44a31d93b6d1b88025baf0411d0673135a7748309dcad406d79d225b",
+      "sourceHash": "0a19962bea108ce248e07125304c46ec7964e7ba3165eb84a4289ff4d9b72f4b",
       "message": "Não foi possível proteger a raiz de estado privada ({reason}); nenhum segredo de reparo foi gravado."
     },
     "exceptions.host_update_auth_signing_key_unusable": {
-      "sourceHash": "f75e62fc5ef979dc29a705b8e49d2ff601b975165a625bbe1222b69cddac3a20",
+      "sourceHash": "97262fbe0c20c92b9c4daedf024b2b4c3fdee883073cf05599e07fbef88fb311",
       "origin": "machine",
       "message": "A chave de assinatura de atualização de hospedeiro {path} não pode ser usada ({reason}); crie uma com -NewUpdateSigningKey."
     },
     "exceptions.host_update_auth_url_invalid": {
-      "sourceHash": "2a76d171b5c45596a0655080ec90a7fca163411760b33750fca0c7c9f0fe3010",
+      "sourceHash": "3c3ed0fe592f984a4a1c36d11b7a390b86f92a4e25c41e00332a5e9b4fe3b772",
       "origin": "machine",
       "message": "{url} não é um endereço do pool-control: informe uma URL http ou https absoluta de no máximo 256 bytes, sem nome de usuário, consulta ou fragmento."
     },
     "exceptions.host_update_auth_public_key_invalid": {
-      "sourceHash": "5dbb4478e8a53becb2ed0af730422a3fad99831bdf67c4c72a8de44279a08eab",
+      "sourceHash": "3fdfdf0b3d53469d7c0cd05101b18830c5a3b3e2e5e15af787f2c302bf1abcac",
       "origin": "machine",
       "message": "A chave pública do pool-control deve ser a única linha yupk1 que -NewUpdateSigningKey imprimiu, contendo uma chave RSA de pelo menos 3072 bits."
     },
@@ -676,12 +676,12 @@
       "message": "Invoke-LibvirtGroupReExecIfNeeded: o parâmetro '{name}' contém um valor do tipo '{valueType}' que não pode ser repassado pela reexecução via sg; passe apenas strings, números, switches, booleanos e arrays de strings."
     },
     "exceptions.host_repair_auth_authority_incomplete": {
-      "sourceHash": "a52b28c3983b891a7826bd685c65456d2e8887e5ed88bc92722e87fb943c72a1",
+      "sourceHash": "2c9b5c953092917fb64e8b339621309603e8fe095fb04954ba0cd5bdeeb0c8c2",
       "message": "{path} foi gravado, mas {pendingPath} não ({detail}); execute -NewAuthority -Rotate para gravar os dois novamente."
     },
     "exceptions.host_repair_auth_key_unusable": {
-      "sourceHash": "d9b34441b84e24aeb175f1813dddd32114eedbfce62cd04581be8d9b8c726d42",
-      "message": "O arquivo de autoridade ou de chave de verificação de reparo {path} não pode ser usado ({reason})."
+      "sourceHash": "b00a472b91ffcbd73aeba83481890b31bf49418e3979e2928799db35fb51bf4b",
+      "message": "O arquivo de autoridade de assinatura ou de chave de verificação de reparo {path} não pode ser usado ({reason})."
     },
     "exceptions.host_repair_relaunch_parameter_unsupported": {
       "sourceHash": "f1cec3d8cdfd63d246361556bfe6f0c5bcb10cb3b6cb005c8c16bd55ae5ab404",
@@ -692,20 +692,20 @@
       "message": "O argumento {name} do worker de host-repair não corresponde aos parâmetros do script de entrada; recusando iniciar um worker que o ponto de entrada não aceitaria."
     },
     "exceptions.setup_service_vm_preserved": {
-      "sourceHash": "2b3bc1d5e74730071c8dc657ebf4b6b02ff0777199bf16303aeb658825928672",
+      "sourceHash": "67db4dd907ea8bd39df6b89f6938b859c6ceb6abc4ba931723683593ca589096",
       "message": "{service}: mantido intacto porque {reason}; nada foi parado, removido ou recriado. Resolva o problema do hipervisor e execute novamente, ou passe -Rebuild para substituí-lo."
     },
     "exceptions.setup_service_vm_preserved_retry": {
-      "sourceHash": "f5448705366e6cab223613fe65dff180aff535c769774b8ccb36837ababc30ed",
+      "sourceHash": "d664e9e3ba932bce7bd6f34bf551e03a13147e9d43cc157995a96738b6ef18a4",
       "message": "{service}: mantido intacto porque {reason}; nada foi parado, removido ou recriado. Execute novamente quando isso for resolvido, ou passe -Rebuild para substituí-lo."
     },
     "exceptions.pool_configuration_state_conflict": {
-      "sourceHash": "4bb54de27552870277ea39b49326bfdf2c6bdd5b73d248cfd99a572aa0e50af9",
-      "message": "O grupo '{poolId}' declara valores conflitantes em desiredState e configuredState; remova o campo obsoleto após escolher o configuredState pretendido."
+      "sourceHash": "b0b6f24ce20fa5ec0e594c83667a0848d0962e051111d7a415371201890a3a74",
+      "message": "O grupo '{poolID}' declara valores conflitantes em desiredState e configuredState; remova o campo obsoleto após escolher o configuredState pretendido."
     },
     "exceptions.pool_configuration_legacy_state": {
-      "sourceHash": "452def7ac03c859d673da4abd0a9b989702fb80f54d822a9b7797d333603600f",
-      "message": "O grupo '{poolId}' usa desiredState em schemaVersion 4; use configuredState."
+      "sourceHash": "4380288b7081e67b7015b2070133dd920ccf6fed56359ec996776b71cf8d99be",
+      "message": "O grupo '{poolID}' usa desiredState em schemaVersion 4; use configuredState."
     },
     "exceptions.host_signature_could_not_be_checked": {
       "sourceHash": "13917984ef4619374aae86d6b0af96bb943efd7e06fac2a7f3da05a51de86233",

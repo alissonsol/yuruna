@@ -13,79 +13,79 @@ users:
   # accounts with vault-auto-generated passwords.
 
   yuuser24:
-    localOsUser: yuuser24
+    localOSUser: yuuser24
     corporate:   { domain: "", sam: "", upn: "" }
     vaultKey:           ""
-    localOsPasswordRef: ""
+    localOSPasswordRef: ""
 
   yuuser26:
-    localOsUser: yuuser26
+    localOSUser: yuuser26
     corporate:   { domain: "", sam: "", upn: "" }
     vaultKey:           ""
-    localOsPasswordRef: ""
+    localOSPasswordRef: ""
 
   yauser1:
-    localOsUser: yauser1
+    localOSUser: yauser1
     corporate:   { domain: "", sam: "", upn: "" }
     vaultKey:           ""
-    localOsPasswordRef: ""
+    localOSPasswordRef: ""
 
   ywuser1:
-    localOsUser: ywuser1
+    localOSUser: ywuser1
     corporate:   { domain: "", sam: "", upn: "" }
     vaultKey:           ""
-    localOsPasswordRef: ""
+    localOSPasswordRef: ""
 
   # Administrators of the service VMs a host brings up. Each VM family has its
   # OWN account so the vault entries stay independent: with a shared name there
   # is one vault password, and the most recently built VM invalidates the console
   # credential of the others. Declared here so strict mode does not refuse a
   # cycle that references them. Cross-cycle persistence of the cache VM's password
-  # is owned by Test.CachingProxyService
+  # is owned by Test.CachingProxy
   # (test/status/runtime/yuruna-caching-proxy-service.yml).
   caching-proxy-service-admin:
-    localOsUser: caching-proxy-service-admin
+    localOSUser: caching-proxy-service-admin
     corporate:   { domain: "", sam: "", upn: "" }
     vaultKey:           ""
-    localOsPasswordRef: ""
+    localOSPasswordRef: ""
 
   pool-control-service-admin:
-    localOsUser: pool-control-service-admin
+    localOSUser: pool-control-service-admin
     corporate:   { domain: "", sam: "", upn: "" }
     vaultKey:           ""
-    localOsPasswordRef: ""
+    localOSPasswordRef: ""
 
   stash-admin:
-    localOsUser: stash-admin
+    localOSUser: stash-admin
     corporate:   { domain: "", sam: "", upn: "" }
     vaultKey:           ""
-    localOsPasswordRef: ""
+    localOSPasswordRef: ""
 
   download-agent-service-admin:
-    localOsUser: download-agent-service-admin
+    localOSUser: download-agent-service-admin
     corporate:   { domain: "", sam: "", upn: "" }
     vaultKey:           ""
-    localOsPasswordRef: ""
+    localOSPasswordRef: ""
 
   # See https://yuruna.link/42e220c4-0013
   internal-auth-key:
-    localOsUser: ""
+    localOSUser: ""
     corporate:   { domain: "", sam: "", upn: "" }
     vaultKey:           ""
-    localOsPasswordRef: ""
+    localOSPasswordRef: ""
 
   # Optional read-only GitHub Contents token. An absent entry stays anonymous;
   # provisioning never auto-generates a token.
   github-mirror-token:
-    localOsUser: ""
+    localOSUser: ""
     corporate:   { domain: "", sam: "", upn: "" }
     vaultKey:           ""
-    localOsPasswordRef: ""
+    localOSPasswordRef: ""
 
   # The proxy owner's dedicated RSA signing key, stored as base64 PEM. Rebuilds
   # reuse it. A failed vault read must never rotate the signing identity.
   github-mirror-signing-key:
-    localOsUser: ""
+    localOSUser: ""
     corporate:   { domain: "", sam: "", upn: "" }
     vaultKey:           ""
-    localOsPasswordRef: ""
+    localOSPasswordRef: ""

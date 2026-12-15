@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42871662-c8fc-4b5a-9380-fa9ff5c48ae5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,15 +19,15 @@
 <#
 .SYNOPSIS
     Pester coverage for Test.ConfigPreflight.psm1: the pre-cycle gate that
-    spawns Test-Config.ps1 and decides whether the cycle may start.
+    spawns Test-RunnerConfig.ps1 and decides whether the cycle may start.
 .DESCRIPTION
-    The gate is exercised against a STUB Test-Config.ps1 written into a temp
+    The gate is exercised against a STUB Test-RunnerConfig.ps1 written into a temp
     dir; no real config is validated and no cycle is started. The stub reads
     its own script (stdout lines / stderr lines / exit code) from the JSON
     file handed to it as -ConfigPath, and records the parameters it was
     invoked with, so the tests can assert both what the gate does with the
     child's transcript and that the child was (or was not) spawned at all.
-    Covered: the two bypass paths (no Test-Config.ps1, -Skip), the mandatory
+    Covered: the two bypass paths (no Test-RunnerConfig.ps1, -Skip), the mandatory
     -SkipSend contract, silence on a green gate, exit-code propagation,
     the FAILURES-block excerpt (including a block written to stderr and a
     block whose footer never arrives), the last-N-lines fallback when there
@@ -45,11 +45,11 @@ Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1')
 # script it needs under it in its BeforeAll and removes the tree in its
 # AfterAll, so a later Describe rebuilds them under the same root.
 $preflightRoot = New-YurunaTestTempDir -Prefix 'yuruna-configpreflight'
-$script:gateRoot      = Join-Path $preflightRoot 'testroot-with-gate'     # TestRoot that HAS Test-Config.ps1
+$script:gateRoot      = Join-Path $preflightRoot 'testroot-with-gate'     # TestRoot that HAS Test-RunnerConfig.ps1
 $script:emptyRoot     = Join-Path $preflightRoot 'testroot-without-gate'  # TestRoot that does NOT
 $script:planRoot      = Join-Path $preflightRoot 'plans'                  # the per-test stub scripts
 
-# The stand-in for test/Test-Config.ps1. Invoke-ConfigGate spawns it as
+# The stand-in for test/Test-RunnerConfig.ps1. Invoke-PreCycleConfigCheck spawns it as
 #   pwsh -NoProfile -ExecutionPolicy Bypass -File <gate> -SkipSend -ConfigPath <cfg>
 # so it must accept exactly those two parameters. It replays a scripted
 # transcript and exit code out of the JSON at -ConfigPath, and records how it
@@ -74,7 +74,7 @@ exit ([int]$plan.exit)
 '@
 
 # Writes the JSON the stub gate replays, and returns the ConfigPath to hand
-# Invoke-ConfigGate plus the RecordPath that proves whether it ran.
+# Invoke-PreCycleConfigCheck plus the RecordPath that proves whether it ran.
 function New-GatePlan {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Test fixture writer; touches only a temp dir removed in AfterAll.')]
@@ -113,14 +113,14 @@ function Get-GateOutcome {
     $shown  = [System.Collections.Generic.List[string]]::new()
     $gateArgument = @{ TestRoot = $TestRoot; ConfigPath = $ConfigPath; Skip = $Skip; CallerName = $CallerName }
     if ($PSBoundParameters.ContainsKey('SkipReason')) { $gateArgument['SkipReason'] = $SkipReason }
-    $emitted = @(Invoke-ConfigGate @gateArgument 3>&1 6>&1)
+    $emitted = @(Invoke-PreCycleConfigCheck @gateArgument 3>&1 6>&1)
     foreach ($item in $emitted) {
         if ($item -is [hashtable]) { $result = $item } else { [void]$shown.Add("$item") }
     }
     return @{ Result = $result; Text = ($shown -join "`n") }
 }
 
-# The shape Test.Output's Write-Summary prints when Test-Config fails: an
+# The shape Test.Output's Write-Summary prints when Test-RunnerConfig fails: an
 # "=" banner, the FAILURES header, the per-failure detail, then the matching
 # END OF FAILURES footer between two more banners. The gate's excerpt logic
 # keys off exactly this, so the stub reproduces it verbatim.
@@ -146,11 +146,11 @@ $script:failuresTranscript = @(
 
 }
 
-Describe 'Invoke-ConfigGate' {
+Describe 'Invoke-PreCycleConfigCheck' {
 
     BeforeAll {
         foreach ($d in @($script:gateRoot, $script:emptyRoot, $script:planRoot)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
-        Set-Content -LiteralPath (Join-Path $script:gateRoot 'Test-Config.ps1') -Value $script:stubGateBody
+        Set-Content -LiteralPath (Join-Path $script:gateRoot 'Test-RunnerConfig.ps1') -Value $script:stubGateBody
     }
 
     AfterAll {
@@ -159,7 +159,7 @@ Describe 'Invoke-ConfigGate' {
 
     Context 'bypass paths' {
 
-        It 'passes and reports skipped when TestRoot has no Test-Config.ps1' {
+        It 'passes and reports skipped when TestRoot has no Test-RunnerConfig.ps1' {
             $plan = New-GatePlan -Root $script:planRoot -Name 'absent-gate' -Stdout @('must not run') -ExitCode 9
             $o    = Get-GateOutcome -TestRoot $script:emptyRoot -ConfigPath $plan.ConfigPath
             Assert-Equal -Expected $true -Actual $o.Result.passed  -Because 'a harness without the gate script must not be blocked from cycling'
@@ -169,20 +169,20 @@ Describe 'Invoke-ConfigGate' {
             Assert-True  (-not (Test-Path -LiteralPath $plan.RecordPath)) 'nothing can be spawned when the gate script is missing'
         }
 
-        It 'passes and reports skipped for -Skip, without spawning Test-Config.ps1 at all' {
+        It 'passes and reports skipped for -Skip, without spawning Test-RunnerConfig.ps1 at all' {
             $plan = New-GatePlan -Root $script:planRoot -Name 'skip' -Stdout @('must not run') -ExitCode 9
             $o    = Get-GateOutcome -TestRoot $script:gateRoot -ConfigPath $plan.ConfigPath -Skip
             Assert-Equal -Expected $true -Actual $o.Result.passed
             Assert-Equal -Expected $true -Actual $o.Result.skipped
             Assert-Equal -Expected 0     -Actual $o.Result.exitCode -Because 'a bypassed gate never carries a child exit code'
             Assert-True  ($o.Text -match 'SKIPPED') 'the bypass is announced, so a green cycle is never mistaken for a validated one'
-            Assert-True  (-not (Test-Path -LiteralPath $plan.RecordPath)) '-NoConfigGate must not pay the cost of a child pwsh'
+            Assert-True  (-not (Test-Path -LiteralPath $plan.RecordPath)) '-SkipPreCycleConfigCheck must not pay the cost of a child pwsh'
         }
     }
 
     Context 'green gate' {
 
-        It 'spawns Test-Config.ps1 with -SkipSend and the caller ConfigPath, then says nothing' {
+        It 'spawns Test-RunnerConfig.ps1 with -SkipSend and the caller ConfigPath, then says nothing' {
             $plan = New-GatePlan -Root $script:planRoot -Name 'green' -Stdout @('  PASS:  12   WARN:   0   FAIL:   0') -ExitCode 0
             $o    = Get-GateOutcome -TestRoot $script:gateRoot -ConfigPath $plan.ConfigPath
             Assert-Equal -Expected $true  -Actual $o.Result.passed
@@ -234,12 +234,12 @@ Describe 'Invoke-ConfigGate' {
             Assert-Equal -Expected $false -Actual $o.Result.skipped
 
             Assert-True ($o.Text -match 'Start-TestRunner\] Pre-cycle configuration check FAILED') 'the banner names the entry point that owned the failure'
-            Assert-True ($o.Text -match 'Test-Config\.ps1 exit 7')
+            Assert-True ($o.Text -match 'Test-RunnerConfig\.ps1 exit 7')
             Assert-True ($o.Text -match 'poolStorageNetworkPath is not reachable') 'the FAILURES detail is repeated under the banner'
             Assert-True ($o.Text -match 'projectUrl is empty')
             Assert-True ($o.Text -match 'END OF FAILURES \(2\)') 'the excerpt runs through the closing footer'
             Assert-True ($o.Text -notmatch 'UNRELATED-CHATTER') 'only the FAILURES block is repeated, not the whole ~80-line child transcript'
-            Assert-True ($o.Text -match '-NoConfigGate') 'the bypass hint tells the operator how to proceed on an in-progress edit'
+            Assert-True ($o.Text -match '-SkipPreCycleConfigCheck') 'the bypass hint tells the operator how to proceed on an in-progress edit'
         }
 
         It 'reads the failures as data when the child reports them that way' {
@@ -349,14 +349,14 @@ Describe 'One gate per cycle, at the front of it' {
         # Owns its own copy of the stub tree: the Describe above removes the
         # shared one in its AfterAll, which runs before this Describe starts.
         foreach ($d in @($script:gateRoot, $script:planRoot)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
-        Set-Content -LiteralPath (Join-Path $script:gateRoot 'Test-Config.ps1') -Value $script:stubGateBody
+        Set-Content -LiteralPath (Join-Path $script:gateRoot 'Test-RunnerConfig.ps1') -Value $script:stubGateBody
 
         $testRootDir = Split-Path -Parent (Split-Path -Parent $PSCommandPath)
         $repo        = Split-Path -Parent $testRootDir
-        $script:innerText = Get-Content -Raw (Join-Path $repo 'test/modules/Invoke-TestRunnerInnerLoop.ps1')
+        $script:innerText = Get-Content -Raw (Join-Path $repo 'test/modules/Invoke-InnerRunner.ps1')
         $script:seqText   = Get-Content -Raw (Join-Path $repo 'test/Debug-TestSequence.ps1')
         $script:outerText = Get-Content -Raw (Join-Path $repo 'test/Start-TestRunner.ps1')
-        $script:projText  = Get-Content -Raw (Join-Path $repo 'test/Invoke-TestProject.ps1')
+        $script:projText  = Get-Content -Raw (Join-Path $repo 'test/Invoke-ProjectCycle.ps1')
     }
 
     AfterAll {
@@ -364,10 +364,10 @@ Describe 'One gate per cycle, at the front of it' {
     }
 
     It 'the cycle gates itself, before it touches the host' {
-        Assert-True ($script:innerText -match 'Invoke-ConfigGate') `
+        Assert-True ($script:innerText -match 'Invoke-PreCycleConfigCheck') `
             'a startup-only gate says nothing about hour nine of an eternal loop'
-        $gateAt  = $script:innerText.IndexOf('Invoke-ConfigGate')
-        $hostAt  = $script:innerText.IndexOf('$HostType = Get-HostType')
+        $gateAt  = $script:innerText.IndexOf('Invoke-PreCycleConfigCheck')
+        $hostAt  = $script:innerText.IndexOf('$HostPlatform = Get-HostPlatform')
         Assert-True ($gateAt -gt 0 -and $hostAt -gt $gateAt) `
             'gating after the host work has begun is not a pre-flight'
     }
@@ -378,15 +378,15 @@ Describe 'One gate per cycle, at the front of it' {
         Assert-True ($script:seqText -match 'Skip:\$gateSkip') `
             'the skip must cover the nested case, not only the operator bypass'
         Assert-True ($script:seqText -match 'SkipReason') `
-            'a structural bypass and a deliberate -NoConfigGate must not read alike'
+            'a structural bypass and a deliberate -SkipPreCycleConfigCheck must not read alike'
     }
 
     It 'the bypass reaches the layer that now gates' {
         Assert-True ($script:outerText -notmatch 'OuterOnlyParams') `
-            '-NoConfigGate withheld from the inner would re-impose the gate the operator bypassed'
-        Assert-True ($script:projText -notmatch 'ConfigGateInherited') `
+            '-SkipPreCycleConfigCheck withheld from the inner would re-impose the gate the operator bypassed'
+        Assert-True ($script:projText -notmatch 'PreCycleConfigChecked') `
             'a one-shot run is a runner cycle, whose inner gates the configuration itself'
-        Assert-True ($script:projText -match 'NoConfigGate\s+= \[bool\]\$NoConfigGate') `
+        Assert-True ($script:projText -match 'SkipPreCycleConfigCheck\s+= \[bool\]\$SkipPreCycleConfigCheck') `
             'only the operator bypass suppresses the cycle''s gate'
     }
 
@@ -398,11 +398,11 @@ Describe 'One gate per cycle, at the front of it' {
         $stopAt = $script:outerText.IndexOf('Stop-StaleRunner -ProcessID')
         $launchAt = $script:outerText.IndexOf('$launchRecord = & $writeLaunchRecord')
         Assert-True ($refuseAt -gt 0) 'the refusals must run on a fresh start'
-        Assert-True ($recoverAt -gt $refuseAt) 'boot recovery clears runtime state, so it follows the refusals'
+        Assert-True ($recoverAt -gt $refuseAt) 'startup recovery clears runtime state, so it follows the refusals'
         Assert-True ($stopAt -gt $refuseAt) 'stopping the other runner follows the refusals'
         Assert-True ($launchAt -gt $refuseAt) 'the launch record is the owning runner''s, so it follows the refusals'
         $block = $script:outerText.Substring($script:outerText.IndexOf('$refuseStart = {'), $refuseAt - $script:outerText.IndexOf('$refuseStart = {'))
-        foreach ($check in 'powershell-yaml', 'Assert-RunnerElevation', 'Invoke-ConfigGate') {
+        foreach ($check in 'powershell-yaml', 'Assert-RunnerElevation', 'Invoke-PreCycleConfigCheck') {
             Assert-True ($block -match [regex]::Escape($check)) "the startup refusals include $check"
         }
     }
@@ -412,20 +412,20 @@ Describe 'One gate per cycle, at the front of it' {
         $o    = Get-GateOutcome -TestRoot $script:gateRoot -ConfigPath $plan.ConfigPath -Skip -SkipReason 'nested run -- the owner cycle already gated it'
         Assert-Equal -Expected $true -Actual $o.Result.skipped
         Assert-True  ($o.Text -match 'nested run') 'a reader must be able to tell WHY nothing was validated here'
-        Assert-True  ($o.Text -notmatch '-NoConfigGate') 'reporting an inherited verdict as an operator bypass is a false trail'
+        Assert-True  ($o.Text -notmatch '-SkipPreCycleConfigCheck') 'reporting an inherited verdict as an operator bypass is a false trail'
     }
 
     It 'still defaults to naming the operator bypass' {
         $plan = New-GatePlan -Root $script:planRoot -Name 'skip-default' -ExitCode 0
         $o    = Get-GateOutcome -TestRoot $script:gateRoot -ConfigPath $plan.ConfigPath -Skip
-        Assert-True ($o.Text -match '-NoConfigGate') 'the unqualified skip is still the operator opting out'
+        Assert-True ($o.Text -match '-SkipPreCycleConfigCheck') 'the unqualified skip is still the operator opting out'
     }
 }
 
 Describe 'Configuration gate evidence survives the attempt' {
     BeforeAll {
         foreach ($dir in @($script:gateRoot, $script:planRoot)) { $null = New-Item -ItemType Directory -Path $dir -Force }
-        Set-Content -LiteralPath (Join-Path $script:gateRoot 'Test-Config.ps1') -Value $script:stubGateBody
+        Set-Content -LiteralPath (Join-Path $script:gateRoot 'Test-RunnerConfig.ps1') -Value $script:stubGateBody
     }
     # The earlier Describes' teardowns have already run, so this one rebuilds
     # the tree and has to remove it itself.
@@ -438,7 +438,7 @@ Describe 'Configuration gate evidence survives the attempt' {
         $plan = New-GatePlan -Root $script:planRoot -Name 'persistent-failure' -ExitCode 1 `
             -Stdout @('first line', 'last line') -Sidecar @{ schema = 'yuruna.preflight-failures/v1'; failures = @(@{ section = 'pool'; message = 'configuration URL missing' }) }
         $gate = (Get-GateOutcome -TestRoot $script:gateRoot -ConfigPath $plan.ConfigPath).Result
-        $artifact = Write-ConfigGateArtifact -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:9' -FrameworkCommitSha 'new-sha' -Confirm:$false
+        $artifact = Write-PreCycleConfigReport -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:9' -FrameworkCommitSha 'new-sha' -Confirm:$false
         $record = Get-Content -LiteralPath (Join-Path $dir $artifact.recordPath) -Raw | ConvertFrom-Json
         $record.failureClass | Should -Be 'config_gate_failed'
         $record.frameworkCommitSha | Should -Be 'new-sha'
@@ -454,11 +454,11 @@ Describe 'Configuration gate evidence survives the attempt' {
         $statusPath = Join-Path $dir 'status.json'
         Set-Content -LiteralPath $statusPath -Value (@{ overallStatus = 'pass'; cycle = 7; runnerFault = @{ failureClass = 'config_gate_failed' }; runnerState = 'paused' } | ConvertTo-Json)
         $gate = @{ passed = $false; skipped = $false; exitCode = 1; startedAtUtc = [DateTime]::UtcNow.ToString('o'); lines = @('bad config'); failureLines = @(); structuredResult = $null }
-        foreach ($n in 1..4) { $null = Write-ConfigGateArtifact -RuntimeDir $dir -Gate $gate -AttemptGeneration "runner:$n" -MaxAttempts 2 -Confirm:$false }
+        foreach ($n in 1..4) { $null = Write-PreCycleConfigReport -RuntimeDir $dir -Gate $gate -AttemptGeneration "runner:$n" -MaxAttempts 2 -Confirm:$false }
         @(Get-ChildItem -LiteralPath (Join-Path $dir 'runner-attempts') -Directory).Count | Should -Be 2
         (Get-Content -Raw -LiteralPath $statusPath | ConvertFrom-Json).runnerFault.failureClass | Should -Be 'config_gate_failed'
         $gate.passed = $true; $gate.exitCode = 0
-        $null = Write-ConfigGateArtifact -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:5' -MaxAttempts 2 -Confirm:$false
+        $null = Write-PreCycleConfigReport -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:5' -MaxAttempts 2 -Confirm:$false
         $status = Get-Content -Raw -LiteralPath $statusPath | ConvertFrom-Json
         $status.runnerFault | Should -BeNullOrEmpty
         $status.overallStatus | Should -Be 'pass'
@@ -469,9 +469,9 @@ Describe 'Configuration gate evidence survives the attempt' {
     It 'keeps a failed attempt discoverable after a passing preflight clears the current fault' {
         $dir = Join-Path $TestDrive 'gate-history'
         $gate = @{ passed = $false; skipped = $false; exitCode = 1; startedAtUtc = [DateTime]::UtcNow.AddMinutes(-1).ToString('o'); lines = @('network unavailable'); failureLines = @('connection refused'); structuredResult = $null }
-        $failed = Write-ConfigGateArtifact -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:failed' -FrameworkCommitSha 'source-sha' -Confirm:$false
+        $failed = Write-PreCycleConfigReport -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:failed' -FrameworkCommitSha 'source-sha' -Confirm:$false
         $gate.passed = $true; $gate.exitCode = 0; $gate.failureLines = @(); $gate.startedAtUtc = [DateTime]::UtcNow.ToString('o')
-        $null = Write-ConfigGateArtifact -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:recovered' -Confirm:$false
+        $null = Write-PreCycleConfigReport -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:recovered' -Confirm:$false
         $index = Get-Content -LiteralPath (Join-Path $dir 'runner-attempts/index.json') -Raw | ConvertFrom-Json
         $index.schemaVersion | Should -Be 1
         @($index.attempts).Count | Should -Be 2
@@ -488,13 +488,13 @@ Describe 'Configuration gate evidence survives the attempt' {
     It 'rebuilds absent or corrupt history from retained gate artifacts and keeps retained links valid' {
         $dir = Join-Path $TestDrive 'gate-history-rebuild'
         $gate = @{ passed = $false; skipped = $false; exitCode = 1; startedAtUtc = [DateTime]::UtcNow.AddMinutes(-1).ToString('o'); lines = @('unavailable'); failureLines = @(); structuredResult = $null }
-        $first = Write-ConfigGateArtifact -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:1' -Confirm:$false
+        $first = Write-PreCycleConfigReport -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:1' -Confirm:$false
         $indexPath = Join-Path $dir 'runner-attempts/index.json'
         Remove-Item -LiteralPath $indexPath -Force -ErrorAction SilentlyContinue
-        $null = Write-ConfigGateArtifact -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:2' -MaxAttempts 2 -Confirm:$false
+        $null = Write-PreCycleConfigReport -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:2' -MaxAttempts 2 -Confirm:$false
         @((Get-Content -Raw -LiteralPath $indexPath | ConvertFrom-Json).attempts).Count | Should -Be 2
         Set-Content -LiteralPath $indexPath -Value '{partial'
-        $null = Write-ConfigGateArtifact -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:3' -MaxAttempts 2 -Confirm:$false
+        $null = Write-PreCycleConfigReport -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:3' -MaxAttempts 2 -Confirm:$false
         $index = Get-Content -Raw -LiteralPath $indexPath | ConvertFrom-Json
         @($index.attempts).Count | Should -Be 2
         $index.attempts[0].attemptGeneration | Should -Be 'runner:3'
@@ -508,7 +508,7 @@ Describe 'Configuration gate evidence survives the attempt' {
     It 'does not trust recorded paths when rebuilding or retiring attempt evidence' {
         $dir = Join-Path $TestDrive 'gate-history-paths'
         $gate = @{ passed = $false; skipped = $false; exitCode = 1; startedAtUtc = [DateTime]::UtcNow.AddMinutes(-1).ToString('o'); lines = @('unavailable'); failureLines = @(); structuredResult = $null }
-        $artifact = Write-ConfigGateArtifact -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:old' -Confirm:$false
+        $artifact = Write-PreCycleConfigReport -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:old' -Confirm:$false
         $recordFile = Join-Path $dir $artifact.recordPath
         $record = Get-Content -Raw -LiteralPath $recordFile | ConvertFrom-Json -AsHashtable
         $record['recordPath'] = '../../unrelated/important.json'
@@ -517,7 +517,7 @@ Describe 'Configuration gate evidence survives the attempt' {
         $unrelated = Join-Path $dir 'unrelated'
         $null = New-Item -ItemType Directory -Path $unrelated
         Set-Content -LiteralPath (Join-Path $unrelated 'important.json') -Value 'keep'
-        $null = Write-ConfigGateArtifact -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:new' -MaxAttempts 1 -Confirm:$false
+        $null = Write-PreCycleConfigReport -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:new' -MaxAttempts 1 -Confirm:$false
         Get-Content -LiteralPath (Join-Path $unrelated 'important.json') | Should -Be 'keep'
         Test-Path -LiteralPath $recordFile | Should -BeFalse
         $index = Get-Content -Raw -LiteralPath (Join-Path $dir 'runner-attempts/index.json') | ConvertFrom-Json
@@ -528,11 +528,11 @@ Describe 'Configuration gate evidence survives the attempt' {
     It 'keeps indexed evidence when publishing the replacement index fails' {
         $dir = Join-Path $TestDrive 'gate-history-write-failure'
         $gate = @{ passed = $false; skipped = $false; exitCode = 1; startedAtUtc = [DateTime]::UtcNow.AddMinutes(-1).ToString('o'); lines = @('unavailable'); failureLines = @(); structuredResult = $null }
-        $artifact = Write-ConfigGateArtifact -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:old' -Confirm:$false
+        $artifact = Write-PreCycleConfigReport -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:old' -Confirm:$false
         $indexPath = Join-Path $dir 'runner-attempts/index.json'
         $original = Get-Content -Raw -LiteralPath $indexPath
         Mock -ModuleName Test.RunnerAttemptHistory Write-YurunaStateFileJson { $false }
-        { Write-ConfigGateArtifact -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:new' -MaxAttempts 1 -Confirm:$false } | Should -Throw '*history index*'
+        { Write-PreCycleConfigReport -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:new' -MaxAttempts 1 -Confirm:$false } | Should -Throw '*history index*'
         Get-Content -Raw -LiteralPath $indexPath | Should -BeExactly $original
         Test-Path -LiteralPath (Join-Path $dir $artifact.recordPath) | Should -BeTrue
         Test-Path -LiteralPath (Join-Path $dir $artifact.transcriptPath) | Should -BeTrue
@@ -544,30 +544,30 @@ Describe 'Configuration refusal survives evidence write failure' {
         $dir = Join-Path $TestDrive 'gate-pointer-failure'
         $gate = @{ passed = $false; skipped = $false; exitCode = 1; startedAtUtc = [DateTime]::UtcNow.ToString('o'); lines = @('invalid configuration'); failureLines = @(); structuredResult = $null }
         Mock -ModuleName Test.ConfigPreflight Write-YurunaStateFileJson { $false }
-        { Write-ConfigGateArtifact -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:9' -Confirm:$false } | Should -Throw '*latest verdict*'
+        { Write-PreCycleConfigReport -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:9' -Confirm:$false } | Should -Throw '*latest verdict*'
         @(Get-ChildItem -LiteralPath (Join-Path $dir 'runner-attempts') -Recurse -Filter config-gate.log).Count | Should -Be 1
     }
 
     It 'the inner wrapper returns the dedicated refusal code even when artifact writing throws' {
         $dir = Join-Path $TestDrive 'gate-wrapper-failure'
         $null = New-Item -ItemType Directory -Path $dir -Force
-        Set-Content -LiteralPath (Join-Path $dir 'Test-Config.ps1') -Value $script:stubGateBody
+        Set-Content -LiteralPath (Join-Path $dir 'Test-RunnerConfig.ps1') -Value $script:stubGateBody
         $plan = New-GatePlan -Root $dir -Name 'wrapper' -ExitCode 1
         $moduleRoot = Split-Path -Parent $PSCommandPath
         $repo = Split-Path -Parent (Split-Path -Parent $moduleRoot)
-        $innerPath = Join-Path $moduleRoot 'Invoke-TestRunnerInnerLoop.ps1'
+        $innerPath = Join-Path $moduleRoot 'Invoke-InnerRunner.ps1'
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($innerPath, [ref]$null, [ref]$null)
-        $block = $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.IfStatementAst] -and $node.Extent.Text -match '\$gate = Invoke-ConfigGate' }, $true) | Select-Object -First 1
+        $block = $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.IfStatementAst] -and $node.Extent.Text -match '\$gate = Invoke-PreCycleConfigCheck' }, $true) | Select-Object -First 1
         $stubPath = Join-Path $dir 'inner-gate.ps1'
         $stub = @'
 param($ModuleRoot, $RepoRoot, $TestRoot, $ConfigPath, $RuntimeDir)
 Import-Module (Join-Path $ModuleRoot 'Test.ConfigPreflight.psm1') -DisableNameChecking
 Import-Module (Join-Path $ModuleRoot 'Test.RecoveryContract.psm1') -DisableNameChecking
-function Write-ConfigGateArtifact { throw 'artifact storage is unavailable' }
+function Write-PreCycleConfigReport { throw 'artifact storage is unavailable' }
 function Write-RunnerPhase { param($Phase) Set-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'runner.phase') -Value $Phase }
 $env:YURUNA_RUNTIME_DIR = $RuntimeDir
 $HandoffMode = @{ Mode = 'ordinary' }
-$NoConfigGate = $false
+$SkipPreCycleConfigCheck = $false
 '@
         Set-Content -LiteralPath $stubPath -Value ($stub + "`n" + $block.Extent.Text)
         $null = & ([Environment]::ProcessPath) -NoProfile -NonInteractive -File $stubPath -ModuleRoot $moduleRoot -RepoRoot $repo -TestRoot $dir -ConfigPath $plan.ConfigPath -RuntimeDir $dir 2>&1
@@ -586,10 +586,10 @@ Describe 'Storage admission after project synchronization' {
         $repo = Join-Path $TestDrive 'fresh-project'
         $project = Join-Path $repo 'project'
         $null = New-Item -ItemType Directory -Path (Join-Path $project 'test') -Force
-        $before = Invoke-ProjectStorageGate -RepoRoot $repo -HostType 'host.windows.hyper-v'
+        $before = Invoke-ProjectStorageGate -RepoRoot $repo -HostPlatform 'host.windows.hyper-v'
         $before.passed | Should -BeTrue
         Set-Content -LiteralPath (Join-Path $project 'test/host-storage.requirements.json') -Value '{broken'
-        $after = Invoke-ProjectStorageGate -RepoRoot $repo -HostType 'host.windows.hyper-v'
+        $after = Invoke-ProjectStorageGate -RepoRoot $repo -HostPlatform 'host.windows.hyper-v'
         $after.passed | Should -BeFalse
         $after.exitCode | Should -Be 78
         $after.structuredResult.storageAdmission.status | Should -Be 'invalid'
@@ -600,7 +600,7 @@ Describe 'Storage admission after project synchronization' {
         $repo = Join-Path $TestDrive 'bypassed-project'
         $null = New-Item -ItemType Directory -Path (Join-Path $repo 'project/test') -Force
         Set-Content -LiteralPath (Join-Path $repo 'project/test/host-storage.requirements.json') -Value '{broken'
-        $result = Invoke-ProjectStorageGate -RepoRoot $repo -HostType 'host.windows.hyper-v' -Skip
+        $result = Invoke-ProjectStorageGate -RepoRoot $repo -HostPlatform 'host.windows.hyper-v' -Skip
         $result.passed | Should -BeTrue
         $result.skipped | Should -BeTrue
         $result.structuredResult | Should -BeNullOrEmpty
@@ -610,7 +610,7 @@ Describe 'Storage admission after project synchronization' {
         Mock -ModuleName Test.ConfigPreflight Test-ProjectHostStorage {
             @{ allowed=$true; status='unknown'; reason='volume probe unavailable'; path='project/test/host-storage.requirements.json'; hostStorage=@{status='unknown'} }
         }
-        $result = Invoke-ProjectStorageGate -RepoRoot $TestDrive -HostType 'host.windows.hyper-v'
+        $result = Invoke-ProjectStorageGate -RepoRoot $TestDrive -HostPlatform 'host.windows.hyper-v'
         $result.passed | Should -BeTrue
         $result.lines[0] | Should -Match 'volume probe unavailable'
         $result.structuredResult.storageAdmission.hostStorage.status | Should -Be 'unknown'
@@ -625,9 +625,9 @@ Describe 'Storage admission after project synchronization' {
         [IO.File]::WriteAllText($statusPath, $status)
         [IO.File]::WriteAllText($lastFailurePath, '{"preserve":"previous failure"}')
         $gate = @{ passed=$true; skipped=$false; exitCode=0; startedAtUtc=[datetime]::UtcNow.ToString('o'); lines=@('initial config passed'); failureLines=@(); structuredResult=@{initial='config'} }
-        $null = Write-ConfigGateArtifact -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:storage' -Confirm:$false
+        $null = Write-PreCycleConfigReport -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:storage' -Confirm:$false
         $gate = @{ passed=$false; skipped=$false; exitCode=78; startedAtUtc=[datetime]::UtcNow.ToString('o'); lines=@('Host storage: measured shortage'); failureLines=@('measured shortage'); structuredResult=@{storageAdmission=@{status='insufficient'}} }
-        $artifact = Write-ConfigGateArtifact -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:storage' -PreservePrevious -Confirm:$false
+        $artifact = Write-PreCycleConfigReport -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:storage' -PreservePrevious -Confirm:$false
         $record = Get-Content -Raw (Join-Path $dir 'runner.configGate.json') | ConvertFrom-Json
         $record.failureClass | Should -Be 'config_gate_failed'
         $record.attemptGeneration | Should -Be 'runner:storage'
@@ -642,17 +642,17 @@ Describe 'Storage admission after project synchronization' {
 Describe 'Project runner gate arguments' {
     It 'hands the cycle both values of the explicit bypass and never an inherited gate' {
         Import-Module (Join-Path $here 'Test.InnerSpawn.psm1') -DisableNameChecking
-        $path = Join-Path (Split-Path -Parent $here) 'Invoke-TestProject.ps1'
+        $path = Join-Path (Split-Path -Parent $here) 'Invoke-ProjectCycle.ps1'
         $ast = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
         $assignment = $ast.Find({param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$cycleState'}, $true)
         $ModulesDir = 'fixture-modules'; $RepoRoot = 'fixture-repo'; $ConfigPath = 'fixture.yml'; $NoHostService = $false
         $script:CancelState = @{ Requested = $false }
         $null = @($ModulesDir, $RepoRoot, $ConfigPath, $NoHostService) # Read by the production state expression below.
-        foreach ($NoConfigGate in @($false,$true)) {
+        foreach ($SkipPreCycleConfigCheck in @($false,$true)) {
             . ([scriptblock]::Create($assignment.Extent.Text))
-            $cycleState.NoConfigGate | Should -Be $NoConfigGate
+            $cycleState.SkipPreCycleConfigCheck | Should -Be $SkipPreCycleConfigCheck
             $cycleState.NoGitPull | Should -BeTrue
-            $cycleState.ContainsKey('ConfigGateInherited') | Should -BeFalse
+            $cycleState.ContainsKey('PreCycleConfigChecked') | Should -BeFalse
         }
     }
 
@@ -664,7 +664,7 @@ Describe 'Project runner gate arguments' {
         @'
 param($ModulePath,$RepoRoot)
 Import-Module $ModulePath -DisableNameChecking
-$result = Invoke-ProjectStorageGate -RepoRoot $RepoRoot -HostType host.windows.hyper-v
+$result = Invoke-ProjectStorageGate -RepoRoot $RepoRoot -HostPlatform host.windows.hyper-v
 if ($result.passed -or $result.structuredResult.storageAdmission.status -ne 'invalid') { exit 1 }
 exit 0
 '@ | Set-Content -LiteralPath $probe

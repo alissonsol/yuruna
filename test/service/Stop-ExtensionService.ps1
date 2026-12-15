@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42046a95-dbf3-4dd6-b06d-4ee539c58a98
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -64,12 +64,12 @@ if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
 # --- REGION: Initialize host access
 # See https://yuruna.link/42e220c4-0008
 Import-Module (Join-Path $ModulesDir 'Test.HostContract.psm1') -Global -Force
-Invoke-LibvirtGroupReExecIfNeeded -HostType (Get-HostType) -ScriptPath $PSCommandPath -BoundParameters $PSBoundParameters
+Invoke-LibvirtGroupReExecIfNeeded -HostPlatform (Get-HostPlatform) -ScriptPath $PSCommandPath -BoundParameters $PSBoundParameters
 
-$HostType = Get-HostType
-if (-not $HostType) { exit $ExitFailure }
-Write-Information "Host type: $HostType" -InformationAction Continue
-[void](Initialize-YurunaHost -RepoRoot $RepoRoot -HostType $HostType)
+$HostPlatform = Get-HostPlatform
+if (-not $HostPlatform) { exit $ExitFailure }
+Write-Information "Host platform: $HostPlatform" -InformationAction Continue
+[void](Initialize-YurunaHost -RepoRoot $RepoRoot -HostPlatform $HostPlatform)
 
 # --- REGION: Record the stop intent
 # See https://yuruna.link/42e220c4-0008
@@ -79,7 +79,7 @@ Write-Information "Host type: $HostType" -InformationAction Continue
 # mid-teardown. A request that cannot be recorded changes nothing.
 Import-Module (Join-Path $RepoRoot 'automation/Yuruna.Globalization.psm1') -Global -DisableNameChecking
 Import-Module (Join-Path $ModulesDir 'Test.ServiceCensus.psm1') -Global -Force -DisableNameChecking
-Import-Module (Join-Path $ModulesDir 'Test.YurunaDir.psm1') -Global -Force
+Import-Module (Join-Path $ModulesDir 'Test.YurunaDirectory.psm1') -Global -Force
 Import-Module (Join-Path $ModulesDir 'Test.ExtensionService.psm1') -Global -Force
 $runtimeDir = Initialize-YurunaRuntimeDir
 $deployment = Get-ExtensionServiceDeploymentIdentity -Area $Area -RuntimeDir $runtimeDir
@@ -138,7 +138,7 @@ if ($hostProcessLeftRunning -or $markerLeftPresent) {
 try {
     Set-Variable -Name '__YurunaHostID' -Scope Global -Value (Get-YurunaHostID)
     Import-Module (Join-Path $ModulesDir 'Test.Capability.psm1') -Global -Force
-    if (Write-HostRegistrationRecord -HostType $HostType -RepoRoot $RepoRoot) {
+    if (Write-HostRegistrationRecord -HostPlatform $HostPlatform -RepoRoot $RepoRoot) {
         Write-Information "  Refreshed host.registration.json (host drops from Extension hosts within one aggregator poll)." -InformationAction Continue
     }
 } catch { Write-Verbose "registration refresh: $($_.Exception.Message)" }
@@ -150,21 +150,21 @@ try {
 # the guest is touched, and whether or not the host still has it: a forward
 # left behind keeps a host port (on UTM, a forwarder process) pointed at an
 # address nothing answers on until this owner's next start re-points it.
-[void](Remove-PortMap -Owner $Area -Confirm:$false)
+[void](Remove-PortForwarding -Owner $Area -Confirm:$false)
 
 # --- REGION: Stop the VM
 # See https://yuruna.link/42e220c4-0008
 $state = Get-VMState -VMName $VMName
 if ($state -eq 'absent') {
-    Write-Information "  VM '$VMName' not registered with $HostType." -InformationAction Continue
+    Write-Information "  VM '$VMName' not registered with $HostPlatform." -InformationAction Continue
 } elseif ($state -in @('stopped', 'shutoff')) {
     Write-Information "  VM '$VMName' is already stopped." -InformationAction Continue
 } else {
     Write-Information "Stopping '$VMName' (current state: $state)..." -InformationAction Continue
-    $ok = Stop-VM -VMName $VMName -Confirm:$false
+    $ok = Stop-YurunaVM -VMName $VMName -Confirm:$false
     if (-not $ok) {
-        Write-Warning "Stop-VM returned `$false; escalating to Stop-VMForce..."
-        [void](Stop-VMForce -VMName $VMName -StopTimeoutSeconds 20 -Confirm:$false)
+        Write-Warning "Stop-YurunaVM returned `$false; escalating to Stop-YurunaVMForce..."
+        [void](Stop-YurunaVMForce -VMName $VMName -StopTimeoutSeconds 20 -Confirm:$false)
     }
 }
 
@@ -188,7 +188,7 @@ if ($finalState -eq 'absent') {
     Write-Information "$ServiceName service stopped; marker cleared; VM '$VMName' and its files removed." -InformationAction Continue
     exit $ExitOk
 }
-Write-Warning "VM '$VMName' final state: $finalState (expected absent after removal). Inspect via the host's tooling, then re-run or use Remove-TestVMFiles.ps1."
+Write-Warning "VM '$VMName' final state: $finalState (expected absent after removal). Inspect via the host's tooling, then re-run or use Remove-TestVM.ps1."
 exit $ExitFailure
 } finally {
     [void](Exit-YurunaServiceOperation -Context $serviceOp -Result $serviceOpResult -FinalState $serviceOpFinalState -Confirm:$false)

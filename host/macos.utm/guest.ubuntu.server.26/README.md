@@ -12,7 +12,7 @@ next start boots the installed system to a text-mode login.
 **Nested-virt requirements (Docker/KVM inside the VM)**: macOS 15+,
 Apple **M3+**, UTM v4.6+ with the Apple Virtualization backend. This
 guest runs on the QEMU+HVF backend, which does not expose nested
-virtualization. `New-VM.ps1` does not check these requirements (it
+virtualization. `New-GuestVM.ps1` does not check these requirements (it
 validates only baseline compatibility -- macOS 12+, any M-series,
 UTM 4.0+); verify manually if nested virtualization is required.
 Cross-host concepts: [Hosts -- ...](../../README.md).
@@ -22,14 +22,14 @@ Cross-host concepts: [Hosts -- ...](../../README.md).
 From `yuruna/host/macos.utm/guest.ubuntu.server.26` (do not `sudo`):
 
 ```
-pwsh ./Get-Image.ps1
+pwsh ./Initialize-GuestImage.ps1
 ```
 
 ## For each VM
 
 ```
-pwsh ./New-VM.ps1                   # default ubuntu-server01
-pwsh ./New-VM.ps1 -VMName myhost
+pwsh ./New-GuestVM.ps1                   # default ubuntu-server01
+pwsh ./New-GuestVM.ps1 -VMName myhost
 ```
 
 Double-click `HOSTNAME.utm` in `~/.yuruna/guest.nosync/` to import and
@@ -56,6 +56,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../README.md)

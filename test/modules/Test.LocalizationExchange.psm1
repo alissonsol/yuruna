@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b6c05e-7d19-4a83-95f2-c81d3e6470ab
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -499,7 +499,7 @@ function Get-LocalizationDocumentTextHash {
     # Anchored to its own line, so a version mentioned inside a sentence is
     # prose and stays in the hash.
     $normalized = [regex]::Replace($Text, '(?m)^(Last review: )' + $calVer + '$', '${1}<version>')
-    # Character for character the edit tools/Update-YurunaReleasePins.ps1
+    # Character for character the edit tools/Update-YurunaReleaseManifest.ps1
     # makes to the verified-download URL.
     $normalized = [regex]::Replace($normalized, '(alissonsol/yuruna/)refs/tags/' + $calVer, '${1}refs/tags/<version>')
     $bytes = [Text.UTF8Encoding]::new($false).GetBytes($normalized)
@@ -535,7 +535,7 @@ function Set-ProjectSidecarRow {
     .DESCRIPTION
         Inserts or replaces the one sidecar entry keyed by path, fieldPath and
         locale, and keeps every other entry where it is. An accepted
-        translation carries no origin; -Machine marks a machine draft, and the
+        translation carries no origin; -Machine marks a machine translation, and the
         next acceptance without it removes the marker. The file is written as
         UTF-8 without a byte-order mark, with LF line endings, through a
         temporary sibling, so a reader never sees half a sidecar.
@@ -646,7 +646,7 @@ function Get-LocalizationRowState {
     .DESCRIPTION
         New means the tree holds nothing for the row. Changed means the tree
         holds a translation of English that has since moved. Machine means the
-        tree holds a machine draft of the current English. Accepted means the
+        tree holds a machine translation of the current English. Accepted means the
         tree holds an accepted translation of the current English. The text
         the tree holds travels with the row as previousTranslation, as context
         for a person and never as an answer; only an accepted row starts out

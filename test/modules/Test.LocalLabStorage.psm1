@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 421fc09f-36ed-4d1d-872e-0167bfb4583f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -35,7 +35,7 @@ $script:LoopbackAddress = '127.0.0.1'
 .SYNOPSIS
 Returns 'windows', 'macos', or 'linux' for the running host, as the token the pure helpers in this module take. Throws on anything else, since there is no fourth SMB-server implementation here.
 #>
-function Get-LocalLabStoragePlatform {
+function Get-LocalLabStorageOS {
     [CmdletBinding()]
     [OutputType([string])]
     param()
@@ -334,7 +334,7 @@ function New-LocalLabStorageTier {
         FolderPath   = $folderPath
         NetworkPath  = $networkPath
         LocalPath    = $localPath
-        ConfigPrefix = "${Kind}Storage"
+        ConfigPrefix = if ($Kind -eq 'images') { 'imageStorage' } else { "${Kind}Storage" }
     }
 }
 
@@ -490,7 +490,7 @@ smbd authenticates against the account's AuthenticationAuthority record, and `sy
 
 EVERY READ OF THE RECORD IS PRIVILEGED. macOS shows AuthenticationAuthority only to root and to the account itself: an ordinary user reading ANOTHER account's record gets "No such key" whether or not the attribute is there, and a real login account reads exactly like a broken one. A check built on an unprivileged read therefore reports failure always, and the "repair" it triggers deletes a perfectly good account.
 
-Nothing here reports whether the credential WORKS -- the directory record cannot answer that. Only the server can, via Test-LocalLabStorageSmbAuth, and only once a sharepoint exists to authenticate against.
+Nothing here reports whether the credential WORKS -- the directory record cannot answer that. Only the server can, via Invoke-LocalSmbLoginProbe, and only once a sharepoint exists to authenticate against.
 .OUTPUTS
 [hashtable] @{ Ok; Detail } -- Ok is $false only when a command failed outright; Detail carries the captured output.
 #>
@@ -550,7 +550,7 @@ Deletes a macOS storage account and builds it again from nothing, then re-applie
 .DESCRIPTION
 The last repair available when the SMB server rejects an account whose password is otherwise correct. Nothing in a storage account is worth preserving -- the name, the password and the share grant are all re-derived from the lab vault -- so rebuilding costs nothing and clears whatever state the rejection came from.
 
-Called only after Test-LocalLabStorageSmbAuth has returned 'auth' against a PUBLISHED share, which is the one check that reflects what the server will actually do. Driving a delete from anything weaker (a directory-record read, an exit code) risks destroying a working account over a question that was never really asked.
+Called only after Invoke-LocalSmbLoginProbe has returned 'auth' against a PUBLISHED share, which is the one check that reflects what the server will actually do. Driving a delete from anything weaker (a directory-record read, an exit code) risks destroying a working account over a question that was never really asked.
 #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'Password',
         Justification = 'The value comes from the lab vault, which stores plaintext by design; SecureString cannot reach sysadminctl.')]
@@ -672,7 +672,7 @@ function Set-LocalLabStorageAccount {
         # refuses every credential -- so the only check available here cannot tell
         # a bad password from a share that does not exist yet. The verdict, and
         # the rebuild it may call for, belong to the caller once the shares are
-        # published (Test-LocalLabStorageSmbAuth, then Reset-LocalLabStorageAccount).
+        # published (Invoke-LocalSmbLoginProbe, then Reset-LocalLabStorageAccount).
         $credential = Set-MacSmbCredential -Name $Name -Password $Password -Confirm:$false
         if (-not $credential.Ok) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_68154b4d5088b0e2' -Arguments @{ name = "$Name"; detail = "$($credential.Detail)" })
@@ -723,7 +723,7 @@ Proves a storage account can authenticate OVER SMB, which is the only authority 
 .DESCRIPTION
 Directory Services accepts a password that smbd then rejects -- they consult different authentication authorities -- so `dscl -authonly` passes on exactly the account that cannot mount. Only an actual SMB conversation settles it. Run this AFTER the sharepoint exists: against a server with no share published yet, a refusal says nothing about the credential.
 #>
-function Test-LocalLabStorageSmbAuth {
+function Invoke-LocalSmbLoginProbe {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'Password',
         Justification = 'The value comes from the lab vault, which stores plaintext by design; SecureString cannot reach an smbutil URL.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingUsernameAndPasswordParams', '',
@@ -828,7 +828,7 @@ function Set-LocalLabStorageFolderAccess {
         return $false
     }
     if (-not $PSCmdlet.ShouldProcess($Tier.FolderPath, (Format-YurunaOperatorMessage -Key 'runner.operator_eac8ab7a3784e443' -Arguments @{ account = "$($Tier.Account)" }))) { return $false }
-    $platform = Get-LocalLabStoragePlatform
+    $platform = Get-LocalLabStorageOS
     if ($GrantParentSearch -and $platform -ne 'windows') {
         # The SMB server opens the share as the storage account. A checkout
         # may sit under a private directory that account cannot traverse.
@@ -953,7 +953,7 @@ function New-LocalLabStorageShare {
     param([Parameter(Mandatory)][object[]]$Tier, [hashtable]$PreviousPath = @{}, [switch]$RetainOtherShares)
     $result = @{}
     if ($PSBoundParameters.ContainsKey('PreviousPath') -and -not $WhatIfPreference) {
-        $platform = Get-LocalLabStoragePlatform
+        $platform = Get-LocalLabStorageOS
         $comparison = if ($platform -eq 'windows') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
         foreach ($t in $Tier) {
             $current = Get-LocalLabStorageSharePath -ShareName $t.ShareName -Platform $platform
@@ -1379,7 +1379,7 @@ function Remove-LocalLabStorageShare {
     $names = @($ShareName | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { "$_".Trim() })
     if ($names.Count -eq 0) { return $result }
     foreach ($name in $ExpectedPath.Keys) {
-        $path = Get-LocalLabStorageSharePath -ShareName $name -Platform (Get-LocalLabStoragePlatform)
+        $path = Get-LocalLabStorageSharePath -ShareName $name -Platform (Get-LocalLabStorageOS)
         $comparison = if ($IsWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
         if ($path -and -not [string]::Equals($path, $ExpectedPath[$name], $comparison)) {
             throw "Local share '$name' now publishes '$path'; its storage was not approved for removal."
@@ -1623,7 +1623,7 @@ function Set-LocalLabStorageConfigValue {
         return $false
     }
     try {
-        Import-Module (Join-Path $PSScriptRoot 'Test.ConfigSync.psm1') -Global -DisableNameChecking
+        Import-Module (Join-Path $PSScriptRoot 'Test.TemplateReconciliation.psm1') -Global -DisableNameChecking
         $applyMoveLogs = -not $LabFolder -or $PSBoundParameters.ContainsKey('MoveLogs')
         # Read and write under the config's write lock, so another writer's
         # change cannot land between them and be lost.
@@ -1638,9 +1638,8 @@ function Set-LocalLabStorageConfigValue {
             $updates = [ordered]@{}
             foreach ($t in $Tier) {
                 $updates["$($t.ConfigPrefix)NetworkPath"] = $t.NetworkPath
-                $accountKey = if ($t.Kind -eq 'images') { 'imagesStorageNetworkUser' } else { "$($t.ConfigPrefix)SmbAccount" }
-                $updates[$accountKey] = $t.Account
-                $localPathKey = if ($t.Kind -eq 'images') { 'imagesStorageLocalPath' } else { "$($t.ConfigPrefix)MountPoint" }
+                $updates["$($t.ConfigPrefix)SmbAccount"] = $t.Account
+                $localPathKey = "$($t.ConfigPrefix)MountPoint"
                 if ((-not $LabFolder -and $t.Kind -ne 'images') -or [string]::IsNullOrWhiteSpace([string]$ns[$localPathKey])) {
                     $updates[$localPathKey] = $t.LocalPath
                 }
@@ -1702,8 +1701,8 @@ function Set-LocalLabStorageVaultPath {
 # credentials must use the same parser as the local provisioning command.
 
 Export-ModuleMember -Function `
-    Get-LocalLabStorageSmbAuthVerdict, Test-LocalLabStorageSmbAuth, `
-    Get-LocalLabStoragePlatform, `
+    Get-LocalLabStorageSmbAuthVerdict, Invoke-LocalSmbLoginProbe, `
+    Get-LocalLabStorageOS, `
     Get-LocalLabStorageDefaultRoot, Get-LocalLabStorageSharePath, Get-LocalLabStorageRootFromShare, `
     Get-LocalLabStorageShareRoot, `
     Get-LocalLabStorageShareName, Get-LocalLabStorageServedPath, Test-LocalLabStorageTierStoodUp, `

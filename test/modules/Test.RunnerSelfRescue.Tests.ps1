@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b2fd46-f55d-409b-bf93-6b7dbb5f5595
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,7 +28,7 @@
     config read during the failure pause used to end the runner, a commit that
     broke the cycle worker's imports used to stop every later pull, and a
     watchdog that stood down used to leave the cycle with no bound at all. The
-    loop cases drive the real Invoke-RunnerOuterLoop with a faked dispatch; the
+    loop cases drive the real Start-OuterRunner with a faked dispatch; the
     ceiling case spawns a real process tree and checks that a grandchild dies.
 #>
 
@@ -51,7 +51,7 @@ Import-Module (Join-Path $here 'Test.StateFile.psm1') -Force -Global -DisableNam
 Import-Module (Join-Path $here 'Test.RecoveryContract.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $here 'Test.RecoveryLedger.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $here 'Test.SingleInstance.psm1') -Force -Global -DisableNameChecking
-Import-Module (Join-Path $here 'Test.RunnerOuterLoop.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path $here 'Test.OuterRunner.psm1') -Force -DisableNameChecking
 
 function Get-RescueState {
     param([string]$ConfigPath, [bool]$NoGitPull = $true)
@@ -73,16 +73,16 @@ AfterAll { Exit-YurunaTestHome $script:TestHome }
 
 Describe 'Source polls during the failure pause' {
     BeforeEach {
-        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { }
-        Mock -ModuleName Test.RunnerOuterLoop Get-GitSourceConfiguration { throw 'mirror-key-invalid: not a key' }
+        Mock -ModuleName Test.OuterRunner Write-OuterLog { }
+        Mock -ModuleName Test.OuterRunner Get-GitSourceConfiguration { throw 'mirror-key-invalid: not a key' }
     }
     It 'reports no new commits when the configuration cannot be read, instead of throwing' {
         Test-OuterNewCommitsAvailable -RepoRoot $PSScriptRoot -BaselineSha 'abc' -ConfigPath 'x.yml' | Should -BeFalse
-        Should -Invoke -ModuleName Test.RunnerOuterLoop Write-OuterLog -Times 1 -Exactly -ParameterFilter { $Message -match 'framework' -and $Message -match 'mirror-key-invalid' }
+        Should -Invoke -ModuleName Test.OuterRunner Write-OuterLog -Times 1 -Exactly -ParameterFilter { $Message -match 'framework' -and $Message -match 'mirror-key-invalid' }
     }
     It 'reports no remote SHA when the configuration cannot be read, instead of throwing' {
         Get-OuterRemoteSha -RemoteUrl 'https://example.invalid/repo.git' -ConfigPath 'x.yml' | Should -BeNullOrEmpty
-        Should -Invoke -ModuleName Test.RunnerOuterLoop Write-OuterLog -Times 1 -Exactly -ParameterFilter { $Message -match 'project' }
+        Should -Invoke -ModuleName Test.OuterRunner Write-OuterLog -Times 1 -Exactly -ParameterFilter { $Message -match 'project' }
     }
 }
 
@@ -94,11 +94,11 @@ Describe 'Invoke-RunnerOuterSupervisor' {
         $script:Config = Join-Path $script:Dir 'test.config.yml'
         Set-Content -LiteralPath $script:Config -Value "notification:`n  failuresBeforeAlert: 9`n" -Encoding utf8
         $script:Holds = [System.Collections.Generic.List[int]]::new()
-        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { }
-        Mock -ModuleName Test.RunnerOuterLoop Write-Warning { }
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterCommitSha { 'sha1' }
-        Mock -ModuleName Test.RunnerOuterLoop Send-OuterCycleFailureNotification { $true }
-        Mock -ModuleName Test.RunnerOuterLoop Wait-OuterInterruptible { $script:Holds.Add($Seconds); $false }
+        Mock -ModuleName Test.OuterRunner Write-OuterLog { }
+        Mock -ModuleName Test.OuterRunner Write-Warning { }
+        Mock -ModuleName Test.OuterRunner Get-OuterCommitSha { 'sha1' }
+        Mock -ModuleName Test.OuterRunner Send-OuterCycleFailureNotification { $true }
+        Mock -ModuleName Test.OuterRunner Wait-OuterInterruptible { $script:Holds.Add($Seconds); $false }
     }
     AfterEach {
         Restore-YurunaTestEnvironment -Saved $script:SavedRuntime
@@ -112,7 +112,7 @@ Describe 'Invoke-RunnerOuterSupervisor' {
         Invoke-RunnerOuterSupervisor -State $state -Loop $loop -BaseHoldSeconds 7
         $script:Calls | Should -Be 2
         $script:Holds | Should -Be @(7)
-        Should -Invoke -ModuleName Test.RunnerOuterLoop Write-OuterLog -ParameterFilter { $Message -match 'boom from the pause' }
+        Should -Invoke -ModuleName Test.OuterRunner Write-OuterLog -ParameterFilter { $Message -match 'boom from the pause' }
         $doc = Get-Content -Raw -LiteralPath (Join-Path $script:Dir 'status.json') | ConvertFrom-Json -AsHashtable
         $doc['runnerState'] | Should -Be 'paused'
         $doc['runnerFault']['failureClass'] | Should -Be 'script_error'
@@ -133,27 +133,27 @@ Describe 'Invoke-RunnerOuterSupervisor' {
     }
     It 'stops a cycle process the escaped loop left running before entering the loop again' {
         $state = Get-RescueState -ConfigPath $script:Config
-        Mock -ModuleName Test.RunnerOuterLoop Read-YurunaRunnerCycleRecord { [pscustomobject]@{ State = 'AliveOwned'; Pid = 424242 } }
-        Mock -ModuleName Test.RunnerOuterLoop Stop-YurunaProcessTree { }
-        Mock -ModuleName Test.RunnerOuterLoop Clear-YurunaRunnerCycleRecord { $true }
+        Mock -ModuleName Test.OuterRunner Read-YurunaRunnerCycleRecord { [pscustomobject]@{ State = 'AliveOwned'; Pid = 424242 } }
+        Mock -ModuleName Test.OuterRunner Stop-YurunaProcessTree { }
+        Mock -ModuleName Test.OuterRunner Clear-YurunaRunnerCycleRecord { $true }
         $script:Calls = 0
         $loop = { param($S) $script:Calls++; if ($script:Calls -eq 1) { throw 'boom' }; $S.ShutdownState['Requested'] = $true }
         Invoke-RunnerOuterSupervisor -State $state -Loop $loop
-        Should -Invoke -ModuleName Test.RunnerOuterLoop Stop-YurunaProcessTree -Times 1 -Exactly -ParameterFilter { $ProcessID -eq 424242 }
+        Should -Invoke -ModuleName Test.OuterRunner Stop-YurunaProcessTree -Times 1 -Exactly -ParameterFilter { $ProcessID -eq 424242 }
     }
     It 'continues the cycle numbering after re-entering the real loop, so no generation repeats' {
         $state = Get-RescueState -ConfigPath $script:Config
         $script:Generations = [System.Collections.Generic.List[string]]::new()
-        Mock -ModuleName Test.RunnerOuterLoop Import-OuterRepairTriggerModule { $false }
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterProjectUrl { '' }
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterConfigMtime { $null }
-        Mock -ModuleName Test.RunnerOuterLoop Invoke-OuterCycleDispatch {
+        Mock -ModuleName Test.OuterRunner Import-OuterRepairTriggerModule { $false }
+        Mock -ModuleName Test.OuterRunner Get-OuterProjectUrl { '' }
+        Mock -ModuleName Test.OuterRunner Get-OuterConfigMtime { $null }
+        Mock -ModuleName Test.OuterRunner Invoke-OuterCycleDispatch {
             $script:Generations.Add([string]$State['CycleGeneration'])
             if ($script:Generations.Count -ge 2) { $State.ShutdownState['Requested'] = $true; return [pscustomobject]@{ Outcome = 'drain'; ExitCode = 0; FromRecord = $true } }
             return [pscustomobject]@{ Outcome = 'completed'; ExitCode = 0; FromRecord = $true }
         }
         $script:Thrown = $false
-        Mock -ModuleName Test.RunnerOuterLoop Publish-OuterRecoveryResult { if (-not $script:Thrown) { $script:Thrown = $true; throw 'first publish fails' }; $null }
+        Mock -ModuleName Test.OuterRunner Publish-OuterRecoveryResult { if (-not $script:Thrown) { $script:Thrown = $true; throw 'first publish fails' }; $null }
         $null = Invoke-RunnerOuterSupervisor -State $state 3>$null 6>$null
         $script:Generations.Count | Should -Be 2
         $script:Generations[0] | Should -Match ':1$'
@@ -165,7 +165,7 @@ Describe 'Update-OuterFrameworkHealth' {
     BeforeEach {
         $script:Dir = New-YurunaTestTempDir -Prefix 'fwh'
         $script:Sha = 'good1'
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterCommitSha { $script:Sha }
+        Mock -ModuleName Test.OuterRunner Get-OuterCommitSha { $script:Sha }
     }
     AfterEach { Remove-YurunaTestTempDir $script:Dir }
 
@@ -215,17 +215,17 @@ Describe 'The resident pulls the framework when cycle processes keep dying befor
         Set-Content -LiteralPath $script:Config -Value "notification:`n  failuresBeforeAlert: 2`n" -Encoding utf8
         $script:Holds = [System.Collections.Generic.List[int]]::new()
         $script:Sent = [System.Collections.Generic.List[string]]::new()
-        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { }
-        Mock -ModuleName Test.RunnerOuterLoop Write-Warning { }
-        Mock -ModuleName Test.RunnerOuterLoop Import-OuterRepairTriggerModule { $false }
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterCommitSha { 'broken9' }
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterProjectUrl { '' }
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterConfigMtime { $null }
-        Mock -ModuleName Test.RunnerOuterLoop Wait-OuterInterruptible { $script:Holds.Add($Seconds); $false }
-        Mock -ModuleName Test.RunnerOuterLoop Send-OuterCycleFailureNotification { $script:Sent.Add([string]$ErrorMessage); $true }
-        Mock -ModuleName Test.RunnerOuterLoop Invoke-OuterGitPull { $true }
+        Mock -ModuleName Test.OuterRunner Write-OuterLog { }
+        Mock -ModuleName Test.OuterRunner Write-Warning { }
+        Mock -ModuleName Test.OuterRunner Import-OuterRepairTriggerModule { $false }
+        Mock -ModuleName Test.OuterRunner Get-OuterCommitSha { 'broken9' }
+        Mock -ModuleName Test.OuterRunner Get-OuterProjectUrl { '' }
+        Mock -ModuleName Test.OuterRunner Get-OuterConfigMtime { $null }
+        Mock -ModuleName Test.OuterRunner Wait-OuterInterruptible { $script:Holds.Add($Seconds); $false }
+        Mock -ModuleName Test.OuterRunner Send-OuterCycleFailureNotification { $script:Sent.Add([string]$ErrorMessage); $true }
+        Mock -ModuleName Test.OuterRunner Invoke-OuterGitPull { $true }
         $script:Aborts = 0
-        Mock -ModuleName Test.RunnerOuterLoop Invoke-OuterCycleDispatch {
+        Mock -ModuleName Test.OuterRunner Invoke-OuterCycleDispatch {
             $script:Aborts++
             if ($script:Aborts -gt 3) { $State.ShutdownState['Requested'] = $true; return [pscustomobject]@{ Outcome = 'drain'; ExitCode = 0; FromRecord = $true } }
             return [pscustomobject]@{ Outcome = 'cycle-aborted'; ExitCode = 1 }
@@ -239,8 +239,8 @@ Describe 'The resident pulls the framework when cycle processes keep dying befor
 
     It 'pulls from the resident from the second abort on, alerts once, and widens the hold' {
         $state = Get-RescueState -ConfigPath $script:Config -NoGitPull $false
-        $null = Invoke-RunnerOuterLoop -State $state 3>$null 6>$null
-        Should -Invoke -ModuleName Test.RunnerOuterLoop Invoke-OuterGitPull -Times 2 -Exactly
+        $null = Start-OuterRunner -State $state 3>$null 6>$null
+        Should -Invoke -ModuleName Test.OuterRunner Invoke-OuterGitPull -Times 2 -Exactly
         $script:Holds | Should -Be @(1, 2, 4)
         $script:Sent.Count | Should -Be 1 -Because 'the streak alerts at failuresBeforeAlert and then stays disarmed'
         $script:Sent[0] | Should -Match 'broken9'
@@ -251,15 +251,15 @@ Describe 'The resident pulls the framework when cycle processes keep dying befor
     }
     It 'does not pull when the runner was started with -NoGitPull' {
         $state = Get-RescueState -ConfigPath $script:Config -NoGitPull $true
-        $null = Invoke-RunnerOuterLoop -State $state 3>$null 6>$null
-        Should -Invoke -ModuleName Test.RunnerOuterLoop Invoke-OuterGitPull -Times 0 -Exactly
+        $null = Start-OuterRunner -State $state 3>$null 6>$null
+        Should -Invoke -ModuleName Test.OuterRunner Invoke-OuterGitPull -Times 0 -Exactly
     }
 }
 
 Describe 'Invoke-OuterFrameworkRescue reports what the pull did' {
     BeforeEach {
-        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { }
-        Mock -ModuleName Test.RunnerOuterLoop Write-Warning { }
+        Mock -ModuleName Test.OuterRunner Write-OuterLog { }
+        Mock -ModuleName Test.OuterRunner Write-Warning { }
         $script:Health = [pscustomobject]@{ Sha = 'old1'; LastGoodSha = ''; Streak = 2; RescueDue = $true }
         $script:State = @{ RepoRoot = $PSScriptRoot; ConfigPath = 'x.yml'; NoGitPull = $false; CycleGeneration = '' }
     }
@@ -272,11 +272,11 @@ Describe 'Invoke-OuterFrameworkRescue reports what the pull did' {
         $savedRescue = Save-YurunaTestEnvironment -Name 'RESCUE_PULLED', 'RESCUE_AFTER'
         $env:RESCUE_PULLED = "$Pulled"; $env:RESCUE_AFTER = $After
         try {
-            Mock -ModuleName Test.RunnerOuterLoop Invoke-OuterGitPull { $env:RESCUE_PULLED -eq 'True' }
-            Mock -ModuleName Test.RunnerOuterLoop Get-OuterCommitSha { $env:RESCUE_AFTER }
-            Mock -ModuleName Test.RunnerOuterLoop Get-LastOuterPullFailure { 'fetch timed out' }
+            Mock -ModuleName Test.OuterRunner Invoke-OuterGitPull { $env:RESCUE_PULLED -eq 'True' }
+            Mock -ModuleName Test.OuterRunner Get-OuterCommitSha { $env:RESCUE_AFTER }
+            Mock -ModuleName Test.OuterRunner Get-LastOuterPullFailure { 'fetch timed out' }
             Invoke-OuterFrameworkRescue -State $script:State -Health $script:Health -Outcome 'outcome-unrecorded' -Confirm:$false | Should -Be $Expected
-            Should -Invoke -ModuleName Test.RunnerOuterLoop Write-OuterLog -ParameterFilter { $Message -match "none" -and $Message -match 'old1' }
+            Should -Invoke -ModuleName Test.OuterRunner Write-OuterLog -ParameterFilter { $Message -match "none" -and $Message -match 'old1' }
         } finally { Restore-YurunaTestEnvironment -Saved $savedRescue }
     }
 }
@@ -285,7 +285,7 @@ Describe 'Get-OuterMaxCycleSeconds' {
     BeforeEach {
         $script:ConfigDir = New-YurunaTestTempDir -Prefix 'mcs'
         $script:Config = Join-Path $script:ConfigDir 'test.config.yml'
-        Mock -ModuleName Test.RunnerOuterLoop Write-Warning { }
+        Mock -ModuleName Test.OuterRunner Write-Warning { }
     }
     AfterEach { Remove-YurunaTestTempDir $script:ConfigDir }
     It 'reads <Value> as <Expected>' -TestCases @(
@@ -323,8 +323,8 @@ param([int]`$Cycle, [string]`$CycleGeneration)
 Set-Content -LiteralPath '$($script:GrandchildFile)' -Value `$g.Id
 Start-Sleep -Seconds 300
 "@
-        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { }
-        Mock -ModuleName Test.RunnerOuterLoop Write-Warning { }
+        Mock -ModuleName Test.OuterRunner Write-OuterLog { }
+        Mock -ModuleName Test.OuterRunner Write-Warning { }
         $script:Generation = ('d' * 32) + ':3'
         $script:State = @{
             CycleScript = $script:CycleScript; PwshExe = (Get-Process -ID $PID).Path; ShutdownState = @{ Requested = $false }
@@ -398,7 +398,7 @@ Start-Sleep -Seconds 300
         $r.OutcomeReason | Should -Be 'cycle-ceiling'
         $watch.Elapsed.TotalSeconds | Should -BeGreaterOrEqual 5 -Because 'three runs at two one-second step timeouts each outlast the two-second floor'
         $r.OutcomeDetail | Should -Match '\b6 s\b'
-        Should -Invoke -ModuleName Test.RunnerOuterLoop Write-OuterLog -ParameterFilter { $Message -match 'plans 3 run' }
+        Should -Invoke -ModuleName Test.OuterRunner Write-OuterLog -ParameterFilter { $Message -match 'plans 3 run' }
     }
 }
 
@@ -412,8 +412,8 @@ Describe 'The resident guards a cycle whose step watchdog stood down' -Skip:$IsW
         $env:YURUNA_RUNTIME_DIR = $script:Dir
         $script:GrandchildFile = Join-Path $script:Dir 'grandchild.pid'
         $script:CycleScript = Join-Path $script:Dir 'cycle.ps1'
-        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { }
-        Mock -ModuleName Test.RunnerOuterLoop Write-Warning { }
+        Mock -ModuleName Test.OuterRunner Write-OuterLog { }
+        Mock -ModuleName Test.OuterRunner Write-Warning { }
         $script:Generation = ('e' * 32) + ':4'
         $script:State = @{
             CycleScript = $script:CycleScript; PwshExe = (Get-Process -ID $PID).Path; ShutdownState = @{ Requested = $false }

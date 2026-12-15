@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 420c96e5-f59d-45b7-98c5-ebfba2695a78
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     The KVM pointer transport: Send-ClickKvm clicks a guest through QEMU's
-    input-send-event monitor command, and its registration as Send-Click for
+    input-send-event monitor command, and its registration as Send-VMClick for
     host.ubuntu.kvm.
 .DESCRIPTION
     Covers the pixel-to-axis mapping, the four (or six) monitor calls of a
@@ -538,8 +538,8 @@ Describe 'KVM click provider registration' {
         $script:ForwardedClick = @{}
     }
 
-    It 'registers Send-Click for host.ubuntu.kvm' {
-        Assert-True (Test-HostIOActionAvailable -HostType 'host.ubuntu.kvm' -Action 'Send-Click')
+    It 'registers Send-VMClick for host.ubuntu.kvm' {
+        Assert-True (Test-HostIOActionAvailable -HostPlatform 'host.ubuntu.kvm' -Action 'Send-VMClick')
     }
 
     It 'forwards every argument to the transport' {
@@ -547,7 +547,7 @@ Describe 'KVM click provider registration' {
             $script:ForwardedClick.Bound = @{ VMName = $VMName; X = $X; Y = $Y; Capture = $Capture; Click = $Click }
             return $true
         }
-        $provider = (Get-Variable -Name 'YurunaHostIOProviders' -Scope Global -ValueOnly)['host.ubuntu.kvm']['Send-Click']
+        $provider = (Get-Variable -Name 'YurunaHostIOProviders' -Scope Global -ValueOnly)['host.ubuntu.kvm']['Send-VMClick']
         $capture = @{ Width = 1280; Height = 800 }
         $result = & $provider @{ VMName = 'vm'; X = 3; Y = 4; Capture = $capture; Click = 'double' }
         Assert-True ($result -is [bool] -and $result) 'the provider returns what the transport returned'

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4292b140-f5e0-474e-8de4-bb7e802db56d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,8 +21,8 @@
 # knob and how guest host keys are pinned per VM. -- Test.Ssh.psm1
 
 # -Global is load-bearing: without it, -Force evicts Test.VMUtility from
-# the runner's session mid-cycle (Start-GuestOS triggers this re-import)
-# and the next New-VM.Resource step crashes on missing Wait-VMRunning.
+# the runner's session mid-cycle (Invoke-GuestOSSequence triggers this re-import)
+# and the next New-YurunaVM.Resource step crashes on missing Wait-VMRunning.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.VMUtility.psm1') -Force -DisableNameChecking -Global
 
@@ -287,7 +287,7 @@ System.String. Absolute path to the private key file.
     } else {
         $chmodText = & chmod 600 $script:SshKeyPath 2>&1
         if ($LASTEXITCODE -ne 0) {
-            throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_0f52ca7e110a77a5' -Arguments @{ sshKeyPath = "$script:SshKeyPath"; lASTEXITCODE = "$LASTEXITCODE"; join = "$($chmodText -join ' ')" })
+            throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_0f52ca7e110a77a5' -Arguments @{ sshKeyPath = "$script:SshKeyPath"; lastExitCode = "$LASTEXITCODE"; join = "$($chmodText -join ' ')" })
         }
     }
     return $script:SshKeyPath
@@ -298,7 +298,7 @@ function Get-YurunaSshPublicKey {
 .SYNOPSIS
 Returns the yuruna test-harness SSH public key as a single-line string.
 .DESCRIPTION
-Used by per-host New-VM.ps1 scripts to substitute SSH_AUTHORIZED_KEY_PLACEHOLDER
+Used by per-host New-GuestVM.ps1 scripts to substitute SSH_AUTHORIZED_KEY_PLACEHOLDER
 in cloud-init user-data. Generates the key pair on first call.
 .PARAMETER ReadOnly
 Validate and return an existing matching key pair without changing files or
@@ -1047,7 +1047,7 @@ function Get-LastSshReadiness {
 function Wait-SshReady {
 <#
 .SYNOPSIS
-Polls a guest VM until it accepts an SSH connection with the yuruna harness key.
+Polls a guest until it accepts an SSH connection with the yuruna harness key.
 .DESCRIPTION
 Handshakes all the way to an authenticated shell (not just TCP/22) by running a
 trivial `echo` and matching its output. Returns $false if the deadline elapses.
@@ -1176,7 +1176,7 @@ System.Boolean. $true if SSH became ready, $false on timeout.
             @('-o', 'ConnectTimeout=5', '-o', 'ServerAliveInterval=3', '-o', 'ServerAliveCountMax=2',
                 '-o', 'LogLevel=ERROR', "$user@$target", 'echo yuruna-ssh-ready')
         $probeMs = [int][Math]::Max([double]0, [Math]::Min([double]($probeCapSeconds * 1000), ($deadline - (Get-Date)).TotalMilliseconds))
-        $probeDeadline = New-YurunaDeadline -TotalMilliseconds $probeMs
+        $probeDeadline = New-YurunaDeadline -TotalMs $probeMs
         $probe = Invoke-BoundedNativeCommand -FilePath 'ssh' -ArgumentList $probeArguments -TimeoutSeconds $probeCapSeconds -Deadline $probeDeadline
         $completed = Test-BoundedNativeResultComplete -Result $probe
         $stdoutText = [string]$probe.StdOut
@@ -1285,7 +1285,7 @@ System.Boolean. $true if SSH became ready, $false on timeout.
         Write-Verbose "  discovery layer (KVP / DHCP lease / utmctl) did not report an"
         Write-Verbose "  address. This is a discovery wait, not an sshd/auth failure:"
         Write-Verbose "  extend the budget or repair discovery (e.g. active ARP probe on a"
-        Write-Verbose "  Hyper-V External vSwitch) before debugging sshd."
+        Write-Verbose "  Hyper-V external switch) before debugging sshd."
     } else {
         # We reached (or could resolve) a host: dump the sshd/auth diagnostics.
         # 1. Local public key + fingerprint
@@ -1471,7 +1471,7 @@ session-ended, not-expired, still-expired, unconfirmed.
     )
     $result = @{ Ok = $false; Code = ''; Detail = ''; Answered = 0; Target = '' }
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
-    $deadline = New-YurunaDeadline -TotalMilliseconds ([long]$TimeoutSeconds * 1000)
+    $deadline = New-YurunaDeadline -TotalMs ([long]$TimeoutSeconds * 1000)
     $secrets = @($CurrentPassword, $NewPassword | Where-Object { -not [string]::IsNullOrEmpty($_) } | Sort-Object -Property Length -Descending)
     $scrub = {
         param([string]$Text)
@@ -1658,7 +1658,7 @@ session-ended, not-expired, still-expired, unconfirmed.
         $probeMs = [long][Math]::Min(15000, (Get-YurunaDeadlineRemainingMs -Deadline $deadline))
         $outcome = 'unconfirmed'
         if ($probeMs -gt 0) {
-            $probe = Invoke-BoundedNativeCommand -FilePath 'ssh' -ArgumentList $probeArguments -TimeoutSeconds 15 -Deadline (New-YurunaDeadline -TotalMilliseconds $probeMs)
+            $probe = Invoke-BoundedNativeCommand -FilePath 'ssh' -ArgumentList $probeArguments -TimeoutSeconds 15 -Deadline (New-YurunaDeadline -TotalMs $probeMs)
             if (Test-BoundedNativeResultComplete -Result $probe) {
                 $probeText = ([string]$probe.StdOut + [string]$probe.StdErr).Trim()
                 $probeCause = Get-SshReadinessFailureCause -IPDiscovered $true -LastError $probeText -IPAnswered $true
@@ -1734,7 +1734,7 @@ sudo-refused, chpasswd-failed.
     )
     $result = @{ Ok = $false; Code = ''; Detail = ''; ExitCode = -1; Target = ''; Dispatched = $false }
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
-    $deadline = New-YurunaDeadline -TotalMilliseconds ([long]$TimeoutSeconds * 1000)
+    $deadline = New-YurunaDeadline -TotalMs ([long]$TimeoutSeconds * 1000)
     $loginUser = if ($Username) { $Username } else { Get-GuestSshUser -GuestKey $GuestKey }
     $address = [string](Get-GuestAddress -VMName $VMName)
     $result.Target = "$loginUser@$address"
@@ -2070,7 +2070,7 @@ System.Boolean
 function Invoke-GuestSsh {
 <#
 .SYNOPSIS
-Runs a command on a guest VM over SSH, bounded by a total-runtime timeout.
+Runs a command on a guest over SSH, bounded by a total-runtime timeout.
 .DESCRIPTION
 Executes the command through the bounded native-process helper, including
 output draining and cleanup (ssh's own ConnectTimeout only bounds TCP setup).
@@ -2170,7 +2170,7 @@ with a different owner, that is likewise invisible in the exit status.
     if (-not $addressResolved) {
         $proven = Get-ProvenGuestAddress -VMName $VMName
         if ($proven) {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_9dd1cd480bd67b50' -Arguments @{ vMName = "$VMName"; proven = "$proven" })
+            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_9dd1cd480bd67b50' -Arguments @{ vmName = "$VMName"; proven = "$proven" })
             $address         = $proven
             $addressResolved = $true
         }
@@ -2181,7 +2181,7 @@ with a different owner, that is likewise invisible in the exit status.
     # is occasionally the thing that works. What must not happen is reporting the
     # resulting resolver error as though the guest had run something.
     if (-not $addressResolved) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_723670a0cb757294' -Arguments @{ vMName = "$VMName" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_723670a0cb757294' -Arguments @{ vmName = "$VMName" })
     }
     $cmd = [string]$Command
     # --- REGION: https://yuruna.link/4220a755-003e
@@ -2203,7 +2203,7 @@ with a different owner, that is likewise invisible in the exit status.
                 # entire point -- it is still running and still producing the
                 # output this attach is going to collect -- so waiting for the
                 # guest to kill it would destroy the work and spend 75s doing it.
-                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_6894dbd9a8e209ac' -Arguments @{ vMName = "$VMName"; detachToken = "$DetachToken"; fromLine = "$fromLine"; attempt = "$attempt" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_6894dbd9a8e209ac' -Arguments @{ vmName = "$VMName"; detachToken = "$DetachToken"; fromLine = "$fromLine"; attempt = "$attempt" })
                 # A re-attach is the mechanism doing its job, and it is otherwise
                 # invisible: the supervisor keeps its own chatter on stderr so the
                 # transcript stays byte-clean for the pattern matchers, which
@@ -2224,7 +2224,7 @@ with a different owner, that is likewise invisible in the exit status.
                 }
             } else {
                 # See https://yuruna.link/4213a0b3-0175
-                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_39a418c70f35ba4d' -Arguments @{ vMName = "$VMName"; transportReapSeconds = "${script:TransportReapSeconds}"; attempt = "$attempt"; maxAttempt = "$maxAttempt" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_39a418c70f35ba4d' -Arguments @{ vmName = "$VMName"; transportReapSeconds = "${script:TransportReapSeconds}"; attempt = "$attempt"; maxAttempt = "$maxAttempt" })
                 Start-Sleep -Seconds $script:TransportReapSeconds
             }
             # Resolve again rather than reusing $address: an endpoint that
@@ -2233,7 +2233,7 @@ with a different owner, that is likewise invisible in the exit status.
             $reResolved = Get-GuestAddress -VMName $VMName
             if ($reResolved -and -not ($reResolved -eq $VMName -and -not (Test-IPAddress $reResolved))) {
                 if ($reResolved -ne $address) {
-                    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_69b0df6a07af08a4' -Arguments @{ vMName = "$VMName"; reResolved = "$reResolved"; address = "$address" })
+                    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_69b0df6a07af08a4' -Arguments @{ vmName = "$VMName"; reResolved = "$reResolved"; address = "$address" })
                 }
                 $address         = $reResolved
                 $addressResolved = $true
@@ -2241,7 +2241,7 @@ with a different owner, that is likewise invisible in the exit status.
         }
         $remainingSeconds = [int][Math]::Ceiling(($deadlineUtc - (Get-Date).ToUniversalTime()).TotalSeconds)
         if ($detached -and $attempt -gt 1 -and $remainingSeconds -le 0) {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_73aea97df6aa7e4b' -Arguments @{ detachToken = "$DetachToken"; vMName = "$VMName"; timeoutSeconds = "${TimeoutSeconds}" })
+            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_73aea97df6aa7e4b' -Arguments @{ detachToken = "$DetachToken"; vmName = "$VMName"; timeoutSeconds = "${TimeoutSeconds}" })
             return @{
                 success         = $false
                 exitCode        = -1
@@ -2571,9 +2571,9 @@ OutputLines and Tunnel (the table Stop-GuestSshTunnel takes, or $null).
     }
     $startupMs = [long]$StartupTimeoutSeconds * 1000
     $startupDeadline = if ($PSBoundParameters.ContainsKey('Deadline')) {
-        New-YurunaDeadline -Parent $Deadline -TotalMilliseconds $startupMs
+        New-YurunaDeadline -Parent $Deadline -TotalMs $startupMs
     } else {
-        New-YurunaDeadline -TotalMilliseconds $startupMs
+        New-YurunaDeadline -TotalMs $startupMs
     }
     $hostKeyOptions = @(Get-YurunaSshHostKeyOption -VMName $VMName)
 
@@ -2647,7 +2647,7 @@ OutputLines and Tunnel (the table Stop-GuestSshTunnel takes, or $null).
             LocalPort     = [int]$localPort
             RemotePort    = $RemotePort
             Process       = $proc
-            ProcessId     = $proc.Id
+            ProcessID     = $proc.Id
             StartUtcTicks = $startTicks
             StartedUtc    = [datetime]::UtcNow
             ReadyLine     = ''
@@ -2766,7 +2766,7 @@ OutputLines and Tunnel (the table Stop-GuestSshTunnel takes, or $null).
                     }
                     $leftMs = Get-YurunaDeadlineRemainingMs -Deadline $startupDeadline
                     $probeMs = [int][Math]::Max(1, [Math]::Min(2000, $leftMs))
-                    $probe = Invoke-GuestSshTunnelProbe -LocalPort $localPort -Path $ProbePath -TimeoutMilliseconds $probeMs
+                    $probe = Invoke-GuestSshTunnelProbe -LocalPort $localPort -Path $ProbePath -TimeoutMs $probeMs
                     if ([int]$probe.StatusCode -eq 200) {
                         $tunnel.ProbeBody = [string]$probe.Body
                         break
@@ -2811,7 +2811,7 @@ System.Collections.Hashtable: StatusCode (0 when no answer came), Body, Error.
     param(
         [Parameter(Mandatory)][ValidateRange(1, 65535)][int]$LocalPort,
         [Parameter(Mandatory)][string]$Path,
-        [Parameter(Mandatory)][ValidateRange(1, 600000)][int]$TimeoutMilliseconds
+        [Parameter(Mandatory)][ValidateRange(1, 600000)][int]$TimeoutMs
     )
     $probe = @{ StatusCode = 0; Body = ''; Error = '' }
     $handler = $null
@@ -2821,7 +2821,7 @@ System.Collections.Hashtable: StatusCode (0 when no answer came), Body, Error.
         $handler = [System.Net.Http.HttpClientHandler]::new()
         $handler.UseProxy = $false
         $client = [System.Net.Http.HttpClient]::new($handler, $false)
-        $client.Timeout = [TimeSpan]::FromMilliseconds($TimeoutMilliseconds)
+        $client.Timeout = [TimeSpan]::FromMilliseconds($TimeoutMs)
         $response = $client.GetAsync("http://127.0.0.1:$LocalPort$Path").GetAwaiter().GetResult()
         $body = [string]$response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
         if ($body.Length -gt 65536) { $body = $body.Substring(0, 65536) }
@@ -2872,14 +2872,14 @@ System.Collections.Hashtable: Exited, ExitCode, Forced, StdOut, StdErr.
     try {
         $proc.StandardInput.Close()
     } catch {
-        Write-Verbose "Stop-GuestSshTunnel: closing the input of ssh process $($Tunnel['ProcessId']) failed: $($_.Exception.Message)"
+        Write-Verbose "Stop-GuestSshTunnel: closing the input of ssh process $($Tunnel['ProcessID']) failed: $($_.Exception.Message)"
     }
     try {
         if (-not $proc.WaitForExit($GraceMilliseconds)) {
             try {
                 $proc.Kill($true)
             } catch {
-                Write-Verbose "Stop-GuestSshTunnel: killing ssh process $($Tunnel['ProcessId']) failed: $($_.Exception.Message)"
+                Write-Verbose "Stop-GuestSshTunnel: killing ssh process $($Tunnel['ProcessID']) failed: $($_.Exception.Message)"
             }
             $stop.Forced = $true
             [void]$proc.WaitForExit(2000)
@@ -2887,7 +2887,7 @@ System.Collections.Hashtable: Exited, ExitCode, Forced, StdOut, StdErr.
         $stop.Exited = $proc.HasExited
         if ($stop.Exited) { $stop.ExitCode = $proc.ExitCode }
     } catch {
-        Write-Verbose "Stop-GuestSshTunnel: waiting for ssh process $($Tunnel['ProcessId']) failed: $($_.Exception.Message)"
+        Write-Verbose "Stop-GuestSshTunnel: waiting for ssh process $($Tunnel['ProcessID']) failed: $($_.Exception.Message)"
     }
     $outText = ''
     $errText = ''
@@ -2896,7 +2896,7 @@ System.Collections.Hashtable: Exited, ExitCode, Forced, StdOut, StdErr.
         try {
             if ($outTask.Wait(1000)) { $outText = [string]$outTask.Result }
         } catch {
-            Write-Verbose "Stop-GuestSshTunnel: the output of ssh process $($Tunnel['ProcessId']) is unreadable: $($_.Exception.GetBaseException().Message)"
+            Write-Verbose "Stop-GuestSshTunnel: the output of ssh process $($Tunnel['ProcessID']) is unreadable: $($_.Exception.GetBaseException().Message)"
         }
     }
     $errTask = $Tunnel['StdErrTask']
@@ -2904,7 +2904,7 @@ System.Collections.Hashtable: Exited, ExitCode, Forced, StdOut, StdErr.
         try {
             if ($errTask.Wait(1000)) { $errText = [string]$errTask.Result }
         } catch {
-            Write-Verbose "Stop-GuestSshTunnel: the standard error of ssh process $($Tunnel['ProcessId']) is unreadable: $($_.Exception.GetBaseException().Message)"
+            Write-Verbose "Stop-GuestSshTunnel: the standard error of ssh process $($Tunnel['ProcessID']) is unreadable: $($_.Exception.GetBaseException().Message)"
         }
     }
     $earlier = if ($Tunnel['OutputLines']) { @($Tunnel['OutputLines']) -join "`n" } else { '' }
@@ -2913,7 +2913,7 @@ System.Collections.Hashtable: Exited, ExitCode, Forced, StdOut, StdErr.
     try {
         $proc.Dispose()
     } catch {
-        Write-Verbose "Stop-GuestSshTunnel: disposing ssh process $($Tunnel['ProcessId']) failed: $($_.Exception.Message)"
+        Write-Verbose "Stop-GuestSshTunnel: disposing ssh process $($Tunnel['ProcessID']) failed: $($_.Exception.Message)"
     }
     $Tunnel['Process'] = $null
     $Tunnel['StopResult'] = $stop
@@ -2934,7 +2934,7 @@ System.Boolean
     try {
         return (-not $Tunnel['Process'].HasExited)
     } catch {
-        Write-Verbose "Test-GuestSshTunnel: the state of ssh process $($Tunnel['ProcessId']) is unreadable: $($_.Exception.Message)"
+        Write-Verbose "Test-GuestSshTunnel: the state of ssh process $($Tunnel['ProcessID']) is unreadable: $($_.Exception.Message)"
         return $false
     }
 }
@@ -2942,7 +2942,7 @@ System.Boolean
 function Wait-GuestIP {
 <#
 .SYNOPSIS
-Polls the host's virtualization stack for a guest VM's IPv4 address.
+Polls the host's virtualization stack for a guest's IPv4 address.
 .DESCRIPTION
 Wraps Get-GuestAddress with a bounded poll loop. Get-GuestAddress falls
 back to returning $VMName when no host-side discovery answers (KVP
@@ -2952,10 +2952,10 @@ empty on UTM, dhcpd_leases not yet written) -- that sentinel becomes
 when discovered, or $null on timeout so callers can print "(pending)"
 instead of guessing whether the VMName is real or fallback.
 .PARAMETER VMName
-Guest VM name as registered with the host hypervisor / cloud-init.
+Guest name as registered with the host hypervisor / cloud-init.
 .PARAMETER TimeoutSeconds
 Total time budget. Default 30 covers a warm-cache boot but bails before
-the runner's own New-VM.Resource step starts so the cycle isn't double-blocked.
+the runner's own New-YurunaVM.Resource step starts so the cycle isn't double-blocked.
 .PARAMETER PollSeconds
 Interval between probes. Default 3 -- Get-GuestAddress is cheap on both
 hosts, so polling more often than every couple of seconds adds noise
@@ -3172,7 +3172,7 @@ as unresolved and how to resolve it.
         # construction on a bridged guest with no in-band agent: the lease source
         # needs libvirt to be the DHCP server, and the agent source needs
         # qemu-guest-agent inside the guest. When both say nothing, the MAC from
-        # the domain XML matched in the host neighbor table is the identity that
+        # the domain XML matched in the host neighbor cache is the identity that
         # still holds -- and a FAILED entry there carries no address at all,
         # which is why it can look like the guest does not exist.
         $lines += "  virsh -c qemu:///system domifaddr --source agent '$vm'   # silent unless qemu-guest-agent is installed"
@@ -3367,24 +3367,24 @@ Summary [string].
         [int]$PollSeconds = 3,
         [scriptblock]$TestPortOpen
     )
-    if (-not $TestPortOpen) { $TestPortOpen = { param($addr, $p) Test-TcpEndpointOpen -Address $addr -Port $p -TimeoutMilliseconds 1000 } }
+    if (-not $TestPortOpen) { $TestPortOpen = { param($addr, $p) Test-TcpEndpointOpen -Address $addr -Port $p -TimeoutMs 1000 } }
     $result = [ordered]@{ Address = ''; Probed = $false; Ready = $false; Summary = '' }
 
     $recovered = ''
     try { $recovered = [string](Resolve-GuestDiagnosticAddress -VMName $VMName) }
     catch { Write-Verbose "Confirm-ServiceVMAtRecoveredAddress: $($_.Exception.Message)" }
     if (-not $recovered) {
-        $result.Summary = (Format-YurunaOperatorMessage -Key 'runner.operator_bbda28200e67c553' -Arguments @{ vMName = "$VMName" })
+        $result.Summary = (Format-YurunaOperatorMessage -Key 'runner.operator_bbda28200e67c553' -Arguments @{ vmName = "$VMName" })
         return [pscustomobject]$result
     }
     $result.Address = $recovered
     if ($KnownAddress -and $recovered -eq $KnownAddress) {
-        $result.Summary = (Format-YurunaOperatorMessage -Key 'runner.operator_6f96728c3546b95a' -Arguments @{ vMName = "$VMName"; recovered = "$recovered" })
+        $result.Summary = (Format-YurunaOperatorMessage -Key 'runner.operator_6f96728c3546b95a' -Arguments @{ vmName = "$VMName"; recovered = "$recovered" })
         return [pscustomobject]$result
     }
 
     $result.Probed = $true
-    Write-Warning ((Format-YurunaOperatorMessage -Key 'runner.operator_2c902df97adc2687' -Arguments @{ vMName = "$VMName"; recovered = "$recovered"; port = "$Port" }))
+    Write-Warning ((Format-YurunaOperatorMessage -Key 'runner.operator_2c902df97adc2687' -Arguments @{ vmName = "$VMName"; recovered = "$recovered"; port = "$Port" }))
     $deadline = (Get-Date).AddSeconds([Math]::Max(1, $TimeoutSeconds))
     while ((Get-Date) -lt $deadline) {
         $open = $false
@@ -3481,7 +3481,7 @@ final observation, in words) and Reachability.
         [scriptblock]$InvokeInGuest
     )
     if (-not $ResolveAddress) { $ResolveAddress = { param($name) [string](Get-GuestAddress -VMName $name) } }
-    if (-not $TestPortOpen)   { $TestPortOpen   = { param($addr, $p) Test-TcpEndpointOpen -Address $addr -Port $p -TimeoutMilliseconds 1000 } }
+    if (-not $TestPortOpen)   { $TestPortOpen   = { param($addr, $p) Test-TcpEndpointOpen -Address $addr -Port $p -TimeoutMs 1000 } }
     if (-not $InvokeInGuest)  { $InvokeInGuest  = { param($name, $key, $account, $cmd) Invoke-GuestSsh -VMName $name -GuestKey $key -User $account -TimeoutSeconds 30 -Command $cmd } }
     # Same normalization the wait applies, computed here too because the progress
     # line quotes the cap: a line promising a ceiling the wait does not honor is

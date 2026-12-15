@@ -13,17 +13,17 @@ Cross-host concepts: [Hosts -- ...](../../README.md).
 From `yuruna/host/ubuntu.kvm/guest.amazon.linux.2023`:
 
 ```
-pwsh ./Get-Image.ps1                        # download / refresh base image
+pwsh ./Initialize-GuestImage.ps1                        # download / refresh base image
 ```
 
 ## For each VM
 
 ```
-pwsh ./New-VM.ps1                           # default name: amazon-linux01
-pwsh ./New-VM.ps1 -VMName myhost            # custom name
+pwsh ./New-GuestVM.ps1                           # default name: amazon-linux01
+pwsh ./New-GuestVM.ps1 -VMName myhost            # custom name
 ```
 
-`New-VM.ps1` clones the qcow2 cloud image as a backing-file disk under
+`New-GuestVM.ps1` clones the qcow2 cloud image as a backing-file disk under
 `~/git/yuruna/host-data/vms/<vmname>/`, builds a NoCloud seed ISO from `vmconfig/`,
 and defines the VM via `virt-install --import` against `qemu:///system`.
 
@@ -59,6 +59,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../README.md)

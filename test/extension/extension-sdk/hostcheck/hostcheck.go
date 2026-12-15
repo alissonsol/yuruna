@@ -11,7 +11,7 @@
 // Every IP-literal Host is served: a rebound request always names the other
 // site, and a service is also reached at addresses it cannot know, such as a
 // port forward on the machine that hosts its VM. So are localhost, the
-// machine's own host name and its first label, and the names an operator
+// machine's own hostname and its first label, and the names an operator
 // configured. Anything else is answered 421 Misdirected Request before the
 // wrapped handler runs.
 package hostcheck
@@ -34,7 +34,7 @@ const (
 	refusalCode = "auth.host_not_served"
 	// settingName is the configuration key the refusal tells an operator to
 	// add a name to; the names reach the service through its VM's seed.
-	settingName = "vmStart.serviceHostNames"
+	settingName = "vmStart.serviceHostnames"
 )
 
 // Options configures a Check.
@@ -44,7 +44,7 @@ type Options struct {
 	AllowPseudoLocale bool
 
 	// Names are the names the service answers to besides its addresses, its
-	// host name and localhost: the ones hosts and browsers reach it by. Each is
+	// hostname and localhost: the ones hosts and browsers reach it by. Each is
 	// compared the way ParseNames normalizes it.
 	Names []string
 
@@ -58,7 +58,7 @@ type Check struct {
 	names  map[string]bool
 }
 
-// New builds a Check. The machine's host name is read once, here.
+// New builds a Check. The machine's hostname is read once, here.
 func New(opts Options) *Check {
 	names := map[string]bool{"localhost": true}
 	for _, name := range opts.Names {

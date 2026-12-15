@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b667c7-9705-40d2-b7ab-42c08bffb2a3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -245,10 +245,10 @@ Describe 'hostgit-install -- every installer copy of a pin equals the host''s' {
     }
 
     It 'keeps the Windows installer''s powershell-yaml pin equal to the host''s' {
-        $pin = Get-PowerShellPin -Path 'install/windows.hyper-v.ps1' -Name 'powershell-yaml'
+        $pin = Get-PowerShellPin -Path 'install/Install-YurunaHyperVHost.ps1' -Name 'powershell-yaml'
         $pin.Version | Should -BeExactly $script:HostPin['powershell-yaml'].Version
         $pin.Sha512 | Should -BeExactly $script:HostPin['powershell-yaml'].Sha512
-        $ast = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'install/windows.hyper-v.ps1')
+        $ast = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'install/Install-YurunaHyperVHost.ps1')
         Get-YurunaTestCommandCallCount -Ast $ast -CommandName 'Install-Module' | Should -Be 0
     }
 
@@ -265,7 +265,7 @@ Describe 'hostgit-install -- every installer copy of a pin equals the host''s' {
     }
 
     It 'the Windows installer and Install-TestModule.ps1 install a pinned package through one function' {
-        $copies = foreach ($path in 'install/windows.hyper-v.ps1', 'tools/Install-TestModule.ps1') {
+        $copies = foreach ($path in 'install/Install-YurunaHyperVHost.ps1', 'tools/Install-TestModule.ps1') {
             $found = Get-YurunaTestFunctionAst -Path (Join-Path $repoRoot $path) -FunctionName 'Install-YurunaPinnedGalleryModule'
             if (-not $found) { throw "$path carries no Install-YurunaPinnedGalleryModule" }
             $found.Extent.Text.Replace("`r`n", "`n")

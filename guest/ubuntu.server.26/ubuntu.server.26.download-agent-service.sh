@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.13
+# Version: 2026.12.14
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42ef384e-ac45-406f-811f-b88d5290b043
@@ -76,7 +76,7 @@ AUTH_TOKEN_FILE="${DOWNLOAD_AGENT_AUTH_TOKEN_FILE:-/etc/yuruna/internal-auth.key
 AGGREGATOR_URL="$(sed -n 's/^YURUNA_AGGREGATOR_URL=//p' /etc/yuruna/pool.env 2>/dev/null | head -1 || true)"
 HOST_ID="$(sed -n 's/^YURUNA_HOST_ID=//p' /etc/yuruna/host.env 2>/dev/null | head -1 || true)"
 
-# --- REGION: Service host names
+# --- REGION: Service hostnames
 # See https://yuruna.link/42b11c32-0015
 # Read the configured aliases with sed. Never source this file.
 ALLOWED_HOST_NAMES="$(sed -nE "s/^YURUNA_SERVICE_HOST_NAMES='(.*)'\$/\1/p" /etc/yuruna/service-host-names.env 2>/dev/null | head -1 || true)"
@@ -159,7 +159,7 @@ configure_storage_mount() {
     fi
   fi
   if [[ -z "$network_path" ]]; then
-    echo "download-agent-service: no $tier share configured for $path." >&2
+    echo "download-agent-service: no ${tier%s} storage configured for $path." >&2
     return 1
   fi
   # See https://yuruna.link/428405a0-000b
@@ -180,7 +180,7 @@ configure_storage_mount() {
   fi
   fstype="$(findmnt --nocanonicalize --mountpoint "$path" --noheadings --output FSTYPE 2>/dev/null || true)"
   if [[ ( "$fstype" != cifs && "$fstype" != smb3 ) || "${source,,}" != "${network_path,,}" ]]; then
-    echo "download-agent-service: $path is not mounted from the configured $tier share $network_path." >&2
+    echo "download-agent-service: $path is not mounted from the configured ${tier%s} storage $network_path." >&2
     return 1
   fi
   timeout 15 stat -f "$path" >/dev/null

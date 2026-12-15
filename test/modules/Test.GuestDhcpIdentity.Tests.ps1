@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4223adbe-1c67-4f91-9007-d00e25adf8ec
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -95,7 +95,7 @@ BeforeAll {
         param([string]$Guest)
         $out = @()
         foreach ($h in $script:HostKinds) {
-            $p = Join-Path $script:RepoRoot "host/$h/$Guest/New-VM.ps1"
+            $p = Join-Path $script:RepoRoot "host/$h/$Guest/New-GuestVM.ps1"
             if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { continue }
             # A per-release script that hands its work to the host's shared Ubuntu builder is judged by that builder.
             $shared = Join-Path $script:RepoRoot "host/$h/modules/New-UbuntuServerVM.ps1"
@@ -131,7 +131,7 @@ Describe 'the shared guest DHCP identity file' {
     It 'pins the client identity to the MAC on both interface-name families' {
         $text = Get-Content -Raw -LiteralPath $script:SharedConfig
         # Matched by NAME pattern, not by MAC: one file serves every guest on
-        # every host type, and the interface is enp0s1 on UTM, eth0 on Hyper-V
+        # every host platform, and the interface is enp0s1 on UTM, eth0 on Hyper-V
         # and enp1s0 on KVM.
         foreach ($match in @('name: "en\*"', 'name: "eth\*"')) {
             $text | Should -Match $match

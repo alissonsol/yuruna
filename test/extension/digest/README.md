@@ -33,7 +33,7 @@ command: "AMISAD_SCHEMA_SHA256='${ext:digest.GetFileSha256(project/poc/db/schema
 | `callExtension` `digest.PublishGuestFileSha256` | Reads `sha256sum` of a file inside a guest over the harness SSH channel and records it under `<name>` in `<runtime>/digest/<name>.json`. Arguments: `name`, `vmName`, `path` (absolute, one `*` allowed, must match exactly one file), `user`, `guestKey`. |
 
 The readers used inside `${ext:...}` **warn and return an empty string** instead
-of throwing, the way `stash-service.ResolveHost` does. An empty value reaches the
+of throwing, the way `stash-service.ResolveStashServiceAddress` does. An empty value reaches the
 guest as an empty variable, which a verifying guest refuses; a plausible but wrong
 value never gets the chance to appear. `PublishGuestFileSha256` runs as a step and
 throws, which fails the step, and a failed read leaves the previous record in place
@@ -85,6 +85,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Extensions API](../../../docs/extensions-api.md)

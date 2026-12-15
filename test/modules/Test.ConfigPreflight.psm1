@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 426aeda1-aa39-4af4-ab2d-2e9d00f2ca45
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 # --- REGION: https://yuruna.link/42d38664-0006
 # See https://yuruna.link/4213a0b3-0035
 
-# One-release compatibility window for Test-Config producers that predate the
+# One-release compatibility window for Test-RunnerConfig producers that predate the
 # structured sidecar. Remove the stdout FAILURES-block reader in release
 # 2026.11, no later than 2026-11-30. Naming both boundaries here makes the
 # fallback mechanically discoverable instead of leaving an immortal "legacy"
@@ -30,26 +30,26 @@ Import-Module (Join-Path $PSScriptRoot 'Test.RunnerAttemptHistory.psm1') -Disabl
 $script:LegacyFailureBlockRemovalRelease = '2026.11'
 $script:LegacyFailureBlockRemovalDate = '2026-11-30'
 
-function Invoke-ConfigGate {
+function Invoke-PreCycleConfigCheck {
     <#
     .SYNOPSIS
-        Run Test-Config.ps1 as a pre-cycle gate. Returns a hashtable
+        Run Test-RunnerConfig.ps1 as a pre-cycle gate. Returns a hashtable
         with `passed` and `exitCode`. Caller decides whether to bail.
     .PARAMETER TestRoot
-        Directory containing Test-Config.ps1.
+        Directory containing Test-RunnerConfig.ps1.
     .PARAMETER ConfigPath
         Path to test.config.yml to validate.
     .PARAMETER Skip
         If true, return passed=$true without running anything (caller
-        passed -NoConfigGate or similar bypass).
+        passed -SkipPreCycleConfigCheck or similar bypass).
     .PARAMETER SkipReason
         What to name as the bypass in the SKIPPED line, so a reader can tell an
-        operator's deliberate -NoConfigGate from a structural bypass such as a
+        operator's deliberate -SkipPreCycleConfigCheck from a structural bypass such as a
         nested run inheriting its owner's verdict. Ignored unless -Skip.
     .PARAMETER CallerName
         Short label used in the banner so the operator sees which entry
         point owned the gate failure ('Start-TestRunner', 'Debug-TestSequence',
-        'Invoke-TestProject').
+        'Invoke-ProjectCycle').
     .PARAMETER ExpectStorageConfigured
         Tells the gate that shared storage was supposed to have been configured
         before it ran, so an unconfigured networkStorage pool tier is a FAILURE
@@ -91,7 +91,7 @@ function Invoke-ConfigGate {
         [Parameter(Mandatory)][string]$TestRoot,
         [Parameter(Mandatory)][string]$ConfigPath,
         [switch]$Skip,
-        [string]$SkipReason = '-NoConfigGate',
+        [string]$SkipReason = '-SkipPreCycleConfigCheck',
         [string]$CallerName = 'Test',
         [switch]$ExpectStorageConfigured
     )
@@ -101,7 +101,7 @@ function Invoke-ConfigGate {
     $startedAtUtc = [DateTime]::UtcNow.ToString('o')
     $capturedLines = [System.Collections.Generic.List[string]]::new()
     [string[]]$warningLines = @()
-    $gateScript = Join-Path $TestRoot 'Test-Config.ps1'
+    $gateScript = Join-Path $TestRoot 'Test-RunnerConfig.ps1'
     if (-not (Test-Path -LiteralPath $gateScript)) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_bfd82336e946d877' -Arguments @{ callerName = "$CallerName"; gateScript = "$gateScript" })
         return @{ passed = $true; exitCode = 0; skipped = $true; lines = $capturedLines.ToArray(); failureLines = @(); warningLines = $warningLines; structuredResult = $null; startedAtUtc = $startedAtUtc }
@@ -116,7 +116,7 @@ function Invoke-ConfigGate {
     }
     $pwshExe = Test.InnerSpawn\Get-PwshExePath
     # Only appended when asked for: the argument vector is a contract with
-    # Test-Config.ps1, and an unconditional flag would also have to be understood
+    # Test-RunnerConfig.ps1, and an unconditional flag would also have to be understood
     # by every stand-in gate script a test substitutes for it.
     $gateArgument = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $gateScript,
                       '-SkipSend', '-ConfigPath', $ConfigPath)
@@ -212,14 +212,14 @@ function Invoke-ConfigGate {
                 [void]$failureLines.Add($capturedLines[$i])
             }
         } else {
-            # Test-Config exited non-zero without producing a FAILURES
+            # Test-RunnerConfig exited non-zero without producing a FAILURES
             # block (e.g. a crash before Exit-WithSummary). Surface the
             # last few captured lines so the operator has a starting
             # point instead of an opaque "gate failed".
             $tail = $capturedLines | Select-Object -Last 20
             if ($tail.Count -gt 0) {
                 Write-Information "" -InformationAction Continue
-                $tailHeader = "Test-Config did not emit a FAILURES block. Last $($tail.Count) lines of its output:"
+                $tailHeader = "Test-RunnerConfig did not emit a FAILURES block. Last $($tail.Count) lines of its output:"
                 Write-Information $tailHeader -InformationAction Continue
                 [void]$failureLines.Add($tailHeader)
                 foreach ($t in $tail) {
@@ -252,7 +252,7 @@ function Invoke-ProjectStorageGate {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$RepoRoot,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [switch]$Skip
     )
     $gate = @{
@@ -264,7 +264,7 @@ function Invoke-ProjectStorageGate {
     if (-not (Get-Command Test-ProjectHostStorage -ErrorAction SilentlyContinue)) {
         Import-Module (Join-Path $PSScriptRoot 'Test.ConfigValidator.psm1') -DisableNameChecking
     }
-    $storage = Test-ProjectHostStorage -ProjectRoot (Join-Path $RepoRoot 'project') -HostType $HostType -RepoRoot $RepoRoot
+    $storage = Test-ProjectHostStorage -ProjectRoot (Join-Path $RepoRoot 'project') -HostPlatform $HostPlatform -RepoRoot $RepoRoot
     $gate.structuredResult = @{ storageAdmission = $storage }
     if ($storage.status -eq 'not-applicable') { return $gate }
     $message = "$($storage.reason) [$($storage.path)]"
@@ -278,7 +278,7 @@ function Invoke-ProjectStorageGate {
 }
 
 # --- REGION: Configuration gate artifacts
-function Write-ConfigGateArtifact {
+function Write-PreCycleConfigReport {
     <#
     .SYNOPSIS
         Persist the gate transcript and structured verdict for one runner attempt.
@@ -374,4 +374,4 @@ function Write-ConfigGateArtifact {
     return @{ recordPath = $recordPath; transcriptPath = $transcriptPath; attemptGeneration = $AttemptGeneration }
 }
 
-Export-ModuleMember -Function Invoke-ConfigGate, Invoke-ProjectStorageGate, Write-ConfigGateArtifact
+Export-ModuleMember -Function Invoke-PreCycleConfigCheck, Invoke-ProjectStorageGate, Write-PreCycleConfigReport

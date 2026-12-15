@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f3b71a-0d5c-46e8-9c02-8a41de6b7f35
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -39,7 +39,7 @@
     SHA-256 of the English source as it stood when the translation was
     written, with the review footer and the release tag of the
     verified-download URL normalized first, so a release sweep never makes a
-    row stale. A row carrying "origin": "machine" is a machine draft; a row
+    row stale. A row carrying "origin": "machine" is a machine translation; a row
     without it is an accepted translation. A source edit makes exactly that
     one row stale and leaves every other row alone; a document with no row is
     missing.
@@ -74,9 +74,9 @@
     each translation as written against them. Pass -Path to accept specific
     documents; without it, every document is accepted.
 .PARAMETER Machine
-    With -Accept, record the rows as machine drafts ("origin": "machine").
+    With -Accept, record the rows as machine translations ("origin": "machine").
     Without it, an accepted row carries no origin, so accepting a document
-    replaces a machine draft's marker.
+    replaces a machine translation's marker.
 .PARAMETER Path
     Restrict the run to source paths matching these values. Wildcards allowed.
     A value may be qualified with its repository -- 'yuruna:README.md' -- which
@@ -281,7 +281,7 @@ foreach ($tag in $Locale) {
     # nothing to check; only -Accept may record its first rows.
     if (-not $Accept -and -not $RepairLinks -and
         @($record.Values | Where-Object { [string]$_.locale -ceq $tag }).Count -eq 0) {
-        $summary.Add(("Test-DocTranslation [{0}]: 0 document(s), 0 problem(s), 0 machine draft(s)." -f $tag))
+        $summary.Add(("Test-DocTranslation [{0}]: 0 document(s), 0 problem(s), 0 machine translation(s)." -f $tag))
         continue
     }
     foreach ($doc in $selected) {
@@ -356,7 +356,7 @@ foreach ($tag in $Locale) {
                 if ($Machine) { $row['origin'] = 'machine' }
                 $record[$key] = $row
                 $accepted++
-                if (-not $Quiet) { Write-Output ("ACCEPT $label ($tag)" + $(if ($Machine) { ' as a machine draft' } else { '' })) }
+                if (-not $Quiet) { Write-Output ("ACCEPT $label ($tag)" + $(if ($Machine) { ' as a machine translation' } else { '' })) }
             }
             continue
         }
@@ -366,7 +366,7 @@ foreach ($tag in $Locale) {
             continue
         }
         if (-not $known) {
-            $problem.Add("$label has a $tag translation that was never recorded; run -Accept (or -Accept -Machine for a machine draft) to register it")
+            $problem.Add("$label has a $tag translation that was never recorded; run -Accept (or -Accept -Machine for a machine translation) to register it")
             continue
         }
         if ($known.sourceHash -cne $currentHash) {
@@ -376,15 +376,15 @@ foreach ($tag in $Locale) {
         foreach ($f in (Get-LinkFinding -TranslatedFull $translatedFull -Label $label)) { $problem.Add($f) }
         $isMachine = @($known.PSObject.Properties.Name) -contains 'origin' -and [string]$known.origin -ceq 'machine'
         if ($isMachine) {
-            $draft.Add("$label is a machine draft, not yet replaced by a professional translation")
+            $draft.Add("$label is a machine translation, not yet replaced by a professional translation")
         }
-        if (-not $Quiet) { Write-Output ("ok     $label ($tag, " + $(if ($isMachine) { 'machine draft' } else { 'accepted' }) + ')') }
+        if (-not $Quiet) { Write-Output ("ok     $label ($tag, " + $(if ($isMachine) { 'machine translation' } else { 'accepted' }) + ')') }
     }
     foreach ($p in $problem) { $allProblem.Add($p) }
     if (-not $RepairLinks -and -not $Accept) {
         foreach ($p in $problem) { Write-Output "  $p" }
         foreach ($d in $draft) { Write-Output "  $d" }
-        $summary.Add(("Test-DocTranslation [{0}]: {1} document(s), {2} problem(s), {3} machine draft(s)." -f
+        $summary.Add(("Test-DocTranslation [{0}]: {1} document(s), {2} problem(s), {3} machine translation(s)." -f
             $tag, @($selected).Count, $problem.Count, $draft.Count))
     }
 }
@@ -411,7 +411,7 @@ if ($Accept) {
         [IO.File]::WriteAllText($Manifest, $json, [Text.UTF8Encoding]::new($false))
     }
     Write-Output ''
-    $what = if ($Machine) { 'machine draft(s)' } else { 'accepted translation(s)' }
+    $what = if ($Machine) { 'machine translation(s)' } else { 'accepted translation(s)' }
     Write-Output "Recorded $accepted document(s) as $what; $($problem.Count) could not be accepted."
     if ($problem.Count -gt 0) { exit 1 }
     exit 0

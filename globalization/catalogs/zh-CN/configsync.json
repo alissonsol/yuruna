@@ -34,8 +34,8 @@
       "message": "此运行时未公开AesGcm.IsSupported（{message}）；假定该算法可用。"
     },
     "configsync.operator_7e06c62add5ec176": {
-      "sourceHash": "8fdf9b5511ad092d548554abca07b8c4e18566b76827654402ce17ae0f00eed6",
-      "message": "在{aliasScript}处未找到Set-HostAlias.ps1；请手动将“{iPAddress}  {name}”添加到hosts文件。"
+      "sourceHash": "51fe9e8d5ad3d92cc0f4ebb29715018db265bd78cd378b6387d87759f95e3954",
+      "message": "在{aliasScript}处未找到Set-HostAlias.ps1；请手动将“{ipAddress}  {name}”添加到hosts文件。"
     },
     "configsync.operator_88e60532873f2e23": {
       "sourceHash": "281da64e506ad5faca7a4464ac9de53a381862860bfc18fe32e387dd02d4234f",
@@ -70,8 +70,8 @@
       "message": "vaultKey已更新"
     },
     "configsync.operator_9d03f7dc75755f81": {
-      "sourceHash": "434ee94eff2d44ce1db3e688c5b41d945fd2708fd9bf7930398a80ae7e689438",
-      "message": "此宿主机的运行时不支持AES-GCM（{trim}上的PowerShell {pSVersion}），因此既无法解封凭据信封，也无法封装凭据信封。在升级PowerShell之前，此处的所有实验室令牌注册和config-sync凭据交换都会失败。原因不在代码、代理或凭据保管库。请运行test/lab/Lab-Diag.ps1进行确认，其中的AesGcm行会报告相同情况。"
+      "sourceHash": "d0cd514ccd556f50970ffbd56738a9362aff3cc47a7148e22efbda1f46ccdea9",
+      "message": "此宿主机的运行时不支持AES-GCM（{trim}上的PowerShell {psVersion}），因此既无法解封凭据信封，也无法封装凭据信封。在升级PowerShell之前，此处的所有实验室令牌注册和config-sync凭据交换都会失败。原因不在代码、代理或凭据保管库。请运行test/lab/Trace-LabTokenExchange.ps1进行确认，其中的AesGcm行会报告相同情况。"
     },
     "configsync.operator_9d1be9a1af0107c6": {
       "sourceHash": "6d1c4675a224436a5101fad956506271b6f025ec0f73731cc62f2ab89dcfb6c6",
@@ -206,8 +206,8 @@
       "message": "  此宿主机的架构定义中有而{referenceHost}没有的键（{count}个）——将使用模板默认值："
     },
     "configsync.operator_0bda1d154849ebae": {
-      "sourceHash": "899e430075ca166b4a7541c8723d2fe3d3f6d5d57496e0b78053f9df10a4d564",
-      "message": "Set-InternalAuthKey需要身份验证扩展：“{fn}”不可用。请先导入test/extension/authentication/default.psm1。"
+      "sourceHash": "11bc35bcc7c8008afe2b60d4409d1f073cab0f7d1e327ff403835fb6daeb86b0",
+      "message": "Set-InternalAuthenticationKey需要身份验证扩展：“{fn}”不可用。请先导入test/extension/authentication/default.psm1。"
     },
     "configsync.operator_0c6e2106f0eb6822": {
       "sourceHash": "f5426d9ea79caf3cbb1a3d8d83c58963948313473e02285aa2475009aa1e1669",
@@ -230,17 +230,17 @@
       "message": "vault-credential请求失败：{message}"
     },
     "configsync.operator_202dc5f92e411bb6": {
-      "sourceHash": "8f09e9538056749b2c4c41eac23afd60bac2ea697f747d6ec2039fb146ae1fc5",
-      "message": "参考宿主机{referenceHost}尚未与此宿主机的test.config.yml.template保持同步：\n{detail}\n  请从源头修复：在{referenceHost}上先运行“pwsh tools/Update-TestConfigNaming.ps1”，再运行“pwsh test/Test-Config.ps1”，然后重新运行此次同步。"
+      "sourceHash": "e500ee95d59a3242b9043abce54e366ef622acd925199bd729c1af7f62dc97e3",
+      "message": "参考宿主机{referenceHost}尚未与此宿主机的test.config.yml.template保持同步：\n{detail}\n  请从源头修复：在{referenceHost}上先运行“pwsh tools/Convert-RunnerConfig.ps1”，再运行“pwsh test/Test-RunnerConfig.ps1”，然后重新运行此次同步。"
     },
     "configsync.operator_21a32e8df2354bc6": {
-      "sourceHash": "4eb3863a4756c8b8f60bd869de7ac6c18525d46888b7599b3fa10aa63d73505a",
+      "sourceHash": "5e9674657b8e2fe8ae00befd8a7e78cf3ab4841add06b538e2ee0d7f2c6f041b",
       "origin": "machine",
-      "message": "已输入实验室令牌，但此宿主机指定的缓存代理均未在:9400上响应，因此无法在此兑换令牌。请单独注册后重新运行此次同步：pwsh test/lab/Set-LabToken.ps1 -LabToken {code} -CachingProxyService <proxy-address> -BounceHostService"
+      "message": "已输入实验室令牌，但此宿主机指定的缓存代理均未在:9400上响应，因此无法在此兑换令牌。请单独注册后重新运行此次同步：pwsh test/lab/Register-LabHost.ps1 -LabToken {code} -CachingProxyAddress <proxy-address> -RestartHostService"
     },
     "configsync.operator_21d662e284475037": {
-      "sourceHash": "deb792ee47a182ea9cfc45029bcb4747256a053c89ed82068c6c607eda51ba10",
-      "message": "针对“{name}”的sudo Set-HostAlias以退出码{lASTEXITCODE}退出；请手动将“{iPAddress}  {name}”添加到/etc/hosts。"
+      "sourceHash": "b86d91b264596cb78434fe74a69ee67a114c66063f8892fa4ceb949cb45e094d",
+      "message": "针对“{name}”的sudo Set-HostAlias以退出码{lastExitCode}退出；请手动将“{ipAddress}  {name}”添加到/etc/hosts。"
     },
     "configsync.operator_2273c132a7fe499b": {
       "sourceHash": "d5db0d753b0c1c03048414ed1d6f51392b2b014c1a933476e862ab9a9aee5e73",
@@ -272,13 +272,13 @@
       "message": "已保留本地值“{localProj}”"
     },
     "configsync.operator_562b56f7b48a5230": {
-      "sourceHash": "b18cdd16ee6dc12460abce6392424530e422f0d805f7c2825477a925bce4be45",
-      "message": "Test-Config.ps1报告失败（退出码{validationExit}）；请查看上方输出。"
+      "sourceHash": "14e4db717340fa2e3c51f1e6bb1995adcd873a24d4d5be41ecbe7e5585818766",
+      "message": "Test-RunnerConfig.ps1报告失败（退出码{validationExit}）；请查看上方输出。"
     },
     "configsync.operator_67b60623c8140b5b": {
-      "sourceHash": "f279e9de27eac1c6296e52a3de1cc4153f7fe4dda4843456adc0354b0f4f632e",
+      "sourceHash": "496e1f63a84f7b775aa7aaf98792ca554754b97cd1749c846fc158a31f3e5b1d",
       "origin": "machine",
-      "message": "{referenceHost}未配置内部身份验证密钥，因此无法向对等宿主机提供凭据。请使用Yuruna宿主机仪表板上显示的实验室令牌注册两台宿主机（在{referenceHost2}上运行：pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceHostService），然后重新运行此次同步。"
+      "message": "{referenceHost}未配置内部身份验证密钥，因此无法向对等宿主机提供凭据。请使用Yuruna宿主机仪表板上显示的实验室令牌注册两台宿主机（在{referenceHost2}上运行：pwsh test/lab/Register-LabHost.ps1 -LabToken <dashboard-code> -RestartHostService），然后重新运行此次同步。"
     },
     "configsync.operator_265250e5e60166b6": {
       "sourceHash": "369177985dc1102ec6cda1b21c1cff51b6152464fb8f7a94e45642f9f0e353a0",

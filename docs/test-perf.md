@@ -14,7 +14,7 @@ The goal is **facts, not classification**: each row records what
 happened. "Yellow tile" / regression detection is a *read-time*
 computation against a rolling baseline -- never baked into the log.
 
-Source: [`test/modules/Test.Perf.psm1`](../test/modules/Test.Perf.psm1).
+Source: [`test/modules/Test.Performance.psm1`](../test/modules/Test.Performance.psm1).
 
 ---
 
@@ -437,7 +437,7 @@ for tomorrow's yellow tier.
 
 The emitter is wired into the runner at three points:
 
-1. **`Test.RunnerInnerLoop.psm1`** calls `Start-PerfCycle` once per
+1. **`Test.InnerRunner.psm1`** calls `Start-PerfCycle` once per
    cycle, right after the cycle-start host diagnostic is captured --
    hash-stores the diagnostic, opens the cycle's JSONL file, stamps
    the two commit SHAs. An orchestrated cycle opens it in
@@ -453,8 +453,8 @@ The emitter is wired into the runner at three points:
    `Add-PerfWaitPoll` at the top of every poll pass.
 
 Phase rows (above) come from `Write-RunnerPhase`/`Clear-RunnerPhase`
-(`Test.RunnerHeartbeat`), the cycle end of `Test.RunnerInnerLoop`, and
-`Write-OuterCyclePhase` and the failure pause in `Test.RunnerOuterLoop`.
+(`Test.RunnerHeartbeat`), the cycle end of `Test.InnerRunner`, and
+`Write-OuterCyclePhase` and the failure pause in `Test.OuterRunner`.
 
 Every entry point is defensive: a missing module, missing
 `YURUNA_RUNTIME_DIR`, or a sequence with no frontmatter all degrade to
@@ -487,6 +487,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

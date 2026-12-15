@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 426b49a6-dfe5-4532-ab37-a68c35084d07
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -108,7 +108,7 @@ BeforeDiscovery {
             }
         })
     $script:ToolCase = @(
-        @{ Tool = 'tools/Test-RegionAnchors.ps1' }
+        @{ Tool = 'tools/Test-RegionAnchor.ps1' }
         @{ Tool = 'tools/Update-LinkCatalog.ps1' }
     )
 }

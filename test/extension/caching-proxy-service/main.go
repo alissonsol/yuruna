@@ -88,14 +88,14 @@ type daemon struct {
 	// The three the lab dashboard is built from. aggregatorURL and poolClient
 	// answer where each extension service is; grafanaURL answers which
 	// dashboards exist. All three are read over loopback at request time -- see
-	// landing.go for why nothing there is cached.
+	// lab_dashboard.go for why nothing there is cached.
 	aggregatorURL string
 	grafanaURL    string
 	poolClient    *pool.Client
 	mirror        *mirrorRelay
-	// hostNames are the names, besides its addresses, host name and
+	// hostnames are the names, besides its addresses, hostname and
 	// localhost, that requests may carry in Host to reach this daemon.
-	hostNames []string
+	hostnames []string
 }
 
 func main() {
@@ -106,15 +106,15 @@ func main() {
 	squidPassword := flag.String("squid-mgr-password-file", "", "file holding the cachemgr_passwd for the manager pages; empty for none")
 	registryURL := flag.String("registry-url", "http://127.0.0.1:5000", "base URL of the zot registry; empty disables the registry read")
 	metaURL := flag.String("meta-url", "http://127.0.0.1", "base URL serving /zot-meta, the metadata exporter's Prometheus text")
-	shareRoot := flag.String("share-root", "/var/lib/yuruna", "directory holding the zot canary and prewarm records")
+	shareRoot := flag.String("share-root", "/var/lib/yuruna", "directory holding the zot canary and cache warming records")
 	aggregatorURL := flag.String("aggregator-url", "", "pool-aggregator base URL, for the presence beacon and the lab-token gate")
 	hostID := flag.String("host-id", "", "this host's stable id; empty disables the beacon")
 	presenceInterval := flag.Duration("presence-interval", defaultPresenceInterval, "re-announce cadence; 0 disables the beacon")
-	authTokenFile := flag.String("auth-token-file", "", "file holding the internal authentication key; absent disables the bearer path")
+	internalAuthenticationKeyFile := flag.String("auth-token-file", "", "file holding the internal authentication key; absent disables the bearer path")
 	squidBinary := flag.String("squid-binary", "squid", "squid binary used for `-k reconfigure`")
 	parserURL := flag.String("parser-url", "http://127.0.0.1:9302", "base URL of the caching-proxy-parser-service on this VM, whose recent-request tail this service republishes; empty disables it")
 	grafanaURL := flag.String("grafana-url", "http://127.0.0.1:3000", "base URL of Grafana on this VM, asked which dashboards exist for the lab dashboard; empty lists them all as unavailable")
-	allowedHostNames := flag.String("allowed-host-names", "", "comma-separated names the management API answers to in the Host header besides its addresses, this VM's host name and localhost; a request naming any other host is refused (421)")
+	allowedHostnames := flag.String("allowed-host-names", "", "comma-separated names the management API answers to in the Host header besides its addresses, this VM's hostname and localhost; a request naming any other host is refused (421)")
 	flag.Parse()
 	if mirrorOptions.Role != "management" {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -137,7 +137,7 @@ func main() {
 		aggregatorURL:    strings.TrimRight(*aggregatorURL, "/"),
 		grafanaURL:       strings.TrimRight(*grafanaURL, "/"),
 		mirror:           newMirrorRelay(*mirrorOptions),
-		hostNames:        hostcheck.ParseNames(*allowedHostNames),
+		hostnames:        hostcheck.ParseNames(*allowedHostnames),
 	}
 	// The same read client the other services use, so the lab dashboard resolves
 	// an extension area exactly the way the dashboard's Extension hosts cell
@@ -152,7 +152,7 @@ func main() {
 	d.gate = labgate.New(labgate.Options{
 		Language: *pageLanguage, AllowPseudoLocale: *pageAllowPseudo,
 		AggregatorURL: *aggregatorURL,
-		BearerToken:   readTrimmedFile(*authTokenFile),
+		BearerToken:   readTrimmedFile(*internalAuthenticationKeyFile),
 		ProofAudience: "svc-caching-proxy-service",
 		CookieName:    "yuruna_caching_proxy_service",
 		Audit: func(ip, outcome, detail string) {
@@ -187,7 +187,7 @@ func main() {
 		MaxHeaderBytes:    1 << 20,
 	}
 	log.Printf("caching-proxy-service %s (%s mode) listening on %s, squid at %s", version, d.mode, *httpAddr, *squidAddr)
-	log.Printf("caching-proxy-service answers to any address, localhost, this VM's host name and the configured names [%s]; a request naming another host is refused", strings.Join(d.hostNames, ", "))
+	log.Printf("caching-proxy-service answers to any address, localhost, this VM's hostname and the configured names [%s]; a request naming another host is refused", strings.Join(d.hostnames, ", "))
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -256,7 +256,7 @@ func (d *daemon) routes() http.Handler {
 	// off the LAN. Distinct from the index above, which is this SERVICE's
 	// statistics page and is what the lab dashboard's own Caching proxy row
 	// links to.
-	mux.HandleFunc("GET /landing", d.handleLanding)
+	mux.HandleFunc("GET /landing", d.handleLabDashboard)
 
 	// Any page an operator opens can make the browser POST here, so a
 	// cross-site unsafe request is refused on top of the session cookie's
@@ -264,7 +264,7 @@ func (d *daemon) routes() http.Handler {
 	// Sec-Fetch-Site and pass; this service's own pages are same-origin. A
 	// page whose own name resolves here is same-origin too, which is why the
 	// Host check runs first, on the names Apache forwards as well.
-	check := hostcheck.New(hostcheck.Options{Language: *pageLanguage, AllowPseudoLocale: *pageAllowPseudo, Names: d.hostNames})
+	check := hostcheck.New(hostcheck.Options{Language: *pageLanguage, AllowPseudoLocale: *pageAllowPseudo, Names: d.hostnames})
 	return check.Handler(http.NewCrossOriginProtection().Handler(mux))
 }
 
@@ -282,7 +282,7 @@ func (d *daemon) handleHostInfo(w http.ResponseWriter, _ *http.Request) {
 		"version":     version,
 		"mode":        string(d.mode),
 		"serverIps":   hostinfo.IPLines(),
-		"hostName":    hostinfo.HostName(),
+		"hostName":    hostinfo.Hostname(),
 	})
 }
 

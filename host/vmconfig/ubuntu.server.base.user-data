@@ -633,8 +633,8 @@ APT_PROXY_BLOCK_PLACEHOLDER
           capture_probe 'mount namespaces' lsns --type mnt --output NS,NPROCS,PID,USER
           # fuser/lsof can include other bind mounts of the same file system;
           # correlate these candidates with mount IDs and /proc references.
-          capture_probe 'filesystem users of /target/run (requires a mountpoint)' fuser -vmM /target/run
-          capture_probe 'open files on the /target/run filesystem' lsof -nP +f -- /target/run
+          capture_probe 'file system users of /target/run (requires a mountpoint)' fuser -vmM /target/run
+          capture_probe 'open files on the /target/run file system' lsof -nP +f -- /target/run
       } > "$MOUNTSNAP" 2>&1
       # Capture route evidence before uploads; ordinary installer logs can be empty.
       NETSNAP=$(mktemp 2>/dev/null || echo /tmp/yuruna-netsnap.txt)

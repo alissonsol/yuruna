@@ -2,7 +2,9 @@
 
 <a id="test-runner----setup-outer-loop-dispatcher-watchdog-and-state-machine"></a>
 
-# Test runner setup and outer loop
+<a id="test-runner-setup-and-outer-loop"></a>
+
+# Test runner setup and outer runner
 
 Please read the **Administrator Risk Warning** section of the
 [Yuruna License](../LICENSE.md).
@@ -19,7 +21,7 @@ that tier's architecture and operations. For how `test/` as a whole is put
 together, see [Test harness architecture](test-harness.md).
 
 The test loop in
-[`test/modules/Test.RunnerOuterLoop.psm1`](../test/modules/Test.RunnerOuterLoop.psm1)
+[`test/modules/Test.OuterRunner.psm1`](../test/modules/Test.OuterRunner.psm1)
 is what makes the test runner resilient. Each pass updates the repository,
 re-reads `test.config.yml`, refreshes base images on a configurable cadence,
 then walks the cycle plan resolved from `test.runner.yml` -- creating a fresh
@@ -57,7 +59,7 @@ spawning a separate inner runner.
 While a host repair runs, every one of these steps is held; see
 [Host repair and the runner](#host-repair-and-the-runner).
 
-A framework update failure in the outer loop is a yellow preflight failure. Its retained attempt
+A framework update failure in the outer runner is a yellow preflight failure. Its retained attempt
 record explains the failed update, while the previous completed cycle keeps its
 original verdict and counters. The runner retries without starting a guest cycle.
 An ordinary update follows the configured branch rather than comparing CalVer
@@ -119,9 +121,9 @@ the local machine.
   - **Do not leave the password in open text files and sticky notes.**
   - Log in using the test account.
   - Execute the install script one-liners for your host, per the [install](../install/README.md) instructions.
-  - Run the `Enable-TestAutomation.ps1` script that ships under your host type:
+  - Run the `Enable-TestAutomation.ps1` script that ships under your host platform:
 
-    | Host type | Script |
+    | Host platform | Script |
     |-----------|--------|
     | `host.windows.hyper-v` | [`host/windows.hyper-v/Enable-TestAutomation.ps1`](../host/windows.hyper-v/Enable-TestAutomation.ps1) |
     | `host.macos.utm`       | [`host/macos.utm/Enable-TestAutomation.ps1`](../host/macos.utm/Enable-TestAutomation.ps1) |
@@ -156,7 +158,9 @@ operator can do happen on that run:
   blocking on a multi-gigabyte download mid-cycle.
   - **The Windows 11 ISO may need a manual download** (an image-provider
     limitation): if neither a download agent nor Fido (Hyper-V and UTM
-    only) can fetch it, follow the instructions in each `Get-Image.ps1`.
+    only) can fetch it, follow the `image_media_required` recovery steps in
+    the failure report. The [manual folder](download-agent.md#4268e4cb-0007)
+    lets one ISO serve multiple hosts.
 
 <a id="42f909ad-0006"></a>
 
@@ -225,7 +229,7 @@ Either way a refusal records that the start's launch ended cleanly, so a repair
 does not take it for a crashed runner to restart -- except while a live
 runner owns `runner.pid`, whose launch record is that runner's.
 
-An `Invoke-TestProject` or `Debug-TestSequence` run holds the runtime's
+An `Invoke-ProjectCycle` or `Debug-TestSequence` run holds the runtime's
 one-shot lease (`oneshot.pid` + `oneshot.start`) from before its first
 side effect until it exits, and the runner refuses to start while a live
 process holds it, naming the PID and the lease file. It reads the lease
@@ -237,7 +241,7 @@ A host repair reads the lease each time it has closed the runner gate
 before a repair step, and runs no step while a live process holds it
 (reason code `oneshot-active`); an unproven holder is reported once and
 does not stop the repair. A workload session
-(`test/service/Invoke-WorkloadSession.ps1`) holds the same lease from
+(`test/service/Start-WorkloadSessionWorker.ps1`) holds the same lease from
 session start to session end, so the runner does not start and a host
 repair runs no repair step while a session is open; the session has no
 idle expiry.
@@ -251,7 +255,7 @@ The cycle planner (`Test.SequencePlanner.Resolve-CyclePlan`) parses
 is missing, the inner runner's `try`/`catch` turns the throw into a
 `Write-Warning` -- a stream the per-cycle log does not capture -- and falls
 back to the legacy `guestSequence` list. That fallback leaves
-`Start-GuestOS` with no sequence names, so the step is recorded as
+`Invoke-GuestOSSequence` with no sequence names, so the step is recorded as
 `skipped` in `status.json` with no line in the cycle log.
 
 The condition is not transient, so the outer runner surfaces it once at
@@ -263,7 +267,7 @@ only the transient console Warning stream. Fix with:
 Install-Module powershell-yaml -Scope CurrentUser
 ```
 
-or re-run `host/<host type>/Enable-TestAutomation.ps1`.
+or re-run `host/<host platform>/Enable-TestAutomation.ps1`.
 
 <a id="42f909ad-000a"></a>
 
@@ -273,14 +277,14 @@ or re-run `host/<host type>/Enable-TestAutomation.ps1`.
 
 The gate blocks startup when `test.config.yml`, the extension configs,
 `vault.yml`, or `users.yml` are in a state that would make the first
-cycle's `New-VM`/`Start-GuestOS` fail in a confusing way.
-[`Test-Config.ps1`](../test/Test-Config.ps1) is the single source of
+cycle's `New-YurunaVM`/`Invoke-GuestOSSequence` fail in a confusing way.
+[`Test-RunnerConfig.ps1`](../test/Test-RunnerConfig.ps1) is the single source of
 validation rules -- schema, completeness, and cross-references -- and
 calling it as a startup gate turns it from an operator tool into a hard
 production guardrail (`users.yml` strict mode, the
 vaultKey-resolves-in-`vault.yml` check, and the rest).
 
-The gate always runs `Test-Config.ps1` with `-SkipSend`. Its notification
+The gate always runs `Test-RunnerConfig.ps1` with `-SkipSend`. Its notification
 path is a smoke test for an operator-initiated run, not a cycle event;
 delivering an email on every outer relaunch would flood the
 `subscribers["config.smoke"]` list.
@@ -295,23 +299,23 @@ and discard every stage already built. Nested `Debug-TestSequence` stages
 spawned by host actions therefore inherit the cycle's verdict rather than
 re-gating -- a standalone `Debug-TestSequence` still gates for itself.
 
-Bypass with `-NoConfigGate` for ad-hoc runs and dev iteration against
+Bypass with `-SkipPreCycleConfigCheck` for ad-hoc runs and dev iteration against
 an in-progress edit. It forwards from the outer runner to the cycle, so
 one switch covers both:
 
 ```
-pwsh test/Start-TestRunner.ps1 -NoConfigGate
+pwsh test/Start-TestRunner.ps1 -SkipPreCycleConfigCheck
 ```
 
-A failed gate logs the raw `Test-Config.ps1` exit code for diagnostics but
+A failed gate logs the raw `Test-RunnerConfig.ps1` exit code for diagnostics but
 exits through the canonical Ok/Failure contract, like every other exit
 path in the entry point: the exit surface is binary (0 = ran a cycle loop,
 1 = refused or failed) so CI consumers need no per-script code lookup.
 
-`Invoke-ConfigGate` returns the child's whole transcript as `lines` on
+`Invoke-PreCycleConfigCheck` returns the child's whole transcript as `lines` on
 every path, including a green one. The console still sees nothing on a
 pass -- a green gate is silent, like every other preflight -- but a caller
-that keeps a run log can file it there. `install/setup.ps1` does exactly
+that keeps a run log can file it there. `install/Invoke-YurunaSetup.ps1` does exactly
 that, at `CHILD` level, so the warnings the gate raised about the machine
 (an unreachable server, a missing vault credential, a skipped active
 preflight) survive the terminal. A caller with nowhere to file a
@@ -322,21 +326,21 @@ storage was supposed to have been stood up before it ran. An absent or
 half-populated `networkStorage` pool tier is ordinary on a host that never
 asked for shared storage, and is proof that nothing landed on one that
 did; the gate cannot tell those apart by reading the file. Only
-`install/setup.ps1` passes it, and only when `storage.kind` is not
-`none` -- an operator running `Test-Config.ps1` by hand is unaffected.
+`install/Invoke-YurunaSetup.ps1` passes it, and only when `storage.kind` is not
+`none` -- an operator running `Test-RunnerConfig.ps1` by hand is unaffected.
 
 <a id="42f909ad-000b"></a>
 
 ## Public surface
 
-`Invoke-RunnerOuterLoop -State <hashtable>` is the entry point: it returns
+`Start-OuterRunner -State <hashtable>` is the entry point: it returns
 when `State.ShutdownState['Requested']` flips. Everything else the module
 exports -- the git probes, the config readers, the pool-storage helpers, the
 outer log writer -- is exported so a future test fixture or alternate driver
 (a one-shot CI variant) can reuse them instead of re-implementing them.
 
 The authoritative list is the `Export-ModuleMember` block at the end of
-[`Test.RunnerOuterLoop.psm1`](../test/modules/Test.RunnerOuterLoop.psm1), and
+[`Test.OuterRunner.psm1`](../test/modules/Test.OuterRunner.psm1), and
 each function carries its own comment-based help. A hand-copied table here
 would only drift from it.
 
@@ -344,7 +348,7 @@ would only drift from it.
 
 ## State hashtable
 
-`Invoke-RunnerOuterLoop` reads no caller-scope variables implicitly.
+`Start-OuterRunner` reads no caller-scope variables implicitly.
 Every value the loop needs is threaded through `-State`. The 14
 required keys, validated at entry:
 
@@ -352,9 +356,9 @@ required keys, validated at entry:
 |---|---|---|
 | `RepoRoot` | `[string]` | Framework repo root for the upstream update calls. |
 | `ConfigPath` | `[string]` | Resolved `test.config.yml` path. |
-| `InnerScript` | `[string]` | Absolute path to `Invoke-TestRunnerInnerLoop.ps1`. |
+| `InnerScript` | `[string]` | Absolute path to `Invoke-InnerRunner.ps1`. |
 | `PwshExe` | `[string]` | `pwsh` binary to invoke (operator's choice). |
-| `ArgList` | `[string[]]` | Argv built by `Test.InnerSpawn\New-InnerRunnerArgList`. |
+| `ArgList` | `[string[]]` | Argv built by `Test.InnerSpawn\New-InnerRunnerArgumentList`. |
 | `ForwardEnvSnapshot` | `[hashtable]` | Launch-time `YURUNA_*` env-var snapshot. |
 | `ShutdownState` | `[hashtable]` | Reference-shared with the caller's Ctrl+C handler. Flipping `['Requested']` ends the loop. |
 | `NoGitPull` | `[bool]` | Skip the framework update (operator's `-NoGitPull` switch). |
@@ -365,13 +369,13 @@ required keys, validated at entry:
 | `StepTimeoutSecondsDefault` | `[int]` | Watchdog default (overridden per-cycle by `cycle.stepTimeoutSeconds`). |
 | `WatchdogPollSeconds` | `[int]` | Watchdog poll cadence (default 30 s). |
 
-A missing key throws `Invoke-RunnerOuterLoop: -State is missing
+A missing key throws `Start-OuterRunner: -State is missing
 required key '<name>'.` at entry, catching wiring bugs at the
 entry-point edit site rather than mid-cycle.
 
 The timing keys (the failure-pause cap, the poll and retry sleeps, the
 watchdog and cycle bounds) come from one table, `Get-RunnerTunableDefault` in
-`Test.RunnerOuterLoop.psm1`: the outer runner and the cycle worker
+`Test.OuterRunner.psm1`: the outer runner and the cycle worker
 both build their state from it, so the value tuned there is the one the
 cycle worker -- which arms the watchdog -- uses. The `cycle` keys
 of `test.config.yml` still override the three timeouts.
@@ -392,7 +396,7 @@ dispatches, and all three may be absent:
 
 | Key | Type | Purpose |
 |---|---|---|
-| `RunnerHandoff` | `[hashtable]` | A handoff the next dispatch runs as a preflight chain: `TokenId`, `RequestId`, `Purpose`, `Generation`. `Start-TestRunner.ps1` sets it on a resumed start; the automatic repair decision sets it for the outer runner. |
+| `RunnerHandoff` | `[hashtable]` | A handoff the next dispatch runs as a preflight chain: `TokenId`, `RequestID`, `Purpose`, `Generation`. `Start-TestRunner.ps1` sets it on a resumed start; the automatic repair decision sets it for the outer runner. |
 | `HandoffBarrierRequestId` | `[string]` | The request whose held-control barrier the next ordinary cycle carries. Cleared once a cycle completes. |
 | `RunnerGateHoldSeconds` | `[int]` | The interruptible hold between dispatches while a host operation holds the runner (default 15). |
 
@@ -414,15 +418,15 @@ a clock correction neither ends the pause early nor stretches it by an hour.
 | Project commit | `git ls-remote <projectUrl> HEAD` | Same `ls-remote` at poll time |
 | Local config edit | `Get-OuterConfigMtime` | Same call at poll time; `-ne` comparison handles changed / created / deleted in one shot |
 | Status-UI start request | (none) | Existence of `$YURUNA_RUNTIME_DIR/control.cycle-restart` |
-| Auto-remediation (default off) | (none) | The failure's class is one the [remediation dispatcher](failure-schema.md#remediation-dispatcher) maps to a clearly-safe retry, the [recovery ledger](failure-schema.md#recovery-result-and-ledger) still has budget for the failure's fingerprint, and the class has runner-minutes left in its 24 h budget |
-| Recovery probe (default off, with auto-remediation) | (none) | The probe registered for a host condition (`hypervisor_unresponsive`, `host_network_degraded`, `pool_storage_full`) says it has cleared |
+| Automatic repair (default off) | (none) | The failure's class is one the [remediation dispatcher](failure-schema.md#remediation-dispatcher) maps to a clearly-safe retry, the [recovery ledger](failure-schema.md#recovery-result-and-ledger) still has budget for the failure's fingerprint, and the class has runner-minutes left in its 24 h budget |
+| Recovery probe (default off, with automatic repair) | (none) | The probe registered for a host condition (`hypervisor_unresponsive`, `host_network_degraded`, `pool_storage_full`) says it has cleared |
 
 Network / IO failure on any individual probe is treated as "no
 change for now" (return `$null` / unchanged baseline) so a flaky
 network can't cut a pause short and a missing config file can't
 crash the loop.
 
-The auto-remediation trigger is one of the bounded repairs described under
+The automatic repair trigger is one of the bounded repairs described under
 [Recovery after a failed cycle](#recovery-after-a-failed-cycle). Its attempt budget
 is kept in the recovery ledger (`runtime/recovery.ledger.ndjson`), keyed by the
 failure's fingerprint, and not in the outer runner: a runner restart does not hand
@@ -432,9 +436,9 @@ classify as clearly-safe keeps the full failure pause.
 
 [`Test.FailureTaxonomy`](../test/modules/Test.FailureTaxonomy.psm1) defines
 four independent choices for each failure class. `UnattendedRetry` lets the
-outer loop end a pause early. `WarmResume` permits resuming a step in place.
+outer runner end a pause early. `WarmResume` permits resuming a step in place.
 `TransientNetwork` identifies transport failures the network checks can retry.
-`GuestRebuild` lets the inner loop rebuild a guest once in the same cycle
+`GuestRebuild` lets the inner runner rebuild a guest once in the same cycle
 after a startup or workload failure. A class without a route gets none of
 these options.
 
@@ -512,7 +516,7 @@ Six files are wiped before the watchdog is armed, each for its own reason.
 | `runner.stepHeartbeat` | The symmetric trap: the watchdog would see an hours-old mtime and kill the new inner before it started its first step. |
 | `last_failure.json` | `Invoke-Sequence` removes it at the start of each sequence, but between the previous cycle's failure and the new cycle's first sequence there is a multi-second window where a dashboard or host-service reader sees stale cycle-N failure context attached to cycle N+1. Pre-spawn deletion closes that window. |
 | `runner.phase` | It selects the watchdog's TIGHT preamble bound, so a copy left behind by a killed inner would apply that bound to the next cycle's sequence steps and kill healthy long ones. The new inner re-creates it within its first second; until then its absence means the loose bound, which is the safe direction. |
-| `break-active.json` | Written by the `breakpoint` sequence action when a breakpoint parks the cycle, and removed on resume. Restarting only `Start-TestRunner.ps1` while a breakpoint is active leaves the file behind, and the first new-cycle step's Gate #1 then hangs the cycle waiting on a breakpoint nobody set. Host-service startup sweeps it too, but the runner can start without the host service, so both startup paths clean it. |
+| `break-active.json` | Written by the `breakpoint` action when a breakpoint parks the cycle, and removed on resume. Restarting only `Start-TestRunner.ps1` while a breakpoint is active leaves the file behind, and the first new-cycle step's Gate #1 then hangs the cycle waiting on a breakpoint nobody set. Host-service startup sweeps it too, but the runner can start without the host service, so both startup paths clean it. |
 
 A [handoff preflight cycle](#handoff-and-preflight) wipes only `inner.pid`,
 `inner.start`, `runner.stepHeartbeat` and `runner.phase`. It keeps
@@ -570,7 +574,7 @@ cycle on a host whose hypervisor tooling is broken and says so; the failure paus
 and the next loop asks again.
 
 Every verdict, `clear` included, is written to `runtime/vm-admission.json`
-(`state`, `reason`, `occupants`, `stoppedVms`, `probes`, `detail`, `hostType`,
+(`state`, `reason`, `occupants`, `stoppedVms`, `probes`, `detail`, `hostPlatform`,
 `observedUtc`) so a later verdict replaces an earlier refusal. `stoppedVms`
 holds each guest the stop was issued to, as its hypervisor reported it just
 before (`Get-VMPlatformState`: `{name, state, uptimeSeconds, createdUtc}`, plus
@@ -596,7 +600,7 @@ cycle, pull, or sweep VMs; when it is done, it hands the host back to a runner
 without an operator. Three mechanisms carry that: the runner gate, the handoff,
 and the held-control barrier. The gate and handoff records live in
 `Test.SingleInstance`, which the loop, the cycle worker and the inner all
-consult; the barrier runs in the inner (`Test.RunnerInnerLoop`).
+consult; the barrier runs in the inner (`Test.InnerRunner`).
 
 **Moving a host to 2026.11.23.** That release renamed this operation from host refresh to
 host repair, with no old name kept: the route, headers, proof prefixes, private root,
@@ -609,7 +613,7 @@ then has to be removed by hand (`migration-conflict`). On each host, stop the ru
 status listener and the host controller (on Ubuntu KVM, `sudo systemctl stop
 yuruna-host-controller`; killing the process or rebooting starts the old controller again,
 which holds its lock in the old directory), and confirm the host address beacon
-(`Invoke-HostAddressBeacon.ps1`) has exited before you pull: it ends on its own within
+(`Start-HostAddressBeacon.ps1`) has exited before you pull: it ends on its own within
 about 15 seconds of the host service stopping, but it stays on the old code if a new
 host service starts first. Then pull and start the runner again; **Update host** and a
 repair cannot deliver the change, because the old controller and the new runner would use
@@ -763,8 +767,8 @@ A repair that had to reclaim the runner restarts it from its launch record:
 `runner-launch.<runtime key>.record` under `$HOME/.yuruna/host-repair/`,
 written by `Start-TestRunner.ps1` after it wins its pidfile. The record holds
 the six operator options with their resolved values (`-ConfigPath`,
-`-NoGitPull`, `-NoHostService`, `-NoConfigGate`, `-CycleDelaySeconds`,
-`-logLevel`), the working directory, the runtime directory and the forwarded
+`-NoGitPull`, `-NoHostService`, `-SkipPreCycleConfigCheck`, `-CycleDelaySeconds`,
+`-LogLevel`), the working directory, the runtime directory and the forwarded
 `YURUNA_*` environment. It is validated against the runner script's own
 parameter metadata before any launch, so it never replays a command line. A
 runner that could not write one says so at startup; a later repair then cannot
@@ -852,7 +856,7 @@ its session ends. After deploying a replacement, Enable terminates an idle
 controller session. A claimed or unconfirmable session is preserved and
 `session-restart-pending` records the deferred restart for a later Enable run.
 The shim starts
-`test/lab/Invoke-HostUpdateController.ps1` from a **snapshot**, a private copy under
+`test/lab/Start-HostUpdateController.ps1` from a **snapshot**, a private copy under
 `host-controller/versions/<hash>/` of the code the controller runs (`automation/`,
 `test/modules/` without the test files, the generated PowerShell catalogs, the locale
 manifests, and the controller and step scripts), named by the first 16 hex digits of a
@@ -893,7 +897,7 @@ phases of the `restart` scope, and in between the three of the `full` scope:
 
 | Phase | Bound | What it does | When it fails |
 | --- | --- | --- | --- |
-| `preflight` | 60 s | Refuses before anything changes: the private root's file system does not qualify for the locks, the home directory cannot be verified, a one-shot run holds the host, a VM is kept for diagnosis, on macOS the session cannot start a working runner (`session_unusable`: an SSH login, not the desktop session, or a privacy grant read as denied), the runner is to be started and its launch record or its sudo rule is missing, or the scope is `full` and the host does not list it now. | `refused`, with the reason and its remedy |
+| `preflight` | 60 s | Refuses before anything changes: the private root's file system does not qualify for the locks, the home directory cannot be verified, a one-shot run holds the host, a VM is kept for diagnosis, on macOS the session cannot start a working runner (`session_unusable`: an SSH login, not the desktop session, or a privacy grant read as denied), the runner is to be started and its launch record or its sudoers rule is missing, or the scope is `full` and the host does not list it now. | `refused`, with the reason and its remedy |
 | `drain` | `drainSeconds` | Closes the runner gate with the controller as its owner (role `controller`), so the resident starts no cycle and no pull, then waits for the running cycle: no cycle worker alive on two checks five seconds apart, or the cycle parked on **Pause after cycle** on two checks. `-Drain now` goes on at once. | Gate opened; `drain_timeout`, or `refused` for a one-shot run or a diagnostic hold |
 | `stop_runner` | 120 s | Records once what the last phase will do (start the runner when it is running or its last exit was not clean), then stops the inner, the cycle worker and the resident, each by identity. | Gate opened; `stop_failed` |
 | `update_source` | 300 s | The framework update a cycle runs, with the runner's recorded options and configuration; skipped under `-NoGitPull`. `expectCommit` is checked here. A checkout whose host-update protocol number changed gets a new snapshot, and the controller continues from it. | Restore; `failed_restored` |
@@ -912,9 +916,9 @@ a step child that is still alive instead of starting a second one, also one the 
 does not name yet (it is found by its command line), and using the result of one that
 finished while no controller watched it. After a reboot it starts the listener first,
 whatever the update was doing. Restore gives back what
-the update took away -- the transient units and the sudo rule of the `full` scope, the
+the update took away -- the transient units and the sudoers rule of the `full` scope, the
 listener, then the runner on the checkout as it is, or the gate when no runner is to start.
-On KVM the `install` and `enable` phases run their work as root through a temporary sudo
+On KVM the `install` and `enable` phases run their work as root through a temporary sudoers
 rule, `/etc/sudoers.d/yuruna-host-update`, written through the runner's passwordless `tee`
 after `visudo -cf` and confirmed with `sudo -n -k true`; root starts the transient timer
 `yuruna-host-update-expire`, which removes the rule at the phase's bound plus two minutes,
@@ -956,7 +960,7 @@ controller writes `released` within seconds; with no controller it takes both lo
 itself, refuses while a step child of the update is still alive (on Windows also while the
 shim's PowerShell upgrade may still run), ends the transient units of the `full` scope (on
 macOS the process tree of its installer or `Enable-TestAutomation`) and removes the
-temporary sudo rule, opens the gate, starts nothing and writes `released` with
+temporary sudoers rule, opens the gate, starts nothing and writes `released` with
 what was still owed. A
 claimed update that is not recovering cannot be released while its controller runs; the
 command names the controller's process id.
@@ -964,7 +968,7 @@ command names the controller's process id.
 On macOS, release identifies the update's `Enable-TestAutomation` process by
 the checkout it runs from. It accepts the controller's recorded checkout or
 the runner's recorded checkout and uses its own checkout if neither was
-recorded. It signals root members while the temporary sudo rule is in force.
+recorded. It signals root members while the temporary sudoers rule is in force.
 The rule is removed even if a member survives, and the request records the
 surviving cleanup obligation.
 
@@ -1112,7 +1116,7 @@ no stamp). It is an infrastructure fault of the runner on that host, not a test
 verdict, so it takes the failure branch: the state machine goes to `fault`,
 `status.json` carries `lastFailure.failureClass` `outcome_unrecorded` (unless the
 inner left a classified failure of its own, which wins) with the reason in
-`runnerStateReason`, and the failure pause applies. The auto-remediation
+`runnerStateReason`, and the failure pause applies. The automatic repair
 shortcut can end that pause early only for a failure the inner itself
 classified; the unrecorded outcome alone gives it nothing to match. A non-zero
 child exit code is kept as the exit code (a failure stays a failure whether or
@@ -1136,7 +1140,7 @@ cannot start its cycles.
 publishes is also queued once per attempt generation as a `runner_fault` event
 with the same fields; the fault and the pause that republishes it are one
 event. A fault published without an attempt generation (an escape from the
-outer loop, a diagnostic hold) is an event each time. The next cycle writes it
+outer runner, a diagnostic hold) is an event each time. The next cycle writes it
 into its stream, which reaches the pool's event log. A runner keeps the code it
 started with, so one started before runners queued these events never queues
 them; the cycle worker, which loads the current code each cycle, also queues from
@@ -1184,7 +1188,7 @@ ledger):
    the host service check, and before the pause. A repair that applied replaces the
    pause: the state machine goes `fault -> idle`, `outer.log` names the repair, and the
    next cycle is its proof.
-3. **Inside the pause**, as the auto-remediation trigger above: the early end for a
+3. **Inside the pause**, as the automatic repair trigger above: the early end for a
    transient class, which waits for its doubling hold and is decided once per pause;
    and, for a host condition that clears on its own (`hypervisor_unresponsive`,
    `host_network_degraded`, `pool_storage_full`), the probe that
@@ -1213,7 +1217,7 @@ passing and the skipped guest as `skipped`.
 The ledger decides every time, so a restart between two identical failures changes
 nothing. What each repair does, and the ledger's rules, are in the
 [failure schema](failure-schema.md#the-repairs). `Debug-TestSequence` and
-`Invoke-TestProject` never run repairs: an operator-driven run should not change the
+`Invoke-ProjectCycle` never run repairs: an operator-driven run should not change the
 machine behind the operator's back, so their results are `advised` or `none`.
 
 <a id="42f909ad-002a"></a>
@@ -1344,6 +1348,19 @@ it. The watchdog reads this file's mtime and kills the
 inner when its age exceeds the bound in force -- once the sequence is
 running, `cycle.stepTimeoutSeconds` (2700-second fallback; 3600 in the
 shipped template).
+
+During image acquisition the inner runner renews the step heartbeat only
+when the agent or host reports more bytes than previously observed for
+that image and transfer phase. Repeated polls, a retry replaying the same
+bytes and phase changes alone cannot keep the step alive. The read
+timeout and the overall acquisition deadline still apply.
+
+The cycle transcript records `[image]` lines for resolution, agent activity,
+transfer and verification. Inspect `runtime/runner.image-progress.json`
+during the operation for the latest phase, elapsed seconds, byte counts,
+bytes per second, retry count and last progress time in UTC. A watchdog
+timeout includes the guest, image, phase, byte counts and retries when the
+snapshot matches the current inner process and cycle attempt.
 
 <a id="42f909ad-0014"></a>
 
@@ -1578,7 +1595,7 @@ in [`Test.RunnerState.psm1`](../test/modules/Test.RunnerState.psm1).
 
 | File | Writer | Reader | Purpose |
 |---|---|---|---|
-| `runner.state.json` | `Set-RunnerState` (atomic) | Host service, next outer's `Initialize-RunnerState`, postmortem | Current state and when it was entered, the writing runner's runId and PID, the last 20 transitions, and the most recent cycle's start/number carried forward so a single read has the cycle context without joining to the manifest. |
+| `runner.state.json` | `Set-RunnerState` (atomic) | Host service, next outer's `Initialize-RunnerState`, postmortem | Current state and when it was entered, the writing runner's runID and PID, the last 20 transitions, and the most recent cycle's start/number carried forward so a single read has the cycle context without joining to the manifest. |
 | NDJSON event stream | `Set-RunnerState` via [`Test.Log`](../test/modules/Test.Log.psm1) | Off-host log shipper | One `runner_state_transition` event per transition, carrying `fromState`, `toState` and the free-text `reason` verbatim so a consumer can pivot on it without joining back to the cycle context. Boot-recovery transitions add `synthetic` plus the crashed runner's identity. |
 
 <a id="42f909ad-001f"></a>
@@ -1588,12 +1605,12 @@ in [`Test.RunnerState.psm1`](../test/modules/Test.RunnerState.psm1).
 ### Startup recovery
 
 On outer startup, `Initialize-RunnerState` reads the prior
-`runner.state.json`. If it shows a runId other than ours AND a state
+`runner.state.json`. If it shows a runID other than ours AND a state
 that isn't `idle`, the previous outer crashed mid-lifecycle. The
 function synthesizes a `<stale-state> -> fault -> idle` transition
 pair so a downstream consumer sees the crash explicitly, not as a
 silent gap in the stream. Then it writes a fresh `idle` state under
-the new runId.
+the new runID.
 
 This pairs with [`Test.Recovery`](../test/modules/Test.Recovery.psm1)'s
 startup recovery, which archives orphan `.incomplete` cycle folders, deletes
@@ -1736,6 +1753,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

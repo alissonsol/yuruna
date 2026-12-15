@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 426b2ade-32fc-41ee-bab9-d00d395635bd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -134,7 +134,7 @@ Describe 'the host diagnostic runs detached, bounded and single flight' {
             $run = Invoke-DiagnosticWorker -Scratch $scratch
             Assert-Equal 0 $run.ExitCode "the worker failed: $($run.Output)"
             Assert-StringEqual 'completed' $run.State.phase
-            Assert-StringEqual $run.RunId $run.State.runId
+            Assert-StringEqual $run.RunId $run.State.runID
             Assert-Equal 3 ([int]$run.State.exitCode) 'the diagnostic exit code is recorded, and a non-zero one still serves its report'
             Assert-False $run.State.timedOut
             Assert-Match 'host report line' $run.Result

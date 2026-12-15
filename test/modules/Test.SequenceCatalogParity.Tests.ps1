@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 426ff71f-7dce-4dfe-a8b5-44f149d582a9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -38,16 +38,16 @@
 
 BeforeDiscovery {
     $script:AcceptRow = @(
-        @{ Name = 'a bare stopVm'; ProbeStep = [ordered]@{ action = 'stopVm' } }
-        @{ Name = 'stopVm with its three fields'; ProbeStep = [ordered]@{
-                action = 'stopVm'; timeoutSeconds = 120; forceOnTimeout = $true; frameIntervalSeconds = 30 } }
-        @{ Name = 'stopVm that saves no frame'; ProbeStep = [ordered]@{ action = 'stopVm'; frameIntervalSeconds = 0 } }
+        @{ Name = 'a bare stopVM'; ProbeStep = [ordered]@{ action = 'stopVM' } }
+        @{ Name = 'stopVM with its three fields'; ProbeStep = [ordered]@{
+                action = 'stopVM'; timeoutSeconds = 120; forceOnTimeout = $true; frameIntervalSeconds = 30 } }
+        @{ Name = 'stopVM that saves no frame'; ProbeStep = [ordered]@{ action = 'stopVM'; frameIntervalSeconds = 0 } }
         @{ Name = 'recoverFromSnapshot with an id'; ProbeStep = [ordered]@{ action = 'recoverFromSnapshot'; id = 'baseline' } }
     )
     $script:RejectRow = @(
-        @{ Name = 'a text forceOnTimeout'; ProbeStep = [ordered]@{ action = 'stopVm'; forceOnTimeout = 'yes' } }
-        @{ Name = 'a zero timeoutSeconds'; ProbeStep = [ordered]@{ action = 'stopVm'; timeoutSeconds = 0 } }
-        @{ Name = 'a negative frameIntervalSeconds'; ProbeStep = [ordered]@{ action = 'stopVm'; frameIntervalSeconds = -1 } }
+        @{ Name = 'a text forceOnTimeout'; ProbeStep = [ordered]@{ action = 'stopVM'; forceOnTimeout = 'yes' } }
+        @{ Name = 'a zero timeoutSeconds'; ProbeStep = [ordered]@{ action = 'stopVM'; timeoutSeconds = 0 } }
+        @{ Name = 'a negative frameIntervalSeconds'; ProbeStep = [ordered]@{ action = 'stopVM'; frameIntervalSeconds = -1 } }
         @{ Name = 'the verb in another letter case'; ProbeStep = [ordered]@{ action = 'stopvm' } }
         @{ Name = 'recoverFromSnapshot without an id'; ProbeStep = [ordered]@{ action = 'recoverFromSnapshot' } }
     )
@@ -264,12 +264,12 @@ Describe 'the verb registry a runner process loads' {
 
 Describe 'verb names agree across the catalogs' {
     It 'reports a missing, an unregistered, a case-variant and a repeated name' {
-        $result = @(Compare-VerbCatalog -Registered 'stopVm', 'typeTextAndPressEnter' -Listed 'stopvm', 'typeTextAndPressEnter', 'typeTextAndPressEnter', 'ghost' -Catalog 'fixture')
+        $result = @(Compare-VerbCatalog -Registered 'stopVM', 'typeTextAndPressEnter' -Listed 'stopvm', 'typeTextAndPressEnter', 'typeTextAndPressEnter', 'ghost' -Catalog 'fixture')
         Assert-Equal 4 $result.Count ("the comparison gave: " + ($result -join ' | '))
         foreach ($expected in @(
                 "fixture: 'ghost' is listed and not registered (names are compared case-sensitively)",
                 "fixture: 'stopvm' is listed and not registered (names are compared case-sensitively)",
-                "fixture: 'stopVm' is registered and not listed",
+                "fixture: 'stopVM' is registered and not listed",
                 "fixture: 'typeTextAndPressEnter' is listed more than once")) {
             Assert-True ($result -ccontains $expected) "missing finding: $expected"
         }
@@ -361,7 +361,7 @@ Describe 'the framework sequences use only what the schema accepts' {
     }
 }
 
-Describe 'the sequence schema types the stopVm and recoverFromSnapshot fields' {
+Describe 'the sequence schema types the stopVM and recoverFromSnapshot fields' {
     It 'accepts <Name>' -ForEach $script:AcceptRow {
         Assert-Null (Get-YurunaJsonSchemaError -Json (ConvertTo-ProbeSequenceJson -Step $ProbeStep) -Schema $script:SequenceSchemaJson) `
             'the schema accepts this step'
@@ -451,7 +451,7 @@ Describe 'the phrase library stays inside the catalogs' {
                     if (-not ($script:Canonical -ccontains $action)) {
                         $findings += "$($phrase.Id) ($surfaceName): '$action' is not a canonical registered verb"
                     }
-                    foreach ($nestedKey in 'steps', 'stepsAfterVmRestart') {
+                    foreach ($nestedKey in 'steps', 'stepsAfterVMRestart') {
                         if ($templateStep.Contains($nestedKey)) { foreach ($nested in @($templateStep[$nestedKey])) { $pending.Push($nested) } }
                     }
                 }

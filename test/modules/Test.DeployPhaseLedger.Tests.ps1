@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a6ed9f-c626-4fda-9037-997b94337522
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,11 +32,11 @@ BeforeAll {
     $here = Split-Path -Parent $PSCommandPath
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
-    Import-Module (Join-Path $script:RepoRoot 'automation/Import.Yaml.psm1') -Force
+    Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Yaml.psm1') -Force
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Result.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Resource.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Component.psm1') -Force -DisableNameChecking
-    Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.DeployLedger.psm1') -Force -Global -DisableNameChecking
+    Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.DeploymentPhaseLedger.psm1') -Force -Global -DisableNameChecking
 
     function New-LedgerFixture {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -83,13 +83,13 @@ BeforeAll {
     function Read-LedgerFixture {
         [CmdletBinding()]
         param([Parameter(Mandatory)][string]$Root)
-        $path = Get-YurunaDeployLedgerPath -ProjectRoot $Root -ConfigSubfolder lab
+        $path = Get-YurunaDeploymentPhaseLedgerPath -ProjectRoot $Root -ConfigSubfolder lab
         if (-not (Test-Path -LiteralPath $path)) { return $null }
         return (Get-Content -Raw -LiteralPath $path | ConvertFrom-Json -AsHashtable)
     }
 }
 
-Describe 'the deploy phase ledger' {
+Describe 'the deployment phase ledger' {
     It 'runs every phase of a run with no ledger, and the last pass ends the run' {
         $root = New-LedgerFixture -Name 'clean'
         foreach ($phase in 'resources', 'components', 'workloads') {
@@ -176,7 +176,7 @@ Describe 'the deploy phase ledger' {
         $root = New-LedgerFixture -Name ("unreadable-" + ($Case -replace ' ', '-'))
         $null = Invoke-LedgerPhase -Root $root -Phase resources
         $null = Invoke-LedgerPhase -Root $root -Phase workloads -Pass $false
-        Set-Content -LiteralPath (Get-YurunaDeployLedgerPath -ProjectRoot $root -ConfigSubfolder lab) -Value $Body
+        Set-Content -LiteralPath (Get-YurunaDeploymentPhaseLedgerPath -ProjectRoot $root -ConfigSubfolder lab) -Value $Body
         $result = Invoke-LedgerPhase -Root $root -Phase resources
         Assert-True $result.success
         Assert-False $result.skipped $Case
@@ -204,7 +204,7 @@ Describe 'the deploy phase ledger' {
 
     It 'never reuses a phase whose inputs pass the hashing limits' {
         $root = New-LedgerFixture -Name 'limits'
-        $ledgerModule = Get-Module Yuruna.DeployLedger
+        $ledgerModule = Get-Module Yuruna.DeploymentPhaseLedger
         $limit = & $ledgerModule { $script:InputHashFileLimit }
         & $ledgerModule { $script:InputHashFileLimit = 0 }
         try {
@@ -239,7 +239,7 @@ Describe 'the output checks of the reusable phases' {
         $root = Join-Path $TestDrive 'resource-outputs'
         $work = "$root/.yuruna/lab/resources/sample"
         $null = New-Item -ItemType Directory -Force -Path "$root/config/lab", $work
-        Set-Content -LiteralPath "$root/config/lab/resources.output.yml" -Value (ConvertTo-Yaml ([ordered]@{ globalVariables = @{ runId = 'abc' }; sample = @{ id = @{ value = 'x' } }; unfinished = @{} }))
+        Set-Content -LiteralPath "$root/config/lab/resources.output.yml" -Value (ConvertTo-Yaml ([ordered]@{ globalVariables = @{ runID = 'abc' }; sample = @{ id = @{ value = 'x' } }; unfinished = @{} }))
         Set-Content -LiteralPath "$work/.workfolder.complete" -Value 'done' -Force
         Set-Content -LiteralPath "$work/terraform.tfstate" -Value '{}'
         $evidence = & (Get-Module Yuruna.Resource) { param($Root) Get-ResourceOutputEvidence -ProjectRoot $Root -ConfigSubfolder lab } $root
@@ -325,7 +325,7 @@ Describe 'the components publisher around a failed workloads phase' {
         Set-Content -LiteralPath "$root/config/lab/components.yml" -Value (ConvertTo-Yaml $yaml)
         $first = Publish-ComponentList $root lab 6>$null
         Assert-True $first.success $first.errorMessage
-        $ledger = Get-Content -Raw -LiteralPath (Get-YurunaDeployLedgerPath -ProjectRoot $root -ConfigSubfolder lab) | ConvertFrom-Json -AsHashtable
+        $ledger = Get-Content -Raw -LiteralPath (Get-YurunaDeploymentPhaseLedgerPath -ProjectRoot $root -ConfigSubfolder lab) | ConvertFrom-Json -AsHashtable
         Assert-StringEqual "localhost:5000/sample/sample@$digest" (@($ledger.phases.components.evidence.images) -join ',')
         $null = Invoke-YurunaDeployPhase -ProjectRoot $root -ConfigSubfolder lab -Phase workloads -Operation { New-YurunaResultManifest -Success $false -FailureClass 'tool_failed' }
         $env:ledgerProbeExit = "$ProbeExit"

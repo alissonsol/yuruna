@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42228108-7cf2-409b-8ae4-1bb3028f378f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@
     the host-operation workers agree on.
 .DESCRIPTION
     Outer ([test/Start-TestRunner.ps1](../Start-TestRunner.ps1)) and
-    inner ([test/modules/Invoke-TestRunnerInnerLoop.ps1](Invoke-TestRunnerInnerLoop.ps1))
+    inner ([test/modules/Invoke-InnerRunner.ps1](Invoke-InnerRunner.ps1))
     share one single-instance check here instead of each carrying a near-identical
     hand-rolled copy that drifts when a per-platform fix lands -- the
     [BSD `ps -ww` truncation trap](../../docs/test-harness.md), for
@@ -37,7 +37,7 @@
                                  OtherRunner.
     - Stop-StaleRunner         : Force-stop a prior occupant identified
                                  as OtherRunner, wait up to 10 s for
-                                 exit, then run Remove-TestVMFiles.ps1
+                                 exit, then run Remove-TestVM.ps1
                                  with the default 'test-' prefix so the
                                  next cycle isn't fighting orphan VMs.
     - Write-RunnerPidFile      : Atomically publish runner.pid +
@@ -99,12 +99,12 @@ function Get-RunnerInstanceState {
         [Parameter(Mandatory)][string]$RunnerPidFile,
         [string]$RunnerStartFile,
         # Cmdline regex applied as the identity fallback. Outer matches
-        # both "Start-TestRunner.ps1" and "Invoke-TestRunnerInnerLoop.ps1"
+        # both "Start-TestRunner.ps1" and "Invoke-InnerRunner.ps1"
         # so a stranded inner that owns the pidfile is also taken over;
         # inner restricts to "Start-TestRunner.ps1" so it never targets a
         # sibling inner. "Invoke-CycleWorker.ps1" is deliberately not
         # matched -- the outer owns the pidfile across its per-cycle children.
-        [string]$CmdLinePattern = '(?:Start-TestRunner|Invoke-TestRunnerInnerLoop)\.ps1'
+        [string]$CmdLinePattern = '(?:Start-TestRunner|Invoke-InnerRunner)\.ps1'
     )
     if (-not (Test-Path -LiteralPath $RunnerPidFile)) {
         return @{ status='None'; pid=0; identityVia='none'; cmdline=$null }
@@ -141,7 +141,7 @@ function Get-RunnerInstanceState {
     }
     $cmd = $null
     if ($IsWindows) {
-        $cmd = (Get-CimInstance Win32_Process -Filter "ProcessId=$filePid" -ErrorAction SilentlyContinue).CommandLine
+        $cmd = (Get-CimInstance Win32_Process -Filter "ProcessID=$filePid" -ErrorAction SilentlyContinue).CommandLine
     } elseif ($IsMacOS -or $IsLinux) {
         # `-ww` forces unlimited column width. Without it, BSD/macOS ps
         # truncates `args` to the controlling terminal's columns (or 80
@@ -284,7 +284,7 @@ function Stop-YurunaProcessTree {
     .DESCRIPTION
         Defined here rather than imported: this module is the single-instance
         guard both runner entry points load before anything else, and pulling in
-        the outer loop's module for one helper would drag the whole runner
+        the outer runner's module for one helper would drag the whole runner
         machinery into a path that runs before a runner exists.
 
         Runs the shared kill from Get-YurunaProcessTreeKillScript (whole tree,
@@ -310,7 +310,7 @@ function Stop-StaleRunner {
     <#
     .SYNOPSIS
         Force-stop an OtherRunner, wait for exit, then run
-        Remove-TestVMFiles.ps1 to clear orphan VMs.
+        Remove-TestVM.ps1 to clear orphan VMs.
     .DESCRIPTION
         Best-effort: stop and cleanup failures are warnings, not throws.
         A caller racing the kill (operator clicks "Start cycle" while a
@@ -335,7 +335,7 @@ function Stop-StaleRunner {
         if (Test-Path -LiteralPath $innerPidFile) {
             $innerState = Get-YurunaRunnerRecordState -PidFile $innerPidFile `
                 -StartFile (Join-Path $RuntimeDir 'inner.start') `
-                -ExpectedScriptPath (Join-Path $TestRoot 'Invoke-TestRunnerInnerLoop.ps1')
+                -ExpectedScriptPath (Join-Path $TestRoot 'Invoke-InnerRunner.ps1')
             if ($innerState.State -eq 'AliveOwned' -and $innerState.Pid -ne $PID) {
                 Write-Verbose "Stop-StaleRunner: verified inner.pid $($innerState.Pid) outlived its runner; stopping it too."
                 Stop-YurunaProcessTree -ProcessID $innerState.Pid -GraceMilliseconds 1000
@@ -352,12 +352,12 @@ function Stop-StaleRunner {
     if (Get-Process -ID $ProcessID -ErrorAction SilentlyContinue) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_7715a1f636ef1c06' -Arguments @{ processId = "$ProcessID"; waitForExitMs = "${WaitForExitMs}" })
     }
-    $cleanup = Join-Path $TestRoot 'Remove-TestVMFiles.ps1'
+    $cleanup = Join-Path $TestRoot 'Remove-TestVM.ps1'
     if (Test-Path -LiteralPath $cleanup) {
         try {
             & pwsh -NoProfile -File $cleanup -Prefix $CleanupPrefix
             if ($LASTEXITCODE -ne 0) {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_83d11753023f2934' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_83d11753023f2934' -Arguments @{ lastExitCode = "$LASTEXITCODE" })
             }
         } catch {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_98db2cfbd3b1f192' -Arguments @{ message = "$($_.Exception.Message)" })
@@ -623,7 +623,7 @@ $script:StartToleranceMs = 2000
 $script:LinuxClockTicks  = $null
 
 # ConvertTo-YurunaUnixMs (Unix milliseconds, the unit every identity record in
-# this module uses) and Get-YurunaIdentityPlatform come from Test.InnerSpawn.
+# this module uses) and Get-YurunaIdentityOS come from Test.InnerSpawn.
 
 function Get-YurunaIdentityComparison {
     <#
@@ -634,7 +634,7 @@ function Get-YurunaIdentityComparison {
     [CmdletBinding()]
     [OutputType([System.StringComparison])]
     param([string]$Platform)
-    if (-not $Platform) { $Platform = Get-YurunaIdentityPlatform }
+    if (-not $Platform) { $Platform = Get-YurunaIdentityOS }
     if ($Platform -eq 'Linux') { return [StringComparison]::Ordinal }
     return [StringComparison]::OrdinalIgnoreCase
 }
@@ -839,7 +839,7 @@ function ConvertFrom-YurunaCimProcess {
     $start = $null
     if ($Instance.CreationDate -is [datetime]) { $start = ConvertTo-YurunaUnixMs -Value $Instance.CreationDate }
     return [pscustomobject]@{
-        Pid             = [int]$Instance.ProcessId
+        Pid             = [int]$Instance.ProcessID
         ParentPid       = [int]$Instance.ParentProcessId
         StartTimeUnixMs = [Nullable[long]]$start
         Executable      = [string]$Instance.ExecutablePath
@@ -906,11 +906,11 @@ function Get-YurunaProcessTable {
         [int[]]$ProcessID
     )
     $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
-    if (-not $Platform) { $Platform = Get-YurunaIdentityPlatform }
+    if (-not $Platform) { $Platform = Get-YurunaIdentityOS }
     $own = if ($Deadline) {
-        New-YurunaDeadline -Parent $Deadline -TotalMilliseconds ([long]$TimeoutSeconds * 1000)
+        New-YurunaDeadline -Parent $Deadline -TotalMs ([long]$TimeoutSeconds * 1000)
     } else {
-        New-YurunaDeadline -TotalMilliseconds ([long]$TimeoutSeconds * 1000)
+        New-YurunaDeadline -TotalMs ([long]$TimeoutSeconds * 1000)
     }
     $result = [ordered]@{
         Complete = $false; Platform = $Platform; Source = $null
@@ -983,15 +983,15 @@ function Get-YurunaProcessTable {
                 $wql = $null
                 if ($PSBoundParameters.ContainsKey('ProcessID')) {
                     if ($filter.Count -eq 0) { $result.Complete = $true; break }
-                    $wql = (@($filter | ForEach-Object { "ProcessId=$_" }) -join ' OR ')
+                    $wql = (@($filter | ForEach-Object { "ProcessID=$_" }) -join ' OR ')
                 }
                 $query = if ($CimQuery) { $CimQuery } else {
                     {
-                        param($Filter, $TimeoutSec)
+                        param($Filter, $TimeoutSeconds)
                         $cim = @{
                             ClassName           = 'Win32_Process'
-                            Property            = @('ProcessId', 'ParentProcessId', 'CreationDate', 'CommandLine', 'ExecutablePath', 'SessionId')
-                            OperationTimeoutSec = $TimeoutSec
+                            Property            = @('ProcessID', 'ParentProcessId', 'CreationDate', 'CommandLine', 'ExecutablePath', 'SessionId')
+                            OperationTimeoutSec = $TimeoutSeconds
                             ErrorAction         = 'Stop'
                         }
                         if ($Filter) { $cim.Filter = $Filter }
@@ -1036,9 +1036,9 @@ function Get-YurunaWindowsKernelPidRecord {
     param([int]$ProcessID, [psobject]$Deadline, [scriptblock]$ProcessProvider)
     $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
     $own = if ($Deadline) {
-        New-YurunaDeadline -Parent $Deadline -TotalMilliseconds 5000
+        New-YurunaDeadline -Parent $Deadline -TotalMs 5000
     } else {
-        New-YurunaDeadline -TotalMilliseconds 5000
+        New-YurunaDeadline -TotalMs 5000
     }
     $table = [pscustomobject]@{
         Complete = $false; Platform = 'Windows'; Source = 'kernel'
@@ -1118,10 +1118,10 @@ function Get-YurunaSinglePidRecord {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([int]$ProcessID, [psobject]$Deadline)
-    if ((Get-YurunaIdentityPlatform) -eq 'Windows') {
+    if ((Get-YurunaIdentityOS) -eq 'Windows') {
         return (Get-YurunaWindowsKernelPidRecord -ProcessID $ProcessID -Deadline $Deadline)
     }
-    $arguments = @{ ProcessId = @($ProcessID); TimeoutSeconds = 5 }
+    $arguments = @{ ProcessID = @($ProcessID); TimeoutSeconds = 5 }
     if ($Deadline) { $arguments.Deadline = $Deadline }
     $table = Get-YurunaProcessTable @arguments
     $row = @($table.Rows | Where-Object { $_.Pid -eq $ProcessID }) | Select-Object -First 1
@@ -1157,7 +1157,7 @@ function Get-YurunaProcessStartUnixMs {
     [CmdletBinding()]
     [OutputType([long])]
     param([int]$ProcessID = $PID, [psobject]$Deadline)
-    if ((Get-YurunaIdentityPlatform) -eq 'Linux') {
+    if ((Get-YurunaIdentityOS) -eq 'Linux') {
         $lookupRecord = Get-YurunaSinglePidRecord -ProcessID $ProcessID -Deadline $Deadline
         $row = $lookupRecord.Row
         if ($row -and $null -ne $row.StartTimeUnixMs) { return [long]$row.StartTimeUnixMs }
@@ -1220,8 +1220,8 @@ function ConvertTo-YurunaComparableScriptPath {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$Path, [string]$Platform)
-    if (-not $Platform) { $Platform = Get-YurunaIdentityPlatform }
-    if ($Platform -ne (Get-YurunaIdentityPlatform)) {
+    if (-not $Platform) { $Platform = Get-YurunaIdentityOS }
+    if ($Platform -ne (Get-YurunaIdentityOS)) {
         # Another platform's path cannot be resolved here: collapse . and ..
         # lexically so a relative spelling still meets its absolute one.
         $segments = [System.Collections.Generic.List[string]]::new()
@@ -1273,7 +1273,7 @@ function Get-YurunaCommandLineScriptVerdict {
         [Parameter(Mandatory)][string[]]$ExpectedScriptPath,
         [string]$Platform
     )
-    if (-not $Platform) { $Platform = Get-YurunaIdentityPlatform }
+    if (-not $Platform) { $Platform = Get-YurunaIdentityOS }
     $comparison = Get-YurunaIdentityComparison -Platform $Platform
     $commandLine = [string]$Row.CommandLine
     $expected = [System.Collections.Generic.List[string]]::new()
@@ -1283,7 +1283,7 @@ function Get-YurunaCommandLineScriptVerdict {
             if ($spelling -and -not $expected.Contains($spelling)) { $expected.Add($spelling) }
         }
     }
-    $leaves = @(@('Start-TestRunner.ps1', 'Invoke-CycleWorker.ps1', 'Invoke-TestRunnerInnerLoop.ps1') +
+    $leaves = @(@('Start-TestRunner.ps1', 'Invoke-CycleWorker.ps1', 'Invoke-InnerRunner.ps1') +
         @($ExpectedScriptPath | ForEach-Object { [System.IO.Path]::GetFileName(([string]$_).Replace('\', '/')) } | Where-Object { $_ }) |
         Select-Object -Unique)
     $argvProperty = $Row.PSObject.Properties['Argv']
@@ -1324,7 +1324,7 @@ function Get-YurunaCommandLineScriptVerdict {
         if ($rooted) {
             $full = $token
         } elseif ($cwd) {
-            $full = if ($Platform -eq (Get-YurunaIdentityPlatform)) { [System.IO.Path]::GetFullPath($token, $cwd) } else { $cwd.TrimEnd('/', '\') + '/' + $token }
+            $full = if ($Platform -eq (Get-YurunaIdentityOS)) { [System.IO.Path]::GetFullPath($token, $cwd) } else { $cwd.TrimEnd('/', '\') + '/' + $token }
         } else {
             $unresolved++
             continue
@@ -1622,7 +1622,7 @@ function Get-YurunaRunnerRecordState {
         try { $written = [System.IO.File]::GetLastWriteTimeUtc($PidFile) } catch { $written = $null }
     }
     $table = if ($ProcessTable) { $ProcessTable } else { Get-YurunaProcessTable }
-    $identity = @{ ProcessId = $recordPid; ProcessTable = $table }
+    $identity = @{ ProcessID = $recordPid; ProcessTable = $table }
     if ($null -ne $recordedStart) { $identity.RecordedStartTimeUnixMs = [long]$recordedStart }
     if ($null -ne $written) { $identity.RecordWrittenUtc = $written }
     if ($ExpectedScriptPath) { $identity.ExpectedScriptPath = $ExpectedScriptPath }
@@ -1741,7 +1741,7 @@ function Write-YurunaProcessStartRecord {
 
 # --- REGION: One-shot runtime lease
 # Start-TestRunner owns runner.pid for its whole lifetime. A one-shot entry
-# point (Invoke-TestProject, Debug-TestSequence) owns oneshot.pid for its run,
+# point (Invoke-ProjectCycle, Debug-TestSequence) owns oneshot.pid for its run,
 # so the guards that look for a runner also see a run that is not the resident
 # loop. The pair is the same shape as runner.pid + runner.start and goes
 # through the same writer, classifier and generation-checked removal.
@@ -2049,16 +2049,16 @@ function Get-YurunaRunnerExclusionSet {
     }
     foreach ($root in $roots) {
         foreach ($entry in @(
-            @{ Rel = 'test/modules/Invoke-HostAddressBeacon.ps1';   Role = 'beacon' },
+            @{ Rel = 'test/modules/Start-HostAddressBeacon.ps1';   Role = 'beacon' },
             @{ Rel = 'test/service/';                               Role = 'service-script' },
             @{ Rel = 'install/';                                    Role = 'installer' },
             @{ Rel = 'test/lab/Invoke-HostRepair.ps1';             Role = 'repair-worker' },
             @{ Rel = 'test/lab/Invoke-HostUpdate.ps1';              Role = 'host-update' },
             @{ Rel = 'test/lab/Invoke-HostUpdateStep.ps1';          Role = 'host-update' },
             @{ Rel = 'test/modules/Invoke-HostDiagnosticWorker.ps1'; Role = 'listener-worker' },
-            @{ Rel = 'test/modules/Invoke-StartCycleWorker.ps1';    Role = 'listener-worker' },
-            @{ Rel = 'test/modules/Invoke-PoolStorageDrain.ps1';    Role = 'pool-drain' },
-            @{ Rel = 'test/modules/Invoke-PoolPushForwarder.ps1';   Role = 'pool-push' }
+            @{ Rel = 'test/modules/Invoke-CycleRequestWorker.ps1';    Role = 'listener-worker' },
+            @{ Rel = 'test/modules/Invoke-PoolReplicationWorker.ps1';    Role = 'pool-drain' },
+            @{ Rel = 'test/modules/Send-CycleEventBatch.ps1';   Role = 'pool-push' }
         )) {
             $patterns.Add(@{ Path = ($root.TrimEnd('/', '\') + '/' + $entry.Rel); Role = $entry.Role })
         }
@@ -2181,7 +2181,7 @@ function Get-YurunaRunnerSnapshot {
         if ($candidate -and -not $roots.Contains([string]$candidate)) { $roots.Add([string]$candidate) }
     }
     $outerScripts = @($roots | ForEach-Object { [System.IO.Path]::Combine($_, 'test', 'Start-TestRunner.ps1') })
-    $innerScripts = @($roots | ForEach-Object { [System.IO.Path]::Combine($_, 'test', 'modules', 'Invoke-TestRunnerInnerLoop.ps1') })
+    $innerScripts = @($roots | ForEach-Object { [System.IO.Path]::Combine($_, 'test', 'modules', 'Invoke-InnerRunner.ps1') })
     $launchArgs = @{ RuntimeDir = $RuntimeDir }
     if ($PrivateRoot) { $launchArgs.PrivateRoot = $PrivateRoot }
     $launch = Read-YurunaRunnerLaunchRecord @launchArgs
@@ -2434,7 +2434,7 @@ function Stop-YurunaRunnerProcessTarget {
     }
     $waitGone = {
         param([int]$TargetPid, [long]$Expected, [int]$Milliseconds)
-        $limit = New-YurunaDeadline -Parent $Deadline -TotalMilliseconds $Milliseconds
+        $limit = New-YurunaDeadline -Parent $Deadline -TotalMs $Milliseconds
         do {
             $verdict = & $sameProcess (& $lookup $TargetPid) $Expected
             if ($verdict -ne 'same') { return $verdict }
@@ -2522,7 +2522,7 @@ $script:ProtocolVersion  = 1
 # A reader whose boot epoch differs by more than this treats a handoff token
 # as expired: the tick counter the expiry is measured on restarted.
 $script:BootEpochSlackMs = 120000
-$script:RunnerOptionName = @('ConfigPath', 'NoGitPull', 'NoHostService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')
+$script:RunnerOptionName = @('ConfigPath', 'NoGitPull', 'NoHostService', 'SkipPreCycleConfigCheck', 'CycleDelaySeconds', 'LogLevel')
 $script:RunnerTransportName = @('HandoffResume', 'HandoffToken')
 
 function Get-YurunaBootEpochMs {
@@ -2603,7 +2603,7 @@ function Get-YurunaRuntimeKey {
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$RuntimeDir)
     $path = Get-YurunaCanonicalRuntimeDir -RuntimeDir $RuntimeDir
-    if ((Get-YurunaIdentityPlatform) -ne 'Linux') { $path = $path.ToLowerInvariant() }
+    if ((Get-YurunaIdentityOS) -ne 'Linux') { $path = $path.ToLowerInvariant() }
     $hash = [System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes($path))
     return ([System.Convert]::ToHexString($hash)).ToLowerInvariant().Substring(0, 16)
 }
@@ -2683,7 +2683,7 @@ function Get-YurunaRunnerGateState {
         deadline.
     .OUTPUTS
         [pscustomobject] @{ SchemaVersion; State open|closed|handoff|
-        recovery-pending|unknown; SpawnAllowed; PreflightAllowed; RequestId;
+        recovery-pending|unknown; SpawnAllowed; PreflightAllowed; RequestID;
         Attempt; Generation; Purpose; Owner; OwnerState; Orphaned; Reason;
         Path; RuntimeDir; ExpiresTick; DesignatedOuter; OnReady; Reclaimed;
         ReasonCode }. Owner is the recorded { pid; startTimeUnixMs; role }.
@@ -2698,7 +2698,7 @@ function Get-YurunaRunnerGateState {
     )
     $out = [ordered]@{
         SchemaVersion = 1; State = 'open'; SpawnAllowed = $true; PreflightAllowed = $false
-        RequestId = $null; Attempt = $null; Generation = ''; Purpose = $null
+        RequestID = $null; Attempt = $null; Generation = ''; Purpose = $null
         Owner = $null; OwnerState = $null; Orphaned = $false; Reason = 'no-gate'; Path = $null
         RuntimeDir = $null; ExpiresTick = $null; DesignatedOuter = $null; OnReady = $null
         Reclaimed = $null; ReasonCode = $null
@@ -2733,7 +2733,7 @@ function Get-YurunaRunnerGateState {
         return [pscustomobject]$out
     }
     $gate = $read.Payload
-    $out.RequestId  = $gate['requestId']
+    $out.RequestID  = $gate['requestId']
     $out.Attempt    = $gate['attempt']
     $out.Generation = [string]$gate['generation']
     $out.RuntimeDir = $gate['runtimeDir']
@@ -2765,7 +2765,7 @@ function Get-YurunaRunnerGateState {
             $ownerPid = [int]$owner['pid']
             $lookupRecord = Get-YurunaSinglePidRecord -ProcessID $ownerPid -Deadline $Deadline
             $table = $lookupRecord.Table
-            $identity = @{ ProcessId = $ownerPid; ProcessTable = $table; SelfPid = -1 }
+            $identity = @{ ProcessID = $ownerPid; ProcessTable = $table; SelfPid = -1 }
             if ($null -ne $owner['startTimeUnixMs']) { $identity.RecordedStartTimeUnixMs = [long]$owner['startTimeUnixMs'] }
             $out.OwnerState = (Get-YurunaProcessIdentityState @identity).State
         } else {
@@ -2827,7 +2827,7 @@ function Invoke-YurunaRepairBootResume {
     .PARAMETER BootEpochMs
         The current boot's epoch; defaults to Get-YurunaBootEpochMs.
     .OUTPUTS
-        [pscustomobject] @{ Launched; Reason; RequestId; MarkerPath; Pid;
+        [pscustomobject] @{ Launched; Reason; RequestID; MarkerPath; Pid;
         StdErrPath }. Reason is launched, not-orphaned, controller-gate,
         owner-this-boot, owner-start-unknown, already-tried, no-private-root,
         marker-failed, whatif, or launch-failed:<reason>.
@@ -2840,9 +2840,9 @@ function Invoke-YurunaRepairBootResume {
         [string]$PrivateRoot,
         [long]$BootEpochMs = (Get-YurunaBootEpochMs)
     )
-    $result = [ordered]@{ Launched = $false; Reason = 'not-orphaned'; RequestId = $null; MarkerPath = $null; Pid = $null; StdErrPath = $null }
+    $result = [ordered]@{ Launched = $false; Reason = 'not-orphaned'; RequestID = $null; MarkerPath = $null; Pid = $null; StdErrPath = $null }
     if (-not $Gate -or -not $Gate.Orphaned) { return [pscustomobject]$result }
-    $result.RequestId = [string]$Gate.RequestId
+    $result.RequestID = [string]$Gate.RequestID
     $ownerStart = [long]0
     $owner = $Gate.Owner
     # A gate the host controller closed belongs to a host update, which the
@@ -2868,18 +2868,18 @@ function Invoke-YurunaRepairBootResume {
     $result.MarkerPath = $markerPath
     try {
         $previous = [System.IO.File]::ReadAllText($markerPath) | ConvertFrom-Json -AsHashtable -ErrorAction Stop
-        if ($previous -is [System.Collections.IDictionary] -and [string]$previous['requestId'] -ceq $result.RequestId -and
+        if ($previous -is [System.Collections.IDictionary] -and [string]$previous['requestId'] -ceq $result.RequestID -and
             $null -ne $previous['bootEpochMs'] -and [Math]::Abs($BootEpochMs - [long]$previous['bootEpochMs']) -le $script:BootEpochSlackMs) {
             $result.Reason = 'already-tried'
             return [pscustomobject]$result
         }
     } catch { Write-Verbose "Invoke-YurunaRepairBootResume: no usable marker: $($_.Exception.Message)" }
-    if (-not $PSCmdlet.ShouldProcess($result.RequestId, 'resume the host repair an earlier boot left unfinished')) {
+    if (-not $PSCmdlet.ShouldProcess($result.RequestID, 'resume the host repair an earlier boot left unfinished')) {
         $result.Reason = 'whatif'
         return [pscustomobject]$result
     }
     try {
-        $marker = [ordered]@{ requestId = $result.RequestId; bootEpochMs = $BootEpochMs; launchedUtc = [DateTimeOffset]::UtcNow.ToString('o') } | ConvertTo-Json -Compress
+        $marker = [ordered]@{ requestId = $result.RequestID; bootEpochMs = $BootEpochMs; launchedUtc = [DateTimeOffset]::UtcNow.ToString('o') } | ConvertTo-Json -Compress
         $temporary = "$markerPath.$([guid]::NewGuid().ToString('N')).tmp"
         [System.IO.File]::WriteAllText($temporary, $marker)
         [System.IO.File]::Move($temporary, $markerPath, $true)
@@ -3333,7 +3333,7 @@ function Test-YurunaRunnerHandoffToken {
     .OUTPUTS
         [pscustomobject] @{ Valid; Reason ok|no-gate|not-handoff|token-mismatch|
         expired|boot-changed|runtime-mismatch|parent-mismatch|not-designated|
-        unreadable; RequestId; Attempt; Generation; Purpose; Reclaimed;
+        unreadable; RequestID; Attempt; Generation; Purpose; Reclaimed;
         ExpiresTick; DesignatedOuter; OnReady }
     #>
     [CmdletBinding()]
@@ -3346,7 +3346,7 @@ function Test-YurunaRunnerHandoffToken {
         [string]$PrivateRoot
     )
     $out = [ordered]@{
-        Valid = $false; Reason = $null; RequestId = $null; Attempt = $null; Generation = $null; Purpose = $null
+        Valid = $false; Reason = $null; RequestID = $null; Attempt = $null; Generation = $null; Purpose = $null
         Reclaimed = $null; ExpiresTick = $null; DesignatedOuter = $null; OnReady = $null
     }
     $root = Resolve-YurunaRunnerStateRoot -PrivateRoot $PrivateRoot -NoCreate
@@ -3359,7 +3359,7 @@ function Test-YurunaRunnerHandoffToken {
     if ($read.Status -ne 'ok') { $out.Reason = 'unreadable'; return [pscustomobject]$out }
     $gate = $read.Payload
     $handoff = $gate['handoff']
-    $out.RequestId = $gate['requestId']
+    $out.RequestID = $gate['requestId']
     $out.Attempt = $gate['attempt']
     $out.Generation = [string]$gate['generation']
     $out.Reclaimed = $gate['reclaimed']
@@ -3829,13 +3829,13 @@ function Complete-YurunaRunnerExpiredHandoff {
     .OUTPUTS
         [pscustomobject] @{ Completed; Reason completed|no-gate|not-handoff|
         not-resident|not-designated|token-live|lock-busy|write-failed|
-        unreadable|private-root-unavailable|preview; RequestId; Generation;
+        unreadable|private-root-unavailable|preview; RequestID; Generation;
         State }
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param([string]$PrivateRoot)
-    $result = [ordered]@{ Completed = $false; Reason = $null; RequestId = $null; Generation = $null; State = $null }
+    $result = [ordered]@{ Completed = $false; Reason = $null; RequestID = $null; Generation = $null; State = $null }
     $root = Resolve-YurunaRunnerStateRoot -PrivateRoot $PrivateRoot -NoCreate
     if (-not $root.Resolved) { $result.Reason = 'private-root-unavailable'; return [pscustomobject]$result }
     $gatePath = [System.IO.Path]::Combine($root.Path, $script:GateRecordName)
@@ -3867,7 +3867,7 @@ function Complete-YurunaRunnerExpiredHandoff {
         return @{ Write = $true; Payload = $payload }
     }
     $tx = Invoke-YurunaRunnerGateTransaction -Root $root.Path -Decide $decide
-    if ($tx.Payload) { $result.RequestId = $tx.Payload['requestId'] }
+    if ($tx.Payload) { $result.RequestID = $tx.Payload['requestId'] }
     if (-not $tx.Done) {
         $result.Reason = $tx.Reason
         return [pscustomobject]$result
@@ -3993,9 +3993,9 @@ function Write-YurunaRunnerLaunchRecord {
         ConfigPath        = $ResolvedConfigPath
         NoGitPull         = [bool]((& $bound 'NoGitPull') -and [bool]$BoundParameters['NoGitPull'])
         NoHostService   = [bool]((& $bound 'NoHostService') -and [bool]$BoundParameters['NoHostService'])
-        NoConfigGate      = [bool]((& $bound 'NoConfigGate') -and [bool]$BoundParameters['NoConfigGate'])
+        SkipPreCycleConfigCheck      = [bool]((& $bound 'SkipPreCycleConfigCheck') -and [bool]$BoundParameters['SkipPreCycleConfigCheck'])
         CycleDelaySeconds = if ($null -ne $cycleDelay) { [int]$cycleDelay } else { $null }
-        logLevel          = if ((& $bound 'logLevel') -and $BoundParameters['logLevel']) { [string]$BoundParameters['logLevel'] } else { $null }
+        LogLevel          = if ((& $bound 'LogLevel') -and $BoundParameters['LogLevel']) { [string]$BoundParameters['LogLevel'] } else { $null }
     }
     $record = [ordered]@{
         schemaVersion         = 1
@@ -4263,7 +4263,7 @@ function New-YurunaRunnerResumeArgumentList {
     .DESCRIPTION
         Emits one [string] per token: -ConfigPath <path>, each true switch
         (a false switch is omitted, which is equivalent for these scripts),
-        -CycleDelaySeconds <n>, -logLevel <level> when recorded, then
+        -CycleDelaySeconds <n>, -LogLevel <level> when recorded, then
         -HandoffResume -HandoffToken <token>. Callers capture with @().
     .PARAMETER Record
         The launch record payload (or a Read-YurunaRunnerLaunchRecord result).
@@ -4286,13 +4286,13 @@ function New-YurunaRunnerResumeArgumentList {
     $get = { param([string]$Name) if ($parameters -is [System.Collections.IDictionary]) { $parameters[$Name] } else { $parameters.$Name } }
     $config = & $get 'ConfigPath'
     if ($config) { '-ConfigPath'; [string]$config }
-    foreach ($switchName in @('NoGitPull', 'NoHostService', 'NoConfigGate')) {
+    foreach ($switchName in @('NoGitPull', 'NoHostService', 'SkipPreCycleConfigCheck')) {
         if ([bool](& $get $switchName)) { "-$switchName" }
     }
     $delay = & $get 'CycleDelaySeconds'
     if ($null -ne $delay) { '-CycleDelaySeconds'; [string][int]$delay }
-    $level = & $get 'logLevel'
-    if ($level) { '-logLevel'; [string]$level }
+    $level = & $get 'LogLevel'
+    if ($level) { '-LogLevel'; [string]$level }
     '-HandoffResume'
     '-HandoffToken'
     $TokenID
@@ -4321,7 +4321,7 @@ function Get-YurunaRunnerProtocolCapability {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([ValidateSet('Linux', 'MacOS', 'Windows')][string]$Platform)
-    if (-not $Platform) { $Platform = Get-YurunaIdentityPlatform }
+    if (-not $Platform) { $Platform = Get-YurunaIdentityOS }
     $normalized = switch ($Platform) { 'linux' { 'Linux' } 'macos' { 'MacOS' } default { 'Windows' } }
     $declaration = @{
         Linux   = @{ ProcessTable = 'tested'; Signal = 'tested'; DetachedLaunch = 'tested'; Handoff = 'tested'; Available = $true; Key = $null }
@@ -4526,7 +4526,7 @@ function Invoke-YurunaRunnerHandoffResume {
     if (-not $workingDirectory -or -not [System.IO.Directory]::Exists($workingDirectory)) { $workingDirectory = $RepoRoot }
     $null = Remove-YurunaStaleRunnerStream -Directory $PrivateDirectory -Confirm:$false
     $stdout = if ($IsWindows) { [System.IO.Path]::Combine($PrivateDirectory, "runner.$RequestID.out") } else { '/dev/null' }
-    $launchDeadline = New-YurunaDeadline -Parent $Deadline -TotalMilliseconds 10000
+    $launchDeadline = New-YurunaDeadline -Parent $Deadline -TotalMs 10000
     # The Windows hop acknowledgment supplies the final PID and creation
     # time. Without it, a runner that exits before readiness is invisible
     # to the waiter's liveness check and consumes the whole repair budget.
@@ -4691,7 +4691,7 @@ function Invoke-YurunaInstallerState {
                 $Launch.explicitlyBound = @(@($Launch.explicitlyBound) | ForEach-Object { if ($_ -ceq 'NoStatusService') { 'NoHostService' } else { $_ } })
             }
         }
-        $names = @('ConfigPath', 'NoGitPull', 'NoHostService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')
+        $names = @('ConfigPath', 'NoGitPull', 'NoHostService', 'SkipPreCycleConfigCheck', 'CycleDelaySeconds', 'LogLevel')
         if ($Launch.parameters.Count -ne $names.Count) { throw 'Installer launch record has an incomplete option set.' }
         $command = Get-Command -Name $scriptPath -CommandType ExternalScript -ErrorAction Stop
         foreach ($name in $names) {
@@ -4921,7 +4921,7 @@ function Start-YurunaCapturedRunner {
     $runtime = [string]$record.runtimeDir
     $running = Get-RunnerInstanceState -RunnerPidFile (Join-Path $runtime 'runner.pid') -RunnerStartFile (Join-Path $runtime 'runner.start')
     if ($running.status -in @('OtherRunner', 'Self')) { throw 'A runner already owns this runtime; use the normal local repair action to replace it.' }
-    if ((Get-YurunaIdentityPlatform) -eq 'MacOS') {
+    if ((Get-YurunaIdentityOS) -eq 'MacOS') {
         Import-Module (Join-Path $PSScriptRoot 'Test.HostCondition.Mac.psm1') -DisableNameChecking
         if ($env:SSH_CONNECTION -or $env:SSH_TTY -or (Get-MacSessionKind -TimeoutSeconds 5) -ne 'Aqua') {
             throw 'Starting the captured macOS runner requires its owner in a local Aqua session.'
@@ -4931,7 +4931,7 @@ function Start-YurunaCapturedRunner {
     if (-not [IO.Directory]::Exists($workingDirectory)) { throw "Captured working directory is missing: $workingDirectory" }
     $defaultConfig = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot -Default
     $arguments = [Collections.Generic.List[string]]::new()
-    foreach ($name in @('ConfigPath', 'NoGitPull', 'NoHostService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')) {
+    foreach ($name in @('ConfigPath', 'NoGitPull', 'NoHostService', 'SkipPreCycleConfigCheck', 'CycleDelaySeconds', 'LogLevel')) {
         $value = $record.parameters[$name]
         if ($name -eq 'ConfigPath') {
             $value = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot -Path $value
@@ -4953,7 +4953,7 @@ function Start-YurunaCapturedRunner {
     if (-not $PSCmdlet.ShouldProcess($scriptPath, 'Start runner with captured configuration and options')) {
         return [pscustomobject]@{ Started = $false; Reason = 'preview'; Pid = $null; StartTimeUnixMs = $null }
     }
-    $deadline = New-YurunaDeadline -TotalMilliseconds ($TimeoutSeconds * 1000)
+    $deadline = New-YurunaDeadline -TotalMs ($TimeoutSeconds * 1000)
     $launch = Start-YurunaDetachedProcess -FilePath $scriptPath -ArgumentList $arguments.ToArray() `
         -WorkingDirectory $workingDirectory -Environment $environment -PrivateDirectory $privateDirectory `
         -StdOutPath (Join-Path $privateDirectory 'runner.stdout.log') -StdErrPath (Join-Path $privateDirectory 'runner.stderr.log') `
@@ -5059,7 +5059,7 @@ function Register-YurunaRunnerExitRecord {
         program or a terminal multiplexer, and its parent processes; on
         Windows also its session id, SESSIONNAME, whether Windows Terminal
         hosts it and whether it runs elevated. Removes a previous runner's
-        runner.exit.json, which the boot sweep has already reported, then
+        runner.exit.json, which the startup recovery has already reported, then
         registers the signal handlers. Best-effort: a runner that cannot
         record keeps running.
     .PARAMETER RuntimeDir

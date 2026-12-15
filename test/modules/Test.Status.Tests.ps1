@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d985d1-8774-4cde-a9d4-deb5b4740d25
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -120,7 +120,7 @@ Describe 'status.json lastFailure surface' {
         try {
             $env:YURUNA_RUNTIME_DIR = $dir
             $path = Join-Path $dir 'status.json'
-            Initialize-StatusDocument -StatusFilePath $path -HostType 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
+            Initialize-StatusDocument -StatusFilePath $path -HostPlatform 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
             Complete-Run -OverallStatus 'pass' -MaxHistoryRuns 0 -ErrorAction Stop
             $doc = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
             @($doc.history).Count | Should -Be 1
@@ -134,13 +134,13 @@ Describe 'status.json lastFailure surface' {
         $dir = New-TempStatusDir
         $env:YURUNA_RUNTIME_DIR = $dir
         $sf = Join-Path $dir 'status.json'
-        Initialize-StatusDocument -StatusFilePath $sf -HostType 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
+        Initialize-StatusDocument -StatusFilePath $sf -HostPlatform 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
         $j = Get-Content -Raw $sf | ConvertFrom-Json
         Assert-Null $j.lastFailure 'fresh doc has null lastFailure'
 
         Set-LastFailureSummary -FailureClass 'ocr_timeout' -Severity 'hard' -StepNumber 3 -SequenceName 'wl.test' `
             -ReproCommand 'pwsh test/Debug-TestSequence.ps1 -SequenceName "wl.test"' -RelPath 'last_failure.json' `
-            -GuestKey 'guest.x' -StepName 'Start-GuestWorkload' -ErrorMessage 'OCR timeout' -VMName 'vm1' -Confirm:$false
+            -GuestKey 'guest.x' -StepName 'Invoke-GuestWorkloadSequence' -ErrorMessage 'OCR timeout' -VMName 'vm1' -Confirm:$false
         $j2 = Get-Content -Raw $sf | ConvertFrom-Json
         Assert-Equal -Expected 'ocr_timeout' -Actual $j2.lastFailure.failureClass -Because 'cause recorded'
         Assert-Equal -Expected 3 -Actual $j2.lastFailure.stepNumber -Because 'step recorded'
@@ -148,14 +148,40 @@ Describe 'status.json lastFailure surface' {
         Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
     }
 
+    It 'qualifies a pass with quarantine skips and keeps the next cycle independent' {
+        $env:YURUNA_RUNTIME_DIR = New-TempStatusDir
+        $path = Join-Path $env:YURUNA_RUNTIME_DIR 'status.json'
+        $init = @{ StatusFilePath = $path; HostPlatform = 'h'; Hostname = 'host'; GitCommit = 'abc'; GuestList = @('guest.x','guest.y'); StepNames = @('Sequence') }
+        Initialize-StatusDocument @init
+        Set-GuestStatus -GuestKey 'guest.x' -Status 'skipped' -Confirm:$false
+        Set-GuestQuarantine -GuestKey 'guest.x' -Quarantined $true -UntilCommit 'abc' -Confirm:$false
+        Set-GuestStatus -GuestKey 'guest.y' -Status 'pass' -Confirm:$false
+        Complete-Run -OverallStatus 'pass'
+        $doc = Get-Content -Raw $path | ConvertFrom-Json
+        foreach ($row in @($doc, $doc.history[0])) {
+            $row.overallStatus | Should -Be 'pass'
+            $row.degraded | Should -BeTrue
+            $row.quarantinedGuestCount | Should -Be 1
+        }
+        $doc.history[0].guestSummary.'guest.x'.quarantined | Should -BeTrue
+        Initialize-StatusDocument @init
+        Set-GuestStatus -GuestKey 'guest.x' -Status 'fail' -Confirm:$false
+        Set-GuestQuarantine -GuestKey 'guest.x' -Quarantined $true -UntilCommit 'abc' -Confirm:$false
+        Complete-Run -OverallStatus 'fail'
+        $doc = Get-Content -Raw $path | ConvertFrom-Json
+        $doc.degraded | Should -BeFalse
+        $doc.quarantinedGuestCount | Should -Be 0
+        $doc.history[1].quarantinedGuestCount | Should -Be 1
+    }
+
     It 'Complete-Run snapshots the cause into the history row and per-guest summary' {
         $dir = New-TempStatusDir
         $env:YURUNA_RUNTIME_DIR = $dir
         $sf = Join-Path $dir 'status.json'
-        Initialize-StatusDocument -StatusFilePath $sf -HostType 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
+        Initialize-StatusDocument -StatusFilePath $sf -HostPlatform 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
         Set-StepStatus  -GuestKey 'guest.x' -StepName 'Sequence' -Status 'fail' -ErrorMessage 'boom' -Confirm:$false
         Set-GuestStatus -GuestKey 'guest.x' -Status 'fail' -Confirm:$false
-        Set-LastFailureSummary -FailureClass 'provisioning_failure' -Severity 'hard' -GuestKey 'guest.x' -StepName 'New-VM' -ErrorMessage 'boom' -VMName 'vm1' -Confirm:$false
+        Set-LastFailureSummary -FailureClass 'provisioning_failure' -Severity 'hard' -GuestKey 'guest.x' -StepName 'New-YurunaVM' -ErrorMessage 'boom' -VMName 'vm1' -Confirm:$false
         Complete-Run -OverallStatus 'fail' -MaxHistoryRuns 5
         $j = Get-Content -Raw $sf | ConvertFrom-Json
         Assert-Equal -Expected 'provisioning_failure' -Actual $j.history[0].lastFailure.failureClass -Because 'history row snapshots the cause'
@@ -170,7 +196,7 @@ Describe 'status.json lastFailure surface' {
         $dir = New-TempStatusDir
         $env:YURUNA_RUNTIME_DIR = $dir
         $sf = Join-Path $dir 'status.json'
-        Initialize-StatusDocument -StatusFilePath $sf -HostType 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
+        Initialize-StatusDocument -StatusFilePath $sf -HostPlatform 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
         Set-GuestStatus -GuestKey 'guest.x' -Status 'fail' -Confirm:$false
         Set-LastFailureSummary -FailureClass 'retry_exhausted' -Severity 'hard' -GuestKey 'guest.x' -StepName 'Sequence' -ErrorMessage 'gave up' `
             -InnerFailureClass 'wait_timeout' -ClassificationSource 'verb-registry' -Reason 'step' -Confirm:$false
@@ -190,7 +216,7 @@ Describe 'status.json lastFailure surface' {
         $dir = New-TempStatusDir
         $env:YURUNA_RUNTIME_DIR = $dir
         $sf = Join-Path $dir 'status.json'
-        Initialize-StatusDocument -StatusFilePath $sf -HostType 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
+        Initialize-StatusDocument -StatusFilePath $sf -HostPlatform 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
         Set-GuestStatus -GuestKey 'guest.x' -Status 'pass' -Confirm:$false
         Complete-Run -OverallStatus 'pass' -MaxHistoryRuns 5
         $j = Get-Content -Raw $sf | ConvertFrom-Json
@@ -222,7 +248,7 @@ Describe 'Test.Status nested-cycle support' {
         Reset-StatusDocumentForCycleStart -StatusFilePath $sf -Confirm:$false
         $j = Get-Content -Raw $sf | ConvertFrom-Json
         Assert-True ($null -ne $j.nested) 'reset doc carries a nested map'
-        Initialize-StatusDocument -StatusFilePath $sf -HostType 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
+        Initialize-StatusDocument -StatusFilePath $sf -HostPlatform 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
         $j2 = Get-Content -Raw $sf | ConvertFrom-Json
         Assert-True ($null -ne $j2.nested) 'initialized doc carries a nested map'
         Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
@@ -233,7 +259,7 @@ Describe 'Test.Status nested-cycle support' {
         $env:YURUNA_RUNTIME_DIR = $dir
         $sf = Join-Path $dir 'status.json'
         $seqs = @([ordered]@{ name = 'set-resource'; guests = @('set-resource') })
-        Initialize-StatusDocument -StatusFilePath $sf -HostType 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('set-resource') -Sequences $seqs -StepNames @('Run')
+        Initialize-StatusDocument -StatusFilePath $sf -HostPlatform 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('set-resource') -Sequences $seqs -StepNames @('Run')
         # Owner declares it may spawn children (flips the preserve gate).
         Publish-CycleContext -CycleStartTimeUtc 'c1' -StatusPath $sf -RootCycleFolder $dir -CycleNumber 7 -ParentID 'set-resource'
         # A "child" attaches a node + marks it pass (a separate process would do this).
@@ -254,7 +280,7 @@ Describe 'Test.Status nested-cycle support' {
         $dir = New-TempStatusDir
         $env:YURUNA_RUNTIME_DIR = $dir
         $sf = Join-Path $dir 'status.json'
-        Initialize-StatusDocument -StatusFilePath $sf -HostType 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('x') -StepNames @('Run')
+        Initialize-StatusDocument -StatusFilePath $sf -HostPlatform 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('x') -StepNames @('Run')
         Register-NestedRunNode -StatusPath $sf -NodeID 'p/child' -ParentID 'p' -Name 'child' -Steps @('Sequence') -CycleStartTimeUtc 'c1'
         Set-NestedRunStep -StatusPath $sf -NodeID 'p/child' -StepName 'Sequence' -Status 'fail' -ErrorMessage 'boom'
         $j = Get-Content -Raw $sf | ConvertFrom-Json
@@ -325,7 +351,7 @@ Describe 'status.json writers share one lock' {
         $dir = New-TempStatusDir
         $env:YURUNA_RUNTIME_DIR = $dir
         $sf = Join-Path $dir 'status.json'
-        Initialize-StatusDocument -StatusFilePath $sf -HostType 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
+        Initialize-StatusDocument -StatusFilePath $sf -HostPlatform 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
         $job = Start-LockHolder -StatusPath $sf -HoldMilliseconds 1500
         try {
             $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -368,7 +394,7 @@ Describe 'status.json writers share one lock' {
 Describe 'Test.Status with no status document loaded' {
     BeforeAll { $script:BlockEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR' }
     AfterAll { Restore-YurunaTestEnvironment -Saved $script:BlockEnvironment }
-    It 'Set-LastGetImageTime and Write-StatusJson no-op instead of throwing' {
+    It 'Set-LastImageRefreshTime and Write-StatusJson no-op instead of throwing' {
         $dir = New-TempStatusDir
         $mp  = Join-Path $here 'Test.Status.psm1'
         # A virgin module instance IS the assertion, and $script:Doc is
@@ -378,14 +404,14 @@ Describe 'Test.Status with no status document loaded' {
             $env:YURUNA_RUNTIME_DIR = $using:dir
             Import-Module $using:mp -Force -DisableNameChecking
             $out = @{}
-            try { Set-LastGetImageTime -Confirm:$false; $out.stamp = 'no-op' } catch { $out.stamp = "threw: $($_.Exception.Message)" }
+            try { Set-LastImageRefreshTime -Confirm:$false; $out.stamp = 'no-op' } catch { $out.stamp = "threw: $($_.Exception.Message)" }
             try { Write-StatusJson;                     $out.flush = 'no-op' } catch { $out.flush = "threw: $($_.Exception.Message)" }
             $out.files = @(Get-ChildItem -LiteralPath $using:dir -File).Count
             $out
         }
         $r = $job | Wait-Job -Timeout 90 | Receive-Job
         $job | Remove-Job -Force
-        Assert-Equal -Expected 'no-op' -Actual $r.stamp -Because 'stamping the Get-Image refresh window with no document must not abort the cycle'
+        Assert-Equal -Expected 'no-op' -Actual $r.stamp -Because 'stamping the Save-YurunaVMImage refresh window with no document must not abort the cycle'
         Assert-Equal -Expected 'no-op' -Actual $r.flush -Because 'a flush with no document has nothing to serialize'
         Assert-Equal -Expected 0 -Actual $r.files -Because 'with no document there is no status path either, so nothing may be written'
         Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
@@ -398,7 +424,7 @@ Describe 'Test.Status with no status document loaded' {
         $tmpl = Join-Path -Path $here -ChildPath '..' -AdditionalChildPath 'status', 'status.json.template'
         Copy-Item -LiteralPath $tmpl -Destination $sf
         Reset-StatusDocumentForCycleStart -StatusFilePath $sf -Confirm:$false
-        Set-LastGetImageTime -Confirm:$false
+        Set-LastImageRefreshTime -Confirm:$false
         # Assert on the raw text, not on ConvertFrom-Json output: the parser coerces
         # an ISO 8601 string into a [datetime] and re-renders it in the current
         # culture's format, which hides the shape actually written to disk.
@@ -416,7 +442,7 @@ Describe 'status JSON collection shapes' {
         try {
             $env:YURUNA_RUNTIME_DIR = $dir
             $sf = Join-Path $dir 'status.json'
-            Initialize-StatusDocument -StatusFilePath $sf -HostType 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
+            Initialize-StatusDocument -StatusFilePath $sf -HostPlatform 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
             foreach ($text in @('', 'stash-service', 'stash-service,pool-storage')) {
                 if ($text) { [IO.File]::WriteAllText((Join-Path $dir 'control.lab-hold'), $text) }
                 else { Remove-Item (Join-Path $dir 'control.lab-hold') -ErrorAction SilentlyContinue }
@@ -490,7 +516,7 @@ Describe 'The resident runner''s report in status.json' {
             runnerResident = @{ commitSha = ('c' * 40); startedAtUtc = '2026-10-25T03:13:08.1234567Z' } } | ConvertTo-Json -Depth 6))
         Reset-StatusDocumentForCycleStart -StatusFilePath $sf -Confirm:$false
         Get-Content -Raw -LiteralPath $sf | Should -Match '"startedAtUtc":\s*"2026-10-25T03:13:08\.1234567Z"'
-        Initialize-StatusDocument -StatusFilePath $sf -HostType 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
+        Initialize-StatusDocument -StatusFilePath $sf -HostPlatform 'h' -Hostname 'host' -GitCommit 'abc' -GuestList @('guest.x') -StepNames @('Sequence')
         $raw = Get-Content -Raw -LiteralPath $sf
         $raw | Should -Match '"startedAtUtc":\s*"2026-10-25T03:13:08\.1234567Z"'
         $raw | Should -Match ('"commitSha":\s*"' + ('c' * 40) + '"')
@@ -510,15 +536,15 @@ Describe 'The resident runner''s report in status.json' {
 Describe 'Status listener host identity' {
     BeforeEach {
         $statusPath = Join-Path (New-TempStatusDir) 'status.json'
-        $script:StatusIdentity = @{ StatusPath = $statusPath; HostId = '42' + ('a' * 30); HostType = 'host.ubuntu.kvm'; Confirm = $false }
+        $script:StatusIdentity = @{ StatusPath = $statusPath; HostID = '42' + ('a' * 30); HostPlatform = 'host.ubuntu.kvm'; Confirm = $false }
     }
 
     It 'publishes an idle status document when no runner has started' {
         Initialize-StatusHostIdentity @script:StatusIdentity | Should -BeTrue
         $doc = [IO.File]::ReadAllText($statusPath) | ConvertFrom-Json -AsHashtable
         $doc.schemaVersion | Should -Be 1
-        $doc.hostId | Should -BeExactly $script:StatusIdentity.HostId
-        $doc.host | Should -BeExactly $script:StatusIdentity.HostType
+        $doc.hostID | Should -BeExactly $script:StatusIdentity.HostID
+        $doc.host | Should -BeExactly $script:StatusIdentity.HostPlatform
         $doc.hostname | Should -BeExactly ([Environment]::MachineName)
         @($doc.guests).Count | Should -Be 0
         @($doc.gitCommits).Count | Should -Be 0
@@ -543,12 +569,12 @@ Describe 'Status listener host identity' {
             history       = @(@{ overallStatus = 'fail' })
             lastFailure   = $null
         }
-        if ($PreviousID) { $original.hostId = $PreviousID }
+        if ($PreviousID) { $original.hostID = $PreviousID }
         [IO.File]::WriteAllText($statusPath, ($original | ConvertTo-Json -Depth 6))
 
         Initialize-StatusHostIdentity @script:StatusIdentity | Should -BeTrue
         $doc = [IO.File]::ReadAllText($statusPath) | ConvertFrom-Json -AsHashtable
-        $doc.hostId | Should -BeExactly $script:StatusIdentity.HostId
+        $doc.hostID | Should -BeExactly $script:StatusIdentity.HostID
         $doc.schemaVersion | Should -Be 1
         $doc.host | Should -BeExactly $original.host
         $doc.hostname | Should -BeExactly $original.hostname
@@ -563,7 +589,7 @@ Describe 'Status listener host identity' {
     }
 
     It 'leaves the status file untouched when it already identifies this host' {
-        $original = '{"hostId":"' + $script:StatusIdentity.HostId + '", "overallStatus":"running"}'
+        $original = '{"hostID":"' + $script:StatusIdentity.HostID + '", "overallStatus":"running"}'
         [IO.File]::WriteAllText($statusPath, $original)
         [IO.File]::SetLastWriteTimeUtc($statusPath, [datetime]::new(2020, 1, 1, 0, 0, 0, [DateTimeKind]::Utc))
         $before = [IO.File]::GetLastWriteTimeUtc($statusPath)

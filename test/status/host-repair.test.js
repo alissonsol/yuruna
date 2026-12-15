@@ -2,7 +2,7 @@
   LICENSEURI https://yuruna.link/license
   Copyright (c) 2019-2026 by Alisson Sol et al.
   GUID: 42e402ad-73e0-4ca2-b05a-7a69c7b55ca0
-  Version: 2026.12.13
+  Version: 2026.12.14
 
   Framework-free checks for the host-repair, start-cycle and diagnostics
   flows in test/status/yuruna.common.js. Run: node host-repair.test.js
@@ -188,7 +188,7 @@ check('mints canonical version-4 request ids from getRandomValues', function () 
   var env = createEnv({ route: function () { return null; } });
   var seen = {};
   for (var i = 0; i < 50; i++) {
-    var id = env.Y.newRequestId();
+    var id = env.Y.newRequestID();
     assert.ok(ID_RE.test(id), 'not canonical: ' + id);
     assert.strictEqual(id.charAt(14), '4', 'version nibble');
     assert.ok('89ab'.indexOf(id.charAt(19)) !== -1, 'variant nibble');
@@ -667,8 +667,8 @@ check('keeps working without storage', function () {
 // --- REGION: Diagnostics
 check('follows a pending diagnostic until its report and marks first-usable once', function () {
   var replies = [
-    { status: 202, body: { ok: true, action: 'pending', runId: 'r', retryAfterSeconds: 3 } },
-    { status: 202, body: { ok: true, action: 'pending', runId: 'r', retryAfterSeconds: 3 } },
+    { status: 202, body: { ok: true, action: 'pending', runID: 'r', retryAfterSeconds: 3 } },
+    { status: 202, body: { ok: true, action: 'pending', runID: 'r', retryAfterSeconds: 3 } },
     { status: 200, body: 'host report' }
   ];
   var env = createEnv({ ids: ['diagnostics-output'], boot: true, route: function (url) {
@@ -695,7 +695,7 @@ check('follows a pending diagnostic until its report and marks first-usable once
 
 check('gives up on a diagnostic that never finishes and marks it an error', function () {
   var env = createEnv({ ids: ['diagnostics-output'], boot: true, route: function (url) {
-    if (url.indexOf('control/host-diagnostic') === 0) { return { status: 202, body: { ok: true, action: 'pending', runId: 'r', retryAfterSeconds: 3 } }; }
+    if (url.indexOf('control/host-diagnostic') === 0) { return { status: 202, body: { ok: true, action: 'pending', runID: 'r', retryAfterSeconds: 3 } }; }
     return { status: 404, body: '' };
   } });
   return env.advance(361000).then(function () {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4211664b-fb87-4dab-a225-c1006746d404
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -39,7 +39,7 @@ if (-not (Get-Command -Name Describe -ErrorAction SilentlyContinue)) {
     artifact that answers it, and it only answers if four properties hold,
     each of which fails silently when it does not:
 
-      * Armed at Start-VM: the first DISCOVER lands seconds after firmware,
+      * Armed at Start-YurunaVM: the first DISCOVER lands seconds after firmware,
         before any sequence step runs, so a capture armed anywhere later
         records the retries and misses the first ask.
       * Bounded: pktmon allows one session per system and nothing stops a
@@ -63,7 +63,7 @@ BeforeAll {
     # test/modules/<this file> -> test/modules -> test -> repo root.
     $script:RepoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSCommandPath))
     $script:DriverPath = Join-Path $script:RepoRoot 'host/windows.hyper-v/modules/Yuruna.Host.psm1'
-    $script:RunnerPath = Join-Path $script:RepoRoot 'test/modules/Test.RunnerInnerLoop.psm1'
+    $script:RunnerPath = Join-Path $script:RepoRoot 'test/modules/Test.InnerRunner.psm1'
     $script:DriverText = Get-YurunaSourceText -Path $script:DriverPath
     $script:RunnerText = Get-Content -Raw -LiteralPath $script:RunnerPath
     # The serial reader's stop reads its cap from the driver module and checks a
@@ -85,8 +85,8 @@ BeforeAll {
 
 Describe 'hyper-v DHCP capture: armed at the only moment that sees the first DISCOVER' {
 
-    It 'arms inside Start-VM, gated on the start actually succeeding' {
-        $fn = Get-PsFunctionText -Source $script:DriverText -Name 'Start-VM'
+    It 'arms inside Start-YurunaVM, gated on the start actually succeeding' {
+        $fn = Get-PsFunctionText -Source $script:DriverText -Name 'Start-YurunaVM'
         $fn | Should -Match 'Start-VMDhcpCapture' -Because 'no later hook runs before the guest first asks for a lease'
         $armAt   = $fn.IndexOf('Start-VMDhcpCapture')
         $startAt = $fn.IndexOf('Start-HyperVVM')
@@ -114,7 +114,7 @@ Describe 'hyper-v DHCP capture: armed at the only moment that sees the first DIS
         $fn | Should -Match 'pktmon filter add \S+ -m \$pktmonMac -d ARP' -Because 'ARP is what a guest with no address still sends'
         $fn | Should -Match 'pktmon filter add \S+ -m \$pktmonMac -t ICMP'
         $fn | Should -Match '(?s)if \(\$guestMac\) \{[^}]*-d ARP' -Because 'an unknown MAC must not widen the capture to every ARP on the LAN'
-        $fn | Should -Match 'Get-VMMac -VMName \$VMName'
+        $fn | Should -Match 'Get-VMMacAddress -VMName \$VMName'
         $fn.IndexOf('-d ARP') | Should -BeLessThan $fn.IndexOf('pktmon start') -Because 'filters apply to the session started after them'
     }
 }
@@ -127,8 +127,8 @@ Describe 'hyper-v DHCP capture: collected with the failure, discarded with the g
         ((Get-CatalogSourceMessage -Source $script:RunnerText) -join "`n") | Should -Match 'DHCP capture collection skipped' -Because 'the collection must soft-fail like its neighbors, never the step'
     }
 
-    It 'discards at Remove-VM only a capture the removed VM owns' {
-        $fn = Get-PsFunctionText -Source $script:DriverText -Name 'Remove-VM'
+    It 'discards at Remove-YurunaVM only a capture the removed VM owns' {
+        $fn = Get-PsFunctionText -Source $script:DriverText -Name 'Remove-YurunaVM'
         $fn | Should -Match 'Stop-VMDhcpCapture' -Because 'the no-failure teardown must not leak a running session'
         $fn | Should -Match '\.VMName -eq \$VMName' -Because 'the cycle-start sweep removes leftover VMs; an unowned discard there kills the capture of the guest under test'
     }
@@ -231,7 +231,7 @@ Describe 'hyper-v serial console capture: the guest-side record of a silence' {
         $script:NewVMText | Should -Match "'Hyper-V\\Set-VMComPort'[^\r\n]*-Optional" -Because 'a platform without COM ports must still create the VM'
     }
     It 'arms the reader beside the DHCP capture, gated on the start succeeding' {
-        $fn = [regex]::Match($script:DriverText, '(?s)function Start-VM \{.*?\n\}').Value
+        $fn = [regex]::Match($script:DriverText, '(?s)function Start-YurunaVM \{.*?\n\}').Value
         $fn | Should -Match 'Start-VMSerialCapture'
         $fn | Should -Match '\.success'
     }
@@ -248,7 +248,7 @@ Describe 'hyper-v serial console capture: the guest-side record of a silence' {
         $script:RunnerText | Should -Match 'Save-VMSerialCapture'
     }
     It 'discards the reader on the clean teardown' {
-        $fn = [regex]::Match($script:DriverText, '(?s)function Remove-VM \{.*?\n\}').Value
+        $fn = [regex]::Match($script:DriverText, '(?s)function Remove-YurunaVM \{.*?\n\}').Value
         $fn | Should -Match 'Stop-VMSerialCapture -VMName \$VMName' -Because 'the record of the reader does not survive a driver re-import; its job name does'
     }
     It 'stops the reader of an earlier driver instance before arming another' {
@@ -257,7 +257,7 @@ Describe 'hyper-v serial console capture: the guest-side record of a silence' {
         $fn | Should -Match 'Start-Job -Name \$pipeName' -Because 'the job carries the name every path finds it by'
     }
     It 'ends the earlier boot''s reader before the VM starts, so it cannot take the new pipe' {
-        $fn = [regex]::Match($script:DriverText, '(?s)function Start-VM \{.*?\n\}').Value
+        $fn = [regex]::Match($script:DriverText, '(?s)function Start-YurunaVM \{.*?\n\}').Value
         $stop = $fn.IndexOf('Stop-VMSerialCapture -VMName $VMName')
         $stop | Should -BeGreaterThan -1
         $stop | Should -BeLessThan $fn.IndexOf('Start-HyperVVM -VMName') -Because 'an old reader retries its connect and would be the new pipe''s first client'
@@ -438,7 +438,7 @@ Describe 'hyper-v serial console capture: the live log is read without disturbin
     }
     # The reader is a job named for its VM. Initialize-YurunaHost re-imports the
     # driver with -Force when the sequence engine loads, between the runner's
-    # Start-VM phase and a sequence's own startVm, and the module's record of
+    # Start-YurunaVM phase and a sequence's own startVM, and the module's record of
     # the reader does not survive that. Its job does, holding the pipe and the
     # log, so the <Path> path has to find it by name.
     It 'finds the reader an earlier driver instance armed by its job name: <Path>' -ForEach @(
@@ -499,7 +499,7 @@ Describe 'hyper-v serial console capture: a stop never waits on a silent guest' 
         # silent until released or for 45 s. It runs in a process of its own because
         # .NET fixes the folder of a Unix pipe when a process first opens one, and
         # the temp folder can move after this process has started (as it does when
-        # tools/_InvokeOneSuite.ps1 runs the suite directly), so only processes
+        # tools/Invoke-SingleTestSuite.ps1 runs the suite directly), so only processes
         # started after the move agree on where the pipe is.
         $script:SilentGuest = {
             param([string]$PipeName, [string]$ReadyPath, [string]$ReleasePath)
@@ -641,7 +641,7 @@ Describe 'hyper-v serial console capture: a stop never waits on a silent guest' 
             $killed = @(Get-Job | Where-Object { $_.Name -eq $jobName })
             $killed.Count | Should -Be 1 -Because 'the killed reader''s job stays listed until PowerShell ends it'
             $killed[0].Finished.WaitOne(0) | Should -BeFalse -Because 'the second stop must meet the job while it still reads Running'
-            # The teardown's Remove-VM after a failure's save, or a re-arm within
+            # The teardown's Remove-YurunaVM after a failure's save, or a re-arm within
             # the minute, stops the same reader by name again.
             $clock = [System.Diagnostics.Stopwatch]::StartNew()
             $result = Stop-VMSerialCapture -VMName $name
@@ -684,7 +684,7 @@ Describe 'hyper-v serial console capture: a stop never waits on a silent guest' 
         $job = Start-Job -Name "yuruna-serial-$name" -ScriptBlock {
             $self = [System.Diagnostics.Process]::GetCurrentProcess()
             [System.IO.File]::WriteAllText($using:marker, "$($self.Id)")
-            [pscustomobject]@{ ProcessId = $self.Id; StartTimeUnixMs = [DateTimeOffset]::new($self.StartTime).ToUnixTimeMilliseconds() - 3600000 }
+            [pscustomobject]@{ ProcessID = $self.Id; StartTimeUnixMs = [DateTimeOffset]::new($self.StartTime).ToUnixTimeMilliseconds() - 3600000 }
             [System.Threading.Thread]::Sleep(10000)
         }
         try {

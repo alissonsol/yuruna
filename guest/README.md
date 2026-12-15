@@ -24,15 +24,18 @@ E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/<name>/<name>.<w
 ```
 
 ```
-# Windows 11 guest (elevated)
+# Windows 11 guest (elevated), first run
 $nc = if ($env:YurunaCacheContent) { "?nocache=$env:YurunaCacheContent" } else { "" }
-irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/guest/windows.11/windows.11.<workload>.ps1$nc" | iex
+irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/guest/windows.11/Update-WindowsGuest.ps1$nc" | iex
 ```
+
+After the update, open a new elevated console and use the script name for the
+[Windows workload](windows.11/README.md#available-workloads) you want to install.
 
 Ubuntu 24 and 26 share the update, code, Kubernetes, n8n, openclaw, and PostgreSQL
 implementations in `guest/shared/`. Their release entrypoints verify a pinned
 SHA-256 before running a local body or delegate to the installed fetcher with that
-digest. `tools/Sync-GuestWorkflows.py` reads `VERSION` and regenerates the
+digest. `tools/sync_release_wrappers.py` reads `VERSION` and regenerates the
 entrypoints after a shared body or version stamp changes; the pre-commit hook
 runs it and stages the twelve entrypoints automatically. Run it directly when
 working outside the hook; `--check` detects stale wrappers. The browser workload,
@@ -97,6 +100,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

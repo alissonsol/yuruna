@@ -3,7 +3,7 @@
 # GUID: 429529f4-b014-43b4-bd74-538c0ad6839f
 #
 # --- REGION: https://yuruna.link/42fa6f45-000f
-# The workload bash starts the registry container BEFORE Set-Resource runs; this data source only verifies it.
+# The workload bash starts the registry container BEFORE Deploy-Resource runs; this data source only verifies it.
 data "external" "registry" {
   program = ["bash", "./localhost-registry-check.sh"]
 }

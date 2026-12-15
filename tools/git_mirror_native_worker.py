@@ -2,7 +2,7 @@
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 428d83fc-161c-4797-af20-59714e4728c4
-"""Bounded fault controls for an explicitly disposable provisioned proxy VM."""
+"""Bounded fault controls for an explicitly disposable provisioned cache VM."""
 import base64
 import json
 import os
@@ -70,12 +70,12 @@ def restore(request, directory):
         return {"passed": True, "restored": False}
     state = json.loads(state_path.read_text())
     dropin = Path(state["dropin"])
-    expected = UNIT_DROPINS / ("zzzz-qualification-" + request["runId"] + ".conf")
+    expected = UNIT_DROPINS / ("zzzz-qualification-" + request["runID"] + ".conf")
     if dropin != expected:
         raise RuntimeError("fault state names an unowned drop-in")
     dropin.unlink(missing_ok=True)
-    command("systemctl", "stop", "yuruna-mirror-restore-" + request["runId"] + ".timer", check=False)
-    command("systemctl", "stop", "yuruna-mirror-socket-" + request["runId"] + ".service", check=False)
+    command("systemctl", "stop", "yuruna-mirror-restore-" + request["runID"] + ".timer", check=False)
+    command("systemctl", "stop", "yuruna-mirror-socket-" + request["runID"] + ".service", check=False)
     command("systemctl", "daemon-reload")
     command("systemctl", "restart", UNIT, timeout=45)
     pid = worker_pid()
@@ -91,7 +91,7 @@ def enable(request, directory):
     helper = directory / "worker.py"
     helper.write_text(globals().get("_PROGRAM") or Path(__file__).read_text())
     os.chmod(helper, 0o700)
-    dropin = UNIT_DROPINS / ("zzzz-qualification-" + request["runId"] + ".conf")
+    dropin = UNIT_DROPINS / ("zzzz-qualification-" + request["runID"] + ".conf")
     if dropin.exists():
         raise RuntimeError("fault drop-in already exists")
     state = {"dropin": str(dropin), "previousPid": worker_pid(), "expiresAt": time.time() + 900}
@@ -99,10 +99,10 @@ def enable(request, directory):
     try:
         # Cleanup also runs if the remote controller disconnects or is killed.
         cleanup = dict(request, action="RestoreOutage")
-        command("systemd-run", "--quiet", "--unit=yuruna-mirror-restore-" + request["runId"],
+        command("systemd-run", "--quiet", "--unit=yuruna-mirror-restore-" + request["runID"],
                 "--on-active=15m", "/usr/bin/python3", str(helper), encode_request(cleanup))
         hold = dict(request, action="HoldSocket")
-        command("systemd-run", "--quiet", "--unit=yuruna-mirror-socket-" + request["runId"],
+        command("systemd-run", "--quiet", "--unit=yuruna-mirror-socket-" + request["runID"],
                 "--property=RuntimeMaxSec=16min", "/usr/bin/python3", str(helper), encode_request(hold))
         deadline = time.monotonic() + 10
         while not (directory / "endpoint.json").exists():
@@ -256,9 +256,9 @@ def worker_scenario(request):
 def main(request):
     if os.geteuid() != 0:
         raise RuntimeError("worker controls require root on the disposable proxy")
-    run_id = request.get("runId", "")
+    run_id = request.get("runID", "")
     if not re.fullmatch(r"[0-9a-f]{32}", run_id):
-        raise ValueError("runId must be 32 lowercase hexadecimal characters")
+        raise ValueError("runID must be 32 lowercase hexadecimal characters")
     directory = BASE / run_id
     if BASE.is_symlink() or directory.is_symlink():
         raise RuntimeError("fault runtime paths cannot be symbolic links")

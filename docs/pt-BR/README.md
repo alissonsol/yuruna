@@ -36,13 +36,13 @@ REQUIRED e execute o restante a partir da pasta `yuruna`.
 **2 -- Configure o hospedeiro.**
 
 ```
-pwsh install/setup.ps1
+pwsh install/Invoke-YurunaSetup.ps1
 ```
 
 Um único comando guiado ([detalhes](../../install/README.md#guided-setup)):
 ele desativa a suspensão e o bloqueio de tela, prepara o armazenamento,
 cria a VM de cache e a VM de stash e termina com a
-validação do `Test-Config`. No Windows, o script é executado novamente uma vez
+validação do `Test-RunnerConfig`. No Windows, o script é executado novamente uma vez
 com privilégios elevados.
 
 **3 -- Execute seu primeiro teste.**
@@ -119,4 +119,4 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.13
+Última revisão: 2026.12.14

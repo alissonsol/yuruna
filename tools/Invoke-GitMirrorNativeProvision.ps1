@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ea130d-a763-42f7-bb26-62f0af898bb7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -65,8 +65,8 @@ Import-Module (Join-Path $root automation/Yuruna.Common.psm1) -Force -DisableNam
 Import-Module (Join-Path $root automation/Yuruna.Configuration.psm1) -DisableNameChecking
 Import-Module (Join-Path $root test/modules/Test.HostGit.psm1) -Force -DisableNameChecking
 Import-Module (Join-Path $root test/modules/Test.SourceSelection.psm1) -Force -DisableNameChecking
-Import-Module (Join-Path $root test/modules/Test.ConfigSync.psm1) -Force -DisableNameChecking
-Import-Module (Join-Path $root test/modules/Test.ConfigServiceSync.psm1) -Force -DisableNameChecking
+Import-Module (Join-Path $root test/modules/Test.TemplateReconciliation.psm1) -Force -DisableNameChecking
+Import-Module (Join-Path $root test/modules/Test.HostConfigSync.psm1) -Force -DisableNameChecking
 Import-Module powershell-yaml
 $fixture = Get-Content (Join-Path $root test/fixtures/git-mirror/public-2026.10.18.2.json) -Raw | ConvertFrom-Json -AsHashtable
 $oldHead = [string](& git -C $OldRoot rev-parse HEAD)
@@ -161,7 +161,7 @@ function Assert-ProvisionMirror {
 function Invoke-ProvisionCycle {
     # This entry point runs the shipping gate and project cycle. A resolver
     # sample alone does not prove that the next cycle records its selection.
-    Invoke-ProvisionEntryPoint -Path (Join-Path $TargetRoot test/Invoke-TestProject.ps1) `
+    Invoke-ProvisionEntryPoint -Path (Join-Path $TargetRoot test/Invoke-ProjectCycle.ps1) `
         -Arguments @('-ConfigPath',$configPath,'-NoHostService') -TimeoutSeconds 1800
     $installed = Read-InstalledGitSource -RepoRoot $TargetRoot
     if (-not $installed.ContainsKey('project') -or $installed.project.verification -cne 'mirror-confirmed') {
@@ -171,7 +171,7 @@ function Invoke-ProvisionCycle {
 }
 function Invoke-ProvisionRotation {
     param([ValidateSet('Prepare', 'Switch', 'Restore')][string]$Action)
-    $request = @{action=$Action;runId=$rotationID}
+    $request = @{action=$Action;runID=$rotationID}
     $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($request | ConvertTo-Json -Compress)))
     $start = [Diagnostics.ProcessStartInfo]::new((Get-Command ssh -CommandType Application).Source)
     foreach ($argument in @('-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=10',
@@ -227,11 +227,11 @@ try {
         } else {
             Invoke-ProvisionEntryPoint (Join-Path $TargetRoot test/service/Start-HostService.ps1) @()
         }
-        Invoke-ProvisionEntryPoint -Path (Join-Path $TargetRoot test/service/Start-CachingProxyServiceVM.ps1) `
+        Invoke-ProvisionEntryPoint -Path (Join-Path $TargetRoot test/service/Start-CacheVM.ps1) `
             -Arguments @('-VMName',$provisionProfile.vmName,'-ForceRebuild') -TimeoutSeconds 3600
         $package = $client.GetAsync($proxyUri.AbsoluteUri).GetAwaiter().GetResult()
         try { $null=$package.EnsureSuccessStatusCode() } finally { $package.Dispose() }
-        Import-Module (Join-Path $root test/modules/Test.CachingProxyService.psm1) -Force -DisableNameChecking
+        Import-Module (Join-Path $root test/modules/Test.CachingProxy.psm1) -Force -DisableNameChecking
         $packageHealth = Invoke-CachingProxyServiceProbe -CacheIP $proxyUri.Host -CacheSource qualification
         if (-not $packageHealth.Success -or -not $packageHealth.HttpProxyReachable) { throw 'The rebuilt package proxy failed its production health probe.' }
         $result.status = Get-ProvisionStatus -AllowMissing:($Scenario -ceq 'GM-PROXY-OLD-CHECKOUT')
@@ -255,11 +255,11 @@ try {
                 throw 'The rebuilt mirror has the wrong source identity or signing key.'
             }
             $originsActive = $true
-            & (Join-Path $PSScriptRoot Invoke-GitMirrorNativeOrigins.ps1) -Action Prepare -ProxyHost $provisionProfile.proxyHost `
+            & (Join-Path $PSScriptRoot Set-GitMirrorTestOrigin.ps1) -Action Prepare -ProxyHost $provisionProfile.proxyHost `
                 -SshKeyPath $provisionProfile.sshKeyPath -RunID $originsID -UpstreamsPath $UpstreamsPath `
                 -OutputPath ($output+'.origins.json') -DisposableTarget
             $result.origins = Get-Content ($output+'.origins.json') -Raw | ConvertFrom-Json -AsHashtable
-            Import-Module (Join-Path $root test/modules/Test.CachingProxyService.psm1) -Force -DisableNameChecking
+            Import-Module (Join-Path $root test/modules/Test.CachingProxy.psm1) -Force -DisableNameChecking
             $null = Set-CachingProxyGitMirrorEnrollment -ConfigPath $configPath -ProxyIP $proxyUri.Host -Confirm:$false
             $deadline = [DateTimeOffset]::UtcNow.AddMinutes(30)
             do {
@@ -365,7 +365,7 @@ finally {
     }
     if ($originsActive) {
         try {
-            & (Join-Path $PSScriptRoot Invoke-GitMirrorNativeOrigins.ps1) -Action Restore -ProxyHost $provisionProfile.proxyHost `
+            & (Join-Path $PSScriptRoot Set-GitMirrorTestOrigin.ps1) -Action Restore -ProxyHost $provisionProfile.proxyHost `
                 -SshKeyPath $provisionProfile.sshKeyPath -RunID $originsID -OutputPath ($output+'.origins-restored.json') -DisposableTarget
         } catch { $result.passed=$false; $result.failure=($result.failure+' Origin restore: '+$_.Exception.Message).Trim() }
     }

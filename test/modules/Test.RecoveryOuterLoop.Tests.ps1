@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4277cde3-5e56-4d5e-beb5-7bed391f35c5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Drives the real outer loop with a faked cycle dispatch and a throwaway runtime
+    Drives the real outer runner with a faked cycle dispatch and a throwaway runtime
     directory, to pin how it reports a cycle and how the recovery ledger bounds
     what it repairs.
 .DESCRIPTION
@@ -48,7 +48,7 @@ try { Import-Module powershell-yaml -Force -ErrorAction Stop } catch { throw 'po
 Import-Module (Join-Path $here 'Test.Config.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $here 'Test.RecoveryContract.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $here 'Test.RecoveryLedger.psm1') -Force -Global -DisableNameChecking
-Import-Module (Join-Path $here 'Test.RunnerOuterLoop.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path $here 'Test.OuterRunner.psm1') -Force -DisableNameChecking
 
 $script:LoopConfigDir = New-YurunaTestTempDir -Prefix 'rol-config'
 
@@ -77,7 +77,7 @@ function Invoke-FakeLoop {
         FailurePauseMaxSeconds = 1; FailureCommitPollSeconds = 1; OuterPullErrorSleepSeconds = 1; InnerSpawnErrorSleepSeconds = 1
         StepTimeoutSecondsDefault = 1; WatchdogPollSeconds = 1
     }
-    return (@(Invoke-RunnerOuterLoop -State $state 3>$null 6>$null 4>$null) -join "`n")
+    return (@(Start-OuterRunner -State $state 3>$null 6>$null 4>$null) -join "`n")
 }
 }
 
@@ -93,13 +93,13 @@ Describe 'The failure pause shortcut is budgeted by the ledger' {
         $env:YURUNA_RUNTIME_DIR = $script:Dir
         $env:YURUNA_LOG_DIR = $script:Dir
         $script:Config = New-LoopConfig -Enabled $true -MaxAttempts 1
-        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { }
-        Mock -ModuleName Test.RunnerOuterLoop Import-OuterRepairTriggerModule { $false }
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterCommitSha { 'sha0' }
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterProjectUrl { '' }
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterConfigMtime { $null }
-        Mock -ModuleName Test.RunnerOuterLoop Test-OuterNewCommitsAvailable { $false }
-        Mock -ModuleName Test.RunnerOuterLoop Invoke-OuterCycleDispatch {
+        Mock -ModuleName Test.OuterRunner Write-OuterLog { }
+        Mock -ModuleName Test.OuterRunner Import-OuterRepairTriggerModule { $false }
+        Mock -ModuleName Test.OuterRunner Get-OuterCommitSha { 'sha0' }
+        Mock -ModuleName Test.OuterRunner Get-OuterProjectUrl { '' }
+        Mock -ModuleName Test.OuterRunner Get-OuterConfigMtime { $null }
+        Mock -ModuleName Test.OuterRunner Test-OuterNewCommitsAvailable { $false }
+        Mock -ModuleName Test.OuterRunner Invoke-OuterCycleDispatch {
             $next = $script:Script.Dequeue()
             # 'stop' ends the loop with a pool drain, which is not a verdict: a stop that
             # exited 0 would be a pass, and a pass re-arms the very budget under test.
@@ -163,7 +163,7 @@ Describe 'The failure pause shortcut is budgeted by the ledger' {
         @($latest['recovery']['advised']) | Should -Contain 'end_failure_pause_early'
     }
     It 'treats a cycle that is not a verdict as nothing to record' {
-        Mock -ModuleName Test.RunnerOuterLoop Invoke-OuterCycleDispatch {
+        Mock -ModuleName Test.OuterRunner Invoke-OuterCycleDispatch {
             $script:Script.Dequeue() | Out-Null
             $State.ShutdownState['Requested'] = $true
             return [pscustomobject]@{ Outcome = 'drain'; ExitCode = 0 }
@@ -183,12 +183,12 @@ Describe 'A run of attempts that produce no verdict' {
         $script:Config = New-LoopConfig -Enabled $false -MaxAttempts 1
         $script:Holds = [System.Collections.Generic.List[int]]::new()
         $script:Faults = [System.Collections.Generic.List[string]]::new()
-        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { }
-        Mock -ModuleName Test.RunnerOuterLoop Import-OuterRepairTriggerModule { $false }
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterCommitSha { 'sha0' }
-        Mock -ModuleName Test.RunnerOuterLoop Wait-OuterInterruptible { $script:Holds.Add([int]$Seconds) }
-        Mock -ModuleName Test.RunnerOuterLoop Update-RunnerFaultStatus { $script:Faults.Add([string]$FailureClass); $true }
-        Mock -ModuleName Test.RunnerOuterLoop Invoke-OuterCycleDispatch {
+        Mock -ModuleName Test.OuterRunner Write-OuterLog { }
+        Mock -ModuleName Test.OuterRunner Import-OuterRepairTriggerModule { $false }
+        Mock -ModuleName Test.OuterRunner Get-OuterCommitSha { 'sha0' }
+        Mock -ModuleName Test.OuterRunner Wait-OuterInterruptible { $script:Holds.Add([int]$Seconds) }
+        Mock -ModuleName Test.OuterRunner Update-RunnerFaultStatus { $script:Faults.Add([string]$FailureClass); $true }
+        Mock -ModuleName Test.OuterRunner Invoke-OuterCycleDispatch {
             $next = $script:Script.Dequeue()
             if ($next -eq 'stop') {
                 $State.ShutdownState['Requested'] = $true
@@ -220,7 +220,7 @@ Describe 'A run of attempts that produce no verdict' {
         @{ Base = 30; Streak = 40; Expected = 900 }, @{ Base = 0; Streak = 1; Expected = 1 }
     ) {
         param($Base, $Streak, $Expected)
-        InModuleScope Test.RunnerOuterLoop -Parameters @{ B = $Base; S = $Streak } { param($B, $S) Get-OuterRetryHoldSeconds -BaseSeconds $B -Streak $S } | Should -Be $Expected
+        InModuleScope Test.OuterRunner -Parameters @{ B = $Base; S = $Streak } { param($B, $S) Get-OuterRetryHoldSeconds -BaseSeconds $B -Streak $S } | Should -Be $Expected
     }
 }
 
@@ -236,11 +236,11 @@ Describe 'A passing cycle that skipped a guest' {
         $script:Config = New-LoopConfig -Enabled $true -MaxAttempts 1
         Set-Content -LiteralPath (Join-Path $script:Dir 'recovery.ledger.ndjson') -Value ''
         $script:Refills = 0
-        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { }
-        Mock -ModuleName Test.RunnerOuterLoop Import-OuterRepairTriggerModule { $false }
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterCommitSha { 'sha0' }
-        Mock -ModuleName Test.RunnerOuterLoop Complete-RecoveryFingerprint { $script:Refills++; $true }
-        Mock -ModuleName Test.RunnerOuterLoop Invoke-OuterCycleDispatch {
+        Mock -ModuleName Test.OuterRunner Write-OuterLog { }
+        Mock -ModuleName Test.OuterRunner Import-OuterRepairTriggerModule { $false }
+        Mock -ModuleName Test.OuterRunner Get-OuterCommitSha { 'sha0' }
+        Mock -ModuleName Test.OuterRunner Complete-RecoveryFingerprint { $script:Refills++; $true }
+        Mock -ModuleName Test.OuterRunner Invoke-OuterCycleDispatch {
             $next = $script:Script.Dequeue()
             if ($next -eq 'stop') {
                 $State.ShutdownState['Requested'] = $true
@@ -283,12 +283,12 @@ Describe 'A cycle that failed nothing but skipped a planned guest' {
         Set-Content -LiteralPath (Join-Path $script:Dir 'status.json') -Value (@{ overallStatus = 'pass'; cycle = 7; guests = $guests } | ConvertTo-Json -Depth 4)
         $script:Refills = 0
         $script:Faults = 0
-        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { }
-        Mock -ModuleName Test.RunnerOuterLoop Import-OuterRepairTriggerModule { $false }
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterCommitSha { 'sha0' }
-        Mock -ModuleName Test.RunnerOuterLoop Complete-RecoveryFingerprint { $script:Refills++; $true }
-        Mock -ModuleName Test.RunnerOuterLoop Update-RunnerFaultStatus { $script:Faults++; $true }
-        Mock -ModuleName Test.RunnerOuterLoop Invoke-OuterCycleDispatch {
+        Mock -ModuleName Test.OuterRunner Write-OuterLog { }
+        Mock -ModuleName Test.OuterRunner Import-OuterRepairTriggerModule { $false }
+        Mock -ModuleName Test.OuterRunner Get-OuterCommitSha { 'sha0' }
+        Mock -ModuleName Test.OuterRunner Complete-RecoveryFingerprint { $script:Refills++; $true }
+        Mock -ModuleName Test.OuterRunner Update-RunnerFaultStatus { $script:Faults++; $true }
+        Mock -ModuleName Test.OuterRunner Invoke-OuterCycleDispatch {
             $next = $script:Script.Dequeue()
             if ($next -eq 'stop') {
                 $State.ShutdownState['Requested'] = $true
@@ -326,20 +326,20 @@ Describe 'A host condition whose probe says it cleared' {
         $script:Config = New-LoopConfig -Enabled $true -MaxAttempts 2
         $script:Probes = 0
         $script:ProbeClears = $true
-        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { }
-        Mock -ModuleName Test.RunnerOuterLoop Import-OuterRepairTriggerModule { $false }
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterCommitSha { 'sha0' }
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterProjectUrl { '' }
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterConfigMtime { $null }
-        Mock -ModuleName Test.RunnerOuterLoop Test-OuterNewCommitsAvailable { $false }
+        Mock -ModuleName Test.OuterRunner Write-OuterLog { }
+        Mock -ModuleName Test.OuterRunner Import-OuterRepairTriggerModule { $false }
+        Mock -ModuleName Test.OuterRunner Get-OuterCommitSha { 'sha0' }
+        Mock -ModuleName Test.OuterRunner Get-OuterProjectUrl { '' }
+        Mock -ModuleName Test.OuterRunner Get-OuterConfigMtime { $null }
+        Mock -ModuleName Test.OuterRunner Test-OuterNewCommitsAvailable { $false }
         # Every poll may probe: the registered interval is minutes, the fixture pause is a second.
-        Mock -ModuleName Test.RunnerOuterLoop Get-RecoveryProbe { [pscustomobject]@{ FailureClass = 'pool_storage_full'; IntervalSeconds = 0; TimeoutSeconds = 5 } } `
+        Mock -ModuleName Test.OuterRunner Get-RecoveryProbe { [pscustomobject]@{ FailureClass = 'pool_storage_full'; IntervalSeconds = 0; TimeoutSeconds = 5 } } `
             -ParameterFilter { $FailureClass -eq 'pool_storage_full' }
-        Mock -ModuleName Test.RunnerOuterLoop Invoke-RecoveryProbe {
+        Mock -ModuleName Test.OuterRunner Invoke-RecoveryProbe {
             $script:Probes++
             [pscustomobject]@{ Ran = $true; Cleared = $script:ProbeClears; ExitCode = $(if ($script:ProbeClears) { 0 } else { 1 }); Detail = 'pool storage: fixture' }
         }
-        Mock -ModuleName Test.RunnerOuterLoop Invoke-OuterCycleDispatch {
+        Mock -ModuleName Test.OuterRunner Invoke-OuterCycleDispatch {
             $next = $script:Script.Dequeue()
             if ($next -eq 'stop') {
                 $State.ShutdownState['Requested'] = $true
@@ -385,9 +385,9 @@ Describe 'The hold before an unattended retry ends a pause' {
         $dir = New-YurunaTestTempDir -Prefix 'rol'
         try {
             $result = New-RecoveryResult -EntryPoint runner -CycleGeneration (('c' * 32) + ':1') -Outcome failed -ExitCode 1 `
-                -FailureClass wait_timeout -SequenceName 'workload.x' -ActionVerb waitForText -Reason 'timed out'
+                -FailureClass wait_timeout -SequenceName 'workload.x' -StepAction waitForText -Reason 'timed out'
             $fingerprint = [string]$result['fingerprint']
-            $hold = { & (Get-Module Test.RunnerOuterLoop) { param($d, $f) Get-OuterEarlyEndHoldSeconds -PollSeconds 300 -RuntimeDir $d -Fingerprint $f } $dir $fingerprint }
+            $hold = { & (Get-Module Test.OuterRunner) { param($d, $f) Get-OuterEarlyEndHoldSeconds -PollSeconds 300 -RuntimeDir $d -Fingerprint $f } $dir $fingerprint }
             & $hold | Should -Be 300
             foreach ($expected in 600, 900, 900) {
                 $ended = Invoke-RecoveryAction -Name 'end_failure_pause_early' -Context @{ Result = $result; RuntimeDir = $dir } -RuntimeDir $dir -MaxAttempts 10
@@ -396,7 +396,7 @@ Describe 'The hold before an unattended retry ends a pause' {
             }
             $null = Complete-RecoveryFingerprint -RuntimeDir $dir -Generation (('c' * 32) + ':2')
             & $hold | Should -Be 300 -Because 'a pass re-arms the backoff with the budget'
-            & (Get-Module Test.RunnerOuterLoop) { Get-OuterEarlyEndHoldSeconds -PollSeconds 300 -RuntimeDir '' -Fingerprint '' } | Should -Be 300
+            & (Get-Module Test.OuterRunner) { Get-OuterEarlyEndHoldSeconds -PollSeconds 300 -RuntimeDir '' -Fingerprint '' } | Should -Be 300
         } finally { Remove-YurunaTestTempDir $dir }
     }
 }
@@ -405,7 +405,7 @@ Describe 'Why a framework pull failed' {
     BeforeEach {
         $script:Pull = @{ Success = $false; ErrorMessage = ''; Changed = $false; Skipped = $false;
             PreviousRevision = ('a' * 40); Revision = ('a' * 40); BackupRef = '' }
-        Mock -ModuleName Test.RunnerOuterLoop Invoke-GitRepositoryUpdate {
+        Mock -ModuleName Test.OuterRunner Invoke-GitRepositoryUpdate {
             return $script:Pull
         }
     }
@@ -472,13 +472,13 @@ Describe 'A framework pull that fails on a stale git lock' {
         $env:YURUNA_RUNTIME_DIR = $script:Runtime
         $env:YURUNA_LOG_DIR = $script:Runtime
         $script:Waits = [System.Collections.Generic.List[int]]::new()
-        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { }
-        Mock -ModuleName Test.RunnerOuterLoop Import-OuterRepairTriggerModule { $false }
-        Mock -ModuleName Test.RunnerOuterLoop Get-OuterProjectUrl { '' }
-        Mock -ModuleName Test.RunnerOuterLoop Wait-OuterInterruptible { $script:Waits.Add([int]$Seconds); return $true }
+        Mock -ModuleName Test.OuterRunner Write-OuterLog { }
+        Mock -ModuleName Test.OuterRunner Import-OuterRepairTriggerModule { $false }
+        Mock -ModuleName Test.OuterRunner Get-OuterProjectUrl { '' }
+        Mock -ModuleName Test.OuterRunner Wait-OuterInterruptible { $script:Waits.Add([int]$Seconds); return $true }
         # A real git process elsewhere on the machine must not decide this case.
         Mock -ModuleName Test.RecoveryActions Test-GitProcessRunning { $false }
-        Mock -ModuleName Test.RunnerOuterLoop Invoke-OuterCycleDispatch {
+        Mock -ModuleName Test.OuterRunner Invoke-OuterCycleDispatch {
             $next = $script:Script.Dequeue()
             if ($next -eq 'pull-error') {
                 return [pscustomobject]@{ Outcome = 'pull-error'; ExitCode = 0; RecordFailureClass = 'bootstrap_sync'; RecordDetail = "fatal: Unable to create '$($script:Repo -replace '\\', '/')/.git/index.lock': File exists." }
@@ -522,7 +522,7 @@ Describe 'A framework pull that fails on a stale git lock' {
     }
     It 'holds when the failure is not a lock' -Skip:(-not (Get-Command git -ErrorAction SilentlyContinue)) {
         $script:Config = New-LoopConfig -Enabled $true -MaxAttempts 2
-        Mock -ModuleName Test.RunnerOuterLoop Invoke-OuterCycleDispatch {
+        Mock -ModuleName Test.OuterRunner Invoke-OuterCycleDispatch {
             $next = $script:Script.Dequeue()
             if ($next -eq 'pull-error') { return [pscustomobject]@{ Outcome = 'pull-error'; ExitCode = 0; RecordFailureClass = 'bootstrap_sync'; RecordDetail = 'fatal: unable to access the remote: Could not resolve host' } }
             $State.ShutdownState['Requested'] = $true
@@ -539,8 +539,8 @@ Describe 'A framework pull that fails on a stale git lock' {
             finishedAt = '2026-10-18T01:00:00Z'; history = @(@{ overallStatus = 'pass'; cycleNumber = 42 }); guests = @() }
         $prior | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $statusPath
         $script:ObservedBeforeWait = $null
-        Mock -ModuleName Test.RunnerOuterLoop Update-RunnerCrashGating { throw 'an update refusal is not a runner crash' }
-        Mock -ModuleName Test.RunnerOuterLoop Wait-OuterInterruptible {
+        Mock -ModuleName Test.OuterRunner Update-RunnerCrashGating { throw 'an update refusal is not a runner crash' }
+        Mock -ModuleName Test.OuterRunner Wait-OuterInterruptible {
             $script:ObservedBeforeWait = Get-Content -LiteralPath (Join-Path $script:Runtime 'status.json') -Raw | ConvertFrom-Json
             $script:Waits.Add([int]$Seconds)
             return $true
@@ -555,20 +555,20 @@ Describe 'A framework pull that fails on a stale git lock' {
         @($script:ObservedBeforeWait.history).Count | Should -Be 1
         $script:ObservedBeforeWait.history[0].cycleNumber | Should -Be 42
         $script:Waits.Count | Should -Be 1
-        Should -Invoke -ModuleName Test.RunnerOuterLoop Update-RunnerCrashGating -Exactly -Times 0
+        Should -Invoke -ModuleName Test.OuterRunner Update-RunnerCrashGating -Exactly -Times 0
     }
     It 'keeps a typed source failure in the runner fault and recovery record' -ForEach @(
         @{Class='source_integrity'}, @{Class='network_timeout'}, @{Class='project_access_denied'}
     ) {
         $script:SourceClass = $Class
         $script:Config = New-LoopConfig -Enabled $false
-        Mock -ModuleName Test.RunnerOuterLoop Invoke-OuterCycleDispatch {
+        Mock -ModuleName Test.OuterRunner Invoke-OuterCycleDispatch {
             $next = $script:Script.Dequeue()
             if ($next -eq 'pull-error') { return [pscustomobject]@{Outcome='pull-error';ExitCode=0;RecordFailureClass=$script:SourceClass;RecordDetail='fixture source rejected'} }
             $State.ShutdownState['Requested']=$true
             return [pscustomobject]@{Outcome='drain';ExitCode=0}
         }
-        Mock -ModuleName Test.RunnerOuterLoop Wait-OuterInterruptible {
+        Mock -ModuleName Test.OuterRunner Wait-OuterInterruptible {
             $script:ObservedSourceFault = Get-Content -LiteralPath (Join-Path $script:Runtime 'status.json') -Raw | ConvertFrom-Json
             return $true
         }

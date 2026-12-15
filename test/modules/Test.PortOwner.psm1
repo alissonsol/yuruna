@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4238bc78-c11a-402a-968a-b632c68efcf0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -332,7 +332,7 @@ function Get-ProcessOwnerName {
         }
         # Windows: the owner is not exposed on Get-Process; Win32_Process
         # GetOwner is the reliable source.
-        $cim = Get-CimInstance Win32_Process -Filter "ProcessId=$ID" -ErrorAction SilentlyContinue
+        $cim = Get-CimInstance Win32_Process -Filter "ProcessID=$ID" -ErrorAction SilentlyContinue
         if ($cim) {
             $owner = Invoke-CimMethod -InputObject $cim -MethodName GetOwner -ErrorAction SilentlyContinue
             if ($owner -and $owner.User) {
@@ -382,7 +382,7 @@ function Get-PortHolderServiceInfo {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param([Parameter(Mandatory)][int]$Port)
-    $empty = @{ IsYuruna = $false; Hostname = ''; Host = ''; HostId = '' }
+    $empty = @{ IsYuruna = $false; Hostname = ''; Host = ''; HostID = '' }
     try {
         $resp = Invoke-WebRequest -Uri "http://localhost:$Port/runtime/status.json" -TimeoutSec 2 `
                     -UseBasicParsing -ErrorAction Stop -Verbose:$false -Debug:$false
@@ -397,7 +397,7 @@ function Get-PortHolderServiceInfo {
                     IsYuruna = $true
                     Hostname = [string]$doc.hostname
                     Host     = [string]$doc.host
-                    HostId   = [string]$doc.hostId
+                    HostID   = [string]$doc.hostID
                 }
             }
         }
@@ -536,8 +536,8 @@ function Stop-ProcessWithElevation {
     # doesn't confuse it with the `kill` alias for Stop-Process, which exists on
     # Windows -- and which would be the wrong call anyway, since it cannot send
     # SIGTERM separately from SIGKILL. Windows returns before this is reached.
-    if ($AsRoot) { & '/bin/kill' "-$Signal" @ProcessId 2>$null | Out-Null }
-    else         { & sudo -n '/bin/kill' "-$Signal" @ProcessId 2>$null | Out-Null }
+    if ($AsRoot) { & '/bin/kill' "-$Signal" @ProcessID 2>$null | Out-Null }
+    else         { & sudo -n '/bin/kill' "-$Signal" @ProcessID 2>$null | Out-Null }
 }
 
 function Invoke-PortTakeover {
@@ -996,7 +996,7 @@ namespace Yuruna {
             $arguments = if ($IsMacOS) {
                 [Yuruna.ConfigServiceProcessArguments]::FromMacProcess($ProcessID)
             } elseif ($IsWindows) {
-                $line = [string](Get-CimInstance Win32_Process -Filter "ProcessId=$ProcessID" -ErrorAction Stop).CommandLine
+                $line = [string](Get-CimInstance Win32_Process -Filter "ProcessID=$ProcessID" -ErrorAction Stop).CommandLine
                 [Yuruna.ConfigServiceProcessArguments]::FromWindowsCommandLine($line)
             }
         }
@@ -1011,7 +1011,7 @@ namespace Yuruna {
         }
         if ($index + 2 -lt $arguments.Count -and $arguments[$index] -eq '-File' -and $arguments[$index + 2] -eq '-Serve') {
             $path = $arguments[$index + 1]
-            if ([IO.Path]::IsPathFullyQualified($path) -and [IO.Path]::GetFileName($path) -eq 'Start-ConfigService.ps1') { return $path }
+            if ([IO.Path]::IsPathFullyQualified($path) -and [IO.Path]::GetFileName($path) -eq 'Start-ConfigurationService.ps1') { return $path }
         }
     } catch {
         Write-Verbose "Could not verify the configuration service invocation of PID $ProcessID."
@@ -1030,14 +1030,14 @@ function Resolve-YurunaConfigPortHolder {
         holds the port with a certificate authority no newly seeded guest
         trusts, and a new listener cannot bind it. A holder is stopped only
         when it is provably such a service: a pwsh process this user owns,
-        whose command line runs Start-ConfigService.ps1 -Serve from ScriptPath,
+        whose command line runs Start-ConfigurationService.ps1 -Serve from ScriptPath,
         and that is neither this process nor one of its ancestors. A configuration
         service of another checkout or worktree serves that tree's guests, so
         it is a Conflict too, as is any other holder or a held port whose
         holder cannot be identified, and then nothing is stopped. A Recovered
         result names what was stopped in Detail. It never elevates.
     .PARAMETER ScriptPath
-        The Start-ConfigService.ps1 whose orphans may be stopped: the caller's
+        The Start-ConfigurationService.ps1 whose orphans may be stopped: the caller's
         own.
     #>
     [CmdletBinding(SupportsShouldProcess)]
@@ -1074,7 +1074,7 @@ function Resolve-YurunaConfigPortHolder {
         if ($holderScript -and [string]::Equals($holderScript, $ScriptPath, $pathComparison)) { $reclaimable.Add($proc); continue }
         # A process's other arguments may hold secrets. Report the verified
         # script path for another configuration service and the program name otherwise.
-        $detail = if ($holderScript) { "PID $holderPid, Start-ConfigService.ps1 -Serve from another checkout or worktree: $holderScript" }
+        $detail = if ($holderScript) { "PID $holderPid, Start-ConfigurationService.ps1 -Serve from another checkout or worktree: $holderScript" }
                   else { "$(Get-PortHolderDescription -ProcessID $holderPid)" }
         return @{ Status = 'Conflict'; Pids = $holderPids; Detail = $detail }
     }

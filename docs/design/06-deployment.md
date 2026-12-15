@@ -1,8 +1,16 @@
 # Deployment topology
 
-Trace a deployment from an operator's browser through the hypervisor, guests and shared lab to the Kubernetes cluster that serves the application.
+Locate the runner, service VMs, storage and Kubernetes endpoints that participate in a deployment.
 
-Each outline represents a machine, an endpoint or a named group of peers.
+| Network question | Views |
+| --- | --- |
+| Which host answers? | [Runner and guest](#runner-and-guest-endpoints) / [Syzygy](#syzygy-discovery-and-services) / [Forwarded ports](#provider-networking) |
+| How does a file reach a VM? | [Downloads and stash](#cache-image-and-stash-endpoints) / [Git mirror](#git-mirror-source-endpoints) / [Cache processes](#cache-vm-processes) |
+| Where does the lab keep data? | [SMB mounts](#storage-nodes) / [Shared images](#shared-nas-images) / [Credentials](#service-credential-channel) |
+| How does the operator reach a service? | [Lab dashboard](#lab-dashboard-and-service-links) / [Pool coordination](#pool-coordination-endpoints) / [Monitoring](#operator-and-monitoring-connections) / [Netconsole](#deep-diagnostics-netconsole) |
+| Where does the website run? | [Local](#local-deployment-target) / [AWS](#aws-deployment-target) / [Azure](#azure-deployment-target) |
+
+Each outline represents a machine, an endpoint or a group of peers.
 Arrows run from caller to destination. Dashed paths depend on configuration
 or a fallback. Ports are [defaults](../../config/template/test.config.yml.template)
 at the destination. For forwarded ports, see [Provider networking](#provider-networking).
@@ -11,10 +19,10 @@ See [Architecture](../architecture.md) for the deployment model and
 
 ## Runner and guest endpoints
 
-Repeat this view for each [runner](../../test/Start-TestRunner.ps1).
-One [provider](../../host/Yuruna.Host.Contract.psm1) controls the local VMs.
+A [runner](../../test/Start-TestRunner.ps1) and its host service share the
+hypervisor host. Repeat this view for each pool worker. One [provider](../../host/Yuruna.Host.Contract.psm1) controls the local VMs.
 The [host service](../../test/service/Start-HostService.ps1) shares one
-[HTTP listener](../../test/service/Invoke-HostServiceRuntime.ps1) among the
+[HTTP listener](../../test/service/Start-HostServiceListener.ps1) among the
 dashboard, control routes and guest bootstrap.
 
 ```mermaid
@@ -25,7 +33,7 @@ flowchart TB
         start-test-runner-ps1["Test runner"]
         yuruna-host-psm1["Hyper-V, KVM, UTM"]
         start-host-service-ps1["Host service"]
-        invoke-host-update-controller-ps1["Host controller"]
+        start-host-update-controller-ps1["Host controller"]
     end
     subgraph workload-guest["Workload guest"]
     end
@@ -35,8 +43,8 @@ flowchart TB
     workload-guest -->|HTTP scripts, uploads 8080| start-host-service-ps1
     %% Optional SSH transport and host updates
     start-test-runner-ps1 -.->|SSH 22| workload-guest
-    start-host-service-ps1 -.->|Local update journal| invoke-host-update-controller-ps1
-    invoke-host-update-controller-ps1 -.->|Restart| start-test-runner-ps1
+    start-host-service-ps1 -.->|Local update journal| start-host-update-controller-ps1
+    start-host-update-controller-ps1 -.->|Restart| start-test-runner-ps1
 ```
 
 [Guests](../../automation/fetch-and-execute.sh) fetch scripts under
@@ -45,23 +53,26 @@ type into the console and capture the screen even before
 [SSH](../../test/modules/Test.Ssh.psm1) is available. SSH can also carry
 the [browser tunnel](../../test/modules/Test.WebSession.psm1).
 
-The [host controller](../../test/lab/Invoke-HostUpdateController.ps1)
+The [host controller](../../test/lab/Start-HostUpdateController.ps1)
 runs independently so it can stop and restart the runner during an update.
 [Registration](../../test/modules/Test.HostUpdate.psm1) uses a
 [systemd unit](../../host/ubuntu.kvm/host-controller/yuruna-host-controller.service)
 on Ubuntu, a [scheduled task](../../host/windows.hyper-v/host-controller/yuruna-host-controller.task.xml)
 on Windows and a desktop session on macOS. The
-[framework](../../test/service/Start-McpServer.ps1) and
+[framework](../../test/service/Start-FrameworkMcpServer.ps1) and
 [workload](../../test/service/Start-WorkloadMcpServer.ps1) MCP servers use
 standard input and output without an extra network listener.
 
 ## Syzygy discovery and services
 
 [Start-Syzygy.ps1](../../test/lab/Start-Syzygy.ps1) builds the shared lab
-on a service host. Its [Syzygy service](../../test/service/Start-SyzygyService.ps1)
-runs the restricted `Syzygy` role on **8081**. A worker discovers this
-address through the cache. The builder supplies identity, configuration
-and source even if no runner is listening on **8080**.
+on a hypervisor host called the builder. It runs four service VMs.
+The [Syzygy service](../../test/service/Start-SyzygyService.ps1)
+runs on the builder itself. It uses the restricted `Syzygy` role of the
+[host listener](../../test/service/Start-HostServiceListener.ps1) on **8081**.
+A worker discovers this address through the cache VM. The builder can supply
+identity, configuration and source with no runner listening on **8080**.
+The four VM outlines below all belong to this builder.
 
 ```mermaid
 flowchart TB
@@ -69,14 +80,14 @@ flowchart TB
     end
     subgraph syzygy-host["Syzygy host"]
         start-syzygy-service-ps1["Syzygy service"]
-    end
-    subgraph caching-proxy-service["Cache VM"]
-    end
-    subgraph stash-service["Stash VM"]
-    end
-    subgraph pool-control-service["Pool control VM"]
-    end
-    subgraph download-agent-service["Download agent VM"]
+        subgraph caching-proxy-service["Cache VM"]
+        end
+        subgraph stash-service["Stash VM"]
+        end
+        subgraph pool-control-service["Pool control VM"]
+        end
+        subgraph download-agent-service["Download agent VM"]
+        end
     end
     worker-host -->|HTTPS discovery 9400| caching-proxy-service
     worker-host -->|HTTP settings 8081| start-syzygy-service-ps1
@@ -92,10 +103,13 @@ flowchart TB
 ```
 
 - Startup checks storage and prepares the pool configuration repository.
-  The caching proxy must start first. Syzygy then starts the stash service,
-  pool control service, and download agent in order. A failure in one of
-  these services still allows startup of the others. The agent needs an
-  image store.
+  The [caching proxy](../../test/service/Start-CacheVM.ps1) must start first.
+  Syzygy then calls the [stash](../../test/service/Start-StashVM.ps1),
+  [pool control](../../test/service/Start-PoolControlVM.ps1) and
+  [download agent](../../test/service/Start-DownloadAgentVM.ps1) scripts
+  in order. Each uses the [extension VM launcher](../../test/service/Start-ExtensionService.ps1).
+  A failure in one extension still allows startup of the others. The
+  agent needs image storage.
 - A service can answer HTTP before its share is mounted. The
   [storage check](../../test/modules/Test.LabStorageSetup.psm1) inspects
   guest mounts over SSH. The stash service owns its SSH port, so setup
@@ -109,11 +123,50 @@ flowchart TB
   the builder.
 - Syzygy waits up to five minutes for discovery to confirm the builder,
   the pool control service, the other services that started, and the lab
-  code. Only then does it display the dashboard address.
-- Workers [read settings](../../test/modules/Test.ConfigServiceSync.psm1)
+  token. Only then does it display the dashboard address.
+- Workers [read settings](../../test/modules/Test.HostConfigSync.psm1)
   from the builder, including `/control/test-config`. They can obtain the
   lab token through Grafana and [join the pool](../../test/modules/Test.SyzygyMembership.psm1)
   through the pool control service.
+
+### Lab dashboard and service links
+
+The operator opens the cache VM on port 80. [Apache](../../host/vmconfig/caching-proxy-service.base.user-data)
+forwards the root request to the [lab dashboard](../../test/extension/caching-proxy-service/lab_dashboard.go)
+on port 9310. That page looks up Grafana dashboards and registered services.
+One outline groups the stash, pool control and download agent VMs because
+the [pool aggregator](../../test/extension/pool-aggregator-service/internal/routes/deeplinks.go)
+resolves their addresses in the same way.
+
+```mermaid
+flowchart TB
+    subgraph operator-host["Operator host"]
+    end
+    subgraph caching-proxy-service["Cache VM"]
+        apache["Apache"]
+        lab-dashboard-go["Lab dashboard"]
+        pool-aggregator-service["Pool aggregator"]
+        grafana["Grafana"]
+    end
+    subgraph extension-service-vms["Extension VMs"]
+    end
+    operator-host -->|HTTP dashboard 80| apache
+    apache -->|HTTP landing 9310| lab-dashboard-go
+    lab-dashboard-go -->|Services and storage 9400| pool-aggregator-service
+    lab-dashboard-go -->|Dashboard search 3000| grafana
+    %% Optional service navigation
+    operator-host -.->|HTTP redirect request 9400| pool-aggregator-service
+    operator-host -.->|HTTP service page 80| extension-service-vms
+```
+
+The dashboard builds HTTP links using the hostname the browser used and
+the configured aggregator port. When the operator follows a link,
+`/go/stash` takes a host and service area and redirects the browser to
+the current service address.
+The browser requests the page and its API directly from that VM. The
+[image catalog trace](03-data-flows.md#opening-the-image-catalog) separates
+these requests from the [storage summary](03-data-flows.md#lab-storage-discovery)
+that the dashboard reads from the aggregator.
 
 ## Cache, image, and stash endpoints
 
@@ -121,7 +174,7 @@ flowchart TB
 [guest setup](../../guest/shared/ubuntu.k8s.sh) can share the
 [cache VM](../../host/vmconfig/caching-proxy-service.base.user-data).
 The [image client](../../host/modules/Yuruna.DownloadAgent.psm1) requests VM
-media from the agent at `/api/v1/images/{hostType}/{imageKey}`. Publishers
+media from the agent at `/api/v1/images/{hostPlatform}/{imageKey}`. Publishers
 group the upstream package, image and registry servers.
 
 ```mermaid
@@ -178,7 +231,7 @@ flowchart LR
         yuruna-stash["yuruna.stash"]
     end
     operator-host -->|SCP/SFTP 22| stash-service-server
-    operator-host -->|HTTP browse 80| stash-service-server
+    operator-host -->|HTTP files 80| stash-service-server
     hypervisor-host -->|HTTP health 80| stash-service-server
     stash-service-server -->|SMB files, metadata| yuruna-stash
 ```
@@ -186,21 +239,27 @@ flowchart LR
 ### Provider networking
 
 Use the VM address on a bridged or external network. Under shared NAT,
-peers use the hypervisor address and the published port. A listener inside
-the guest may have no corresponding host port.
+peers use the hypervisor address and the published port. For example, the
+download agent serves its page and API on guest port 80. The forwarded
+address uses the builder on port 8082.
 
 | Service | Host port | Guest port |
 | --- | --- | --- |
-| [Cache](../../test/service/Start-CachingProxyServiceVM.ps1) | 80, 3000, 9302, 9400, 3128, 3129 | [Same ports](../../test/modules/Test.VMUtility.psm1), with configurable proxy ports |
+| [Cache](../../test/service/Start-CacheVM.ps1) | 80, 3000, 9302, 9400, 3128, 3129 | [Same ports](../../test/modules/Test.VMUtility.psm1), with configurable proxy ports |
 | Cache SSH | 8022 | 22 |
-| [Stash uploads](../../test/service/Start-ExtensionService.stash.ps1) | 2222 | 22 |
-| [Pool control service](../../test/service/Start-ExtensionService.pool-control.ps1) | 8091 | 80 |
-| [Download agent](../../test/service/Start-ExtensionService.download-agent.ps1) | 8082 | 80 |
+| [Stash uploads](../../test/service/Invoke-StashService.ps1) | 2222 | 22 |
+| [Pool control service](../../test/service/Invoke-PoolControlService.ps1) | 8091 | 80 |
+| [Download agent](../../test/service/Invoke-DownloadAgentService.ps1) | 8082 | 80 |
+
+These [cache forwarding rules](../../test/modules/Test.VMUtility.psm1)
+omit Zot on 5000 and the management API on 9310. The stash rule publishes
+the SSH upload port only. Dashboard access alone gives no assurance that
+a peer can reach every VM listener.
 
 [Hyper-V](../../host/windows.hyper-v/modules/Yuruna.Host.psm1) uses Windows
 forwarding or `netsh portproxy`. [KVM](../../host/ubuntu.kvm/modules/Yuruna.Host.psm1)
 uses `systemd-socket-proxyd`. [UTM](../../host/macos.utm/modules/Yuruna.Host.psm1)
-can launch a [forwarder](../../host/macos.utm/Start-CachingProxyServiceForwarder.ps1).
+can launch a [forwarder](../../host/macos.utm/Start-ProxyForwarderWorker.ps1).
 Forwarding can hide individual client addresses from Squid, which affects
 pool discovery even when dashboard requests succeed.
 
@@ -208,7 +267,7 @@ pool discovery even when dashboard requests succeed.
 
 [Source selection](../../test/modules/Test.SourceSelection.psm1) and the
 [host Git client](../../test/modules/Test.HostGit.psm1) pin a revision.
-A workload guest can use its [host's archives](../../test/service/Invoke-HostServiceRuntime.ps1)
+A workload guest can use its [host's archives](../../test/service/Start-HostServiceListener.ps1)
 at `/yuruna-archive.tar.gz` and `/yuruna-project-archive.tar.gz`.
 The [pool control service](../../host/vmconfig/pool-control-service.base.user-data),
 [stash](../../host/vmconfig/stash-service.base.user-data) and
@@ -277,9 +336,10 @@ flowchart TB
     end
     subgraph pool-control-service["Pool control VM"]
     end
-    subgraph registered-services["Stash and download agent"]
+    subgraph registered-services["Stash and agent"]
     end
-    hypervisor-host -->|HTTPS events 9400| pool-aggregator-service
+    %% Optional event push
+    hypervisor-host -.->|HTTPS events 9400| pool-aggregator-service
     pool-aggregator-service -->|HTTP status 8080| hypervisor-host
     pool-control-service -->|HTTPS pool 9400| pool-aggregator-service
     %% Optional registration and address recovery
@@ -295,9 +355,9 @@ can query `/api/v1/host-address` and `/api/v1/pool-status`.
 ### Operator and monitoring connections
 
 The [pool control service](../../test/extension/pool-control-service/server/internal/hostctl/hostctl.go)
-contacts selected hosts directly. The [dashboard](../../test/extension/caching-proxy-service/landing.go)
-links to Grafana and services through the cache VM. The aggregator handles
-browser redirects under `/go/`.
+contacts selected hosts directly. The operator can [follow a service link](#lab-dashboard-and-service-links)
+or open Grafana on the cache VM. The pool control page and the runner's
+own control routes live on different machines.
 
 ```mermaid
 flowchart TB
@@ -311,7 +371,7 @@ flowchart TB
     subgraph pool-control-service["Pool control VM"]
     end
     operator-host -->|HTTP Grafana 3000| caching-proxy-service
-    operator-host -->|HTTP redirects 9400| pool-aggregator-service
+    operator-host -->|HTTP host links 9400| pool-aggregator-service
     operator-host -->|HTTP controls 80| pool-control-service
     hypervisor-host -->|HTTP Git 80| caching-proxy-service
     pool-control-service -->|HTTP controls 8080| hypervisor-host
@@ -334,8 +394,10 @@ flowchart TB
 
 [Lab setup](../../test/modules/Test.LabStorageSetup.psm1) supports a NAS or
 [local SMB storage](../../test/modules/Test.LocalLabStorage.psm1) on the
-builder. One SMB server outline covers both placements. The
-[stash upload path](#cache-image-and-stash-endpoints) has its own mount.
+builder. The SMB outline groups independent shares that can reside on
+different servers. This view follows pool records and installation media.
+The [stash VM](#cache-image-and-stash-endpoints) mounts its own share.
+See the [storage layout](03-data-flows.md#pool-storage-layout) for file names.
 
 ```mermaid
 flowchart LR
@@ -347,25 +409,25 @@ flowchart LR
     end
     subgraph download-agent-service["Download agent VM"]
     end
-    subgraph network-storage["SMB server"]
+    subgraph network-storage["SMB storage"]
         yuruna-pool["yuruna.pool"]
         yuruna-images["yuruna.images"]
     end
-    hypervisor-host -->|Host records, cycles| yuruna-pool
-    caching-proxy-service -->|Pool configuration, archives| yuruna-pool
-    pool-control-service -->|Configuration, audit| yuruna-pool
-    download-agent-service -->|Status, audit| yuruna-pool
-    download-agent-service -->|Verified media| yuruna-images
+    hypervisor-host -->|SMB identity, cycles| yuruna-pool
+    caching-proxy-service -->|SMB configuration, archives| yuruna-pool
+    pool-control-service -->|SMB configuration, audit| yuruna-pool
+    download-agent-service -->|SMB status, audit| yuruna-pool
+    download-agent-service -->|SMB verified media| yuruna-images
 ```
 
-[Storage resolution](../../test/modules/Test.PoolStorage.psm1) puts
+[Storage setup](../../test/modules/Test.LabStorageSetup.psm1) puts
 `yuruna.pool` and `yuruna.stash` under the lab folder. With local storage,
 the builder keeps all three directories under `<labStorageRoot>/<labFolder>/`.
 On a NAS, `yuruna.images` sits directly under the share root.
 
 | Client | Storage boundary |
 | --- | --- |
-| [Runner](../../test/modules/Test.PoolStorage.psm1) | The pool holds `hosts/info.<hostId>.yml` and `hosts/<hostId>/cycles/`. With `moveLogsToPoolStorage`, the host verifies the copy before removing local logs. |
+| [Runner](../../test/modules/Test.PoolStorage.psm1) | The pool holds `hosts/info.<hostID>.yml` and `hosts/<hostID>/cycles/`. With `moveLogsToPoolStorage`, the host verifies the copy before removing local logs. |
 | [Cache](../../host/vmconfig/caching-proxy-service.base.user-data) | The pool mount at `/mnt/ypool-nas` supplies the bare `pool-configuration.git` repository and archives. |
 | [Pool control service](../../guest/ubuntu.server.26/ubuntu.server.26.pool-control-service.sh) | `/mnt/yuruna-pool` holds the configuration repository and `pool-control-service/` state. |
 | [Agent](../../guest/ubuntu.server.26/ubuntu.server.26.download-agent-service.sh) | Status and audit files stay in `/mnt/yuruna-pool/download-agent-service/`. Image bytes live under `/mnt/yuruna-images`. |
@@ -373,8 +435,8 @@ On a NAS, `yuruna.images` sits directly under the share root.
 
 ### Shared NAS images
 
-Two labs on the same NAS share can reuse an image without sharing pool
-or stash data. The [shared store](../../test/extension/download-agent-service/server/internal/imagestore/shared_images.go)
+Two labs with distinct `labFolder` values and the same image share can
+reuse an image while keeping pool and stash data separate. The [shared store](../../test/extension/download-agent-service/server/internal/imagestore/shared_images.go)
 coordinates [refresh workers](../../test/extension/download-agent-service/server/internal/imagestore/shared_refresh.go)
 by writing claims alongside the image store. The agents can run on
 different hypervisors.
@@ -392,9 +454,11 @@ flowchart LR
     download-agent-service-b -->|SMB claims, images| yuruna-images
 ```
 
-The primary claimant gets the first download attempt. If that attempt
-is still running without a result after `networkStorage.single-download-limit`
+The first agent reserves the download. If it still has no result after
+[`networkStorage.downloadHeadStartSeconds`](../../config/template/test.config.yml.template)
 (default 10,800 seconds), one other host can claim a backup attempt.
+See the [competing downloads](03-data-flows.md#download-agent-and-shared-images)
+for the handoff.
 
 <a id="caching-proxy-vm-processes"></a>
 
@@ -435,8 +499,8 @@ use the [mirror paths](#git-mirror-source-endpoints) served through Apache.
 
 ## Service credential channel
 
-When enabled, the builder's [configuration service](../../test/service/Start-ConfigService.ps1)
-checks [client certificates](../../test/modules/Test.ConfigServiceCA.psm1)
+When enabled, the builder's [configuration service](../../test/service/Start-ConfigurationService.ps1)
+checks [client certificates](../../test/modules/Test.ConfigurationServiceCA.psm1)
 and resolves the configured share and [vault credential](../../test/extension/authentication/default.psm1).
 Each VM's [credential helper](../../automation/yuruna-nas-credential.sh)
 then mounts SMB storage directly.
@@ -444,8 +508,8 @@ then mounts SMB storage directly.
 ```mermaid
 flowchart LR
     subgraph syzygy-host["Syzygy host"]
-        start-config-service-ps1["Configuration service"]
-        authentication["Authentication vault"]
+        start-configuration-service-ps1["Configuration service"]
+        vault-yml["Host vault"]
     end
     subgraph caching-proxy-service["Cache VM"]
     end
@@ -456,11 +520,11 @@ flowchart LR
     subgraph download-agent-service["Download agent VM"]
     end
     %% Optional credential delivery for configured shares
-    caching-proxy-service -.->|Pool mTLS 8443| start-config-service-ps1
-    stash-service -.->|Stash mTLS 8443| start-config-service-ps1
-    pool-control-service -.->|Pool mTLS 8443| start-config-service-ps1
-    download-agent-service -.->|Pool/images mTLS 8443| start-config-service-ps1
-    start-config-service-ps1 -->|Resolve password| authentication
+    caching-proxy-service -.->|Pool mTLS 8443| start-configuration-service-ps1
+    stash-service -.->|Stash mTLS 8443| start-configuration-service-ps1
+    pool-control-service -.->|Pool mTLS 8443| start-configuration-service-ps1
+    download-agent-service -.->|Pool/images mTLS 8443| start-configuration-service-ps1
+    start-configuration-service-ps1 -->|Resolve password| vault-yml
 ```
 
 The pool and stash routes are `/v1/nas/pool` and `/v1/nas/stash`.
@@ -470,11 +534,11 @@ HTTP settings endpoint on 8081.
 
 ## Deep diagnostics netconsole
 
-On Ubuntu KVM, [deep diagnostics](../../host/ubuntu.kvm/Enable-DeepDiagnostics.ps1)
+On Ubuntu KVM, [deep diagnostics](../../host/ubuntu.kvm/Enable-DeepDiagnosticsMode.ps1)
 can point [kernel netconsole](../../host/ubuntu.kvm/modules/Yuruna.Host.DeepDiagnostics.psm1)
 at a [receiver](../../test/lab/Receive-Netconsole.ps1) on a second machine.
-The receiver keeps a daily log per sender under `~/.yuruna/netconsole/`
-so messages that arrive before a host freeze survive there.
+The receiver keeps a daily log per sender so messages that arrive before
+a host freeze remain available.
 
 ```mermaid
 flowchart LR
@@ -490,7 +554,7 @@ flowchart LR
 
 ## Local deployment target
 
-The [Ubuntu website test](https://github.com/alissonsol/yuruna-project/blob/main/example/website/test/ubuntu.server.26/ubuntu.server.26.workload.k8s.website.sh)
+The [Ubuntu Server 26.04 website test](https://github.com/alissonsol/yuruna-project/blob/main/example/website/test/ubuntu.server.26/ubuntu.server.26.workload.k8s.website.sh)
 runs the deployment client and the [kubeadm node](../../guest/shared/ubuntu.k8s.sh)
 in one guest. The project's [workload helper](https://github.com/alissonsol/yuruna-project/blob/main/tools/example-workload.sh)
 starts the local registry. The [website workload](https://github.com/alissonsol/yuruna-project/blob/main/example/website/config/localhost/workloads.yml)
@@ -520,7 +584,8 @@ The [localhost resources](https://github.com/alissonsol/yuruna-project/blob/main
 and [copy the context](../../global/resources/localhost/context-copy/context-copy.tf).
 Here `docker-desktop` names the local kubeadm context. Guest loopback
 `127.0.0.1:5000` holds [website images](https://github.com/alissonsol/yuruna-project/blob/main/example/website/config/localhost/components.yml).
-The cache VM's port 5000 serves upstream images on a different machine.
+The [cache VM](#cache-image-and-stash-endpoints) also listens on port
+5000. Its Zot mirror serves upstream images at the cache VM address.
 
 <a id="aws-application-ingress"></a>
 
@@ -612,6 +677,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 [Architecture](../architecture.md) | [Design overview](README.md)

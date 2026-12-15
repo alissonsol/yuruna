@@ -188,12 +188,12 @@
       "lifecycle": "active"
     },
     "cache.prewarm_last_run": {
-      "message": "prewarm last run",
+      "message": "last cache warming run",
       "description": "Operator-facing browser message in test/extension/caching-proxy-service/ui.go. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
     "cache.prewarm_held": {
-      "message": "prewarm held",
+      "message": "cached images",
       "description": "Operator-facing browser message in test/extension/caching-proxy-service/ui.go. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },

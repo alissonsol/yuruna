@@ -6,6 +6,7 @@ package imagestore
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"time"
 )
@@ -17,12 +18,12 @@ import (
 // request rather than as a retry-after -- "Sentinel marked this request as
 // rejected", which Fido reports as exit status 3.
 //
-// The pool asks for the same ISO once per ROW: every host type carries its own
+// The pool asks for the same ISO once per ROW: every host platform carries its own
 // guest.windows.11 entry, and a scan pass, a pool-wide refresh or several hosts
 // booting together start those rows at the same moment. Left to itself each one
 // spends its own session within seconds of the others from a single address,
 // which is the shape that gets refused -- and the refusal lands on whichever
-// rows lose that race, so the family looks broken for some host types and fine
+// rows lose that race, so the family looks broken for some host platforms and fine
 // for another.
 //
 // FidoGate makes the resolve a property of the ARCHITECTURE rather than of the
@@ -136,4 +137,27 @@ func (g *FidoGate) shared(fidoArch string) (FidoAttempt, bool) {
 		return FidoAttempt{}, false
 	}
 	return prev.attempt, true
+}
+
+// failure reads the same completed attempt as shared. A cache hit must never
+// extend the retry deadline, and an abandoned request must never move it.
+func (g *FidoGate) failure(arch string) *RememberedFailure {
+	key, ok := fidoArchFor(arch)
+	if !ok || g == nil {
+		return nil
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	prev, ok := g.last[key]
+	if !ok || prev.attempt.Error == "" || g.now().Sub(prev.at) >= fidoFailureTTL {
+		return nil
+	}
+	const rejection = "Sentinel marked this request as rejected"
+	at := prev.attempt
+	return &RememberedFailure{
+		Arch: arch, Error: diagnosticText(at.Error),
+		AtUTC:           prev.at.UTC().Format(time.RFC3339),
+		ExpiresUTC:      prev.at.Add(fidoFailureTTL).UTC().Format(time.RFC3339),
+		SentinelRefused: at.ExitCode == 3 && (strings.Contains(at.Stdout, rejection) || strings.Contains(at.Stderr, rejection)),
+	}
 }

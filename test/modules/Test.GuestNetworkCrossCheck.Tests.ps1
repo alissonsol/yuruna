@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 422dbaf3-8d25-41fa-abc0-e70b2229b2b7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -66,7 +66,7 @@ BeforeAll {
     $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $here)
     $script:ModuleName = 'Test.GuestNetworkCrossCheck'
     $script:ModulePath = Join-Path $here 'Test.GuestNetworkCrossCheck.psm1'
-    $script:RunnerText = Get-Content -Raw -LiteralPath (Join-Path $here 'Test.RunnerInnerLoop.psm1')
+    $script:RunnerText = Get-Content -Raw -LiteralPath (Join-Path $here 'Test.InnerRunner.psm1')
 
     $script:OpenProbe = { param($Address, $Port) [ordered]@{ address = $Address; port = $Port; open = $true; ms = 3; error = $null } }
     $script:ClosedProbe = { param($Address, $Port) [ordered]@{ address = $Address; port = $Port; open = $false; ms = 2000; error = 'timeout' } }
@@ -250,7 +250,7 @@ Describe 'the check probes both ends and lands its files' {
         try {
             $result = & (Get-Module $script:ModuleName) {
                 param([int]$ProbePort)
-                Test-GuestNetworkCrossCheckHttp -Uri "http://127.0.0.1:$ProbePort/cache-health" -TimeoutSec 5
+                Test-GuestNetworkCrossCheckHttp -Uri "http://127.0.0.1:$ProbePort/cache-health" -TimeoutSeconds 5
             } $port
         } finally { $null = Stop-YurunaTestHttpResponder $responder }
         $result.status | Should -Be 200
@@ -459,7 +459,7 @@ Describe 'the cycle event carries the verdict with the types the schema pins' {
             $record.guestTcp22Ok | Should -BeFalse
             $record.guestPingOk | Should -BeFalse
             $record.neighborState | Should -Be 'Stale 02-42-AC-11-00-02'
-            @(Test-CycleEventSchema -Record $record) | Should -BeNullOrEmpty -Because 'the emit site must satisfy the envelope and typed-field contract'
+            @(Get-CycleEventSchemaViolation -Record $record) | Should -BeNullOrEmpty -Because 'the emit site must satisfy the envelope and typed-field contract'
         } finally {
             Remove-Item -LiteralPath Function:\Global:Send-CycleEventSafely -ErrorAction SilentlyContinue
             Remove-Variable -Name __XcEmitted -Scope Global -ErrorAction SilentlyContinue

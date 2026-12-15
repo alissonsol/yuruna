@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4218d096-eebe-4ef1-9ff3-17d8b1cc9c21
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -375,11 +375,11 @@ Describe 'Contention -- simultaneous processes on each local file system' {
         $holder = Start-LockHolderProcess -LockPath $lockPath -BarrierPath $barrierPath -HoldMs 3000
         try {
             (Wait-Barrier -BarrierPath $barrierPath) | Should -Be $true
-            $deadline = New-YurunaDeadline -TotalMilliseconds 200
+            $deadline = New-YurunaDeadline -TotalMs 200
             $shortened = Enter-YurunaSingleFlightLock -Path $lockPath -WaitMilliseconds 10000 -Deadline $deadline
             $shortened.Reason   | Should -Be 'held-elsewhere'
             $shortened.WaitedMs | Should -BeLessThan 1000
-            $ample = New-YurunaDeadline -TotalMilliseconds 60000
+            $ample = New-YurunaDeadline -TotalMs 60000
             $single = Enter-YurunaSingleFlightLock -Path $lockPath -Deadline $ample
             $single.Reason   | Should -Be 'held-elsewhere'
             $single.Attempts | Should -Be 1 -Because 'without a wait a deadline adds no retries'
@@ -743,19 +743,19 @@ Describe 'Clear-YurunaSingleFlightLock -- metadata only, never a live holder' {
     }
 }
 
-Describe 'Get-YurunaIoFailureKind -- by type and error code, never by message' {
+Describe 'Get-YurunaIOFailureKind -- by type and error code, never by message' {
     It 'classifies a real contention and a real missing directory' {
         $lockPath = New-TempLockPath
         $holder = [IO.FileStream]::new($lockPath, 'OpenOrCreate', 'Write', 'None')
         try {
             $caught = $null
             try { $null = [IO.FileStream]::new($lockPath, 'OpenOrCreate', 'Write', 'None') } catch { $caught = $_.Exception }
-            (Get-YurunaIoFailureKind -Exception $caught) | Should -Be 'sharing-violation'
+            (Get-YurunaIOFailureKind -Exception $caught) | Should -Be 'sharing-violation'
         } finally { $holder.Dispose() }
 
         $caught = $null
         try { $null = [IO.FileStream]::new((Join-Path (New-TempLockDir) 'no/such/dir/x.lock'), 'OpenOrCreate', 'Write', 'None') } catch { $caught = $_.Exception }
-        (Get-YurunaIoFailureKind -Exception $caught) | Should -Be 'parent-missing' -Because 'a missing directory is an IOException too, and must not read as contention'
+        (Get-YurunaIOFailureKind -Exception $caught) | Should -Be 'parent-missing' -Because 'a missing directory is an IOException too, and must not read as contention'
     }
 
     It 'classifies a real full disk' -Tag 'Host:linux' -Skip:$script:SkipDiskFull {
@@ -766,7 +766,7 @@ Describe 'Get-YurunaIoFailureKind -- by type and error code, never by message' {
             try { $full.Write([byte[]](1, 2, 3), 0, 3); $full.Flush() } catch { $caught = $_.Exception }
         } finally { try { $full.Dispose() } catch { $null = $_ } }
         $caught | Should -Not -BeNullOrEmpty
-        (Get-YurunaIoFailureKind -Exception $caught) | Should -Be 'disk-full'
+        (Get-YurunaIOFailureKind -Exception $caught) | Should -Be 'disk-full'
     }
 
     It 'maps each platform''s error codes' {
@@ -784,20 +784,20 @@ Describe 'Get-YurunaIoFailureKind -- by type and error code, never by message' {
         )
         foreach ($case in $cases) {
             $exception = [IO.IOException]::new('any wording', [int]$case[1])
-            (Get-YurunaIoFailureKind -Exception $exception -Platform $case[0]) | Should -Be $case[2] -Because "$($case[0]) code $($case[1])"
+            (Get-YurunaIOFailureKind -Exception $exception -Platform $case[0]) | Should -Be $case[2] -Because "$($case[0]) code $($case[1])"
         }
-        (Get-YurunaIoFailureKind -Exception ([UnauthorizedAccessException]::new('x'))) | Should -Be 'access-denied'
-        (Get-YurunaIoFailureKind -Exception ([IO.DirectoryNotFoundException]::new('x'))) | Should -Be 'parent-missing'
-        (Get-YurunaIoFailureKind -Exception ([IO.FileNotFoundException]::new('x'))) | Should -Be 'not-found'
-        (Get-YurunaIoFailureKind -Exception ([InvalidOperationException]::new('sharing violation'))) | Should -Be 'io-error' -Because 'the message text is never consulted'
+        (Get-YurunaIOFailureKind -Exception ([UnauthorizedAccessException]::new('x'))) | Should -Be 'access-denied'
+        (Get-YurunaIOFailureKind -Exception ([IO.DirectoryNotFoundException]::new('x'))) | Should -Be 'parent-missing'
+        (Get-YurunaIOFailureKind -Exception ([IO.FileNotFoundException]::new('x'))) | Should -Be 'not-found'
+        (Get-YurunaIOFailureKind -Exception ([InvalidOperationException]::new('sharing violation'))) | Should -Be 'io-error' -Because 'the message text is never consulted'
     }
 
     It 'unwraps the exception PowerShell wraps around a .NET method call' {
         $inner = [IO.IOException]::new('x', 11)
         $wrapped = [System.Management.Automation.MethodInvocationException]::new('wrapped', $inner)
-        (Get-YurunaIoFailureKind -Exception $wrapped -Platform linux) | Should -Be 'sharing-violation'
+        (Get-YurunaIOFailureKind -Exception $wrapped -Platform linux) | Should -Be 'sharing-violation'
         $aggregate = [AggregateException]::new([Exception[]]@([IO.DirectoryNotFoundException]::new('x')))
-        (Get-YurunaIoFailureKind -Exception $aggregate) | Should -Be 'parent-missing'
+        (Get-YurunaIOFailureKind -Exception $aggregate) | Should -Be 'parent-missing'
     }
 }
 

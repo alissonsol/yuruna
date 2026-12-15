@@ -13,7 +13,7 @@ import "testing"
 // page that failed.
 func TestTheServedPageInstallsTheRequestAdapter(t *testing.T) {
 	if requestAdapterScript == "" {
-		t.Fatal("the generated request adapter is empty; run tools/Invoke-CatalogEmbed.ps1")
+		t.Fatal("the generated request adapter is empty; run tools/Update-EmbeddedCatalog.ps1")
 	}
 	if !contains(indexPage, requestAdapterScript) {
 		t.Error("the served page does not carry the request adapter")

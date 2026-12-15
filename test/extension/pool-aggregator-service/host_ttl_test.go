@@ -28,11 +28,11 @@ func TestHostTTLReapHonorsConfiguredWindow(t *testing.T) {
 	now := time.Now().UTC()
 
 	s.view().Hosts["stalehost1"] = &hostView{
-		HostId:         "stalehost1",
+		HostID:         "stalehost1",
 		LastSeenUnixMs: now.Add(-3 * time.Hour).UnixMilli(),
 	}
 	s.view().Hosts["freshhost1"] = &hostView{
-		HostId:         "freshhost1",
+		HostID:         "freshhost1",
 		LastSeenUnixMs: now.Add(-1 * time.Hour).UnixMilli(),
 	}
 

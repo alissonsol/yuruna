@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42078042-0ea1-4de8-bb69-d88309b26736
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -251,7 +251,7 @@ Describe 'extension-host address list' {
 Describe 'pool-extension-lookup wiring' {
 
     It 'resolves the stash through the pool when the nearer sources are empty' {
-        $fn = Get-FunctionAst -Path $script:stashPsm -Name 'Resolve-Host'
+        $fn = Get-FunctionAst -Path $script:stashPsm -Name 'Resolve-StashServiceAddress'
         Assert-True ($null -ne $fn) 'the stash resolver must exist'
         $calls = @($fn.FindAll({
             param($n)
@@ -283,7 +283,7 @@ Describe 'pool-extension-lookup wiring' {
         # renumber inside that window, and a published address returned unprobed
         # sends a guest at an address nothing is listening on -- tens of minutes
         # into a chain, with the pool already holding the current one.
-        $fn = Get-FunctionAst -Path $script:stashPsm -Name 'Resolve-Host'
+        $fn = Get-FunctionAst -Path $script:stashPsm -Name 'Resolve-StashServiceAddress'
         Assert-True ($null -ne $fn) 'the stash resolver must exist'
         $commands = @($fn.FindAll({
             param($n) $n -is [System.Management.Automation.Language.CommandAst]
@@ -323,10 +323,10 @@ Describe 'pool-extension-lookup wiring' {
 
     It 'resolves the stash by discovery and carries no hard-coded stash address' {
         # Every consumer that needs the stash, the preflight checks included,
-        # goes through Resolve-Host. A resolver holding an address literal is
+        # goes through Resolve-StashServiceAddress. A resolver holding an address literal is
         # correct only until the stash moves, and then fails every pass on a
         # lab whose stash has simply moved.
-        $fn = Get-FunctionAst -Path $script:stashPsm -Name 'Resolve-Host'
+        $fn = Get-FunctionAst -Path $script:stashPsm -Name 'Resolve-StashServiceAddress'
         Assert-True ($null -ne $fn) 'the stash resolver must exist'
         $calls = @($fn.FindAll({
             param($n)
@@ -342,7 +342,7 @@ Describe 'pool-extension-lookup wiring' {
         # state file and only carries the env var mid-cycle; without the config
         # key it could never find the aggregator -- and those are exactly the
         # hosts whose services live elsewhere.
-        $fn = Get-FunctionAst -Path (Join-Path $here 'Test.CachingProxyService.psm1') -Name 'Get-PoolAggregatorServiceSeedUrl'
+        $fn = Get-FunctionAst -Path (Join-Path $here 'Test.CachingProxy.psm1') -Name 'Get-PoolAggregatorSeedUrl'
         Assert-True ($null -ne $fn) 'the aggregator URL resolver must exist'
         Assert-True ($fn.Extent.Text -match 'YURUNA_CACHING_PROXY_SERVICE_IP') 'must still honor the env override'
         Assert-True ($fn.Extent.Text -match 'cachingProxyIPAddress')          'must fall back to the persistent config key'

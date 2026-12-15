@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42943432-e3ca-4bf8-aed1-54ee11042ee9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -39,7 +39,7 @@
     mocked.
 
     YURUNA_NONINTERACTIVE alone must not suppress the consent dialogs:
-    install/setup.ps1 runs this script with it set and relies on them, so the
+    install/Invoke-YurunaSetup.ps1 runs this script with it set and relies on them, so the
     attended case sets it too and expects the full path.
 #>
 
@@ -187,11 +187,11 @@ Export-ModuleMember -Function Get-HostUpdateQueue
     $shim = Join-Path $root 'controller/shim'
     [IO.File]::WriteAllText((Join-Path $root 'test/modules/Test.HostUpdate.psm1'), $recorder + @"
 
-function Test-HostUpdateControllerDeployment {
+function Get-HostUpdateControllerDeploymentState {
     [CmdletBinding()]
     [OutputType([string])]
     param([string]`$RepoRoot, [string]`$Definition, [string]`$InstalledDefinition, [switch]`$NoDefinition)
-    Write-StubCall -Name 'Test-HostUpdateControllerDeployment' -Bound `$PSBoundParameters -Confirm `$ConfirmPreference
+    Write-StubCall -Name 'Get-HostUpdateControllerDeploymentState' -Bound `$PSBoundParameters -Confirm `$ConfirmPreference
     '$Deployment'
 }
 function Install-HostUpdateControllerFile {
@@ -218,7 +218,7 @@ function Stop-HostUpdateControllerSession {
     `$reason = [IO.File]::ReadAllText('$state/session.reason')
     [pscustomobject]@{ Ended = (`$reason -ne 'failed'); Reason = `$reason }
 }
-Export-ModuleMember -Function Test-HostUpdateControllerDeployment, Install-HostUpdateControllerFile, Test-HostUpdateAccessEntryInForce, Install-HostUpdateAccessEntry, Stop-HostUpdateControllerSession
+Export-ModuleMember -Function Get-HostUpdateControllerDeploymentState, Install-HostUpdateControllerFile, Test-HostUpdateAccessEntryInForce, Install-HostUpdateAccessEntry, Stop-HostUpdateControllerSession
 "@)
     [IO.File]::WriteAllText((Join-Path $root 'test/modules/Test.HostIdentity.psm1'), $recorder + @"
 
@@ -340,7 +340,7 @@ Describe 'Enable-TestAutomation.ps1 -NoOperatorPrompt' {
             Assert-Equal 0 (Get-StubCall -Result $r -Name 'Install-PSScriptAnalyzerIfMissing').Count 'no PSGallery install'
             Assert-Equal 0 (Get-StubCall -Result $r -Name 'Initialize-SudoCache').Count 'no sudo prompt is primed'
             Assert-Equal 0 (Get-StubCall -Result $r -Name 'Invoke-PoolStorageSetupAndReclaim').Count 'the storage questionnaire never runs'
-            $verify = Get-StubCall -Result $r -Name 'Test-HostUpdateControllerDeployment'
+            $verify = Get-StubCall -Result $r -Name 'Get-HostUpdateControllerDeploymentState'
             Assert-Equal 1 $verify.Count 'the host controller is verified once'
             Assert-Equal 'True' $verify[0].Bound['NoDefinition'] 'macOS registers no job, so there is no definition to compare'
             foreach ($name in @('Install-HostUpdateControllerFile', 'Install-HostUpdateAccessEntry', 'Stop-HostUpdateControllerSession')) {
@@ -391,7 +391,7 @@ Describe 'Enable-TestAutomation.ps1 -NoOperatorPrompt' {
             Assert-False ($r.Messages -contains 'host.enable_automation_no_prompt_mode') 'a refused run never announces the mode it refused'
             foreach ($name in @('Save-HostAutomationState', 'Set-MacHostConditionSet', 'Install-PowerShellYamlIfMissing',
                     'Install-PSScriptAnalyzerIfMissing', 'Initialize-SudoCache', 'Invoke-PoolStorageSetupAndReclaim',
-                    'Test-HostUpdateControllerDeployment', 'Install-HostUpdateControllerFile', 'Install-HostUpdateAccessEntry')) {
+                    'Get-HostUpdateControllerDeploymentState', 'Install-HostUpdateControllerFile', 'Install-HostUpdateAccessEntry')) {
                 Assert-Equal 0 (Get-StubCall -Result $r -Name $name).Count "$name must not run after a refusal"
             }
             Assert-Equal 'unset' $r.After 'a refusal restores the environment too'
@@ -428,7 +428,7 @@ Describe 'Enable-TestAutomation.ps1 -NoOperatorPrompt' {
 
 Describe 'Enable-TestAutomation.ps1 without -NoOperatorPrompt (the attended setup path)' {
     It 'keeps installs, the dialogs and the storage questionnaire, even under YURUNA_NONINTERACTIVE=1' {
-        # install/setup.ps1 runs the script with YURUNA_NONINTERACTIVE=1 and an
+        # install/Invoke-YurunaSetup.ps1 runs the script with YURUNA_NONINTERACTIVE=1 and an
         # operator present to answer the consent dialogs; only the explicit
         # switch may take them away.
         $sb = New-EnableSandbox -ConditionModule 'capable'
@@ -461,7 +461,7 @@ Describe 'Enable-TestAutomation.ps1 without -NoOperatorPrompt (the attended setu
             Assert-Equal 1 $files.Count 'the controller''s shim and snapshot are deployed once'
             Assert-Equal 'False' $files[0].Bound['Confirm'] ''
             Assert-True ($r.Messages -contains 'host.host_controller_deployed_macos') 'the deployment is reported'
-            Assert-Equal 0 (Get-StubCall -Result $r -Name 'Test-HostUpdateControllerDeployment').Count 'the attended run deploys instead of verifying'
+            Assert-Equal 0 (Get-StubCall -Result $r -Name 'Get-HostUpdateControllerDeploymentState').Count 'the attended run deploys instead of verifying'
             Assert-Equal 0 (Get-StubCall -Result $r -Name 'Stop-HostUpdateControllerSession').Count 'an unchanged shim leaves the session alone'
         } finally { Remove-YurunaTestTempDir $sb.Root }
     }
@@ -623,7 +623,7 @@ Describe 'Enable-TestAutomation.ps1 without -NoOperatorPrompt (the attended setu
         try {
             $r = Invoke-EnableSandbox -Sandbox $sb -Switch @('WhatIf')
             Assert-Equal 0 $r.ExitCode "output: $($r.Output)"
-            foreach ($name in @('Install-HostUpdateControllerFile', 'Install-HostUpdateAccessEntry', 'Stop-HostUpdateControllerSession', 'Test-HostUpdateControllerDeployment')) {
+            foreach ($name in @('Install-HostUpdateControllerFile', 'Install-HostUpdateAccessEntry', 'Stop-HostUpdateControllerSession', 'Get-HostUpdateControllerDeploymentState')) {
                 Assert-Equal 0 (Get-StubCall -Result $r -Name $name).Count "$name does not run under -WhatIf"
             }
         } finally { Remove-YurunaTestTempDir $sb.Root }
@@ -774,7 +774,7 @@ Describe 'Enable-TestAutomation.ps1 -NoOperatorPrompt on Ubuntu and Windows (the
     It 'verifies the host controller and never registers, replaces or restarts it under the switch' {
         foreach ($relative in $script:HostScripts) {
             $ast = Get-YurunaTestFileAst -Path (Join-Path $repoRoot $relative)
-            $verify = @(Get-CommandCall -Ast $ast -Name 'Test-HostUpdateControllerDeployment')
+            $verify = @(Get-CommandCall -Ast $ast -Name 'Get-HostUpdateControllerDeploymentState')
             Assert-Equal 1 $verify.Count "$relative verifies the deployment once"
             Assert-True (Test-InsideNoPromptBranch -Node $verify[0]) "$relative verifies only under -NoOperatorPrompt"
             # What registers, replaces or restarts the controller: the file
@@ -864,7 +864,7 @@ Describe 'Standalone host maintenance sudo requests' {
         @{ Platform = 'Windows'; Promote = $true; Interactive = $true; Expected = '' }
     ) {
         # Run just the preflight for each platform without network probes or host writes.
-        $ast = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'test/Test-CachingProxyService.ps1')
+        $ast = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'test/Test-CachingProxy.ps1')
         $prime = $ast.EndBlock.Statements | Where-Object { Get-YurunaTestCommandCallCount $_ 'Initialize-SudoCache' }
         $source = ($prime.Extent.Text -join "`n").Replace('$IsLinux', '($Platform -eq ''Linux'')').Replace('$IsMacOS', '($Platform -eq ''MacOS'')')
         $requests = [Collections.Generic.List[string]]::new()

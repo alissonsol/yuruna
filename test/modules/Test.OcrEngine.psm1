@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 425af8de-0326-440d-a6ef-cfcf1c3376cb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -46,7 +46,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.OcrPath.psm1') -Global -Force
 
 # --- REGION: Provider registry
 # Backed by Test.Registry's New-YurunaRegistry primitive so the shape
-# matches Test.SequenceAction and Test.HostIO. An autonomous remediator
+# matches Test.Action and Test.HostIO. An autonomous remediator
 # can introspect all three registries through the same closure-bundle
 # API (Register / Get / Has / GetMatrix / Clear) instead of three
 # different ad-hoc layouts. The $global:YurunaOcrProviders anchor name
@@ -65,18 +65,18 @@ function Register-OcrProvider {
     .PARAMETER Invoke
         Script block that takes a single string parameter (image path) and returns
         the recognized text as a string.
-    .PARAMETER IsAvailable
+    .PARAMETER AvailabilityProbe
         Script block that returns $true if this provider can run on the current platform.
     #>
     param(
         [Parameter(Mandatory)] [string]$Name,
         [Parameter(Mandatory)] [scriptblock]$Invoke,
-        [Parameter(Mandatory)] [scriptblock]$IsAvailable
+        [Parameter(Mandatory)] [scriptblock]$AvailabilityProbe
     )
     $entry = @{
         Name        = $Name
         Invoke      = $Invoke
-        IsAvailable = $IsAvailable
+        AvailabilityProbe = $AvailabilityProbe
     }
     & $script:OcrProviderRegistry.Register $Name $entry
 }
@@ -97,7 +97,7 @@ function Test-OcrProviderAvailable {
     param([Parameter(Mandatory)] [string]$Name)
     $provider = & $script:OcrProviderRegistry.Get $Name
     if (-not $provider) { return $false }
-    return [bool](& $provider.IsAvailable)
+    return [bool](& $provider.AvailabilityProbe)
 }
 
 # Recognition is the dominant cost of a wait poll -- a tesseract pass over a
@@ -156,7 +156,7 @@ function Invoke-OcrProvider {
 # Process-lifetime memo of the resolved enabled-provider list. Key is the raw
 # $env:YURUNA_OCR_ENGINES value (the platform branch is invariant within a
 # process), so an operator changing the env var still re-resolves. Without it the
-# availability probes (Test-OcrProviderAvailable -> & $provider.IsAvailable) run
+# availability probes (Test-OcrProviderAvailable -> & $provider.AvailabilityProbe) run
 # on every OCR poll; mirrors the Find-Tesseract path cache in Test.Tesseract.psm1.
 $script:EnabledOcrProviderCache = $null
 $script:EnabledOcrProviderCacheKey = $null
@@ -364,7 +364,7 @@ Register-OcrProvider -Name 'tesseract' `
         param([string]$ImagePath)
         Invoke-TesseractOcr -ImagePath $ImagePath
     } `
-    -IsAvailable {
+    -AvailabilityProbe {
         [bool](Find-Tesseract)
     }
 
@@ -668,7 +668,7 @@ function Read-WinRtOcrWorkerLine {
     )
     $readTask = $Worker.StandardOutput.ReadLineAsync()
     # Clamp the wait to Task.Wait's int-millisecond range. Both bounds are typed
-    # [double] so overload resolution never coerces the TotalMilliseconds double
+    # [double] so overload resolution never coerces the TotalMs double
     # down to Int32 (which would THROW for a > ~24.8-day deadline instead of
     # clamping); the [int] cast then floors an already-in-range value.
     $remainingMs = [int][Math]::Max([double]0, [Math]::Min([double]2147483647, ($DeadlineUtc - [DateTime]::UtcNow).TotalMilliseconds))
@@ -919,7 +919,7 @@ Register-OcrProvider -Name 'winrt' `
         param([string]$ImagePath)
         Invoke-WinRtOcr -ImagePath $ImagePath
     } `
-    -IsAvailable {
+    -AvailabilityProbe {
         $IsWindows -and [bool](Get-Command powershell.exe -ErrorAction SilentlyContinue)
     }
 
@@ -1310,7 +1310,7 @@ Register-OcrProvider -Name 'macos-vision' `
         param([string]$ImagePath)
         Invoke-MacVisionOcr -ImagePath $ImagePath
     } `
-    -IsAvailable {
+    -AvailabilityProbe {
         $IsMacOS -and [bool](Get-Command swift -ErrorAction SilentlyContinue)
     }
 

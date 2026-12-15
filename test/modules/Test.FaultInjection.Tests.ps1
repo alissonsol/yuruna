@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 423e089a-1db3-4c9e-9470-56b8ea08d48b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -96,8 +96,8 @@ Describe 'each fault point sits where its name says' {
 
     It 'fires <Point> in <File>, behind the environment check' -TestCases @(
         @{ Point = 'cycle-import'; File = 'modules/Invoke-CycleWorker.ps1' }
-        @{ Point = 'inner-import'; File = 'modules/Invoke-TestRunnerInnerLoop.ps1' }
-        @{ Point = 'before-inner-pid'; File = 'modules/Invoke-TestRunnerInnerLoop.ps1' }
+        @{ Point = 'inner-import'; File = 'modules/Invoke-InnerRunner.ps1' }
+        @{ Point = 'before-inner-pid'; File = 'modules/Invoke-InnerRunner.ps1' }
         @{ Point = 'step-heartbeat'; File = 'modules/Test.RunnerHeartbeat.psm1' }
         @{ Point = 'capture'; File = 'modules/Test.SequenceEngine.psm1' }
         @{ Point = 'ocr'; File = 'modules/Test.OcrEngine.psm1' }
@@ -111,7 +111,7 @@ Describe 'each fault point sits where its name says' {
     }
 
     It 'fires before-inner-pid before the inner records itself, capture before each screen capture, and ledger-read inside the reader every ledger read passes through' {
-        $inner = [IO.File]::ReadAllText((Join-Path $script:TestRoot 'modules/Invoke-TestRunnerInnerLoop.ps1'))
+        $inner = [IO.File]::ReadAllText((Join-Path $script:TestRoot 'modules/Invoke-InnerRunner.ps1'))
         Assert-True ($inner.IndexOf("-Name 'before-inner-pid'") -lt $inner.IndexOf('$innerPidWritten = Write-YurunaStateFile -Path $InnerPidFile')) 'before inner.pid'
         $fn = Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.SequenceEngine.psm1') -FunctionName 'Wait-ForText'
         $body = $fn.Body.Extent.Text

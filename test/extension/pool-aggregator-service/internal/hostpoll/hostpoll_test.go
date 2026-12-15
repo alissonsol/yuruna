@@ -27,13 +27,13 @@ func serve(t *testing.T, path, body string) *httptest.Server {
 // The status read returns the body it parsed, so a reader of fields the public
 // subset leaves out reads them from the same answer instead of a second request.
 func TestFetchStatusReturnsTheParsedBody(t *testing.T) {
-	const body = `{"hostId":"42a","overallStatus":"pass","history":[{"cycleStartTimeUtc":"x","guestSummary":{"g":"pass"}}]}`
+	const body = `{"hostID":"42a","overallStatus":"pass","history":[{"cycleStartTimeUtc":"x","guestSummary":{"g":"pass"}}]}`
 	srv := serve(t, "/runtime/status.json", body)
 	st, raw, err := FetchStatus(srv.Client(), srv.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.HostId != "42a" || st.OverallStatus != "pass" {
+	if st.HostID != "42a" || st.OverallStatus != "pass" {
 		t.Fatalf("parsed %+v", st)
 	}
 	if string(raw) != body {
@@ -48,7 +48,7 @@ func TestFetchStatusReturnsTheParsedBody(t *testing.T) {
 // that were absent: an authored zero is not a missing value.
 func TestFetchRegistrationKeepsTheAuthoredGatingBlock(t *testing.T) {
 	srv := serve(t, "/runtime/host.registration.json",
-		`{"poolId":"lab","gating":{"failuresBeforeAlert":0,"quorum":{"degradedAfterSeconds":0}}}`)
+		`{"poolID":"lab","gating":{"failuresBeforeAlert":0,"quorum":{"degradedAfterSeconds":0}}}`)
 	reg, err := FetchRegistration(srv.Client(), srv.URL)
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func TestFetchRegistrationKeepsTheAuthoredGatingBlock(t *testing.T) {
 	if g.SuccessesBeforeRearm != nil || g.HealthyThreshold != nil {
 		t.Fatalf("absent knobs must stay nil: %+v", g)
 	}
-	none := serve(t, "/runtime/host.registration.json", `{"poolId":""}`)
+	none := serve(t, "/runtime/host.registration.json", `{"poolID":""}`)
 	if reg, err := FetchRegistration(none.Client(), none.URL); err != nil || reg.Gating != nil || reg.PoolID != "" {
 		t.Fatalf("an unpooled host without gating: %+v, %v", reg, err)
 	}

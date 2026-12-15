@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42fe2557-d61c-421d-b8c0-e41640d44f1a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -35,7 +35,7 @@ $here = Split-Path -Parent $PSCommandPath
 Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $here '../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
-$script:StartPath = Join-Path $script:RepoRoot 'test/service/Start-PoolControlServiceVM.ps1'
+$script:StartPath = Join-Path $script:RepoRoot 'test/service/Start-PoolControlVM.ps1'
 $script:SeedPath = Join-Path $script:RepoRoot 'host/vmconfig/pool-control-service.base.user-data'
 $script:GuestPath = Join-Path $script:RepoRoot 'guest/ubuntu.server.26/ubuntu.server.26.pool-control-service.sh'
 }
@@ -51,9 +51,9 @@ Describe 'pool-control locale deployment wiring' {
     }
 
     It 'validates and writes both values in <_>' -ForEach @(
-        'host/ubuntu.kvm/guest.pool-control-service/New-VM.ps1'
-        'host/windows.hyper-v/guest.pool-control-service/New-VM.ps1'
-        'host/macos.utm/guest.pool-control-service/New-VM.ps1'
+        'host/ubuntu.kvm/guest.pool-control-service/New-GuestVM.ps1'
+        'host/windows.hyper-v/guest.pool-control-service/New-GuestVM.ps1'
+        'host/macos.utm/guest.pool-control-service/New-GuestVM.ps1'
     ) {
         $path = Join-Path $script:RepoRoot $_
         $errors = $null

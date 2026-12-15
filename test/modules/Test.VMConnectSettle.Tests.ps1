@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b856ad-722d-46a1-b7fb-0b117cf1cfdb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,7 +30,7 @@
     for their own Windows/host-only emitted or driver code) into a disposable
     module whose own script scope shadows $IsWindows to $true -- the
     InModuleScope technique Test.HostMetricsExporter.Tests.ps1 and
-    Test.ServiceMiscScripts.Tests.ps1 already use, here applied to a module
+    Test.ServiceLifecycleScripts.Tests.ps1 already use, here applied to a module
     built on the fly rather than a named .psm1, so the REAL global automatic
     $IsWindows (and whatever depends on it, Pester's own TestRegistry
     included) is never touched. Get-VMConnectWindowState and Start-Sleep are

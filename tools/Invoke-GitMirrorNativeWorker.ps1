@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a8d418-346c-4b29-bf3f-051073afc17f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -29,7 +29,7 @@ param(
     [Parameter(Mandatory)][string]$OutputPath
 )
 $ErrorActionPreference = 'Stop'
-$request = @{ action = $Action; runId = $RunID; mode = $Mode; repository = $Repository; ref = $Ref }
+$request = @{ action = $Action; runID = $RunID; mode = $Mode; repository = $Repository; ref = $Ref }
 $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($request | ConvertTo-Json -Compress))).Replace('+', '-').Replace('/', '_')
 $start = [Diagnostics.ProcessStartInfo]::new((Get-Command ssh -CommandType Application).Source)
 foreach ($argument in @('-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=10',

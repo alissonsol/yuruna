@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4267ee73-f58a-4dfa-94f2-3b782d20040d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -95,12 +95,12 @@ function Test-GuestNetworkCrossCheckHttp {
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param(
         [Parameter(Mandatory)][string]$Uri,
-        [int]$TimeoutSec = 5
+        [int]$TimeoutSeconds = 5
     )
     $result = [ordered]@{ uri = $Uri; answered = $false; ok = $false; status = $null; ms = $null; firstLine = $null; error = $null }
     $clock = [Diagnostics.Stopwatch]::StartNew()
     try {
-        $response = Invoke-WebRequest -Uri $Uri -UseBasicParsing -NoProxy -TimeoutSec $TimeoutSec -ErrorAction Stop
+        $response = Invoke-WebRequest -Uri $Uri -UseBasicParsing -NoProxy -TimeoutSec $TimeoutSeconds -ErrorAction Stop
         $result.status = [int]$response.StatusCode
         $result.ok = $true
         # A response without a text Content-Type, such as the proxy's

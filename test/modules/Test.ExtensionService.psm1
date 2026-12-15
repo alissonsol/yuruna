@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42eeeb9d-fb5a-4c19-9424-9b112f3e3721
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -132,7 +132,7 @@ function Read-ExtensionServiceBlock {
 .SYNOPSIS
     The extension services this host builds a VM for, as roster rows.
 .DESCRIPTION
-    The shape Test.ServiceVm's roster consumes, derived from the manifests so a
+    The shape Test.ServiceGuest's roster consumes, derived from the manifests so a
     new extension service joins the reboot sweep and the cleanup guard by
     existing. Key is the area slug with its '-service' suffix dropped, which is
     the short name the roster has always used.
@@ -235,7 +235,7 @@ function Get-ExtensionServiceMarkerPath {
 .PARAMETER VMName
     Name of the VM running the daemon. Defaults to the manifest's vmName.
 .PARAMETER HostPlatform
-    Host type that built the VM (host.windows.hyper-v, host.ubuntu.kvm,
+    Host platform that built the VM (host.windows.hyper-v, host.ubuntu.kvm,
     host.macos.utm).
 .PARAMETER BaseUrl
     Base URL peers should use for the service UI/API. '' when this host could
@@ -280,7 +280,7 @@ function Write-ExtensionServiceMarker {
         active       = $Active
         area         = $ExtensionArea
         vmName       = $VMName
-        hostType     = $HostPlatform
+        hostPlatform     = $HostPlatform
         startedAtUtc = $StartedAtUtc
     }
     $urlKey = if ($manifest -and $manifest.MarkerBaseUrlKey) { $manifest.MarkerBaseUrlKey } else { 'baseUrl' }
@@ -388,7 +388,7 @@ function Get-ExtensionServiceMarkerBaseUrl {
     Runtime directory holding the marker. Defaults to $env:YURUNA_RUNTIME_DIR.
 .OUTPUTS
     [pscustomobject] Area; MarkerPresent; Active ($null when unrecorded);
-    VMName; HostType; BaseUrl; HostingMode vm|host-process|unknown;
+    VMName; HostPlatform; BaseUrl; HostingMode vm|host-process|unknown;
     HostingModeSource marker|inferred-pid|inferred-default|none; Pid; Port;
     ProcessStartUnixMs; StartedAtUtc.
 #>
@@ -401,7 +401,7 @@ function Get-ExtensionServiceDeploymentIdentity {
     )
     $identity = [ordered]@{
         PSTypeName = 'Yuruna.ExtensionServiceDeploymentIdentity'
-        Area = $Area; MarkerPresent = $false; Active = $null; VMName = ''; HostType = ''; BaseUrl = ''
+        Area = $Area; MarkerPresent = $false; Active = $null; VMName = ''; HostPlatform = ''; BaseUrl = ''
         HostingMode = 'unknown'; HostingModeSource = 'none'; Pid = $null; Port = $null
         ProcessStartUnixMs = $null; StartedAtUtc = ''
     }
@@ -417,7 +417,7 @@ function Get-ExtensionServiceDeploymentIdentity {
     $active = & $readProperty 'active'
     if ($active -is [bool]) { $identity.Active = $active }
     $identity.VMName = [string](& $readProperty 'vmName')
-    $identity.HostType = [string](& $readProperty 'hostType')
+    $identity.HostPlatform = [string](& $readProperty 'hostPlatform')
     $identity.StartedAtUtc = [string](& $readProperty 'startedAtUtc')
     try { $identity.BaseUrl = Get-ExtensionServiceMarkerBaseUrl -Marker $marker -Area $Area } catch { $identity.BaseUrl = '' }
     $toInteger = {
@@ -466,7 +466,7 @@ function Get-ExtensionServiceDeploymentIdentity {
     Test seam: a script block taking the pid and returning $null (no such
     process) or an object with Name, Path and StartUnixMs.
 .OUTPUTS
-    [pscustomobject] ProcessId; Alive; Name; NameMatches; StartUnixMs;
+    [pscustomobject] ProcessID; Alive; Name; NameMatches; StartUnixMs;
     StartTimeMatches ($null when no start time was recorded);
     IdentityVerified; Reason ok|not-running|name-mismatch|
     start-time-mismatch|start-time-unreadable|lookup-failed.
@@ -482,7 +482,7 @@ function Get-ExtensionServiceHostProcessState {
     )
     $state = [ordered]@{
         PSTypeName = 'Yuruna.ExtensionServiceHostProcessState'
-        ProcessId = $ProcessID; Alive = $false; Name = ''; NameMatches = $false; StartUnixMs = $null
+        ProcessID = $ProcessID; Alive = $false; Name = ''; NameMatches = $false; StartUnixMs = $null
         StartTimeMatches = $null; IdentityVerified = $false; Reason = 'lookup-failed'
     }
     $found = $null
@@ -539,7 +539,7 @@ function Stop-ExtensionServiceHostProcess {
     <#
     .SYNOPSIS
         Stop the host-side daemon a deployment record names, only while its
-        identity still matches: {ProcessId; Stopped; LeftRunning; Reason;
+        identity still matches: {ProcessID; Stopped; LeftRunning; Reason;
         IdentityVerified; StopError}.
     .DESCRIPTION
         A pid outlives its process and can be handed to an unrelated one, so
@@ -560,9 +560,9 @@ function Stop-ExtensionServiceHostProcess {
         [Parameter(Mandatory)][AllowNull()]$Deployment,
         [Parameter(Mandatory)][string]$Area
     )
-    $result = [ordered]@{ ProcessId = 0; Stopped = $false; LeftRunning = $false; Reason = 'no-process'; IdentityVerified = $false; StopError = '' }
+    $result = [ordered]@{ ProcessID = 0; Stopped = $false; LeftRunning = $false; Reason = 'no-process'; IdentityVerified = $false; StopError = '' }
     if ($null -eq $Deployment -or -not $Deployment.Pid) { return [pscustomobject]$result }
-    $result.ProcessId = [int]$Deployment.Pid
+    $result.ProcessID = [int]$Deployment.Pid
     $state = Get-ExtensionServiceHostProcessState -ProcessID ([int]$Deployment.Pid) `
         -ProcessStartUnixMs ([long]$Deployment.ProcessStartUnixMs) -ExpectedName $Area
     if (-not $state.IdentityVerified) {
@@ -706,25 +706,25 @@ function Get-ExtensionServiceReadyTimeoutSeconds {
     return $DefaultSeconds
 }
 
-function Get-ExtensionServiceHostNameSeed {
+function Get-ServiceHostnameSeed {
     <#
     .SYNOPSIS
         The names the stash, download agent and cache VMs answer to
-        besides their addresses, host name and localhost, as the comma list
+        besides their addresses, hostname and localhost, as the comma list
         their seeds carry.
     .DESCRIPTION
         Each daemon refuses a request whose Host header names any other host,
         which is what keeps a page whose own name was made to resolve to a
         service (DNS rebinding) from using it. The list is every
-        vmStart.serviceHostNames entry plus the host, when it is a name, of
+        vmStart.serviceHostnames entry plus the host, when it is a name, of
         vmStart.cachingProxyIPAddress, repositories.mirror.url and
         pool.configurationRepositoryUrl: the names this host's configuration reaches
         the proxy by. Addresses are left out, because every address is served.
         Names are lower-cased, stripped of one trailing dot, sorted and unique.
 
-        A blank entry is ignored. Any other entry of vmStart.serviceHostNames
+        A blank entry is ignored. Any other entry of vmStart.serviceHostnames
         that is neither a DNS name nor an IP address throws
-        'service-host-name-invalid: vmStart.serviceHostNames',
+        'service-host-name-invalid: vmStart.serviceHostnames',
         so a seed never carries a name no request can match. The other keys are
         read, never judged: a value that is not a name adds nothing.
     .PARAMETER Config
@@ -761,12 +761,12 @@ function Get-ExtensionServiceHostNameSeed {
         if (($literal.Contains(':') -or $literal -match '^\d{1,3}(\.\d{1,3}){3}$') -and
             [System.Net.IPAddress]::TryParse($literal, [ref]$address)) { return }
         if ($name -cmatch $dnsName) { [void]$names.Add($name) }
-        elseif ($Judge) { throw 'service-host-name-invalid: vmStart.serviceHostNames' }
+        elseif ($Judge) { throw 'service-host-name-invalid: vmStart.serviceHostnames' }
     }
     $vmStart = $Config['vmStart']
     if ($vmStart -is [System.Collections.IDictionary]) {
-        if ($vmStart.Contains('serviceHostNames') -and $null -ne $vmStart['serviceHostNames']) {
-            foreach ($entry in @($vmStart['serviceHostNames'])) { & $add ([string]$entry) $true }
+        if ($vmStart.Contains('serviceHostnames') -and $null -ne $vmStart['serviceHostnames']) {
+            foreach ($entry in @($vmStart['serviceHostnames'])) { & $add ([string]$entry) $true }
         }
         if ($vmStart.Contains('cachingProxyIPAddress') -and $vmStart['cachingProxyIPAddress']) { & $add ([string]$vmStart['cachingProxyIPAddress']) $false }
     }
@@ -790,4 +790,4 @@ Export-ModuleMember -Function Get-ExtensionServiceManifest, Get-ExtensionService
     Get-ExtensionServiceVMRoster, Get-ExtensionServiceMarkerPath, Write-ExtensionServiceMarker, `
     Read-ExtensionServiceMarker, Get-ExtensionServiceLocalVMName, Get-ExtensionServiceMarkerBaseUrl, Remove-ExtensionServiceMarker, Stop-ExtensionServiceHostProcess, `
     Get-ActiveExtensionService, Get-ExtensionServiceReadyTimeoutSeconds, `
-    Get-ExtensionServiceDeploymentIdentity, Get-ExtensionServiceHostProcessState, Get-ExtensionServiceHostNameSeed
+    Get-ExtensionServiceDeploymentIdentity, Get-ExtensionServiceHostProcessState, Get-ServiceHostnameSeed

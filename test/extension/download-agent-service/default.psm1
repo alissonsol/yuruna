@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 420389b6-78fe-457b-a0ce-b1bc197ec2b7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,7 +20,7 @@
 # ../../../docs/download-agent.md#what-it-is for the daemon, the pool, and
 # this module's cmdlet vocabulary. -- default.psm1
 
-function Get-DownloadAgentServiceInfo {
+function Get-DownloadAgentInfo {
     <#
     .SYNOPSIS
         Returns the download-agent-service extension's current status as a
@@ -42,7 +42,7 @@ function Get-DownloadAgentServiceInfo {
     }
 }
 
-function Test-DownloadAgentServiceHost {
+function Test-DownloadAgentHost {
     <#
     .SYNOPSIS
         Reachability probe for a download agent:
@@ -67,7 +67,7 @@ function Test-DownloadAgentServiceHost {
         have a caching proxy in its environment that would neither reach
         it nor be meant to.
     .PARAMETER Address
-        Host name, IP literal, or host:port authority of the download agent
+        Hostname, IP literal, or host:port authority of the download agent
         service. A bare address is probed on the daemon's default port (80); an
         authority that already carries a port -- the UTM Shared-NAT forward, for
         instance -- is used verbatim.
@@ -97,4 +97,4 @@ function Test-DownloadAgentServiceHost {
     }
 }
 
-Export-ModuleMember -Function Get-DownloadAgentServiceInfo, Test-DownloadAgentServiceHost
+Export-ModuleMember -Function Get-DownloadAgentInfo, Test-DownloadAgentHost

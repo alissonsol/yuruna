@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 427642c0-6914-46fa-a327-c4a7e4ddc547
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,11 +26,11 @@ BeforeAll {
     $here = Split-Path -Parent $PSCommandPath
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $here 'Test.Config.psm1') -Force -DisableNameChecking
-    Import-Module (Join-Path $here 'Test.ConfigSync.psm1') -Force -DisableNameChecking
-    Import-Module (Join-Path $here 'Test.ConfigServiceSync.psm1') -Force -DisableNameChecking
+    Import-Module (Join-Path $here 'Test.TemplateReconciliation.psm1') -Force -DisableNameChecking
+    Import-Module (Join-Path $here 'Test.HostConfigSync.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $here '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
     $repo = Get-YurunaTestRepoRoot -SuiteDirectory $here
-    $script:ServerText = [IO.File]::ReadAllText((Join-Path $repo 'test/service/Invoke-HostServiceRuntime.ps1'))
+    $script:ServerText = [IO.File]::ReadAllText((Join-Path $repo 'test/service/Start-HostServiceListener.ps1'))
     $parseErrors = $null
     $ast = [System.Management.Automation.Language.Parser]::ParseInput($script:ServerText, [ref]$null, [ref]$parseErrors)
     Assert-Equal 0 @($parseErrors).Count 'the server runtime must parse'
@@ -165,7 +165,7 @@ function Import-Extension {}
 function Resolve-PageLocale { @{ Tag = 'en-US' } }
 function Set-ResponseLocaleHeaders {}
 function Format-CatalogMessage { param($Key, $Locale, $Arguments) $null = $Locale, $Arguments; [string]$Key }
-function Get-InternalAuthKeyValue { $reads.Add('key'); $Key }
+function Get-InternalAuthenticationKey { $reads.Add('key'); $Key }
 function Get-YurunaConfigValue { $reads.Add('secret'); @{ State = $State; Value = $Value; Source = 'current' } }
 function Write-ServerErr {}
 $path = 'control/vault-credential'
@@ -477,7 +477,7 @@ Describe 'control routes accept the scope that covers them' {
     # A pause-scoped proof is what the pool-wide pause and continue carries; it
     # must open the four pause and resume routes and none of the others.
     BeforeAll {
-        Import-Module (Join-Path $here 'Test.StatusControlRoute.psm1') -Force -DisableNameChecking
+        Import-Module (Join-Path $here 'Test.HostControlRoute.psm1') -Force -DisableNameChecking
     }
     It 'gives <Route> the scopes <Expected>' -TestCases @(
         @{ Route = 'control/step-pause'; Expected = 'pause' }
@@ -506,7 +506,7 @@ Describe 'control routes accept the scope that covers them' {
 # pool's key on /control/control-status and must accept that key's proofs.
 Describe 'the control gate verifies a proof with the key value its tag is made from' {
     BeforeAll {
-        Import-Module (Join-Path $here 'Test.ConfigServiceSync.psm1') -Force -DisableNameChecking
+        Import-Module (Join-Path $here 'Test.HostConfigSync.psm1') -Force -DisableNameChecking
         $start = $script:ServerText.IndexOf('# --- REGION: Control request authorization', [StringComparison]::Ordinal)
         $end = $script:ServerText.IndexOf('# --- REGION: /control/test-config', $start, [StringComparison]::Ordinal)
         Assert-True ($start -ge 0 -and $end -gt $start) 'the control gate must exist'
@@ -715,7 +715,7 @@ Describe 'the control route guard table' {
     # One table states each route's guard; the listener reads it for the
     # header check, the control proof and the preflight answer.
     BeforeAll {
-        Import-Module (Join-Path $here 'Test.StatusControlRoute.psm1') -Force -DisableNameChecking
+        Import-Module (Join-Path $here 'Test.HostControlRoute.psm1') -Force -DisableNameChecking
     }
     It 'guards <Route> on every method' -TestCases @(
         @{ Route = 'control/start-cycle' }, @{ Route = 'control/break-continue' }, @{ Route = 'control/test-caching-proxy-service' }
@@ -744,7 +744,7 @@ Describe 'the control route guard table' {
     }
     It 'is the only guard list the listener reads, and the listener cannot start without it' {
         $script:ServerText | Should -Match ([regex]::Escape('$routeGuard = Get-StatusControlRouteGuard -Path $path -Method $req.HttpMethod'))
-        $script:ServerText | Should -Match "Test\.StatusControlRoute\.psm1'\) -Force -DisableNameChecking -Verbose:\`$false -ErrorAction Stop"
+        $script:ServerText | Should -Match "Test\.HostControlRoute\.psm1'\) -Force -DisableNameChecking -Verbose:\`$false -ErrorAction Stop"
         $script:ServerText | Should -Not -Match "'control/start-cycle','control/break-continue'" -Because 'a second hand-kept list would drift from the table'
     }
 }
@@ -1189,13 +1189,13 @@ lastSetting: default
         $result = & $script:DocumentRoute $root 'control/config/users' 'POST' $match $body
         $result.StatusCode | Should -Be 400
         $result.Reason | Should -BeExactly 'config_leaf_readonly'
-        $body.users.fixture = @{ localOsUser = 'fixture-user'; vaultKey = 'wrong-entry' }
+        $body.users.fixture = @{ localOSUser = 'fixture-user'; vaultKey = 'wrong-entry' }
         (& $script:DocumentRoute $root 'control/config/users' 'POST' $match $body).StatusCode | Should -Be 400
         $body.users.fixture.vaultKey = 'local-fixture'
         (& $script:DocumentRoute $root 'control/config/users' 'POST' $match $body).StatusCode | Should -Be 200
         $saved = Get-YurunaConfigContent -ID users -RepoRoot $root
         $saved.users.fixture.vaultKey | Should -BeExactly 'local-fixture'
-        $saved.users.fixture.localOsUser | Should -BeExactly 'fixture-user'
+        $saved.users.fixture.localOSUser | Should -BeExactly 'fixture-user'
     }
 }
 
@@ -1209,7 +1209,7 @@ Describe 'Syzygy dashboard NAS settings' {
         $script:SyzygyIdentity = [scriptblock]::Create(@'
 param($testConfigFile)
 $repoRoot = Split-Path -Parent $testConfigFile
-$serverHostType = 'host.ubuntu.kvm'
+$serverHostPlatform = 'host.ubuntu.kvm'
 $syzygyServiceName = 'yuruna-syzygy-service'
 $syzygyPath = 'syzygy.json'
 function Get-ArchiveHostID { '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }
@@ -1231,9 +1231,9 @@ networkStorage:
   poolStorageMountPoint: '/mnt/private'
   stashStorageNetworkPath: '//stash-nas/work/labs/green/yuruna.stash/'
   stashStorageSmbAccount: 'custom-stash'
-  imagesStorageNetworkPath: '//images-nas/media/yuruna.images'
-  imagesStorageNetworkUser: 'custom-images'
-  imagesStorageLocalPath: '/mnt/private-images'
+  imageStorageNetworkPath: '//images-nas/media/yuruna.images'
+  imageStorageSmbAccount: 'custom-images'
+  imageStorageMountPoint: '/mnt/private-images'
   imagesStoragePassword: 'private-password'
 repositories:
   gitHubToken: 'vault:private-token'
@@ -1266,7 +1266,7 @@ repositories:
         $storage = @{
             labFolder = 'lab'; poolStorageNetworkPath = $Path; poolStorageSmbAccount = $Account
             stashStorageNetworkPath = '//nas/work/lab/yuruna.stash'; stashStorageSmbAccount = 'stash-user'
-            imagesStorageNetworkPath = '//nas/media/lab/yuruna.images'; imagesStorageNetworkUser = 'invalid-images'
+            imageStorageNetworkPath = '//nas/media/lab/yuruna.images'; imageStorageSmbAccount = 'invalid-images'
         }
         [IO.File]::WriteAllText($config, (@{ networkStorage = $storage } | ConvertTo-Yaml))
         $identity = & $script:SyzygyIdentity $config
@@ -1280,7 +1280,7 @@ repositories:
         $storage = @{
             labFolder = 'lab'; labStorageRoot = '/home/private/.yuruna'
             poolStorageNetworkPath = '//host/yuruna.pool'; poolStorageSmbAccount = 'private-pool'
-            imagesStorageNetworkPath = '//host/yuruna.images'; imagesStorageNetworkUser = 'private-images'
+            imageStorageNetworkPath = '//host/yuruna.images'; imageStorageSmbAccount = 'private-images'
         }
         [IO.File]::WriteAllText($config, (@{ networkStorage = $storage } | ConvertTo-Yaml))
         $identity = & $script:SyzygyIdentity $config
@@ -1295,10 +1295,10 @@ Describe 'configuration redaction preserves the cached and on-disk secrets' {
         $config = Join-Path $script:Work 'images-roundtrip.yml'
         @'
 networkStorage:
-  imagesStorageNetworkPath: '//nas/media/yuruna.images'
-  imagesStorageNetworkUser: 'private-images'
-  imagesStorageLocalPath: '/mnt/private-images'
-  single-download-limit: 2400
+  imageStorageNetworkPath: '//nas/media/yuruna.images'
+  imageStorageSmbAccount: 'private-images'
+  imageStorageMountPoint: '/mnt/private-images'
+  downloadHeadStartSeconds: 2400
 setting: before
 '@ | Set-Content -LiteralPath $config
         $reply = & $script:ReadView $config
@@ -1310,10 +1310,10 @@ setting: before
         [IO.File]::WriteAllText($config, ($merged | ConvertTo-Yaml))
         $saved = Read-TestConfig -Path $config -NoCache -ThrowOnError
         $saved.setting | Should -BeExactly 'edited'
-        $saved.networkStorage.imagesStorageNetworkPath | Should -BeExactly '//nas/media/yuruna.images'
-        $saved.networkStorage.imagesStorageNetworkUser | Should -BeExactly 'private-images'
-        $saved.networkStorage.imagesStorageLocalPath | Should -BeExactly '/mnt/private-images'
-        $saved.networkStorage['single-download-limit'] | Should -Be 2400
+        $saved.networkStorage.imageStorageNetworkPath | Should -BeExactly '//nas/media/yuruna.images'
+        $saved.networkStorage.imageStorageSmbAccount | Should -BeExactly 'private-images'
+        $saved.networkStorage.imageStorageMountPoint | Should -BeExactly '/mnt/private-images'
+        $saved.networkStorage['downloadHeadStartSeconds'] | Should -Be 2400
     }
 
     It 'redacts the <Kind> in the response and preserves it on a UI save' -ForEach @(
@@ -1467,7 +1467,7 @@ Describe 'the control identity cache follows configuration revisions' {
         function Get-EffectiveUser { return $null }
         function Import-RouteModule { return $true }
         function Get-YurunaControlTag { param($Token) return "tag-$Token" }
-        function Get-InternalAuthKeyValue {
+        function Get-InternalAuthenticationKey {
             return (Get-YurunaConfigContent -ID vault -RepoRoot $repoRoot).users.fixture.password
         }
         try {

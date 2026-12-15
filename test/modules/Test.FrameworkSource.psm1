@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42765a89-9026-4dfc-bda8-481ccd6555ce
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -255,7 +255,7 @@ function Test-FrameworkArchiveEndpoint {
     from, most-likely first.
 .DESCRIPTION
     A CANDIDATE set, deliberately, not a prediction. The address baked into a
-    seed is resolved inside the per-host New-VM.ps1 from things only it knows
+    seed is resolved inside the per-host New-GuestVM.ps1 from things only it knows
     -- the resolved libvirt network on KVM, the vSwitch on Hyper-V, the vmnet
     mode on UTM -- and re-deriving that here would be a second implementation
     free to disagree with the one that actually bakes the seed.
@@ -287,7 +287,7 @@ function Get-FrameworkSourceHostCandidate {
     # the same variable the seed bakers themselves consult first.
     if ($env:YURUNA_GUEST_REACHABLE_HOST_IP) { & $add $env:YURUNA_GUEST_REACHABLE_HOST_IP }
 
-    # KVM's service New-VM scripts bake $guestBinding.HostIp, which follows the
+    # KVM's service New-YurunaVM scripts bake $guestBinding.HostIp, which follows the
     # network the guest is actually attached to -- and differs from the NAT
     # default whenever that network is a bridge.
     if (Get-Command Resolve-GuestHostBinding -ErrorAction SilentlyContinue) {

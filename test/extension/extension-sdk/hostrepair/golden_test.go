@@ -29,7 +29,7 @@ type goldenVectors struct {
 	} `json:"legacy"`
 	Versioned struct {
 		AuthorityText      string `json:"authorityText"`
-		HostID             string `json:"hostId"`
+		HostID             string `json:"hostID"`
 		RequestID          string `json:"requestId"`
 		Tier               string `json:"tier"`
 		MaxRung            string `json:"maxRung"`
@@ -50,7 +50,7 @@ type goldenCase struct {
 	Name      string `json:"name"`
 	Wire      string `json:"wire"`
 	Key       string `json:"key"`
-	HostID    string `json:"hostId"`
+	HostID    string `json:"hostID"`
 	RequestID string `json:"requestId"`
 	Tier      string `json:"tier"`
 	MaxRung   string `json:"maxRung"`

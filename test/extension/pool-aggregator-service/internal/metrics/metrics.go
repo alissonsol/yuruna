@@ -35,11 +35,11 @@ type Inputs struct {
 	ArchiveAvailable  bool
 	// Outbox is the Loki outbox's state, nil when lines go to Loki directly.
 	Outbox *OutboxState
-	// LabTokenLive says the lab-token exchange is enabled, so the current code
+	// LabTokenLive says the lab-token exchange is enabled, so the current token
 	// and the exchange counters are exported.
 	LabTokenLive bool
 	// Extensions are the pool's resolved extension services, one per
-	// (hostId, area), sorted by that key so a scrape is byte-stable across
+	// (hostID, area), sorted by that key so a scrape is byte-stable across
 	// polls holding the same facts.
 	Extensions []ExtensionRow
 }
@@ -80,7 +80,7 @@ func Render(view *poolstate.View, in Inputs) string {
 			reachable++
 		}
 	}
-	// Union of every hostId across the live view + the cycle counters, so each
+	// Union of every hostID across the live view + the cycle counters, so each
 	// per-host series set is complete (a host with no terminal cycles yet still
 	// gets pass/fail=0). A reaped host keeps reporting its totals: pass/fail are
 	// cumulative and are NOT time-expired -- only forgetHost clears them, so they
@@ -100,7 +100,7 @@ func Render(view *poolstate.View, in Inputs) string {
 	ids := slices.Sorted(maps.Keys(hostIDs))
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "# HELP yuruna_pool_collector_up pool-aggregator service is serving.\n# TYPE yuruna_pool_collector_up gauge\nyuruna_pool_collector_up 1\n")
+	fmt.Fprintf(&b, "# HELP yuruna_pool_collector_up pool aggregator is serving.\n# TYPE yuruna_pool_collector_up gauge\nyuruna_pool_collector_up 1\n")
 	fmt.Fprintf(&b, "# HELP yuruna_pool_hosts_total Pool hosts discovered (within hostTtl).\n# TYPE yuruna_pool_hosts_total gauge\nyuruna_pool_hosts_total %d\n", total)
 	// Archive availability, exported only when an archive root is configured. This is
 	// how "the dashboard's cycle links stopped working" becomes visible without a
@@ -123,20 +123,20 @@ func Render(view *poolstate.View, in Inputs) string {
 		if hv == nil {
 			continue
 		}
-		hostType, cycleStartTimeUtc, cfu := "", "", ""
+		hostPlatform, cycleStartTimeUtc, cfu := "", "", ""
 		commitDisplay, commitURLVal, projectCommitURL := "", "", ""
 		if hv.Status != nil {
-			hostType, cycleStartTimeUtc, cfu = hv.Status.Host, hv.Status.CycleStartTimeUTC, hv.Status.CycleFolderUrl
+			hostPlatform, cycleStartTimeUtc, cfu = hv.Status.Host, hv.Status.CycleStartTimeUTC, hv.Status.CycleFolderUrl
 			// commit is the current cycle's short SHAs (framework, project); the two
 			// URL labels are the per-repo deep-links the table's Commit cell resolves.
 			commitDisplay, commitURLVal, projectCommitURL = CommitCells(hv.Status)
 		}
 		// The labels stay hostname-free, and control is the state name only.
 		// See https://yuruna.link/42c29d04-0014.
-		fmt.Fprintf(&b, "yuruna_pool_host_info{pool=%q,poolGuid=%q,hostId=%q,hostIdDashed=%q,hostType=%q,version=%q,commit=%q,commitUrl=%q,projectCommitUrl=%q,baseUrl=%q,cycleStartTimeUtc=%q,cycleFolderUrl=%q,status=%q,control=%q} %d\n",
-			pool(h), hv.PoolGuid, h, poolstate.DashedHostID(h), hostType, hv.Version, commitDisplay, commitURLVal, projectCommitURL, hv.BaseURL, cycleStartTimeUtc, cfu, hv.StatusLabel(), hv.ControlLabel(), hv.LastSeenUnixMs/1000)
+		fmt.Fprintf(&b, "yuruna_pool_host_info{pool=%q,poolGuid=%q,hostID=%q,hostIdDashed=%q,hostPlatform=%q,version=%q,commit=%q,commitUrl=%q,projectCommitUrl=%q,baseUrl=%q,cycleStartTimeUtc=%q,cycleFolderUrl=%q,status=%q,control=%q} %d\n",
+			pool(h), hv.PoolGuid, h, poolstate.DashedHostID(h), hostPlatform, hv.Version, commitDisplay, commitURLVal, projectCommitURL, hv.BaseURL, cycleStartTimeUtc, cfu, hv.StatusLabel(), hv.ControlLabel(), hv.LastSeenUnixMs/1000)
 	}
-	// Grafana joins the original Loki hostId on this mapping, then groups the
+	// Grafana joins the original Loki hostID on this mapping, then groups the
 	// cycle counts by canonicalHostId. Include the identity row for every live
 	// host so unaliased hosts take the same path. A timestamp value makes the
 	// newest mapping win while Prometheus still retains a stale prior series.
@@ -144,33 +144,33 @@ func Render(view *poolstate.View, in Inputs) string {
 	canonicalAt := in.Now.Unix()
 	for _, h := range ids {
 		if view.Hosts[h] != nil {
-			fmt.Fprintf(&b, "yuruna_pool_host_canonical_info{hostId=%q,canonicalHostId=%q} %d\n", h, h, canonicalAt)
+			fmt.Fprintf(&b, "yuruna_pool_host_canonical_info{hostID=%q,canonicalHostId=%q} %d\n", h, h, canonicalAt)
 		}
 	}
 	for old := range view.Aliases() {
 		canonical := view.CanonicalHostID(old)
 		if view.Hosts[canonical] != nil {
-			fmt.Fprintf(&b, "yuruna_pool_host_canonical_info{hostId=%q,canonicalHostId=%q} %d\n", old, canonical, canonicalAt)
+			fmt.Fprintf(&b, "yuruna_pool_host_canonical_info{hostID=%q,canonicalHostId=%q} %d\n", old, canonical, canonicalAt)
 		}
 	}
 	// Suppress the retired host_info series during Prometheus's staleness
 	// window; its identity mapping above remains so older Loki counts join.
 	b.WriteString("# HELP yuruna_pool_host_retired A host ID transferred to another live identity.\n# TYPE yuruna_pool_host_retired gauge\n")
 	for old := range view.Aliases() {
-		fmt.Fprintf(&b, "yuruna_pool_host_retired{hostId=%q} 1\n", old)
+		fmt.Fprintf(&b, "yuruna_pool_host_retired{hostID=%q} 1\n", old)
 	}
-	// host_status: the numeric twin of host_info's status, keyed on hostId so it
+	// host_status: the numeric twin of host_info's status, keyed on hostID so it
 	// forms one continuous series per host -- the input the state-timeline panel
 	// needs. No hostname label (pool view is hostname-free). 0=unreachable
 	// 1=running 2=pass 3=fail 4=idle 5=paused 6=pausing-cycle 7=pausing-step
-	// 8=stopped 9=preflight-failed 10=lost.
-	b.WriteString("# HELP yuruna_pool_host_status Per-host state code (0=unreachable 1=running 2=pass 3=fail 4=idle 5=paused 6=pausing-cycle 7=pausing-step 8=stopped 9=preflight-failed 10=lost).\n# TYPE yuruna_pool_host_status gauge\n")
+	// 8=stopped 9=preflight-failed 10=lost 11=degraded.
+	b.WriteString("# HELP yuruna_pool_host_status Per-host state code (0=unreachable 1=running 2=pass 3=fail 4=idle 5=paused 6=pausing-cycle 7=pausing-step 8=stopped 9=preflight-failed 10=lost 11=degraded).\n# TYPE yuruna_pool_host_status gauge\n")
 	for _, h := range ids {
 		hv := view.Hosts[h]
 		if hv == nil {
 			continue
 		}
-		fmt.Fprintf(&b, "yuruna_pool_host_status{pool=%q,hostId=%q,hostIdDashed=%q} %d\n", pool(h), h, poolstate.DashedHostID(h), hv.StatusCode())
+		fmt.Fprintf(&b, "yuruna_pool_host_status{pool=%q,hostID=%q,hostIdDashed=%q} %d\n", pool(h), h, poolstate.DashedHostID(h), hv.StatusCode())
 	}
 	// host_repair_available: whether each host currently advertises a
 	// repair it could run, under the single expiry rule. A gauge of its own
@@ -189,7 +189,7 @@ func Render(view *poolstate.View, in Inputs) string {
 		if availability == sdkpool.RepairAvailable {
 			value = 1
 		}
-		fmt.Fprintf(&b, "yuruna_pool_host_repair_available{pool=%q,hostId=%q,hostIdDashed=%q,state=%q} %d\n", pool(h), h, poolstate.DashedHostID(h), state, value)
+		fmt.Fprintf(&b, "yuruna_pool_host_repair_available{pool=%q,hostID=%q,hostIdDashed=%q,state=%q} %d\n", pool(h), h, poolstate.DashedHostID(h), state, value)
 	}
 	// host_last_seen: unix seconds of last successful probe; the table shows age
 	// as `time() - this`. Keeps climbing for an unreachable-but-not-yet-evicted
@@ -200,7 +200,7 @@ func Render(view *poolstate.View, in Inputs) string {
 		if hv == nil {
 			continue
 		}
-		fmt.Fprintf(&b, "yuruna_pool_host_last_seen_seconds{pool=%q,hostId=%q} %d\n", pool(h), h, hv.LastSeenUnixMs/1000)
+		fmt.Fprintf(&b, "yuruna_pool_host_last_seen_seconds{pool=%q,hostID=%q} %d\n", pool(h), h, hv.LastSeenUnixMs/1000)
 	}
 
 	// Address footprint gauges: numbers rather than log lines, with -1 (no
@@ -208,13 +208,13 @@ func Render(view *poolstate.View, in Inputs) string {
 	b.WriteString("# HELP yuruna_pool_host_address_changes Address changes this host recorded in its beacon lookback window (-1 = no record; the beacon is not running there).\n# TYPE yuruna_pool_host_address_changes gauge\n")
 	for _, h := range ids {
 		if fp, ok := view.Footprint(h); ok && view.Hosts[h] != nil {
-			fmt.Fprintf(&b, "yuruna_pool_host_address_changes{pool=%q,hostId=%q,hostIdDashed=%q} %d\n", pool(h), h, poolstate.DashedHostID(h), fp.Changes)
+			fmt.Fprintf(&b, "yuruna_pool_host_address_changes{pool=%q,hostID=%q,hostIdDashed=%q} %d\n", pool(h), h, poolstate.DashedHostID(h), fp.Changes)
 		}
 	}
 	b.WriteString("# HELP yuruna_pool_host_address_distinct Distinct addresses this host held in its beacon lookback window; 1 is a bounded host.\n# TYPE yuruna_pool_host_address_distinct gauge\n")
 	for _, h := range ids {
 		if fp, ok := view.Footprint(h); ok && view.Hosts[h] != nil {
-			fmt.Fprintf(&b, "yuruna_pool_host_address_distinct{pool=%q,hostId=%q,hostIdDashed=%q} %d\n", pool(h), h, poolstate.DashedHostID(h), fp.Distinct)
+			fmt.Fprintf(&b, "yuruna_pool_host_address_distinct{pool=%q,hostID=%q,hostIdDashed=%q} %d\n", pool(h), h, poolstate.DashedHostID(h), fp.Distinct)
 		}
 	}
 	// The verdict rides as a LABEL rather than an encoded number: its four
@@ -233,7 +233,7 @@ func Render(view *poolstate.View, in Inputs) string {
 		case 0:
 			pinned = "no"
 		}
-		fmt.Fprintf(&b, "yuruna_pool_host_address_footprint{pool=%q,hostId=%q,hostIdDashed=%q,verdict=%q,severity=%q,pinned=%q,backend=%q} 1\n",
+		fmt.Fprintf(&b, "yuruna_pool_host_address_footprint{pool=%q,hostID=%q,hostIdDashed=%q,verdict=%q,severity=%q,pinned=%q,backend=%q} 1\n",
 			pool(h), h, poolstate.DashedHostID(h), fp.Verdict, fp.Severity, pinned, fp.Backend)
 	}
 	// The lab-wide number, and the one that actually predicts exhaustion: a
@@ -265,7 +265,7 @@ func Render(view *poolstate.View, in Inputs) string {
 	fmt.Fprintf(&b, "# HELP yuruna_pool_lab_distinct_addresses_24h Distinct client addresses seen by the caching proxy in the scan window. A rate of address use, NOT a pool forecast: converting it into one needs the lease period and scope size, which this service is not given.\n# TYPE yuruna_pool_lab_distinct_addresses_24h gauge\nyuruna_pool_lab_distinct_addresses_24h %d\n", addr.Distinct)
 	fmt.Fprintf(&b, "# HELP yuruna_pool_lab_distinct_addresses_complete 1 when the 24h scan reached the far end of its window; 0 means the count above is a floor, not a measurement.\n# TYPE yuruna_pool_lab_distinct_addresses_complete gauge\nyuruna_pool_lab_distinct_addresses_complete %d\n", scanComplete)
 
-	// Extension hosts: one row per (hostId, area) actively running an extension
+	// Extension hosts: one row per (hostID, area) actively running an extension
 	// function, from host registrations and service announces. target rides as
 	// a label (a hidden URL column the dashboard links); baseUrl rides unlinked.
 	// See https://yuruna.link/42c29d04-0007.
@@ -321,7 +321,7 @@ func Render(view *poolstate.View, in Inputs) string {
 	if len(unreachable) > 0 {
 		b.WriteString("# HELP yuruna_pool_extension_unreachable An advertised extension address the pool could not reach; it is refused for resolution (value always 1).\n# TYPE yuruna_pool_extension_unreachable gauge\n")
 		for _, e := range unreachable {
-			fmt.Fprintf(&b, "yuruna_pool_extension_unreachable{pool=%q,hostId=%q,area=%q,target=%q,reason=%q} 1\n", pool(e.host), e.host, e.area, e.refused, e.reason)
+			fmt.Fprintf(&b, "yuruna_pool_extension_unreachable{pool=%q,hostID=%q,area=%q,target=%q,reason=%q} 1\n", pool(e.host), e.host, e.area, e.refused, e.reason)
 		}
 	}
 	usable := make([]extRow, 0, len(extRows))
@@ -341,11 +341,11 @@ func Render(view *poolstate.View, in Inputs) string {
 			// put the label where the area slug belongs. Precomputing it here is the
 			// same answer the hidden baseUrl and target columns already are.
 			goPath := "/go/stash?host=" + url.QueryEscape(e.host) + "&area=" + url.QueryEscape(e.area)
-			fmt.Fprintf(&b, "yuruna_pool_host_extension{pool=%q,hostId=%q,hostIdDashed=%q,area=%q,address=%q,baseUrl=%q,target=%q,goPath=%q} 1\n", pool(e.host), e.host, poolstate.DashedHostID(e.host), e.area, extensionAddress(e.target), e.baseURL, e.target, goPath)
+			fmt.Fprintf(&b, "yuruna_pool_host_extension{pool=%q,hostID=%q,hostIdDashed=%q,area=%q,address=%q,baseUrl=%q,target=%q,goPath=%q} 1\n", pool(e.host), e.host, poolstate.DashedHostID(e.host), e.area, extensionAddress(e.target), e.baseURL, e.target, goPath)
 		}
 		b.WriteString("# HELP yuruna_pool_host_extension_last_seen_seconds Unix time this extension host was last confirmed (host probe or service announce).\n# TYPE yuruna_pool_host_extension_last_seen_seconds gauge\n")
 		for _, e := range extRows {
-			fmt.Fprintf(&b, "yuruna_pool_host_extension_last_seen_seconds{pool=%q,hostId=%q,area=%q} %d\n", pool(e.host), e.host, e.area, e.lastSeen)
+			fmt.Fprintf(&b, "yuruna_pool_host_extension_last_seen_seconds{pool=%q,hostID=%q,area=%q} %d\n", pool(e.host), e.host, e.area, e.lastSeen)
 		}
 		// Disagreement: the two sources named different addresses for one
 		// service and the weaker one was dropped. Normally absent. Present
@@ -364,7 +364,7 @@ func Render(view *poolstate.View, in Inputs) string {
 		if len(stale) > 0 {
 			b.WriteString("# HELP yuruna_pool_extension_target_disagreement The registration and the service's announce name different addresses for this area; the weaker source was dropped (value always 1).\n# TYPE yuruna_pool_extension_target_disagreement gauge\n")
 			for _, e := range stale {
-				fmt.Fprintf(&b, "yuruna_pool_extension_target_disagreement{pool=%q,hostId=%q,area=%q,target=%q,superseded=%q} 1\n", pool(e.host), e.host, e.area, e.target, e.superseded)
+				fmt.Fprintf(&b, "yuruna_pool_extension_target_disagreement{pool=%q,hostID=%q,area=%q,target=%q,superseded=%q} 1\n", pool(e.host), e.host, e.area, e.target, e.superseded)
 			}
 		}
 	}
@@ -379,13 +379,13 @@ func Render(view *poolstate.View, in Inputs) string {
 		fmt.Fprintf(&b, "# HELP yuruna_pool_loki_outbox_pending Pushes the collector holds until Loki accepts them; the limit is DefaultMaxItems in internal/loki/outbox.go.\n# TYPE yuruna_pool_loki_outbox_pending gauge\nyuruna_pool_loki_outbox_pending{pool=%q,durable=\"%d\"} %d\n", in.Pool, durable, in.Outbox.Pending)
 	}
 	// Lab token: the dashboard's "Lab token" tile reads the CURRENT
-	// code as a label (the info-metric pattern host_extension uses -- the only
+	// token as a label (the info-metric pattern host_extension uses -- the only
 	// channel the provisioned Prometheus/Loki datasources offer for a string).
 	// Exported only while the exchange is live, so a disabled feature shows
-	// "No data" rather than a stale, unredeemable code. Label churn is one tiny
+	// "No data" rather than a stale, unredeemable token. Label churn is one tiny
 	// series per rotation.
-	if labCodes := view.LabCodes(); in.LabTokenLive && len(labCodes) > 0 {
-		fmt.Fprintf(&b, "# HELP yuruna_pool_lab_token Current lab connection token for enrolling a host (value always 1).\n# TYPE yuruna_pool_lab_token gauge\nyuruna_pool_lab_token{pool=%q,token=%q} 1\n", in.Pool, labCodes[0])
+	if labTokens := view.LabTokens(); in.LabTokenLive && len(labTokens) > 0 {
+		fmt.Fprintf(&b, "# HELP yuruna_pool_lab_token Current lab token for enrolling a host (value always 1).\n# TYPE yuruna_pool_lab_token gauge\nyuruna_pool_lab_token{pool=%q,token=%q} 1\n", in.Pool, labTokens[0])
 		b.WriteString("# HELP yuruna_pool_lab_token_exchanges_total Lab-token exchange attempts by outcome.\n# TYPE yuruna_pool_lab_token_exchanges_total counter\n")
 		for _, oc := range []string{"ok", "refused", "throttled"} {
 			fmt.Fprintf(&b, "yuruna_pool_lab_token_exchanges_total{pool=%q,outcome=%q} %d\n", in.Pool, oc, view.LabExchangeCount(oc))
@@ -400,7 +400,7 @@ func Render(view *poolstate.View, in Inputs) string {
 		if view.Incident[h] != nil {
 			v = 1
 		}
-		fmt.Fprintf(&b, "yuruna_pool_host_incident{pool=%q,hostId=%q} %d\n", pool(h), h, v)
+		fmt.Fprintf(&b, "yuruna_pool_host_incident{pool=%q,hostID=%q} %d\n", pool(h), h, v)
 	}
 	// host_incident_info carries the dominant failure class of an active incident as a
 	// label (the 0/1 gauge above stays class-free so its sum() tile is unaffected);
@@ -412,12 +412,12 @@ func Render(view *poolstate.View, in Inputs) string {
 			if cls == "" {
 				cls = "unknown"
 			}
-			fmt.Fprintf(&b, "yuruna_pool_host_incident_info{pool=%q,hostId=%q,class=%q} 1\n", pool(h), h, cls)
+			fmt.Fprintf(&b, "yuruna_pool_host_incident_info{pool=%q,hostID=%q,class=%q} 1\n", pool(h), h, cls)
 		}
 	}
 	b.WriteString("# HELP yuruna_pool_host_recent_fail_count Failed cycles for this host within the incident window.\n# TYPE yuruna_pool_host_recent_fail_count gauge\n")
 	for _, h := range ids {
-		fmt.Fprintf(&b, "yuruna_pool_host_recent_fail_count{pool=%q,hostId=%q} %d\n", pool(h), h, len(view.FailWindow[h]))
+		fmt.Fprintf(&b, "yuruna_pool_host_recent_fail_count{pool=%q,hostID=%q} %d\n", pool(h), h, len(view.FailWindow[h]))
 	}
 	// Cross-host (pool-wide) incident: _wide_incident is the hysteresis state set
 	// by View.EvaluateIncidents; _wide_incident_hosts is the instantaneous count of
@@ -471,7 +471,7 @@ func Render(view *poolstate.View, in Inputs) string {
 	for _, p := range gatePools {
 		fmt.Fprintf(&b, "yuruna_pool_members_total{pool=%q} %d\n", p, view.PoolGate[p].LastTotal)
 	}
-	b.WriteString("# HELP yuruna_pool_members_healthy Pool members counted healthy (reachable, not in an incident, and running, pass, idle, stopped, lost or pending a pause).\n# TYPE yuruna_pool_members_healthy gauge\n")
+	b.WriteString("# HELP yuruna_pool_members_healthy Pool members counted healthy (reachable, not in an incident, and running, pass, degraded, idle, stopped, lost or pending a pause).\n# TYPE yuruna_pool_members_healthy gauge\n")
 	for _, p := range gatePools {
 		fmt.Fprintf(&b, "yuruna_pool_members_healthy{pool=%q} %d\n", p, view.PoolGate[p].LastHealthy)
 	}
@@ -511,7 +511,7 @@ func Render(view *poolstate.View, in Inputs) string {
 				total += n
 			}
 		}
-		fmt.Fprintf(&b, "yuruna_pool_cycles_pass_total{pool=%q,hostId=%q} %d\n", pool(h), h, total)
+		fmt.Fprintf(&b, "yuruna_pool_cycles_pass_total{pool=%q,hostID=%q} %d\n", pool(h), h, total)
 	}
 	b.WriteString("# HELP yuruna_pool_cycles_fail_total Terminal failing cycles observed.\n# TYPE yuruna_pool_cycles_fail_total counter\n")
 	for _, h := range ids {
@@ -521,7 +521,7 @@ func Render(view *poolstate.View, in Inputs) string {
 				total += n
 			}
 		}
-		fmt.Fprintf(&b, "yuruna_pool_cycles_fail_total{pool=%q,hostId=%q} %d\n", pool(h), h, total)
+		fmt.Fprintf(&b, "yuruna_pool_cycles_fail_total{pool=%q,hostID=%q} %d\n", pool(h), h, total)
 	}
 	// Materialize the metrics text and release the lock before writing to the client, so a slow
 	// scraper connection cannot hold the view's lock across the network write and stall the

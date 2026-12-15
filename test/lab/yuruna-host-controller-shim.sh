@@ -1,5 +1,5 @@
 #!/bin/sh
-# Version: 2026.12.13
+# Version: 2026.12.14
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 428cdad4-4a57-490f-85af-e49d42b2179d
@@ -157,7 +157,7 @@ while :; do
         pause 60
         continue
     fi
-    "$PWSH" -NoLogo -NoProfile -NonInteractive -File "$ROOT/versions/$h/test/lab/Invoke-HostUpdateController.ps1" \
+    "$PWSH" -NoLogo -NoProfile -NonInteractive -File "$ROOT/versions/$h/test/lab/Start-HostUpdateController.ps1" \
         -ControllerRoot "$ROOT" -Snapshot "$h" -Checkout "$checkout" &
     child=$!
     starts=$((starts + 1))

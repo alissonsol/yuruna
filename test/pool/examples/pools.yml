@@ -4,7 +4,7 @@
 # See https://yuruna.link/42010605-009b
 schemaVersion: 4
 pools:
-  - poolId: lab
+  - poolID: lab
     poolGuid: 42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071
     displayName: Lab pool
     members:

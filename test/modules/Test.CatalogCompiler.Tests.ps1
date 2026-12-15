@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f81d3c-9e04-4a72-b5c8-6d190af7be21
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -54,7 +54,7 @@ $here = Split-Path -Parent $PSCommandPath
 Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
-$script:Compiler = Join-Path $script:RepoRoot 'tools' | Join-Path -ChildPath 'Invoke-CatalogCompile.ps1'
+$script:Compiler = Join-Path $script:RepoRoot 'tools' | Join-Path -ChildPath 'Build-MessageCatalog.ps1'
 $script:Utf8Gate = Join-Path $script:RepoRoot 'tools' | Join-Path -ChildPath 'Test-Utf8Catalog.ps1'
 
 # A child pwsh: the exit code is most of the contract and only survives a
@@ -187,7 +187,7 @@ Describe 'the shipped catalogs compile and their artifacts are current' {
         # first line that still names the tool.
         $exemptions = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $script:RepoRoot 'tools/source-metadata.exemptions.json')))
         $entries = @($exemptions.generated | Where-Object {
-                $_.repo -ceq 'yuruna' -and $_.generator -cin @('tools/Invoke-CatalogCompile.ps1', 'tools/Invoke-CatalogEmbed.ps1') })
+                $_.repo -ceq 'yuruna' -and $_.generator -cin @('tools/Build-MessageCatalog.ps1', 'tools/Update-EmbeddedCatalog.ps1') })
         $entries.Count | Should -Be 2
         $tracked = @(& git -C $script:RepoRoot ls-files)
         $LASTEXITCODE | Should -Be 0
@@ -205,7 +205,7 @@ Describe 'the shipped catalogs compile and their artifacts are current' {
             }
         }
         Assert-NoFinding @($findings) 'a generated catalog file ships without its license lines'
-        foreach ($key in 'tools/Invoke-CatalogCompile.ps1 .go', 'tools/Invoke-CatalogCompile.ps1 .js', 'tools/Invoke-CatalogEmbed.ps1 .go') {
+        foreach ($key in 'tools/Build-MessageCatalog.ps1 .go', 'tools/Build-MessageCatalog.ps1 .js', 'tools/Update-EmbeddedCatalog.ps1 .go') {
             Assert-True $covered.ContainsKey($key) "no tracked file matched $key, so nothing there was checked"
         }
     }

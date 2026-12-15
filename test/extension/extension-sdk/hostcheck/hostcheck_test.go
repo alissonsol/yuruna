@@ -59,7 +59,7 @@ func assertRefused(t *testing.T, w *httptest.ResponseRecorder, reached bool, nam
 	if body["ok"] != false || body["code"] != "auth.host_not_served" {
 		t.Fatalf("refusal body = %v, want ok:false and code auth.host_not_served", body)
 	}
-	if text, _ := body["error"].(string); !strings.Contains(text, named) || !strings.Contains(text, "vmStart.serviceHostNames") {
+	if text, _ := body["error"].(string); !strings.Contains(text, named) || !strings.Contains(text, "vmStart.serviceHostnames") {
 		t.Fatalf("refusal text %q does not name %q and the setting that serves it", text, named)
 	}
 	if got := w.Header().Get("Cache-Control"); got != "no-store" {
@@ -171,7 +171,7 @@ func TestTheRefusalIsLocalized(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	args := map[string]any{"host": "rebind.example", "setting": "vmStart.serviceHostNames"}
+	args := map[string]any{"host": "rebind.example", "setting": "vmStart.serviceHostnames"}
 	want := messages().Render("auth.host_not_served", args, "pt-BR")
 	if body["error"] != want || want == messages().Render("auth.host_not_served", args, "en-US") {
 		t.Fatalf("refusal text = %v, want the pt-BR text %q", body["error"], want)

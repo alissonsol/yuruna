@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ff1bc2-5f12-4c34-8a53-a45f6186f94f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -46,7 +46,7 @@
 
 .PARAMETER SkipPoolStorage
     Settings-only run: skip the interactive networkStorage questionnaire at the
-    end. install/setup.ps1 configures storage itself, in its own order, and
+    end. install/Invoke-YurunaSetup.ps1 configures storage itself, in its own order, and
     would otherwise ask the same questions twice.
 
 .PARAMETER NoOperatorPrompt
@@ -69,7 +69,7 @@
     (it has no -NoGuiDisruption), or when -Confirm asks for a prompt before each
     change.
 
-    YURUNA_NONINTERACTIVE alone is not this switch: install/setup.ps1 runs this
+    YURUNA_NONINTERACTIVE alone is not this switch: install/Invoke-YurunaSetup.ps1 runs this
     script with that variable set and still expects the consent dialogs, which
     are raised because an operator is present to answer them.
 
@@ -222,7 +222,7 @@ try {
     # deploys the shim and the checkout's snapshot and starts nothing.
     # -NoOperatorPrompt runs inside a host update and only verifies.
     if ($NoOperatorPrompt) {
-        $deployment = Test-HostUpdateControllerDeployment -RepoRoot $RepoRoot -NoDefinition
+        $deployment = Get-HostUpdateControllerDeploymentState -RepoRoot $RepoRoot -NoDefinition
         if ($deployment -ne 'ready') {
             Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_not_verified' -Arguments @{ reason = "$deployment" })
             $unmetCount++
@@ -248,7 +248,7 @@ try {
                 if ($queue.Status -notin $idle) {
                     Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_session_kept_unknown' -Arguments @{ status = "$($queue.Status)" })
                 } elseif ($queue.Claimed) {
-                    Write-Output (Format-YurunaOperatorMessage -Key 'host.host_controller_session_kept' -Arguments @{ requestId = "$($queue.Claimed['requestId'])" })
+                    Write-Output (Format-YurunaOperatorMessage -Key 'host.host_controller_session_kept' -Arguments @{ requestID = "$($queue.Claimed['requestId'])" })
                 } else {
                     $session = Stop-HostUpdateControllerSession -Confirm:$false
                     $pending = -not $session.Ended
@@ -259,7 +259,7 @@ try {
                         if ($queueNow.Status -notin $idle) {
                             Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_session_ended_unknown' -Arguments @{ status = "$($queueNow.Status)" })
                         } elseif ($queueNow.Claimed) {
-                            Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_session_ended_claimed' -Arguments @{ requestId = "$($queueNow.Claimed['requestId'])" })
+                            Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_session_ended_claimed' -Arguments @{ requestID = "$($queueNow.Claimed['requestId'])" })
                         } else {
                             Write-Output (Format-YurunaOperatorMessage -Key 'host.host_controller_session_restart_pending')
                         }

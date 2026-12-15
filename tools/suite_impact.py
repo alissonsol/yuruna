@@ -136,7 +136,7 @@ class TraceReader:
     -y prints the directory a descriptor names, AT_FDCWD included, so most
     relative paths resolve from the line itself. The calls that take a bare
     relative path (stat, access, chdir...) resolve against the process's
-    working directory, tracked per filesystem context: a thread created with
+    working directory, tracked per file system context: a thread created with
     CLONE_FS shares its creator's, every other child starts with a copy.
     """
 

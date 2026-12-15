@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42697c34-7060-4995-8ce1-baeb7bd4bbd6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -52,20 +52,20 @@ function Get-NSeq { param([int]$N) 1..$N | ForEach-Object { '{0:D6}.d.t.h' -f $_
 
 }
 
-Describe 'Get-YurunaImagesStorageConfig' {
+Describe 'Get-ImageStorageConfig' {
     BeforeEach {
         $script:ImagesConfig = @{ networkStorage = @{
                 labFolder = 'labs/green'
-                imagesStorageNetworkPath = '//nas-a/media/yuruna.images'
-                imagesStorageNetworkUser = 'backup'
-                imagesStorageLocalPath = '/mnt/yuruna-images'
+                imageStorageNetworkPath = '//nas-a/media/yuruna.images'
+                imageStorageSmbAccount = 'backup'
+                imageStorageMountPoint = '/mnt/yuruna-images'
             } }
     }
 
     It 'uses an authority-scoped vault credential and a three-hour default for NAS' {
-        $first = Get-YurunaImagesStorageConfig -Config $script:ImagesConfig
-        $script:ImagesConfig.networkStorage.imagesStorageNetworkPath = '\\nas-b\media\yuruna.images'
-        $second = Get-YurunaImagesStorageConfig -Config $script:ImagesConfig
+        $first = Get-ImageStorageConfig -Config $script:ImagesConfig
+        $script:ImagesConfig.networkStorage.imageStorageNetworkPath = '\\nas-b\media\yuruna.images'
+        $second = Get-ImageStorageConfig -Config $script:ImagesConfig
         $first.SharedNas | Should -BeTrue
         $first.SingleDownloadLimit | Should -Be 10800
         $first.CredentialKey | Should -Not -Be 'backup'
@@ -74,26 +74,26 @@ Describe 'Get-YurunaImagesStorageConfig' {
 
     It 'keeps the local account and the selected limit' {
         $script:ImagesConfig.networkStorage.labStorageRoot = '/srv/labs'
-        $script:ImagesConfig.networkStorage.imagesStorageNetworkPath = '//yimages-nas/yuruna.images'
-        $script:ImagesConfig.networkStorage.imagesStorageNetworkUser = 'yuruna-images'
-        $script:ImagesConfig.networkStorage['single-download-limit'] = 90
-        $result = Get-YurunaImagesStorageConfig -Config $script:ImagesConfig
+        $script:ImagesConfig.networkStorage.imageStorageNetworkPath = '//yimages-nas/yuruna.images'
+        $script:ImagesConfig.networkStorage.imageStorageSmbAccount = 'yuruna-images'
+        $script:ImagesConfig.networkStorage['downloadHeadStartSeconds'] = 90
+        $result = Get-ImageStorageConfig -Config $script:ImagesConfig
         $result.SharedNas | Should -BeFalse
         $result.CredentialKey | Should -Be 'yuruna-images'
         $result.SingleDownloadLimit | Should -Be 90
     }
 
     It 'rejects a nested NAS path, an overlapping LabFolder, and an invalid limit' {
-        $script:ImagesConfig.networkStorage.imagesStorageNetworkPath = '//nas-a/media/green/yuruna.images'
-        { Get-YurunaImagesStorageConfig -Config $script:ImagesConfig } | Should -Throw '*share root*'
-        $script:ImagesConfig.networkStorage.imagesStorageNetworkPath = '//nas-a/media/yuruna.images'
+        $script:ImagesConfig.networkStorage.imageStorageNetworkPath = '//nas-a/media/green/yuruna.images'
+        { Get-ImageStorageConfig -Config $script:ImagesConfig } | Should -Throw '*share root*'
+        $script:ImagesConfig.networkStorage.imageStorageNetworkPath = '//nas-a/media/yuruna.images'
         $script:ImagesConfig.networkStorage.labFolder = 'yuruna.images/green'
         $script:ImagesConfig.networkStorage.poolStorageNetworkPath = '//NAS-A/media/yuruna.images/green/yuruna.pool'
-        { Get-YurunaImagesStorageConfig -Config $script:ImagesConfig } | Should -Throw '*overlap*'
-        $script:ImagesConfig.networkStorage['single-download-limit'] = 0
-        { Get-YurunaImagesStorageConfig -Config $script:ImagesConfig } | Should -Throw '*single-download-limit*'
-        $script:ImagesConfig.networkStorage['single-download-limit'] = 10800.0
-        { Get-YurunaImagesStorageConfig -Config $script:ImagesConfig } | Should -Throw '*single-download-limit*'
+        { Get-ImageStorageConfig -Config $script:ImagesConfig } | Should -Throw '*overlap*'
+        $script:ImagesConfig.networkStorage['downloadHeadStartSeconds'] = 0
+        { Get-ImageStorageConfig -Config $script:ImagesConfig } | Should -Throw '*downloadHeadStartSeconds*'
+        $script:ImagesConfig.networkStorage['downloadHeadStartSeconds'] = 10800.0
+        { Get-ImageStorageConfig -Config $script:ImagesConfig } | Should -Throw '*downloadHeadStartSeconds*'
     }
 }
 
@@ -2190,9 +2190,9 @@ Describe 'Test-PoolStorageVaultDecision (loud-fail gate)' {
 }
 
 Describe 'Get-PoolStorageHostFolderPath / Get-PoolStorageCycleRootPath (on-share layout)' {
-    It 'puts the host root under hosts/, beside the info.`<hostId`>.yml registry records' {
+    It 'puts the host root under hosts/, beside the info.`<hostID`>.yml registry records' {
         $cfg = Get-TestPoolConfig
-        Assert-Equal -Expected (Join-Path '/mnt/ypool-nas' (Join-Path 'hosts' '4212abc')) -Actual (Get-PoolStorageHostFolderPath -Config $cfg -HostID '4212abc') -Because 'host root = localPath/hosts/hostId'
+        Assert-Equal -Expected (Join-Path '/mnt/ypool-nas' (Join-Path 'hosts' '4212abc')) -Actual (Get-PoolStorageHostFolderPath -Config $cfg -HostID '4212abc') -Because 'host root = localPath/hosts/hostID'
     }
     It 'puts archived cycles under the host root in cycles/' {
         $cfg = Get-TestPoolConfig
@@ -2215,7 +2215,7 @@ Describe 'Get-PoolStorageHostFolderPath / Get-PoolStorageCycleRootPath (on-share
         # roots must compose by string so an unmounted drive letter still yields a
         # usable path instead of $null.
         $cfg = Get-TestPoolConfig -LocalPath 'y:'
-        Assert-Equal -Expected 'y:\hosts\4212abc' -Actual (Get-PoolStorageHostFolderPath -Config $cfg -HostID '4212abc') -Because 'bare drive -> y:\hosts\hostId'
+        Assert-Equal -Expected 'y:\hosts\4212abc' -Actual (Get-PoolStorageHostFolderPath -Config $cfg -HostID '4212abc') -Because 'bare drive -> y:\hosts\hostID'
         Assert-Equal -Expected 'y:\hosts\4212abc\cycles' -Actual (Get-PoolStorageCycleRootPath -Config $cfg -HostID '4212abc') -Because 'bare drive -> cycle root'
     }
 }
@@ -2232,14 +2232,14 @@ Describe 'Initialize-PoolStorageHostFolder (-WhatIf is a no-I/O no-op)' {
     }
 }
 
-Describe 'Get-PoolStorageDrainOrder (hybrid newest + oldest, recency)' {
+Describe 'Get-PoolStorageReplicationOrder (hybrid newest + oldest, recency)' {
     It 'returns the list unchanged when it fits in one run' {
         $p = @(Get-NSeq 5)
-        Assert-Equal -Expected ($p -join ',') -Actual ((Get-PoolStorageDrainOrder -PendingOldestFirst $p -Max 100) -join ',') -Because 'fits -> unchanged'
+        Assert-Equal -Expected ($p -join ',') -Actual ((Get-PoolStorageReplicationOrder -PendingOldestFirst $p -Max 100) -join ',') -Because 'fits -> unchanged'
     }
     It 'includes the NEWEST cycles when the backlog exceeds Max (recency win)' {
         $p = @(Get-NSeq 30)                                   # 000001..000030
-        $order = @(Get-PoolStorageDrainOrder -PendingOldestFirst $p -Max 10 -NewestShare 3)
+        $order = @(Get-PoolStorageReplicationOrder -PendingOldestFirst $p -Max 10 -NewestShare 3)
         Assert-Equal -Expected 10 -Actual $order.Count -Because 'copies exactly Max'
         Assert-True ($order -contains '000030.d.t.h') 'newest is scheduled this run'
         Assert-True ($order -contains '000001.d.t.h') 'oldest still backfills'
@@ -2252,9 +2252,9 @@ Describe 'Get-PoolStorageDrainOrder (hybrid newest + oldest, recency)' {
     }
     It 'never overlaps the head/tail windows (no duplicates)' {
         $p = @(Get-NSeq 12)
-        $order = @(Get-PoolStorageDrainOrder -PendingOldestFirst $p -Max 12 -NewestShare 5)
+        $order = @(Get-PoolStorageReplicationOrder -PendingOldestFirst $p -Max 12 -NewestShare 5)
         Assert-Equal -Expected 12 -Actual $order.Count -Because 'all 12 (fits) -> unchanged, no dup'
-        $order = @(Get-PoolStorageDrainOrder -PendingOldestFirst $p -Max 11 -NewestShare 5)
+        $order = @(Get-PoolStorageReplicationOrder -PendingOldestFirst $p -Max 11 -NewestShare 5)
         Assert-Equal -Expected 11 -Actual ($order | Sort-Object -Unique).Count -Because 'no duplicates across windows'
     }
     It 'returns distinct well-formed names when NewestShare is 1 (single-element slice)' {
@@ -2262,7 +2262,7 @@ Describe 'Get-PoolStorageDrainOrder (hybrid newest + oldest, recency)' {
         # scalar and string-concatenate (which would fuse 000030+000001 and drop a
         # real cycle). Exercises newestCount==1 over a backlog > Max.
         $p = @(Get-NSeq 30)
-        $order = @(Get-PoolStorageDrainOrder -PendingOldestFirst $p -Max 5 -NewestShare 1)
+        $order = @(Get-PoolStorageReplicationOrder -PendingOldestFirst $p -Max 5 -NewestShare 1)
         Assert-Equal -Expected 5 -Actual $order.Count -Because 'exactly Max distinct entries'
         Assert-Equal -Expected 5 -Actual ($order | Sort-Object -Unique).Count -Because 'all distinct, none fused'
         foreach ($n in $order) { Assert-True ($n -match '^\d{6}\.d\.t\.h$') "well-formed name: $n" }
@@ -2271,14 +2271,14 @@ Describe 'Get-PoolStorageDrainOrder (hybrid newest + oldest, recency)' {
     }
     It 'handles NewestShare >= Max (oldest window empty, no $null fusion)' {
         $p = @(Get-NSeq 30)
-        $order = @(Get-PoolStorageDrainOrder -PendingOldestFirst $p -Max 3 -NewestShare 10)
+        $order = @(Get-PoolStorageReplicationOrder -PendingOldestFirst $p -Max 3 -NewestShare 10)
         Assert-Equal -Expected 3 -Actual $order.Count -Because 'all 3 from the newest window'
         Assert-Equal -Expected '000028.d.t.h,000029.d.t.h,000030.d.t.h' -Actual (($order | Sort-Object) -join ',') -Because 'the 3 newest'
     }
     It 'handles empty / null / zero Max safely' {
-        Assert-Equal -Expected 0 -Actual (@(Get-PoolStorageDrainOrder -PendingOldestFirst @() -Max 10).Count) -Because 'empty'
-        Assert-Equal -Expected 0 -Actual (@(Get-PoolStorageDrainOrder -PendingOldestFirst $null -Max 10).Count) -Because 'null'
-        Assert-Equal -Expected 0 -Actual (@(Get-PoolStorageDrainOrder -PendingOldestFirst (Get-NSeq 5) -Max 0).Count) -Because 'max 0'
+        Assert-Equal -Expected 0 -Actual (@(Get-PoolStorageReplicationOrder -PendingOldestFirst @() -Max 10).Count) -Because 'empty'
+        Assert-Equal -Expected 0 -Actual (@(Get-PoolStorageReplicationOrder -PendingOldestFirst $null -Max 10).Count) -Because 'null'
+        Assert-Equal -Expected 0 -Actual (@(Get-PoolStorageReplicationOrder -PendingOldestFirst (Get-NSeq 5) -Max 0).Count) -Because 'max 0'
     }
 }
 
@@ -2357,7 +2357,7 @@ Describe 'Remove-PoolStorageTree (retry-tolerant recursive delete)' {
             Set-Content -LiteralPath (Join-Path $root 'a/f.txt') -Value 'x'
             # A first pass that outlasts the budget and leaves the tree for the retry.
             Mock Remove-PoolStorageTreeFast -ModuleName Test.PoolStorage { Start-Sleep -Milliseconds 1500 }
-            Assert-True (Remove-PoolStorageTree -Path $root -BudgetSeconds 1 -DelayMilliseconds 100 -Confirm:$false) 'the retry still runs'
+            Assert-True (Remove-PoolStorageTree -Path $root -BudgetSeconds 1 -DelayMs 100 -Confirm:$false) 'the retry still runs'
             Assert-True (-not (Test-Path -LiteralPath $root)) 'root is gone'
         } finally { Remove-YurunaTestTempDir $root }
     }
@@ -2384,7 +2384,7 @@ Describe 'Remove-PoolStorageTree (retry-tolerant recursive delete)' {
             & chmod 'a-w' $hold
         }
         try {
-            $r = Remove-PoolStorageTree -Path $root -BudgetSeconds 1 -DelayMilliseconds 100 -Confirm:$false -WarningAction SilentlyContinue
+            $r = Remove-PoolStorageTree -Path $root -BudgetSeconds 1 -DelayMs 100 -Confirm:$false -WarningAction SilentlyContinue
             Assert-True (-not $r) 'undeletable tree -> false'
             Assert-True (Test-Path -LiteralPath $root) 'the tree survives'
         } finally {

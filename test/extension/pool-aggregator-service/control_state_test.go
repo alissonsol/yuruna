@@ -19,7 +19,7 @@ import (
 
 // TestControlTagGolden pins the cross-language control-TAG format, the way
 // TestMintControlProofGolden pins the proof. The vector is shared with
-// Test.ConfigServiceSync\Get-YurunaControlTag: both ends must derive the same
+// Test.HostConfigSync\Get-YurunaControlTag: both ends must derive the same
 // tag from the same token, or every host would read as "mismatch" and the
 // dashboard would claim the whole pool is onsite-only. A failure means the HMAC
 // key/data string or the base64 flavor has drifted between Go and PowerShell.
@@ -168,7 +168,7 @@ func TestPollOnceControlStickiness(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/runtime/status.json":
-			fmt.Fprintf(w, `{"hostId":%q,"host":"host.ubuntu.kvm","overallStatus":"pass"}`, hid)
+			fmt.Fprintf(w, `{"hostID":%q,"host":"host.ubuntu.kvm","overallStatus":"pass"}`, hid)
 		case "/control/control-status":
 			mu.Lock()
 			f := serveControl
@@ -192,8 +192,8 @@ func TestPollOnceControlStickiness(t *testing.T) {
 	}
 	host := u.Hostname()
 	s := newPoolState("default", port)
-	s.authToken = token
-	s.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: host, LastSeenUnixMs: now.UnixMilli()}
+	s.internalAuthenticationKey = token
+	s.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: host, LastSeenUnixMs: now.UnixMilli()}
 	client := srv.Client()
 
 	s.pollOnce(client, "no-such-squid.log", "", now)
@@ -230,19 +230,19 @@ func TestPollOnceControlStickiness(t *testing.T) {
 func TestHostInfoControlLabelNeverCarriesTheTag(t *testing.T) {
 	const token = "yuruna-net1-golden-token"
 	s := newPoolState("default", 8080)
-	s.authToken = token
-	hv := &hostView{HostId: "4253419c", BaseURL: "http://192.168.7.13:8080", Reachable: true, Control: controlReady}
-	hv.Status = &hostStatus{HostId: "4253419c", Host: "host.windows.hyper-v", CycleStartTimeUTC: "c1", OverallStatus: "pass"}
-	s.view().Hosts[hv.HostId] = hv
+	s.internalAuthenticationKey = token
+	hv := &hostView{HostID: "4253419c", BaseURL: "http://192.168.7.13:8080", Reachable: true, Control: controlReady}
+	hv.Status = &hostStatus{HostID: "4253419c", Host: "host.windows.hyper-v", CycleStartTimeUTC: "c1", OverallStatus: "pass"}
+	s.view().Hosts[hv.HostID] = hv
 	// A second host that was never asked: it must read "unknown", not inherit
 	// the first host's verdict and not silently read as un-enrolled.
-	s.view().Hosts["b0b0b0b0"] = &hostView{HostId: "b0b0b0b0", BaseURL: "http://192.168.7.14:8080"}
+	s.view().Hosts["b0b0b0b0"] = &hostView{HostID: "b0b0b0b0", BaseURL: "http://192.168.7.14:8080"}
 
 	w := httptest.NewRecorder()
 	s.handleMetrics(w, metricsRequest())
 	body := w.Body.String()
 
-	if !strings.Contains(body, `hostId="4253419c"`) || !strings.Contains(body, `control="ready"`) {
+	if !strings.Contains(body, `hostID="4253419c"`) || !strings.Contains(body, `control="ready"`) {
 		t.Fatalf("host_info missing the control label\n%s", body)
 	}
 	if !strings.Contains(body, `control="unknown"`) {

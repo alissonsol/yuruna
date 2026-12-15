@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 421a5b0c-c7c1-4612-9a9e-d61b0c836775
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -100,7 +100,7 @@ if (Test-Path -LiteralPath $poolsPath) {
         $dupes = 0
         foreach ($p in @($poolsDoc['pools'])) {
             if ($p -isnot [System.Collections.IDictionary]) { continue }
-            $thisPool = [string]$p['poolId']
+            $thisPool = [string]$p['poolID']
             foreach ($m in @($p['members'])) {
                 $h = [string]$m
                 if ($seen.ContainsKey($h)) {
@@ -113,30 +113,30 @@ if (Test-Path -LiteralPath $poolsPath) {
         else { $failures += $dupes }
 
         # See https://yuruna.link/42010605-0098
-        $targetPoolID = if ($poolsDoc['autoEnrollment']) { [string]$poolsDoc['autoEnrollment']['targetPoolId'] } else { '' }
+        $targetPoolID = if ($poolsDoc['autoEnrollment']) { [string]$poolsDoc['autoEnrollment']['targetPoolID'] } else { '' }
         if ($schemaCurrent -and $targetPoolID) {
             $violations = 0
             foreach ($p in @($poolsDoc['pools'])) {
                 if ($p -isnot [System.Collections.IDictionary]) { continue }
-                if ([string]$p['poolId'] -ne $targetPoolID) { continue }
+                if ([string]$p['poolID'] -ne $targetPoolID) { continue }
                 if ($p.Contains('repositories')) {
-                    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_331c67920b1a4f01' -Arguments @{ targetPoolId = "$targetPoolID" })
+                    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_331c67920b1a4f01' -Arguments @{ targetPoolID = "$targetPoolID" })
                     $violations++
                 }
             }
-            if ($violations -eq 0) { Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_f4ce3623f58ca8ac' -Arguments @{ targetPoolId = "$targetPoolID" }) -InformationAction Continue }
+            if ($violations -eq 0) { Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_f4ce3623f58ca8ac' -Arguments @{ targetPoolID = "$targetPoolID" }) -InformationAction Continue }
             else { $failures += $violations }
         }
         # A canary that is not a member never runs the pool's cycles, so its
         # passes would never count and the ring would wait on it forever. The
         # schema cannot compare the two arrays, so the rule lives here.
         foreach ($p in @($poolsDoc['pools'])) {
-            if ($p -isnot [System.Collections.IDictionary] -or $p['frameworkRing'] -isnot [System.Collections.IDictionary]) { continue }
+            if ($p -isnot [System.Collections.IDictionary] -or $p['canaryRing'] -isnot [System.Collections.IDictionary]) { continue }
             $memberIds = @($p['members'] | ForEach-Object { ([string]$_).ToLowerInvariant() })
-            foreach ($canary in @($p['frameworkRing']['canaryMembers'])) {
+            foreach ($canary in @($p['canaryRing']['canaryMembers'])) {
                 if ($null -eq $canary) { continue }
                 if ($memberIds -notcontains ([string]$canary).ToLowerInvariant()) {
-                    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.pool_framework_ring_canary_not_member' -Arguments @{ poolId = [string]$p['poolId']; hostId = [string]$canary })
+                    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.pool_framework_ring_canary_not_member' -Arguments @{ poolID = [string]$p['poolID']; hostID = [string]$canary })
                     $failures++
                 }
             }

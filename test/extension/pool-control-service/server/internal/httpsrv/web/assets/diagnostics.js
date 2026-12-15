@@ -82,7 +82,7 @@
     env.appendChild(envRow(window.YurunaI18n.t("pool.state_dir"), e.stateDir));
     env.appendChild(envRow(window.YurunaI18n.t("pool.configuration_git_url"), e.configurationRepositoryUrl));
     env.appendChild(envRow(window.YurunaI18n.t("pool.aggregator_url"), e.aggregatorUrl));
-    env.appendChild(envRow(window.YurunaI18n.t("pool.host_id_7b624c8f"), e.hostId));
+    env.appendChild(envRow(window.YurunaI18n.t("pool.host_id_7b624c8f"), e.hostID));
     env.appendChild(envRow(window.YurunaI18n.t("pool.service_user"), e.user));
     env.appendChild(envRow(window.YurunaI18n.t("pool.path"), e.path));
     env.appendChild(envRow(window.YurunaI18n.t("pool.home"), e.home));

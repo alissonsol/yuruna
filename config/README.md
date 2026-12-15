@@ -1,6 +1,6 @@
 # Configuration and vault files
 
-Run `pwsh test/Test-Config.ps1` from the checkout root to create a missing
+Run `pwsh test/Test-RunnerConfig.ps1` from the checkout root to create a missing
 `config/current/test.config.yml` from the tracked template. Edit the current
 copy to configure the host. On later runs, template reconciliation fills
 missing defaults and keeps the values already set.
@@ -58,6 +58,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

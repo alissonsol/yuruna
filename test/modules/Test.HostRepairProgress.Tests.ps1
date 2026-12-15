@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 421beeef-5850-4f6c-9d34-483ec197d700
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -248,7 +248,7 @@ Describe 'Publish-HostRepairQueuedState' {
         ${function:global:Get-YurunaRunnerGateState} = {
             param([string]$RuntimeDir, [string]$TokenID, [string]$PrivateRoot)
             $null = $RuntimeDir, $TokenID, $PrivateRoot
-            [pscustomobject]@{ State = 'open'; RequestId = $null; Generation = ''; Reason = 'test' }
+            [pscustomobject]@{ State = 'open'; RequestID = $null; Generation = ''; Reason = 'test' }
         }
 
         function New-QueuedHome {
@@ -266,7 +266,7 @@ Describe 'Publish-HostRepairQueuedState' {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test fixture: admits a request into the scratch journal.')]
             param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)][string]$RequestID)
-            $admitted = Request-HostRepairAdmission -RequestID $RequestID -Channel listener -Tier restart -RuntimeDir $Fixture.Runtime -HostType host.ubuntu.kvm -Confirm:$false
+            $admitted = Request-HostRepairAdmission -RequestID $RequestID -Channel listener -Tier restart -RuntimeDir $Fixture.Runtime -HostPlatform host.ubuntu.kvm -Confirm:$false
             Assert-Equal 'spawn' $admitted.Decision
         }
     }
@@ -310,7 +310,7 @@ Describe 'Publish-HostRepairQueuedState' {
         try {
             $worker = @{ pid = $PID; startTimeUnixMs = [DateTimeOffset]::new((Get-Process -ID $PID).StartTime).ToUnixTimeMilliseconds(); ownerId = '1001'; parent = $null }
             $claim = Confirm-HostRepairIntent -LifetimeLock $lock -Mode Claim -RequestID $script:RequestID -Worker $worker -RuntimeDir $fixture.Runtime `
-                -RepoRoot $script:RepoRoot -HostType host.ubuntu.kvm -Confirm:$false
+                -RepoRoot $script:RepoRoot -HostPlatform host.ubuntu.kvm -Confirm:$false
             Assert-True $claim.Accepted $claim.Reason
         } finally { Exit-YurunaSingleFlightLock -Lock $lock }
         # The worker claimed under the admission lock and publishes after its

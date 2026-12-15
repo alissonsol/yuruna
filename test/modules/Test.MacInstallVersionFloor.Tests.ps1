@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4207f1a4-6b1e-4c0a-9a05-9b2a1f6c3d77
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -816,7 +816,7 @@ bring_tools_to_required_versions
 echo FINISHED
 '@
         Assert-Match 'Install-Module powershell-yaml -RequiredVersion 9\.9\.9 -Scope CurrentUser' $r.Output 'the advice names the installer''s pin'
-        Assert-Match 'ISSUE The version floors could not be checked: automation/Test-Requirement\.ps1 exited 1, with its output printed above' $r.Output `
+        Assert-Match 'ISSUE The minimum versions could not be checked: automation/Test-Requirement\.ps1 exited 1, with its output printed above' $r.Output `
             'the failure reaches the closing summary'
         Assert-Match 'powershell-yaml is required to read the requirement list' $r.Output 'the check''s own output is shown whole'
         Assert-True ($r.Output -notmatch 'every managed tool meets') 'a check that did not run must not report the floors met'

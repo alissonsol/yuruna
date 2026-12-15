@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 421a3ad9-47a5-43ef-9657-b42cdf21c528
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -48,7 +48,7 @@ function Set-ExpandedVariableHashtable {
         Walk a `variables` hashtable: optionally string-expand each
         value, push it to env, mirror into a sink, optionally cache.
     .PARAMETER Variables
-        The hashtable / ordered dict produced by `ConvertFrom-File`.
+        The hashtable / ordered dict produced by `Read-YamlFile`.
         $null or empty is silently a no-op so callers don't need a
         guard at every layer.
     .PARAMETER Sink

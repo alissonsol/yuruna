@@ -11,7 +11,7 @@ implementation so far -- macOS guests on Apple Silicon require the Apple
 Virtualization framework, so Hyper-V (Windows) and KVM (Linux) hosts
 cannot run them.
 
-Hardware floor (enforced by `host/macos.utm/guest.macos.26/New-VM.ps1`):
+Hardware floor (enforced by `host/macos.utm/guest.macos.26/New-GuestVM.ps1`):
 
 * Host macOS 15 Sequoia or later (Virtualization.framework macOS-guest
   surface keeps moving -- pinning to 15 keeps this script aligned with
@@ -26,23 +26,23 @@ Hardware floor (enforced by `host/macos.utm/guest.macos.26/New-VM.ps1`):
 ## Setup Assistant is not automated yet
 
 macOS has no cloud-init/autoinstall equivalent. After
-`New-VM.ps1` restores the IPSW the first boot lands in Setup
+`New-GuestVM.ps1` restores the IPSW the first boot lands in Setup
 Assistant (region, keyboard, Wi-Fi, Apple ID, etc.). Driving that
 flow from the test harness needs OCR templates and a sequence under
 `test/sequences/start.guest.macos.26.yml` -- neither exists yet.
 
 The supported workflow is:
 
-1. `pwsh host/macos.utm/guest.macos.26/Get-Image.ps1` (downloads the
+1. `pwsh host/macos.utm/guest.macos.26/Initialize-GuestImage.ps1` (downloads the
    latest macOS 26 IPSW once).
-2. `pwsh host/macos.utm/guest.macos.26/New-VM.ps1` (creates a UTM
+2. `pwsh host/macos.utm/guest.macos.26/New-GuestVM.ps1` (creates a UTM
    bundle and restores the IPSW into it -- ~15-25 min).
 3. Open `~/.yuruna/guest.nosync/<VMName>.utm` in UTM, walk through
    Setup Assistant manually.
 
 `macos.26.update.sh` runs `softwareupdate -i -a`, for the eventual
 workload step that runs *after* an operator-provisioned guest is online;
-it is not invoked by `New-VM.ps1`.
+it is not invoked by `New-GuestVM.ps1`.
 
 ### Available workloads
 
@@ -60,6 +60,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ea34d8-15ca-4975-b90d-c0c44c40017d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 # --- REGION: https://yuruna.link/42d69dfa-0013
 # Warm-resume checkpointing: the pure decision core, the checkpoint reader, and
-# the warm_resume event builder. The retry loop lives in Test.RunnerInnerLoop
+# the warm_resume event builder. The retry loop lives in Test.InnerRunner
 # and the re-invocation in Invoke-Sequence -StartStep.
 
 # The failure classes for which an warm resume is sound: the taxonomy's
@@ -280,7 +280,7 @@ function New-WarmResumeEvent {
         [int]$ResumeFromStep,
         [AllowNull()][string]$FailureClass,
         [int]$Attempt,
-        [AllowNull()][string]$HostType,
+        [AllowNull()][string]$HostPlatform,
         # The checkpoint before any rewind. Recorded whenever it differs from
         # the step actually resumed, so a run that replayed work says how much
         # rather than leaving the gap to be inferred from two step numbers that
@@ -305,7 +305,7 @@ function New-WarmResumeEvent {
     if (-not [string]::IsNullOrWhiteSpace($FailureClass)) { $emit['failureClass'] = [string]$FailureClass }
     if (-not [string]::IsNullOrWhiteSpace($StepEffectSource)) { $emit['stepEffectSource'] = [string]$StepEffectSource }
     if ($VMName)   { $emit['vmName']   = [string]$VMName }
-    if ($HostType) { $emit['hostType'] = [string]$HostType }
+    if ($HostPlatform) { $emit['hostPlatform'] = [string]$HostPlatform }
     return $emit
 }
 
@@ -350,12 +350,12 @@ function Get-WarmResumeStepWorstClass {
     param($Step, [int]$Depth = 0)
     if ($null -eq $Step -or $Depth -ge 8) { return 'unclassified' }
     $own = Get-WarmResumeActionReplayClass -Action ([string]$Step.action)
-    $inner = @(@($Step.steps) | Where-Object { $null -ne $_ }) + @(@($Step.stepsAfterVmRestart) | Where-Object { $null -ne $_ })
+    $inner = @(@($Step.steps) | Where-Object { $null -ne $_ }) + @(@($Step.stepsAfterVMRestart) | Where-Object { $null -ne $_ })
     if ($own -eq 'composite' -and $inner.Count -lt 1) { return 'unclassified' }
     $worst = if ($own -eq 'composite') { 'observe' } else { $own }
     # A retry that power-cycles the VM before its next attempt changes the guest
     # whatever the steps it holds do, so replaying it is never only observing.
-    if ([string]$Step.restartVmBeforeRetry -and $script:ReplayClassRank[$worst] -lt $script:ReplayClassRank['state-changing']) {
+    if ([string]$Step.restartVMBeforeRetry -and $script:ReplayClassRank[$worst] -lt $script:ReplayClassRank['state-changing']) {
         $worst = 'state-changing'
     }
     foreach ($child in $inner) {
@@ -532,7 +532,7 @@ function Get-WarmResumeFirstPageVerb {
         inside wrapper steps; '' when there is none.
     .DESCRIPTION
         Pure. Verb names compare without regard to case, as the registry looks
-        them up. stepsAfterVmRestart is not read.
+        them up. stepsAfterVMRestart is not read.
     .OUTPUTS
         [string] the action name, or ''.
     #>
@@ -613,7 +613,7 @@ function New-WarmResumeDeclinedEvent {
         [AllowNull()][string]$FailureClass,
         [Parameter(Mandatory)][string]$Reason,
         [AllowNull()][string]$ReplayClass,
-        [AllowNull()][string]$HostType
+        [AllowNull()][string]$HostPlatform
     )
     $emit = [ordered]@{
         timestamp      = (Get-WarmResumeUtcNow)
@@ -626,7 +626,7 @@ function New-WarmResumeDeclinedEvent {
     if (-not [string]::IsNullOrWhiteSpace($ReplayClass)) { $emit['replayClass'] = [string]$ReplayClass }
     if (-not [string]::IsNullOrWhiteSpace($FailureClass)) { $emit['failureClass'] = [string]$FailureClass }
     if ($VMName)   { $emit['vmName']   = [string]$VMName }
-    if ($HostType) { $emit['hostType'] = [string]$HostType }
+    if ($HostPlatform) { $emit['hostPlatform'] = [string]$HostPlatform }
     return $emit
 }
 
@@ -676,7 +676,7 @@ function Resolve-WarmResumeReplayPlan {
         [Parameter(Mandatory)]$Decision,
         [Parameter(Mandatory)]$Checkpoint,
         [AllowEmptyString()][string]$SequencesDir = '',
-        [AllowEmptyString()][string]$HostType = '',
+        [AllowEmptyString()][string]$HostPlatform = '',
         [AllowEmptyString()][string]$RepoRoot = '',
         [AllowEmptyString()][string]$VMName = ''
     )
@@ -690,7 +690,7 @@ function Resolve-WarmResumeReplayPlan {
     $sequenceName = [string]$Decision.ResumeSequence -replace '\.ya?ml$', ''
     $sequencePath = ''
     if (Get-Command Resolve-SequencePath -ErrorAction SilentlyContinue) {
-        try { $sequencePath = [string](Resolve-SequencePath -SequencesDir $SequencesDir -Name $sequenceName -HostType $HostType -RepoRoot $RepoRoot) } catch { $sequencePath = '' }
+        try { $sequencePath = [string](Resolve-SequencePath -SequencesDir $SequencesDir -Name $sequenceName -HostPlatform $HostPlatform -RepoRoot $RepoRoot) } catch { $sequencePath = '' }
     }
     [string[]]$actions = @(Get-WarmResumeStepAction -Path $sequencePath)
     # A step whose own handler proved it did nothing left the guest as the steps

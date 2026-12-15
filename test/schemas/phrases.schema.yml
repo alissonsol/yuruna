@@ -50,7 +50,7 @@ $defs:
         type: string
         pattern: "^[A-Za-z][A-Za-z0-9]*$"
       steps: { $ref: "#/$defs/template" }
-      stepsAfterVmRestart: { $ref: "#/$defs/template" }
+      stepsAfterVMRestart: { $ref: "#/$defs/template" }
     not:
       anyOf:
         - required: [step]

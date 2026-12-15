@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e1dc8e-ab00-4102-ab67-38cbf54ecfbe
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,7 +20,7 @@
 .SYNOPSIS
     Run one focused Pester slice and print what it found for the cross-repository gate.
 .DESCRIPTION
-    tools/Invoke-CrossRepoGate.ps1 runs its focused slices beside its other gates,
+    tools/Invoke-CrossRepositoryGate.ps1 runs its focused slices beside its other gates,
     each in a process of its own, and judges the result itself. This script only
     runs the slice and reports the facts the gate judges by, on one line that
     starts with YURUNA_FOCUSED_SLICE: the passed, failed and skipped-or-not-run

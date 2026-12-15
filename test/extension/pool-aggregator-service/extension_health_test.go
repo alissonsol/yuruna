@@ -40,7 +40,7 @@ func TestUnconfirmedRegistrationIsNotResolvable(t *testing.T) {
 	hid := "4287d16ff2c346a98ea90fd3a0c307da"
 	now := time.Now()
 	s.view().Hosts[hid] = &hostView{
-		HostId:           hid,
+		HostID:           hid,
 		ActiveExtensions: []string{stashArea},
 		ExtensionTargets: map[string]string{stashArea: "http://192.168.64.13"},
 		LastSeenUnixMs:   now.UnixMilli(),
@@ -63,7 +63,7 @@ func TestConfirmedRegistrationResolves(t *testing.T) {
 	hid := "4287d16ff2c346a98ea90fd3a0c307da"
 	now := time.Now()
 	s.view().Hosts[hid] = &hostView{
-		HostId:           hid,
+		HostID:           hid,
 		ActiveExtensions: []string{stashArea},
 		ExtensionTargets: map[string]string{stashArea: "http://192.168.7.217"},
 		LastSeenUnixMs:   now.UnixMilli(),
@@ -82,7 +82,7 @@ func TestConfirmedTargetSurvivesTheGrace(t *testing.T) {
 	hid := "4287d16ff2c346a98ea90fd3a0c307da"
 	now := time.Now()
 	s.view().Hosts[hid] = &hostView{
-		HostId:           hid,
+		HostID:           hid,
 		ExtensionTargets: map[string]string{stashArea: "http://10.0.0.5"},
 		LastSeenUnixMs:   now.UnixMilli(),
 	}
@@ -112,7 +112,7 @@ func TestTargetRefusedPastTheGrace(t *testing.T) {
 	hid := "4287d16ff2c346a98ea90fd3a0c307da"
 	now := time.Now()
 	s.view().Hosts[hid] = &hostView{
-		HostId:           hid,
+		HostID:           hid,
 		ExtensionTargets: map[string]string{stashArea: "http://10.0.0.5"},
 		LastSeenUnixMs:   now.UnixMilli(),
 	}
@@ -144,7 +144,7 @@ func TestRefreshExtensionHealthSuppressesSilentAnnounce(t *testing.T) {
 	target := dead.URL
 	dead.Close()
 	s.view().Announce[announceKey(hid, stashArea)] = &announceView{
-		HostId: hid, Area: stashArea, Target: target,
+		HostID: hid, Area: stashArea, Target: target,
 		LastSeenUnixMs: now.UnixMilli(), SourceIP: "127.0.0.1",
 	}
 	s.view().ExtHealth[announceKey(hid, stashArea)] = &extHealthView{
@@ -212,7 +212,7 @@ func TestSuppressedAnnounceRebindsOnNewAddress(t *testing.T) {
 	deadURL := "http://" + gone.Addr().String()
 	_ = gone.Close()
 	s.view().Announce[key] = &announceView{
-		HostId: hid, Area: stashArea, Target: deadURL,
+		HostID: hid, Area: stashArea, Target: deadURL,
 		LastSeenUnixMs: now.UnixMilli(), SourceIP: lanIP,
 	}
 	s.view().ExtHealth[key] = &extHealthView{
@@ -242,7 +242,7 @@ func TestSuppressedAnnounceRebindsOnNewAddress(t *testing.T) {
 	defer srv.Close()
 	liveURL := "http://" + ln.Addr().String()
 	s.view().Announce[key] = &announceView{
-		HostId: hid, Area: stashArea, Target: liveURL,
+		HostID: hid, Area: stashArea, Target: liveURL,
 		LastSeenUnixMs: now.UnixMilli(), SourceIP: lanIP,
 	}
 	s.refreshExtensionHealth(newInternalHTTPClient(probeTimeout), now)
@@ -331,7 +331,7 @@ func TestRefreshExtensionHealthConfirmsLiveTarget(t *testing.T) {
 	hid := "422dd0cac87e4cc6831c3228f12ae689"
 	now := time.Now()
 	s.view().Announce[announceKey(hid, stashArea)] = &announceView{
-		HostId: hid, Area: stashArea, Target: target,
+		HostID: hid, Area: stashArea, Target: target,
 		LastSeenUnixMs: now.UnixMilli(), SourceIP: lanIP,
 	}
 	s.refreshExtensionHealth(newInternalHTTPClient(probeTimeout), now)
@@ -371,7 +371,7 @@ func TestExtensionTargetProblem(t *testing.T) {
 }
 
 // The listing reports the refused entry rather than hiding it: this is what
-// Test-Config reads to say "two stash services registered, one unreachable"
+// Test-RunnerConfig reads to say "two stash services registered, one unreachable"
 // before a cycle starts instead of after it fails.
 func TestExtensionHostsListingReportsSuppressed(t *testing.T) {
 	s := newPoolState("default", 8080)
@@ -379,12 +379,12 @@ func TestExtensionHostsListingReportsSuppressed(t *testing.T) {
 	bad := "4287d16ff2c346a98ea90fd3a0c307da"
 	now := time.Now()
 	s.view().Announce[announceKey(good, stashArea)] = &announceView{
-		HostId: good, Area: stashArea, Target: "http://192.168.7.217",
+		HostID: good, Area: stashArea, Target: "http://192.168.7.217",
 		LastSeenUnixMs: now.UnixMilli(), SourceIP: "192.168.7.217",
 	}
 	seedExtensionHealth(s, good, stashArea, "http://192.168.7.217")
 	s.view().Hosts[bad] = &hostView{
-		HostId:           bad,
+		HostID:           bad,
 		ActiveExtensions: []string{stashArea},
 		ExtensionTargets: map[string]string{stashArea: "http://192.168.64.13"},
 		LastSeenUnixMs:   now.UnixMilli(),
@@ -407,7 +407,7 @@ func TestExtensionHostsListingReportsSuppressed(t *testing.T) {
 	}
 	var refused *extensionHostEntry
 	for i := range out.Services {
-		if out.Services[i].HostId == bad {
+		if out.Services[i].HostID == bad {
 			refused = &out.Services[i]
 		}
 	}
@@ -428,7 +428,7 @@ func TestMetricsSeparatesUnreachableExtension(t *testing.T) {
 	hid := "4287d16ff2c346a98ea90fd3a0c307da"
 	now := time.Now()
 	s.view().Hosts[hid] = &hostView{
-		HostId:           hid,
+		HostID:           hid,
 		BaseURL:          "http://192.168.7.101:8080",
 		ActiveExtensions: []string{stashArea},
 		ExtensionTargets: map[string]string{stashArea: "http://192.168.64.13"},
@@ -440,7 +440,7 @@ func TestMetricsSeparatesUnreachableExtension(t *testing.T) {
 	if strings.Contains(body, "yuruna_pool_host_extension{") {
 		t.Errorf("an unreachable service was listed as a usable extension host:\n%s", body)
 	}
-	if !strings.Contains(body, `yuruna_pool_extension_unreachable{pool="default",hostId="`+hid+`",area="stash-service",target="http://192.168.64.13"`) {
+	if !strings.Contains(body, `yuruna_pool_extension_unreachable{pool="default",hostID="`+hid+`",area="stash-service",target="http://192.168.64.13"`) {
 		t.Errorf("/metrics missing the unreachable row:\n%s", body)
 	}
 }
@@ -465,7 +465,7 @@ func TestOldPollCannotReplaceNewlyConfirmedAddress(t *testing.T) {
 	}()
 	key := announceKey(hid, stashArea)
 	target := "http://192.0.2.7:45677"
-	s.view().Hosts[hid] = &hostView{HostId: hid, ExtensionTargets: map[string]string{stashArea: target}, LastSeenUnixMs: now.UnixMilli()}
+	s.view().Hosts[hid] = &hostView{HostID: hid, ExtensionTargets: map[string]string{stashArea: target}, LastSeenUnixMs: now.UnixMilli()}
 	seedExtensionHealth(s, hid, stashArea, target)
 	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "tcp", old.Listener.Addr().String())

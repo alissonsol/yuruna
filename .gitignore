@@ -372,7 +372,7 @@ test/test.config.yml
 test/test.config.yml.backup
 # Guided NAS repair preserves the operator's previous configuration here.
 test/test.config.yml.setup-storage.backup
-# Migration backup: Update-TestConfigNaming.ps1 copies the live config here
+# Migration backup: Convert-RunnerConfig.ps1 copies the live config here
 # before rewriting it, so it holds the same real credentials the live file does.
 test/test.config.yml.pre-renaming
 test/test.config.yml.pre-renaming.*
@@ -381,8 +381,8 @@ test/test.config.yml.pre-renaming.*
 test/test.config.yml.journal/
 test/test.config.yml.lock
 
-# What THIS operator answered setup.ps1, rewritten at the same path on every
-# guided run. It describes one machine -- its project path, its NAS host name
+# What THIS operator answered Invoke-YurunaSetup.ps1, rewritten at the same path on every
+# guided run. It describes one machine -- its project path, its NAS hostname
 # and share account -- and is carried to the next machine by hand, so it is an
 # operator artifact rather than repository source.
 install/setup.answers.*.yml
@@ -399,11 +399,11 @@ project.previous/
 #   test/status/runtime/    pids, status.json, control flags,
 #                           ipaddresses.txt, caching-proxy-service.txt, server.err,
 #                           yuruna-caching-proxy-service.yml, host.uuid,
-#                           .host-service.ps1, etc. See Test.YurunaDir.psm1
+#                           .host-service.ps1, etc. See Test.YurunaDirectory.psm1
 #                           -- $env:YURUNA_RUNTIME_DIR defaults here so the
 #                           host service can serve /runtime/<name>.
 #   test/status/log/        HTML transcripts, OCR debug artifacts, failure
-#                           screenshots. See Test.YurunaDir.psm1 --
+#                           screenshots. See Test.YurunaDirectory.psm1 --
 #                           $env:YURUNA_LOG_DIR defaults here so the host
 #                           service can serve /log/<name>.
 #   test/status/perf/       JSONL perf rows + content-addressed host/guest
@@ -449,7 +449,7 @@ test/sequences/captures/
 **/website-tls.crt
 **/website-tls.key
 # Fido is external code fetched to a temp directory at the moment of need and
-# deleted after use, so it is never enlistment content -- and Get-Image.ps1
+# deleted after use, so it is never enlistment content -- and Initialize-GuestImage.ps1
 # clears any copy sitting beside it. The rule is the safety net for one pulled
 # in by hand: external code must stay uncommittable.
 Fido.ps1
@@ -468,7 +468,7 @@ Fido.ps1
 MODULE.bazel.lock
 test/extension/pool-aggregator-service/pool-aggregator-service.exe
 
-# Generated CIDATA seed images. New-VM.ps1 writes seed.iso per run --
+# Generated CIDATA seed images. New-GuestVM.ps1 writes seed.iso per run --
 # it holds the per-cycle vault password + the harness SSH key, so it must never
 # be committed (a `git add -A` next to the guest source dir would leak them).
 seed.iso

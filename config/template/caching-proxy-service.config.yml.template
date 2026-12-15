@@ -19,8 +19,8 @@ service:
   healthPort: 3128
   # No healthPath: nothing reads it, and naming one here would claim squid
   # answers it. The daemon's own /healthz is declared in the area's default.psm1.
-  startScript: Start-CachingProxyServiceVM.ps1
-  stopScript: Stop-CachingProxyServiceVM.ps1
+  startScript: Start-CacheVM.ps1
+  stopScript: Stop-CacheVM.ps1
   markerBaseUrlKey: cachingProxyBaseUrl
   beaconInterval: 2m
   # The daemon flips squid's offline and no-upstream switches, which is host

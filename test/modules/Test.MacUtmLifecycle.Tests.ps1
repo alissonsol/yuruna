@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 421bcd14-05b3-497a-86ea-db4eb3a90148
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    The macOS driver's UTM application primitives, Rename-VM on top of them,
+    The macOS driver's UTM application primitives, Rename-YurunaVM on top of them,
     the dialog-watchdog identity check, and the deadline-bound start, resume,
     power-off and force-stop paths.
 .DESCRIPTION
@@ -236,7 +236,7 @@ Describe 'UTM application primitives (host.macos.utm)' -Tag 'Host:linux,macos' {
             Assert-True (Test-Path -LiteralPath (Join-Path $script:Fake.Proc "$id")) "pid $id is untouched"
         }
         Assert-False ($r.HelperPidBefore -contains 620) 'a log file named after the helper is not a helper'
-        $skipped = @($r.Signal | Where-Object { $_.Result -eq 'skipped-identity' } | ForEach-Object { $_.ProcessId })
+        $skipped = @($r.Signal | Where-Object { $_.Result -eq 'skipped-identity' } | ForEach-Object { $_.ProcessID })
         Assert-True ($skipped -contains 621 -and $skipped -contains 630) "the look-alikes are reported as skipped ($($skipped -join ','))"
         Assert-StringEqual 'partial' $r.Outcome -Because 'a listed process that could not be stopped is not a confirmed stop'
     }
@@ -366,7 +366,7 @@ Describe 'UTM application primitives (host.macos.utm)' -Tag 'Host:linux,macos' {
     It 'Start-UtmApplication never kills a launch that does not return' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Set-State 'open.mode' 'hang'
-        $deadline = New-YurunaDeadline -TotalMilliseconds 3000
+        $deadline = New-YurunaDeadline -TotalMs 3000
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $r = Start-UtmApplication -Deadline $deadline -LaunchWaitSeconds 5 -Confirm:$false -WarningAction SilentlyContinue
         Assert-True ($sw.Elapsed.TotalSeconds -lt 6) 'bounded by the deadline'
@@ -587,7 +587,7 @@ Describe 'Save-UtmControlSnapshot (host.macos.utm)' -Tag 'Host:linux,macos' {
             $r = Invoke-InDriver {
                 param($d)
                 Save-UtmControlSnapshot -OutputDirectory $d -Trigger 'startup-timeout' -VMName 'amisad-edge-a' `
-                    -SkipScreenshot -Deadline (New-YurunaDeadline -TotalMilliseconds 30000) -Confirm:$false
+                    -SkipScreenshot -Deadline (New-YurunaDeadline -TotalMs 30000) -Confirm:$false
             } @($script:SnapshotDir)
             Assert-True $r.Written 'the other diagnostic evidence is still retained'
             $record = Get-Content -Raw -LiteralPath $r.Path | ConvertFrom-Json -AsHashtable
@@ -602,7 +602,7 @@ Describe 'Save-UtmControlSnapshot (host.macos.utm)' -Tag 'Host:linux,macos' {
     }
 }
 
-Describe 'Rename-VM on the UTM primitives (host.macos.utm)' -Tag 'Host:linux,macos' {
+Describe 'Rename-YurunaVM on the UTM primitives (host.macos.utm)' -Tag 'Host:linux,macos' {
     BeforeEach {
         if ($script:CanShim) {
             Reset-MacUtmFakeHost -FakeHost $script:Fake
@@ -621,7 +621,7 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' -Tag 'Host:linux,mac
 
     It 'captures, quits, edits, flushes, relaunches and resumes in that order' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        $ok = Rename-VM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
+        $ok = Rename-YurunaVM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
         Assert-True $ok 'the rename surfaced'
         $listAt   = Get-CallIndex 'utmctl list'
         $quitAt   = Get-CallIndex 'osascript -e tell application "UTM" to quit'
@@ -652,9 +652,9 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' -Tag 'Host:linux,mac
         $identity = Invoke-InDriver { Get-YurunaGuestMacAddress -VMName 'amisad-build' }
         $display = Invoke-InDriver { Get-VncDisplayForVM -VMName 'amisad-build' }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'test-src' -Status 'stopped' -WithBundle -MacAddress $identity -Display $display
-        Assert-True (Rename-VM -VMName 'test-src' -NewName 'amisad-build' -Confirm:$false -WarningAction SilentlyContinue) 'the promotion surfaced'
+        Assert-True (Rename-YurunaVM -VMName 'test-src' -NewName 'amisad-build' -Confirm:$false -WarningAction SilentlyContinue) 'the promotion surfaced'
         Set-State 'rename.from' 'amisad-build'
-        Assert-True (Rename-VM -VMName 'amisad-build' -NewName 'test-src' -Confirm:$false -WarningAction SilentlyContinue) 'the rename back surfaced'
+        Assert-True (Rename-YurunaVM -VMName 'amisad-build' -NewName 'test-src' -Confirm:$false -WarningAction SilentlyContinue) 'the rename back surfaced'
         $macWrites = @(Get-Call 'PlistBuddy' | Where-Object { $_ -like '*Set :Network:0:MacAddress*' })
         Assert-Equal 0 $macWrites.Count -Because "the identity address stays on the guest both ways: $($macWrites -join '; ')"
     }
@@ -662,7 +662,7 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' -Tag 'Host:linux,mac
     It 'reverts, flushes, relaunches once and resumes once when the registry edit fails' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Set-State 'plistbuddy.fail' ':Registry:'
-        $ok = Rename-VM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
+        $ok = Rename-YurunaVM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
         Assert-False $ok
         Assert-True (Test-Path -LiteralPath (Join-Path $script:Fake.Home '.yuruna/guest.nosync/test-src.utm')) 'the bundle was renamed back'
         Assert-Equal 2 (Get-Call 'killall').Count -Because 'the registry may hold a partial edit, so it is re-read'
@@ -673,7 +673,7 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' -Tag 'Host:linux,mac
     It 'relaunches once without a pre-relaunch flush when the bundle Name edit fails' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Set-State 'plistbuddy.fail' 'Set :Information:Name test-dst'
-        $ok = Rename-VM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
+        $ok = Rename-YurunaVM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
         Assert-False $ok
         Assert-True (Test-Path -LiteralPath (Join-Path $script:Fake.Home '.yuruna/guest.nosync/test-src.utm')) 'the bundle was renamed back'
         Assert-Equal 1 (Get-Call 'killall').Count -Because 'only the post-quit flush'
@@ -687,7 +687,7 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' -Tag 'Host:linux,mac
         # A read-only parent makes the directory rename fail after the quit.
         & chmod 555 $store
         try {
-            $ok = Rename-VM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
+            $ok = Rename-YurunaVM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
         } finally { & chmod 755 $store }
         Assert-False $ok
         Assert-Equal 0 (Get-Call 'PlistBuddy' | Where-Object { $_ -like '*Set *' }).Count -Because 'no edit follows a failed rename'
@@ -699,7 +699,7 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' -Tag 'Host:linux,mac
     It 'does not quit UTM when the running list cannot be read' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Set-State 'list.mode' 'deny'
-        $ok = Rename-VM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
+        $ok = Rename-YurunaVM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
         Assert-False $ok
         Assert-Equal 0 (Get-Call 'osascript').Count -Because 'quitting with an empty capture would strand every service'
         Assert-Equal 0 (Get-Call 'open').Count
@@ -708,7 +708,7 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' -Tag 'Host:linux,mac
     It 'edits nothing and resumes nothing new when the census refuses the stop' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Set-State 'pgrep.mode' 'fail'
-        $ok = Rename-VM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
+        $ok = Rename-YurunaVM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
         Assert-False $ok
         Assert-Equal 0 (Get-Call 'osascript').Count
         Assert-Equal 0 (Get-Call 'open').Count -Because 'the quit was never sent, so there is nothing to relaunch'
@@ -720,7 +720,7 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' -Tag 'Host:linux,mac
         Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 610 -Name 'QEMUHelper'
         Set-State 'quit.mode' 'ignore'
         Set-State 'kill.mode' 'survive'
-        $ok = Rename-VM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
+        $ok = Rename-YurunaVM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
         Assert-False $ok
         Assert-Equal 0 (Get-Call 'PlistBuddy' | Where-Object { $_ -like '*Set *' }).Count
         Assert-True (Test-Path -LiteralPath (Join-Path $script:Fake.Home '.yuruna/guest.nosync/test-src.utm')) 'the bundle is where it was'
@@ -733,7 +733,7 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' -Tag 'Host:linux,mac
     It 'does not resume when the relaunch is not confirmed' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Set-State 'open.mode' 'noproc'
-        $null = Rename-VM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
+        $null = Rename-YurunaVM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
         Assert-Equal 1 (Get-Call 'open').Count
         Assert-Equal 0 (Get-Call 'utmctl' | Where-Object { $_ -like 'utmctl start*' }).Count -Because 'services resume only after a confirmed relaunch'
     }
@@ -741,7 +741,7 @@ Describe 'Rename-VM on the UTM primitives (host.macos.utm)' -Tag 'Host:linux,mac
     It 'still refuses on an unconfirmed source or destination state' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Set-State 'status.mode' 'deny-exit0'
-        $ok = Rename-VM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
+        $ok = Rename-YurunaVM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue
         Assert-False $ok
         Assert-Equal 0 (Get-Call 'osascript').Count
     }
@@ -861,7 +861,7 @@ Describe 'Encoded caching proxy forwarder process identity' {
         $null = New-Item -ItemType Directory -Force -Path $dir
         $pidFile = Join-Path $dir 'forwarder.8022.pid'
         [IO.File]::WriteAllText($pidFile, "900`n")
-        $forwarderPath = Join-Path $script:RepoRoot 'host/macos.utm/Start-CachingProxyServiceForwarder.ps1'
+        $forwarderPath = Join-Path $script:RepoRoot 'host/macos.utm/Start-ProxyForwarderWorker.ps1'
         $parameters = @{
             CacheIp = '192.168.64.7'
             Port = 8022
@@ -870,7 +870,7 @@ Describe 'Encoded caching proxy forwarder process identity' {
             LogFile = Join-Path $dir 'forwarder.8022.log'
             PrependProxyV1 = $true
         }
-        if ($Case -eq 'a different script path') { $forwarderPath = Join-Path $dir 'Start-CachingProxyServiceForwarder.ps1' }
+        if ($Case -eq 'a different script path') { $forwarderPath = Join-Path $dir 'Start-ProxyForwarderWorker.ps1' }
         if ($Case -eq 'a PID file for another port') { $parameters.PidFile = Join-Path $dir 'forwarder.3128.pid' }
         $json = ConvertTo-Json -InputObject $parameters -Compress
         $blob = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))
@@ -890,7 +890,7 @@ Describe 'Encoded caching proxy forwarder process identity' {
             Assert-Equal 0 $target[0].TargetPort
         }
         Assert-Equal 0 (Get-Call 'kill').Count -Because 'target lookup is read-only'
-        Assert-True (Stop-CachingProxyServiceForwarder -Port 8022 -Quiet -Confirm:$false)
+        Assert-True (Stop-CachingProxyForwarder -Port 8022 -Quiet -Confirm:$false)
         $killCalls = @(Get-Call 'kill')
         if ($Expected) {
             Assert-Equal 1 $killCalls.Count
@@ -910,7 +910,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         if ($script:CanShim) { Exit-MacUtmFakeHost -FakeHost $script:Fake }
     }
 
-    It 'Invoke-UtmVMStartWithRetry: <Case>' -Tag 'Host:linux,macos' -TestCases @(
+    It 'Start-UtmVMWithRetry: <Case>' -Tag 'Host:linux,macos' -TestCases @(
         @{ Case = 'unconfirmed state starts nothing'; Registered = $true;  Status = 'deny-exit0'; Start = '';             Kind = 'unresolved'; Starts = 0; Success = $false }
         @{ Case = 'never registered starts nothing';   Registered = $false; Status = '';           Start = '';             Kind = 'absent';     Starts = 0; Success = $false }
         @{ Case = 'stopped then running';              Registered = $true;  Status = '';           Start = '';             Kind = 'none';       Starts = 1; Success = $true }
@@ -923,23 +923,23 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         if ($Registered) { Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'suspended' }
         if ($Status) { Set-State 'status.mode' $Status }
         if ($Start) { Set-State 'start.mode' $Start }
-        $r = Invoke-InDriver { Invoke-UtmVMStartWithRetry -VMName 'svc' -MaxAttempts 2 -SettleSeconds 1 -BackoffSeconds 0 -Confirm:$false -InformationAction SilentlyContinue }
+        $r = Invoke-InDriver { Start-UtmVMWithRetry -VMName 'svc' -MaxAttempts 2 -SettleSeconds 1 -BackoffSeconds 0 -Confirm:$false -InformationAction SilentlyContinue }
         Assert-StringEqual $Kind $r.kind $Case
         Assert-Equal $Success $r.success -Because $Case
         Assert-Equal $Starts (Get-Call 'utmctl' | Where-Object { $_ -like 'utmctl start*' }).Count -Because $Case
         if (-not $Success) { Assert-True ([bool]$r.errorMessage) "$Case carries a reason" }
     }
 
-    It 'Invoke-UtmVMStartWithRetry carries controlHung and the Apple Event row in every record' -Tag 'Host:linux,macos' {
+    It 'Start-UtmVMWithRetry carries controlHung and the Apple Event row in every record' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'stopped'
-        $r = Invoke-InDriver { Invoke-UtmVMStartWithRetry -VMName 'svc' -MaxAttempts 1 -SettleSeconds 1 -BackoffSeconds 0 -Confirm:$false -InformationAction SilentlyContinue }
+        $r = Invoke-InDriver { Start-UtmVMWithRetry -VMName 'svc' -MaxAttempts 1 -SettleSeconds 1 -BackoffSeconds 0 -Confirm:$false -InformationAction SilentlyContinue }
         Assert-True $r.success
         Assert-True ($r.Contains('controlHung') -and -not $r.controlHung) 'a start that took is not a hung channel'
         Assert-StringEqual 'none' $r.appleEventReason
     }
 
-    It 'Invoke-UtmVMStartWithRetry ends after two consecutive control-channel timeouts (<Case>)' -Tag 'Host:linux,macos' -TestCases @(
+    It 'Start-UtmVMWithRetry ends after two consecutive control-channel timeouts (<Case>)' -Tag 'Host:linux,macos' -TestCases @(
         @{ Case = 'Apple Event timeouts';           Queue = "timeout-text`ntimeout-text";              Reason = 'timeout' }
         @{ Case = 'a lost connection then a timeout'; Queue = "conninvalid`ntimeout-text";              Reason = 'timeout' }
         @{ Case = 'two lost connections';           Queue = "conninvalid`nconninvalid";                Reason = 'connection-invalid' }
@@ -948,7 +948,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'stopped'
         Set-State 'start.queue' $Queue
-        $r = Invoke-InDriver { Invoke-UtmVMStartWithRetry -VMName 'svc' -MaxAttempts 5 -SettleSeconds 1 -BackoffSeconds 0 -Confirm:$false -InformationAction SilentlyContinue }
+        $r = Invoke-InDriver { Start-UtmVMWithRetry -VMName 'svc' -MaxAttempts 5 -SettleSeconds 1 -BackoffSeconds 0 -Confirm:$false -InformationAction SilentlyContinue }
         Assert-False $r.success $Case
         Assert-StringEqual 'apple-event' $r.kind $Case
         Assert-True $r.controlHung "$Case is a hung channel"
@@ -958,31 +958,31 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-Match 'Invoke-HostRepair' $r.errorMessage 'the message names the repair'
     }
 
-    It 'Invoke-UtmVMStartWithRetry resets the streak on an answer, even a refusal' -Tag 'Host:linux,macos' {
+    It 'Start-UtmVMWithRetry resets the streak on an answer, even a refusal' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'stopped'
         Set-State 'start.queue' "timeout-text`ndeny`ntimeout-text"
-        $r = Invoke-InDriver { Invoke-UtmVMStartWithRetry -VMName 'svc' -MaxAttempts 3 -SettleSeconds 1 -BackoffSeconds 0 -Confirm:$false -InformationAction SilentlyContinue }
+        $r = Invoke-InDriver { Start-UtmVMWithRetry -VMName 'svc' -MaxAttempts 3 -SettleSeconds 1 -BackoffSeconds 0 -Confirm:$false -InformationAction SilentlyContinue }
         Assert-False $r.success
         Assert-StringEqual 'apple-event' $r.kind
         Assert-False $r.controlHung 'a denial in between is an answer from UTM'
         Assert-Equal 3 @(Get-Call 'utmctl' | Where-Object { $_ -like 'utmctl start*' }).Count -Because 'every attempt ran'
     }
 
-    It 'Invoke-UtmVMStartWithRetry returns inside its shared deadline' -Tag 'Host:linux,macos' {
+    It 'Start-UtmVMWithRetry returns inside its shared deadline' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'stopped'
         Set-State 'start.mode' 'drop'
-        $deadline = New-YurunaDeadline -TotalMilliseconds 3000
+        $deadline = New-YurunaDeadline -TotalMs 3000
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        $r = Invoke-InDriver { param($d) Invoke-UtmVMStartWithRetry -VMName 'svc' -MaxAttempts 5 -SettleSeconds 2 -BackoffSeconds 5 -Deadline $d -Confirm:$false -InformationAction SilentlyContinue } @($deadline)
+        $r = Invoke-InDriver { param($d) Start-UtmVMWithRetry -VMName 'svc' -MaxAttempts 5 -SettleSeconds 2 -BackoffSeconds 5 -Deadline $d -Confirm:$false -InformationAction SilentlyContinue } @($deadline)
         Assert-True ($sw.Elapsed.TotalSeconds -lt 4.5) "bounded ($($sw.Elapsed.TotalSeconds) s)"
         Assert-False $r.success
     }
 
     It 'Resume-YurunaServiceVM shares one deadline across services' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        $deadline = New-YurunaDeadline -TotalMilliseconds 3000
+        $deadline = New-YurunaDeadline -TotalMs 3000
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $records = @(Resume-YurunaServiceVM -VMName @('ghost-a', 'ghost-b') -TimeoutSeconds 60 -Deadline $deadline -NoDialogWatchdog -Detailed -Confirm:$false -WarningAction SilentlyContinue)
         Assert-True ($sw.Elapsed.TotalSeconds -lt 4.5) "one shared reserve, not one per service ($($sw.Elapsed.TotalSeconds) s)"
@@ -1043,7 +1043,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         $fn = Get-YurunaTestFunctionAst -Path $script:DriverPath -FunctionName 'Resume-YurunaServiceVM'
         $commands = @($fn.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() } | Where-Object { $_ })
         Assert-True ($commands -notcontains 'Start-UtmVM') 'no Start-UtmVM'
-        Assert-True ($commands -notcontains 'Start-VM') 'no Start-VM'
+        Assert-True ($commands -notcontains 'Start-YurunaVM') 'no Start-YurunaVM'
         Assert-True ($fn.Extent.Text -cnotmatch 'vmstate') 'no saved-state path'
         foreach ($call in @('Start-UtmDialogWatchdog', 'Stop-UtmDialogWatchdog')) {
             $sites = @($fn.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq $call }, $true))
@@ -1078,7 +1078,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'started' -WithBundle -DiskCount 1
         Set-State 'stop.mode' 'ignore'
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        Assert-False (Wait-UtmVMPoweredOff -VMName 'svc' -TimeoutSeconds 30 -Deadline (New-YurunaDeadline -TotalMilliseconds 1500))
+        Assert-False (Wait-UtmVMPoweredOff -VMName 'svc' -TimeoutSeconds 30 -Deadline (New-YurunaDeadline -TotalMs 1500))
         Assert-True ($sw.Elapsed.TotalSeconds -lt 3.5) "the deadline wins ($($sw.Elapsed.TotalSeconds) s)"
     }
 
@@ -1099,42 +1099,42 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Assert-False (Confirm-UtmVMStarted -VMName 'svc' -TimeoutSeconds 2 -WarningAction SilentlyContinue) '"not running" is not running'
         Assert-True ((Get-Call 'utmctl').Count -ge 1) 'the state was read'
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        Assert-False (Confirm-UtmVMStarted -VMName 'svc' -TimeoutSeconds 60 -Deadline (New-YurunaDeadline -TotalMilliseconds 1000) -WarningAction SilentlyContinue)
+        Assert-False (Confirm-UtmVMStarted -VMName 'svc' -TimeoutSeconds 60 -Deadline (New-YurunaDeadline -TotalMs 1000) -WarningAction SilentlyContinue)
         Assert-True ($sw.Elapsed.TotalSeconds -lt 3) 'the deadline wins'
     }
 
-    It 'Stop-VM requests guest shutdown without using UTM default force-stop' -Tag 'Host:linux,macos' {
+    It 'Stop-YurunaVM requests guest shutdown without using UTM default force-stop' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'started'
-        Assert-True (Stop-VM -VMName 'svc' -ShutdownTimeoutSeconds 1 -NoForce -Confirm:$false)
+        Assert-True (Stop-YurunaVM -VMName 'svc' -ShutdownTimeoutSeconds 1 -NoForce -Confirm:$false)
         Assert-Equal 1 (Get-Call 'utmctl' | Where-Object { $_ -eq 'utmctl stop svc --request' }).Count
         Assert-Equal 0 (Get-Call 'utmctl' | Where-Object { $_ -eq 'utmctl stop svc' -or $_ -like '*--kill*' }).Count
     }
 
-    It 'Stop-VM leaves an ignored guest shutdown running without force escalation' -Tag 'Host:linux,macos' {
+    It 'Stop-YurunaVM leaves an ignored guest shutdown running without force escalation' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'started'
         Set-State 'stop.mode' 'ignore'
-        Assert-False (Stop-VM -VMName 'svc' -ShutdownTimeoutSeconds 1 -NoForce -Confirm:$false)
+        Assert-False (Stop-YurunaVM -VMName 'svc' -ShutdownTimeoutSeconds 1 -NoForce -Confirm:$false)
         Assert-StringEqual 'running' (Get-VMState -VMName 'svc')
         Assert-Equal 1 (Get-Call 'utmctl' | Where-Object { $_ -eq 'utmctl stop svc --request' }).Count
         Assert-Equal 0 (Get-Call 'utmctl' | Where-Object { $_ -eq 'utmctl stop svc' -or $_ -like '*--kill*' }).Count
     }
 
-    It 'Stop-VMForce is bounded by -StopTimeoutSeconds and trusts only a clean answer' -Tag 'Host:linux,macos' {
+    It 'Stop-YurunaVMForce is bounded by -StopTimeoutSeconds and trusts only a clean answer' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'started'
-        Assert-True (Stop-VMForce -VMName 'svc' -Confirm:$false) 'a clean kill'
+        Assert-True (Stop-YurunaVMForce -VMName 'svc' -Confirm:$false) 'a clean kill'
         Assert-Equal 1 (Get-Call 'utmctl' | Where-Object { $_ -eq 'utmctl stop svc --kill' }).Count
         Set-State 'stop.mode' 'hang'
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        Assert-False (Stop-VMForce -VMName 'svc' -StopTimeoutSeconds 1 -Confirm:$false -WarningAction SilentlyContinue)
+        Assert-False (Stop-YurunaVMForce -VMName 'svc' -StopTimeoutSeconds 1 -Confirm:$false -WarningAction SilentlyContinue)
         Assert-True ($sw.Elapsed.TotalSeconds -lt 4) "bounded ($($sw.Elapsed.TotalSeconds) s)"
         Set-State 'stop.mode' 'deny'
-        Assert-False (Stop-VMForce -VMName 'svc' -Confirm:$false) 'a denial at exit 0 is not a kill'
+        Assert-False (Stop-YurunaVMForce -VMName 'svc' -Confirm:$false) 'a denial at exit 0 is not a kill'
     }
 
-    It 'Stop-VMForce spends only a short slice of its cap on the dialog-watchdog stop' -Tag 'Host:linux,macos' {
+    It 'Stop-YurunaVMForce spends only a short slice of its cap on the dialog-watchdog stop' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'svc' -Status 'started'
         # A recorded watchdog whose identity read never answers, and a kill
@@ -1145,7 +1145,7 @@ Describe 'Deadline-bound start, resume and power-off (host.macos.utm)' {
         Set-State 'ps.mode' 'hang'
         Set-State 'stop.mode' 'hang'
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        Assert-False (Stop-VMForce -VMName 'svc' -StopTimeoutSeconds 4 -Confirm:$false -WarningAction SilentlyContinue)
+        Assert-False (Stop-YurunaVMForce -VMName 'svc' -StopTimeoutSeconds 4 -Confirm:$false -WarningAction SilentlyContinue)
         Assert-True ($sw.Elapsed.TotalSeconds -lt 5.5) "one allowance for the whole call ($($sw.Elapsed.TotalSeconds) s)"
         Assert-Equal 1 (Get-Call 'utmctl' | Where-Object { $_ -eq 'utmctl stop svc --kill' }).Count -Because 'the kill is still attempted'
         Assert-Equal 0 (Get-Call 'kill').Count -Because 'an unverified watchdog is never signaled'

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e406f2-c772-4e8c-8d63-9009ff3ddc04
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
     Part of the globalization gate suites: Test.GlobalizationGates.Tests.ps1
     holds their setup and says what they protect.
 
-    Run through tools/_InvokeOneSuite.ps1 and inspect its NUnit result file.
+    Run through tools/Invoke-SingleTestSuite.ps1 and inspect its NUnit result file.
 #>
 
 BeforeAll {
@@ -45,7 +45,7 @@ BeforeAll {
 
 Describe 'enabled production locales use the complete product matrix' {
     It 'globalization acceptance: full converted domain and matrix coverage' {
-        foreach ($tool in @('tools/Invoke-CatalogCompile.ps1', 'tools/Invoke-CatalogEmbed.ps1')) {
+        foreach ($tool in @('tools/Build-MessageCatalog.ps1', 'tools/Update-EmbeddedCatalog.ps1')) {
             $result = Invoke-Gate -Script $tool -Arguments @('-Check', '-Quiet')
             Assert-Equal 0 $result.Code $result.Output
         }
@@ -74,7 +74,7 @@ Describe 'enabled production locales use the complete product matrix' {
             Assert-StringEqual $before[$file] (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash `
                 "runtime rendering mutated $file"
         }
-        foreach ($tool in @('tools/Invoke-PerfBaseline.ps1', 'tools/Test-Utf8Catalog.ps1')) {
+        foreach ($tool in @('tools/Measure-PagePerformance.ps1', 'tools/Test-Utf8Catalog.ps1')) {
             $result = Invoke-Gate -Script $tool -Arguments @('-Quiet')
             Assert-Equal 0 $result.Code $result.Output
         }

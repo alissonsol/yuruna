@@ -124,7 +124,7 @@ write_files:
     owner: root:root
     content: |
       YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER
-  # --- REGION: Service host names
+  # --- REGION: Service hostnames
   # See https://yuruna.link/42b11c32-0015
   # Read the configured aliases with sed. Never source this file.
   - path: /etc/yuruna/service-host-names.env

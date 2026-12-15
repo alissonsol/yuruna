@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d9232d-ca85-4467-9819-14ed428ab4b9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -336,7 +336,7 @@ Describe 'Select-YurunaLabStorageRoot' {
     It 'tolerates a trailing separator' {
         @(Select-YurunaLabStorageRoot -PoolPath @('/srv/yuruna/yuruna.pool/'))[0] | Should -Be '/srv/yuruna'
     }
-    It 'reports a share sitting directly at the filesystem root' {
+    It 'reports a share sitting directly at the file system root' {
         @(Select-YurunaLabStorageRoot -PoolPath @('/yuruna.pool'))[0] | Should -Be '/'
     }
     It 'ignores blank and parentless entries' {

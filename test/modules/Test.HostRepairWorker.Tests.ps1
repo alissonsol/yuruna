@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42be3895-85a7-48d1-b55d-aeffcd674ec0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -54,7 +54,7 @@ BeforeAll {
     # admission in the journal module resolves it globally, while the
     # runner-protocol module is loaded only inside Test.HostRepair here.
     $standIns = @'
-function global:Test-VirtualizationResponsive { param([int]$TimeoutSeconds, $Deadline, [switch]$Corroborate, [int]$DialogWindowSeconds, [string[]]$RecordedAutomationSubject, [switch]$IncludeInventory) }
+function global:Invoke-VirtualizationProbe { param([int]$TimeoutSeconds, $Deadline, [switch]$Corroborate, [int]$DialogWindowSeconds, [string[]]$RecordedAutomationSubject, [switch]$IncludeInventory) }
 function global:Start-VirtualizationServiceIfStopped { [CmdletBinding(SupportsShouldProcess)] param([int]$TimeoutSeconds, $Deadline, [string[]]$DependentVMName) }
 function global:Restart-UtmApplication { [CmdletBinding(SupportsShouldProcess)] param($Evidence, $Deadline, [int]$QuitWaitSeconds, [int]$LaunchWaitSeconds, [switch]$AllowHardStop) }
 function global:Resume-YurunaServiceVM { [CmdletBinding(SupportsShouldProcess)] param([string[]]$VMName, [int]$TimeoutSeconds, $Deadline, [switch]$NoDialogWatchdog, [switch]$Detailed) }
@@ -65,15 +65,15 @@ function global:Get-MacOperatorGrant { param([string]$ID) }
 function global:Get-MacOperatorGrantInstruction { param($Grant, [switch]$Compact) }
 function global:Get-PortMapTarget { param($Deadline) }
 function global:Get-YurunaServiceVMRoster { param([string[]]$Key) }
-function global:Get-YurunaServiceVMIdentitySet { param([string]$RuntimeDir, [string]$HostType, [switch]$ResolveProvider, $Deadline) }
-function global:Test-YurunaServiceVMRunning { param([object[]]$Identity, [string]$UnknownMeans, $HypervisorProbe, [string]$RuntimeDir, [string]$HostType, [string[]]$RestoreServiceVMName, [string[]]$LeaveStoppedServiceVMName, [switch]$AllowOperatorSelection, $Deadline) }
+function global:Get-YurunaServiceVMIdentitySet { param([string]$RuntimeDir, [string]$HostPlatform, [switch]$ResolveProvider, $Deadline) }
+function global:Get-ServiceGuestRuntimeState { param([object[]]$Identity, [string]$UnknownMeans, $HypervisorProbe, [string]$RuntimeDir, [string]$HostPlatform, [string[]]$RestoreServiceVMName, [string[]]$LeaveStoppedServiceVMName, [switch]$AllowOperatorSelection, $Deadline) }
 function global:Restore-YurunaServiceVM { [CmdletBinding(SupportsShouldProcess)] param([object[]]$Identity, $Deadline, $HypervisorProbe, [switch]$ProbeRunning, [switch]$ObserveOnly, $OperationLock) }
 function global:Get-YurunaServiceIntent { param([string]$Key) }
 function global:Enter-YurunaServiceOperationLockSet { [CmdletBinding(SupportsShouldProcess)] param([string[]]$Key, $Deadline, [int]$WaitMilliseconds, [string]$Purpose) }
 function global:Exit-YurunaServiceOperationLockSet { param($Context) }
 function global:Get-YurunaConfigContent { param([string]$Path) }
 function global:Resolve-StaleBreakActive { [CmdletBinding(SupportsShouldProcess)] param([string]$RuntimeDir) }
-function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$TokenID, [string]$PrivateRoot) $null = $RuntimeDir, $TokenID, $PrivateRoot; [pscustomobject]@{ State = 'open'; RequestId = $null; Generation = ''; Reason = 'test' } }
+function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$TokenID, [string]$PrivateRoot) $null = $RuntimeDir, $TokenID, $PrivateRoot; [pscustomobject]@{ State = 'open'; RequestID = $null; Generation = ''; Reason = 'test' } }
 '@
     . ([scriptblock]::Create($standIns))
 
@@ -90,9 +90,9 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
     function New-TestProbe {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: builds an in-memory probe record.')]
-        param([string]$State = 'Responsive', [string]$Reason = 'responsive', [bool]$Corroborated = $false, [string]$HostType = 'host.ubuntu.kvm')
+        param([string]$State = 'Responsive', [string]$Reason = 'responsive', [bool]$Corroborated = $false, [string]$HostPlatform = 'host.ubuntu.kvm')
         [pscustomobject]@{
-            PSTypeName = 'Yuruna.VirtualizationProbe'; schemaVersion = 1; hostType = $HostType; state = $State; reason = $Reason
+            PSTypeName = 'Yuruna.VirtualizationProbe'; schemaVersion = 1; hostPlatform = $HostPlatform; state = $State; reason = $Reason
             started = $true; timedOut = ($Reason -eq 'timeout'); deadlineExhausted = $false; corroborated = $Corroborated
             observedUtc = [DateTime]::UtcNow.ToString('o'); observedTick = [Environment]::TickCount64; elapsedMs = 12
             evidence = [pscustomobject]@{}; diagnostic = 'private diagnostic text'; automationSubject = 'uid=501;app=pwsh'
@@ -150,7 +150,7 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: builds the in-memory scenario the stand-ins read.')]
         param(
-            [string]$HostType = 'host.ubuntu.kvm',
+            [string]$HostPlatform = 'host.ubuntu.kvm',
             [object[]]$Probe = @(@{ State = 'Responsive'; Reason = 'responsive' }),
             [string]$Outer = 'AliveOwned', [string]$Inner = 'Missing',
             [bool]$LaunchValid = $true, $CleanExit = $false,
@@ -162,10 +162,10 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
         $script:Log.Clear()
         $script:Captured = @{ ProbeDeadline = [System.Collections.Generic.List[object]]::new() }
         $script:Scenario = @{
-            HostType = $HostType; Probes = $queue; Runner = @{ Outer = $Outer; Inner = $Inner; Cycle = 'Missing'; Server = $Server }
+            HostPlatform = $HostPlatform; Probes = $queue; Runner = @{ Outer = $Outer; Inner = $Inner; Cycle = 'Missing'; Server = $Server }
             LaunchValid = $LaunchValid; CleanExit = $CleanExit; Services = [object[]]$Service; ServicesSatisfied = $ServicesSatisfied
             ServiceLocksHeld = $ServiceLocksHeld; ResumeOutcome = $ResumeOutcome; GateWritable = $GateWritable; Quiescent = $Quiescent
-            Gate = @{ State = 'open'; RequestId = $null; Generation = '' }; Intent = @{}; StartResult = $null; RestartThrows = $false
+            Gate = @{ State = 'open'; RequestID = $null; Generation = '' }; Intent = @{}; StartResult = $null; RestartThrows = $false
             SessionKind = 'Aqua'; RestartOutcome = 'restarted'; Healthy = $true; EndpointState = 'verified'; ListenerEnabled = $false
             ListenerOutcome = 'existing-ready'; OneShot = 'Missing'
         }
@@ -182,12 +182,12 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: registers Pester mocks for the current block.')]
         param()
-        Mock -ModuleName Test.HostRepair Test-VirtualizationResponsive {
+        Mock -ModuleName Test.HostRepair Invoke-VirtualizationProbe {
             $script:Log.Add('probe' + $(if ($Corroborate) { ':corroborate' } else { '' }))
             $script:Captured.ProbeDeadline.Add($Deadline)
             if ($script:Scenario.ProbeDelayMs) { Start-Sleep -Milliseconds $script:Scenario.ProbeDelayMs; $script:Scenario.ProbeDelayMs = 0 }
             $next = if ($script:Scenario.Probes.Count -gt 1) { $script:Scenario.Probes.Dequeue() } else { $script:Scenario.Probes.Peek() }
-            New-TestProbe -State $next.State -Reason $next.Reason -Corroborated ([bool]$next.Corroborated) -HostType $script:Scenario.HostType
+            New-TestProbe -State $next.State -Reason $next.Reason -Corroborated ([bool]$next.Corroborated) -HostPlatform $script:Scenario.HostPlatform
         }
         Mock -ModuleName Test.HostRepair Get-YurunaRunnerSnapshot {
             $script:Log.Add('snapshot')
@@ -230,14 +230,14 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
         Mock -ModuleName Test.HostRepair Remove-YurunaRunnerRecordGeneration { $script:Log.Add('remove-record'); [pscustomobject]@{ Removed = $true; Reason = 'removed' } }
         Mock -ModuleName Test.HostRepair Get-YurunaRunnerGateState {
             $gate = $script:Scenario.Gate
-            [pscustomobject]@{ State = $gate.State; RequestId = $gate.RequestId; Generation = $gate.Generation; Attempt = 1; Reason = 'test' }
+            [pscustomobject]@{ State = $gate.State; RequestID = $gate.RequestID; Generation = $gate.Generation; Attempt = 1; Reason = 'test' }
         }
         Mock -ModuleName Test.HostRepair Set-YurunaRunnerGate {
             $script:Log.Add("gate:$State")
             if (-not $script:Scenario.GateWritable) { return [pscustomobject]@{ Written = $false; Generation = $null; Reason = 'lock-busy' } }
             if ([string]$ExpectedGeneration -ne [string]$script:Scenario.Gate.Generation) { return [pscustomobject]@{ Written = $false; Generation = $null; Reason = 'generation-mismatch' } }
             $generation = [Guid]::NewGuid().ToString('N')
-            $script:Scenario.Gate = @{ State = $(if ($State -eq 'released') { 'open' } else { $State }); RequestId = $RequestID; Generation = $generation }
+            $script:Scenario.Gate = @{ State = $(if ($State -eq 'released') { 'open' } else { $State }); RequestID = $RequestID; Generation = $generation }
             [pscustomobject]@{ Written = $true; Generation = $generation; Reason = 'written' }
         }
         Mock -ModuleName Test.HostRepair New-YurunaRunnerHandoffToken {
@@ -278,7 +278,7 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
         Mock -ModuleName Test.HostRepair Get-PortMapTarget { }
         Mock -ModuleName Test.HostRepair Get-YurunaServiceVMRoster { [pscustomobject]@{ Key = 'caching-proxy' }; [pscustomobject]@{ Key = 'stash' } }
         Mock -ModuleName Test.HostRepair Get-YurunaServiceVMIdentitySet { [pscustomobject]@{ Rows = [object[]]@($script:Scenario.Services | ForEach-Object { $_.Identity }) } }
-        Mock -ModuleName Test.HostRepair Test-YurunaServiceVMRunning {
+        Mock -ModuleName Test.HostRepair Get-ServiceGuestRuntimeState {
             $script:Log.Add('service-verdict')
             $script:Captured.AllowOperatorSelection = [bool]$AllowOperatorSelection
             $script:Captured.RestoreServiceVmName = [string[]]@($RestoreServiceVMName)
@@ -309,7 +309,7 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
     function New-TestContext {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: creates a scratch runtime and home for one case.')]
-        param([string]$HostType = 'host.ubuntu.kvm', [string]$HomeVerified = 'verified', [bool]$LockQualified = $true, [string]$PublicStatePath)
+        param([string]$HostPlatform = 'host.ubuntu.kvm', [string]$HomeVerified = 'verified', [bool]$LockQualified = $true, [string]$PublicStatePath)
         $dir = New-ScratchDir
         & (Get-Module Test.HostOperationJournal) { param($h) $script:HostOperationHomePath = $h } (Join-Path $dir 'home')
         $null = New-Item -ItemType Directory -Path (Join-Path $dir 'home') -Force
@@ -318,7 +318,7 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
         $config = Join-Path $dir 'test.config.yml'
         [IO.File]::WriteAllText($config, "cycle: {}`nhostService:`n  enabled: false`n")
         [pscustomobject]@{
-            Resolved = $true; Reason = 'ok'; HostType = $HostType; RepoRoot = $script:RepoRoot; TestRoot = (Join-Path $script:RepoRoot 'test')
+            Resolved = $true; Reason = 'ok'; HostPlatform = $HostPlatform; RepoRoot = $script:RepoRoot; TestRoot = (Join-Path $script:RepoRoot 'test')
             ModulesDir = (Join-Path $script:RepoRoot 'test/modules'); RuntimeDir = $runtime; RuntimeSource = 'environment'
             ConfigPath = $config; ConfigSource = 'explicit'; LaunchRecord = $null; PrivateRoot = (Join-Path $dir 'home/.yuruna/host-repair')
             PrivateRootReason = 'ok'; JournalPath = (Get-YurunaHostRepairRequestPath); LifetimeLockPath = (Get-YurunaHostOperationLockPath)
@@ -342,12 +342,12 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
             $Context, [string]$Mode = 'New', [hashtable]$Policy = @{ tier = 'restart' }, [object[]]$Rung, $Identity, $Budget,
             [string]$RequestID, [string[]]$DisposeObligation, [switch]$Preview
         )
-        if (-not $Identity) { $Identity = New-TestIdentity -GuiAllowed ($Context.HostType -eq 'host.macos.utm') }
+        if (-not $Identity) { $Identity = New-TestIdentity -GuiAllowed ($Context.HostPlatform -eq 'host.macos.utm') }
         if (-not $Budget) { $Budget = New-HostRepairBudget }
-        if (-not $Rung) { $Rung = if ($Context.HostType -eq 'host.macos.utm') { Get-MacRung } else { Get-KvmRung } }
+        if (-not $Rung) { $Rung = if ($Context.HostPlatform -eq 'host.macos.utm') { Get-MacRung } else { Get-KvmRung } }
         $arguments = @{ Context = $Context; Budget = $Budget; Identity = $Identity; Mode = $Mode; RungDeclaration = $Rung; Preview = $Preview; Confirm = $false }
         if ($Mode -eq 'New') { $arguments.Policy = $Policy }
-        if ($RequestID) { $arguments.RequestId = $RequestID }
+        if ($RequestID) { $arguments.RequestID = $RequestID }
         if ($DisposeObligation) { $arguments.DisposeObligation = $DisposeObligation }
         Invoke-HostRepairWorker @arguments -InformationAction SilentlyContinue -WarningAction SilentlyContinue
     }
@@ -367,9 +367,9 @@ AfterAll {
     # Scratch directories first, so a failure removing a stand-in can never
     # leave them behind.
     foreach ($dir in $script:Created) { try { Remove-YurunaTestTempDir $dir } catch { $null = $_ } }
-    foreach ($name in @('Test-VirtualizationResponsive', 'Start-VirtualizationServiceIfStopped', 'Restart-UtmApplication', 'Resume-YurunaServiceVM', 'Resolve-UtmctlExecutable',
+    foreach ($name in @('Invoke-VirtualizationProbe', 'Start-VirtualizationServiceIfStopped', 'Restart-UtmApplication', 'Resume-YurunaServiceVM', 'Resolve-UtmctlExecutable',
             'Set-MacUtmctlLink', 'Get-MacSessionKind', 'Get-MacOperatorGrant', 'Get-MacOperatorGrantInstruction', 'Get-PortMapTarget', 'Get-YurunaServiceVMRoster',
-            'Get-YurunaServiceVMIdentitySet', 'Test-YurunaServiceVMRunning', 'Restore-YurunaServiceVM', 'Get-YurunaServiceIntent', 'Enter-YurunaServiceOperationLockSet',
+            'Get-YurunaServiceVMIdentitySet', 'Get-ServiceGuestRuntimeState', 'Restore-YurunaServiceVM', 'Get-YurunaServiceIntent', 'Enter-YurunaServiceOperationLockSet',
             'Exit-YurunaServiceOperationLockSet', 'Get-YurunaConfigContent', 'Resolve-StaleBreakActive', 'Get-YurunaRunnerGateState')) {
         try { Remove-Item -LiteralPath "Function:\$name" -ErrorAction SilentlyContinue } catch { $null = $_ }
     }
@@ -490,11 +490,11 @@ Describe 'restarting a runner that is not running' {
     }
 
     It 'never restarts a runner on a host whose declaration leaves reclaim unavailable' {
-        New-TestScenario -HostType host.macos.utm -Outer Missing -CleanExit $false
+        New-TestScenario -HostPlatform host.macos.utm -Outer Missing -CleanExit $false
         Mock -ModuleName Test.HostRepair Get-YurunaRunnerProtocolCapability { [pscustomobject]@{ Available = $false } }
-        $declaration = @(Get-VirtualizationRepairRung -HostType host.macos.utm)
+        $declaration = @(Get-VirtualizationRepairRung -HostPlatform host.macos.utm)
         Assert-False (@($declaration | Where-Object { $_.Name -eq 'reclaim' })[0].Available) 'an unqualified runner protocol keeps reclaim closed'
-        $result = Invoke-TestWorker -Context (New-TestContext -HostType host.macos.utm) -Rung $declaration
+        $result = Invoke-TestWorker -Context (New-TestContext -HostPlatform host.macos.utm) -Rung $declaration
         foreach ($forbidden in @('resume-runner', 'gate:closed', 'stop-runner')) { Assert-False ($script:Log.Contains($forbidden)) "no $forbidden" }
         Assert-Equal 'partial' $result.verdict
         Assert-Equal 'start-runner' $result.operatorAction
@@ -502,8 +502,8 @@ Describe 'restarting a runner that is not running' {
     }
 
     It 'never restarts a runner that needs the desktop session from a remote session' {
-        New-TestScenario -HostType host.macos.utm -Outer Missing -CleanExit $false
-        $result = Invoke-TestWorker -Context (New-TestContext -HostType host.macos.utm) -Identity (New-TestIdentity -GuiAllowed $false)
+        New-TestScenario -HostPlatform host.macos.utm -Outer Missing -CleanExit $false
+        $result = Invoke-TestWorker -Context (New-TestContext -HostPlatform host.macos.utm) -Identity (New-TestIdentity -GuiAllowed $false)
         Assert-False ($script:Log.Contains('resume-runner'))
         Assert-Equal 'start-runner' $result.operatorAction
         Assert-True (@($result.reasonCodes) -contains 'no-session')
@@ -515,7 +515,7 @@ Describe 'restarting a runner that is not running' {
         $first = Invoke-TestWorker -Context $context -Policy @{ tier = 'restart'; force = $true }
         Assert-Equal 'recovery-pending' (Read-YurunaHostRepairRequest -RequestID $first.requestId)['state']
         New-TestScenario -Outer Missing -CleanExit $false
-        $script:Scenario.Gate = @{ State = 'recovery-pending'; RequestId = $first.requestId; Generation = 'p' * 32 }
+        $script:Scenario.Gate = @{ State = 'recovery-pending'; RequestID = $first.requestId; Generation = 'p' * 32 }
         $retryContext = $context.PSObject.Copy()
         $retryContext.HomeVerified = 'mismatch'
         $retry = Invoke-TestWorker -Context $retryContext -Mode Resume
@@ -678,9 +678,9 @@ Describe 'the macOS restart rung through the declaration seam' {
 
     It 'captures, arms, reclaims, restarts UTM once without a hard stop, resumes each guest once, observes, then restarts the runner' {
         $timeout = @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $true }
-        New-TestScenario -HostType host.macos.utm -Probe @($timeout, $timeout, @{ State = 'Responsive'; Reason = 'responsive' }) -Outer AliveOwned -Inner AliveOwned `
+        New-TestScenario -HostPlatform host.macos.utm -Probe @($timeout, $timeout, @{ State = 'Responsive'; Reason = 'responsive' }) -Outer AliveOwned -Inner AliveOwned `
             -Service @((New-TestServiceRow -Key caching-proxy -VMName yuruna-caching-proxy -Url 'http://192.168.64.2:3000'), (New-TestServiceRow -Key stash -VMName yuruna-stash))
-        $context = New-TestContext -HostType host.macos.utm
+        $context = New-TestContext -HostPlatform host.macos.utm
         $result = Invoke-TestWorker -Context $context
         Assert-Equal 'repaired' $result.verdict
         Assert-Equal 0 $result.exitCode
@@ -701,15 +701,15 @@ Describe 'the macOS restart rung through the declaration seam' {
 
     It 'passes a hard stop only for a local request that asked for it' {
         $timeout = @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $true }
-        New-TestScenario -HostType host.macos.utm -Probe @($timeout, $timeout, @{ State = 'Responsive'; Reason = 'responsive' }) -Outer Missing -CleanExit $true `
+        New-TestScenario -HostPlatform host.macos.utm -Probe @($timeout, $timeout, @{ State = 'Responsive'; Reason = 'responsive' }) -Outer Missing -CleanExit $true `
             -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
-        $null = Invoke-TestWorker -Context (New-TestContext -HostType host.macos.utm) -Policy @{ tier = 'restart'; allowHardStop = $true }
+        $null = Invoke-TestWorker -Context (New-TestContext -HostPlatform host.macos.utm) -Policy @{ tier = 'restart'; allowHardStop = $true }
         Assert-True $script:Captured.AllowHardStop
     }
 
     It 'refuses with the grant-automation action and no disruption on an Automation denial' {
-        New-TestScenario -HostType host.macos.utm -Probe @(@{ State = 'Undetermined'; Reason = 'permission-denied' }) -Outer AliveOwned
-        $result = Invoke-TestWorker -Context (New-TestContext -HostType host.macos.utm)
+        New-TestScenario -HostPlatform host.macos.utm -Probe @(@{ State = 'Undetermined'; Reason = 'permission-denied' }) -Outer AliveOwned
+        $result = Invoke-TestWorker -Context (New-TestContext -HostPlatform host.macos.utm)
         Assert-Equal 'refused' $result.verdict
         Assert-Equal 1 $result.exitCode
         Assert-Equal 'grant-automation' $result.operatorAction
@@ -719,8 +719,8 @@ Describe 'the macOS restart rung through the declaration seam' {
 
     It 'skips every rung that needs the desktop session from a remote session' {
         $timeout = @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $true }
-        New-TestScenario -HostType host.macos.utm -Probe @($timeout) -Outer AliveOwned -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
-        $result = Invoke-TestWorker -Context (New-TestContext -HostType host.macos.utm) -Identity (New-TestIdentity -GuiAllowed $false)
+        New-TestScenario -HostPlatform host.macos.utm -Probe @($timeout) -Outer AliveOwned -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
+        $result = Invoke-TestWorker -Context (New-TestContext -HostPlatform host.macos.utm) -Identity (New-TestIdentity -GuiAllowed $false)
         Assert-Equal 'no-session' (@($result.rungs | Where-Object { $_.name -eq 'restart-if-hung' })[0].reason)
         Assert-Equal 'no-session' (@($result.rungs | Where-Object { $_.name -eq 'reclaim' })[0].reason)
         Assert-False ($script:Log.Contains('restart-utm'))
@@ -728,8 +728,8 @@ Describe 'the macOS restart rung through the declaration seam' {
 
     It 'refuses the restart when the service locks are not held, and still reclaims' {
         $timeout = @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $true }
-        New-TestScenario -HostType host.macos.utm -Probe @($timeout) -Outer AliveOwned -ServiceLocksHeld $false -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
-        $result = Invoke-TestWorker -Context (New-TestContext -HostType host.macos.utm)
+        New-TestScenario -HostPlatform host.macos.utm -Probe @($timeout) -Outer AliveOwned -ServiceLocksHeld $false -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
+        $result = Invoke-TestWorker -Context (New-TestContext -HostPlatform host.macos.utm)
         Assert-True ($script:Log.Contains('stop-runner'))
         Assert-False ($script:Log.Contains('restart-utm'))
         Assert-Equal 'service-locks-unavailable' (@($result.rungs | Where-Object { $_.name -eq 'restart-if-hung' })[0].reason)
@@ -737,21 +737,21 @@ Describe 'the macOS restart rung through the declaration seam' {
 
     It 'refuses the restart while the service set is unresolved, and while the runner is not quiescent' {
         $timeout = @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $true }
-        New-TestScenario -HostType host.macos.utm -Probe @($timeout) -Outer Missing -CleanExit $true -ServicesSatisfied $false -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
-        $unresolved = Invoke-TestWorker -Context (New-TestContext -HostType host.macos.utm)
+        New-TestScenario -HostPlatform host.macos.utm -Probe @($timeout) -Outer Missing -CleanExit $true -ServicesSatisfied $false -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
+        $unresolved = Invoke-TestWorker -Context (New-TestContext -HostPlatform host.macos.utm)
         Assert-Equal 'service-set-unresolved' (@($unresolved.rungs | Where-Object { $_.name -eq 'restart-if-hung' })[0].reason)
-        New-TestScenario -HostType host.macos.utm -Probe @($timeout) -Outer Missing -CleanExit $true -Quiescent $false -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
-        $busy = Invoke-TestWorker -Context (New-TestContext -HostType host.macos.utm)
+        New-TestScenario -HostPlatform host.macos.utm -Probe @($timeout) -Outer Missing -CleanExit $true -Quiescent $false -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
+        $busy = Invoke-TestWorker -Context (New-TestContext -HostPlatform host.macos.utm)
         Assert-Equal 'runner-not-quiescent' (@($busy.rungs | Where-Object { $_.name -eq 'restart-if-hung' })[0].reason)
         Assert-False ($script:Log.Contains('restart-utm'))
     }
 
     It 'still converges in finally after the restart throws, and leaves the request recovery-pending' {
         $timeout = @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $true }
-        New-TestScenario -HostType host.macos.utm -Probe @($timeout, @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $false }) -Outer Missing -CleanExit $true `
+        New-TestScenario -HostPlatform host.macos.utm -Probe @($timeout, @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $false }) -Outer Missing -CleanExit $true `
             -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
         $script:Scenario.RestartThrows = $true
-        $result = Invoke-TestWorker -Context (New-TestContext -HostType host.macos.utm)
+        $result = Invoke-TestWorker -Context (New-TestContext -HostPlatform host.macos.utm)
         Assert-True (@($result.reasonCodes) -contains 'execution-error')
         Assert-NotNull $result.finalProbe 'convergence ran and took a final probe'
         Assert-False ($script:Log.Contains('resume-vm')) 'nothing is resumed into an unresponsive hypervisor'
@@ -762,10 +762,10 @@ Describe 'the macOS restart rung through the declaration seam' {
 
     It 'disposes a service a newer operator stop intent covers instead of resuming it' {
         $timeout = @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $true }
-        New-TestScenario -HostType host.macos.utm -Probe @($timeout, $timeout, @{ State = 'Responsive'; Reason = 'responsive' }) -Outer Missing -CleanExit $true `
+        New-TestScenario -HostPlatform host.macos.utm -Probe @($timeout, $timeout, @{ State = 'Responsive'; Reason = 'responsive' }) -Outer Missing -CleanExit $true `
             -Service @((New-TestServiceRow -Key stash -VMName yuruna-stash), (New-TestServiceRow -Key caching-proxy -VMName yuruna-caching-proxy))
         $script:Scenario.Intent['stash'] = [pscustomobject]@{ RequestedState = 'stopped'; Generation = 7 }
-        $result = Invoke-TestWorker -Context (New-TestContext -HostType host.macos.utm)
+        $result = Invoke-TestWorker -Context (New-TestContext -HostPlatform host.macos.utm)
         Assert-Equal 'disposed' (@($result.obligations | Where-Object { $_.id -eq 'service:stash' })[0].status)
         Assert-Equal 'yuruna-caching-proxy' ($script:Captured.ResumeNames -join ',')
         Assert-True (@($result.reasonCodes) -contains 'superseded-by-operator-intent')
@@ -773,10 +773,10 @@ Describe 'the macOS restart rung through the declaration seam' {
 
     It 'keeps writing under its own attempt after disposing its only service, and still restarts the runner' {
         $timeout = @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $true }
-        New-TestScenario -HostType host.macos.utm -Probe @($timeout, $timeout, @{ State = 'Responsive'; Reason = 'responsive' }) -Outer Missing -CleanExit $false `
+        New-TestScenario -HostPlatform host.macos.utm -Probe @($timeout, $timeout, @{ State = 'Responsive'; Reason = 'responsive' }) -Outer Missing -CleanExit $false `
             -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
         $script:Scenario.Intent['stash'] = [pscustomobject]@{ RequestedState = 'stopped'; Generation = 7 }
-        $result = Invoke-TestWorker -Context (New-TestContext -HostType host.macos.utm)
+        $result = Invoke-TestWorker -Context (New-TestContext -HostPlatform host.macos.utm)
         Assert-Equal 'disposed' (@($result.obligations | Where-Object { $_.id -eq 'service:stash' })[0].status)
         Assert-True ($script:Log.Contains('resume-runner')) 'the runner obligation still arms after the disposition'
         Assert-False (@($result.reasonCodes) -contains 'recovery-record-unwritable')
@@ -836,7 +836,7 @@ Describe 'refusals and failures around the attempt' {
         New-TestScenario
         $context = New-TestContext
         $id = '4242aaaa-0000-4000-8000-00000000000a'
-        $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $context.RuntimeDir -HostType host.ubuntu.kvm -Confirm:$false
+        $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $context.RuntimeDir -HostPlatform host.ubuntu.kvm -Confirm:$false
         $result = Invoke-TestWorker -Context $context -Mode Claim -RequestID $id -Identity (New-TestIdentity -Allowed $false -Reason 'runtime-owner-mismatch')
         Assert-Equal 'refused' $result.verdict
         $request = Read-YurunaHostRepairRequest -RequestID $id
@@ -849,7 +849,7 @@ Describe 'refusals and failures around the attempt' {
             New-TestScenario
             $context = New-TestContext
             $id = New-YurunaHostOperationRequestID
-            $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $context.RuntimeDir -HostType host.ubuntu.kvm -Confirm:$false
+            $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $context.RuntimeDir -HostPlatform host.ubuntu.kvm -Confirm:$false
             $before = (Read-HostOperationJournal).Generation
             $result = Invoke-TestWorker -Context $context -Mode Claim -RequestID $id -Identity (New-TestIdentity -Allowed $false -Reason $reason)
             Assert-Equal 'refused' $result.verdict $reason
@@ -866,29 +866,29 @@ Describe 'channels, retries and dispositions' {
 
     It 'takes a claimed request''s policy from the journal, never from the caller, and grants service selection only locally' {
         $timeout = @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $true }
-        New-TestScenario -HostType host.macos.utm -Probe @($timeout, $timeout, @{ State = 'Responsive'; Reason = 'responsive' }) -Outer Missing -CleanExit $true `
+        New-TestScenario -HostPlatform host.macos.utm -Probe @($timeout, $timeout, @{ State = 'Responsive'; Reason = 'responsive' }) -Outer Missing -CleanExit $true `
             -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
-        $context = New-TestContext -HostType host.macos.utm
+        $context = New-TestContext -HostPlatform host.macos.utm
         $id = '4242aaaa-0000-4000-8000-00000000000b'
-        $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $context.RuntimeDir -HostType host.macos.utm -Confirm:$false
+        $null = Request-HostRepairAdmission -RequestID $id -Channel listener -Tier restart -RuntimeDir $context.RuntimeDir -HostPlatform host.macos.utm -Confirm:$false
         $result = Invoke-TestWorker -Context $context -Mode Claim -RequestID $id
         Assert-Equal $id $result.requestId
         Assert-False $script:Captured.AllowOperatorSelection 'a listener request carries no service selection'
         Assert-False $script:Captured.AllowHardStop
-        New-TestScenario -HostType host.macos.utm -Probe @($timeout, $timeout, @{ State = 'Responsive'; Reason = 'responsive' }) -Outer Missing -CleanExit $true `
+        New-TestScenario -HostPlatform host.macos.utm -Probe @($timeout, $timeout, @{ State = 'Responsive'; Reason = 'responsive' }) -Outer Missing -CleanExit $true `
             -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
-        $null = Invoke-TestWorker -Context (New-TestContext -HostType host.macos.utm) -Policy @{ tier = 'restart'; restoreServiceVmName = @('yuruna-stash') }
+        $null = Invoke-TestWorker -Context (New-TestContext -HostPlatform host.macos.utm) -Policy @{ tier = 'restart'; restoreServiceVmName = @('yuruna-stash') }
         Assert-True $script:Captured.AllowOperatorSelection
         Assert-Equal 'yuruna-stash' ($script:Captured.RestoreServiceVmName -join ',')
     }
 
     It 'preserves the caller outer on the automatic channel: parked, never restarted, with a resident-outer handoff' {
         $timeout = @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $true }
-        New-TestScenario -HostType host.macos.utm -Probe @($timeout, $timeout, @{ State = 'Responsive'; Reason = 'responsive' }) -Outer AliveOwned -Inner AliveOwned `
+        New-TestScenario -HostPlatform host.macos.utm -Probe @($timeout, $timeout, @{ State = 'Responsive'; Reason = 'responsive' }) -Outer AliveOwned -Inner AliveOwned `
             -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
-        $context = New-TestContext -HostType host.macos.utm
+        $context = New-TestContext -HostPlatform host.macos.utm
         $id = '4242aaaa-0000-4000-8000-00000000000c'
-        $null = Request-HostRepairAdmission -RequestID $id -Channel automatic -Tier restart -RuntimeDir $context.RuntimeDir -HostType host.macos.utm `
+        $null = Request-HostRepairAdmission -RequestID $id -Channel automatic -Tier restart -RuntimeDir $context.RuntimeDir -HostPlatform host.macos.utm `
             -Context @{ callerOuter = @{ pid = 4101; startTimeUnixMs = 1000 } } -Confirm:$false
         $result = Invoke-TestWorker -Context $context -Mode Claim -RequestID $id
         Assert-True $script:Captured.PreserveOuter
@@ -905,15 +905,15 @@ Describe 'channels, retries and dispositions' {
 
     It 'resumes a recovery-pending request as restoration only, with no new disruption' {
         $timeout = @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $true }
-        New-TestScenario -HostType host.macos.utm -Probe @($timeout, @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $false }) -Outer Missing -CleanExit $true `
+        New-TestScenario -HostPlatform host.macos.utm -Probe @($timeout, @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $false }) -Outer Missing -CleanExit $true `
             -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
         $script:Scenario.RestartThrows = $true
-        $context = New-TestContext -HostType host.macos.utm
+        $context = New-TestContext -HostPlatform host.macos.utm
         $first = Invoke-TestWorker -Context $context
         Assert-Equal 'recovery-pending' (Read-YurunaHostRepairRequest -RequestID $first.requestId)['state']
-        New-TestScenario -HostType host.macos.utm -Probe @(@{ State = 'Responsive'; Reason = 'responsive' }) -Outer Missing -CleanExit $true `
+        New-TestScenario -HostPlatform host.macos.utm -Probe @(@{ State = 'Responsive'; Reason = 'responsive' }) -Outer Missing -CleanExit $true `
             -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
-        $script:Scenario.Gate = @{ State = 'recovery-pending'; RequestId = $first.requestId; Generation = 'p' * 32 }
+        $script:Scenario.Gate = @{ State = 'recovery-pending'; RequestID = $first.requestId; Generation = 'p' * 32 }
         $second = Invoke-TestWorker -Context $context -Mode Resume
         Assert-Equal $first.requestId $second.requestId
         Assert-Equal 2 $second.attempt
@@ -926,16 +926,16 @@ Describe 'channels, retries and dispositions' {
 
     It 'abandons a request past three attempts and keeps what it owes' {
         $timeout = @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $true }
-        New-TestScenario -HostType host.macos.utm -Probe @($timeout, @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $false }) -Outer Missing -CleanExit $true `
+        New-TestScenario -HostPlatform host.macos.utm -Probe @($timeout, @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $false }) -Outer Missing -CleanExit $true `
             -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
         $script:Scenario.RestartThrows = $true
-        $context = New-TestContext -HostType host.macos.utm
+        $context = New-TestContext -HostPlatform host.macos.utm
         $first = Invoke-TestWorker -Context $context
         foreach ($i in 2..3) {
-            New-TestScenario -HostType host.macos.utm -Probe @(@{ State = 'Unresponsive'; Reason = 'timeout' }) -Outer Missing -CleanExit $true
+            New-TestScenario -HostPlatform host.macos.utm -Probe @(@{ State = 'Unresponsive'; Reason = 'timeout' }) -Outer Missing -CleanExit $true
             $null = Invoke-TestWorker -Context $context -Mode Resume
         }
-        New-TestScenario -HostType host.macos.utm -Probe @(@{ State = 'Unresponsive'; Reason = 'timeout' }) -Outer Missing -CleanExit $true
+        New-TestScenario -HostPlatform host.macos.utm -Probe @(@{ State = 'Unresponsive'; Reason = 'timeout' }) -Outer Missing -CleanExit $true
         $last = Invoke-TestWorker -Context $context -Mode Resume
         Assert-Equal 'abandoned' $last.verdict
         Assert-Equal 2 $last.exitCode
@@ -947,12 +947,12 @@ Describe 'channels, retries and dispositions' {
 
     It 'records an audited disposition, releases a recovery-pending gate, and refuses an unknown obligation' {
         $timeout = @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $true }
-        New-TestScenario -HostType host.macos.utm -Probe @($timeout, @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $false }) -Outer Missing -CleanExit $true `
+        New-TestScenario -HostPlatform host.macos.utm -Probe @($timeout, @{ State = 'Unresponsive'; Reason = 'timeout'; Corroborated = $false }) -Outer Missing -CleanExit $true `
             -Service @(New-TestServiceRow -Key stash -VMName yuruna-stash)
         $script:Scenario.RestartThrows = $true
-        $context = New-TestContext -HostType host.macos.utm
+        $context = New-TestContext -HostPlatform host.macos.utm
         $first = Invoke-TestWorker -Context $context
-        $script:Scenario.Gate = @{ State = 'recovery-pending'; RequestId = $first.requestId; Generation = 'p' * 32 }
+        $script:Scenario.Gate = @{ State = 'recovery-pending'; RequestID = $first.requestId; Generation = 'p' * 32 }
         $unknown = Invoke-TestWorker -Context $context -Mode Dispose -DisposeObligation @('listener')
         Assert-Equal 'refused' $unknown.verdict
         $disposed = Invoke-TestWorker -Context $context -Mode Dispose -DisposeObligation @('service:stash')
@@ -977,7 +977,7 @@ Describe 'preview' {
         $runtime = Join-Path $dir 'runtime'
         $null = New-Item -ItemType Directory -Path $runtime
         $context = [pscustomobject]@{
-            Resolved = $true; Reason = 'ok'; HostType = 'host.ubuntu.kvm'; RepoRoot = $script:RepoRoot; RuntimeDir = $runtime; RuntimeSource = 'environment'
+            Resolved = $true; Reason = 'ok'; HostPlatform = 'host.ubuntu.kvm'; RepoRoot = $script:RepoRoot; RuntimeDir = $runtime; RuntimeSource = 'environment'
             ConfigPath = '/nonexistent.yml'; ConfigSource = 'explicit'; JournalPath = $null; LifetimeLockPath = $null; PublicStatePath = (Join-Path $runtime 'host-repair.state.json')
             HomeVerified = 'verified'; LockQualified = $true; Observation = [string[]]@('private-root-absent')
         }

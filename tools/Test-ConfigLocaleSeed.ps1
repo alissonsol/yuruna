@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c1f7a0-6b2e-4d55-9f18-3ac6d0e41b72
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -92,7 +92,7 @@ $ExitCannotRun = Get-EntryPointExitCode -Outcome CannotRun
 
 if (-not $TemplatePath) { $TemplatePath = Get-YurunaConfigPath -ID test-config -RepoRoot $Root -Template }
 if (-not $ReferencePath) { $ReferencePath = Join-Path $Root 'docs/test-config.md' }
-$SyncModule = Join-Path $Root 'test/modules/Test.ConfigSync.psm1'
+$SyncModule = Join-Path $Root 'test/modules/Test.TemplateReconciliation.psm1'
 
 $findings = [Collections.Generic.List[string]]::new()
 function Add-Finding { param([Parameter(Mandatory)][string]$Text) $findings.Add($Text) }

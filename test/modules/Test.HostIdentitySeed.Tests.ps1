@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 420a4a34-c1ef-485b-9c87-3ba17e1a4250
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@ BeforeAll {
     & $script:SeedModule {
         $script:SeedCalls = 0
         $script:SeedFails = $false
-        function script:Get-HostIdentitySeedUuid {
+        function script:Get-SeededHostID {
             param([switch]$AllowSudo)
             $script:SeedCalls++
             if (-not $AllowSudo) { throw 'The noninteractive sudo policy was omitted.' }
@@ -35,8 +35,8 @@ BeforeAll {
             return '42abcdef0123456789abcdef01234567'
         }
     }
-    Import-Module (Join-Path $PSScriptRoot 'Test.Perf.psm1') -DisableNameChecking
-    Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDir.psm1') -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot 'Test.Performance.psm1') -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDirectory.psm1') -DisableNameChecking
 }
 
 AfterAll {
@@ -50,7 +50,7 @@ Describe 'Shared lazy host identity policy' {
     }
 
     It 'gives both identity writers the same seed and retains a persisted id' {
-        foreach ($command in 'Get-PerfHostUuid', 'Get-YurunaHostID') {
+        foreach ($command in 'Get-PerformanceHostID', 'Get-YurunaHostID') {
             $env:YURUNA_RUNTIME_DIR = Join-Path $TestDrive $command
             & $command | Should -Be '42abcdef0123456789abcdef01234567'
             $file = Join-Path $env:YURUNA_RUNTIME_DIR 'host.uuid'

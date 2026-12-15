@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e5c0b7-3a91-4d68-b2f4-8c07d15e9a36
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -58,7 +58,7 @@ $ErrorActionPreference = 'Stop'
 # The PowerShell floor declared in automation/Yuruna.Requirement.yml, as a bare
 # version number. A two-key line read rather than powershell-yaml: that module
 # is a row of this report, so the report cannot depend on it being installed.
-function Get-PowerShellFloor {
+function Get-PowerShellMinimumVersion {
     [CmdletBinding()]
     [OutputType([string])]
     param([string]$Path = (Join-Path $PSScriptRoot '../automation/Yuruna.Requirement.yml'))
@@ -83,7 +83,7 @@ function Get-PowerShellFloor {
 # outside what the harness supports at all.
 $Rows = @(
     @{ Name = 'pwsh'; Kind = 'command'; Command = 'pwsh'; Required = $true
-       MinVersion = Get-PowerShellFloor; RequiredMinVersion = '7.4'
+       MinVersion = Get-PowerShellMinimumVersion; RequiredMinVersion = '7.4'
        Gate = 'every PowerShell gate and the whole suite'
        Missing = 'nothing can run' }
     @{ Name = 'git'; Kind = 'command'; Command = 'git'; Required = $true
@@ -108,7 +108,7 @@ $Rows = @(
        Gate = 'tools/Invoke-GoTest.ps1'
        Missing = 'every service binary and the shared i18n package go unbuilt and untested' }
     @{ Name = 'node'; Kind = 'command'; Command = 'node'; Required = $false
-       Gate = 'tools/Invoke-JsTest.ps1'
+       Gate = 'tools/Invoke-JavaScriptTest.ps1'
        Missing = 'the JavaScript suites report as run and assert nothing' }
     @{ Name = 'shellcheck'; Kind = 'command'; Command = 'shellcheck'; Required = $false
        VersionArgs = @('--version')

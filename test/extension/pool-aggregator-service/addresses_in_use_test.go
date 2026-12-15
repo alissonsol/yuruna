@@ -87,7 +87,7 @@ func TestAddressMetricsDoNotClaimAPoolVerdict(t *testing.T) {
 	v := s.view()
 	for i, ip := range []string{"192.0.2.5", "192.0.2.6", "192.0.2.7"} {
 		id := fmt.Sprintf("42a%029d", i)
-		v.Hosts[id] = &hostView{HostId: id, CurrentIP: ip}
+		v.Hosts[id] = &hostView{HostID: id, CurrentIP: ip}
 	}
 	v.RecordAddressScan(map[string]bool{"192.0.2.1": true, "192.0.2.2": true, "192.0.2.3": true, "192.0.2.4": true, "192.0.2.5": true}, false, time.Now())
 	rec := httptest.NewRecorder()

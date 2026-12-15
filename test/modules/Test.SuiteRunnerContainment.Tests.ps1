@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4237ad83-6e92-4eb7-a7bf-243c8271c38d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -144,7 +144,7 @@ Describe 'direct' {
 }
 '@
             Set-Content -LiteralPath $suite -Value $body -Encoding utf8NoBOM
-            $shim = Join-Path (Split-Path -Parent $script:Runner) '_InvokeOneSuite.ps1'
+            $shim = Join-Path (Split-Path -Parent $script:Runner) 'Invoke-SingleTestSuite.ps1'
             $xml = Join-Path $root 'direct.xml'
             # Clear the variables a surrounding runner set, so the shim sees a direct run.
             $saved = Save-YurunaTestEnvironment -Name 'YURUNA_TEST_TEMP_ROOT', 'TMPDIR', 'TMP', 'TEMP', 'DOTNET_EnableDiagnostics'
@@ -340,7 +340,7 @@ Describe 'shim scope' {
 }
 '@
             Set-Content -LiteralPath $suite -Value $body -Encoding utf8NoBOM
-            $shim = Join-Path (Split-Path -Parent $script:Runner) '_InvokeOneSuite.ps1'
+            $shim = Join-Path (Split-Path -Parent $script:Runner) 'Invoke-SingleTestSuite.ps1'
             $xmlPath = Join-Path $root 'direct.xml'
             $savedTempRoot = Save-YurunaTestEnvironment -Name 'YURUNA_TEST_TEMP_ROOT'
             try {
@@ -400,7 +400,7 @@ Describe 'startup JIT profile containment' {
                 $run.Result.totals.tests | Should -Be 2
                 $run.Result.totals.failed | Should -Be 0
             } else {
-                $shim = Join-Path (Split-Path -Parent $script:Runner) '_InvokeOneSuite.ps1'
+                $shim = Join-Path (Split-Path -Parent $script:Runner) 'Invoke-SingleTestSuite.ps1'
                 $xmlPath = Join-Path $root 'direct.xml'
                 $savedTempRoot = Save-YurunaTestEnvironment -Name 'YURUNA_TEST_TEMP_ROOT'
                 try {

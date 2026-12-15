@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c7e015-6b28-4d3f-9a47-1e6c8b02df95
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -122,14 +122,14 @@ if ($targets.Count -eq 0) {
     exit 2
 }
 
-# Test-Utf8TextByte in Yuruna.Common uses a throwing decoder, so an invalid
+# Get-Utf8TextIssue in Yuruna.Common uses a throwing decoder, so an invalid
 # sequence surfaces instead of becoming a replacement character.
 $failures = [System.Collections.Generic.List[string]]::new()
 
 foreach ($file in $targets) {
     $rel = ([IO.Path]::GetRelativePath($RepoRoot, $file)) -replace '\\', '/'
     $bytes = [IO.File]::ReadAllBytes($file)
-    $problems = @(Test-Utf8TextByte -Bytes $bytes)
+    $problems = @(Get-Utf8TextIssue -Bytes $bytes)
 
     if ($problems.Count -eq 0) {
         if (-not $Quiet) { Write-Output "PASS  $rel" }

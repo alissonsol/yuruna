@@ -29,10 +29,11 @@ import (
 type stubKind int
 
 const (
-	stubEcho   stubKind = iota // records its arguments, prints url.txt, exits 0
-	stubFail                   // writes to stderr and exits non-zero
-	stubHang                   // sleeps far past any timeout under test
-	stubRefuse                 // prints a refusal to STDOUT and exits 147, stderr silent
+	stubEcho     stubKind = iota // records its arguments, prints url.txt, exits 0
+	stubFail                     // writes to stderr and exits non-zero
+	stubHang                     // sleeps far past any timeout under test
+	stubRefuse                   // prints a refusal to STDOUT and exits 147, stderr silent
+	stubSentinel                 // Microsoft's refusal, distinct from other exit 3 errors
 )
 
 type fidoStub struct {
@@ -63,6 +64,10 @@ var stubBodies = map[stubKind][2]string{
 		// via Write-Host and the exit code is 403, which the OS reports as 147.
 		"@echo off\r\necho Error: This feature is not available on this platform.\r\nexit /b 147\r\n",
 		"#!/bin/sh\necho 'Error: This feature is not available on this platform.'\nexit 147\n",
+	},
+	stubSentinel: {
+		"@echo off\r\necho Error: Sentinel marked this request as rejected.\r\nexit /b 3\r\n",
+		"#!/bin/sh\necho 'Error: Sentinel marked this request as rejected.'\nexit 3\n",
 	},
 }
 
@@ -121,7 +126,7 @@ const (
 
 // --- REGION: Invocation shape
 func TestFidoParametersMirrorTheHostGetImageScripts(t *testing.T) {
-	// Verbatim from host/{windows.hyper-v,macos.utm}/guest.windows.11/Get-Image.ps1:
+	// Verbatim from host/{windows.hyper-v,macos.utm}/guest.windows.11/Initialize-GuestImage.ps1:
 	//   & $fidoScript -Win 11 -Lang $languageFilter -Arch x64 -PlatformArch x64 -GetUrl
 	// The pool has to hold the artifact those scripts would have fetched; a
 	// parameter that drifts here means hosts get an edition nobody asked for and
@@ -153,7 +158,7 @@ func TestFidoSuccessParsesTheURLAndPassesTheHostParameters(t *testing.T) {
 	r := &Resolver{Fido: stub.cfg}
 
 	got, err := r.Resolve(context.Background(), ImageID{
-		HostType: HostTypeKVM, ImageKey: KeyWindows11, Arch: ArchAMD64, Variant: VariantStable})
+		HostPlatform: HostPlatformKVM, ImageKey: KeyWindows11, Arch: ArchAMD64, Variant: VariantStable})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -179,7 +184,7 @@ func TestFidoSuccessParsesTheURLAndPassesTheHostParameters(t *testing.T) {
 
 	stub.setURL(t, signedURL1)
 	if _, err := r.Resolve(context.Background(), ImageID{
-		HostType: HostTypeUTM, ImageKey: KeyWindows11, Arch: ArchARM64, Variant: VariantStable}); err != nil {
+		HostPlatform: HostPlatformUTM, ImageKey: KeyWindows11, Arch: ArchARM64, Variant: VariantStable}); err != nil {
 		t.Fatalf("arm64 Resolve: %v", err)
 	}
 	if got := stub.args(t); strings.Join(got, " ") != "-Win 11 -Lang English -Arch arm64 -PlatformArch arm64 -GetUrl" {
@@ -222,7 +227,7 @@ func TestEveryFidoFailureModeLeavesTheFamilyUnavailable(t *testing.T) {
 			return cfg
 		}},
 	}
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyWindows11, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyWindows11, Arch: ArchAMD64, Variant: VariantStable}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			pool := t.TempDir()
@@ -237,6 +242,9 @@ func TestEveryFidoFailureModeLeavesTheFamilyUnavailable(t *testing.T) {
 			// second.
 			if err := a.refreshNow(context.Background(), id, &Progress{}); err == nil {
 				t.Fatal("refreshNow must fail rather than commit an entry with no bytes")
+			}
+			if entry, _ := a.Entry(fixedNow, id); entry.WindowsRefusedUntilUTC != "" {
+				t.Fatalf("generic Fido failure blocked the host resolver: %+v", entry)
 			}
 			if reason := a.familyUnavailable(id); reason == "" {
 				t.Fatal("the family must read as unavailable so hosts fall through to their own path")
@@ -256,11 +264,60 @@ func TestEveryFidoFailureModeLeavesTheFamilyUnavailable(t *testing.T) {
 	}
 }
 
+func TestWindowsRefusalIsScopedToTheRequestedArchitecture(t *testing.T) {
+	now := fixedNow
+	stub := newFidoStub(t, stubSentinel)
+	a := newTestAgent(t, Options{PoolDir: t.TempDir(), Fido: stub.cfg, Now: func() time.Time { return now }})
+	arm := ImageID{HostPlatform: HostPlatformUTM, ImageKey: KeyWindows11, Arch: ArchARM64, Variant: VariantStable}
+	if err := a.refreshNow(t.Context(), arm, &Progress{}); err == nil {
+		t.Fatal("expected a resolver refusal")
+	}
+	if entry, _ := a.Entry(now, arm); entry.WindowsRefusedUntilUTC != fixedNow.Add(fidoFailureTTL).Format(time.RFC3339) {
+		t.Fatalf("missing time-bounded ARM64 refusal: %+v", entry)
+	}
+	if reason := a.familyUnavailable(windowsID); reason != "" {
+		t.Fatalf("ARM64 failure blocked x64: %s", reason)
+	}
+	// A scan or a forced refresh also passes through the origin resolver.
+	// Neither may spend another session when the shorter gate cache expires.
+	now = now.Add(fidoRetryDelay + time.Second)
+	if err := a.refreshNow(t.Context(), arm, &Progress{}); err == nil {
+		t.Fatal("cooldown must still be active")
+	}
+	if entry, _ := a.Entry(now, arm); entry.WindowsRefusedUntilUTC != fixedNow.Add(fidoFailureTTL).Format(time.RFC3339) {
+		t.Fatal("a background refresh retried the refused resolve and extended the cooldown")
+	}
+	if attempt, err := a.FidoTest(t.Context(), ArchAMD64); err != nil || attempt.Error == "" {
+		t.Fatal("expected an independent x64 refusal")
+	}
+	if failures := a.Diagnostics(t.Context()).RememberedFailures; len(failures) != 2 || !failures[0].SentinelRefused || !failures[1].SentinelRefused {
+		t.Fatalf("missing architecture-specific diagnostics: %+v", failures)
+	}
+	// A successful diagnostic for x64 cannot certify ARM64.
+	working := newFidoStub(t, stubEcho)
+	working.setURL(t, signedURL1)
+	a.resolver.Fido.Script = working.cfg.Script
+	if attempt, err := a.FidoTest(t.Context(), ArchAMD64); err != nil || attempt.Error != "" {
+		t.Fatalf("x64 failed: %+v, %v", attempt, err)
+	}
+	entry, _ := a.Entry(now, arm)
+	if entry.State != StateUnavailable || entry.ManualFallback == nil || !strings.Contains(entry.ManualFallback.Folder, "arm64.stable") {
+		t.Fatalf("ARM64 manual recovery lost: %+v", entry)
+	}
+	if got := a.Ensure(now, arm, Fingerprint{}); got.HTTPStatus != http.StatusNotFound {
+		t.Fatalf("a repeated ensure must not spend another session: %+v", got)
+	}
+	now = fixedNow.Add(fidoFailureTTL)
+	if reason := a.familyUnavailable(arm); reason != "" {
+		t.Fatalf("a past refusal still blocks normal resolution: %s", reason)
+	}
+}
+
 func TestFidoHangIsCutByTheTimeout(t *testing.T) {
 	stub := newFidoStub(t, stubHang)
 	stub.cfg.Timeout = 300 * time.Millisecond
 	a := newTestAgent(t, Options{PoolDir: t.TempDir(), Fido: stub.cfg})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyWindows11, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyWindows11, Arch: ArchAMD64, Variant: VariantStable}
 
 	start := time.Now()
 	_, err := a.resolver.Resolve(context.Background(), id)
@@ -290,7 +347,7 @@ func TestVirtioWinResolvesToThePinnedArchiveURLWithoutTouchingTheNetwork(t *test
 	// reached out at all would mean the redirect chain is back in play.
 	r := NewResolver(&http.Client{Transport: refusingTransport{}})
 	got, err := r.Resolve(context.Background(), ImageID{
-		HostType: HostTypeKVM, ImageKey: KeyVirtioWin, Arch: ArchAMD64, Variant: VariantStable})
+		HostPlatform: HostPlatformKVM, ImageKey: KeyVirtioWin, Arch: ArchAMD64, Variant: VariantStable})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -313,7 +370,7 @@ func TestVirtioWinResolvesToThePinnedArchiveURLWithoutTouchingTheNetwork(t *test
 }
 
 func TestVirtioWinIsRefusedOnArm64(t *testing.T) {
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyVirtioWin, Arch: ArchARM64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyVirtioWin, Arch: ArchARM64, Variant: VariantStable}
 	if Supported(id) {
 		t.Fatal("virtio-win carries x86-64 drivers only; an arm64 identity must be unsupported")
 	}
@@ -340,13 +397,13 @@ func TestSupportedCoversTheNewFamilies(t *testing.T) {
 		want bool
 		why  string
 	}{
-		{ImageID{HostTypeKVM, KeyWindows11, ArchAMD64, VariantStable}, true, "the KVM host gains a Windows ISO path it never had"},
-		{ImageID{HostTypeUTM, KeyWindows11, ArchARM64, VariantStable}, true, "UTM installs the ARM64 build"},
-		{ImageID{HostTypeHyperV, KeyWindows11, ArchAMD64, VariantStable}, true, "Hyper-V installs the x64 build"},
-		{ImageID{HostTypeKVM, KeyWindows11, ArchAMD64, VariantDaily}, false, "Windows has no daily preference"},
-		{ImageID{HostTypeKVM, KeyVirtioWin, ArchAMD64, VariantStable}, true, "the pinned archive is x86-64"},
-		{ImageID{HostTypeKVM, KeyVirtioWin, ArchARM64, VariantStable}, false, "the bundle has no arm64 drivers"},
-		{ImageID{HostTypeKVM, KeyVirtioWin, ArchAMD64, VariantDaily}, false, "virtio-win has no daily preference"},
+		{ImageID{HostPlatformKVM, KeyWindows11, ArchAMD64, VariantStable}, true, "the KVM host gains a Windows ISO path it never had"},
+		{ImageID{HostPlatformUTM, KeyWindows11, ArchARM64, VariantStable}, true, "UTM installs the ARM64 build"},
+		{ImageID{HostPlatformHyperV, KeyWindows11, ArchAMD64, VariantStable}, true, "Hyper-V installs the x64 build"},
+		{ImageID{HostPlatformKVM, KeyWindows11, ArchAMD64, VariantDaily}, false, "Windows has no daily preference"},
+		{ImageID{HostPlatformKVM, KeyVirtioWin, ArchAMD64, VariantStable}, true, "the pinned archive is x86-64"},
+		{ImageID{HostPlatformKVM, KeyVirtioWin, ArchARM64, VariantStable}, false, "the bundle has no arm64 drivers"},
+		{ImageID{HostPlatformKVM, KeyVirtioWin, ArchAMD64, VariantDaily}, false, "virtio-win has no daily preference"},
 	}
 	for _, tc := range cases {
 		if got := Supported(tc.id); got != tc.want {
@@ -455,7 +512,7 @@ func TestASignedURLRefreshDoesNotRedownloadUnchangedBytes(t *testing.T) {
 		Transport: fixtureTransport{base: http.DefaultTransport, host: u.Host},
 		Fido:      stub.cfg,
 	})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyWindows11, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyWindows11, Arch: ArchAMD64, Variant: VariantStable}
 
 	if err := a.refreshNow(context.Background(), id, &Progress{}); err != nil {
 		t.Fatalf("first refresh: %v", err)
@@ -505,10 +562,10 @@ func TestTheCatalogExplainsAnUnavailableBestEffortFamily(t *testing.T) {
 	rows, _ := a.Catalog(fixedNow)
 	byKey := map[string]CatalogEntry{}
 	for _, row := range rows {
-		byKey[row.ImageKey+"/"+row.HostType] = row
+		byKey[row.ImageKey+"/"+row.HostPlatform] = row
 	}
 
-	win, ok := byKey[KeyWindows11+"/"+HostTypeKVM]
+	win, ok := byKey[KeyWindows11+"/"+HostPlatformKVM]
 	if !ok {
 		t.Fatal("a best-effort family must still have a row: a table that simply omits it reads as a feature that does not exist")
 	}
@@ -524,9 +581,9 @@ func TestTheCatalogExplainsAnUnavailableBestEffortFamily(t *testing.T) {
 
 	// virtio-win is best-effort too, but it needs no external tooling, so it is
 	// simply not fetched yet. The two must not read the same.
-	virtio, ok := byKey[KeyVirtioWin+"/"+HostTypeKVM]
+	virtio, ok := byKey[KeyVirtioWin+"/"+HostPlatformKVM]
 	if !ok {
-		t.Fatal("the KVM host type must carry a virtio-win row")
+		t.Fatal("the KVM host platform must carry a virtio-win row")
 	}
 	if !virtio.BestEffort || virtio.UnavailableReason != "" || virtio.State != StateAbsent {
 		t.Errorf("virtio-win row = %+v, want best-effort, absent and unexplained-by-nothing", virtio)
@@ -554,18 +611,18 @@ func TestTheCatalogExplainsAnUnavailableBestEffortFamily(t *testing.T) {
 
 func TestBestEffortRowsExistWithoutConsumingSeedBandwidth(t *testing.T) {
 	seeded := map[string]bool{}
-	for _, id := range SeedTargets(HostTypes) {
+	for _, id := range SeedTargets(HostPlatforms) {
 		seeded[id.Key()] = true
 	}
 	cataloged := map[string]bool{}
-	for _, id := range CatalogTargets(HostTypes) {
+	for _, id := range CatalogTargets(HostPlatforms) {
 		cataloged[id.Key()] = true
 	}
 	want := []ImageID{
-		{HostTypeHyperV, KeyWindows11, ArchAMD64, VariantStable},
-		{HostTypeKVM, KeyWindows11, ArchAMD64, VariantStable},
-		{HostTypeKVM, KeyVirtioWin, ArchAMD64, VariantStable},
-		{HostTypeUTM, KeyWindows11, ArchARM64, VariantStable},
+		{HostPlatformHyperV, KeyWindows11, ArchAMD64, VariantStable},
+		{HostPlatformKVM, KeyWindows11, ArchAMD64, VariantStable},
+		{HostPlatformKVM, KeyVirtioWin, ArchAMD64, VariantStable},
+		{HostPlatformUTM, KeyWindows11, ArchARM64, VariantStable},
 	}
 	for _, id := range want {
 		if seeded[id.Key()] {
@@ -577,10 +634,10 @@ func TestBestEffortRowsExistWithoutConsumingSeedBandwidth(t *testing.T) {
 	}
 	// UTM runs arm64, where the driver bundle does not exist, so no row is
 	// offered rather than one that could only ever refuse.
-	if cataloged[(ImageID{HostTypeUTM, KeyVirtioWin, ArchARM64, VariantStable}).Key()] {
-		t.Error("virtio-win must not appear for an arm64 host type")
+	if cataloged[(ImageID{HostPlatformUTM, KeyVirtioWin, ArchARM64, VariantStable}).Key()] {
+		t.Error("virtio-win must not appear for an arm64 host platform")
 	}
-	for _, id := range BestEffortTargets(HostTypes) {
+	for _, id := range BestEffortTargets(HostPlatforms) {
 		if !Supported(id) {
 			t.Errorf("cataloged %s is not supported, so its row could only ever refuse", id)
 		}
@@ -594,7 +651,7 @@ func TestAServableWindowsEntrySurvivesFidoGoingAway(t *testing.T) {
 	cfg := newFidoStub(t, stubEcho).cfg
 	cfg.Script = filepath.Join(t.TempDir(), "Fido.ps1")
 	a := newTestAgent(t, Options{PoolDir: t.TempDir(), Fido: cfg})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyWindows11, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyWindows11, Arch: ArchAMD64, Variant: VariantStable}
 	mustCommit(t, a.store, id, signedName, "abcdef0123456789", 4096, fixedNow)
 
 	res := a.Ensure(fixedNow, id, Fingerprint{})
@@ -628,19 +685,19 @@ func TestHeadOfKeepsCompleteUTF8Boundary(t *testing.T) {
 	}
 }
 
-// An identity the host type cannot use is unsupported: an arch it does not run,
+// An identity the host platform cannot use is unsupported: an arch it does not run,
 // or a best-effort family it does not take, is media no guest boots from.
-func TestSupportedRefusesWhatTheHostTypeCannotUse(t *testing.T) {
+func TestSupportedRefusesWhatTheHostPlatformCannotUse(t *testing.T) {
 	cases := []struct {
 		id   ImageID
 		want bool
 		why  string
 	}{
-		{ImageID{HostTypeUTM, KeyUbuntuServer26, ArchAMD64, VariantStable}, false, "UTM runs arm64 guests only"},
-		{ImageID{HostTypeUTM, KeyUbuntuServer26, ArchARM64, VariantStable}, true, "UTM runs arm64 guests"},
-		{ImageID{HostTypeHyperV, KeyVirtioWin, ArchAMD64, VariantStable}, false, "Hyper-V guests use Microsoft's own drivers"},
-		{ImageID{HostTypeUTM, KeyVirtioWin, ArchARM64, VariantStable}, false, "UTM installs its guest tools instead"},
-		{ImageID{"no.such.host", KeyUbuntuServer26, ArchAMD64, VariantStable}, false, "an unknown host type runs nothing"},
+		{ImageID{HostPlatformUTM, KeyUbuntuServer26, ArchAMD64, VariantStable}, false, "UTM runs arm64 guests only"},
+		{ImageID{HostPlatformUTM, KeyUbuntuServer26, ArchARM64, VariantStable}, true, "UTM runs arm64 guests"},
+		{ImageID{HostPlatformHyperV, KeyVirtioWin, ArchAMD64, VariantStable}, false, "Hyper-V guests use Microsoft's own drivers"},
+		{ImageID{HostPlatformUTM, KeyVirtioWin, ArchARM64, VariantStable}, false, "UTM installs its guest tools instead"},
+		{ImageID{"no.such.host", KeyUbuntuServer26, ArchAMD64, VariantStable}, false, "an unknown host platform runs nothing"},
 	}
 	for _, tc := range cases {
 		if got := Supported(tc.id); got != tc.want {

@@ -148,8 +148,8 @@ configMaps, pods etc.); ao obter o comportamento pretendido, registre-o como
 instruções `kubectl patch`.
 
 **Depurando o localhost** -- redefinir o cluster Kubernetes do Docker e
-reconectar os contextos costuma ajudar. `automation/context-copy.ps1
--sourceContext <src> -destinationContext <dst>`; os nomes de contexto
+reconectar os contextos costuma ajudar. `automation/Copy-KubernetesContext.ps1
+-SourceContext <src> -DestinationContext <dst>`; os nomes de contexto
 estão em `resources.output.yml`. Veja
 [docker/for-mac#4903](https://github.com/docker/for-mac/issues/4903).
 
@@ -160,7 +160,7 @@ estão em `resources.output.yml`. Veja
 interpretada, não pela string do nome de arquivo** --
 `Resolve-UbuntuServerStableImage` em
 [`host/modules/Yuruna.UbuntuImage.psm1`](../../host/modules/Yuruna.UbuntuImage.psm1)
-(consumido por todo `Get-Image.ps1` de cada convidado em Hyper-V, UTM e
+(consumido por todo `Initialize-GuestImage.ps1` de cada convidado em Hyper-V, UTM e
 KVM -- noble + resolute) resolve a ISO "estável mais recente" casando a
 expressão regular `ubuntu-[\d.]+-live-server-<arch>\.iso` com a listagem
 do diretório do release e depois ordenando as correspondências pela
@@ -182,8 +182,8 @@ compartilhado afeta todos os chamadores de cada convidado.
 
 Criar um pwsh filho com qualquer fluxo padrão redirecionado (inclusive
 `& pwsh ... *> $null`)
-liga a herança de handles para esse filho. `Invoke-HostServiceBounce` em
-[`test/modules/Test.ConfigServiceSync.psm1`](../../test/modules/Test.ConfigServiceSync.psm1)
+liga a herança de handles para esse filho. `Restart-HostService` em
+[`test/modules/Test.HostConfigSync.psm1`](../../test/modules/Test.HostConfigSync.psm1)
 executa `Start-HostService.ps1 -Restart` em um pwsh filho, e o serviço
 de status que ele inicia é um neto que sobrevive ao reinício por design.
 Com a herança ligada, esse serviço herda a ponta de escrita do pipe de
@@ -225,15 +225,15 @@ A armadilha dispara nos dois sentidos:
 
 - **O chamador perde sua visão.** `Initialize-YurunaHost` (de
   `test/modules/Test.HostContract.psm1`) desce em cascata até
-  `host/<host type>/modules/Yuruna.Host.psm1`, que importa de forma
-  aninhada o `test/modules/Test.CachingProxyService.psm1` **sem** `-Global`.
-  Qualquer script que tenha importado o `Test.CachingProxyService` para si
-  perde `Read-CachingProxyServiceState`, `Save-CachingProxyServiceState`,
-  `Invoke-CachingProxyServiceProbe` e `Get-CachingProxyServiceStatePath` no
+  `host/<host platform>/modules/Yuruna.Host.psm1`, que importa de forma
+  aninhada o `test/modules/Test.CachingProxy.psm1` **sem** `-Global`.
+  Qualquer script que tenha importado o `Test.CachingProxy` para si
+  perde `Read-CachingProxyState`, `Save-CachingProxyState`,
+  `Invoke-CachingProxyServiceProbe` e `Get-CachingProxyStatePath` no
   instante em que `Initialize-YurunaHost` roda.
 - **Módulos alheios perdem a deles.** Um script invocado com `&` a partir
   de um contexto de módulo (o executor de ciclo interno chamando
-  `Remove-TestVMFiles.ps1`, ou o serviço do hospedeiro chamando o contrato de
+  `Remove-TestVM.ps1`, ou o serviço do hospedeiro chamando o contrato de
   hospedeiro) que faz uma importação `-Force` *sem* `-Global` tira o módulo da
   tabela global para todo módulo não relacionado, de modo que uma chamada
   posterior ao contrato vinda de `Test.SequenceEngine` não resolve. Essa é
@@ -244,10 +244,10 @@ toda chamada a `Initialize-YurunaHost` e antes de tocar nos exports
 afetados, e sempre passe `-Global` quando um script que pode ser invocado
 a partir de um contexto de módulo importar um módulo compartilhado.
 
-Locais que dependem dessa ordem: `test/service/Start-CachingProxyServiceVM.ps1`,
-`test/service/Stop-CachingProxyServiceVM.ps1`, `test/service/Repair-CachingProxyServiceForwarder.ps1`,
-`test/Test-CachingProxyService.ps1`, `test/service/Start-HostService.ps1`,
-`test/Remove-TestVMFiles.ps1`, `test/lab/Set-LabToken.ps1`.
+Locais que dependem dessa ordem: `test/service/Start-CacheVM.ps1`,
+`test/service/Stop-CacheVM.ps1`, `test/service/Repair-CachingProxyForwarder.ps1`,
+`test/Test-CachingProxy.ps1`, `test/service/Start-HostService.ps1`,
+`test/Remove-TestVM.ps1`, `test/lab/Register-LabHost.ps1`.
 
 Os sintomas de uma reimportação faltando são silenciosos, porque o `try`
 ao redor normalmente engole o erro de resolução:
@@ -255,9 +255,9 @@ ao redor normalmente engole o erro de resolução:
 - `Start-HostService.ps1` deixa `runtime/caching-proxy-service.txt` com o
   que a execução anterior escreveu, então o banner da página de status
   informa "not detected" enquanto o banner do próprio executor -- rodando
-  na sessão do `Yuruna.Host`, onde `Read-CachingProxyServiceState` *está*
+  na sessão do `Yuruna.Host`, onde `Read-CachingProxyState` *está*
   visível -- informa corretamente "detected".
-- `Start-CachingProxyServiceVM.ps1` deixa de persistir o IP de cache
+- `Start-CacheVM.ps1` deixa de persistir o IP de cache
   descoberto, então os provisionadores de convidado e o caminho rápido do
   serviço do hospedeiro refazem a descoberta completa a cada ciclo.
 
@@ -273,7 +273,7 @@ está rodando: um chamador que confia nele anuncia um serviço que não
 existe e depois culpa o que rodar em seguida (cloud-init, a compilação de
 um daemon, uma montagem NAS) por um convidado que nunca inicializou.
 
-A correção é verificar a transição em vez do código de saída: o `Start-VM`
+A correção é verificar a transição em vez do código de saída: o `Start-YurunaVM`
 (`Start-UtmVM`) do contrato de hospedeiro tenta de novo e interpreta o
 `utmctl status`, e toda subida de serviço o acompanha com
 `Wait-VMRunning` antes de fazer qualquer coisa adiante. Não improvise
@@ -407,6 +407,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.13
+Última revisão: 2026.12.14
 
 Voltar para [Yuruna](../../README.md)

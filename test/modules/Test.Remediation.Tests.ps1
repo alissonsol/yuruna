@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42430431-3a59-45e7-9caa-8e653f023904
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -157,7 +157,7 @@ Describe 'Invoke-Remediation carries the last guest retry that gave up during th
             Assert-Equal -Expected 2400.289 -Actual $emitted[0].causeRetryExhausted.logEndSeconds -Because 'the stamps tell a retry the step continued past'
             Assert-False ($emitted[1].Contains('causeRetryExhausted')) 'a record without a retry that gave up carries no such field'
             foreach ($emit in $emitted) {
-                $violations = @(Test-CycleEventSchema -Record ([hashtable]$emit))
+                $violations = @(Get-CycleEventSchemaViolation -Record ([hashtable]$emit))
                 Assert-Equal -Expected 0 -Actual $violations.Count -Because "schema violations: $($violations -join '; ')"
             }
         } finally {
@@ -290,9 +290,9 @@ Describe 'Invoke-Remediation names the wedged kernel for guest_kernel_stalled' {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test helper: returns an in-memory failure record.')]
             [OutputType([hashtable])]
-            param([string]$ActionVerb, [string[]]$KernelFaults = @(), [string[]]$SilentProcessors = @(), [int]$LivelockedSeconds = 0)
+            param([string]$StepAction, [string[]]$KernelFaults = @(), [string[]]$SilentProcessors = @(), [int]$LivelockedSeconds = 0)
             return @{
-                failureClass = 'guest_kernel_stalled'; severity = 'hard'; vmName = 'test-guest-01'; actionVerb = $ActionVerb
+                failureClass = 'guest_kernel_stalled'; severity = 'hard'; vmName = 'test-guest-01'; actionVerb = $StepAction
                 context = @{ causeDetail = @{
                     progressAdvisory = @{ verdict = 'insufficient-evidence'; kernelFaults = $KernelFaults }
                     guestLivelock = @{ verdict = $(if ($LivelockedSeconds) { 'livelocked' } else { 'not-livelocked' }); livelockedSeconds = $LivelockedSeconds
@@ -307,7 +307,7 @@ Describe 'Invoke-Remediation names the wedged kernel for guest_kernel_stalled' {
         @{ Verb = 'waitForAndEnter' }, @{ Verb = 'passwdPrompt' }, @{ Verb = 'retry' }
     ) {
         param($Verb)
-        $r = Invoke-Remediation -FailureRecord (New-KernelStalledRecord -ActionVerb $Verb -KernelFaults @('rcu-stall') -SilentProcessors @('1'))
+        $r = Invoke-Remediation -FailureRecord (New-KernelStalledRecord -StepAction $Verb -KernelFaults @('rcu-stall') -SilentProcessors @('1'))
         $r.FailureClass | Should -BeExactly 'guest_kernel_stalled'
         $r.Recommendation | Should -BeExactly 'retry_with_backoff' -Because 'the next attempt boots the guest again'
         $r.Rationale | Should -Match 'test-guest-01'
@@ -320,7 +320,7 @@ Describe 'Invoke-Remediation names the wedged kernel for guest_kernel_stalled' {
     }
 
     It 'names how long every processor was held in the hypervisor' {
-        $r = Invoke-Remediation -FailureRecord (New-KernelStalledRecord -ActionVerb 'fetchAndExecute' -LivelockedSeconds 345)
+        $r = Invoke-Remediation -FailureRecord (New-KernelStalledRecord -StepAction 'fetchAndExecute' -LivelockedSeconds 345)
         $r.Rationale | Should -Match 'kernel reports: -;'
         $r.Rationale | Should -Match 'held in the hypervisor: 345\)'
     }
@@ -341,7 +341,7 @@ Describe 'Invoke-Remediation names a stalled guest display' {
         $r.Rationale | Should -Match '8'
         ($r.Actions -join ' ') | Should -Match 'guestDisplayStallEnd'
         ($r.Actions -join ' ') | Should -Match 'serial-console.log'
-        (Get-AutoRemediationAllowList).Keys | Should -Not -Contain 'guest_display_stalled'
+        (Get-AutomaticRepairAllowList).Keys | Should -Not -Contain 'guest_display_stalled'
         (Get-FailureClassRoute -FailureClass 'guest_display_stalled').WarmResume | Should -BeFalse
     }
 }
@@ -370,8 +370,8 @@ Describe 'Invoke-Remediation reads a page step''s own account' {
     It 'names the class, registers its handler and keeps it out of both recovery routes' {
         @(Get-FailureClassEnum) | Should -Contain 'web_step_failed'
         @(Get-RegisteredFailureClass) | Should -Contain 'web_step_failed'
-        Test-AutoRemediationAllowed -FailureClass 'web_step_failed' | Should -BeFalse
-        (Get-AutoRemediationAllowList).Keys | Should -Not -Contain 'web_step_failed'
+        Test-AutomaticRepairAllowed -FailureClass 'web_step_failed' | Should -BeFalse
+        (Get-AutomaticRepairAllowList).Keys | Should -Not -Contain 'web_step_failed'
         (Get-FailureClassRoute -FailureClass 'web_step_failed').WarmResume | Should -BeFalse
     }
     It 'adds one action naming the account to a page step filed under another class' {
@@ -464,26 +464,35 @@ Describe 'Invoke-Remediation routes the infra-stage failure classes' {
         Assert-True (@($r.Actions).Count -ge 3) 'restart, evidence and resume steps are named'
         Assert-True ([bool](@($r.Actions) -match 'utm-control-snapshot')) 'the reader is sent to the control snapshot'
     }
+    It 'routes missing media to the operator with its architecture and manual drop folder' {
+        $r = Invoke-Remediation -FailureRecord @{ failureClass = 'image_media_required'; severity = 'hard'
+            description = 'Windows 11 ARM64 ISO required. Copy to //nas/images/manual/arm64.stable' }
+        $r.Recommendation | Should -BeExactly 'operator_intervention_required'
+        $r.AutoApply | Should -BeFalse
+        $r.Rationale | Should -Match 'ARM64 ISO'
+        $r.Rationale | Should -Match '//nas/images/manual/arm64.stable'
+        ($r.Actions -join ' ') | Should -Match 'ISO'
+    }
     It 'requires source integrity inspection and never applies a repair automatically' {
         $r = Invoke-Remediation -FailureRecord @{failureClass='source_integrity';severity='hard';description='fixture receipt rejected'}
         $r.Recommendation | Should -BeExactly 'operator_intervention_required'
         $r.AutoApply | Should -BeFalse
         $r.Rationale | Should -Match 'fixture receipt rejected'
         ($r.Actions -join ' ') | Should -Match 'key IDs|receipt|selected SHA'
-        Test-AutoRemediationAllowed -FailureClass 'source_integrity' | Should -BeFalse
+        Test-AutomaticRepairAllowed -FailureClass 'source_integrity' | Should -BeFalse
     }
-    It 'advises a host power-off for vm_not_stopped, not a cold-power-cycle retry the engine refuses around stopVm' {
+    It 'advises a host power-off for vm_not_stopped, not a cold-power-cycle retry the engine refuses around stopVM' {
         # Test-SequenceColdPowerCyclePolicy admits only the first-login flow,
-        # so advice putting stopVm inside that retry sends the operator to
+        # so advice putting stopVM inside that retry sends the operator to
         # a sequence the engine rejects as cold-power-cycle-unsafe-step-shape.
-        $r = Invoke-Remediation -FailureRecord @{ failureClass = 'vm_not_stopped'; severity = 'hard'; vmName = 'test-guest-01'; actionVerb = 'stopVm' }
+        $r = Invoke-Remediation -FailureRecord @{ failureClass = 'vm_not_stopped'; severity = 'hard'; vmName = 'test-guest-01'; actionVerb = 'stopVM' }
         $r.Recommendation | Should -BeExactly 'retry_with_backoff'
         $r.Rationale | Should -Match 'test-guest-01'
         $advice = (@($r.Rationale) + @($r.Actions)) -join ' '
-        $advice | Should -Not -Match 'coldPowerCycle|restartVmBeforeRetry|cold power cycle'
+        $advice | Should -Not -Match 'coldPowerCycle|restartVMBeforeRetry|cold power cycle'
         $actions = $r.Actions -join ' '
         $actions | Should -Match 'Power the VM off from the host'
-        $actions | Should -Match 'stopVm'
+        $actions | Should -Match 'stopVM'
         $actions | Should -Match 'forceOnTimeout: true'
         $actions | Should -Match 'hypervisor'
     }

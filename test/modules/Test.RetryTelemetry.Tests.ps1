@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 429c8653-8e15-44cd-9478-80a69f7afe99
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
     markers into the same events. Both are validated against the real event
     schema.
 .DESCRIPTION
-    Test.EventSchema is imported for Test-CycleEventSchema. The NDJSON sink is a
+    Test.EventSchema is imported for Get-CycleEventSchemaViolation. The NDJSON sink is a
     global Send-CycleEventSafely stub (the module + the extracted function resolve
     it from the global table, Get-Command-guarded). Publish-GuestRetryMarker is
     lifted out of Test.SequenceHandler.psm1 via the parser (no heavy module
@@ -100,7 +100,7 @@ Describe 'Yuruna.Retry structured telemetry' {
             Assert-StringEqual -Actual $global:__RetryEv[1].event -Expected 'retry_exhausted'
             Assert-StringEqual -Actual $global:__RetryEv[1].permanent -Expected $false
             foreach ($ev in $global:__RetryEv) {
-                $v = @(Test-CycleEventSchema -Record ([hashtable]$ev))
+                $v = @(Get-CycleEventSchemaViolation -Record ([hashtable]$ev))
                 Assert-StringEqual -Actual $v.Count -Expected 0 -Because "schema violations on $($ev.event): $($v -join '; ')"
             }
         } finally {
@@ -128,7 +128,7 @@ Describe 'Yuruna.Retry structured telemetry' {
             Assert-StringEqual -Actual $global:__RetryEv[1].basis -Expected 'already-applied'
             Assert-StringEqual -Actual @($global:__RetryEv | Where-Object { $_.event -eq 'retry_exhausted' }).Count -Expected 0 -Because 'nothing was exhausted'
             foreach ($ev in $global:__RetryEv) {
-                $v = @(Test-CycleEventSchema -Record ([hashtable]$ev))
+                $v = @(Get-CycleEventSchemaViolation -Record ([hashtable]$ev))
                 Assert-StringEqual -Actual $v.Count -Expected 0 -Because "schema violations on $($ev.event): $($v -join '; ')"
             }
         } finally {
@@ -243,7 +243,7 @@ Describe 'Publish-GuestRetryMarker (guest bash marker -> NDJSON)' {
             Assert-StringEqual -Actual $global:__RetryEv[0].guestKey -Expected 'guest.ubuntu.server.26'
             Assert-StringEqual -Actual $global:__RetryEv[2].permanent -Expected $true
             foreach ($ev in $global:__RetryEv) {
-                $v = @(Test-CycleEventSchema -Record ([hashtable]$ev))
+                $v = @(Get-CycleEventSchemaViolation -Record ([hashtable]$ev))
                 Assert-StringEqual -Actual $v.Count -Expected 0 -Because "schema violations: $($v -join '; ')"
             }
         } finally {
@@ -293,7 +293,7 @@ Describe 'Publish-GuestRetryMarker (guest bash marker -> NDJSON)' {
                 Assert-StringEqual -Actual $ev.origin -Expected 'guest'
                 Assert-StringEqual -Actual $ev.stepInvocationId -Expected 'step-7'
                 Assert-StringEqual -Actual $ev.vmName -Expected 'test-a'
-                $v = @(Test-CycleEventSchema -Record ([hashtable]$ev))
+                $v = @(Get-CycleEventSchemaViolation -Record ([hashtable]$ev))
                 Assert-StringEqual -Actual $v.Count -Expected 0 -Because "schema violations on $($ev.event): $($v -join '; ')"
             }
         } finally {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42029610-1d57-467e-bf3b-f8b731e657c1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@ BeforeAll {
         $ready = Invoke-BoundedNativeCommand -FilePath $script:Python -ArgumentList @('-I', '-c', 'import sys; assert sys.version_info >= (3, 6)') -TimeoutSeconds 3
         if (-not (Test-BoundedNativeResultComplete -Result $ready) -or $ready.ExitCode -ne 0) { $script:Python = $null }
     }
-    $script:Helper = Join-Path $PSScriptRoot 'Test.KvmText.py'
+    $script:Helper = Join-Path $PSScriptRoot 'send_kvm_text.py'
     function Invoke-KvmPythonTest {
         param([string]$Body, [int]$TimeoutSeconds = 10)
         $prefix = @'
@@ -356,6 +356,6 @@ helper.send(request,library)
         $result.TimedOut | Should -BeTrue
         $result.ElapsedMs | Should -BeLessThan 4000
         $result.KillFailed | Should -BeFalse -Because ($result | ConvertTo-Json -Compress)
-        Get-Process -ID $result.ProcessId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        Get-Process -ID $result.ProcessID -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
     }
 }

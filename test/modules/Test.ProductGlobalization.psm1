@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 428d1b23-c8e7-48f8-a3e7-5ef40beb397d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -41,10 +41,10 @@ function Invoke-ProductGlobalizationCheck {
         } elseif ($Kind -eq 'Go') {
             $output = & $powerShell -NoProfile -File (Join-Path $root 'tools/Invoke-GoTest.ps1') -Path $Path 2>&1 | Out-String
         } elseif ($Kind -eq 'JsTest') {
-            $output = & $powerShell -NoProfile -File (Join-Path $root 'tools/Invoke-JsTest.ps1') -Path $Path -Quiet 2>&1 | Out-String
+            $output = & $powerShell -NoProfile -File (Join-Path $root 'tools/Invoke-JavaScriptTest.ps1') -Path $Path -Quiet 2>&1 | Out-String
         } else {
             $resultPath = Join-Path ([IO.Path]::GetTempPath()) ('yuruna-product-' + [guid]::NewGuid().ToString('N') + '.xml')
-            $output = & $powerShell -NoProfile -File (Join-Path $root 'tools/_InvokeOneSuite.ps1') -Suite (Join-Path $root $Path) -Xml $resultPath 2>&1 | Out-String
+            $output = & $powerShell -NoProfile -File (Join-Path $root 'tools/Invoke-SingleTestSuite.ps1') -Suite (Join-Path $root $Path) -Xml $resultPath 2>&1 | Out-String
         }
         if ($LASTEXITCODE -ne 0) { throw "$Kind product check failed ($Path): $output" }
         if ($Kind -eq 'Pester') {

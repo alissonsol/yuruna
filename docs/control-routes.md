@@ -45,7 +45,7 @@ there to guard.
 
 The listener reads these guards, and the proof scope each route accepts, from one
 table: `Get-StatusControlRouteGuard` in
-[Test.StatusControlRoute.psm1](../test/modules/Test.StatusControlRoute.psm1). A new
+[Test.HostControlRoute.psm1](../test/modules/Test.HostControlRoute.psm1). A new
 state-changing route is guarded by adding its row there; a route missing from the
 table is a read route.
 
@@ -155,7 +155,7 @@ see item 5 in the 403 table below.
 **2. Enroll the host.**
 
 ```
-pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -BounceHostService
+pwsh test/lab/Register-LabHost.ps1 -LabToken <code> -RestartHostService
 ```
 
 The script redeems the code at the aggregator's `POST /api/v1/lab-token` and stores the
@@ -175,7 +175,7 @@ value on a host that stopped running a proxy of its own -- is passed over instea
 consuming the enrollment on a timeout. When none answers, probing continues for up to two
 minutes, so a momentary outage does not cost you a code; a claim that loses its probe is
 replaced with the address that won, so the next run does not pay for it again. When nothing
-answers at all, the script asks for the address (or takes `-CachingProxyService <address>`).
+answers at all, the script asks for the address (or takes `-CachingProxyAddress <address>`).
 When this host already has a `config/current/test.config.yml`, that answer is written to
 `vmStart.cachingProxyIPAddress` and binds the host to this lab's proxy from then on. On a machine
 so new it has no config file yet, the address is used for this enrollment only -- the
@@ -186,7 +186,7 @@ The script is idempotent -- a lost token, a rebuilt proxy, or a doubtful host st
 fixed by reading the current code and running it again. It declares the `users.yml` vault
 key, stores the token, and verifies the round trip through the same lookup the control
 gate performs -- so a key stored under one name and read under another (a silent `403`)
-cannot happen. `-BounceHostService` restarts the host service so the token takes
+cannot happen. `-RestartHostService` restarts the host service so the token takes
 effect immediately instead of at the next cycle; `-WhatIf` previews without touching the
 vault. The vault writes are sub-second; the restart is the slow part (it re-asserts the
 caching proxy port map and waits for the port to answer), so expect tens of
@@ -197,7 +197,7 @@ Bringing a **new** host into the pool? Enroll it first, then sync its config -- 
 reads the just-stored token from this host's own vault to fetch credentials:
 
 ```
-pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService <proxy> -BounceHostService
+pwsh test/lab/Register-LabHost.ps1 -LabToken <code> -CachingProxyAddress <proxy> -RestartHostService
 pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host>
 ```
 
@@ -234,7 +234,7 @@ scheme when the UI builds a link from the configured URL.
 
 Following the link opens the host's status page in every state -- it is the *control* that
 is withheld, not the view. The cell refreshes on the aggregator's poll (30 s), so a host
-flips to **remote** within about a minute of `Set-LabToken.ps1` finishing -- the same beat
+flips to **remote** within about a minute of `Register-LabHost.ps1` finishing -- the same beat
 as the *Lab token* tile above it.
 
 The *Extension hosts* table has no Control cell: its rows include hosts running only an
@@ -311,15 +311,15 @@ message, and the status pages render it in place of a bare `HTTP 403`:
    lasts about 15 minutes.
 3. **The host has no `internal-auth-key` vault entry** (or an empty vault key) -- non-loopback
    control is refused by design until the host is enrolled. Read the current Lab token off
-   the dashboard and run `pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -BounceHostService`
+   the dashboard and run `pwsh test/lab/Register-LabHost.ps1 -LabToken <code> -RestartHostService`
    ([Enabling remote control on a host](#enabling-remote-control-on-a-host) above).
 4. **The host's token does not match the proxy's** -- typically a host enrolled against a
    proxy since rebuilt with a new token. Re-enroll: read the current Lab token off the
-   dashboard and re-run `Set-LabToken.ps1`.
+   dashboard and re-run `Register-LabHost.ps1`.
 5. **The proxy is minting nothing.** The *Lab token* tile shows `off`, and the aggregator
    holds an empty token -- a proxy built by a version that did not auto-mint one, or a build
    whose vault store failed (its warning names this). Confirm from the host --
-   `curl -sI '<aggregator>/go/host?host=<hostId>'` shows a `Location:` with **no `#yctl=`
+   `curl -sI '<aggregator>/go/host?host=<hostID>'` shows a `Location:` with **no `#yctl=`
    fragment**, and `curl -sk -X POST '<aggregator>/ingest'` answers `503 ingest disabled`.
    Fix by rebuilding the cache VM (the build mints and stores a token when none exists), or
    by writing the host's stored value into `/etc/yuruna/internal-auth.key` there. A stale
@@ -388,7 +388,7 @@ The two are not the same tool, and the difference is what keeps running:
 | Use it to | stop the lab, walk away, work on the host | freeze a specific guest you are about to inspect |
 
 **A step-pause holds the runner, not the guest.** The gate also fires at
-`[sequence start]` -- which is *after* `New-VM` and `Start-VM` -- so arming a
+`[sequence start]` -- which is *after* `New-YurunaVM` and `Start-YurunaVM` -- so arming a
 pause before a guest's sequence begins parks a machine that is already booting.
 The guest goes on booting, installing and printing for as long as the hold
 lasts, and anything it prints once and never reprints can scroll out of the
@@ -511,7 +511,7 @@ An always-open read route that answers "can this host be driven remotely, and by
 whose token?" -- the input behind the dashboard's **Control** column:
 
 ```json
-{ "ok": true, "hostId": "<32 hex characters>", "tokenConfigured": true, "tokenTag": "<base64>", "utcNow": "2026-07-29T12:34:56Z",
+{ "ok": true, "hostID": "<32 hex characters>", "tokenConfigured": true, "tokenTag": "<base64>", "utcNow": "2026-07-29T12:34:56Z",
   "repair": { "protocol": 1, "availability": "available", "ceiling": "start-if-stopped",
                "reason": "", "remote": "missing", "state": "idle" },
   "update": { "protocol": 1, "availability": "available", "scopes": "restart",
@@ -531,9 +531,9 @@ Reading the tag does not help forge a proof: every accepted proof signs
 `yuruna-control|proof|v3|<audience>|<scope>|<expiry>`, and the tag signs a fixed message
 whose label segment is `tag`, so no expiry, audience or scope can produce it. `utcNow`
 lets the aggregator spot the clock skew of item 6 without minting anything.
-`hostId` is the audience this listener verifies. When a host refuses a proxy
+`hostID` is the audience this listener verifies. When a host refuses a proxy
 builder's enrollment write with `proof-invalid` or `proof-expired`, the builder
-reads this route once and compares `tokenTag`, `hostId` and `utcNow` with its own
+reads this route once and compares `tokenTag`, `hostID` and `utcNow` with its own
 key, the inventory row and its clock, so its warning names the cause instead of
 the bare reason. A
 host holding no token answers `tokenConfigured: false` with an empty tag; a runspace that
@@ -586,7 +586,7 @@ file whose heartbeat is more than 30 seconds old counts as absent.
 Read-only and always open -- deliberately NOT in the CSRF lists
 above: it changes nothing, and the pool aggregator must be
 able to ask before it holds anything to authenticate with. Answers
-{ ok, hostId, tokenConfigured, tokenTag, utcNow, repair, update }: the tag is a
+{ ok, hostID, tokenConfigured, tokenTag, utcNow, repair, update }: the tag is a
 non-secret HMAC naming WHICH internal authentication key this host holds
 (Get-YurunaControlTag), so the aggregator can compare it with the
 token it mints proofs from and tell "enrolled here" from "enrolled
@@ -627,13 +627,13 @@ refused as `invalid_json`.
 always-gated route: `X-Yuruna: 1`, and for a caller that is not on loopback a valid
 control proof in `X-Yuruna-Control`. That proof never authorizes a repair. A non-loopback
 caller must also send a **repair proof** in its own header,
-`X-Yuruna-Repair-Proof: yrp1.<hostId>.<requestId>.<tier>.<maxRung>.<issuedUnix>.<expiryUnix>.<mac>`
+`X-Yuruna-Repair-Proof: yrp1.<hostID>.<requestId>.<tier>.<maxRung>.<issuedUnix>.<expiryUnix>.<mac>`
 (at most 512 bytes; the MAC is an HMAC-SHA256 over the other fields under this host's
-repair verifier key). The proof binds this host, this request id, and this tier and ceiling;
+repair verification key). The proof binds this host, this request id, and this tier and ceiling;
 its lifetime is at most 300 seconds, judged with 60 seconds of clock skew either way.
 Only the pool control service's `POST /api/host/repair` mints one; a browser on the LAN holds none,
 so from another machine use the pool control service, or the status page on the host itself. Remote
-repair needs this host's repair verifier key; see
+repair needs this host's repair verification key; see
 [pool-admin.md](pool-admin.md#remote-host-repair) for provisioning. Refusals answer
 `403` with `code: status.api_host_repair_authorization_refused` and a `reason` of
 `repair_remote_unqualified`, `repair_tier_not_remote`, `repair_remote_unprovisioned`,
@@ -737,10 +737,10 @@ this host send the request under a foreign name -- must carry a **`yup1` update 
 the proof (see [Remote host update](pool-admin.md#remote-host-update)); this host verifies it
 with the public key in its `pool-control.record` and keeps no secret for it:
 
-    yup1.<hostId>.<requestId>.<scope>.<drainSeconds>.<expectCommit or empty>.<issued>.<expiry>.<signature>
+    yup1.<hostID>.<requestId>.<scope>.<drainSeconds>.<expectCommit or empty>.<issued>.<expiry>.<signature>
 
 The signature is RSA PKCS#1 v1.5 with SHA-256, by a key of at least 3072 bits, over
-`yuruna-host-update|v2|<hostId>|<requestId>|<scope>|<drainSeconds>|<expectCommit or empty>|<issued>|<expiry>`;
+`yuruna-host-update|v2|<hostID>|<requestId>|<scope>|<drainSeconds>|<expectCommit or empty>|<issued>|<expiry>`;
 the proof is at most 1024 bytes, issued for 120 seconds, accepted for a lifetime of at most
 300 seconds with 60 seconds of clock skew either way. After the signature verifies, each
 field is compared with the request's effective values, defaults applied, so an omitted key
@@ -847,7 +847,7 @@ The Configuration page's **Save and start cycle** asks for this after saving `te
 `POST` or `PUT`, no body. The host service changes nothing itself: it records a
 start-cycle reservation -- refused as `busy` while a host operation holds the host, so a
 runner that a host operation holds parked is never un-paused from here -- launches the detached
-worker `test/modules/Invoke-StartCycleWorker.ps1`, and answers:
+worker `test/modules/Invoke-CycleRequestWorker.ps1`, and answers:
 
 | Status | Body |
 | --- | --- |
@@ -861,7 +861,7 @@ a host update takes -- and confirms its reservation; a worker that cannot do bot
 nothing. Then, in this order, it removes `control.cycle-pause`, `control.step-pause` and the lab hold
 (`control.lab-hold`, `lab-hold.json`, `control.lab-hold-release`); rewrites the matching
 `status.json` fields atomically; writes `control.cycle-restart`; runs
-`test/Remove-TestVMFiles.ps1` under a time limit; reads the runner's state again; and
+`test/Remove-TestVM.ps1` under a time limit; reads the runner's state again; and
 wakes a live runner through the restart request or starts one that is positively absent.
 A runner whose state it cannot establish is left alone and reported as `runner_unknown`;
 the restart request was already written, so a live runner it could not identify still
@@ -905,7 +905,7 @@ reads that worker's state:
 | Status | Body |
 | --- | --- |
 | 200 | `text/plain; charset=utf-8`: the report of a run that finished in the last 15 seconds. A run that failed in that window is served as its failure sentence, with `X-Yuruna-Message-Code`. |
-| 202 | `{ok:true, action:"pending", runId, retryAfterSeconds:3}` with `Retry-After: 3` -- a run is in progress or was just started. |
+| 202 | `{ok:true, action:"pending", runID, retryAfterSeconds:3}` with `Retry-After: 3` -- a run is in progress or was just started. |
 | 503 | `reason: launcher_failed`, `listener_dependency_missing` or `private_state_unavailable` |
 
 A caller polls until it gets the report; a burst of requests starts at most one run. The
@@ -1041,12 +1041,12 @@ carries its own grammar in place of the StartsWith pin (see below).
 a finished cycle's local folder is deleted once its copy on the pool share is
 verified -- but every recorded link still names the local URL. So when a `log/...`
 path does not exist locally, the request is re-rooted at
-`<poolStorageMountPoint>/hosts/<hostId>/cycles/` and retried once. The mapping
+`<poolStorageMountPoint>/hosts/<hostID>/cycles/` and retried once. The mapping
 is not verbatim: the share layout is flat and its leaves are the bare cycle
 identity, so a leading `history.<date>/` segment is dropped and an `.incomplete` /
 `.aborted.<UTC>` suffix is stripped before the lookup. The StartsWith pin and the
 denylist are then applied against the share root exactly as against the local one,
-and only *this* host's own `hostId` is ever used -- a host can never serve another
+and only *this* host's own `hostID` is ever used -- a host can never serve another
 host's archives. Nothing is mounted here: the fallback is skipped unless the mount
 is already present, because the host service never runs `sudo`. The `/log/` root
 index also lists archived cycles (deduplicated against local ones by the same stable
@@ -1096,7 +1096,7 @@ folders, failure-screen dirs) resolving against the cycle folder.
 A cycle folder is a tree -- the HTML transcript, the events feed, the host
 diagnostic, a subfolder per guest -- so sending one to a colleague meant picking
 files out of a directory listing one at a time. `GET
-/archive/000724.2026-08-05.01-47-56.<hostId>.zip` packs the whole folder,
+/archive/000724.2026-08-05.01-47-56.<hostID>.zip` packs the whole folder,
 recursively, and serves it as one attachment-dispositioned file named
 `<short host id>.<UTC start>T<UTC time>Z.zip`. Both halves of that name come
 out of the folder, which already carries the host ID and the cycle's UTC start.
@@ -1188,6 +1188,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

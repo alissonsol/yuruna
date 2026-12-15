@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4234ea6a-ddae-4da7-be02-26d47d418045
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,7 +32,7 @@ Import-Module (Join-Path $PSScriptRoot 'Yuruna.GitHubSource.psm1') -Force -Disab
     near-identical autoinstall user-data files per guest, which drift
     whenever a fix lands in one copy and not the others. This module
     shares one base file across hosts and applies a per-host overlay at
-    New-VM time.
+    New-YurunaVM time.
 
     The substitution is line-based (not YAML deep-merge) so comments and
     indentation -- which the autoinstall installer relies on for readability
@@ -177,7 +177,7 @@ function Get-YurunaGuestScriptBase64 {
         yuruna-nas-credential.sh -- and return them as a hashtable keyed by purpose.
     .DESCRIPTION
         Centralizes the `[Convert]::ToBase64String([File]::ReadAllBytes(...))`
-        read otherwise duplicated in every per-guest New-VM.ps1 that
+        read otherwise duplicated in every per-guest New-GuestVM.ps1 that
         bakes a cloud-init seed, so the eventual swap to a signed-bundle
         distribution (or another guest-side script) is one edit.
     .PARAMETER RepoRoot
@@ -311,13 +311,13 @@ function Resolve-CloudInitPlaceholder {
     .DESCRIPTION
         Centralizes the placeholder iteration otherwise spelled as a
         600-character `.Replace(...).Replace(...)...` chain in every
-        per-guest New-VM.ps1, which buried the placeholder list
+        per-guest New-GuestVM.ps1, which buried the placeholder list
         in one line. Pulling the iteration here lets each caller
         spell out the substitution map line-by-line, AND adds an
         unresolved-placeholder safety net: after the substitution, any
         `*_PLACEHOLDER` token left in the result throws -- a typo in
         the base / overlay file or a forgotten entry in the caller's
-        -Replacement aborts at New-VM time instead of failing
+        -Replacement aborts at New-YurunaVM time instead of failing
         mid-autoinstall when the guest sees a literal placeholder
         string in its environment.
     .PARAMETER TemplateContent
@@ -473,7 +473,7 @@ function New-CloudInitUserData {
         placeholders from $RepoRoot/automation/, then resolve every
         other placeholder from -Replacement.
     .DESCRIPTION
-        High-level helper every per-guest New-VM.ps1 calls. Wraps
+        High-level helper every per-guest New-GuestVM.ps1 calls. Wraps
         Merge-CloudInitUserData + Get-YurunaGuestScriptBase64 +
         Resolve-CloudInitPlaceholder so the caller does not have to
         chain them by hand. Caller still owns the per-platform
@@ -492,8 +492,8 @@ function New-CloudInitUserData {
           YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER, YURUNA_SERVICE_HOST_NAMES_PLACEHOLDER.
         A caller that passes any of them in -Replacement overrides the
         auto-populated value. That is right only when the caller has a better
-        answer than the ambient one -- the service-VM seeds pass a hostId they
-        already resolved, and the service host names their build plan checked --
+        answer than the ambient one -- the service-VM seeds pass a hostID they
+        already resolved, and the service hostnames their build plan checked --
         and is otherwise rarely what you want.
     .PARAMETER BasePath
         Absolute path to the shared base user-data template (e.g.
@@ -509,7 +509,7 @@ function New-CloudInitUserData {
         in the template that the caller forgot) throw via the
         Resolve-CloudInitPlaceholder safety net.
     .PARAMETER ServiceVMName
-        Optional. For a matching Syzygy service seed, use this guest VM name
+        Optional. For a matching Syzygy service seed, use this guest name
         as the hostname.
     .PARAMETER AllowedUnresolved
         Placeholder names the template intentionally leaves unresolved for
@@ -581,7 +581,7 @@ function New-CloudInitUserData {
     # The guest's GitHub coordinates: which repository this host is serving, the
     # commit it is at, and the token that opens it when it is private. Resolved
     # here, from $RepoRoot, for the same reason the base64 script bodies are --
-    # every New-VM.ps1 needs the identical answer, and a per-caller copy is a
+    # every New-GuestVM.ps1 needs the identical answer, and a per-caller copy is a
     # per-caller chance to name a different repository than the one the runner
     # types at fetch time. Service seeds also retain this immutable identity for
     # mirror and GitHub fallback when the host service is unavailable.
@@ -619,7 +619,7 @@ function New-CloudInitUserData {
     if ($merged.Contains('YURUNA_CA_SHA256_PLACEHOLDER') -and -not $fullReplacement.ContainsKey('YURUNA_CA_SHA256_PLACEHOLDER')) {
         $caSha = ''
         try {
-            Import-Module (Join-Path $RepoRoot 'test/modules/Test.CachingProxyService.psm1') -DisableNameChecking -WarningAction SilentlyContinue
+            Import-Module (Join-Path $RepoRoot 'test/modules/Test.CachingProxy.psm1') -DisableNameChecking -WarningAction SilentlyContinue
             $caB64 = [string]$fullReplacement['YURUNA_BUMP_CA_CERT_BASE64_PLACEHOLDER']
             if (-not $caB64) { $caB64 = [string]$fullReplacement['CA_CERT_BASE64_PLACEHOLDER'] }
             if (-not $caB64) { $caB64 = [string]$fullReplacement['YURUNA_CACHE_CA_CERT_BASE64_PLACEHOLDER'] }
@@ -641,17 +641,17 @@ function New-CloudInitUserData {
         } catch { Write-Verbose "guest-channel key: $($_.Exception.Message)" }
         $fullReplacement['YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER'] = $channelKey
     }
-    # The names a service VM answers to besides its addresses, host name and
+    # The names a service VM answers to besides its addresses, hostname and
     # localhost, from this host's configuration. The service builders read them
     # in their build plan and pass them in, so an entry that is neither a name
     # nor an address refuses the build before a Start tears anything down. This
     # fills them for any other caller, and is not caught: the same entry refuses
     # that render.
     if ($merged.Contains('YURUNA_SERVICE_HOST_NAMES_PLACEHOLDER') -and -not $fullReplacement.ContainsKey('YURUNA_SERVICE_HOST_NAMES_PLACEHOLDER')) {
-        if (-not (Get-Command Get-ExtensionServiceHostNameSeed -ErrorAction SilentlyContinue)) {
+        if (-not (Get-Command Get-ServiceHostnameSeed -ErrorAction SilentlyContinue)) {
             Import-Module (Join-Path $RepoRoot 'test/modules/Test.ExtensionService.psm1') -DisableNameChecking -Verbose:$false
         }
-        $fullReplacement['YURUNA_SERVICE_HOST_NAMES_PLACEHOLDER'] = Get-ExtensionServiceHostNameSeed -RepoRoot $RepoRoot
+        $fullReplacement['YURUNA_SERVICE_HOST_NAMES_PLACEHOLDER'] = Get-ServiceHostnameSeed -RepoRoot $RepoRoot
     }
     # The caching proxy compiles Go sources it fetches file by file.
     if ($merged.Contains('YURUNA_SOURCE_MANIFEST_BASE64_PLACEHOLDER') -and -not $fullReplacement.ContainsKey('YURUNA_SOURCE_MANIFEST_BASE64_PLACEHOLDER')) {

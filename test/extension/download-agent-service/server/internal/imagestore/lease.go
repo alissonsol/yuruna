@@ -24,7 +24,7 @@ const unreadableHolder = "unknown"
 
 // Lease is images/.agent-lease.json.
 type Lease struct {
-	HostID       string `json:"hostId"`
+	HostID       string `json:"hostID"`
 	VMName       string `json:"vmName"`
 	RenewedAtUTC string `json:"renewedAtUtc"`
 }

@@ -6,15 +6,15 @@ $id: https://yuruna.com/schemas/host.registration.schema.yml
 title: Yuruna host registration record
 description: >
   Each runner writes runtime/host.registration.json (served at
-  /runtime/host.registration.json) so the pool-aggregator service learns a host's
+  /runtime/host.registration.json) so the pool aggregator learns a host's
   identity, capabilities, and pool WITHOUT logging in. The aggregator labels the
-  host's telemetry by `poolId` (which the runner derived from pools.yml members[],
+  host's telemetry by `poolID` (which the runner derived from pools.yml members[],
   the single source of truth), falling back to its own default when null. Every
   field beyond the original v1 set is additive + nullable, so schemaVersion stays
   1: a consumer reading an older record without these fields keeps working.
 
 type: object
-required: [schemaVersion, hostId, hostType]
+required: [schemaVersion, hostID, hostPlatform]
 additionalProperties: true
 
 properties:
@@ -24,7 +24,7 @@ properties:
     const: 1
     description: Additive-only; nullable additive fields never bump it.
 
-  hostId:
+  hostID:
     type: string
     pattern: "^42[0-9a-fA-F]{30}$"
     description: Stable host identity (runtime/host.uuid). Survives hostname change; the pool join key.
@@ -32,7 +32,7 @@ properties:
   hostname:
     type: string
 
-  hostType:
+  hostPlatform:
     type: string
     description: e.g. host.windows.hyper-v / host.ubuntu.kvm / host.macos.utm.
 
@@ -40,7 +40,7 @@ properties:
     type: string
     enum: [hyper-v, kvm, utm]
 
-  poolId:
+  poolID:
     type: [string, "null"]
     description: >
       The pool this host belongs to, DERIVED by the runner from pools.yml
@@ -50,7 +50,7 @@ properties:
   poolGuid:
     type: [string, "null"]
     description: >
-      The pool's stable 42-prefixed GUID, carried alongside poolId. null when
+      The pool's stable 42-prefixed GUID, carried alongside poolID. null when
       the host is unpooled. The aggregator exports it with host-info telemetry.
 
   gating:
@@ -76,7 +76,7 @@ properties:
     type: object
     description: Get-HostCapabilityMatrix output (hostIO/ocr/vnc/screenshot/extensions/...).
 
-  runId:
+  runID:
     type: string
 
   pid:

@@ -12,8 +12,8 @@ service:
   vmName: yuruna-download-agent-service
   healthPort: 80
   healthPath: /healthz
-  startScript: Start-DownloadAgentServiceVM.ps1
-  stopScript: Stop-DownloadAgentServiceVM.ps1
+  startScript: Start-DownloadAgentVM.ps1
+  stopScript: Stop-DownloadAgentVM.ps1
   markerBaseUrlKey: downloadAgentBaseUrl
   beaconInterval: 2m
   # Deleting a generation or forcing a re-download changes what every host in

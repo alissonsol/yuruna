@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b6904c-f865-423b-822a-edb5cb5994fe
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.HostOperationJournal.psm1') -Disabl
 # See https://yuruna.link/4213a0b3-008a
 
 $script:HostRepairProtocolVersion = 1
-$script:HostRepairHostTypes = @('host.macos.utm', 'host.ubuntu.kvm', 'host.windows.hyper-v')
+$script:HostRepairHostPlatforms = @('host.macos.utm', 'host.ubuntu.kvm', 'host.windows.hyper-v')
 $script:HostRepairPlatform = @{ 'host.macos.utm' = 'macos'; 'host.ubuntu.kvm' = 'linux'; 'host.windows.hyper-v' = 'windows' }
 $script:HostRepairRunnerPlatform = @{ 'host.macos.utm' = 'MacOS'; 'host.ubuntu.kvm' = 'Linux'; 'host.windows.hyper-v' = 'Windows' }
 $script:HostRepairTierCeiling = @{ restart = 4; full = 6 }
@@ -102,8 +102,8 @@ $script:HostRepairRungStatus = @{
 $script:HostRepairRungExecutor = [ordered]@{
     'probe'            = 'Invoke-HostRepairProbeRung'
     'reclaim'          = 'Invoke-HostRepairReclaimRung'
-    'start-if-stopped' = 'Invoke-HostRepairStartIfStoppedRung'
-    'restart-if-hung'  = 'Invoke-HostRepairRestartIfHungRung'
+    'start-if-stopped' = 'Start-InactiveHypervisorService'
+    'restart-if-hung'  = 'Restart-UnresponsiveUtm'
 }
 # What each rung's executor calls outside this module, with the file that
 # must define and export it. 'driver' is the host's Yuruna.Host.psm1. The
@@ -111,7 +111,7 @@ $script:HostRepairRungExecutor = [ordered]@{
 # the worker checks the same list at run time before acting.
 $script:HostRepairRungRequiredCommand = [ordered]@{
     'probe'            = @(
-        @{ Name = 'Test-VirtualizationResponsive'; Source = 'driver' }
+        @{ Name = 'Invoke-VirtualizationProbe'; Source = 'driver' }
     )
     'reclaim'          = @(
         @{ Name = 'Get-YurunaRunnerSnapshot'; Source = 'test/modules/Test.SingleInstance.psm1' }
@@ -140,8 +140,8 @@ $script:HostRepairRungRequiredCommand = [ordered]@{
         @{ Name = 'Enter-YurunaServiceOperationLockSet'; Source = 'test/modules/Test.ServiceCensus.psm1' }
         @{ Name = 'Exit-YurunaServiceOperationLockSet'; Source = 'test/modules/Test.ServiceCensus.psm1' }
         @{ Name = 'Get-YurunaServiceIntent'; Source = 'test/modules/Test.ServiceCensus.psm1' }
-        @{ Name = 'Test-YurunaServiceVMRunning'; Source = 'test/modules/Test.ServiceVm.psm1' }
-        @{ Name = 'Restore-YurunaServiceVM'; Source = 'test/modules/Test.ServiceVm.psm1' }
+        @{ Name = 'Get-ServiceGuestRuntimeState'; Source = 'test/modules/Test.ServiceGuest.psm1' }
+        @{ Name = 'Restore-YurunaServiceVM'; Source = 'test/modules/Test.ServiceGuest.psm1' }
         @{ Name = 'Get-YurunaRunnerSnapshot'; Source = 'test/modules/Test.SingleInstance.psm1' }
         @{ Name = 'New-YurunaRunnerReclaimPlan'; Source = 'test/modules/Test.SingleInstance.psm1' }
         @{ Name = 'Compare-YurunaRunnerReclaimPlan'; Source = 'test/modules/Test.SingleInstance.psm1' }
@@ -153,7 +153,7 @@ $script:HostRepairRungRequiredCommand = [ordered]@{
 # from. A fresh -NoProfile process resolves every row after loading the
 # module set; ExecutingOnly rows are not needed by a read-only preview.
 $script:HostRepairRequiredCommand = @(
-    @{ Name = 'Get-HostType'; Module = 'Test.HostDetection'; Stage = 'Startup'; ExecutingOnly = $false }
+    @{ Name = 'Get-HostPlatform'; Module = 'Test.HostDetection'; Stage = 'Startup'; ExecutingOnly = $false }
     @{ Name = 'Test-LibvirtGroupReExecNeeded'; Module = 'Test.HostDetection'; Stage = 'Startup'; ExecutingOnly = $false }
     @{ Name = 'Invoke-LibvirtGroupReExecIfNeeded'; Module = 'Test.HostDetection'; Stage = 'Startup'; ExecutingOnly = $false }
     @{ Name = 'Initialize-YurunaHost'; Module = 'Test.HostBootstrap'; Stage = 'Startup'; ExecutingOnly = $false }
@@ -185,19 +185,19 @@ $script:HostRepairRequiredCommand = @(
     @{ Name = 'Save-HostRepairRecoveryRecord'; Module = 'Test.HostOperationJournal'; Stage = 'Startup'; ExecutingOnly = $false }
     @{ Name = 'Complete-HostRepairAttempt'; Module = 'Test.HostOperationJournal'; Stage = 'Startup'; ExecutingOnly = $false }
     @{ Name = 'Invoke-HostRepairWorker'; Module = 'Test.HostRepair'; Stage = 'Startup'; ExecutingOnly = $false }
-    @{ Name = 'Test-VirtualizationResponsive'; Module = 'Yuruna.Host'; Stage = 'Driver'; ExecutingOnly = $false }
+    @{ Name = 'Invoke-VirtualizationProbe'; Module = 'Yuruna.Host'; Stage = 'Driver'; ExecutingOnly = $false }
 )
 # The repair module set, dependencies before dependents, and what it leaves
-# out on purpose: the worker never loads the outer loop (it brings the
+# out on purpose: the worker never loads the outer runner (it brings the
 # unpruned tree kill), never writes cycle events or a failure record, and
 # lets the service modules import their own helper module.
 $script:HostRepairModuleSet = @(
-    'Test.HostContract.psm1', 'Test.YurunaDir.psm1', 'Test.Config.psm1', 'Test.StateFile.psm1', 'Test.OuterLog.psm1',
+    'Test.HostContract.psm1', 'Test.YurunaDirectory.psm1', 'Test.Config.psm1', 'Test.StateFile.psm1', 'Test.OuterLog.psm1',
     'Test.SingleFlightLock.psm1', 'Test.CriticalRecord.psm1', 'Test.SingleInstance.psm1', 'Test.InnerSpawn.psm1',
-    'Test.Recovery.psm1', 'Test.ServiceCensus.psm1', 'Test.ServiceVm.psm1', 'Test.HostOperationJournal.psm1', 'Test.HostRepair.psm1'
+    'Test.Recovery.psm1', 'Test.ServiceCensus.psm1', 'Test.ServiceGuest.psm1', 'Test.HostOperationJournal.psm1', 'Test.HostRepair.psm1'
 )
 $script:HostRepairExcludedModule = [ordered]@{
-    'Test.RunnerOuterLoop.psm1'      = 'tree-kill-helper'
+    'Test.OuterRunner.psm1'      = 'tree-kill-helper'
     'Test.Log.psm1'                  = 'no-cycle-events'
     'Test.EventSchema.psm1'          = 'no-cycle-events'
     'Test.SequenceFailureState.psm1' = 'no-failure-record'
@@ -244,7 +244,7 @@ $script:HostRepairActionKey = @{
 }
 # The by-hand remedy for a hypervisor whose control channel is hung (the
 # probe reads Unresponsive for a reason other than app-stopped), per host
-# type. Named in the summary when no rung that repairs that class ran, so
+# platform. Named in the summary when no rung that repairs that class ran, so
 # the operator learns the manual fix instead of spending the bounded resume
 # attempts on re-probes that cannot repair anything.
 $script:HostRepairHungHypervisorManualKey = @{
@@ -340,7 +340,7 @@ function Get-HostRepairProcessIdentity {
 function Get-VirtualizationRepairRung {
     <#
     .SYNOPSIS
-        The complete repair ladder for a host type, as a pure declaration.
+        The complete repair ladder for a host platform, as a pure declaration.
     .DESCRIPTION
         Every rung is returned, unavailable ones included, so a caller and
         the UI can always show the whole ladder and why each closed rung is
@@ -351,8 +351,8 @@ function Get-VirtualizationRepairRung {
         protocol is qualified there too. Nothing here probes the live host;
         dynamic prerequisites (is the runner dead, is a desktop session
         present) are the worker's, at the moment it climbs.
-    .PARAMETER HostType
-        The long form Get-HostType returns.
+    .PARAMETER HostPlatform
+        The long form Get-HostPlatform returns.
     .OUTPUTS
         One row per rung: Name; Order; Destructive; RequiresElevation;
         RequiresSession; EstimatedSeconds; Available; UnavailableCode;
@@ -363,17 +363,17 @@ function Get-VirtualizationRepairRung {
     param(
         [Parameter(Mandatory)]
         [ValidateSet('host.macos.utm', 'host.ubuntu.kvm', 'host.windows.hyper-v')]
-        [string]$HostType
+        [string]$HostPlatform
     )
-    $platform = $script:HostRepairPlatform[$HostType]
+    $platform = $script:HostRepairPlatform[$HostPlatform]
     $lockQualified = $false
     try { $lockQualified = [bool](Get-YurunaSingleFlightLockQualification -Platform $platform).PlatformQualified } catch { $lockQualified = $false }
     $runnerQualified = $false
     if (Get-HostRepairCommand -Name 'Get-YurunaRunnerProtocolCapability') {
-        try { $runnerQualified = [bool](Get-YurunaRunnerProtocolCapability -Platform $script:HostRepairRunnerPlatform[$HostType]).Available } catch { $runnerQualified = $false }
+        try { $runnerQualified = [bool](Get-YurunaRunnerProtocolCapability -Platform $script:HostRepairRunnerPlatform[$HostPlatform]).Available } catch { $runnerQualified = $false }
     }
-    foreach ($row in $script:HostRepairRungCatalog[$HostType]) {
-        $code = [string]$script:HostRepairRungStatus[$HostType][$row.Name]
+    foreach ($row in $script:HostRepairRungCatalog[$HostPlatform]) {
+        $code = [string]$script:HostRepairRungStatus[$HostPlatform][$row.Name]
         if ($code -eq 'available') {
             $executor = $script:HostRepairRungExecutor[$row.Name]
             if (-not $executor -or -not (Get-Command -Name $executor -CommandType Function -ErrorAction SilentlyContinue)) { $code = 'not-implemented' }
@@ -402,8 +402,8 @@ function Get-HostRepairRungCeiling {
     .DESCRIPTION
         restart covers orders 0-4 and full 0-6; reboot belongs to no tier.
         MaxRung only lowers the tier ceiling, never raises it.
-    .PARAMETER HostType
-        Long host type.
+    .PARAMETER HostPlatform
+        Long host platform.
     .PARAMETER Tier
         restart or full.
     .PARAMETER MaxRung
@@ -414,16 +414,16 @@ function Get-HostRepairRungCeiling {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][string]$Tier,
         [string]$MaxRung
     )
     $record = [ordered]@{ Valid = $false; Reason = $null; TierCeilingOrder = -1; CeilingOrder = -1; CeilingName = $null }
-    if ($HostType -notin $script:HostRepairHostTypes) { $record.Reason = 'unsupported-host'; return [pscustomobject]$record }
+    if ($HostPlatform -notin $script:HostRepairHostPlatforms) { $record.Reason = 'unsupported-host'; return [pscustomobject]$record }
     if (-not $script:HostRepairTierCeiling.ContainsKey($Tier)) { $record.Reason = 'unknown-tier'; return [pscustomobject]$record }
     $tierOrder = [int]$script:HostRepairTierCeiling[$Tier]
     $ceiling = $tierOrder
-    $rows = $script:HostRepairRungCatalog[$HostType]
+    $rows = $script:HostRepairRungCatalog[$HostPlatform]
     if ($MaxRung) {
         $named = @($rows | Where-Object { $_.Name -ceq $MaxRung })
         if ($named.Count -eq 0) { $record.Reason = 'unknown-rung'; $record.TierCeilingOrder = $tierOrder; return [pscustomobject]$record }
@@ -486,8 +486,8 @@ function Get-HostRepairCapability {
         Pure apart from reading the protocol file and one lock-free journal
         read; it never calls a driver or a native command and never throws.
         The listener adds the remote field itself.
-    .PARAMETER HostType
-        Long host type.
+    .PARAMETER HostPlatform
+        Long host platform.
     .PARAMETER RepoRoot
         Defaults to this module's repository.
     .PARAMETER JournalPath
@@ -498,7 +498,7 @@ function Get-HostRepairCapability {
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param(
-        [Parameter(Mandatory)][AllowEmptyString()][string]$HostType,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$HostPlatform,
         [string]$RepoRoot,
         [string]$JournalPath
     )
@@ -523,11 +523,11 @@ function Get-HostRepairCapability {
             }
             default { $summary.state = 'unknown' }
         }
-        if ($HostType -notin $script:HostRepairHostTypes) { $summary.reason = 'unsupported_host'; return $summary }
+        if ($HostPlatform -notin $script:HostRepairHostPlatforms) { $summary.reason = 'unsupported_host'; return $summary }
         $protocol = Get-HostRepairProtocolVersion -RepoRoot $RepoRoot
         if (-not $protocol.Valid) { $summary.reason = 'protocol_unreadable'; return $summary }
         if ($read.Status -notin @('ok', 'recovered-previous', 'absent')) { $summary.reason = 'journal_unreadable'; return $summary }
-        $best = @(Get-VirtualizationRepairRung -HostType $HostType | Where-Object { $_.Available -and $_.Order -ge 1 -and $_.Order -le 4 } |
+        $best = @(Get-VirtualizationRepairRung -HostPlatform $HostPlatform | Where-Object { $_.Available -and $_.Order -ge 1 -and $_.Order -le 4 } |
                 Sort-Object Order -Descending)
         if ($best.Count -eq 0) { $summary.reason = 'no_qualified_rung'; return $summary }
         $summary.availability = 'available'
@@ -1018,7 +1018,7 @@ function Stop-HostRepairProgressPublisher {
         From Start-HostRepairProgressPublisher.
     .PARAMETER Terminal
         Snapshot fields of the terminal record (phase terminal, verdict ...).
-    .PARAMETER TimeoutMilliseconds
+    .PARAMETER TimeoutMs
         Longest wait for the writer.
     .OUTPUTS
         [pscustomobject] @{ TerminalWritten; ReportDegraded }
@@ -1028,7 +1028,7 @@ function Stop-HostRepairProgressPublisher {
     param(
         [Parameter(Mandatory)][AllowNull()]$Publisher,
         [Parameter(Mandatory)][System.Collections.IDictionary]$Terminal,
-        [ValidateRange(0, 60000)][int]$TimeoutMilliseconds = 5000
+        [ValidateRange(0, 60000)][int]$TimeoutMs = 5000
     )
     if ($null -eq $Publisher -or $null -eq $Publisher.Sync) { return [pscustomobject]@{ TerminalWritten = $false; ReportDegraded = $true } }
     $sync = $Publisher.Sync
@@ -1037,8 +1037,8 @@ function Stop-HostRepairProgressPublisher {
     }
     $sync.Stop = $true
     $null = $sync.Wake.Set()
-    $haveWrite = $sync.WriteGate.Wait($TimeoutMilliseconds)
-    $haveState = $sync.StateGate.Wait($TimeoutMilliseconds)
+    $haveWrite = $sync.WriteGate.Wait($TimeoutMs)
+    $haveState = $sync.StateGate.Wait($TimeoutMs)
     $sync.Released = $true
     $final = $null
     try {
@@ -1207,8 +1207,8 @@ function Write-HostRepairSummary {
     )
     $log = { param([string]$Key, [hashtable]$Arguments = @{}, [switch]$ConsoleOnly) Write-HostRepairLog -Key $Key -Arguments $Arguments -Preview:$Preview -ConsoleOnly:$ConsoleOnly }
     $plan = $Result.plan
-    $hostType = if ($Result.hostType) { [string]$Result.hostType } elseif ($plan) { [string]$plan.hostType } else { '' }
-    & $log 'runner.host_repair_summary_header' @{ mode = $(if ($Preview) { 'preview' } else { 'execute' }); hostType = $hostType }
+    $hostPlatform = if ($Result.hostPlatform) { [string]$Result.hostPlatform } elseif ($plan) { [string]$plan.hostPlatform } else { '' }
+    & $log 'runner.host_repair_summary_header' @{ mode = $(if ($Preview) { 'preview' } else { 'execute' }); hostPlatform = $hostPlatform }
     $probe = if ($Result.finalProbe) { $Result.finalProbe } else { $Result.initialProbe }
     if ($probe) { & $log 'runner.host_repair_summary_probe' @{ state = "$($probe.state)"; reason = "$($probe.reason)"; elapsedMs = "$($probe.elapsedMs)" } }
     if ($Result.runnerStatus) { & $log 'runner.host_repair_summary_runner' @{ status = "$($Result.runnerStatus)" } }
@@ -1223,7 +1223,7 @@ function Write-HostRepairSummary {
             else { & $log 'runner.host_repair_summary_rung_unavailable' @{ order = "$($rung.order)"; name = "$($rung.name)"; reason = "$($rung.unavailableReason)" } }
         }
         if ($plan.activeRequest) {
-            & $log 'runner.host_repair_summary_active_request' @{ requestId = "$($plan.activeRequest.requestId)"; state = "$($plan.activeRequest.state)"; attempt = "$($plan.activeRequest.attempt)" }
+            & $log 'runner.host_repair_summary_active_request' @{ requestID = "$($plan.activeRequest.requestId)"; state = "$($plan.activeRequest.state)"; attempt = "$($plan.activeRequest.attempt)" }
         }
         $consider = @($plan.rungs | Where-Object { $_.wouldConsider } | ForEach-Object { $_.name })
         if ($consider.Count -gt 0) { & $log 'runner.host_repair_preview_would_consider' @{ rungs = ($consider -join ', ') } }
@@ -1233,7 +1233,7 @@ function Write-HostRepairSummary {
         foreach ($rung in @($Result.rungs)) {
             & $log 'runner.host_repair_summary_rung_result' @{ order = "$($rung.order)"; name = "$($rung.name)"; outcome = "$($rung.outcome)"; reason = "$($rung.reason)" }
         }
-        & $log 'runner.host_repair_summary_verdict' @{ verdict = "$($Result.verdict)"; requestId = "$($Result.requestId)"; attempt = "$($Result.attempt)"; state = "$($Result.state)" }
+        & $log 'runner.host_repair_summary_verdict' @{ verdict = "$($Result.verdict)"; requestID = "$($Result.requestId)"; attempt = "$($Result.attempt)"; state = "$($Result.state)" }
         foreach ($obligation in @($Result.obligations | Where-Object { $_.status -eq 'armed' })) {
             & $log 'runner.host_repair_summary_obligation' @{ obligation = "$($obligation.id)" }
         }
@@ -1249,7 +1249,7 @@ function Write-HostRepairSummary {
             $hungRepairRan = @($Result.rungs | Where-Object {
                 ([string]$_.name -in @('restart-if-hung', 'restart-broker', 'reboot')) -and ([string]$_.outcome -ne 'skipped')
             }).Count -gt 0
-            $manualKey = $script:HostRepairHungHypervisorManualKey[$hostType]
+            $manualKey = $script:HostRepairHungHypervisorManualKey[$hostPlatform]
             if (-not $hungRepairRan -and $manualKey) { & $log $manualKey }
         }
     }
@@ -1293,8 +1293,8 @@ function Get-HostRepairRequiredCommand {
     <#
     .SYNOPSIS
         The commands the worker needs, with the module each must come from.
-    .PARAMETER HostType
-        Long host type; required for the Driver stage and for rungs.
+    .PARAMETER HostPlatform
+        Long host platform; required for the Driver stage and for rungs.
     .PARAMETER Stage
         Startup or Driver; both when omitted.
     .PARAMETER Rung
@@ -1308,12 +1308,12 @@ function Get-HostRepairRequiredCommand {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [string]$HostType,
+        [string]$HostPlatform,
         [ValidateSet('Startup', 'Driver')][string]$Stage,
         [string[]]$Rung,
         [switch]$Preview
     )
-    $driverSource = if ($HostType -and $HostType -in $script:HostRepairHostTypes) { 'host/' + ($HostType -replace '^host\.', '') + '/modules/Yuruna.Host.psm1' } else { $null }
+    $driverSource = if ($HostPlatform -and $HostPlatform -in $script:HostRepairHostPlatforms) { 'host/' + ($HostPlatform -replace '^host\.', '') + '/modules/Yuruna.Host.psm1' } else { $null }
     foreach ($row in $script:HostRepairRequiredCommand) {
         if ($Stage -and $row.Stage -ne $Stage) { continue }
         if ($Preview -and $row.ExecutingOnly) { continue }
@@ -1338,8 +1338,8 @@ function Assert-HostRepairCommandSet {
     .DESCRIPTION
         A module missing from the set only warns when the set is imported;
         this is what makes the worker fail closed on it.
-    .PARAMETER HostType
-        Long host type.
+    .PARAMETER HostPlatform
+        Long host platform.
     .PARAMETER Stage
         Startup or Driver.
     .PARAMETER Rung
@@ -1352,14 +1352,14 @@ function Assert-HostRepairCommandSet {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [string]$HostType,
+        [string]$HostPlatform,
         [Parameter(Mandatory)][ValidateSet('Startup', 'Driver')][string]$Stage,
         [string[]]$Rung,
         [switch]$Preview
     )
     $missing = [System.Collections.Generic.List[string]]::new()
     $missingModule = [System.Collections.Generic.List[string]]::new()
-    foreach ($row in @(Get-HostRepairRequiredCommand -HostType $HostType -Stage $Stage -Rung $Rung -Preview:$Preview)) {
+    foreach ($row in @(Get-HostRepairRequiredCommand -HostPlatform $HostPlatform -Stage $Stage -Rung $Rung -Preview:$Preview)) {
         if (-not (Get-HostRepairCommand -Name $row.Name)) {
             if (-not $missing.Contains($row.Name)) { $missing.Add($row.Name); $missingModule.Add($row.Module) }
         }
@@ -1733,8 +1733,8 @@ function Resolve-HostRepairContext {
         Reason identity-refused, and the private root is only observed.
     .PARAMETER Paths
         The Initialize-YurunaEntryPoint bundle.
-    .PARAMETER HostType
-        Long host type.
+    .PARAMETER HostPlatform
+        Long host platform.
     .PARAMETER ConfigPath
         An explicit configuration path.
     .PARAMETER RequestRuntimeDir
@@ -1756,7 +1756,7 @@ function Resolve-HostRepairContext {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][System.Collections.IDictionary]$Paths,
-        [string]$HostType,
+        [string]$HostPlatform,
         [string]$ConfigPath,
         [string]$RequestRuntimeDir,
         [string]$RecoveryConfigPath,
@@ -1766,7 +1766,7 @@ function Resolve-HostRepairContext {
     )
     $observation = [System.Collections.Generic.List[string]]::new()
     $context = [ordered]@{
-        Resolved = $false; Reason = $null; HostType = $HostType; RepoRoot = $null; TestRoot = $null; ModulesDir = $null
+        Resolved = $false; Reason = $null; HostPlatform = $HostPlatform; RepoRoot = $null; TestRoot = $null; ModulesDir = $null
         RuntimeDir = $null; RuntimeSource = $null; ConfigPath = $null; ConfigSource = $null; LaunchRecord = $null
         PrivateRoot = $null; PrivateRootReason = $null; JournalPath = $null; LifetimeLockPath = $null; AdmissionLockPath = $null
         PublicStatePath = $null; OwnerMatches = $true; HomeVerified = 'unverified'; LockQualified = $false; LockQualification = $null
@@ -1912,8 +1912,8 @@ function Get-HostRepairOperatorIdentity {
         refusal, not absence). On macOS the session kind decides whether rungs
         that need the desktop session may run; a remote or unknown session
         can still run passive steps.
-    .PARAMETER HostType
-        Long host type.
+    .PARAMETER HostPlatform
+        Long host platform.
     .PARAMETER RuntimeDir
         The owning runtime directory.
     .PARAMETER Deadline
@@ -1925,7 +1925,7 @@ function Get-HostRepairOperatorIdentity {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][AllowEmptyString()][string]$RuntimeDir,
         [Parameter(Mandatory)]$Deadline
     )
@@ -1951,7 +1951,7 @@ function Get-HostRepairOperatorIdentity {
         $identity.RuntimeOwnerMatches = $ownerMatches
         if (-not $ownerMatches) { $identity.Reason = 'runtime-owner-mismatch'; return [pscustomobject]$identity }
     }
-    if ($HostType -eq 'host.macos.utm') {
+    if ($HostPlatform -eq 'host.macos.utm') {
         $kind = 'Unknown'
         if (Get-HostRepairCommand -Name 'Get-MacSessionKind') {
             $seconds = Get-YurunaDeadlineBoundedSeconds -Deadline $Deadline -Ceiling 5
@@ -1977,8 +1977,8 @@ function New-HostRepairSyntheticProbe {
         Justification = 'Builds an in-memory record only; nothing on disk changes.')]
     [CmdletBinding()]
     [OutputType([pscustomobject])]
-    param([Parameter(Mandatory)][string]$HostType, [Parameter(Mandatory)][string]$Reason)
-    return (New-YurunaVirtualizationProbeRecord -HostType $HostType -State 'Undetermined' -Reason $Reason `
+    param([Parameter(Mandatory)][string]$HostPlatform, [Parameter(Mandatory)][string]$Reason)
+    return (New-YurunaVirtualizationProbeRecord -HostPlatform $HostPlatform -State 'Undetermined' -Reason $Reason `
         -DeadlineExhausted ($Reason -eq 'deadline-exhausted') -ObservedUtc (Get-HostOperationUtcText) `
         -ObservedTick ([Environment]::TickCount64) -ElapsedMs 0 -Evidence ([ordered]@{}))
 }
@@ -2001,24 +2001,24 @@ function Invoke-HostRepairProbeRung {
         [Parameter(Mandatory)]$Deadline,
         [switch]$Corroborate
     )
-    $hostType = [string]$State.HostType
-    if (-not (Get-HostRepairCommand -Name 'Test-VirtualizationResponsive')) { return (New-HostRepairSyntheticProbe -HostType $hostType -Reason 'provider-error') }
-    if ((Get-YurunaDeadlineRemainingMs -Deadline $Deadline) -lt 1000) { return (New-HostRepairSyntheticProbe -HostType $hostType -Reason 'deadline-exhausted') }
+    $hostPlatform = [string]$State.HostPlatform
+    if (-not (Get-HostRepairCommand -Name 'Invoke-VirtualizationProbe')) { return (New-HostRepairSyntheticProbe -HostPlatform $hostPlatform -Reason 'provider-error') }
+    if ((Get-YurunaDeadlineRemainingMs -Deadline $Deadline) -lt 1000) { return (New-HostRepairSyntheticProbe -HostPlatform $hostPlatform -Reason 'deadline-exhausted') }
     $arguments = @{ Deadline = $Deadline }
-    if ($hostType -eq 'host.macos.utm') {
-        if ($Corroborate -and -not $State.Preview -and (Test-HostRepairCommandParameter -Name 'Test-VirtualizationResponsive' -Parameter 'Corroborate')) { $arguments.Corroborate = $true }
-        if (Test-HostRepairCommandParameter -Name 'Test-VirtualizationResponsive' -Parameter 'RecordedAutomationSubject') {
+    if ($hostPlatform -eq 'host.macos.utm') {
+        if ($Corroborate -and -not $State.Preview -and (Test-HostRepairCommandParameter -Name 'Invoke-VirtualizationProbe' -Parameter 'Corroborate')) { $arguments.Corroborate = $true }
+        if (Test-HostRepairCommandParameter -Name 'Invoke-VirtualizationProbe' -Parameter 'RecordedAutomationSubject') {
             $arguments.RecordedAutomationSubject = [string[]]@(Get-YurunaHostRepairAutomationSubject)
         }
-        if (Test-HostRepairCommandParameter -Name 'Test-VirtualizationResponsive' -Parameter 'IncludeInventory') { $arguments.IncludeInventory = $true }
+        if (Test-HostRepairCommandParameter -Name 'Invoke-VirtualizationProbe' -Parameter 'IncludeInventory') { $arguments.IncludeInventory = $true }
     }
     $probe = $null
-    try { $probe = Test-VirtualizationResponsive @arguments } catch {
+    try { $probe = Invoke-VirtualizationProbe @arguments } catch {
         Write-Verbose "Invoke-HostRepairProbeRung: probe threw: $($_.Exception.Message)"
         $probe = $null
     }
-    if ($null -eq $probe -or -not $probe.PSObject.Properties['state']) { return (New-HostRepairSyntheticProbe -HostType $hostType -Reason 'provider-error') }
-    if (-not $State.Preview -and $hostType -eq 'host.macos.utm' -and [string]$probe.state -eq 'Responsive' -and
+    if ($null -eq $probe -or -not $probe.PSObject.Properties['state']) { return (New-HostRepairSyntheticProbe -HostPlatform $hostPlatform -Reason 'provider-error') }
+    if (-not $State.Preview -and $hostPlatform -eq 'host.macos.utm' -and [string]$probe.state -eq 'Responsive' -and
         $probe.PSObject.Properties['automationSubject'] -and $probe.automationSubject) {
         try { $null = Add-YurunaHostRepairAutomationSubject -Subject ([string]$probe.automationSubject) -Confirm:$false } catch { $null = $_ }
     }
@@ -2099,7 +2099,7 @@ function Invoke-HostRepairReclaimRung {
     return [pscustomobject]$outcome
 }
 
-function Invoke-HostRepairStartIfStoppedRung {
+function Start-InactiveHypervisorService {
     <#
     .SYNOPSIS
         Rung 2: start the hypervisor service when it is positively stopped.
@@ -2110,6 +2110,8 @@ function Invoke-HostRepairStartIfStoppedRung {
         have acted and counts as a mutation. A refused elevation's exact
         command is printed on the console only.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'The repair request authorizes this step and the driver enforces the service preconditions.')]
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
@@ -2141,7 +2143,7 @@ function Invoke-HostRepairStartIfStoppedRung {
     return [pscustomobject]$outcome
 }
 
-function Invoke-HostRepairRestartIfHungRung {
+function Restart-UnresponsiveUtm {
     <#
     .SYNOPSIS
         Rung 3 on macOS: quit and relaunch a hung UTM.
@@ -2153,6 +2155,8 @@ function Invoke-HostRepairRestartIfHungRung {
         explicitly. Any outcome other than a refusal means the quit request
         was sent. Other platforms have no executor recipe.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'The repair request authorizes this step and the driver requires evidence of an unresponsive instance.')]
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
@@ -2160,7 +2164,7 @@ function Invoke-HostRepairRestartIfHungRung {
         [Parameter(Mandatory)]$Deadline
     )
     $outcome = [ordered]@{ Outcome = 'skipped'; Reason = $null; Mutated = $false }
-    if ($State.HostType -ne 'host.macos.utm') { $outcome.Reason = 'unsupported-on-platform'; return [pscustomobject]$outcome }
+    if ($State.HostPlatform -ne 'host.macos.utm') { $outcome.Reason = 'unsupported-on-platform'; return [pscustomobject]$outcome }
     Write-HostRepairLog -Key 'runner.host_repair_disruption_warning' -Level Warning
     $hardStop = [bool]$State.RequestPolicy['allowHardStop'] -and ($State.Channel -eq 'local')
     $restart = Restart-UtmApplication -Evidence $State.LastProbe -Deadline $Deadline -AllowHardStop:$hardStop -Confirm:$false
@@ -2260,22 +2264,22 @@ function Invoke-HostRepairCapture {
     $State.ServiceVerdict = $null
     $State.RecoverySetRows = [object[]]@()
     $State.ServiceEvidenceReason = 'service-evidence-unavailable'
-    if ((Get-HostRepairCommand -Name 'Test-YurunaServiceVMRunning')) {
+    if ((Get-HostRepairCommand -Name 'Get-ServiceGuestRuntimeState')) {
         try {
             $identityRows = $null
             $identitySet = $null
             if (Get-HostRepairCommand -Name 'Get-YurunaServiceVMIdentitySet') {
-                $identityArguments = @{ RuntimeDir = $context.RuntimeDir; HostType = $State.HostType; Deadline = $Deadline }
+                $identityArguments = @{ RuntimeDir = $context.RuntimeDir; HostPlatform = $State.HostPlatform; Deadline = $Deadline }
                 if (Test-HostRepairCommandParameter -Name 'Get-YurunaServiceVMIdentitySet' -Parameter 'ResolveProvider') { $identityArguments.ResolveProvider = $true }
                 $identitySet = Get-YurunaServiceVMIdentitySet @identityArguments
                 $identityRows = [object[]]@($identitySet.Rows)
             }
-            $verdictArguments = @{ UnknownMeans = 'Repair'; HypervisorProbe = $State.LastProbe; HostType = $State.HostType; RuntimeDir = $context.RuntimeDir; Deadline = $Deadline }
+            $verdictArguments = @{ UnknownMeans = 'Repair'; HypervisorProbe = $State.LastProbe; HostPlatform = $State.HostPlatform; RuntimeDir = $context.RuntimeDir; Deadline = $Deadline }
             if ($null -ne $identityRows) { $verdictArguments.Identity = $identityRows }
             # Rows alone lose the set-level disagreement between the manifest
             # roster and the hard-coded service names; without it the Repair
             # policy cannot refuse on an unexplained roster difference.
-            if ($identitySet -and (Test-HostRepairCommandParameter -Name 'Test-YurunaServiceVMRunning' -Parameter 'RosterDisagreement')) {
+            if ($identitySet -and (Test-HostRepairCommandParameter -Name 'Get-ServiceGuestRuntimeState' -Parameter 'RosterDisagreement')) {
                 $verdictArguments.RosterDisagreement = [string[]]@($identitySet.RosterDisagreement)
             }
             $policy = $State.RequestPolicy
@@ -2284,7 +2288,7 @@ function Invoke-HostRepairCapture {
                 if (@($policy['restoreServiceVmName']).Count -gt 0) { $verdictArguments.RestoreServiceVmName = [string[]]@($policy['restoreServiceVmName']) }
                 if (@($policy['leaveStoppedServiceVmName']).Count -gt 0) { $verdictArguments.LeaveStoppedServiceVmName = [string[]]@($policy['leaveStoppedServiceVmName']) }
             }
-            $verdict = Test-YurunaServiceVMRunning @verdictArguments
+            $verdict = Get-ServiceGuestRuntimeState @verdictArguments
             $State.ServiceVerdict = $verdict
             $services = [object[]]@($verdict.Services)
             $State.RecoverySetRows = [object[]]@($verdict.RecoverySet)
@@ -2306,7 +2310,7 @@ function Invoke-HostRepairCapture {
     try { $configHash = ([Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([System.IO.File]::ReadAllBytes($context.ConfigPath)))).ToLowerInvariant() } catch { $configHash = $null }
     $asIdentity = { param($Record) if ($null -eq $Record) { $null } else { [ordered]@{ state = [string]$Record.State; pid = $Record.Pid; startTimeUnixMs = $Record.StartTimeUnixMs } } }
     $recovery = [ordered]@{
-        hostType = $State.HostType; repoRoot = $context.RepoRoot; runtimeDir = $context.RuntimeDir; configPath = $context.ConfigPath; configSha256 = $configHash
+        hostPlatform = $State.HostPlatform; repoRoot = $context.RepoRoot; runtimeDir = $context.RuntimeDir; configPath = $context.ConfigPath; configSha256 = $configHash
         probe = [ordered]@{ state = [string]$State.LastProbe.state; reason = [string]$State.LastProbe.reason; observedUtc = [string]$State.LastProbe.observedUtc }
         controls = [object[]]$controls
         runner = [ordered]@{
@@ -2336,12 +2340,12 @@ function Invoke-HostRepairCapture {
     if (-not $view.CallerOuter -and ([string]$view.Outer.State -in @('AliveOwned', 'DeadOrRecycled'))) { $obligations.Add([ordered]@{ id = 'runner'; kind = 'runner'; target = 'runner'; required = $true }) }
     if ($State.Listener.enabled) { $obligations.Add([ordered]@{ id = 'listener'; kind = 'listener'; target = 'listener'; required = $true }) }
     if ($State.ControlsPresent) { $obligations.Add([ordered]@{ id = 'controls'; kind = 'controls'; target = 'controls'; required = $true }) }
-    $save = Save-HostRepairRecoveryRecord -RequestID $State.RequestId -Generation $State.Generation -Recovery $recovery -Obligation ([object[]]$obligations.ToArray()) -Confirm:$false
+    $save = Save-HostRepairRecoveryRecord -RequestID $State.RequestID -Generation $State.Generation -Recovery $recovery -Obligation ([object[]]$obligations.ToArray()) -Confirm:$false
     $State.RecoverySaved = [bool]$save.Saved
     if (-not $save.Saved) { Add-HostRepairReasonCode -State $State -Code 'recovery-record-unwritable'; return $false }
     if (-not $save.FirstCapture) {
         # A retry keeps the original recovery set and obligations.
-        $stored = Read-YurunaHostRepairRequest -RequestID $State.RequestId
+        $stored = Read-YurunaHostRepairRequest -RequestID $State.RequestID
         $isRepair = $stored -and -not ([string]$stored['kind'] -and [string]$stored['kind'] -cne 'host-repair')
         if ($isRepair -and $stored['recovery'] -is [System.Collections.IDictionary]) {
             $storedKeys = [string[]]@($stored['recovery']['recoverySet'])
@@ -2397,8 +2401,8 @@ function Set-HostRepairWorkerObligation {
     )
     $ids = [string[]]@($ObligationID | Where-Object { $_ })
     if ($ids.Count -eq 0) { return $true }
-    if (-not $PSCmdlet.ShouldProcess($State.RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_repair_should_process_run' -Arguments @{ requestId = "$($State.RequestId)" }))) { return $false }
-    $arguments = @{ RequestId = $State.RequestId; Generation = $State.Generation; ObligationId = $ids; State = $Status; Confirm = $false }
+    if (-not $PSCmdlet.ShouldProcess($State.RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_repair_should_process_run' -Arguments @{ requestID = "$($State.RequestID)" }))) { return $false }
+    $arguments = @{ RequestID = $State.RequestID; Generation = $State.Generation; ObligationId = $ids; State = $Status; Confirm = $false }
     if ($Evidence) { $arguments.Evidence = $Evidence }
     $save = Set-HostRepairObligationState @arguments
     if (-not $save.Saved) { return $false }
@@ -2420,17 +2424,17 @@ function Close-HostRepairGate {
     param([Parameter(Mandatory)][hashtable]$State)
     if ($State.GateClosed) { return $true }
     if (-not (Get-HostRepairCommand -Name 'Set-YurunaRunnerGate') -or -not (Get-HostRepairCommand -Name 'Get-YurunaRunnerGateState')) { return $false }
-    if (-not $PSCmdlet.ShouldProcess($State.RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_repair_should_process_run' -Arguments @{ requestId = "$($State.RequestId)" }))) { return $false }
+    if (-not $PSCmdlet.ShouldProcess($State.RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_repair_should_process_run' -Arguments @{ requestID = "$($State.RequestID)" }))) { return $false }
     $gate = $null
     try { $gate = Get-YurunaRunnerGateState -RuntimeDir $State.Context.RuntimeDir } catch { $gate = $null }
     if ($null -eq $gate -or [string]$gate.State -eq 'unknown') { return $false }
     # The write is a compare-and-set on the generation just read; a released
     # gate still carries its last generation.
     $arguments = @{
-        State = 'closed'; RequestId = $State.RequestId; Attempt = [int]$State.Attempt; RuntimeDir = $State.Context.RuntimeDir
+        State = 'closed'; RequestID = $State.RequestID; Attempt = [int]$State.Attempt; RuntimeDir = $State.Context.RuntimeDir
         ExpectedGeneration = [string]$gate.Generation; Confirm = $false
     }
-    if ([string]$gate.State -ne 'open' -and [string]$gate.RequestId -cne $State.RequestId) { return $false }
+    if ([string]$gate.State -ne 'open' -and [string]$gate.RequestID -cne $State.RequestID) { return $false }
     $set = $null
     try { $set = Set-YurunaRunnerGate @arguments } catch { $set = $null }
     if ($null -eq $set -or -not $set.Written) { return $false }
@@ -2453,7 +2457,7 @@ function Test-HostRepairRungApplicable {
     $probeReason = [string]$probe.reason
     if (-not $Prediction) {
         if (-not $State.DisruptionAllowed) { return (& $no $State.DisruptionRefusal) }
-        $closure = Assert-HostRepairCommandSet -HostType $State.HostType -Stage Driver -Rung @($Rung.Name)
+        $closure = Assert-HostRepairCommandSet -HostPlatform $State.HostPlatform -Stage Driver -Rung @($Rung.Name)
         if (-not $closure.Complete) { return (& $no 'command-missing') }
     }
     if ($probeState -eq 'Undetermined' -and $probeReason -in $script:HostRepairOperatorFixableReason) { return (& $no "probe-$probeReason") }
@@ -2479,7 +2483,7 @@ function Test-HostRepairRungApplicable {
         }
         'restart-if-hung' {
             if ($probeState -ne 'Unresponsive' -or $probeReason -ne 'timeout') { return (& $no 'not-unresponsive-timeout') }
-            if ($State.HostType -eq 'host.macos.utm' -and -not [bool]$probe.corroborated) { return (& $no 'timeout-uncorroborated') }
+            if ($State.HostPlatform -eq 'host.macos.utm' -and -not [bool]$probe.corroborated) { return (& $no 'timeout-uncorroborated') }
             if ($Prediction) { return [pscustomobject]@{ Apply = $true; Reason = 'corroborated-timeout' } }
             if (-not $State.RecoverySaved) { return (& $no 'recovery-record-missing') }
             if (-not $State.ServiceVerdict -or -not [bool]$State.ServiceVerdict.Satisfied) { return (& $no 'service-set-unresolved') }
@@ -2495,7 +2499,7 @@ function Test-HostRepairOneShotActive {
     .SYNOPSIS
         True while another live process holds this runtime's one-shot lease.
     .DESCRIPTION
-        A one-shot run (Invoke-TestProject, Debug-TestSequence) drives VMs on
+        A one-shot run (Invoke-ProjectCycle, Debug-TestSequence) drives VMs on
         the same hypervisor and owns its own runner processes, so no rung may
         disrupt it. A lease whose holder cannot be proven is reported once
         per attempt and does not refuse, as at runner start: refusing on it
@@ -2575,7 +2579,7 @@ function Invoke-HostRepairLadder {
         if ($rung.Order -gt $State.Ceiling.CeilingOrder) { Add-HostRepairRungResult -State $State -Rung $rung -Outcome skipped -Reason 'outside-ceiling'; continue }
         if (-not $rung.Available) { Add-HostRepairRungResult -State $State -Rung $rung -Outcome skipped -Reason "unavailable-$($rung.UnavailableCode)"; continue }
         if ([string]$State.LastProbe.state -eq 'Responsive' -and $rung.Name -ne 'reclaim') { Add-HostRepairRungResult -State $State -Rung $rung -Outcome skipped -Reason 'hypervisor-responsive'; continue }
-        if ($rung.Name -eq 'restart-if-hung' -and $State.HostType -eq 'host.macos.utm' -and -not [bool]$State.LastProbe.corroborated -and
+        if ($rung.Name -eq 'restart-if-hung' -and $State.HostPlatform -eq 'host.macos.utm' -and -not [bool]$State.LastProbe.corroborated -and
             [string]$State.LastProbe.reason -eq 'timeout') {
             # The restart needs fresh corroborated evidence; the latest probe
             # may predate the earlier rungs.
@@ -2596,8 +2600,8 @@ function Invoke-HostRepairLadder {
             $State.DeadlineExpired = $true
             break
         }
-        if ($rung.RequiresSession -and $State.HostType -eq 'host.macos.utm') {
-            $identity = Get-HostRepairOperatorIdentity -HostType $State.HostType -RuntimeDir $State.Context.RuntimeDir -Deadline $ladder
+        if ($rung.RequiresSession -and $State.HostPlatform -eq 'host.macos.utm') {
+            $identity = Get-HostRepairOperatorIdentity -HostPlatform $State.HostPlatform -RuntimeDir $State.Context.RuntimeDir -Deadline $ladder
             if (-not $identity.GuiAllowed) { Add-HostRepairRungResult -State $State -Rung $rung -Outcome skipped -Reason 'no-session'; continue }
         }
         if (-not (Close-HostRepairGate -State $State -Confirm:$false)) { Add-HostRepairRungResult -State $State -Rung $rung -Outcome skipped -Reason 'gate-unavailable'; continue }
@@ -2649,7 +2653,7 @@ function Invoke-HostRepairServiceConvergence {
                 $captured = if ($row.PSObject.Properties['IntentGeneration']) { [long]$row.IntentGeneration } else { [long]0 }
                 if ([string]$intent.RequestedState -eq 'stopped' -and [long]$intent.Generation -gt $captured) {
                     $ids = [string[]]@("service:$key", "endpoint:$key" | Where-Object { $State.Obligations[$_] -eq 'armed' })
-                    $disposition = Set-HostRepairObligationDisposition -ObligationID $ids -Actor 'superseded-by-operator-intent' -RequestID $State.RequestId -Confirm:$false
+                    $disposition = Set-HostRepairObligationDisposition -ObligationID $ids -Actor 'superseded-by-operator-intent' -RequestID $State.RequestID -Confirm:$false
                     foreach ($id in @($disposition.Disposed)) { $State.Obligations[$id] = 'disposed' }
                     Add-HostRepairReasonCode -State $State -Code 'superseded-by-operator-intent'
                     continue
@@ -2662,7 +2666,7 @@ function Invoke-HostRepairServiceConvergence {
     $identities = [object[]]@($rows | ForEach-Object { if ($_.PSObject.Properties['Identity'] -and $_.Identity) { $_.Identity } else { $_ } })
     $restoreArguments = @{ Identity = $identities; Deadline = $Deadline; HypervisorProbe = $State.FinalProbe; ProbeRunning = $true; Confirm = $false }
     if ($State.ServiceLocks -and $State.ServiceLocksHeld) { $restoreArguments.OperationLock = $State.ServiceLocks }
-    if ($State.HostType -eq 'host.macos.utm') {
+    if ($State.HostPlatform -eq 'host.macos.utm') {
         $names = [string[]]@($rows | ForEach-Object { [string]$_.VMName } | Where-Object { $_ })
         if ($names.Count -gt 0 -and (Get-HostRepairCommand -Name 'Resume-YurunaServiceVM')) {
             $resumeArguments = @{ VMName = $names; Deadline = $Deadline; Confirm = $false }
@@ -2752,11 +2756,11 @@ function Invoke-HostRepairRunnerConvergence {
         if ($State.GateClosed -and (Get-HostRepairCommand -Name 'New-YurunaRunnerHandoffToken')) {
             $onReady = if (@($State.Obligations.Keys | Where-Object { $State.Obligations[$_] -eq 'armed' }).Count -gt 0) { 'recovery-pending' } else { 'released' }
             try {
-                $token = New-YurunaRunnerHandoffToken -RequestID $State.RequestId -Attempt ([int]$State.Attempt) -RuntimeDir $State.Context.RuntimeDir `
+                $token = New-YurunaRunnerHandoffToken -RequestID $State.RequestID -Attempt ([int]$State.Attempt) -RuntimeDir $State.Context.RuntimeDir `
                     -Purpose 'resident-outer' -DesignatedOuter ([pscustomobject]@{ Pid = [int]$view.CallerOuter['pid']; StartTimeUnixMs = $view.CallerOuter['startTimeUnixMs'] }) `
                     -OnReady $onReady -ExpiresInMilliseconds 300000 -ExpectedGeneration $State.GateGeneration -Confirm:$false
                 if ($token.Issued) {
-                    $State.Handoff = [ordered]@{ tokenId = [string]$token.TokenId; purpose = 'resident-outer'; requestId = $State.RequestId }
+                    $State.Handoff = [ordered]@{ tokenId = [string]$token.TokenId; purpose = 'resident-outer'; requestId = $State.RequestID }
                     $State.GateGeneration = [string]$token.Generation
                     $State.GateLeftInHandoff = $true
                 } else {
@@ -2820,7 +2824,7 @@ function Invoke-HostRepairRunnerConvergence {
     $reclaimed = if ($State.Reclaimed) { $State.Reclaimed } else { @{ outer = $null; cycle = $null; inner = $null } }
     $resume = $null
     try {
-        $resume = Invoke-YurunaRunnerHandoffResume -LaunchRecord $launch.Record -RequestID $State.RequestId -Attempt ([int]$State.Attempt) `
+        $resume = Invoke-YurunaRunnerHandoffResume -LaunchRecord $launch.Record -RequestID $State.RequestID -Attempt ([int]$State.Attempt) `
             -RuntimeDir $State.Context.RuntimeDir -RepoRoot $State.Context.RepoRoot -ExpectedGateGeneration $State.GateGeneration `
             -Reclaimed $reclaimed -PrivateDirectory $State.WorkDir -Deadline $Deadline -OnReady $onReady -Confirm:$false
     } catch {
@@ -2871,7 +2875,7 @@ function Invoke-HostRepairConvergence {
         Add-HostRepairReasonCode -State $State -Code 'service-convergence-error'
         Write-Verbose "Invoke-HostRepairConvergence: services: $($_.Exception.Message)"
     }
-    if ($State.HostType -eq 'host.macos.utm' -and (Get-HostRepairCommand -Name 'Resolve-UtmctlExecutable')) {
+    if ($State.HostPlatform -eq 'host.macos.utm' -and (Get-HostRepairCommand -Name 'Resolve-UtmctlExecutable')) {
         try {
             $resolution = Resolve-UtmctlExecutable
             if ([string]$resolution.Source -eq 'bundle' -and (Get-HostRepairCommand -Name 'Set-MacUtmctlLink')) { $null = Set-MacUtmctlLink -Deadline $deadline -Confirm:$false }
@@ -2887,7 +2891,7 @@ function Invoke-HostRepairConvergence {
     $serverState = if ($State.RunnerView -and $State.RunnerView.Server) { [string]$State.RunnerView.Server.State } else { '' }
     $listenerProvenUp = ($serverState -eq 'AliveOwned') -and -not $State.Mutated -and -not $State.RestorationOnly -and -not $listenerArmed
     if ($listenerEnabled -and -not $listenerProvenUp) {
-        $resultPath = if ($State.WorkDir) { Join-Path $State.WorkDir "status-start.$($State.RequestId).json" } else { $null }
+        $resultPath = if ($State.WorkDir) { Join-Path $State.WorkDir "status-start.$($State.RequestID).json" } else { $null }
         if ($resultPath) {
             try {
                 $listener = Start-HostOperationHostService -RepoRoot $State.Context.RepoRoot -RuntimeDir $State.Context.RuntimeDir -Port ([int]$State.Listener['port']) -ResultPath $resultPath -Deadline $deadline -Confirm:$false
@@ -2925,11 +2929,11 @@ function Set-HostRepairFinalGate {
     [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)][hashtable]$State)
     if (-not $State.GateClosed -or $State.GateLeftInHandoff) { return }
-    if (-not $PSCmdlet.ShouldProcess($State.RequestId, (Format-YurunaOperatorMessage -Key 'runner.host_repair_should_process_run' -Arguments @{ requestId = "$($State.RequestId)" }))) { return }
+    if (-not $PSCmdlet.ShouldProcess($State.RequestID, (Format-YurunaOperatorMessage -Key 'runner.host_repair_should_process_run' -Arguments @{ requestID = "$($State.RequestID)" }))) { return }
     $armed = @($State.Obligations.Keys | Where-Object { $State.Obligations[$_] -eq 'armed' }).Count
     $target = if ($armed -gt 0) { 'recovery-pending' } else { 'released' }
     try {
-        $set = Set-YurunaRunnerGate -State $target -RequestID $State.RequestId -Attempt ([int]$State.Attempt) -RuntimeDir $State.Context.RuntimeDir `
+        $set = Set-YurunaRunnerGate -State $target -RequestID $State.RequestID -Attempt ([int]$State.Attempt) -RuntimeDir $State.Context.RuntimeDir `
             -ExpectedGeneration $State.GateGeneration -Confirm:$false
         if ($set.Written) { $State.GateGeneration = [string]$set.Generation } else { Add-HostRepairReasonCode -State $State -Code 'gate-release-failed' }
     } catch {
@@ -2950,12 +2954,12 @@ function Get-HostRepairOperatorAction {
     $reason = if ($probe) { [string]$probe.reason } else { '' }
     switch ($reason) {
         'permission-denied' {
-            if ($State.HostType -eq 'host.macos.utm') { return 'grant-automation' }
+            if ($State.HostPlatform -eq 'host.macos.utm') { return 'grant-automation' }
             if (-not $State.OperatorActionRung) { $State.OperatorActionRung = 'probe' }
             return 'elevate'
         }
         'no-session' { return 'gui-session' }
-        'missing-client' { $State.OperatorActionClient = if ($State.HostType -eq 'host.macos.utm') { 'utmctl' } elseif ($State.HostType -eq 'host.ubuntu.kvm') { 'virsh' } else { 'Hyper-V' }; return 'install-client' }
+        'missing-client' { $State.OperatorActionClient = if ($State.HostPlatform -eq 'host.macos.utm') { 'utmctl' } elseif ($State.HostPlatform -eq 'host.ubuntu.kvm') { 'virsh' } else { 'Hyper-V' }; return 'install-client' }
     }
     if ($Verdict -eq 'abandoned') { return 'dispose-obligations' }
     if (@($State.Obligations.Keys | Where-Object { $State.Obligations[$_] -eq 'armed' }).Count -gt 0) { return 'resume-request' }
@@ -2976,8 +2980,8 @@ function New-HostRepairWorkerResult {
     return [pscustomobject]@{
         PSTypeName           = 'Yuruna.HostRepairResult'
         phase                = [string]$State.Phase
-        hostType             = [string]$State.HostType
-        requestId            = [string]$State.RequestId
+        hostPlatform             = [string]$State.HostPlatform
+        requestId            = [string]$State.RequestID
         attempt              = [int]$State.Attempt
         generation           = [string]$State.Generation
         state                = [string]$State.StateName
@@ -3036,7 +3040,7 @@ function Invoke-HostRepairPreviewPlan {
             $consider = [bool]$check.Apply -and ([string]$State.LastProbe.state -ne 'Responsive' -or $rung.Name -eq 'reclaim')
         }
         $driverPreview = $null
-        if ($rung.Name -eq 'start-if-stopped' -and $State.HostType -eq 'host.ubuntu.kvm' -and $rung.Available -and $inCeiling -and
+        if ($rung.Name -eq 'start-if-stopped' -and $State.HostPlatform -eq 'host.ubuntu.kvm' -and $rung.Available -and $inCeiling -and
             (Get-HostRepairCommand -Name 'Start-VirtualizationServiceIfStopped')) {
             try {
                 $preview = Start-VirtualizationServiceIfStopped -Deadline $deadline -WhatIf:$true -Confirm:$false
@@ -3050,10 +3054,10 @@ function Invoke-HostRepairPreviewPlan {
     }
     $group = $null
     if (Get-HostRepairCommand -Name 'Test-LibvirtGroupReExecNeeded') {
-        try { $group = Test-LibvirtGroupReExecNeeded -HostType $State.HostType } catch { $group = [pscustomobject]@{ Needed = $false; Reason = 'probe-failed' } }
+        try { $group = Test-LibvirtGroupReExecNeeded -HostPlatform $State.HostPlatform } catch { $group = [pscustomobject]@{ Needed = $false; Reason = 'probe-failed' } }
     }
     $utmctl = $null
-    if ($State.HostType -eq 'host.macos.utm' -and (Get-HostRepairCommand -Name 'Resolve-UtmctlExecutable')) {
+    if ($State.HostPlatform -eq 'host.macos.utm' -and (Get-HostRepairCommand -Name 'Resolve-UtmctlExecutable')) {
         try {
             $resolution = Resolve-UtmctlExecutable
             $utmctl = [pscustomobject]@{ source = [string]$resolution.Source; linkOnPath = [bool]$resolution.LinkOnPath; bundlePresent = [bool]$resolution.BundlePresent }
@@ -3063,7 +3067,7 @@ function Invoke-HostRepairPreviewPlan {
     $State.Plan = [pscustomobject]@{
         PSTypeName    = 'Yuruna.HostRepairPreview'
         phase         = 'preview'
-        hostType      = [string]$State.HostType
+        hostPlatform      = [string]$State.HostPlatform
         tier          = [string]$State.RequestPolicy['tier']
         ceiling       = [string]$State.Ceiling.CeilingName
         context       = [pscustomobject]@{
@@ -3138,10 +3142,10 @@ function Invoke-HostRepairWorker {
         [switch]$Preview,
         [object[]]$RungDeclaration
     )
-    $hostType = [string]$Context.HostType
+    $hostPlatform = [string]$Context.HostPlatform
     $State = @{
-        Context = $Context; Budget = $Budget; Identity = $Identity; Mode = $Mode; Preview = [bool]$Preview; HostType = $hostType
-        RequestId = $RequestID; Generation = $null; Attempt = 0; Channel = 'local'; Phase = 'starting'; StateName = ''
+        Context = $Context; Budget = $Budget; Identity = $Identity; Mode = $Mode; Preview = [bool]$Preview; HostPlatform = $hostPlatform
+        RequestID = $RequestID; Generation = $null; Attempt = 0; Channel = 'local'; Phase = 'starting'; StateName = ''
         Verdict = 'failed'; ExitCode = 1; Mutated = $false; ExecutionError = $false; DeadlineExpired = $false; UnconvergedExpectation = 0
         ReasonCodes = [System.Collections.Generic.List[string]]::new(); RungResults = [System.Collections.Generic.List[object]]::new()
         Obligations = @{}; OperatorAction = $null; OperatorActionFinal = $null; OperatorActionRung = $null; OperatorActionClient = $null; OperatorInstruction = @()
@@ -3153,8 +3157,8 @@ function Invoke-HostRepairWorker {
         RequestPolicy = @{ tier = 'restart'; maxRung = $null; force = $false; allowHardStop = $false; restoreServiceVmName = @(); leaveStoppedServiceVmName = @() }
     }
     if ($Policy) { foreach ($key in $Policy.Keys) { $State.RequestPolicy[([string]$key).Substring(0, 1).ToLowerInvariant() + ([string]$key).Substring(1)] = $Policy[$key] } }
-    $State.Rungs = if ($RungDeclaration) { [object[]]$RungDeclaration } elseif ($hostType -in $script:HostRepairHostTypes) { [object[]]@(Get-VirtualizationRepairRung -HostType $hostType) } else { [object[]]@() }
-    $State.Ceiling = Get-HostRepairRungCeiling -HostType $hostType -Tier ([string]$State.RequestPolicy['tier']) -MaxRung ([string]$State.RequestPolicy['maxRung'])
+    $State.Rungs = if ($RungDeclaration) { [object[]]$RungDeclaration } elseif ($hostPlatform -in $script:HostRepairHostPlatforms) { [object[]]@(Get-VirtualizationRepairRung -HostPlatform $hostPlatform) } else { [object[]]@() }
+    $State.Ceiling = Get-HostRepairRungCeiling -HostPlatform $hostPlatform -Tier ([string]$State.RequestPolicy['tier']) -MaxRung ([string]$State.RequestPolicy['maxRung'])
     if (-not $State.Ceiling.Valid) { $State.Ceiling = [pscustomobject]@{ Valid = $false; Reason = $State.Ceiling.Reason; TierCeilingOrder = 0; CeilingOrder = 0; CeilingName = 'probe' } }
     $refuse = {
         param([string]$Reason, [string]$Key = 'runner.host_repair_refused', [hashtable]$Arguments)
@@ -3172,7 +3176,7 @@ function Invoke-HostRepairWorker {
         Invoke-HostRepairPreviewPlan -State $State
         return (New-HostRepairWorkerResult -State $State)
     }
-    if (-not $PSCmdlet.ShouldProcess("$RequestID", (Format-YurunaOperatorMessage -Key 'runner.host_repair_should_process_run' -Arguments @{ requestId = "$RequestID" }))) {
+    if (-not $PSCmdlet.ShouldProcess("$RequestID", (Format-YurunaOperatorMessage -Key 'runner.host_repair_should_process_run' -Arguments @{ requestID = "$RequestID" }))) {
         $State.Verdict = 'preview'; $State.ExitCode = 0; $State.Phase = 'preview'
         return (New-HostRepairWorkerResult -State $State)
     }
@@ -3216,7 +3220,7 @@ function Invoke-HostRepairWorker {
         }
         $hop = Wait-YurunaDetachedHopExit -Deadline $preAdmission
         if (-not $hop.Exited) {
-            & $refuse 'launcher-still-running' 'runner.host_repair_launcher_wait_timeout' @{ launcherPid = "$($env:YURUNA_DETACH_HOP_PID)"; waitedSeconds = "$([long](((Get-HostRepairPhaseDeadline -Budget $Budget -Phase PreAdmission).ExpiryTick - $Budget.StartTick) / 1000))"; requestId = "$RequestID" }
+            & $refuse 'launcher-still-running' 'runner.host_repair_launcher_wait_timeout' @{ launcherPid = "$($env:YURUNA_DETACH_HOP_PID)"; waitedSeconds = "$([long](((Get-HostRepairPhaseDeadline -Budget $Budget -Phase PreAdmission).ExpiryTick - $Budget.StartTick) / 1000))"; requestID = "$RequestID" }
             return (New-HostRepairWorkerResult -State $State)
         }
     }
@@ -3242,21 +3246,21 @@ function Invoke-HostRepairWorker {
         if ($Mode -eq 'Dispose') {
             $actor = if ($Identity.UserName) { [string]$Identity.UserName } else { [Environment]::UserName }
             $disposition = Set-HostRepairObligationDisposition -ObligationID $DisposeObligation -Actor $actor -Confirm:$false
-            $State.RequestId = [string]$disposition.RequestId
+            $State.RequestID = [string]$disposition.RequestID
             foreach ($id in @($disposition.Disposed)) {
                 $State.Obligations[$id] = 'disposed'
-                Write-HostRepairLog -Key 'runner.host_repair_obligation_disposed' -Arguments @{ obligation = $id; requestId = "$($disposition.RequestId)"; actor = $actor }
+                Write-HostRepairLog -Key 'runner.host_repair_obligation_disposed' -Arguments @{ obligation = $id; requestID = "$($disposition.RequestID)"; actor = $actor }
             }
             foreach ($id in @($disposition.Unknown)) {
-                Write-HostRepairLog -Key 'runner.host_repair_obligation_unknown' -Arguments @{ obligation = $id; requestId = "$($disposition.RequestId)" } -Level Warning
+                Write-HostRepairLog -Key 'runner.host_repair_obligation_unknown' -Arguments @{ obligation = $id; requestID = "$($disposition.RequestID)" } -Level Warning
             }
             if ($disposition.Saved -and @($disposition.Disposed).Count -gt 0 -and @($disposition.Unknown).Count -eq 0) {
                 $State.Verdict = 'disposed'; $State.ExitCode = 0; $State.StateName = [string]$disposition.State
                 if ([int]$disposition.RemainingOutstanding -eq 0 -and (Get-HostRepairCommand -Name 'Get-YurunaRunnerGateState')) {
                     try {
                         $gate = Get-YurunaRunnerGateState -RuntimeDir $Context.RuntimeDir
-                        if ([string]$gate.State -eq 'recovery-pending' -and [string]$gate.RequestId -ceq $State.RequestId -and (Get-HostRepairCommand -Name 'Set-YurunaRunnerGate')) {
-                            $null = Set-YurunaRunnerGate -State released -RequestID $State.RequestId -Attempt ([int]$gate.Attempt) -RuntimeDir $Context.RuntimeDir -ExpectedGeneration ([string]$gate.Generation) -Confirm:$false
+                        if ([string]$gate.State -eq 'recovery-pending' -and [string]$gate.RequestID -ceq $State.RequestID -and (Get-HostRepairCommand -Name 'Set-YurunaRunnerGate')) {
+                            $null = Set-YurunaRunnerGate -State released -RequestID $State.RequestID -Attempt ([int]$gate.Attempt) -RuntimeDir $Context.RuntimeDir -ExpectedGeneration ([string]$gate.Generation) -Confirm:$false
                         }
                     } catch { Add-HostRepairReasonCode -State $State -Code 'gate-release-failed' }
                 }
@@ -3279,8 +3283,8 @@ function Invoke-HostRepairWorker {
             if ($parentProcess) { $worker.parent = Get-HostRepairProcessIdentity -ProcessID $parentProcess.Id }
         } catch { $worker.parent = $null }
         $newID = if ($Mode -eq 'New') { New-YurunaHostOperationRequestID } else { $RequestID }
-        $claimArguments = @{ LifetimeLock = $lock; Mode = $Mode; Worker = $worker; RuntimeDir = $Context.RuntimeDir; RepoRoot = $Context.RepoRoot; HostType = $hostType; Confirm = $false }
-        if ($newID) { $claimArguments.RequestId = $newID }
+        $claimArguments = @{ LifetimeLock = $lock; Mode = $Mode; Worker = $worker; RuntimeDir = $Context.RuntimeDir; RepoRoot = $Context.RepoRoot; HostPlatform = $hostPlatform; Confirm = $false }
+        if ($newID) { $claimArguments.RequestID = $newID }
         if ($Mode -eq 'New') {
             $claimArguments.Policy = $State.RequestPolicy
             $claimArguments.Context = @{ configPath = $Context.ConfigPath }
@@ -3288,7 +3292,7 @@ function Invoke-HostRepairWorker {
         $claim = Confirm-HostRepairIntent @claimArguments
         if (-not $claim.Accepted) {
             if ($claim.Reason -eq 'refused-terminal' -and $claim.StoredVerdict) {
-                $State.RequestId = $newID
+                $State.RequestID = $newID
                 $State.Verdict = [string]$claim.StoredVerdict
                 $State.ExitCode = Get-HostRepairExitCode -Verdict $State.Verdict
                 $State.Phase = 'terminal'
@@ -3296,7 +3300,7 @@ function Invoke-HostRepairWorker {
                 return (New-HostRepairWorkerResult -State $State)
             }
             if ($claim.Reason -eq 'refused-attempts-exhausted') {
-                $State.RequestId = if ($claim.Request) { [string]$claim.Request['requestId'] } else { $newID }
+                $State.RequestID = if ($claim.Request) { [string]$claim.Request['requestId'] } else { $newID }
                 $State.Verdict = 'abandoned'; $State.ExitCode = 2; $State.Phase = 'terminal'; $State.StateName = 'abandoned'
                 $State.OperatorActionFinal = 'dispose-obligations'
                 Add-HostRepairReasonCode -State $State -Code 'attempts-exhausted'
@@ -3308,22 +3312,22 @@ function Invoke-HostRepairWorker {
             }
             $active = if ($claim.Request) { $claim.Request } else { $null }
             & $refuse ([string]$claim.Reason) 'runner.host_repair_request_refused' @{
-                requestId = "$newID"; reason = "$($claim.Reason)"; activeRequestId = if ($active) { "$($active['requestId'])" } else { '' }
+                requestID = "$newID"; reason = "$($claim.Reason)"; activeRequestId = if ($active) { "$($active['requestId'])" } else { '' }
                 state = if ($active) { "$($active['state'])" } else { '' }
             }
             if ($claim.Reason -eq 'refused-active-other-request') { $State.OperatorActionFinal = 'resume-request' }
             return (New-HostRepairWorkerResult -State $State)
         }
         $request = $claim.Request
-        $State.RequestId = [string]$request['requestId']
+        $State.RequestID = [string]$request['requestId']
         $State.Generation = [string]$claim.Generation
         $State.Attempt = [int]$claim.Attempt
         $State.Channel = [string]$request['channel']
         $State.RestorationOnly = [bool]$claim.RestorationOnly
         foreach ($key in @($request['policy'].Keys)) { $State.RequestPolicy[[string]$key] = $request['policy'][$key] }
         foreach ($obligation in @($request['obligations'])) { if ($obligation) { $State.Obligations[[string]$obligation['id']] = [string]$obligation['status'] } }
-        $State.Ceiling = Get-HostRepairRungCeiling -HostType $hostType -Tier ([string]$State.RequestPolicy['tier']) -MaxRung ([string]$State.RequestPolicy['maxRung'])
-        if ($Mode -eq 'Resume') { Write-HostRepairLog -Key 'runner.host_repair_resume_started' -Arguments @{ requestId = $State.RequestId; attempt = "$($State.Attempt)"; mode = $(if ($State.RestorationOnly) { 'restoration-only' } else { 'retry' }) } }
+        $State.Ceiling = Get-HostRepairRungCeiling -HostPlatform $hostPlatform -Tier ([string]$State.RequestPolicy['tier']) -MaxRung ([string]$State.RequestPolicy['maxRung'])
+        if ($Mode -eq 'Resume') { Write-HostRepairLog -Key 'runner.host_repair_resume_started' -Arguments @{ requestID = $State.RequestID; attempt = "$($State.Attempt)"; mode = $(if ($State.RestorationOnly) { 'restoration-only' } else { 'retry' }) } }
         $Budget = Set-HostRepairBudgetAdmitted -Budget $Budget
         $State.Budget = $Budget
         $State.LadderDeadline = Get-HostRepairPhaseDeadline -Budget $Budget -Phase Ladder
@@ -3331,7 +3335,7 @@ function Invoke-HostRepairWorker {
         $callerOuter = $null
         if ($request['context'] -is [System.Collections.IDictionary] -and $request['context']['callerOuter'] -is [System.Collections.IDictionary]) { $callerOuter = $request['context']['callerOuter'] }
         $State.Publisher = Start-HostRepairProgressPublisher -Path $Context.PublicStatePath -ExpiryTick ([long]$Budget.TotalExpiryTick) -Initial @{
-            requestId = $State.RequestId; generation = $State.Generation; attempt = $State.Attempt; channel = $State.Channel; phase = 'claimed'; state = 'running'
+            requestId = $State.RequestID; generation = $State.Generation; attempt = $State.Attempt; channel = $State.Channel; phase = 'claimed'; state = 'running'
             step = @{ index = 0; count = @($State.Rungs).Count; name = ''; boundMs = [long](Get-YurunaDeadlineRemainingMs -Deadline $State.LadderDeadline) }
             reasonCodes = @(); reportDegraded = $false; mutated = $false; verdict = ''; operatorAction = ''; terminalUtc = ''
         } -Confirm:$false
@@ -3342,7 +3346,7 @@ function Invoke-HostRepairWorker {
             if ($guestRungs.Count -gt 0 -or $State.RestorationOnly) {
                 if ((Get-HostRepairCommand -Name 'Enter-YurunaServiceOperationLockSet') -and (Get-HostRepairCommand -Name 'Get-YurunaServiceVMRoster')) {
                     $keys = [string[]]@(Get-YurunaServiceVMRoster | ForEach-Object { [string]$_.Key } | Where-Object { $_ })
-                    $lockDeadline = New-YurunaDeadline -Parent $State.LadderDeadline -TotalMilliseconds 30000
+                    $lockDeadline = New-YurunaDeadline -Parent $State.LadderDeadline -TotalMs 30000
                     try {
                         $State.ServiceLocks = Enter-YurunaServiceOperationLockSet -Key $keys -Deadline $lockDeadline -WaitMilliseconds ([int][Math]::Min(30000, (Get-YurunaDeadlineRemainingMs -Deadline $lockDeadline))) -Purpose 'host-repair' -Confirm:$false
                         $State.ServiceLocksHeld = [bool]$State.ServiceLocks.Held
@@ -3360,7 +3364,7 @@ function Invoke-HostRepairWorker {
             # capture
             $null = Update-HostRepairProgress -Publisher $State.Publisher -Change @{ phase = 'capturing' } -Confirm:$false
             $State.RunnerView = Get-HostRepairRunnerView -RuntimeDir $Context.RuntimeDir -RepoRoot $Context.RepoRoot -Deadline $State.LadderDeadline -CallerOuter $callerOuter
-            if ($hostType -eq 'host.macos.utm' -and [string]$State.LastProbe.reason -eq 'permission-denied' -and (Get-HostRepairCommand -Name 'Get-MacOperatorGrant') -and (Get-HostRepairCommand -Name 'Get-MacOperatorGrantInstruction')) {
+            if ($hostPlatform -eq 'host.macos.utm' -and [string]$State.LastProbe.reason -eq 'permission-denied' -and (Get-HostRepairCommand -Name 'Get-MacOperatorGrant') -and (Get-HostRepairCommand -Name 'Get-MacOperatorGrantInstruction')) {
                 try { $State.OperatorInstruction = [string[]]@(Get-MacOperatorGrantInstruction -Grant @(Get-MacOperatorGrant -ID AutomationUtm)[0]) } catch { $State.OperatorInstruction = @() }
             }
             if (-not (Invoke-HostRepairCapture -State $State -Deadline $State.LadderDeadline)) {
@@ -3418,7 +3422,7 @@ function Invoke-HostRepairWorker {
             $State.OperatorActionFinal = Get-HostRepairOperatorAction -State $State -Verdict $State.Verdict
             $completion = $null
             try {
-                $completion = Complete-HostRepairAttempt -RequestID $State.RequestId -Generation $State.Generation -Verdict $State.Verdict -Mutated ([bool]$State.Mutated) `
+                $completion = Complete-HostRepairAttempt -RequestID $State.RequestID -Generation $State.Generation -Verdict $State.Verdict -Mutated ([bool]$State.Mutated) `
                     -ReasonCode ([string[]]$State.ReasonCodes.ToArray()) -RungResult ([object[]]$State.RungResults.ToArray()) -OperatorAction ([string]$State.OperatorActionFinal) `
                     -FinalProbe $State.FinalProbe -RunnerReadiness $State.RunnerReadiness -Handoff $State.Handoff -GateGeneration ([string]$State.GateGeneration) -Confirm:$false
             } catch { $completion = $null }

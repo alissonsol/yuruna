@@ -2,7 +2,7 @@
   LICENSEURI https://yuruna.link/license
   Copyright (c) 2019-2026 by Alisson Sol et al.
   GUID: 42bcedaf-cf56-4cdd-a7de-021f1addaedb
-  Version: 2026.12.13
+  Version: 2026.12.14
 
   Framework-free checks for test/status/yuruna.common.js. Run: node yuruna.common.test.js
   (exit 0 = pass). No package.json / test runner in the repo, so this uses the Node
@@ -86,6 +86,10 @@ assert.doesNotThrow(function () {
 var bannerEl = makeEl();
 var getElementById = documentShim.getElementById;
 documentShim.getElementById = function (id) { return id === 'banner' ? bannerEl : null; };
+Y.applyBanner({ overallStatus: 'pass', degraded: true, quarantinedGuestCount: 2, guests: [{}] }, null, { running: true });
+assert.strictEqual(bannerEl.className, 'degraded', 'quarantine skips must qualify a pass');
+Y.applyBanner({ overallStatus: 'fail', quarantinedGuestCount: 1, guests: [{}] }, null, { running: true });
+assert.strictEqual(bannerEl.className, 'fail', 'quarantine skips cannot demote a failure');
 var faultData = {
   overallStatus: 'pass', cycleStartTimeUtc: '2026-10-12T12:44:04Z',
   runnerFault: {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 426ffdec-7946-4b27-9d2c-487151f04ec7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,7 +42,7 @@ BeforeAll {
     Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $here 'Test.StateFile.psm1')               -Force -DisableNameChecking
     Import-Module (Join-Path $here 'Test.Status.psm1')                  -Force -DisableNameChecking
-    Import-Module (Join-Path $here 'Test.RunnerOuterLoop.psm1')         -Force -DisableNameChecking
+    Import-Module (Join-Path $here 'Test.OuterRunner.psm1')         -Force -DisableNameChecking
     Import-Module (Join-Path $here 'Test.ConfigPreflight.psm1')         -Force -DisableNameChecking
     Import-Module (Join-Path $here 'Test.Assert.psm1')                  -Force -Global -DisableNameChecking
 
@@ -73,8 +73,8 @@ BeforeAll {
                     status   = 'running'
                     failureArtifacts = ''
                     steps    = @(
-                        [ordered]@{ name = 'New-VM'; status = 'pass'; startedAt = '2026-09-19T17:50:00Z'; finishedAt = '2026-09-19T17:50:11Z' }
-                        [ordered]@{ name = 'Start-GuestOS'; status = 'running'; startedAt = '2026-09-19T17:50:11Z'; finishedAt = $null }
+                        [ordered]@{ name = 'New-YurunaVM'; status = 'pass'; startedAt = '2026-09-19T17:50:00Z'; finishedAt = '2026-09-19T17:50:11Z' }
+                        [ordered]@{ name = 'Invoke-GuestOSSequence'; status = 'running'; startedAt = '2026-09-19T17:50:11Z'; finishedAt = $null }
                     )
                 }
             )
@@ -334,7 +334,7 @@ Describe 'New-CycleHistoryEntry' {
         # Where it got to is the useful part of a killed cycle's row: the guest
         # keeps the status it held, and the verdict is carried by the row.
         $entry.guestSummary['guest.ubuntu.server.26'].status | Should -Be 'running'
-        $entry.guestSummary['guest.ubuntu.server.26'].stepDurationsSeconds['New-VM'] | Should -Be 11
+        $entry.guestSummary['guest.ubuntu.server.26'].stepDurationsSeconds['New-YurunaVM'] | Should -Be 11
         $entry.totalDurationSeconds | Should -BeGreaterThan 0
     }
 
@@ -382,7 +382,7 @@ Describe 'A diagnostic capture cannot spend a budget it has already used' {
         # guards, so the count is pinned rather than merely its presence.
         $gates = $capture[0].FindAll({
             param($n) $n -is [System.Management.Automation.Language.CommandAst] -and
-                      $n.GetCommandName() -eq 'Get-DiagBudgetSpentManifest' }, $true)
+                      $n.GetCommandName() -eq 'New-DiagnosticTimeoutManifest' }, $true)
         @($gates).Count | Should -BeGreaterOrEqual 2
     }
 
@@ -463,7 +463,7 @@ Describe 'Pre-cycle refusal preserves the previous completed cycle' {
             $path = Write-StatusDocument -Dir $dir -Document $previous
             $spawned = [datetime]'2026-09-19T18:01:00Z'
             $gate = @{ passed = $false; skipped = $false; exitCode = 1; startedAtUtc = $spawned.ToString('o'); lines = @('configuration missing'); failureLines = @('configuration missing'); structuredResult = $null }
-            $artifact = Write-ConfigGateArtifact -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:8' -FrameworkCommitSha 'new-sha' -Confirm:$false
+            $artifact = Write-PreCycleConfigReport -RuntimeDir $dir -Gate $gate -AttemptGeneration 'runner:8' -FrameworkCommitSha 'new-sha' -Confirm:$false
             $evidence = Get-Content -LiteralPath (Join-Path $dir $artifact.recordPath) -Raw | ConvertFrom-Json -AsHashtable
             foreach ($state in 'fault', 'paused') {
                 $null = Update-RunnerFaultStatus -RuntimeDir $dir -RunnerState $state -Reason 'configuration gate refused to start' `
@@ -627,7 +627,7 @@ Describe 'Reserved gate refusal code is confined to pre-cycle execution' {
         $dir = New-YurunaTestTempDir -Prefix 'yuruna-wdhist'
         try {
             $null = Write-StatusDocument -Dir $dir -Document (New-RunningStatusDocument)
-            Mock -ModuleName Test.RunnerOuterLoop Write-YurunaStateFileJson { $false }
+            Mock -ModuleName Test.OuterRunner Write-YurunaStateFileJson { $false }
             Update-RunnerFaultStatus -RuntimeDir $dir -RunnerState 'fault' -FailureClass 'config_gate_failed' -Confirm:$false | Should -BeFalse
         } finally { Remove-YurunaTestTempDir $dir }
     }

@@ -40,8 +40,8 @@ properties:
         - sshExec
         - sshFetchAndExecute
         - sshWaitReady
-        - startVm
-        - stopVm
+        - startVM
+        - stopVM
         - takeScreenshot
         - tapOn
         - waitForAndEnter

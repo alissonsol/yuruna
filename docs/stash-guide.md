@@ -210,9 +210,9 @@ received at once: another answers `503` with `Retry-After` until one of them
 ends. A request a browser marks cross-site is refused (`403`), so a page
 elsewhere cannot create stashes through an operator's browser; `scp`, `sftp`
 and scripts are not affected. A request must also name the VM in its `Host`
-header by an address, its host name (`yuruna-stash-service`), `localhost`, or a
+header by an address, its hostname (`yuruna-stash-service`), `localhost`, or a
 name the building host lists in
-[`vmStart.serviceHostNames`](test-config.md#42b11c32-0015); any other name is
+[`vmStart.serviceHostnames`](test-config.md#42b11c32-0015); any other name is
 refused (`421`), so a page whose own name was made to resolve to the VM cannot
 use it either. On port 22 a
 connection has 30 seconds to complete its SSH handshake, at most 64
@@ -246,6 +246,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

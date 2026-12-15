@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.13
+# Version: 2026.12.14
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42c18f3d-326c-467e-a500-0668e518bf56
@@ -445,7 +445,7 @@ pid_file_owner_ok() {
 # PowerShell process runs one of its scripts.
 yuruna_runner_alive() {
   local runtime_dir="${YURUNA_RUNTIME_DIR:-$YURUNA_DIR/test/status/runtime}" pidname raw pat p pcomm
-  local -a patterns=("Start-TestRunner.ps1" "Invoke-TestRunnerInnerLoop.ps1" "Debug-TestSequence.ps1")
+  local -a patterns=("Start-TestRunner.ps1" "Invoke-InnerRunner.ps1" "Debug-TestSequence.ps1")
   for pidname in runner.pid inner.pid; do
     [[ -f "$runtime_dir/$pidname" ]] || continue
     raw=$(tr -dc '0-9' < "$runtime_dir/$pidname" 2>/dev/null || true)
@@ -700,7 +700,7 @@ else
   else
     log "No administrator rights are needed for this run's own steps; upgrades of installed packages are listed at the end (--all-users performs them)"
   fi
-  log "Steps that can be judged only after the checkout ask for sudo then, if they need it: the version floors and the bridge DHCP-identity sudoers grant"
+  log "Steps that can be judged only after the checkout ask for sudo then, if they need it: the minimum versions and the bridge DHCP-identity sudoers grant"
 fi
 
 # --- REGION: Preflight: CPU virtualization
@@ -714,7 +714,7 @@ fi
 if [[ $HAVE_VMX -eq 0 ]]; then
   die "CPU virtualization extensions (vmx/svm) not detected in /proc/cpuinfo.
        Either virtualization is disabled in firmware (enable Intel VT-x or
-       AMD-V in BIOS/UEFI) or this is a guest VM without nested
+       AMD-V in BIOS/UEFI) or this is a guest without nested
        virtualization. Without KVM acceleration the test harness is
        unusable -- aborting before installing anything."
 fi
@@ -844,7 +844,7 @@ function Invoke-YurunaInstallerState {
                 $Launch.explicitlyBound = @(@($Launch.explicitlyBound) | ForEach-Object { if ($_ -ceq 'NoStatusService') { 'NoHostService' } else { $_ } })
             }
         }
-        $names = @('ConfigPath', 'NoGitPull', 'NoHostService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')
+        $names = @('ConfigPath', 'NoGitPull', 'NoHostService', 'SkipPreCycleConfigCheck', 'CycleDelaySeconds', 'LogLevel')
         if ($Launch.parameters.Count -ne $names.Count) { throw 'Installer launch record has an incomplete option set.' }
         $command = Get-Command -Name $scriptPath -CommandType ExternalScript -ErrorAction Stop
         foreach ($name in $names) {
@@ -1133,7 +1133,7 @@ restore_installer_state() {
     fi
   elif [[ -f "$YURUNA_INSTALLER_STATE_DIR/state.json" ]]; then
     invoke_yuruna_installer_state Restore || die "Cannot verify restored configuration and launch options; setup stopped. Recovery snapshot: $YURUNA_INSTALLER_STATE_DIR/state.json"
-    log "Recorded runner options retained. To explicitly start this runner after setup, run: pwsh '$YURUNA_DIR/test/lab/Start-RecordedTestRunner.ps1' -SnapshotPath '$YURUNA_INSTALLER_STATE_DIR/state.json'"
+    log "Recorded runner options retained. To explicitly start this runner after setup, run: pwsh '$YURUNA_DIR/test/lab/Start-CapturedRunner.ps1' -SnapshotPath '$YURUNA_INSTALLER_STATE_DIR/state.json'"
   fi
 }
 
@@ -1147,14 +1147,14 @@ stop_yuruna_processes() {
   # The scripts a Yuruna runner or service runs; (1) and (2) both read them.
   local -a patterns=(
     "Start-TestRunner.ps1"
-    "Invoke-TestRunnerInnerLoop.ps1"
+    "Invoke-InnerRunner.ps1"
     "Debug-TestSequence.ps1"
     "Start-HostService.ps1"
     ".host-service.ps1"
     "Start-SyzygyService.ps1"
     ".syzygy-service.ps1"
-    "Invoke-HostAddressBeacon.ps1"
-    "Start-ConfigService.ps1"
+    "Start-HostAddressBeacon.ps1"
+    "Start-ConfigurationService.ps1"
   )
 
   # (1) PID files -- readable even when a process's command line is not. A
@@ -1971,7 +1971,7 @@ YURUNA_MODULE_VERSION="$POWERSHELL_YAML_VERSION" YURUNA_MODULE_SHA512="$POWERSHE
         } catch {
             if ($staging) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
             Write-Warning "  installing powershell-yaml $version failed: $($_.Exception.Message)"
-            Write-Warning "  Invoke-TestProject.ps1 will refuse to run until this is fixed."
+            Write-Warning "  Invoke-ProjectCycle.ps1 will refuse to run until this is fixed."
             exit 1
         } finally {
             Remove-Item -LiteralPath $package -Force -ErrorAction SilentlyContinue
@@ -2804,13 +2804,13 @@ apt_set_below_floor() {
   return 1
 }
 if ! yuruna_holds_sudo && apt_set_below_floor; then
-  if yuruna_elevate_late "a tool of the apt package set is below its version floor"; then
+  if yuruna_elevate_late "a tool of the apt package set is below its minimum version"; then
     refresh_apt_index
     include_gh_apt_upgrade
     log "Upgrading the package set"
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${APT_PACKAGES[@]}"
   else
-    note_issue "A tool of the apt package set is below its version floor, and this run could not obtain sudo to upgrade it; run 'sudo apt-get update && sudo apt-get upgrade'."
+    note_issue "A tool of the apt package set is below its minimum version, and this run could not obtain sudo to upgrade it; run 'sudo apt-get update && sudo apt-get upgrade'."
   fi
 fi
 
@@ -2883,7 +2883,7 @@ fi
 # Unattended, skipped: a cycle that ended has removed its VMs, a VM kept for
 # diagnosis must stay, and the VMs of a cycle the update ended are the next
 # cycle's to remove.
-REMOVE_TEST_VMS="$YURUNA_DIR/test/Remove-TestVMFiles.ps1"
+REMOVE_TEST_VMS="$YURUNA_DIR/test/Remove-TestVM.ps1"
 if (( YURUNA_UNATTENDED )); then
   log "Leaving test-* VMs to the next cycle (unattended)"
 elif [[ -f "$REMOVE_TEST_VMS" ]]; then
@@ -2892,13 +2892,13 @@ elif [[ -f "$REMOVE_TEST_VMS" ]]; then
   if command -v sg >/dev/null 2>&1 && \
      [[ ",${libvirt_members}," == *",${USER},"* ]]; then
     sg libvirt -c "pwsh -NoLogo -NoProfile -File '$REMOVE_TEST_VMS'" || \
-      warn "Remove-TestVMFiles.ps1 (via sg libvirt) exited non-zero; continuing install."
+      warn "Remove-TestVM.ps1 (via sg libvirt) exited non-zero; continuing install."
   else
     pwsh -NoLogo -NoProfile -File "$REMOVE_TEST_VMS" || \
-      warn "Remove-TestVMFiles.ps1 exited non-zero; continuing install."
+      warn "Remove-TestVM.ps1 exited non-zero; continuing install."
   fi
 else
-  warn "Remove-TestVMFiles.ps1 not found at $REMOVE_TEST_VMS -- skipping test-VM cleanup."
+  warn "Remove-TestVM.ps1 not found at $REMOVE_TEST_VMS -- skipping test-VM cleanup."
 fi
 if ! yuruna_holds_sudo; then
   yuruna_not_performed "test VMs: a test-* VM that 'virsh destroy' cannot stop is left running; its qemu process needs 'sudo kill -9 <pid>'"
@@ -3054,7 +3054,7 @@ check_virt_install_ready() {
     PREFLIGHT_WARNINGS+=("osinfo-db is missing variant 'linux2022' -- per-guest scripts may fail to find any usable variant.")
   fi
   if ! osinfo_has_variant 'ubuntu24.04' && ! osinfo_has_variant 'ubuntu22.04'; then
-    PREFLIGHT_WARNINGS+=("osinfo-db has neither 'ubuntu24.04' nor 'ubuntu22.04' -- guest.ubuntu.server.24 New-VM.ps1 will fall back to the 'linux2022' generic profile (still boots, just less hypervisor tuning). Update the osinfo-db package on the host to silence this.")
+    PREFLIGHT_WARNINGS+=("osinfo-db has neither 'ubuntu24.04' nor 'ubuntu22.04' -- guest.ubuntu.server.24 New-GuestVM.ps1 will fall back to the 'linux2022' generic profile (still boots, just less hypervisor tuning). Update the osinfo-db package on the host to silence this.")
   fi
 }
 check_virt_install_ready
@@ -3146,7 +3146,7 @@ Re-running this installer is safe; it fast-forwards the Yuruna checkout when
 possible, and with --all-users it also refreshes the apt packages.
 EOF
 
-# --- REGION: Version floor check
+# --- REGION: Minimum version check
 # See https://yuruna.link/429fb30b-0002 and https://yuruna.link/429fb30b-0035
 # Check managed tools only; the AMD platform keeps its ABI-bound system Python.
 # Report shortfalls without failing the completed installation.
@@ -3166,7 +3166,7 @@ report_floor_check() {
            -Tool "$(floor_check_tools)" -WarnOnly 2>&1)" || rc=$?
   if (( rc != 0 )); then
     printf '%s\n' "$out" >&2
-    note_issue "The version floors could not be checked: automation/Test-Requirement.ps1 exited $rc, with its output printed above. A missing powershell-yaml module is the usual cause; install it with: pwsh -Command 'Install-Module powershell-yaml -RequiredVersion $POWERSHELL_YAML_VERSION -Scope CurrentUser', then re-run this installer."
+    note_issue "The minimum versions could not be checked: automation/Test-Requirement.ps1 exited $rc, with its output printed above. A missing powershell-yaml module is the usual cause; install it with: pwsh -Command 'Install-Module powershell-yaml -RequiredVersion $POWERSHELL_YAML_VERSION -Scope CurrentUser', then re-run this installer."
     return 0
   fi
   while IFS= read -r line; do

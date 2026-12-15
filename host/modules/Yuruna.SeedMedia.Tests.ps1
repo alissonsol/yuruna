@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42bab3ac-38fb-4688-a3a4-990903db1a23
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -92,8 +92,8 @@ Describe 'Seed media secrets remain protected throughout construction' {
     # behind, after a failed build.
     It 'wires protected staging and finally cleanup into every builder that renders seed media' {
         $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-        $builders = @(Get-ChildItem -Path (Join-Path $root 'host') -Recurse -File -Include 'New-VM.ps1', 'New-UbuntuServerVM.ps1' |
-                Where-Object { [IO.File]::ReadAllText($_.FullName) -match '(?m)^\s*(&\s*genisoimage|&\s*hdiutil makehybrid|CreateIso -SourceDir)' })
+        $builders = @(Get-ChildItem -Path (Join-Path $root 'host') -Recurse -File -Include 'New-GuestVM.ps1', 'New-UbuntuServerVM.ps1' |
+                Where-Object { [IO.File]::ReadAllText($_.FullName) -match '(?m)^\s*(&\s*genisoimage|&\s*hdiutil makehybrid|New-IsoImage -SourceDir)' })
         $builders.Count | Should -BeGreaterOrEqual 21 -Because 'twelve service builders and nine test-guest builders render seed media'
         foreach ($builder in $builders) {
             $errors = $null
@@ -107,8 +107,8 @@ Describe 'Seed media secrets remain protected throughout construction' {
             $protected.Count | Should -Be 1 -Because "$($builder.FullName) stages its seed in one protected workspace"
             $body = $protected[0].Body.Extent.Text
             $body | Should -Match 'Publish-SeedMediaImage -Workspace \$seedWorkspace' -Because $builder.FullName
-            $generators = @([regex]::Matches([IO.File]::ReadAllText($builder.FullName), '(?m)^\s*(&\s*genisoimage|&\s*hdiutil makehybrid|CreateIso -SourceDir)[^\r\n]*'))
-            $insideBody = @([regex]::Matches($body, '(?m)^\s*(&\s*genisoimage|&\s*hdiutil makehybrid|CreateIso -SourceDir)[^\r\n]*'))
+            $generators = @([regex]::Matches([IO.File]::ReadAllText($builder.FullName), '(?m)^\s*(&\s*genisoimage|&\s*hdiutil makehybrid|New-IsoImage -SourceDir)[^\r\n]*'))
+            $insideBody = @([regex]::Matches($body, '(?m)^\s*(&\s*genisoimage|&\s*hdiutil makehybrid|New-IsoImage -SourceDir)[^\r\n]*'))
             $insideBody.Count | Should -Be $generators.Count -Because "$($builder.FullName) renders seed media only inside the protected try"
             foreach ($call in $insideBody) {
                 $call.Value | Should -Match '(\$\()?\$seedWorkspace\.Image\b' -Because "$($builder.FullName) writes the image into the workspace: $($call.Value.Trim())"
@@ -121,7 +121,7 @@ Describe 'Seed media secrets remain protected throughout construction' {
 }
 
 if (-not $IsWindows) {
-    Describe 'Unix seed filesystem boundaries' {
+    Describe 'Unix seed file system boundaries' {
         It 'sets private staging before writing and private ISO mode before publication' {
             $workspace = New-SeedMediaWorkspace $script:Parent
             $parentMode = [IO.File]::GetUnixFileMode($script:Parent)

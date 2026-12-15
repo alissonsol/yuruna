@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a44cb3-b163-4c40-bb54-44dd8119924a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -43,7 +43,7 @@ function New-TempDir {
 # the discovery pass and its variables are torn down before any It executes, so a doc
 # declared inside the Describe would reach the assertion as $null.
 $script:LookupDoc = [ordered]@{ schemaVersion = 1; pools = @(
-    [ordered]@{ poolId = 'lab' }, [ordered]@{ poolId = 'prod' }
+    [ordered]@{ poolID = 'lab' }, [ordered]@{ poolID = 'prod' }
 ) }
 
 $script:PoolScriptDir = Join-Path (Split-Path -Parent $here) 'pool'
@@ -53,17 +53,17 @@ $script:PoolScriptDir = Join-Path (Split-Path -Parent $here) 'pool'
 Describe 'Test-YurunaPoolDocValid (schema validation)' {
     It 'accepts a valid pools doc' {
         $doc = [ordered]@{ schemaVersion = 4; pools = @(
-            [ordered]@{ poolId = 'lab'; poolGuid = '42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; members = @('42abcdef0123456789abcdef01234567'); configuredState = 'run' }
+            [ordered]@{ poolID = 'lab'; poolGuid = '42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; members = @('42abcdef0123456789abcdef01234567'); configuredState = 'run' }
         ) }
         $r = Test-YurunaPoolDocValid -Doc $doc -SchemaName 'pools.schema.yml'
         Assert-True $r.Ok "valid doc should pass: $($r.Errors -join '; ')"
     }
-    It 'rejects a bad poolId and an unknown configuredState' {
-        $bad = [ordered]@{ schemaVersion = 4; pools = @([ordered]@{ poolId = 'NOT VALID'; poolGuid = '42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; configuredState = 'banana' }) }
+    It 'rejects a bad poolID and an unknown configuredState' {
+        $bad = [ordered]@{ schemaVersion = 4; pools = @([ordered]@{ poolID = 'NOT VALID'; poolGuid = '42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; configuredState = 'banana' }) }
         $r = Test-YurunaPoolDocValid -Doc $bad -SchemaName 'pools.schema.yml'
         # Only assert when Test-Json is present (older PS degrades to parse-only Ok).
         if (Get-Command Test-Json -ErrorAction SilentlyContinue) {
-            Assert-False $r.Ok 'bad poolId / configuredState must fail'
+            Assert-False $r.Ok 'bad poolID / configuredState must fail'
         }
     }
     It 'rejects a missing required field (schemaVersion)' {
@@ -76,7 +76,7 @@ Describe 'Test-YurunaPoolDocValid (schema validation)' {
     It 'names where a violation nested below the first level breaks the schema' {
         if (-not (Get-Command Test-Json -ErrorAction SilentlyContinue)) { return }
         $bad = [ordered]@{ schemaVersion = 4; pools = @([ordered]@{
-            poolId = 'lab'; poolGuid = '42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'
+            poolID = 'lab'; poolGuid = '42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'
             repositories = [ordered]@{ name = 'p'; frameworkUrl = 'https://x/f'; projectUrl = 'https://x/p' }
         }) }
         $r = Test-YurunaPoolDocValid -Doc $bad -SchemaName 'pools.schema.yml'
@@ -85,7 +85,7 @@ Describe 'Test-YurunaPoolDocValid (schema validation)' {
     }
     It 'validates a v4 pool doc with a repositories pair' {
         $good = [ordered]@{ schemaVersion = 4; pools = @([ordered]@{
-            poolId = 'lab'; poolGuid = '42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'
+            poolID = 'lab'; poolGuid = '42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'
             members = @(); repositories = [ordered]@{ frameworkUrl = 'https://x/f'; projectUrl = 'https://x/p' }
         }) }
         $r = Test-YurunaPoolDocValid -Doc $good -SchemaName 'pools.schema.yml'
@@ -95,12 +95,12 @@ Describe 'Test-YurunaPoolDocValid (schema validation)' {
         if (-not (Get-Command Test-Json -ErrorAction SilentlyContinue)) { return }
         $guid = '42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'
         $badPools = [ordered]@{
-            'testSet'        = [ordered]@{ poolId = 'lab'; poolGuid = $guid; testSet = [ordered]@{ name = 'p'; frameworkUrl = 'https://x/f'; projectUrl = 'https://x/p' } }
-            'half pair'      = [ordered]@{ poolId = 'lab'; poolGuid = $guid; repositories = [ordered]@{ frameworkUrl = 'https://x/f' } }
-            'empty URL'      = [ordered]@{ poolId = 'lab'; poolGuid = $guid; repositories = [ordered]@{ frameworkUrl = 'https://x/f'; projectUrl = '' } }
-            'legacy state'   = [ordered]@{ poolId = 'lab'; poolGuid = $guid; desiredState = 'paused' }
-            'dual state'     = [ordered]@{ poolId = 'lab'; poolGuid = $guid; desiredState = 'paused'; configuredState = 'paused' }
-            'extra property' = [ordered]@{ poolId = 'lab'; poolGuid = $guid; repositories = [ordered]@{ name = 'p'; frameworkUrl = 'https://x/f'; projectUrl = 'https://x/p' } }
+            'testSet'        = [ordered]@{ poolID = 'lab'; poolGuid = $guid; testSet = [ordered]@{ name = 'p'; frameworkUrl = 'https://x/f'; projectUrl = 'https://x/p' } }
+            'half pair'      = [ordered]@{ poolID = 'lab'; poolGuid = $guid; repositories = [ordered]@{ frameworkUrl = 'https://x/f' } }
+            'empty URL'      = [ordered]@{ poolID = 'lab'; poolGuid = $guid; repositories = [ordered]@{ frameworkUrl = 'https://x/f'; projectUrl = '' } }
+            'legacy state'   = [ordered]@{ poolID = 'lab'; poolGuid = $guid; desiredState = 'paused' }
+            'dual state'     = [ordered]@{ poolID = 'lab'; poolGuid = $guid; desiredState = 'paused'; configuredState = 'paused' }
+            'extra property' = [ordered]@{ poolID = 'lab'; poolGuid = $guid; repositories = [ordered]@{ name = 'p'; frameworkUrl = 'https://x/f'; projectUrl = 'https://x/p' } }
         }
         foreach ($name in @($badPools.Keys)) {
             $bad = [ordered]@{ schemaVersion = 4; pools = @($badPools[$name]) }
@@ -124,17 +124,17 @@ Describe 'Read-YurunaPoolsDoc (default-empty)' {
     It 'round-trips a written pools.yml' {
         $d = New-TempDir
         try {
-            $doc = [ordered]@{ schemaVersion = 1; pools = @([ordered]@{ poolId = 'lab'; members = @(); configuredState = 'run' }) }
+            $doc = [ordered]@{ schemaVersion = 1; pools = @([ordered]@{ poolID = 'lab'; members = @(); configuredState = 'run' }) }
             $yaml = ConvertTo-Yaml $doc
             [System.IO.File]::WriteAllText((Join-Path $d 'pools.yml'), $yaml, [System.Text.UTF8Encoding]::new($false))
             $back = Read-YurunaPoolsDoc -ConfigurationDir $d
-            Assert-Equal -Expected 'lab' -Actual (Get-YurunaPoolFromDoc -Doc $back -PoolID 'lab').poolId -Because 'lab present after round-trip'
+            Assert-Equal -Expected 'lab' -Actual (Get-YurunaPoolFromDoc -Doc $back -PoolID 'lab').poolID -Because 'lab present after round-trip'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
 
 Describe 'Get-YurunaPoolFromDoc (lookup by id)' {
-    It 'finds an existing pool' { Assert-Equal -Expected 'prod' -Actual (Get-YurunaPoolFromDoc -Doc $script:LookupDoc -PoolID 'prod').poolId -Because 'prod found' }
+    It 'finds an existing pool' { Assert-Equal -Expected 'prod' -Actual (Get-YurunaPoolFromDoc -Doc $script:LookupDoc -PoolID 'prod').poolID -Because 'prod found' }
     It 'returns null for a missing pool' { Assert-Null (Get-YurunaPoolFromDoc -Doc $script:LookupDoc -PoolID 'nope') 'missing -> null' }
 }
 
@@ -147,7 +147,7 @@ Describe 'Resolve-YurunaPoolAdminTarget (defaults)' {
 }
 
 Describe 'ConvertTo-YurunaHostID (operator input normalization)' {
-    It 'passes a canonical hostId through unchanged' {
+    It 'passes a canonical hostID through unchanged' {
         Assert-Equal -Expected '42abcdef0123456789abcdef01234567' `
             -Actual (ConvertTo-YurunaHostID -Value '42abcdef0123456789abcdef01234567') -Because 'canonical is a no-op'
     }
@@ -159,7 +159,7 @@ Describe 'ConvertTo-YurunaHostID (operator input normalization)' {
         Assert-Equal -Expected '42abcdef0123456789abcdef01234567' `
             -Actual (ConvertTo-YurunaHostID -Value "  {42ABCDEF-0123-4567-89AB-CDEF01234567}`t") -Because 'copy-paste noise stripped, lowercased'
     }
-    It 'rejects non-hostId input' {
+    It 'rejects non-hostID input' {
         foreach ($bad in @('', '   ', $null, 'not-a-uuid', '43abcdef0123456789abcdef01234567',
                            '42abcdef0123456789abcdef0123456', '42abcdef0123456789abcdef012345678',
                            '42abcdefg123456789abcdef01234567')) {
@@ -240,13 +240,13 @@ Describe 'New-Pool.ps1 creates the store it writes into' {
         function Get-StorePoolID {
             param([Parameter(Mandatory)][string]$Store)
             $doc = ((& git -C $Store show 'main:pools.yml' 2>$null) -join "`n") | ConvertFrom-Yaml -Ordered
-            return @(@($doc['pools']) | ForEach-Object { [string]$_['poolId'] })
+            return @(@($doc['pools']) | ForEach-Object { [string]$_['poolID'] })
         }
     }
     AfterAll { Restore-YurunaTestEnvironment -Saved $script:NewPoolSavedEnvironment }
 
     It 'seeds a missing store at exactly the given path and records the pool there' {
-        # Start-Syzygy and setup.ps1 ensure the pool before any service VM has
+        # Start-Syzygy and Invoke-YurunaSetup.ps1 ensure the pool before any service VM has
         # run, so on a new LabFolder the store does not exist yet; New-Pool is
         # the step that creates it, inside the folder the caller named.
         $work = New-TempDir
@@ -487,10 +487,10 @@ Describe 'Pool-configuration stores that git treats as owned by another account'
         Enable-ForeignOwnership -Case $case
         $open = Open-YurunaPoolConfiguration -ConfigurationGitUrl $case.Store -ConfigurationDir $case.Clone -Confirm:$false
         Assert-True $open.Ok "the admin clone opens: $($open.Error)"
-        Set-CloneFile -Clone $case.Clone -Name 'pools.yml' -Text "schemaVersion: 4`npools:`n- poolId: lab`n"
+        Set-CloneFile -Clone $case.Clone -Name 'pools.yml' -Text "schemaVersion: 4`npools:`n- poolID: lab`n"
         $published = Publish-YurunaPoolConfiguration -ConfigurationDir $case.Clone -Message 'pool: create lab' -Confirm:$false
         Assert-True $published.Pushed "the change reached the store: $($published.Error)"
-        Assert-Match 'poolId: lab' (Get-StoreText -Store $case.Store -Argument @('show', 'main:pools.yml')) 'the store holds the published pool'
+        Assert-Match 'poolID: lab' (Get-StoreText -Store $case.Store -Argument @('show', 'main:pools.yml')) 'the store holds the published pool'
         Confirm-StoreReady -Store $case.Store -Because 'after a push through the exception'
         $reopen = Open-YurunaPoolConfiguration -ConfigurationGitUrl $case.Store -ConfigurationDir $case.Clone -Confirm:$false
         Assert-True $reopen.Ok "the existing admin clone fetches and resets: $($reopen.Error)"
@@ -503,7 +503,7 @@ Describe 'Pool-configuration stores that git treats as owned by another account'
             $open = Open-YurunaPoolConfiguration -ConfigurationGitUrl $case.Store -ConfigurationDir $clone -Confirm:$false
             Assert-True $open.Ok "admin clone $clone opens: $($open.Error)"
         }
-        Set-CloneFile -Clone $case.Clone -Name 'pools.yml' -Text "schemaVersion: 4`npools:`n- poolId: first`n"
+        Set-CloneFile -Clone $case.Clone -Name 'pools.yml' -Text "schemaVersion: 4`npools:`n- poolID: first`n"
         Assert-True (Publish-YurunaPoolConfiguration -ConfigurationDir $case.Clone -Message 'first' -Confirm:$false).Pushed 'the first admin publishes'
         Set-CloneFile -Clone $case.Clone2 -Name 'guests.compatibility.yml' -Text "schemaVersion: 1`n"
         $second = Publish-YurunaPoolConfiguration -ConfigurationDir $case.Clone2 -Message 'second' -Confirm:$false
@@ -520,7 +520,7 @@ Describe 'Pool-configuration stores that git treats as owned by another account'
         Confirm-StoreReady -Store $case.Store
         $open = Open-YurunaPoolConfiguration -ConfigurationGitUrl $case.Store -ConfigurationDir $case.Clone -Confirm:$false
         Assert-True $open.Ok "the admin clone opens: $($open.Error)"
-        Set-CloneFile -Clone $case.Clone -Name 'pools.yml' -Text "schemaVersion: 4`npools:`n- poolId: quoted`n"
+        Set-CloneFile -Clone $case.Clone -Name 'pools.yml' -Text "schemaVersion: 4`npools:`n- poolID: quoted`n"
         $published = Publish-YurunaPoolConfiguration -ConfigurationDir $case.Clone -Message 'pool: create quoted' -Confirm:$false
         Assert-True $published.Pushed "the change reached the store: $($published.Error)"
     }
@@ -599,7 +599,7 @@ Describe 'Pool-configuration stores that git treats as owned by another account'
         $run = Invoke-ForeignNewPool -Case $case
         Assert-Equal 0 $run.Code "New-Pool succeeds: $($run.Text)"
         Confirm-StoreReady -Store $case.Store
-        Assert-Match 'poolId: syzygy-windows-159' (Get-StoreText -Store $case.Store -Argument @('show', 'main:pools.yml')) 'the pool is in the store'
+        Assert-Match 'poolID: syzygy-windows-159' (Get-StoreText -Store $case.Store -Argument @('show', 'main:pools.yml')) 'the pool is in the store'
     }
     It 'New-Pool.ps1 completes the half-created store a refused run left behind' {
         # A refused creation leaves git init's result in the store, and the next
@@ -610,7 +610,7 @@ Describe 'Pool-configuration stores that git treats as owned by another account'
         $run = Invoke-ForeignNewPool -Case $case
         Assert-Equal 0 $run.Code "New-Pool succeeds: $($run.Text)"
         Confirm-StoreReady -Store $case.Store
-        Assert-Match 'poolId: syzygy-windows-159' (Get-StoreText -Store $case.Store -Argument @('show', 'main:pools.yml')) 'the pool is in the store'
+        Assert-Match 'poolID: syzygy-windows-159' (Get-StoreText -Store $case.Store -Argument @('show', 'main:pools.yml')) 'the pool is in the store'
     }
     It 'New-Pool.ps1 applies the store settings when it completes a half-created store' {
         # Without the ownership simulation the clone of the empty store works, so only the

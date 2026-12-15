@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42fa525b-d6fb-4b09-9d03-bd3ae14d707a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -329,7 +329,7 @@ Describe 'Ubuntu Tesseract package advisory' {
         # Use the actual closing stages, so a forgotten advisory call fails
         # just as a missing comparison does. The general version probe is absent.
         $source = Get-Content -LiteralPath $installer -Raw
-        $start = $source.IndexOf('# --- REGION: Version floor check', [StringComparison]::Ordinal)
+        $start = $source.IndexOf('# --- REGION: Minimum version check', [StringComparison]::Ordinal)
         $finish = $source.IndexOf('# --- REGION: Newer versions available', $start, [StringComparison]::Ordinal)
         $script:TesseractReport = $source.Substring($start, $finish - $start)
         $script:TesseractFixture = @'

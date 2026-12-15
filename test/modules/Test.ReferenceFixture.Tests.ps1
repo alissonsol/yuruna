@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 425c19e6-01ab-4b44-b9fe-f6dbc6860439
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -284,9 +284,9 @@ Describe 'the document review reference uses private document state' {
         foreach ($record in $selectedRecords) {
             $privateRow = @($privateRecords.documents | Where-Object { $_.repo -ceq $record.repo -and $_.source -ceq $record.source -and $_.locale -ceq $record.locale })
             Assert-Equal -Expected 1 -Actual $privateRow.Count
-            $capturedLine = @($capturedLines | Where-Object { $_ -match ('^ok\s+' + [regex]::Escape("$($record.repo)/$($record.source)") + ' \(pt-BR, (?:accepted|machine draft)\)$') })
+            $capturedLine = @($capturedLines | Where-Object { $_ -match ('^ok\s+' + [regex]::Escape("$($record.repo)/$($record.source)") + ' \(pt-BR, (?:accepted|machine translation)\)$') })
             Assert-Equal -Expected 1 -Actual $capturedLine.Count
-            $capturedOrigin = if ($capturedLine[0] -match '\(pt-BR, machine draft\)$') { 'machine' } else { '' }
+            $capturedOrigin = if ($capturedLine[0] -match '\(pt-BR, machine translation\)$') { 'machine' } else { '' }
             $fixtureOrigin = if ($privateRow[0].PSObject.Properties['origin']) { [string]$privateRow[0].origin } else { '' }
             Assert-Equal -Expected $capturedOrigin -Actual $fixtureOrigin
             $ownerRoot = if ($record.repo -ceq 'yuruna') { $fixture.Root } else { $fixture.ProjectRoot }
@@ -300,7 +300,7 @@ Describe 'the document review reference uses private document state' {
         $current = Invoke-BoundedNativeCommand -FilePath $script:PowerShell -ArgumentList $arguments -TimeoutSeconds 30
         Assert-True (Test-BoundedNativeResultComplete $current) "private producer completion: $($current.StartError)"
         Assert-Equal -Expected 0 -Actual $current.ExitCode
-        Assert-Match '13 document\(s\), 0 problem\(s\), 5 machine draft\(s\)' $current.StdOut 'the frozen subset excludes new real source rows'
+        Assert-Match '13 document\(s\), 0 problem\(s\), 5 machine translation\(s\)' $current.StdOut 'the frozen subset excludes new real source rows'
         [IO.File]::AppendAllText((Join-Path $fixture.Root 'README.md'), "Changed fixture source.`n", [Text.UTF8Encoding]::new($false))
         $stale = Invoke-BoundedNativeCommand -FilePath $script:PowerShell -ArgumentList $arguments -TimeoutSeconds 30
         Assert-True (Test-BoundedNativeResultComplete $stale) "stale private producer completion: $($stale.StartError)"

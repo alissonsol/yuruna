@@ -11,16 +11,16 @@ Tested with Amazon Linux 2023 (not AL1/AL2). AWS
 Prerequisites: `brew install --cask utm`, `brew install powershell`,
 `brew install qemu` (`qemu-img` for disk resize).
 
-[`Get-Image.ps1`](./Get-Image.ps1) fetches the Amazon Linux 2023 KVM
+[`Initialize-GuestImage.ps1`](./Initialize-GuestImage.ps1) fetches the Amazon Linux 2023 KVM
 ARM64 qcow2 image into `~/.yuruna/image/amazon.linux.2023/`.
 
 ```
-pwsh ./Get-Image.ps1
+pwsh ./Initialize-GuestImage.ps1
 ```
 
 ## 2) Create the VM
 
-[`New-VM.ps1`](./New-VM.ps1) assembles a UTM bundle under
+[`New-GuestVM.ps1`](./New-GuestVM.ps1) assembles a UTM bundle under
 `~/.yuruna/guest.nosync/`. Copies the qcow2 directly (the QEMU backend
 reads it natively; no raw conversion), resizes to 128 GB (thin),
 generates a cloud-init `seed.iso`, and writes `config.plist` from
@@ -29,8 +29,8 @@ ARM64, core-count-policy vCPUs (min 4), 12 GB RAM, UEFI, Shared NAT,
 clipboard.
 
 ```
-pwsh ./New-VM.ps1                   # default hostname amazon-linux01
-pwsh ./New-VM.ps1 -VMName myhost
+pwsh ./New-GuestVM.ps1                   # default hostname amazon-linux01
+pwsh ./New-GuestVM.ps1 -VMName myhost
 ```
 
 Double-click `<hostname>.utm` to import and start. Cloud-init applies
@@ -51,6 +51,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../README.md)

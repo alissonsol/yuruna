@@ -14,10 +14,10 @@ Cross-host concepts: [Hosts -- ...](../../README.md).
 From `yuruna/host/ubuntu.kvm/guest.windows.11`:
 
 ```
-pwsh ./Get-Image.ps1                        # stage Win11 ISO + virtio-win ISO
+pwsh ./Initialize-GuestImage.ps1                        # stage Win11 ISO + virtio-win ISO
 ```
 
-`Get-Image.ps1` uses a staged x64 Windows 11 ISO first, then requests it
+`Initialize-GuestImage.ps1` uses a staged x64 Windows 11 ISO first, then requests it
 from the lab's download agent when available. When manual download is
 needed, the script provides Microsoft's download page. Save the ISO at
 `~/git/yuruna/host-data/image/windows.11/host.ubuntu.kvm.guest.windows.11.iso`
@@ -29,11 +29,11 @@ SHA-256 before publishing it.
 ## For each VM
 
 ```
-pwsh ./New-VM.ps1                           # default name: windows-11-01
-pwsh ./New-VM.ps1 -VMName myhost            # custom name
+pwsh ./New-GuestVM.ps1                           # default name: windows-11-01
+pwsh ./New-GuestVM.ps1 -VMName myhost            # custom name
 ```
 
-`New-VM.ps1`:
+`New-GuestVM.ps1`:
 
 1. Creates a fresh 64 G qcow2 disk under `~/git/yuruna/host-data/vms/<vmname>/`.
 2. Renders `vmconfig/autounattend.xml` (substitutes the hostname) and
@@ -92,6 +92,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../README.md)

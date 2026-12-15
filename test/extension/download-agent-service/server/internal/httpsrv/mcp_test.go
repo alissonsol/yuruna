@@ -90,7 +90,7 @@ func TestMcpStatusToolIsTheRouteItself(t *testing.T) {
 	if err := json.Unmarshal([]byte(text), &viaTool); err != nil {
 		t.Fatalf("tool text is not JSON: %v (%s)", err, text)
 	}
-	for _, key := range []string{"version", "area", "hostId", "ok"} {
+	for _, key := range []string{"version", "area", "hostID", "ok"} {
 		if viaTool[key] != viaRoute[key] {
 			t.Errorf("%s differs between tool (%v) and route (%v)", key, viaTool[key], viaRoute[key])
 		}
@@ -118,7 +118,7 @@ func TestPerImageToolReachesItsRoute(t *testing.T) {
 	// comes back must not be a complaint about a missing argument.
 	srv, _ := newServer(t, Options{})
 	call := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"download_agent_image",` +
-		`"arguments":{"hostType":"ubuntu.server.26","imageKey":"guest.ubuntu.server.26","arch":"amd64"}}}`
+		`"arguments":{"hostPlatform":"ubuntu.server.26","imageKey":"guest.ubuntu.server.26","arch":"amd64"}}}`
 	got := mcpPost(t, urlHolder{srv.URL}, call)
 	res, ok := got["result"].(map[string]any)
 	if !ok {
@@ -140,10 +140,10 @@ func TestPerImageToolReachesItsRoute(t *testing.T) {
 // TestMcpEveryParameterIsSelfDescribing guards the failure class that shipped
 // twice on this daemon: a schema an agent can read and still get wrong.
 //
-// The first was a MISSING parameter (arch), the second a WRONG one -- hostType
-// was described as "guest host type, e.g. ubuntu.server.26", which is a guest
+// The first was a MISSING parameter (arch), the second a WRONG one -- hostPlatform
+// was described as "guest host platform, e.g. ubuntu.server.26", which is a guest
 // name and never a valid value, so a caller following the description landed in
-// the route's "unknown hostType". Both produced the same shape of wrongness: a
+// the route's "unknown hostPlatform". Both produced the same shape of wrongness: a
 // plausible refusal of an argument the caller believed it had supplied
 // correctly. A description is not decoration here; it is the whole interface.
 //
@@ -154,7 +154,7 @@ func TestMcpEveryParameterIsSelfDescribing(t *testing.T) {
 	got := mcpPost(t, urlHolder{srv.URL}, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
 
 	closedSets := map[string][]string{
-		"hostType": {"windows.hyper-v", "ubuntu.kvm", "macos.utm"},
+		"hostPlatform": {"windows.hyper-v", "ubuntu.kvm", "macos.utm"},
 	}
 
 	for _, raw := range got["result"].(map[string]any)["tools"].([]any) {

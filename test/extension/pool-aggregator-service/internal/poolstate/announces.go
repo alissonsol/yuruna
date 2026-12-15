@@ -10,7 +10,7 @@ import (
 )
 
 // The announces and the verdicts on their addresses share one key per
-// (hostId, area). An announce entry belongs to the connection that made it:
+// (hostID, area). An announce entry belongs to the connection that made it:
 // only that source, or anyone for an entry restored without one, may remove
 // it. A verdict belongs to an address, not to a service: a new address starts
 // a fresh record that has to earn its own confirmation.
@@ -30,7 +30,7 @@ func (v *View) RecordAnnounce(hostID, area, target, sourceIP string, now time.Ti
 		if len(v.Announce) >= limit {
 			return false
 		}
-		av = &AnnounceView{HostId: hostID, Area: area}
+		av = &AnnounceView{HostID: hostID, Area: area}
 		v.Announce[key] = av
 	}
 	av.Target, av.SourceIP, av.LastSeenUnixMs = target, sourceIP, now.UnixMilli()
@@ -64,7 +64,7 @@ func (v *View) RestoreAnnounce(hostID, area, target string, at time.Time, limit 
 	if v.Announce[key] != nil || len(v.Announce) >= limit {
 		return false
 	}
-	v.Announce[key] = &AnnounceView{HostId: hostID, Area: area, Target: target, LastSeenUnixMs: at.UnixMilli()}
+	v.Announce[key] = &AnnounceView{HostID: hostID, Area: area, Target: target, LastSeenUnixMs: at.UnixMilli()}
 	return true
 }
 

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 423d0e57-097d-4f6e-aabb-76a866d96fe5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 # See https://yuruna.link/4213a0b3-000c
 
-# Test-IsAdministrator comes from the dependency-free leaf next door. Imported
+# Test-AdministratorAccess comes from the dependency-free leaf next door. Imported
 # into this module's scope only -- the caller's session is left alone. No
 # -Force: a reload issued from inside a module lands in that module's private
 # scope, which takes Yuruna.Common away from a session that had already
@@ -98,7 +98,7 @@ function Test-ScriptRequiresElevation {
 function Import-HostDetectionModule {
 <#
 .SYNOPSIS
-    Make Get-HostType / Get-HostFolder resolvable, importing them only when the
+    Make Get-HostPlatform / Get-HostDriverPath resolvable, importing them only when the
     caller's session does not already have them.
 .DESCRIPTION
     The runner and most test entry points have already imported the host
@@ -111,8 +111,8 @@ function Import-HostDetectionModule {
     param(
         [Parameter(Mandatory)][string]$RepoRoot
     )
-    if ((Get-Command -Name 'Get-HostType' -ErrorAction SilentlyContinue) -and
-        (Get-Command -Name 'Get-HostFolder' -ErrorAction SilentlyContinue)) {
+    if ((Get-Command -Name 'Get-HostPlatform' -ErrorAction SilentlyContinue) -and
+        (Get-Command -Name 'Get-HostDriverPath' -ErrorAction SilentlyContinue)) {
         return
     }
     $detectionModule = Join-Path $RepoRoot 'test/modules/Test.HostDetection.psm1'
@@ -127,35 +127,35 @@ function Import-HostDetectionModule {
 function Resolve-YurunaHostScript {
 <#
 .SYNOPSIS
-    Locate the current host's copy of a script under host/<host type>/.
+    Locate the current host's copy of a script under host/<host platform>/.
 .PARAMETER ScriptName
     File name of the per-host script, with or without the .ps1 suffix.
 .PARAMETER RepoRoot
     Repository root. Defaults to this module's repository.
-.PARAMETER HostType
-    Override the detected host type ("host.windows.hyper-v", ...). Detection is
+.PARAMETER HostPlatform
+    Override the detected host platform ("host.windows.hyper-v", ...). Detection is
     used when omitted; an override is mostly useful to a test.
 .OUTPUTS
-    [hashtable] @{ HostType; HostFolder; Path; RequiresElevation }
+    [hashtable] @{ HostPlatform; HostFolder; Path; RequiresElevation }
 #>
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$ScriptName,
         [string]$RepoRoot,
-        [string]$HostType
+        [string]$HostPlatform
     )
     if (-not $RepoRoot) { $RepoRoot = Get-YurunaRepoRoot }
     Import-HostDetectionModule -RepoRoot $RepoRoot
 
-    if (-not $HostType) { $HostType = Get-HostType }
-    if (-not $HostType) {
+    if (-not $HostPlatform) { $HostPlatform = Get-HostPlatform }
+    if (-not $HostPlatform) {
         throw (Format-YurunaOperatorMessage -Key 'automation.operator_60747ca0849cfbc6')
     }
 
     if ($ScriptName -notmatch '\.ps1$') { $ScriptName = "$ScriptName.ps1" }
 
-    $relativeFolder = Get-HostFolder $HostType
+    $relativeFolder = Get-HostDriverPath $HostPlatform
     $hostFolder     = Join-Path $RepoRoot $relativeFolder
     if (-not (Test-Path -LiteralPath $hostFolder -PathType Container)) {
         throw (Format-YurunaOperatorMessage -Key 'automation.operator_c17cf396c249fccd' -Arguments @{ hostFolder = "$hostFolder" })
@@ -163,11 +163,11 @@ function Resolve-YurunaHostScript {
 
     $scriptPath = Join-Path $hostFolder $ScriptName
     if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
-        throw (Format-YurunaOperatorMessage -Key 'automation.operator_163577cbcc97e68e' -Arguments @{ scriptName = "$ScriptName"; hostType = "$HostType"; scriptPath = "$scriptPath" })
+        throw (Format-YurunaOperatorMessage -Key 'automation.operator_163577cbcc97e68e' -Arguments @{ scriptName = "$ScriptName"; hostPlatform = "$HostPlatform"; scriptPath = "$scriptPath" })
     }
 
     return @{
-        HostType          = $HostType
+        HostPlatform          = $HostPlatform
         HostFolder        = (Resolve-Path -LiteralPath $hostFolder).Path
         Path              = (Resolve-Path -LiteralPath $scriptPath).Path
         RelativePath      = "$relativeFolder/$ScriptName"
@@ -241,7 +241,7 @@ function ConvertTo-HostScriptArgument {
 function Invoke-YurunaHostScript {
 <#
 .SYNOPSIS
-    Run this host's copy of a script (host/<host type>/<name>.ps1) in a child
+    Run this host's copy of a script (host/<host platform>/<name>.ps1) in a child
     pwsh rooted in that host folder.
 .DESCRIPTION
     The child's stdout and stderr flow through unchanged, so a long host script
@@ -255,7 +255,7 @@ function Invoke-YurunaHostScript {
 .PARAMETER RepoRoot
     Repository root. Defaults to this module's repository.
 .PARAMETER Quiet
-    Suppress the two-line "Host type / Running" banner. The per-host script's
+    Suppress the two-line "Host platform / Running" banner. The per-host script's
     own output is never suppressed.
 .OUTPUTS
     None. Sets $LASTEXITCODE from the child process.
@@ -277,7 +277,7 @@ function Invoke-YurunaHostScript {
     # nothing about how they got there. Windows only: elevation is the only
     # thing `#requires -RunAsAdministrator` can mean, and on macOS / Linux the
     # per-host scripts ask for sudo themselves, per operation, with a reason.
-    if ($target.RequiresElevation -and $IsWindows -and -not (Test-IsAdministrator)) {
+    if ($target.RequiresElevation -and $IsWindows -and -not (Test-AdministratorAccess)) {
         # One line, no embedded newlines: PowerShell re-wraps a multi-line
         # exception message into its error block and the shape is lost.
         throw ("$($target.RelativePath) requires Administrator, and this session is not elevated. " +
@@ -285,7 +285,7 @@ function Invoke-YurunaHostScript {
     }
 
     if (-not $Quiet) {
-        Write-Output (Format-YurunaOperatorMessage -Key 'automation.operator_82bcd42076e94095' -Arguments @{ hostType = "$($target.HostType)" })
+        Write-Output (Format-YurunaOperatorMessage -Key 'automation.operator_82bcd42076e94095' -Arguments @{ hostPlatform = "$($target.HostPlatform)" })
         Write-Output "Running:   $($target.RelativePath)"
         Write-Output ''
     }

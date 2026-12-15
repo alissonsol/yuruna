@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d59e0e-8323-436b-9a13-dede2f134739
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -37,7 +37,7 @@
 
     The expansion values are read from the composing script's OWN loop, not from
     Get-YurunaServiceVMRoster. The roster keys are slugs (`caching-proxy`) while
-    these scripts name services in PascalCase (`CachingProxyService`), so
+    these scripts name services in PascalCase (`Cache`), so
     expanding with the roster would test a path the script never builds. What
     matters is the invariant that every path the script WILL compose at runtime
     resolves -- which is exactly the defect that shipped.

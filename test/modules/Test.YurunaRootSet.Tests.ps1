@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a0c011-c5f6-4739-968e-b876a31dcd75
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,7 +30,7 @@ $here     = Split-Path -Parent $PSCommandPath
 $repoRoot = (Resolve-Path (Join-Path -Path $here -ChildPath '..' -AdditionalChildPath '..')).Path
 $autoDir  = Join-Path $repoRoot 'automation'
 $script:module   = Join-Path $autoDir 'Yuruna.LogLevel.psm1'
-$script:entrypoints = 'yuruna','Set-Component','Set-Resource','Set-Workload','Invoke-Clear'
+$script:entrypoints = 'Invoke-Yuruna','Publish-Component','Deploy-Resource','Deploy-Workload','Remove-DeploymentResource'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
@@ -43,7 +43,7 @@ Describe 'yuruna-rootset -- root resolution lives once, called before the evicti
         Assert-True (($src -split "`n" | Where-Object { $_ -match 'Export-ModuleMember' }) -match 'Resolve-YurunaRootSet') 'must be exported'
     }
     It 'the raw project-root Resolve-Path guard lives in exactly one place -- the resolver' {
-        $needle = '$resolved_root = Resolve-Path -LiteralPath $project_root'
+        $needle = '$resolved_root = Resolve-Path -LiteralPath $ProjectRoot'
         $inModule = ([regex]::Matches((Get-Content -LiteralPath $script:module -Raw), [regex]::Escape('Resolve-Path -LiteralPath $ProjectRoot'))).Count
         Assert-True ($inModule -eq 1) "the resolver must own the one project-root Resolve-Path, found $inModule"
         foreach ($e in $script:entrypoints) {

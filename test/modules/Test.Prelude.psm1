@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 421b40b9-fcaf-4a1a-bb31-9464b1ad442a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -99,7 +99,7 @@ function Initialize-YurunaEntryPointModuleSet {
         Import the canonical module set for an entry-point kind.
     .DESCRIPTION
         Each of the four entry points (Outer = Start-TestRunner.ps1,
-        Inner = Invoke-TestRunnerInnerLoop.ps1, Project = Invoke-TestProject.ps1,
+        Inner = Invoke-InnerRunner.ps1, Project = Invoke-ProjectCycle.ps1,
         Sequence = Debug-TestSequence.ps1) would otherwise hand-roll its own
         Import-Module sequence (6-13 lines per script), which drifts
         whenever a new module lands. Centralizing the lists here makes
@@ -116,7 +116,7 @@ function Initialize-YurunaEntryPointModuleSet {
         Which entry-point kind is calling: Outer, Inner, Project, Sequence,
         HostService, CachingProxyService, PoolAdmin, Repair (the
         host-repair entry point and its worker, which must not load the
-        outer loop's tree-kill helpers), HostUpdateController (the host
+        outer runner's tree-kill helpers), HostUpdateController (the host
         controller, from its snapshot) or HostUpdate (a host update's step
         child and the host command).
     .PARAMETER ModulesDir
@@ -136,12 +136,12 @@ function Initialize-YurunaEntryPointModuleSet {
     # callers expect Test.VMUtility's exports to be in scope).
     $sets = @{
         Outer    = @(
-            'Test.SingleInstance.psm1', 'Test.HostContract.psm1', 'Test.YurunaDir.psm1',
+            'Test.SingleInstance.psm1', 'Test.HostContract.psm1', 'Test.YurunaDirectory.psm1',
             'Test.Config.psm1', 'Test.InnerSpawn.psm1',
-            # Test.LogLevel: the outer processes apply -logLevel to themselves
-            # and publish it to the jobs and workers they start. Test.Perf: the
+            # Test.LogLevel: the outer processes apply -LogLevel to themselves
+            # and publish it to the jobs and workers they start. Test.Performance: the
             # resident times each cycle and failure pause (phase rows).
-            'Test.LogLevel.psm1', 'Test.Perf.psm1',
+            'Test.LogLevel.psm1', 'Test.Performance.psm1',
             'Test.ConfigPreflight.psm1', 'Test.Capability.psm1',
             # Test.RunnerElevation: the launch-time sudo contract the outer
             # asserts before its first spawn. Outer-only on purpose -- the
@@ -154,8 +154,8 @@ function Initialize-YurunaEntryPointModuleSet {
             # Watchdog + outer-loop body live in their own modules so
             # the Start-Job heartbeat watcher and the cycle dispatcher
             # are unit-testable independent of Start-TestRunner.ps1.
-            # Test.RunnerWatchdog before Test.RunnerOuterLoop because
-            # Invoke-RunnerOuterLoop calls Start-Watchdog / Stop-Watchdog
+            # Test.RunnerWatchdog before Test.OuterRunner because
+            # Start-OuterRunner calls Start-Watchdog / Stop-Watchdog
             # at the cycle boundary. Test.OuterLog carries the outer.log
             # writer the loop re-exports, so it loads first.
             'Test.OuterLog.psm1', 'Test.RunnerWatchdog.psm1',
@@ -165,18 +165,18 @@ function Initialize-YurunaEntryPointModuleSet {
             # the loop that calls them, and after Test.Log so the events they emit
             # have a writer.
             'Test.RecoveryContract.psm1', 'Test.RecoveryLedger.psm1', 'Test.RecoveryProbe.psm1', 'Test.RecoveryActions.psm1',
-            'Test.RunnerOuterLoop.psm1',
+            'Test.OuterRunner.psm1',
             # Test.PoolSync: the optional, default-off pool-configuration PULL the outer
             # loop calls (Get-Command-gated) at each cycle start. Leaf; loaded so
-            # Invoke-RunnerOuterLoop resolves Sync-YurunaPoolConfiguration /
+            # Start-OuterRunner resolves Sync-YurunaPoolConfiguration /
             # Resolve-YurunaPoolConfiguredState when a pool is configured.
             'Test.PoolSync.psm1'
         )
         Inner    = @(
             # See https://yuruna.link/4213a0b3-00d3
-            'Test.SingleInstance.psm1', 'Test.YurunaDir.psm1', 'Test.Backoff.psm1',
+            'Test.SingleInstance.psm1', 'Test.YurunaDirectory.psm1', 'Test.Backoff.psm1',
             # Test.ConfigPreflight owns the cycle-start gate. The inner runs the
-            # cycle's only Test-Config.ps1 preflight, so the module has to be in
+            # cycle's only Test-RunnerConfig.ps1 preflight, so the module has to be in
             # the bootstrap set rather than reached transitively.
             'Test.ConfigPreflight.psm1',
             # Test.Config supplies the config readers plus
@@ -185,16 +185,16 @@ function Initialize-YurunaEntryPointModuleSet {
             # loop resolves that set on every cycle, so the module has to be
             # in this set rather than reached transitively.
             'Test.Config.psm1',
-            # Test.ConfigSync (test.config.yml <-> template overlay) is leaf
+            # Test.TemplateReconciliation (test.config.yml <-> template overlay) is leaf
             # apart from Get-EntryPointExitCode (Test.Prelude, always loaded)
             # and powershell-yaml; loaded early so the cycle-start
             # cycle-start reconciliation resolves the registered policy.
-            'Test.ConfigSync.psm1',
-            # Test.RunnerInnerLoop holds the inner runner's per-cycle helpers
+            'Test.TemplateReconciliation.psm1',
+            # Test.InnerRunner holds the inner runner's per-cycle helpers
             # (Write-InnerLog, working-tree-drift guard, caching-proxy-service
             # reachability probe). Leaf at load time; its functions resolve
             # git / sockets / env at call time.
-            'Test.RunnerInnerLoop.psm1',
+            'Test.InnerRunner.psm1',
             # Test.RunnerHeartbeat: the thread pool runner.heartbeat timer
             # (compiled C# helper). Leaf; the [type] guard makes the per-cycle
             # -Force re-import a no-op.
@@ -207,9 +207,9 @@ function Initialize-YurunaEntryPointModuleSet {
             # and silently never holds.
             'Test.ExtensionService.psm1', 'Test.LabHealth.psm1',
             'Test.Notify.psm1', 'Test.Provenance.psm1',
-            'Test.Start-GuestOS.psm1', 'Test.Start-GuestWorkload.psm1',
+            'Test.GuestStartup.psm1', 'Test.GuestWorkload.psm1',
             # Order: Test.EventSchema + Test.StateFile before Test.Log so
-            # Send-CycleEventSafely finds Test-CycleEventSchema and the
+            # Send-CycleEventSafely finds Get-CycleEventSchemaViolation and the
             # `.incomplete` marker write resolves Write-YurunaStateFileJson
             # at module-load time; Test.Recovery + Test.Remediation +
             # Test.RunnerState after Test.Log so their module-load Send-
@@ -240,12 +240,12 @@ function Initialize-YurunaEntryPointModuleSet {
             # orchestration entry to Invoke-OrchestrationSequence; leaf at load
             # time (its callees resolve at runtime), so it loads after the planner.
             'Test.Orchestrator.psm1',
-            'Test.CachingProxyService.psm1', 'Test.CachingProxyServiceLock.psm1', 'Test.Perf.psm1',
-            # Test.ServiceVm: the service-VM roster + the cycle-start restore that
+            'Test.CachingProxy.psm1', 'Test.CachingProxyLock.psm1', 'Test.Performance.psm1',
+            # Test.ServiceGuest: the service-VM roster + the cycle-start restore that
             # starts a service left registered-but-stopped by a host reboot. Leaf
             # at load time -- it resolves the per-host VM contract by name at CALL
             # time, so loading it here (before Initialize-YurunaHost) is correct.
-            'Test.ServiceVm.psm1',
+            'Test.ServiceGuest.psm1',
             'Test.HostIO.psm1', 'Test.Capability.psm1',
             # Test.PoolPlanner: reads runtime/pool.manifest.json (the pool's
             # framework and project repositories) for the inner runner. After
@@ -262,10 +262,10 @@ function Initialize-YurunaEntryPointModuleSet {
             'Test.VncProvider.psm1', 'Test.ScreenshotProvider.psm1'
         )
         Project  = @(
-            'Test.Config.psm1', 'Test.YurunaDir.psm1',
+            'Test.Config.psm1', 'Test.YurunaDirectory.psm1',
             'Test.ConfigPreflight.psm1', 'Test.HostContract.psm1', 'Test.InnerSpawn.psm1',
             # Test.SingleInstance lets Assert-NoOtherRunner see runner.pid so
-            # an Invoke-TestProject run refuses to race a live Start-TestRunner
+            # an Invoke-ProjectCycle run refuses to race a live Start-TestRunner
             # instead of silently overlapping it on the same runtime dir.
             'Test.SingleInstance.psm1',
             # See https://yuruna.link/4213a0b3-00d4
@@ -274,7 +274,7 @@ function Initialize-YurunaEntryPointModuleSet {
             'Test.RecoveryContract.psm1'
         )
         Sequence = @(
-            'Test.LogLevel.psm1', 'Test.Config.psm1', 'Test.SequenceAction.psm1',
+            'Test.LogLevel.psm1', 'Test.Config.psm1', 'Test.Action.psm1',
             'Test.HostIO.psm1', 'Test.HostContract.psm1',
             # Test.SingleInstance is loaded so Assert-NoOtherRunner can read
             # runner.pid + runner.start and refuse the run if a real
@@ -306,15 +306,15 @@ function Initialize-YurunaEntryPointModuleSet {
             # the parked breakpoint state and the status UI keeps showing
             # the stale Continue button.
             'Test.Recovery.psm1',
-            # Test.Perf must be loaded wherever Invoke-Sequence runs: its
+            # Test.Performance must be loaded wherever Invoke-Sequence runs: its
             # perf calls are Get-Command-guarded, so an absent module is not
             # an error, it is a silently unmeasured run. That covers both
             # shapes of a Debug-TestSequence process -- a standalone run opening
             # its own perf cycle, and a nested one (a host action re-entering
             # us in a child pwsh) adopting the owner's published cycle handle.
-            'Test.Perf.psm1',
+            'Test.Performance.psm1',
             'Test.SequenceEngine.psm1', 'Test.SequencePlanner.psm1',
-            'Test.YurunaDir.psm1', 'Test.OcrEngine.psm1',
+            'Test.YurunaDirectory.psm1', 'Test.OcrEngine.psm1',
             'Test.Tesseract.psm1', 'Test.ConfigPreflight.psm1',
             # Bounded recovery primitives reached by Wait-ForText's no-text
             # self-heal (Repair-VncConnection) and the cold recovery
@@ -323,50 +323,50 @@ function Initialize-YurunaEntryPointModuleSet {
         )
         HostService = @(
             # See https://yuruna.link/4213a0b3-00d5
-            'Test.YurunaDir.psm1', 'Test.VMUtility.psm1',
-            'Test.CachingProxyService.psm1', 'Test.PortOwner.psm1',
+            'Test.YurunaDirectory.psm1', 'Test.VMUtility.psm1',
+            'Test.CachingProxy.psm1', 'Test.PortOwner.psm1',
             'Test.HostContract.psm1'
         )
         CachingProxyService = @(
             # See https://yuruna.link/4213a0b3-00d6
-            'Test.VMUtility.psm1', 'Test.CachingProxyService.psm1', 'Test.CachingProxyServiceLock.psm1',
+            'Test.VMUtility.psm1', 'Test.CachingProxy.psm1', 'Test.CachingProxyLock.psm1',
             'Test.HostContract.psm1'
         )
         PoolAdmin = @(
-            # The pool administrator CLI (New-Pool / Add-HostToPool / ... / Test-PoolConfiguration):
-            # Test.YurunaDir for the runtime dir (default clone path),
+            # The pool administrator CLI (New-Pool / Add-PoolMembership / ... / Test-PoolConfiguration):
+            # Test.YurunaDirectory for the runtime dir (default clone path),
             # Test.ConfigValidator for Test-AgainstSchema (it pulls Test.Output +
             # Test.HostGit), and Test.PoolSync for Get-YurunaPoolConfig + the
             # bounded, credential-prompt-proof Invoke-PoolSyncGit the CLI shares.
-            'Test.YurunaDir.psm1', 'Test.Config.psm1',
+            'Test.YurunaDirectory.psm1', 'Test.Config.psm1',
             'Test.ConfigValidator.psm1', 'Test.PoolSync.psm1', 'Test.PoolAdmin.psm1'
         )
         # The host-repair entry point and its worker. Dependencies before
-        # dependents. Test.RunnerOuterLoop is deliberately absent: it brings
+        # dependents. Test.OuterRunner is deliberately absent: it brings
         # the cycle kills, the unpruned tree kill a repair must never reach.
         # So are Test.Log, Test.EventSchema and Test.SequenceFailureState -- the
         # worker writes no cycle events and no last_failure.json -- and
-        # Test.ExtensionService, which Test.ServiceVm and Test.ServiceCensus
+        # Test.ExtensionService, which Test.ServiceGuest and Test.ServiceCensus
         # import themselves.
         Repair = @(
-            'Test.HostContract.psm1', 'Test.YurunaDir.psm1', 'Test.Config.psm1', 'Test.StateFile.psm1', 'Test.OuterLog.psm1',
+            'Test.HostContract.psm1', 'Test.YurunaDirectory.psm1', 'Test.Config.psm1', 'Test.StateFile.psm1', 'Test.OuterLog.psm1',
             'Test.SingleFlightLock.psm1', 'Test.CriticalRecord.psm1', 'Test.SingleInstance.psm1', 'Test.InnerSpawn.psm1',
-            'Test.Recovery.psm1', 'Test.ServiceCensus.psm1', 'Test.ServiceVm.psm1', 'Test.HostOperationJournal.psm1', 'Test.HostRepair.psm1'
+            'Test.Recovery.psm1', 'Test.ServiceCensus.psm1', 'Test.ServiceGuest.psm1', 'Test.HostOperationJournal.psm1', 'Test.HostRepair.psm1'
         )
         # The host controller runs from a private snapshot that holds
         # automation/, test/modules/, the generated PowerShell catalogs and a few
         # named files but nothing under host/, so its set loads no host driver
-        # (Test.HostContract) and, like Repair, not the outer loop's kills.
+        # (Test.HostContract) and, like Repair, not the outer runner's kills.
         HostUpdateController = @(
-            'Test.YurunaDir.psm1', 'Test.StateFile.psm1', 'Test.SingleFlightLock.psm1', 'Test.CriticalRecord.psm1', 'Test.InnerSpawn.psm1',
+            'Test.YurunaDirectory.psm1', 'Test.StateFile.psm1', 'Test.SingleFlightLock.psm1', 'Test.CriticalRecord.psm1', 'Test.InnerSpawn.psm1',
             'Test.SingleInstance.psm1', 'Test.DiagnosticPreservation.psm1', 'Test.HostOperationJournal.psm1', 'Test.HostUpdate.psm1'
         )
         # A host update's step child and the host command: the Repair set
         # plus the runner's elevation check and the controller library.
         HostUpdate = @(
-            'Test.HostContract.psm1', 'Test.YurunaDir.psm1', 'Test.Config.psm1', 'Test.StateFile.psm1', 'Test.OuterLog.psm1',
+            'Test.HostContract.psm1', 'Test.YurunaDirectory.psm1', 'Test.Config.psm1', 'Test.StateFile.psm1', 'Test.OuterLog.psm1',
             'Test.SingleFlightLock.psm1', 'Test.CriticalRecord.psm1', 'Test.SingleInstance.psm1', 'Test.InnerSpawn.psm1',
-            'Test.Recovery.psm1', 'Test.ServiceCensus.psm1', 'Test.ServiceVm.psm1', 'Test.HostOperationJournal.psm1', 'Test.HostRepair.psm1',
+            'Test.Recovery.psm1', 'Test.ServiceCensus.psm1', 'Test.ServiceGuest.psm1', 'Test.HostOperationJournal.psm1', 'Test.HostRepair.psm1',
             'Test.RunnerElevation.psm1', 'Test.DiagnosticPreservation.psm1', 'Test.HostUpdate.psm1'
         )
     }
@@ -512,7 +512,7 @@ function Assert-NoOtherRunner {
         Start-TestRunner ([test/Start-TestRunner.ps1](../Start-TestRunner.ps1))
         owns runner.pid for its whole lifetime and takes over an
         OtherRunner via Stop-StaleRunner. The dev / project entry
-        points (Debug-TestSequence, Invoke-TestProject) need the opposite
+        points (Debug-TestSequence, Invoke-ProjectCycle) need the opposite
         contract: refuse to start so they do not interfere with a
         cycle in progress, or with a host operation that is holding every
         runner spawn.
@@ -535,7 +535,7 @@ function Assert-NoOtherRunner {
         $gate = Get-YurunaRunnerGateState -RuntimeDir $RuntimeDir
         if (-not $gate.SpawnAllowed) {
             Write-Information (Format-YurunaOperatorMessage -Key 'runner.no_other_runner_gate_held' -Arguments @{
-                callerName = "$CallerName"; requestId = "$($gate.RequestId)"; state = "$($gate.State)" }) -InformationAction Continue
+                callerName = "$CallerName"; requestID = "$($gate.RequestID)"; state = "$($gate.State)" }) -InformationAction Continue
             return $false
         }
     } else {
@@ -581,7 +581,7 @@ function Initialize-YurunaOneShotEntryPoint {
         then runs Assert-NoOtherRunner. The lease comes first: a Start-TestRunner
         writes runner.pid and then reads the lease, so of two starts at the same
         moment at least one sees the other. A refusal releases the lease again.
-        Invoke-TestProject and Debug-TestSequence call this before their first
+        Invoke-ProjectCycle and Debug-TestSequence call this before their first
         side effect (the checkout swap, the host-service restart, VM work), and
         release the lease with Exit-YurunaOneShotLease in a finally block.
     .PARAMETER CallerName
@@ -687,7 +687,7 @@ function Resolve-HostServiceStart {
         caller's -NoHostService switch.
     .DESCRIPTION
         Pure decision: the single source of the gating + port-resolution rules
-        the entry points share (the inner runner, Debug-TestSequence, Invoke-TestProject).
+        the entry points share (the inner runner, Debug-TestSequence, Invoke-ProjectCycle).
         Keeping it separate from the invocation makes the gate unit-testable.
     .OUTPUTS
         [hashtable] @{ ShouldStart = [bool]; Port = [int] }
@@ -744,7 +744,7 @@ function Start-YurunaHostServiceIfEnabled {
             # refuse instead of running blind without its dashboard + breakpoint
             # controls. The banner is already printed there; exit terminates the
             # calling entry point (Debug-TestSequence, the inner runner,
-            # Start-CachingProxyServiceVM) the same way Assert-NoOtherRunner's refusal
+            # Start-CacheVM) the same way Assert-NoOtherRunner's refusal
             # does -- no stack trace. Re-throw anything that is not this tag.
             if ($_.Exception.Data -and $_.Exception.Data['YurunaPortConflict']) {
                 exit (Get-EntryPointExitCode -Outcome Failure)
@@ -815,7 +815,7 @@ function Resolve-ConfigServiceStart {
         service defaults to ENABLED when the node/flag is absent so existing
         configs (and any host that has not adopted the configurationService node) still
         serve NAS credentials -- matching the in-code defaults in
-        Start-ConfigService.ps1. Default port 8443.
+        Start-ConfigurationService.ps1. Default port 8443.
     .OUTPUTS
         [hashtable] @{ ShouldStart = [bool]; Port = [int] }
     #>
@@ -836,11 +836,11 @@ function Start-YurunaConfigServiceIfEnabled {
         the gate every entry point shares so the mTLS NAS-credential endpoint has
         the SAME runner-managed lifecycle as the host service.
     .DESCRIPTION
-        Idempotent + best-effort. Start-ConfigService.ps1 is a no-op when a
+        Idempotent + best-effort. Start-ConfigurationService.ps1 is a no-op when a
         healthy instance is already serving (so the runner can call this every
         cycle cheaply) and re-launches when none is, so the service self-heals
         after a host reboot or crash -- the same way the host service is kept
-        alive, rather than relying on a one-shot Start-CachingProxyServiceVM run. A failure
+        alive, rather than relying on a one-shot Start-CacheVM run. A failure
         here NEVER aborts the caller: the harness keeps testing even when the
         NAS-credential channel (Extension hosts + ypool-nas rotation) is down; it
         is re-ensured on the next cycle. Pass -Restart to force a relaunch (new
@@ -850,7 +850,7 @@ function Start-YurunaConfigServiceIfEnabled {
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
-        Justification = 'Thin gate over Start-ConfigService.ps1, which owns its own skip-if-healthy / replace semantics.')]
+        Justification = 'Thin gate over Start-ConfigurationService.ps1, which owns its own skip-if-healthy / replace semantics.')]
     [OutputType([hashtable])]
     param(
         [AllowNull()]$Config,
@@ -867,7 +867,7 @@ function Start-YurunaConfigServiceIfEnabled {
                 Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_81ca660efffe92cc' -Arguments @{ message = "$($_.Exception.Message)" })
             }
         } else {
-            Write-Verbose "Start-ConfigService.ps1 not found at '$StartScript'; skipping config-service ensure."
+            Write-Verbose "Start-ConfigurationService.ps1 not found at '$StartScript'; skipping config-service ensure."
         }
     }
     return $decision

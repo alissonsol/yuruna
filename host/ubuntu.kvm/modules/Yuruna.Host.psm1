@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42539052-a22b-452d-ad7f-0bbf053904ff
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
     Yuruna host driver for Ubuntu KVM/libvirt hosts.
 
 .DESCRIPTION
-    Drives guest VMs on a Linux host running libvirt + KVM. Sibling
+    Drives guests on a Linux host running libvirt + KVM. Sibling
     implementations live at host/macos.utm/modules/Yuruna.Host.psm1
     (macOS UTM) and host/windows.hyper-v/modules/Yuruna.Host.psm1
     (Windows Hyper-V). Same driver contract
@@ -39,7 +39,7 @@
 
 # --- REGION: Module setup
 # Code with one responsibility lives in a part file beside this module
-# (Yuruna.Host.<Part>.ps1), dot-sourced at the place it runs from, so it runs in
+# (Import-<Part>Helper.ps1), dot-sourced at the place it runs from, so it runs in
 # this module's scope and order; the exports stay at the end of this file.
 Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 $script:HostTag        = 'host.ubuntu.kvm'
@@ -100,18 +100,18 @@ Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -Forc
 $script:StorageRoot = Get-YurunaHostDataRoot -RepoRoot $script:RepoRoot
 $script:VMRootDir = Join-Path $script:StorageRoot 'vms'
 Import-Module (Join-Path $script:TestModulesDir 'Test.Ssh.psm1')          -Force -DisableNameChecking -Global
-Import-Module (Join-Path $script:TestModulesDir 'Test.CachingProxyService.psm1') -Force -DisableNameChecking -Global
+Import-Module (Join-Path $script:TestModulesDir 'Test.CachingProxy.psm1') -Force -DisableNameChecking -Global
 # --- REGION: Shared host modules
 # See https://yuruna.link/42ec97cd-0018
 Import-Module (Join-Path $script:RepoRoot 'host/modules/Yuruna.HostDownload.psm1') -Force -DisableNameChecking -Global
-# Get-Image discovers the agent by name, so its import must be global.
+# Save-YurunaVMImage discovers the agent by name, so its import must be global.
 # See https://yuruna.link/42ec97cd-001a
 Import-Module (Join-Path $script:RepoRoot 'host/modules/Yuruna.DownloadAgent.psm1') -Force -DisableNameChecking -Global
 # See https://yuruna.link/42ec97cd-0017
 Import-Module (Join-Path $script:RepoRoot 'host/modules/Yuruna.HostProvision.psm1') -Force -DisableNameChecking -Global
 
-# Per-guest base image paths -- single table keeps Get-ImagePath, Get-Image,
-# and the per-guest Get-Image.ps1 scripts in agreement. A typo or new guest
+# Per-guest base image paths -- single table keeps Get-YurunaVMImagePath, Save-YurunaVMImage,
+# and the per-guest Initialize-GuestImage.ps1 scripts in agreement. A typo or new guest
 # fails loud here instead of silently composing the wrong path.
 $script:ImagePathTable = @{
     'guest.amazon.linux.2023'  = (Join-Path $script:StorageRoot 'image/amazon.linux.2023/host.ubuntu.kvm.guest.amazon.linux.2023.qcow2')
@@ -290,7 +290,7 @@ function Resolve-CacheHostIP {
         }
         return $null
     }
-    $ip = Get-CachingProxyServiceVMIP
+    $ip = Get-CacheVMIP
     if ($ip -and (Test-IPAddress $ip) -and (Test-CachingProxyServicePort -IPAddress $ip -Port $httpPort -TimeoutMs 500)) {
         return $ip
     }
@@ -382,21 +382,21 @@ rm -f /etc/apt/apt.conf.d/99yuruna-host-proxy
 }
 
 # --- REGION: VM lifecycle
-# --- REGION: New-VM
-function New-VM {
+# --- REGION: New-YurunaVM
+function New-YurunaVM {
     <#
     .SYNOPSIS
-        Create a guest VM by running the per-guest New-VM.ps1 script.
+        Create a guest by running the per-guest New-GuestVM.ps1 script.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
-        Justification = 'ShouldProcess is delegated to Invoke-PerGuestNewVM, which declares SupportsShouldProcess and calls it; -WhatIf/-Confirm propagate via the splatted PSBoundParameters.')]
+        Justification = 'ShouldProcess is delegated to Invoke-GuestVMBuilder, which declares SupportsShouldProcess and calls it; -WhatIf/-Confirm propagate via the splatted PSBoundParameters.')]
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$GuestKey,
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][string]$VMName,
-        [string]$CachingProxyServiceUrl,
+        [string]$CachingProxyUrl,
         # Forward bound overrides only when the per-guest script declares them.
         # See https://yuruna.link/42ec97cd-0017
         [string]$Username,
@@ -408,7 +408,7 @@ function New-VM {
     )
     # Preserve bound overrides and -WhatIf/-Confirm in the shared runner.
     # See https://yuruna.link/42ec97cd-0017
-    $result = Invoke-PerGuestNewVM -HostSubdir 'host/ubuntu.kvm' @PSBoundParameters
+    $result = Invoke-GuestVMBuilder -HostSubdir 'host/ubuntu.kvm' @PSBoundParameters
     # See https://yuruna.link/42e5cdfd-0010
     $newVMExitCode = $LASTEXITCODE
     if ($result -and $result.success -and (Get-VirshDomState -VMName $VMName) -eq 'running') {
@@ -418,11 +418,11 @@ function New-VM {
     return $result
 }
 
-# --- REGION: Start-VM
-function Start-VM {
+# --- REGION: Start-YurunaVM
+function Start-YurunaVM {
     <#
     .SYNOPSIS
-        Start a guest VM previously created by New-VM.
+        Start a guest previously created by New-YurunaVM.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([hashtable])]
@@ -436,7 +436,7 @@ function Start-VM {
         return @{ success = $true; errorMessage = $null; alreadyRunning = $true }
     }
     if (-not $state) {
-        return (New-KvmVerbFailure -Message (Format-YurunaOperatorMessage -Key 'host.operator_b336377014884ff4' -Arguments @{ vMName = "$VMName" }))
+        return (New-KvmVerbFailure -Message (Format-YurunaOperatorMessage -Key 'host.operator_b336377014884ff4' -Arguments @{ vmName = "$VMName" }))
     }
     $output = Invoke-Virsh -VirshArgs @('start', $VMName)
     if ($LASTEXITCODE -ne 0) {
@@ -449,11 +449,11 @@ function Start-VM {
     return @{ success = $true; errorMessage = $null }
 }
 
-# --- REGION: Stop-VM
-function Stop-VM {
+# --- REGION: Stop-YurunaVM
+function Stop-YurunaVM {
     <#
     .SYNOPSIS
-        Stop a running guest VM (graceful by default; -Force uses Stop-VMForce).
+        Stop a running guest (graceful by default; -Force uses Stop-YurunaVMForce).
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
@@ -466,11 +466,11 @@ function Stop-VM {
         [switch]$NoForce
     )
     if (-not $PSCmdlet.ShouldProcess($VMName, ($Force ? (Format-YurunaOperatorMessage -Key 'host.operator_872a5355019f83c5') : (Format-YurunaOperatorMessage -Key 'host.operator_156e139837bd477d')))) { return $false }
-    if ($NoForce) { Write-Verbose 'Stop-VM: -NoForce is the default on KVM; the ACPI request is never escalated here.' }
+    if ($NoForce) { Write-Verbose 'Stop-YurunaVM: -NoForce is the default on KVM; the ACPI request is never escalated here.' }
     $state = Get-KvmDomainState -VMName $VMName
     if ($state.State -eq 'absent' -or $state.Raw -in @('shut off', 'crashed')) { return $true }
     if ($state.State -eq 'unknown') { return $false }
-    if ($Force) { return [bool](Stop-VMForce -VMName $VMName -Confirm:$false) }
+    if ($Force) { return [bool](Stop-YurunaVMForce -VMName $VMName -Confirm:$false) }
     Invoke-Virsh -VirshArgs @('shutdown', $VMName) | Out-Null
     if ($LASTEXITCODE -ne 0) { return $false }
     # virsh shutdown is asynchronous (ACPI shutdown signal); poll up to ~30s
@@ -533,7 +533,7 @@ function Get-KvmProcessCommandLine {
     else, 'gone' a process that no longer exists (or holds no command line),
     and 'unknown' a command line that could not be read.
 .OUTPUTS
-    [pscustomobject] @{ Identity; ProcessId }
+    [pscustomobject] @{ Identity; ProcessID }
 #>
 function Get-KvmQemuProcessIdentity {
     [CmdletBinding()]
@@ -559,7 +559,7 @@ function Get-KvmQemuProcessIdentity {
             if ($named) { 'match' } else { 'mismatch' }
         }
     }
-    return [pscustomobject]@{ Identity = [string]$identity; ProcessId = $ProcessID }
+    return [pscustomobject]@{ Identity = [string]$identity; ProcessID = $ProcessID }
 }
 
 <#
@@ -583,11 +583,11 @@ function Test-KvmDomainPoweredOff {
     return ($read.State -eq 'absent' -or $read.Raw -in @('shut off', 'crashed'))
 }
 
-# --- REGION: Stop-VMForce
-function Stop-VMForce {
+# --- REGION: Stop-YurunaVMForce
+function Stop-YurunaVMForce {
     <#
     .SYNOPSIS
-        Force-stop a guest VM via virsh destroy, escalating to a verified qemu
+        Force-stop a guest via virsh destroy, escalating to a verified qemu
         process kill when libvirtd cannot destroy it.
     .DESCRIPTION
         StopTimeoutSeconds bounds the whole call. The destroy gets two thirds of
@@ -619,7 +619,7 @@ function Stop-VMForce {
         [ValidateRange(1, 600)][int]$StopTimeoutSeconds = 20
     )
     if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'host.operator_44b8aa9af404e9b3'))) { return $false }
-    $deadline = New-YurunaDeadline -TotalMilliseconds ([long]$StopTimeoutSeconds * 1000)
+    $deadline = New-YurunaDeadline -TotalMs ([long]$StopTimeoutSeconds * 1000)
     $destroyCap = [Math]::Max(1, [int][Math]::Floor($StopTimeoutSeconds * 2 / 3))
     $destroy = Invoke-VirshBounded -VirshArgs @('destroy', $VMName) -TimeoutSeconds $destroyCap
     if ($destroy.Started -and -not $destroy.TimedOut -and $destroy.ExitCode -eq 0) { return $true }
@@ -645,33 +645,33 @@ function Stop-VMForce {
     }
     $killCap = Get-YurunaDeadlineBoundedSeconds -Deadline $deadline -Ceiling 60
     if ($null -eq $killCap) {
-        Write-Verbose "Stop-VMForce: no time left to signal qemu process $qpid of '$VMName'."
+        Write-Verbose "Stop-YurunaVMForce: no time left to signal qemu process $qpid of '$VMName'."
         return $false
     }
     # Revalidated here, after the destroy and the state read, because those can
     # take seconds -- long enough for the process to exit and its id to be reused.
     $identity = Get-KvmQemuProcessIdentity -ProcessID $qpid -VMName $VMName
     if ($identity.Identity -eq 'gone') {
-        Write-Verbose "Stop-VMForce: process $qpid from '$pidFile' is already gone; libvirt has not confirmed '$VMName' stopped."
+        Write-Verbose "Stop-YurunaVMForce: process $qpid from '$pidFile' is already gone; libvirt has not confirmed '$VMName' stopped."
         return $false
     }
     if ($identity.Identity -ne 'match') {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.kvm_force_stop_pid_unverified' -Arguments @{ processId = "$qpid"; pidFile = "$pidFile"; vMName = "$VMName" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.kvm_force_stop_pid_unverified' -Arguments @{ processId = "$qpid"; pidFile = "$pidFile"; vmName = "$VMName" })
         return $false
     }
     $kill = Invoke-BoundedNativeCommand -FilePath 'sudo' -ArgumentList @('-n', '/bin/kill', '-9', "$qpid") -TimeoutSeconds $killCap
     if (-not $kill.Started) {
-        Write-Verbose "Stop-VMForce: sudo could not be launched to signal qemu process $qpid."
+        Write-Verbose "Stop-YurunaVMForce: sudo could not be launched to signal qemu process $qpid."
         return $false
     }
     if (-not $kill.TimedOut -and $kill.ExitCode -ne 0) {
         if (Test-YurunaSudoRefusal -Output "$($kill.StdOut)`n$($kill.StdErr)") {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'host.kvm_force_stop_signal_refused' -Arguments @{ processId = "$qpid"; vMName = "$VMName" })
+            Write-Warning (Format-YurunaOperatorMessage -Key 'host.kvm_force_stop_signal_refused' -Arguments @{ processId = "$qpid"; vmName = "$VMName" })
             return $false
         }
         # Anything else (typically "No such process") is settled by the
         # postcondition below rather than by the exit code.
-        Write-Verbose "Stop-VMForce: kill of $qpid exited $($kill.ExitCode)."
+        Write-Verbose "Stop-YurunaVMForce: kill of $qpid exited $($kill.ExitCode)."
     }
     while ($true) {
         $after = Get-KvmQemuProcessIdentity -ProcessID $qpid -VMName $VMName
@@ -683,11 +683,11 @@ function Stop-VMForce {
     }
 }
 
-# --- REGION: Remove-VM
-function Remove-VM {
+# --- REGION: Remove-YurunaVM
+function Remove-YurunaVM {
     <#
     .SYNOPSIS
-        Remove a guest VM and its on-disk artifacts.
+        Remove a guest and its on-disk artifacts.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
@@ -717,12 +717,12 @@ function Remove-VM {
     try {
         $domainNames = @(Get-VMName)
     } catch {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_b63de47809d76147' -Arguments @{ vMName = "$VMName"; message = "$($_.Exception.Message)" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_b63de47809d76147' -Arguments @{ vmName = "$VMName"; message = "$($_.Exception.Message)" })
         return $false
     }
     $undefined = ($domainNames -cnotcontains $VMName)
     if (-not $undefined) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_94ae6ac85570e806' -Arguments @{ vMName = "$VMName"; join = "$($undefineOut -join '; ')" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_94ae6ac85570e806' -Arguments @{ vmName = "$VMName"; join = "$($undefineOut -join '; ')" })
     }
 
     # See https://yuruna.link/42e5cdfd-0012
@@ -741,10 +741,10 @@ function Remove-VM {
     return ($undefined -and $filesRemoved)
 }
 
-. (Join-Path $PSScriptRoot 'Yuruna.Host.Storage.ps1')
+. (Join-Path $PSScriptRoot 'Import-StorageHelper.ps1')
 
-# --- REGION: Rename-VM
-function Rename-VM {
+# --- REGION: Rename-YurunaVM
+function Rename-YurunaVM {
     <#
     .SYNOPSIS
         Rename a stopped libvirt domain and relocate its on-disk artifacts.
@@ -756,7 +756,7 @@ function Rename-VM {
         paths to point at the new dir, then re-defining the domain so the
         new XML is canonical. Without the dir+XML rewrite the qcow2 still
         lives under the old path and the next cycle's
-        Remove-OrphanedVMFiles.ps1 would reclaim it on the
+        Remove-OrphanedVMArtifact.ps1 would reclaim it on the
         "directory-named-after-an-absent-VM" heuristic.
 
         The same rewrite moves the NIC address, but only for a domain still
@@ -782,12 +782,12 @@ function Rename-VM {
     # See https://yuruna.link/42e220c4-0004
     $source = Get-KvmDomainState -VMName $VMName -TimeoutSeconds $script:VirshQueryTimeoutSeconds
     if ($source.State -eq 'absent') {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_0ef104304974ce38' -Arguments @{ vMName = "$VMName" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_0ef104304974ce38' -Arguments @{ vmName = "$VMName" })
         return $false
     }
     if ($source.State -ne 'stopped' -or $source.Raw -ne 'shut off') {
         $sourceWord = if ($source.Raw) { [string]$source.Raw } else { [string]$source.State }
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.kvm_rename_source_not_stopped' -Arguments @{ vMName = "$VMName"; state = "$sourceWord" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.kvm_rename_source_not_stopped' -Arguments @{ vmName = "$VMName"; state = "$sourceWord" })
         return $false
     }
     if ((Get-VMState -VMName $NewName) -ne 'absent') {
@@ -806,7 +806,7 @@ function Rename-VM {
     # the supported KVM baseline (ubuntu.server.24/26) ships >= 9.x.
     Invoke-Virsh -VirshArgs @('domrename', $VMName, $NewName) 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_c041d9cc53c27c36' -Arguments @{ vMName = "$VMName"; newName = "$NewName" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_c041d9cc53c27c36' -Arguments @{ vmName = "$VMName"; newName = "$NewName" })
         return $false
     }
     return (Complete-KvmDomainRename -VMName $VMName -NewName $NewName -Confirm:$false)
@@ -829,7 +829,7 @@ function Rename-VM {
     another virtual machine"), and a hypervisor that does not refuse puts two
     live NICs with one address on the same segment.
 
-    The caller decides whether the rewrite applies -- see Rename-VM, which asks
+    The caller decides whether the rewrite applies -- see Rename-YurunaVM, which asks
     Get-GuestMacFromDomainXml what the NIC currently holds first. Moving a
     domain that is already on its own identity re-DHCPs a running guest whose
     state may record the address it was built on. -MacAddress writes a given
@@ -1016,8 +1016,8 @@ function Save-VMDiskSnapshot {
         `snapshot-revert` tries to reinstate disks the rename already moved,
         failing with "An error occurred, but the cause is unknown".
 
-        Rename-VM moves <YurunaRoot>/host-data/vms/<old> to .../<Id> and rewrites the disk
-        sources, so the next cycle's Remove-TestVMFiles.ps1 leaves the
+        Rename-YurunaVM moves <YurunaRoot>/host-data/vms/<old> to .../<Id> and rewrites the disk
+        sources, so the next cycle's Remove-TestVM.ps1 leaves the
         persisted domain alone. The snapshot itself is `virsh
         snapshot-create-as --atomic` against the offline domain: with the guest
         stopped there is no runtime state, so it is a disk-level point, and
@@ -1034,8 +1034,8 @@ function Save-VMDiskSnapshot {
         State         = { param($Name) Get-VMState -VMName $Name }
         SnapshotState = { param($Name, $SnapshotID) Get-VMDiskSnapshotState -VMName $Name -ID $SnapshotID }
         Stop          = { param($Name) Stop-KvmVMForSnapshot -VMName $Name }
-        Rename        = { param($Name, $NewName) Rename-VM -VMName $Name -NewName $NewName -Confirm:$false }
-        Remove        = { param($Name) Remove-VM -VMName $Name -Confirm:$false }
+        Rename        = { param($Name, $NewName) Rename-YurunaVM -VMName $Name -NewName $NewName -Confirm:$false }
+        Remove        = { param($Name) Remove-YurunaVM -VMName $Name -Confirm:$false }
         Snapshot      = { param($Name, $SnapshotID) New-KvmDiskSnapshot -VMName $Name -ID $SnapshotID }
     })
 }
@@ -1058,8 +1058,8 @@ function Stop-KvmVMForSnapshot {
     $state = Get-KvmDomainState -VMName $VMName -TimeoutSeconds $script:VirshQueryTimeoutSeconds
     if ($state.State -in @('absent', 'unknown')) { return $false }
     if ($state.Raw -eq 'shut off') { return $true }
-    if (-not (Stop-VM -VMName $VMName)) {
-        if (-not (Stop-VMForce -VMName $VMName)) { return $false }
+    if (-not (Stop-YurunaVM -VMName $VMName)) {
+        if (-not (Stop-YurunaVMForce -VMName $VMName)) { return $false }
     }
     $state = Get-KvmDomainState -VMName $VMName -TimeoutSeconds $script:VirshQueryTimeoutSeconds
     return ($state.State -eq 'stopped' -and $state.Raw -eq 'shut off')
@@ -1115,7 +1115,7 @@ function Restore-VMDiskSnapshot {
     # doesn't bounce a healthy guest for nothing.
     Invoke-Virsh -VirshArgs @('snapshot-info', '--domain', $VMName, '--snapshotname', $ID) 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_22ea2e011669030a' -Arguments @{ id = "$ID"; vMName = "$VMName" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_22ea2e011669030a' -Arguments @{ id = "$ID"; vmName = "$VMName" })
         return $false
     }
     $state = Get-KvmDomainState -VMName $VMName -TimeoutSeconds $script:VirshQueryTimeoutSeconds
@@ -1125,13 +1125,13 @@ function Restore-VMDiskSnapshot {
     # retain their graceful shutdown policy. Use the raw state here: paused,
     # in-shutdown and crashed domains can still retain QEMU and hold the disk.
     if ($state.Raw -ne 'shut off') {
-        if (-not (Stop-VMForce -VMName $VMName -Confirm:$false)) { return $false }
+        if (-not (Stop-YurunaVMForce -VMName $VMName -Confirm:$false)) { return $false }
         $state = Get-KvmDomainState -VMName $VMName -TimeoutSeconds $script:VirshQueryTimeoutSeconds
         if ($state.Raw -ne 'shut off') { return $false }
     }
     $out = Invoke-Virsh -VirshArgs @('snapshot-revert', '--domain', $VMName, '--snapshotname', $ID) -TimeoutSeconds $script:VirshSnapshotTimeoutSeconds
     if ($LASTEXITCODE -ne 0) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_1bf94e57cf95ae30' -Arguments @{ vMName = "$VMName"; id = "$ID"; join = "$($out -join '; ')" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_1bf94e57cf95ae30' -Arguments @{ vmName = "$VMName"; id = "$ID"; join = "$($out -join '; ')" })
         return $false
     }
     return $true
@@ -1183,7 +1183,7 @@ function Test-VMDiskSnapshot {
     $state = Get-VMDiskSnapshotState -VMName $VMName -ID $ID
     # A probe that could not answer throws, so a caller's indeterminate branch
     # runs instead of reading the blip as a missing snapshot.
-    if ($state -eq 'unknown') { throw (Format-YurunaOperatorMessage -Key 'host.snapshot_state_unknown' -Arguments @{ id = "$ID"; vMName = "$VMName" }) }
+    if ($state -eq 'unknown') { throw (Format-YurunaOperatorMessage -Key 'host.snapshot_state_unknown' -Arguments @{ id = "$ID"; vmName = "$VMName" }) }
     return ($state -eq 'present')
 }
 
@@ -1259,14 +1259,14 @@ function Restart-VMConsole {
 }
 
 # --- REGION: Image
-# --- REGION: Get-Image
-function Get-Image {
+# --- REGION: Save-YurunaVMImage
+function Save-YurunaVMImage {
     <#
     .SYNOPSIS
-        Run the per-guest Get-Image.ps1 to download or refresh the base image.
+        Run the per-guest Initialize-GuestImage.ps1 to download or refresh the base image.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
-        Justification = 'ShouldProcess is delegated to Invoke-GetImage, which declares SupportsShouldProcess and calls it; -WhatIf/-Confirm propagate via the splatted PSBoundParameters.')]
+        Justification = 'ShouldProcess is delegated to Invoke-GuestImageScript, which declares SupportsShouldProcess and calls it; -WhatIf/-Confirm propagate via the splatted PSBoundParameters.')]
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([hashtable])]
     param(
@@ -1275,11 +1275,11 @@ function Get-Image {
         [switch]$Force
     )
     # See https://yuruna.link/42e220c4-0004
-    Invoke-GetImage -HostSubdir 'host/ubuntu.kvm' -ResolveImagePath (Get-Command Get-ImagePath) -WriteLine (Get-Command Write-Information) @PSBoundParameters
+    Invoke-GuestImageScript -HostSubdir 'host/ubuntu.kvm' -ResolveImagePath (Get-Command Get-YurunaVMImagePath) -WriteLine (Get-Command Write-Information) @PSBoundParameters
 }
 
-# --- REGION: Get-ImagePath
-function Get-ImagePath {
+# --- REGION: Get-YurunaVMImagePath
+function Get-YurunaVMImagePath {
     <#
     .SYNOPSIS
         Return the expected on-disk path of the base image for a guest.
@@ -1291,11 +1291,11 @@ function Get-ImagePath {
 }
 
 # --- REGION: VM I/O
-# --- REGION: Send-Text
-function Send-Text {
+# --- REGION: Send-VMText
+function Send-VMText {
     <#
     .SYNOPSIS
-        Type text into the guest VM via gui or ssh mechanism.
+        Type text into the guest via gui or ssh mechanism.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
@@ -1311,7 +1311,7 @@ function Send-Text {
     )
     # Sensitive is part of the contract for log redaction; current paths
     # (SSH and the Invoke-Sequence GUI dispatcher) do not yet honor it.
-    if ($Sensitive) { Write-Debug "Send-Text: -Sensitive set on '$VMName'; log redaction not yet implemented on KVM." }
+    if ($Sensitive) { Write-Debug "Send-VMText: -Sensitive set on '$VMName'; log redaction not yet implemented on KVM." }
     if ($Mechanism -eq 'ssh') {
         if (-not $GuestKey) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_f4a1977247ebda51')
@@ -1326,24 +1326,24 @@ function Send-Text {
     }
     # GUI: defer to Invoke-Sequence's host-aware dispatcher (same pattern
     # as the macOS impl). Sequence-driven runs go through there; manual
-    # Send-Text calls should usually use -Mechanism ssh on Linux guests.
+    # Send-VMText calls should usually use -Mechanism ssh on Linux guests.
     $sequenceEngine = Join-Path $script:TestModulesDir 'Test.SequenceEngine.psm1'
     if (Test-Path $sequenceEngine) {
         # See https://yuruna.link/42e220c4-0004
-        if (-not (Get-Command 'Test.SequenceEngine\Send-Text' -ErrorAction SilentlyContinue)) {
+        if (-not (Get-Command 'Test.SequenceEngine\Send-VMText' -ErrorAction SilentlyContinue)) {
             Import-Module $sequenceEngine -Force -DisableNameChecking -Global
         }
-        return [bool](Test.SequenceEngine\Send-Text -HostType (Resolve-HostTag) -VMName $VMName -Text $Text -CharDelayMs $CharDelayMs)
+        return [bool](Test.SequenceEngine\Send-VMText -HostPlatform (Resolve-HostTag) -VMName $VMName -Text $Text -CharDelayMs $CharDelayMs)
     }
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_1e2f99261b1a1683' -Arguments @{ sequenceEngine = "$sequenceEngine" })
     return $false
 }
 
-# --- REGION: Send-Key
-function Send-Key {
+# --- REGION: Send-VMKey
+function Send-VMKey {
     <#
     .SYNOPSIS
-        Send a named key to the guest VM via gui or ssh mechanism.
+        Send a named key to the guest via gui or ssh mechanism.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
@@ -1361,18 +1361,18 @@ function Send-Key {
     if (Test-Path $sequenceEngine) {
         # Import only when the dispatcher isn't already resolvable: a -Force
         # import evicts the global Invoke-Sequence (and its nested modules)
-        # the outer loop still calls.
-        if (-not (Get-Command 'Test.SequenceEngine\Send-Key' -ErrorAction SilentlyContinue)) {
+        # the outer runner still calls.
+        if (-not (Get-Command 'Test.SequenceEngine\Send-VMKey' -ErrorAction SilentlyContinue)) {
             Import-Module $sequenceEngine -Force -DisableNameChecking -Global
         }
-        return [bool](Test.SequenceEngine\Send-Key -HostType (Resolve-HostTag) -VMName $VMName -KeyName $Key)
+        return [bool](Test.SequenceEngine\Send-VMKey -HostPlatform (Resolve-HostTag) -VMName $VMName -KeyName $Key)
     }
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_c53432cf9b294e69' -Arguments @{ sequenceEngine = "$sequenceEngine" })
     return $false
 }
 
-# --- REGION: Send-Click
-function Send-Click {
+# --- REGION: Send-VMClick
+function Send-VMClick {
     <#
     .SYNOPSIS
         Send a mouse click at the given pixel coordinate.
@@ -1397,11 +1397,11 @@ function Send-Click {
     if ($capture -isnot [hashtable]) { return $false }
     try {
         # Import only when the dispatcher isn't already resolvable: a -Force
-        # import evicts the global Invoke-Sequence the outer loop still calls.
-        if (-not (Get-Command 'Test.SequenceEngine\Send-Click' -ErrorAction SilentlyContinue)) {
+        # import evicts the global Invoke-Sequence the outer runner still calls.
+        if (-not (Get-Command 'Test.SequenceEngine\Send-VMClick' -ErrorAction SilentlyContinue)) {
             Import-Module $sequenceEngine -Force -DisableNameChecking -Global
         }
-        return [bool](Test.SequenceEngine\Send-Click -HostType (Resolve-HostTag) -VMName $VMName -X $X -Y $Y -Capture $capture)
+        return [bool](Test.SequenceEngine\Send-VMClick -HostPlatform (Resolve-HostTag) -VMName $VMName -X $X -Y $Y -Capture $capture)
     } finally {
         Remove-Item -LiteralPath $capture.ImagePath -Force -ErrorAction SilentlyContinue
     }
@@ -1517,7 +1517,7 @@ function Get-VMScreenshot {
     $ppm = [System.IO.Path]::ChangeExtension($OutFile, '.ppm')
     $shot = Invoke-VirshBounded -VirshArgs @('screenshot', $VMName, $ppm) -TimeoutSeconds $script:VirshQueryTimeoutSeconds
     if (-not (Test-DriverNativeResultComplete -Result $shot) -or $shot.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $ppm)) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_ba1882e41aac59a1' -Arguments @{ vMName = "$VMName" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_ba1882e41aac59a1' -Arguments @{ vmName = "$VMName" })
         # A failed virsh call can still leave a partial PPM behind.
         Remove-Item -LiteralPath $ppm -Force -ErrorAction SilentlyContinue
         return $null
@@ -1550,7 +1550,7 @@ function Get-VMScreenshot {
     Remove-Item -LiteralPath $ppm -ErrorAction SilentlyContinue
     if (Test-Path -LiteralPath $OutFile) {
         if ($Source -ne 'window') { return $OutFile }
-        # A plain hashtable, never an ordered dictionary: Send-Click binds
+        # A plain hashtable, never an ordered dictionary: Send-VMClick binds
         # -Capture as [hashtable].
         $size = Get-KvmFrameSize -Path $OutFile
         if ($size) { return @{ ImagePath = $OutFile; Width = $size.Width; Height = $size.Height } }
@@ -1643,7 +1643,7 @@ function Wait-VMIP {
     )
     # Get-Command runs in THIS driver's scope, so the shared poller resolves
     # our Get-VMIP; a bare name would resolve in the shared module's scope.
-    Invoke-WaitVMIP @PSBoundParameters -ResolveVMIP (Get-Command Get-VMIP)
+    Wait-StableVMIP @PSBoundParameters -ResolveVMIP (Get-Command Get-VMIP)
 }
 
 <#
@@ -1657,7 +1657,7 @@ function Wait-VMIP {
     Pre-captured `ip -o -4 addr show` text. The live command runs when this is
     not bound; supplying it keeps the parsing testable with no host state.
 #>
-function Get-HostIpv4Prefix {
+function Get-HostIPv4Prefix {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param([string[]]$AddrLine)
@@ -1818,7 +1818,7 @@ function Select-VirshNetLeaseIP {
 
 <#
 .SYNOPSIS
-    Read this host's neighbor table for an entry matching a guest MAC.
+    Read this host's neighbor cache for an entry matching a guest MAC.
 .DESCRIPTION
     The direct analog of the Hyper-V driver's MAC-keyed neighbor stage, and
     the reason it exists here: `virsh domifaddr --source arp` asks libvirt to
@@ -1858,7 +1858,7 @@ function Get-KvmNeighborIP {
     foreach ($line in @($NeighborLine)) {
         if ($line -notmatch '^\s*(\d+\.\d+\.\d+\.\d+)\s') { continue }
         $ip = $Matches[1]
-        if (-not (Test-Ipv4Address $ip) -or $ip -match '^(127\.|169\.254\.)') { continue }
+        if (-not (Test-IPv4Address $ip) -or $ip -match '^(127\.|169\.254\.)') { continue }
         if ($line -notmatch '(?i)\blladdr\s+([0-9a-f:]{17})\b') { continue }
         if ($Matches[1].ToLowerInvariant() -ne $wantMac) { continue }
         $state = if ($line -match '\b(INCOMPLETE|REACHABLE|STALE|DELAY|PROBE|FAILED|PERMANENT|NOARP)\b') { $Matches[1] } else { '' }
@@ -1907,11 +1907,11 @@ function Get-VMIP {
     # own exit-code check further down its script.
     $entryExitCode = $LASTEXITCODE
     try {
-        $mac = Get-VMMac -VMName $VMName
+        $mac = Get-VMMacAddress -VMName $VMName
         if (-not $mac) {
             Write-Verbose "Get-VMIP: no MAC in the domain XML for '$VMName'; MAC-affinity and the neighbor rung are unavailable for this lookup."
         }
-        $prefixInfo = Get-HostIpv4Prefix
+        $prefixInfo = Get-HostIPv4Prefix
         $hostPrefix = if ($prefixInfo) { $prefixInfo.Prefix } else { '' }
 
         # See https://yuruna.link/42e5cdfd-0015
@@ -1947,12 +1947,12 @@ function Get-VMIP {
             @{ Name = 'virsh net lease'; Probe = { param($vm, $s) & $s.NetLeaseProbe $vm $s } }
             @{ Name = 'virsh lease'; Probe = { param($vm, $s) & $s.VirshProbe $vm $s 'lease' } }
             @{ Name = 'virsh arp';   Probe = { param($vm, $s) & $s.VirshProbe $vm $s 'arp' } }
-            @{ Name = 'host neighbor table'; Probe = { param($vm, $s) $null = $vm; Get-KvmNeighborIP -Mac $s.Mac } }
+            @{ Name = 'host neighbor cache'; Probe = { param($vm, $s) $null = $vm; Get-KvmNeighborIP -Mac $s.Mac } }
             # Last, and the only rung that costs anything: warm the cache, then
             # read it again. Update-GuestNeighborCache applies its own cooldown,
             # running-state and prefix-width guards, so a repeated lookup does
             # not repeat the sweep.
-            @{ Name = 'neighbor table after refresh'; Probe = {
+            @{ Name = 'neighbor cache after refresh'; Probe = {
                     param($vm, $s)
                     if (-not (Update-GuestNeighborCache -VMName $vm)) { return $null }
                     Get-KvmNeighborIP -Mac $s.Mac
@@ -1960,7 +1960,7 @@ function Get-VMIP {
         )
         $state['VirshProbe'] = $virshProbe
         $state['NetLeaseProbe'] = $netLeaseProbe
-        return Invoke-ResolveVMIP -VMName $VMName -Rung $rungs -State $state -Context $script:HostTag
+        return Resolve-VMAddress -VMName $VMName -Rung $rungs -State $state -Context $script:HostTag
     } finally {
         # Only restore a value that existed. Writing $null into $LASTEXITCODE
         # when nothing had run yet would invent a state the shell never had.
@@ -1968,8 +1968,8 @@ function Get-VMIP {
     }
 }
 
-# --- REGION: Get-VMMac
-function Get-VMMac {
+# --- REGION: Get-VMMacAddress
+function Get-VMMacAddress {
     <#
     .SYNOPSIS
         Return the guest's MAC address, or null if not available.
@@ -1985,7 +1985,7 @@ function Get-VMMac {
     if ($joined -match "<mac\s+address='([0-9a-fA-F:]{17})'") {
         # Canonical form for the whole harness, so a MAC read on one host
         # compares equal to the same MAC read on another. Consumers that need a
-        # platform notation (the kernel's lowercase neighbor table here)
+        # platform notation (the kernel's lowercase neighbor cache here)
         # normalize at the point of comparison, not in storage.
         $canonical = ConvertTo-YurunaMacAddress -MacAddress $Matches[1]
         if ($canonical) { return $canonical }
@@ -2036,7 +2036,7 @@ function Update-GuestNeighborCache {
     }
     # --- REGION: https://yuruna.link/4220a755-0044
     # See https://yuruna.link/42e5cdfd-0014
-    $prefix = Get-HostIpv4Prefix
+    $prefix = Get-HostIPv4Prefix
     if ($prefix) {
         $script:LastKnownHostPrefix = $prefix
     } elseif ($script:LastKnownHostPrefix) {
@@ -2062,7 +2062,7 @@ function Update-GuestNeighborCache {
     Write-Verbose "Update-GuestNeighborCache: sweeping $($prefix.Prefix).0/$($prefix.Length) for '$VMName'."
     # One echo request per address, one second of patience, 64 in flight. The
     # replies are irrelevant -- the point is the ARP exchange each probe forces,
-    # which is what lands in the neighbor table.
+    # which is what lands in the neighbor cache.
     $sweepPrefix = $prefix.Prefix
     1..254 | ForEach-Object -Parallel {
         $null = & ping -c 1 -W 1 "$using:sweepPrefix.$_" 2>$null
@@ -2125,7 +2125,7 @@ function Test-CacheVMOnExternalNetwork {
     [CmdletBinding()]
     [OutputType([bool])]
     param([string]$VMName)
-    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CachingProxyServiceVMName }
+    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CacheVMName }
     # See https://yuruna.link/42e5cdfd-001d
     $state = Get-VirshDomState -VMName $VMName
     if (-not $state) { return $false }
@@ -2146,11 +2146,11 @@ function Test-CacheVMOnExternalNetwork {
     }
 }
 
-. (Join-Path $PSScriptRoot 'Yuruna.Host.ExternalNetwork.ps1')
+. (Join-Path $PSScriptRoot 'Import-BridgeHelper.ps1')
 
-# --- REGION: Port mapping
-# --- REGION: Add-PortMap
-function Add-PortMap {
+# --- REGION: Port forwarding
+# --- REGION: Add-PortForwarding
+function Add-PortForwarding {
     <#
     .SYNOPSIS
         Install host to VM port forwarders for -Owner's service.
@@ -2199,10 +2199,10 @@ function Add-PortMap {
     # PROXY-protocol prefixing is a macOS shared-NAT-only mitigation;
     # accepted for cross-host contract parity, surfaced as a debug line.
     if ($ProxyProtocolPort.Count -gt 0) {
-        Write-Debug "Add-PortMap on host.ubuntu.kvm: -ProxyProtocolPort $($ProxyProtocolPort -join ',') ignored; uses systemd-socket-proxyd."
+        Write-Debug "Add-PortForwarding on host.ubuntu.kvm: -ProxyProtocolPort $($ProxyProtocolPort -join ',') ignored; uses systemd-socket-proxyd."
     }
-    if (-not (Test-Ipv4Address $VMIP)) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_9d16111c7f988de8' -Arguments @{ vMIp = "$VMIP" })
+    if (-not (Test-IPv4Address $VMIP)) {
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_9d16111c7f988de8' -Arguments @{ vmIP = "$VMIP" })
         return $false
     }
     if (-not $PSCmdlet.ShouldProcess($VMIP, (Format-YurunaOperatorMessage -Key 'host.operator_d143cf357a0454e0' -Arguments @{ join = "$($Port -join ',')" }))) { return $false }
@@ -2235,7 +2235,7 @@ function Add-PortMap {
     # address. Another owner's units are left alone.
     $statePath = Get-PortMapStatePath
     $plan = Get-YurunaPortMapPlan -Owner $Owner -Owners (Read-YurunaPortMapLedger -Path $statePath) `
-        -HostPort @($mappings | ForEach-Object { $_.HostPort }) -Discovered (Get-KvmPortMapPort)
+        -HostPort @($mappings | ForEach-Object { $_.HostPort }) -Discovered (Get-KvmForwardedPort)
     foreach ($conflict in $plan.Conflict) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.portmap_port_held' -Arguments @{ owner = "$Owner"; port = "$($conflict.HostPort)"; holder = "$($conflict.Owner)" })
     }
@@ -2296,7 +2296,7 @@ ExecStart=$proxyd ${VMIP}:$vmPort
         $enable = Invoke-YurunaSudo -Argument @('systemctl', 'enable', '--now', $sock)
         Write-Verbose "$($enable.Output)"
         if ($enable.ExitCode -eq 0) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_2d2328e8a847d429' -Arguments @{ hostPort = "$($m.HostPort)"; vMIp = "${VMIP}"; vMPort = "$($m.VMPort)" })
+            Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_2d2328e8a847d429' -Arguments @{ hostPort = "$($m.HostPort)"; vmIP = "${VMIP}"; vmPort = "$($m.VMPort)" })
             $live.Add($m)
         } else {
             Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_127df62fba83d1e0' -Arguments @{ sock = "$sock"; hostPort = "$($m.HostPort)" })
@@ -2306,8 +2306,8 @@ ExecStart=$proxyd ${VMIP}:$vmPort
     return ($live.Count -gt 0)
 }
 
-# --- REGION: Remove-PortMap
-function Remove-PortMap {
+# --- REGION: Remove-PortForwarding
+function Remove-PortForwarding {
     <#
     .SYNOPSIS
         Tear down the port forwarders -Owner holds.
@@ -2327,7 +2327,7 @@ function Remove-PortMap {
 
     # See https://yuruna.link/42e220c4-0004
     $statePath = Get-PortMapStatePath
-    $plan = Get-YurunaPortMapPlan -Owner $Owner -Owners (Read-YurunaPortMapLedger -Path $statePath) -Discovered (Get-KvmPortMapPort) -Removing
+    $plan = Get-YurunaPortMapPlan -Owner $Owner -Owners (Read-YurunaPortMapLedger -Path $statePath) -Discovered (Get-KvmForwardedPort) -Removing
     foreach ($releasePort in $plan.Release) { Remove-KvmPortForwarder -Port $releasePort }
     $null = Set-YurunaPortMapOwner -Path $statePath -Owner $Owner -Confirm:$false
 
@@ -2338,7 +2338,7 @@ function Remove-PortMap {
             try {
                 $fpid = [int]((Get-Content -LiteralPath $pidFile.FullName -Raw).Trim())
                 if ($fpid -gt 0) { & /bin/kill -9 $fpid 2>$null | Out-Null }
-            } catch { Write-Debug "Remove-PortMap legacy: $($_.Exception.Message)" }
+            } catch { Write-Debug "Remove-PortForwarding legacy: $($_.Exception.Message)" }
         }
         Remove-Item -LiteralPath $script:PortMapDir -Recurse -Force -ErrorAction SilentlyContinue
     }
@@ -2349,7 +2349,7 @@ function Remove-PortMap {
 .SYNOPSIS
     The host ports that have a yuruna socket-proxy unit installed.
 #>
-function Get-KvmPortMapPort {
+function Get-KvmForwardedPort {
     [CmdletBinding()]
     [OutputType([int[]])]
     param()
@@ -2364,7 +2364,7 @@ function Get-KvmPortMapPort {
 function Remove-KvmPortForwarder {
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
-        Justification = 'Called only by Add-PortMap and Remove-PortMap, which own the confirmation.')]
+        Justification = 'Called only by Add-PortForwarding and Remove-PortForwarding, which own the confirmation.')]
     param([Parameter(Mandatory)][int]$Port)
     $base = "/etc/systemd/system/yuruna-cacheproxy-p$Port"
     if (-not (Test-Path -LiteralPath "$base.socket") -and -not (Test-Path -LiteralPath "$base.service")) { return }
@@ -2376,7 +2376,7 @@ function Remove-KvmPortForwarder {
 
 # There is deliberately no pwsh Start-Process TcpListener forwarder here: it
 # cannot bind privileged ports (:80) as a non-root user, and its detached
-# processes do not survive a host reboot. Add-PortMap installs systemd
+# processes do not survive a host reboot. Add-PortForwarding installs systemd
 # socket-activated forwarders instead -- see its .DESCRIPTION above.
 
 # --- REGION: Get-BestHostIP
@@ -2394,7 +2394,7 @@ function Get-BestHostIP {
     $out = & ip -4 route get 1.1.1.1 2>$null
     if ($LASTEXITCODE -ne 0) { return $null }
     foreach ($line in @($out)) {
-        if (($line -match 'src\s+(\d+\.\d+\.\d+\.\d+)') -and (Test-Ipv4Address $Matches[1])) {
+        if (($line -match 'src\s+(\d+\.\d+\.\d+\.\d+)') -and (Test-IPv4Address $Matches[1])) {
             return $Matches[1]
         }
     }
@@ -2461,8 +2461,8 @@ function Resolve-GuestHostBinding {
 }
 
 # --- REGION: Caching proxy
-# --- REGION: Test-CachingProxyServiceAvailable
-function Test-CachingProxyServiceAvailable {
+# --- REGION: Resolve-CachingProxyUrl
+function Resolve-CachingProxyUrl {
     <#
     .SYNOPSIS
         Probe and return the caching-proxy-service URL, or null if none is reachable.
@@ -2470,14 +2470,14 @@ function Test-CachingProxyServiceAvailable {
         Discovery is intentionally narrow -- only caches this host owns,
         or a remote cache the operator explicitly named, are returned:
           1. $Env:YURUNA_CACHING_PROXY_SERVICE_IP -- explicit remote cache override.
-          2. State file (Read-CachingProxyServiceState).ipAddress -- the cache VM's
-             IP recorded by Start-CachingProxyServiceVM.ps1 (our own VM).
+          2. State file (Read-CachingProxyState).ipAddress -- the cache VM's
+             IP recorded by Start-CacheVM.ps1 (our own VM).
 
         No libvirt enumeration, no loopback-forwarder fallback.
-        Get-CachingProxyServiceVMIP still exposes the recorded IP for direct callers that need
+        Get-CacheVMIP still exposes the recorded IP for direct callers that need
         it, and falls back to a live libvirt query for the by-name VM, but
         that fallback is no longer part of the discovery contract surfaced
-        through Test-CachingProxyServiceAvailable. LAN-wide cache discovery is a
+        through Resolve-CachingProxyUrl. LAN-wide cache discovery is a
         separate future feature.
     #>
     [CmdletBinding()]
@@ -2488,8 +2488,8 @@ function Test-CachingProxyServiceAvailable {
     Invoke-CachingProxyServiceAvailableProbe -VerifyHint 'nc -z {0} {1}' -NoBracketHost -ConnectAttempts 3 -Quiet:$Quiet
 }
 
-# --- REGION: Get-CachingProxyServiceVMIP
-function Get-CachingProxyServiceVMIP {
+# --- REGION: Get-CacheVMIP
+function Get-CacheVMIP {
     <#
     .SYNOPSIS
         Return the cache VM's real IP for downstream port-forwarder setup.
@@ -2497,10 +2497,10 @@ function Get-CachingProxyServiceVMIP {
     [CmdletBinding()]
     [OutputType([string])]
     param()
-    # Prefer the recorded IP from Start-CachingProxyServiceVM.ps1 (matches macOS / Windows).
-    $ip = (Read-CachingProxyServiceState).ipAddress
+    # Prefer the recorded IP from Start-CacheVM.ps1 (matches macOS / Windows).
+    $ip = (Read-CachingProxyState).ipAddress
     if ($ip -and (Test-IPAddress $ip)) { return $ip }
-    return (Get-VMIP -VMName (Get-CachingProxyServiceVMName))
+    return (Get-VMIP -VMName (Get-CacheVMName))
 }
 
 # --- REGION: Host configuration
@@ -2617,11 +2617,11 @@ function Assert-Virtualization {
     return $true
 }
 
-. (Join-Path $PSScriptRoot 'Yuruna.Host.VirtualizationRepair.ps1')
+. (Join-Path $PSScriptRoot 'Import-HypervisorHelper.ps1')
 
-. (Join-Path $PSScriptRoot 'Yuruna.Host.Capture.ps1')
+. (Join-Path $PSScriptRoot 'Import-CaptureHelper.ps1')
 
-. (Join-Path $PSScriptRoot 'Yuruna.Host.ServiceGuest.ps1')
+. (Join-Path $PSScriptRoot 'Import-ServiceGuestHelper.ps1')
 
 # --- REGION: Exports
 # Invoke-Virsh and Test-VirshLastCallUnanswered are exported for the service
@@ -2629,36 +2629,36 @@ function Assert-Virtualization {
 # Get-KvmDomainState is exported for Get-VMPlatformState (Test.HostContract),
 # which records libvirt's own state word (paused, shut off) that Get-VMState
 # folds, for the cycle-start admission and the leftover-VM record.
-Export-ModuleMember -Function Remove-KvmDomainDefinition, Resolve-KvmOsVariant, New-KvmServiceDomain, Repair-VMStorageLocation, Invoke-Virsh, Test-VirshLastCallUnanswered, Get-KvmDomainState, `
-    New-VM, Start-VM, Stop-VM, Stop-VMForce, Remove-VM, Rename-VM, Get-VMState, Get-VMName, Test-VirtualizationResponsive, Start-VirtualizationServiceIfStopped, `
+Export-ModuleMember -Function Remove-KvmDomainDefinition, Resolve-KvmOSVariant, New-KvmServiceDomain, Repair-VMStorageLocation, Invoke-Virsh, Test-VirshLastCallUnanswered, Get-KvmDomainState, `
+    New-YurunaVM, Start-YurunaVM, Stop-YurunaVM, Stop-YurunaVMForce, Remove-YurunaVM, Rename-YurunaVM, Get-VMState, Get-VMName, Invoke-VirtualizationProbe, Start-VirtualizationServiceIfStopped, `
     Save-VMDiskSnapshot, Restore-VMDiskSnapshot, Test-VMDiskSnapshot, Get-VMDiskSnapshotState, `
     Test-VMConsoleOpen, Restart-VMConsole, `
-    Get-Image, Get-ImagePath, `
-    Send-Text, Send-Key, Send-Click, Get-VMScreenshot, Get-VMConsoleHandle, `
+    Save-YurunaVMImage, Get-YurunaVMImagePath, `
+    Send-VMText, Send-VMKey, Send-VMClick, Get-VMScreenshot, Get-VMConsoleHandle, `
     Start-VMDhcpCapture, Save-VMDhcpCapture, Stop-VMDhcpCapture, `
-    Wait-VMIP, Wait-KvmGuestIP, Get-VMIP, Get-VMMac, Update-GuestNeighborCache, `
+    Wait-VMIP, Wait-KvmGuestIP, Get-VMIP, Get-VMMacAddress, Update-GuestNeighborCache, `
     Get-ExternalNetwork, New-ExternalNetwork, New-YurunaExternalNetwork, Get-YurunaExternalNetworkPlan, Test-CacheVMOnExternalNetwork, `
-    Add-PortMap, Remove-PortMap, Get-BestHostIP, Get-GuestReachableHostIP, Resolve-GuestHostBinding, `
-    Test-CachingProxyServiceAvailable, Get-CachingProxyServiceVMIP, `
+    Add-PortForwarding, Remove-PortForwarding, Get-BestHostIP, Get-GuestReachableHostIP, Resolve-GuestHostBinding, `
+    Resolve-CachingProxyUrl, Get-CacheVMIP, `
     Test-DownloadAlreadyCurrent, Test-CachingProxyServicePort, Resolve-CacheHostIP, Save-CachedHttpUri, `
     Set-HostProxy, Clear-HostProxy, Remove-HostProxy, Get-HostProxyBackupPath, Assert-Virtualization
 
 # --- REGION: Contract coverage
 # Validate actual exports against the common contract after publishing them.
 Import-Module (Join-Path -Path $PSScriptRoot -ChildPath '..' -AdditionalChildPath '..', 'Yuruna.Host.Contract.psm1') -Force -DisableNameChecking
-$null = Assert-YurunaHostContractCoverage -HostType 'ubuntu.kvm' `
+$null = Assert-YurunaHostContractCoverage -HostPlatform 'ubuntu.kvm' `
     -Module $ExecutionContext.SessionState.Module -ExportedFunction @(
-    'New-VM','Start-VM','Stop-VM','Stop-VMForce','Remove-VM','Rename-VM','Get-VMState','Get-VMName',
+    'New-YurunaVM','Start-YurunaVM','Stop-YurunaVM','Stop-YurunaVMForce','Remove-YurunaVM','Rename-YurunaVM','Get-VMState','Get-VMName',
     'Save-VMDiskSnapshot','Restore-VMDiskSnapshot','Test-VMDiskSnapshot','Get-VMDiskSnapshotState',
     'Test-VMConsoleOpen','Restart-VMConsole',
-    'Get-Image','Get-ImagePath',
-    'Send-Text','Send-Key','Send-Click','Get-VMScreenshot','Get-VMConsoleHandle',
-    'Wait-VMIP','Get-VMIP','Get-VMMac','Update-GuestNeighborCache',
+    'Save-YurunaVMImage','Get-YurunaVMImagePath',
+    'Send-VMText','Send-VMKey','Send-VMClick','Get-VMScreenshot','Get-VMConsoleHandle',
+    'Wait-VMIP','Get-VMIP','Get-VMMacAddress','Update-GuestNeighborCache',
     'Get-ExternalNetwork','New-ExternalNetwork','Test-CacheVMOnExternalNetwork',
-    'Add-PortMap','Remove-PortMap','Get-BestHostIP','Get-GuestReachableHostIP',
-    'Test-CachingProxyServiceAvailable','Get-CachingProxyServiceVMIP',
+    'Add-PortForwarding','Remove-PortForwarding','Get-BestHostIP','Get-GuestReachableHostIP',
+    'Resolve-CachingProxyUrl','Get-CacheVMIP',
     'Set-HostProxy','Clear-HostProxy','Remove-HostProxy','Get-HostProxyBackupPath','Assert-Virtualization',
-    'Test-VirtualizationResponsive','Start-VirtualizationServiceIfStopped'
+    'Invoke-VirtualizationProbe','Start-VirtualizationServiceIfStopped'
 )
 
 # The driver wrapper must retain cache discovery when shared modules load.

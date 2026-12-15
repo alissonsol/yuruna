@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42aa4085-e085-4c79-b144-441aaa2ef208
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -29,7 +29,7 @@
     journal synced every few seconds, kernel messages sent to another machine
     as they happen (netconsole), and a bundle written at the next boot.
 
-    Enable-DeepDiagnostics.ps1 and Disable-DeepDiagnostics.ps1 import this
+    Enable-DeepDiagnosticsMode.ps1 and Disable-DeepDiagnosticsMode.ps1 import this
     module; the runner and the host driver never load it. The plan reads the
     host without privilege, so -WhatIf needs no password. Every change goes
     through Invoke-DeepDiagnosticsSudo, every read through the readers in the
@@ -41,7 +41,7 @@ Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Globalization
 
 # --- REGION: Contract
 # The state file and the evidence bundles are read by the host diagnostic and
-# the runner's boot recovery; their paths and the schema name are a contract.
+# the runner's startup recovery; their paths and the schema name are a contract.
 $script:StateSchema = 'yuruna.deep-diagnostics-state/v1'
 $script:StatePath = '/var/lib/yuruna/deep-diagnostics/state.json'
 $script:EvidenceDirectory = '/var/log/yuruna/deep-diagnostics'
@@ -51,7 +51,7 @@ $script:ConfigDirectory = '/etc/yuruna/deep-diagnostics'
 $script:NetconsoleDirectory = '/sys/kernel/config/netconsole/yuruna'
 $script:UnitDirectory = '/etc/systemd/system'
 $script:TemplateDirectory = Join-Path (Split-Path -Parent $PSScriptRoot) 'deep-diagnostics'
-$script:GeneratedHeader = '# Written by host/ubuntu.kvm/Enable-DeepDiagnostics.ps1; Disable-DeepDiagnostics.ps1 removes it.'
+$script:GeneratedHeader = '# Written by host/ubuntu.kvm/Enable-DeepDiagnosticsMode.ps1; Disable-DeepDiagnosticsMode.ps1 removes it.'
 
 # Named to sort after every other drop-in, so these values are the ones the
 # boot applies. kernel.hung_task_panic is deliberately absent: slow storage
@@ -1261,7 +1261,7 @@ function Save-DeepDiagnosticsState {
         schema             = $script:StateSchema
         enabledAtUtc       = $Plan.EnabledAtUtc
         enabledBy          = $Plan.EnabledBy
-        hostType           = 'host.ubuntu.kvm'
+        hostPlatform           = 'host.ubuntu.kvm'
         netconsoleTarget   = $Plan.Target
         updatedAtUtc       = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
         createdDirectories = @($Plan.CreatedDirectories)

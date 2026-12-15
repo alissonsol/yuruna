@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 423477ea-a0ec-419b-b7b3-939dd00dc84a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -171,7 +171,7 @@ function New-ExtensionArea {
     if ($EmptyContract) {
         Set-Content -LiteralPath (Join-Path $dir "$Area.contract.yml") -Value "area: $Area"
     } elseif ($PSBoundParameters.ContainsKey('RequiredFunction')) {
-        $lines = @("area: $Area", 'requiredFunction:') + ($RequiredFunction | ForEach-Object { "  - $_" })
+        $lines = @("area: $Area", 'requiredFunctions:') + ($RequiredFunction | ForEach-Object { "  - $_" })
         Set-Content -LiteralPath (Join-Path $dir "$Area.contract.yml") -Value ($lines -join "`n")
     }
     foreach ($m in $ModuleName) {
@@ -196,7 +196,7 @@ function New-ExtensionArea {
     # yzsolo    : healthy single-extension area, contract fully covered.
     # yzpartial : contract declares two verbs, the module exports one -> warns.
     # yznocon   : no contract file at all -> coverage check is a no-op.
-    # yzblank   : contract file with no requiredFunction entries.
+    # yzblank   : contract file with no requiredFunctions entries.
     # yzempty   : `active: []`.
     # yzghost   : active name whose .psm1 is not on disk.
     # yzmulti   : two active extensions, both present.
@@ -541,7 +541,7 @@ Describe 'authentication state files that cannot be read as a mapping' {
     # A normal writer must leave those bytes in place for repair to retain.
     BeforeAll {
         $script:AuthSource = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'test/extension/authentication/default.psm1'
-        $script:OperatorUsers = "strict: true`nusers:`n  yuuser24:`n    localOsUser: yuuser24`n    corporate:`n      domain: FIXTURE`n      sam: operator-sam`n      upn: operator@fixture.test`n    vaultKey: operator-slot`n    localOsPasswordRef: ''`n"
+        $script:OperatorUsers = "strict: true`nusers:`n  yuuser24:`n    localOSUser: yuuser24`n    corporate:`n      domain: FIXTURE`n      sam: operator-sam`n      upn: operator@fixture.test`n    vaultKey: operator-slot`n    localOSPasswordRef: ''`n"
         $script:OperatorVault = "users:`n  operator-slot:`n    password: operator-chosen-secret`n"
         function Set-AuthStateFile {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -660,7 +660,7 @@ Describe 'default authentication provider state files that cannot be read or rep
         $script:VaultCallText = @{
             'Test-VaultEntry'            = "Test-VaultEntry -VaultKey 'fixture-a'"
             'Get-Password'               = "Get-Password -Username 'fixture-auto'"
-            'Get-LocalOsPassword'        = "Get-LocalOsPassword -Username 'fixture-auto'"
+            'Get-LocalOSPassword'        = "Get-LocalOSPassword -Username 'fixture-auto'"
             'Set-Password'               = "Set-Password -Username 'fixture-new' -NewPassword 'fixture-new-secret'"
             'Remove-VaultEntry'          = "Remove-VaultEntry -VaultKey 'fixture-b' -Confirm:`$false"
             'Initialize-VaultConnection' = 'Initialize-VaultConnection'
@@ -804,7 +804,7 @@ strict: false
 users:
   # Keep this operator comment.
   operator:
-    localOsUser: operator-account
+    localOSUser: operator-account
     vaultKey: operator-slot
 '@
         Set-VaultStateFile -Name 'users.yml' -Text $original
@@ -812,15 +812,15 @@ users:
 strict: true
 users:
   operator:
-    localOsUser: template-account
+    localOSUser: template-account
   new-user:
-    localOsUser: new-account
+    localOSUser: new-account
   curated-domain:
     corporate: { domain: EXAMPLE }
   curated-key:
     vaultKey: remote-slot
   curated-reference:
-    localOsPasswordRef: remote-password
+    localOSPasswordRef: remote-password
 '@
         [IO.File]::WriteAllText((Join-Path $script:AuthRoot 'config/template/users.yml.template'), $template)
         $result = & $script:AuthModule {
@@ -830,9 +830,9 @@ users:
         $result.Added | Should -BeExactly 'new-user'
         [IO.File]::ReadAllText($script:UsersFile).StartsWith($original, [StringComparison]::Ordinal) | Should -BeTrue
         $result.Content.strict | Should -BeFalse
-        $result.Content.users.operator.localOsUser | Should -BeExactly 'operator-account'
+        $result.Content.users.operator.localOSUser | Should -BeExactly 'operator-account'
         $result.Content.users.operator.vaultKey | Should -BeExactly 'operator-slot'
-        $result.Content.users.'new-user'.localOsUser | Should -BeExactly 'new-account'
+        $result.Content.users.'new-user'.localOSUser | Should -BeExactly 'new-account'
         @($result.Content.users.Keys | Sort-Object) -join ',' | Should -BeExactly 'new-user,operator'
     }
 
@@ -840,7 +840,7 @@ users:
         BeforeEach { Set-VaultStateFile -Name 'users.yml' -Text 'users: {}' }
 
         It 'refuses <Call> when a directory stands in place of vault.yml, names it, and creates nothing' -ForEach @(
-            @{ Call = 'Test-VaultEntry' }, @{ Call = 'Get-Password' }, @{ Call = 'Get-LocalOsPassword' }, @{ Call = 'Set-Password' }, @{ Call = 'Remove-VaultEntry' }
+            @{ Call = 'Test-VaultEntry' }, @{ Call = 'Get-Password' }, @{ Call = 'Get-LocalOSPassword' }, @{ Call = 'Set-Password' }, @{ Call = 'Remove-VaultEntry' }
         ) {
             $null = [IO.Directory]::CreateDirectory($script:VaultFile)
             $before = Get-VaultStateSnapshot
@@ -852,7 +852,7 @@ users:
         }
         It 'keeps every stored entry when <Call> is refused the <Probe> of vault.yml' -ForEach @(
             foreach ($probe in 'existence', 'content') {
-                foreach ($call in 'Test-VaultEntry', 'Get-Password', 'Get-LocalOsPassword', 'Set-Password', 'Remove-VaultEntry') { @{ Call = $call; Probe = $probe } }
+                foreach ($call in 'Test-VaultEntry', 'Get-Password', 'Get-LocalOSPassword', 'Set-Password', 'Remove-VaultEntry') { @{ Call = $call; Probe = $probe } }
             }
         ) {
             Set-VaultStateFile -Name 'vault.yml' -Text $script:TwoEntries
@@ -1158,16 +1158,16 @@ users:
             Get-VaultStateSnapshot | Should -BeExactly $before
         }
         It 'Set-UserVaultKey changes only the vaultKey it sets and keeps every other value the operator set' {
-            Set-VaultStateFile -Name 'users.yml' -Text ("strict: true`nusers:`n  yuuser24:`n    localOsUser: operator-local`n    corporate:`n" +
+            Set-VaultStateFile -Name 'users.yml' -Text ("strict: true`nusers:`n  yuuser24:`n    localOSUser: operator-local`n    corporate:`n" +
                 "      domain: FIXTURE`n      sam: operator-sam`n      upn: operator@fixture.test`n    vaultKey: operator-slot`n" +
-                "    localOsPasswordRef: operator-ref`n  internal-auth-key:`n    vaultKey: internal-auth-key`n")
+                "    localOSPasswordRef: operator-ref`n  internal-auth-key:`n    vaultKey: internal-auth-key`n")
             (& $script:AuthModule { Set-UserVaultKey -LogicalUser 'yuuser24' -VaultKey 'operator-slot-2' -Confirm:$false }) | Should -BeTrue
             $after = Get-Content -Raw -LiteralPath $script:UsersFile | ConvertFrom-Yaml
             $after.strict | Should -BeTrue
             $entry = $after.users.yuuser24
             $entry.vaultKey | Should -BeExactly 'operator-slot-2'
-            $entry.localOsUser | Should -BeExactly 'operator-local'
-            $entry.localOsPasswordRef | Should -BeExactly 'operator-ref'
+            $entry.localOSUser | Should -BeExactly 'operator-local'
+            $entry.localOSPasswordRef | Should -BeExactly 'operator-ref'
             "$($entry.corporate.domain)|$($entry.corporate.sam)|$($entry.corporate.upn)" | Should -BeExactly 'FIXTURE|operator-sam|operator@fixture.test'
             $after.users.'internal-auth-key'.vaultKey | Should -BeExactly 'internal-auth-key'
             Get-StateTemporaryFile | Should -BeNullOrEmpty

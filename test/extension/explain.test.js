@@ -124,8 +124,8 @@ function checkContract(name, explain) {
 
 async function hostsPage() {
   const hosts = {
-    ok: true, pools: ['default'], targetPoolId: '', hostnamesVisible: true,
-    hosts: [{ hostId: '426d17ef0b88426b922180dad1a9e921', hostname: 'box', type: 'kvm', pool: 'default', control: 'none', access: 'denied' }]
+    ok: true, pools: ['default'], targetPoolID: '', hostnamesVisible: true,
+    hosts: [{ hostID: '426d17ef0b88426b922180dad1a9e921', hostname: 'box', type: 'kvm', pool: 'default', control: 'none', access: 'denied' }]
   };
   const facts = { ok: true, hosts: { '426d17ef0b88426b922180dad1a9e921': { ok: true,
     frameworkAccess: 'yuruna', frameworkAccessState: 'readable', frameworkUrl: 'https://f.test',
@@ -140,8 +140,8 @@ async function hostsPage() {
   assert.strictEqual(rows.length, 1, 'the host row rendered');
   const explained = nodes(rows[0], n => n.className === 'explain');
   const texts = explained.map(w => w.children[w.children.length - 1].textContent);
-  assert.ok(texts.some(text => /Set-LabToken\.ps1/.test(text)), 'the control state names its fix inline: ' + JSON.stringify(texts));
-  const control = explained.find(w => /Set-LabToken\.ps1/.test(w.children[w.children.length - 1].textContent));
+  assert.ok(texts.some(text => /Register-LabHost\.ps1/.test(text)), 'the control state names its fix inline: ' + JSON.stringify(texts));
+  const control = explained.find(w => /Register-LabHost\.ps1/.test(w.children[w.children.length - 1].textContent));
   assert.strictEqual(control.children[0].getAttribute('role'), 'button');
   const denied = explained.find(w => w.children[0].tagName === 'A');
   assert.ok(denied, 'the denied repository keeps its link and gets a toggle');
@@ -154,9 +154,9 @@ async function hostsPage() {
 async function hostsBlanks(hostnamesVisible) {
   const named = '426d17ef0b88426b922180dad1a9e921';
   const silent = '42bb17ef0b88426b922180dad1a9e922';
-  const hosts = { ok: true, pools: ['default'], targetPoolId: '', hostnamesVisible,
-    hosts: [{ hostId: named, hostname: hostnamesVisible ? 'box' : '', type: 'kvm', pool: 'default', control: 'ready' },
-      { hostId: silent, hostname: '', type: 'kvm', pool: 'default', control: 'ready' }] };
+  const hosts = { ok: true, pools: ['default'], targetPoolID: '', hostnamesVisible,
+    hosts: [{ hostID: named, hostname: hostnamesVisible ? 'box' : '', type: 'kvm', pool: 'default', control: 'ready' },
+      { hostID: silent, hostname: '', type: 'kvm', pool: 'default', control: 'ready' }] };
   const facts = { ok: true, hosts: { [named]: { ok: false, error: 'facts fan-out timed out' } } };
   const env = runPage({service: 'pool-control-service', file: 'hosts.html'}, 'en-US', false, 'data', {beforePage: box => {
     const api = box.Y.api;

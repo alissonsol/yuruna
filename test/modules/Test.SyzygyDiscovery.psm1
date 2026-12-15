@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42639487-cbe5-4897-b7d0-354172955b9e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -144,13 +144,13 @@ function Get-SyzygyEntryProblem {
     $lastError = Format-SyzygyEntryText $Entry.lastError
     $because = if ($lastError) { " ($lastError)" } else { '' }
     $address = Format-SyzygyEntryText $Entry.baseUrl
-    if ($Entry.configured -ne $true) { return "the caching proxy VM names no Syzygy service address$because" }
+    if ($Entry.configured -ne $true) { return "the cache VM names no Syzygy service address$because" }
     if (-not $address) { return 'the aggregator reports no Syzygy service address' }
     if ($Entry.reachable -ne $true) {
         if ($lastError) { return "its last read of $address failed$because" }
         return "it has not read $address yet"
     }
-    $answering = Format-SyzygyEntryText $Entry.hostId
+    $answering = Format-SyzygyEntryText $Entry.hostID
     if ($answering -cne $BuilderHostID) { return "$address answers as host $answering, not host $BuilderHostID" }
     return ''
 }
@@ -206,7 +206,7 @@ function Get-YurunaSyzygyLab {
         # The NAT port map does not include management port 9310. A registry
         # with a single live caching proxy identity can still name the builder.
         $cacheHosts = @($registry.services | Where-Object { $_.area -eq 'caching-proxy-service' -and -not $_.suppressed -and $_.target } |
-                ForEach-Object hostId | Sort-Object -Unique)
+                ForEach-Object hostID | Sort-Object -Unique)
         if ($cacheHosts.Count -eq 1) { $hostID = [string]$cacheHosts[0] }
     }
     if ($hostID -notmatch '^[0-9a-f]{32}$') { throw 'The Syzygy lab did not identify the host that built its caching proxy.' }
@@ -286,7 +286,7 @@ function Wait-YurunaSyzygyLabDiscoverable {
     .SYNOPSIS
         Wait, on the Syzygy, until a joining host can discover its lab.
     .DESCRIPTION
-        Repeat what install/setup.ps1 and Join-YurunaSyzygy read on a joining
+        Repeat what install/Invoke-YurunaSetup.ps1 and Join-YurunaSyzygy read on a joining
         host: Get-YurunaSyzygyLab and the lab token on the dashboard. The lab is
         discoverable once both succeed, the aggregator names this machine's
         Syzygy service, and every service in RequiredService is in the service

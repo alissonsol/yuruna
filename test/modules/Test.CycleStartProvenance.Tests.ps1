@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 422b8d9d-ee36-4c20-b920-5d584af0ebff
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -161,7 +161,7 @@ Describe 'cycle_start commit provenance' {
             $commits = @([ordered]@{ sha = 'aa11bb2'; repoUrl = 'https://example.invalid/framework' })
             $null = Start-LogFile -TestRoot $fx.Root -CycleStartTimeUtc '2026-01-02T03:04:05Z' -Hostname 'fixture-host' -CycleNumber 7 -GitCommits $commits -Confirm:$false
             $rec = ConvertTo-EventHashtable -Record (Get-EmittedCycleStart -Root $fx.Root)
-            $violations = @(Test-CycleEventSchema -Record $rec)
+            $violations = @(Get-CycleEventSchemaViolation -Record $rec)
             Assert-Equal -Expected 0 -Actual $violations.Count -Because "schema violations: $($violations -join '; ')"
         } finally { Restore-CycleStartFixture -Fixture $fx }
     }
@@ -173,7 +173,7 @@ Describe 'cycle_start commit provenance' {
 
     It 'flags a gitCommits value that is not an array' {
         $rec = @{ timestamp = '2026-01-02T03:04:05Z'; event = 'cycle_start'; gitCommits = 'aa11bb2' }
-        $violations = @(Test-CycleEventSchema -Record $rec)
+        $violations = @(Get-CycleEventSchemaViolation -Record $rec)
         Assert-True (($violations -join '; ') -match 'gitCommits') 'a scalar gitCommits must be reported'
     }
 }
@@ -202,7 +202,7 @@ Describe 'Owner cycle commit provenance' {
                 # A real checkout, so the entries read without a handed list exist.
                 $repoRoot = New-YurunaTestGitRepository -Path (Join-Path $fx.Root 'framework') -CommitMessage 'Fixture framework'
                 $registerArgs = @{
-                    StatusFilePath = $statusPath; HostType = 'host.ubuntu.kvm'
+                    StatusFilePath = $statusPath; HostPlatform = 'host.ubuntu.kvm'
                     Config = @{ repositories = @{ frameworkUrl = 'https://example.invalid/framework' } }
                     RepoRoot = $repoRoot; TestRoot = $fx.Root; GuestList = @('suite'); StepNames = @('Run')
                 }
@@ -276,7 +276,7 @@ Describe 'cycle_start PowerShell provenance' {
     It 'types runnerPowerShellVersion as a string in the cycle-event schema' {
         $descriptor = Get-CycleEventSchemaDescriptor
         Assert-Equal -Expected 'string' -Actual $descriptor.TypedField['runnerPowerShellVersion'] -Because 'the field must be typed by the validator, not merely tolerated as an unknown key'
-        $violations = @(Test-CycleEventSchema -Record @{ timestamp = '2026-01-02T03:04:05Z'; event = 'cycle_start'; runnerPowerShellVersion = 7 })
+        $violations = @(Get-CycleEventSchemaViolation -Record @{ timestamp = '2026-01-02T03:04:05Z'; event = 'cycle_start'; runnerPowerShellVersion = 7 })
         Assert-True (($violations -join '; ') -match 'runnerPowerShellVersion') 'a version that is not text must be reported'
     }
 }

@@ -64,7 +64,7 @@ func TestGeneratedPageLocaleHeadersAndConditionalCache(t *testing.T) {
 	}
 }
 
-func TestLandingNegotiatesLocalizedDrafts(t *testing.T) {
+func TestLabDashboardNegotiatesLocalizedDrafts(t *testing.T) {
 	prior := localizedPages()
 	defer func() { localizedPageStore = prior }()
 	pages, err := i18n.NewPages(catalog.Catalogs, catalog.BrowserCatalogs, catalog.BrowserKernel, "auto", false)
@@ -88,16 +88,16 @@ func TestLandingNegotiatesLocalizedDrafts(t *testing.T) {
 			r := httptest.NewRequest(http.MethodGet, "/landing", nil)
 			r.Header.Set("Accept-Language", tc.header)
 			w := httptest.NewRecorder()
-			d.handleLanding(w, r)
+			d.handleLabDashboard(w, r)
 			if w.Code != http.StatusOK || w.Header().Get("Content-Language") != tc.locale || !strings.Contains(w.Header().Get("Vary"), "Accept-Language") {
 				t.Fatalf("status=%d headers=%v", w.Code, w.Header())
 			}
 			body := w.Body.String()
 			if !strings.Contains(body, `lang="`+tc.locale+`"`) || !strings.Contains(body, `dir="`+tc.direction+`"`) {
-				t.Fatal("landing page lost its negotiated language or direction")
+				t.Fatal("lab dashboard lost its negotiated language or direction")
 			}
 			if strings.Contains(body, "Everything this lab serves, and whether it is reachable right now.") || !strings.ContainsFunc(body, func(r rune) bool { return unicode.Is(tc.script, r) }) {
-				t.Fatal("landing page did not render the requested translation")
+				t.Fatal("lab dashboard did not render the requested translation")
 			}
 			heading := pages.Catalog.Render("cache.storage", nil, tc.locale)
 			_, storage, found := strings.Cut(body, ">"+heading+"</h2>")

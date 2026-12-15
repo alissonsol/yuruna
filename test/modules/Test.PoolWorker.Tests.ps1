@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42297400-7548-4b09-b1c9-29bdec98ce18
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     Pester coverage for the pure rules in Test.PoolWorker.psm1: which local
-    service VMs a standalone-to-worker conversion retires, which hosts-file
+    service guests a standalone-to-worker conversion retires, which hosts-file
     aliases it drops, and whether the end state is actually a worker.
 .DESCRIPTION
     Throw-based assertions so the file runs under Pester 5+. Every rule under test takes its facts as parameters, so no
@@ -62,7 +62,7 @@ function New-ServiceFact {
         [string]$Key = 'stash-service',
         [string]$VMName = 'yuruna-stash-service',
         [string]$DisplayName = 'stash service',
-        [string]$StartScript = 'Start-StashServiceVM.ps1',
+        [string]$StartScript = 'Start-StashVM.ps1',
         [string]$State = 'running'
     )
     [pscustomobject]@{ Key = $Key; VMName = $VMName; DisplayName = $DisplayName
@@ -73,8 +73,8 @@ function New-ServiceFact {
 
 Describe 'Get-PoolWorkerStopScriptName' {
     It 'derives the stop script from the start script' {
-        Assert-StringEqual 'Stop-StashServiceVM.ps1' (Get-PoolWorkerStopScriptName -StartScript 'Start-StashServiceVM.ps1')
-        Assert-StringEqual 'Stop-CachingProxyServiceVM.ps1' (Get-PoolWorkerStopScriptName -StartScript 'Start-CachingProxyServiceVM.ps1')
+        Assert-StringEqual 'Stop-StashVM.ps1' (Get-PoolWorkerStopScriptName -StartScript 'Start-StashVM.ps1')
+        Assert-StringEqual 'Stop-CacheVM.ps1' (Get-PoolWorkerStopScriptName -StartScript 'Start-CacheVM.ps1')
     }
     It 'returns empty for a name that is not a Start script' {
         # The caller reports a service it cannot retire rather than composing a
@@ -88,7 +88,7 @@ Describe 'Get-PoolWorkerStopScriptName' {
 Describe 'Get-PoolWorkerServiceTeardownPlan' {
     It 'retires every service that is present, the caching proxy included' {
         $plan = @(Get-PoolWorkerServiceTeardownPlan -Service @(
-            (New-ServiceFact -Key 'caching-proxy' -VMName 'yuruna-caching-proxy-service' -StartScript 'Start-CachingProxyServiceVM.ps1' -State 'running')
+            (New-ServiceFact -Key 'caching-proxy' -VMName 'yuruna-caching-proxy-service' -StartScript 'Start-CacheVM.ps1' -State 'running')
             (New-ServiceFact -State 'stopped')))
         Assert-StringEqual 2 $plan.Count
         Assert-StringEqual 'retire' $plan[0].Action
@@ -370,7 +370,7 @@ Describe 'Get-PoolWorkerReadinessVerdict' {
     It 'does not fail a service the caller deliberately kept' {
         # -KeepCachingProxy must not make the conversion refuse its own outcome.
         $v = Get-PoolWorkerReadinessVerdict `
-            -Service @((New-ServiceFact -Key 'caching-proxy' -DisplayName 'caching-proxy service' -State 'running')) `
+            -Service @((New-ServiceFact -Key 'caching-proxy' -DisplayName 'caching proxy' -State 'running')) `
             -ActiveExtension @() -StorageIsLocal $false -UnconvergedVaultUser @() `
             -CachingProxyIP '192.168.7.229' -CachingProxyIsLocal $false `
             -ExemptServiceKey @('caching-proxy')

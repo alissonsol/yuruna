@@ -27,15 +27,15 @@ const (
 	// MaxRequestBytes caps mutating request bodies.
 	MaxRequestBytes = 1 << 20
 
-	// DefaultAuthTokenFile holds the internal authentication key accepted as a
+	// DefaultInternalAuthenticationKeyFile holds the internal authentication key accepted as a
 	// bearer on the routes that change pool configuration.
-	DefaultAuthTokenFile = "/etc/yuruna/internal-auth.key"
+	DefaultInternalAuthenticationKeyFile = "/etc/yuruna/internal-auth.key"
 
-	// LegacyAuthTokenFile is the key file path a guest built earlier still
+	// LegacyInternalAuthenticationKeyFile is the key file path a guest built earlier still
 	// carries. Read only when the default path is absent and the operator named
 	// no path of their own, so a service VM that predates the current layout
 	// keeps its bearer route working until it is rebuilt.
-	LegacyAuthTokenFile = "/etc/yuruna/lab-auth.token"
+	LegacyInternalAuthenticationKeyFile = "/etc/yuruna/lab-auth.token"
 
 	// DefaultRepairAuthorityFile holds the host repair signing authority
 	// (one "yrpa1." line, owner-only). Without it this service cannot mint a
@@ -52,7 +52,7 @@ const (
 	MaxRepairRequestBytes = 4096
 
 	// DefaultUpdateSigningKeyFile holds the host update signing key (one
-	// PKCS#8 RSA PEM block, owner-only), beside the repair authority. Without
+	// PKCS#8 RSA PEM block, owner-only), beside the repair signing authority. Without
 	// it this service cannot sign a yup1 proof, and remote host update stays
 	// disabled.
 	DefaultUpdateSigningKeyFile = "/etc/yuruna/host-repair/update-signing.key"

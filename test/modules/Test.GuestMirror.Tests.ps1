@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e3dca5-b895-4c27-bb43-907134f1b511
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,7 +32,7 @@ BeforeAll {
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force -DisableNameChecking
     Import-Module powershell-yaml -ErrorAction Stop
     & (Get-Module Test.FrameworkSource) { function script:Invoke-GuestSsh { } }
-    $windowsPath = Join-Path $script:RepoRoot 'guest/windows.11/windows.11.update.ps1'
+    $windowsPath = Join-Path $script:RepoRoot 'guest/windows.11/Update-WindowsGuest.ps1'
     $windowsAst = [Management.Automation.Language.Parser]::ParseFile($windowsPath, [ref]$null, [ref]$null)
     foreach ($definition in $windowsAst.FindAll({
                 param($node)
@@ -184,7 +184,7 @@ Describe 'Windows standalone framework materialization' {
         $null = Invoke-GuestMirrorFixtureGit $script:Upstream @('remote', 'add', 'origin', 'https://github.com/actual/framework.git')
         $automation = Join-Path $script:Upstream automation
         [IO.Directory]::CreateDirectory($automation) | Out-Null
-        foreach ($file in @('windows-guest-bootstrap.ps1', 'yuruna-host-locate.ps1')) {
+        foreach ($file in @('Initialize-WindowsGuest.ps1', 'Resolve-YurunaHostAddress.ps1')) {
             Copy-Item -LiteralPath (Join-Path $script:RepoRoot "automation/$file") -Destination $automation
         }
         $seed = New-WindowsGuestBootstrap -RepoRoot $script:Upstream -FrameworkUrl https://github.com/configured/other.git -ProjectUrl file:///operator/project

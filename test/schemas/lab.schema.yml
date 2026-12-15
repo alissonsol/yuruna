@@ -27,10 +27,10 @@ properties:
         type: string
         format: date-time
       poolPath:
-        description: Filesystem path of the lab's yuruna.pool folder.
+        description: File system path of the lab's yuruna.pool folder.
         type: string
       stashPath:
-        description: Filesystem path of the lab's yuruna.stash folder.
+        description: File system path of the lab's yuruna.stash folder.
         type: string
       configurationGitPath:
         description: Path of the bare pool configuration repository inside yuruna.pool.

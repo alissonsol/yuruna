@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b7c9e1-5a4d-4f83-9c26-7d1e08a35b44
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,17 +26,17 @@
     UTM correctly puts that directory on PATH, and every VM operation in the
     harness shells out to `utmctl` -- so a Mac can finish an install clean, pass
     "UTM.app installed", and still have its very first cycle refused by the
-    config gate.
+    pre-cycle configuration check.
 
     The failure that costs the operator the most is not the missing link, it is
     being told to run a repair that does not repair anything. These cases pin:
 
       * the repair command exists in ONE place (Get-MacUtmctlRemediation) and
-        every consumer prints that one, including Test-Config's fallback copy
+        every consumer prints that one, including Test-RunnerConfig's fallback copy
         for a run where the module could not be loaded;
       * Set-MacHostConditionSet actually establishes the link, so
         "rerun Enable-TestAutomation.ps1" -- what both the quick check and
-        Test-Config advise -- is true rather than a dead pointer;
+        Test-RunnerConfig advise -- is true rather than a dead pointer;
       * the bootstrap installer links the SAME path from the SAME bundle
         location, and refuses to report success when it cannot;
       * the installer never routes a brew result through `| grep ... || true`,
@@ -57,7 +57,7 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.HostCondition.Mac.psm1') -Force -DisableNameChecking
 
     $script:MacModulePath    = Join-Path $here 'Test.HostCondition.Mac.psm1'
-    $script:TestConfigSource = Get-Content -LiteralPath (Join-Path $repoRoot 'test/Test-Config.ps1') -Raw
+    $script:TestConfigSource = Get-Content -LiteralPath (Join-Path $repoRoot 'test/Test-RunnerConfig.ps1') -Raw
     $script:InstallerSource  = Get-Content -LiteralPath (Join-Path $repoRoot 'install/macos.utm.sh') -Raw
 
     # One function's text, so a case can assert what that function does without
@@ -81,15 +81,15 @@ Describe 'the utmctl repair command' {
             '-n matters: without it, a target that is already a symlink to a directory gets the new link created INSIDE it'
     }
 
-    It 'is the string Test-Config falls back to when the module is unavailable' {
-        # Test-Config carries a literal copy for the run in which the host
+    It 'is the string Test-RunnerConfig falls back to when the module is unavailable' {
+        # Test-RunnerConfig carries a literal copy for the run in which the host
         # module did not load. A copy that drifts is worse than no copy: the
         # operator pastes it, the gate still fails, and the next thing they
         # stop trusting is the gate.
-        Assert-Match "sudo mkdir -p" $script:TestConfigSource 'Test-Config lost its fallback repair command'
+        Assert-Match "sudo mkdir -p" $script:TestConfigSource 'Test-RunnerConfig lost its fallback repair command'
         $literal = ([regex]::Match($script:TestConfigSource, "'(sudo mkdir -p [^']+)'")).Groups[1].Value
         Assert-StringEqual (Get-MacUtmctlRemediation) $literal `
-            'Test-Config''s fallback copy of the repair command drifted from Get-MacUtmctlRemediation'
+            'Test-RunnerConfig''s fallback copy of the repair command drifted from Get-MacUtmctlRemediation'
     }
 }
 
@@ -162,7 +162,7 @@ Describe 'Set-MacUtmctlLink' {
             & $condition { param($Bundle) Set-Item -Path 'function:script:Test-MacHostPlatform' -Value { $true }; $script:MacUtmctlBundlePath = $Bundle } (Join-Path $fake.UtmBin 'utmctl')
             Set-MacUtmFakeState -FakeHost $fake -Key 'sudo.mode' -Value $Sudo
             $sw = [Diagnostics.Stopwatch]::StartNew()
-            $linked = Set-MacUtmctlLink -Deadline (New-YurunaDeadline -TotalMilliseconds $Milliseconds) -Confirm:$false -WarningVariable seen -WarningAction SilentlyContinue
+            $linked = Set-MacUtmctlLink -Deadline (New-YurunaDeadline -TotalMs $Milliseconds) -Confirm:$false -WarningVariable seen -WarningAction SilentlyContinue
             Assert-True ($sw.Elapsed.TotalSeconds -lt 5) "bounded ($($sw.Elapsed.TotalSeconds) s)"
             Assert-False $linked $Case
             Assert-Equal 1 @($seen).Count -Because "$Case ends with one warning naming the manual command"
@@ -190,7 +190,7 @@ Describe 'Set-MacUtmctlLink' {
 
 Describe 'the host-settings sweep' {
     It 'establishes the utmctl link, so "rerun Enable-TestAutomation" is a real repair' {
-        # Both Test-MacHostMinimum and Test-Config send the operator here. A
+        # Both Test-MacHostMinimum and Test-RunnerConfig send the operator here. A
         # sweep that configures sleep, lock and TCC but never touches utmctl
         # makes that advice a dead pointer: the operator runs it, nothing about
         # the failure changes, and the next thing they stop trusting is the

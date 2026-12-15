@@ -22,7 +22,7 @@ account required.
 ```
 git clone https://github.com/alissonsol/yuruna.git
 cd yuruna
-./Add-AutomationToPath.ps1
+./Add-AutomationPath.ps1
 ```
 
 Create the HTTPS dev certificate. The `k8s` workloads of the Ubuntu Server and
@@ -57,13 +57,13 @@ Deploy:
 
 ```
 cd project/example
-Set-Resource.ps1  website localhost -logLevel Debug
+Deploy-Resource.ps1  website localhost -LogLevel Debug
 Test-Runtime.ps1
-Set-Component.ps1 website localhost -logLevel Debug
-Set-Workload.ps1  website localhost -logLevel Debug
+Publish-Component.ps1 website localhost -LogLevel Debug
+Deploy-Workload.ps1  website localhost -LogLevel Debug
 ```
 
-`Set-Workload.ps1` prints the URL.
+`Deploy-Workload.ps1` prints the URL.
 
 <a id="42a76c30-0003"></a>
 
@@ -75,15 +75,15 @@ Authenticate once, then swap `localhost` for your cloud:
 # Azure
 az login --use-device-code
 az account set --subscription <your-subscription-id>
-Set-Resource.ps1 website azure; Set-Component.ps1 website azure; Set-Workload.ps1 website azure
+Deploy-Resource.ps1 website azure; Publish-Component.ps1 website azure; Deploy-Workload.ps1 website azure
 
 # AWS
 aws configure
-Set-Resource.ps1 website aws;   Set-Component.ps1 website aws;   Set-Workload.ps1 website aws
+Deploy-Resource.ps1 website aws;   Publish-Component.ps1 website aws;   Deploy-Workload.ps1 website aws
 
 # GCP (planned, not yet available)
 gcloud auth application-default login
-Set-Resource.ps1 website gcp;   Set-Component.ps1 website gcp;   Set-Workload.ps1 website gcp
+Deploy-Resource.ps1 website gcp;   Publish-Component.ps1 website gcp;   Deploy-Workload.ps1 website gcp
 ```
 
 <a id="42a76c30-0004"></a>
@@ -98,7 +98,7 @@ AKS deployment **requires** `apiServerAuthorizedCidrs` in your
 ```yaml
 globalVariables:
   # Comma-separated CIDR allow-list for the cluster API server. MUST include
-  # the machine running Set-Workload (its public egress IP as a /32) or the
+  # the machine running Deploy-Workload (its public egress IP as a /32) or the
   # first kubectl/helm call is locked out. Add admin / VPN ranges as needed.
   apiServerAuthorizedCidrs: "203.0.113.5/32,198.51.100.0/24"
 ```
@@ -135,19 +135,19 @@ Cloud resources incur charges, so always clear what you are not using.
 Clear the resources for a given configuration:
 
 ```
-Invoke-Clear.ps1 [project_root] [config_subfolder]
+Remove-DeploymentResource.ps1 [ProjectRoot] [ConfigSubfolder]
 ```
 
 Clearing the `website` project in the `azure` cloud (assuming the
 [Yuruna Authentication ...](authentication.md) steps were followed):
 
 ```
-Invoke-Clear.ps1 website azure
+Remove-DeploymentResource.ps1 website azure
 ```
 
 You can also delete resources directly from the folder holding the initial
-deployment files (`.yuruna/$config_subfolder/resources/$resourceName` -- e.g.
-`.yuruna/azure/resources/website-cluster` for `Invoke-Clear.ps1 website azure`):
+deployment files (`.yuruna/$ConfigSubfolder/resources/$resourceName` -- e.g.
+`.yuruna/azure/resources/website-cluster` for `Remove-DeploymentResource.ps1 website azure`):
 
 ```
 tofu destroy -auto-approve -refresh=false
@@ -200,7 +200,7 @@ script's expected SHA-256 as `E_SHA` in front of the Linux commands below; see
 |---|---|
 | **Ubuntu Server 24.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.24/ubuntu.server.24.k8s.sh` |
 | **Ubuntu Server 26.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.26/ubuntu.server.26.k8s.sh` |
-| **Windows 11** | `irm ".../guest/windows.11/windows.11.k8s.ps1$nc" \| iex` (see [Windows 11 ...](../guest/windows.11/README.md)) |
+| **Windows 11** | `irm ".../guest/windows.11/Install-WindowsKubernetesToolchain.ps1$nc" \| iex` (see [Windows 11 ...](../guest/windows.11/README.md)) |
 
 **Ubuntu -- optional after:** change hostname with
 `sudo hostnamectl set-hostname <name>`; a terminal restart may be
@@ -274,6 +274,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

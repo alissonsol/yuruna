@@ -18,7 +18,7 @@ import (
 const testHostID = "42512149deadbeef"
 
 // TestHostInfo covers the chrome's host-facts endpoint: ok=true, the local
-// hostId, the daemon version, and a serverIps STRING (newline-separated lines,
+// hostID, the daemon version, and a serverIps STRING (newline-separated lines,
 // possibly empty in a sandboxed CI with no non-loopback interface -- the contract
 // is the shape, not a specific address).
 func TestHostInfo(t *testing.T) {
@@ -33,7 +33,7 @@ func TestHostInfo(t *testing.T) {
 		LocalHostID string `json:"localHostId"`
 		Version     string `json:"version"`
 		ServerIps   string `json:"serverIps"`
-		HostName    string `json:"hostName"`
+		Hostname    string `json:"hostName"`
 	}
 	b, _ := io.ReadAll(resp.Body)
 	if err := json.Unmarshal(b, &info); err != nil {
@@ -42,8 +42,8 @@ func TestHostInfo(t *testing.T) {
 	if !info.OK || info.LocalHostID != testHostID || info.Version != "2026.10.30" {
 		t.Fatalf("hostinfo should carry the host id and version; got %+v", info)
 	}
-	if info.HostName != hostinfo.HostName() {
-		t.Fatalf("hostinfo hostName = %q, want %q (the page header shows it)", info.HostName, hostinfo.HostName())
+	if info.Hostname != hostinfo.Hostname() {
+		t.Fatalf("hostinfo hostName = %q, want %q (the page header shows it)", info.Hostname, hostinfo.Hostname())
 	}
 	// Every reported line must be a comma-list of parseable IPs (no stray
 	// whitespace, no link-local/loopback leaking through).

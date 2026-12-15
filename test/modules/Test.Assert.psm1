@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 423d6743-1531-4ed7-b6b3-7d5bf06035c0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -472,7 +472,10 @@ function Get-YurunaTestFileAst {
     $item = Get-Item -LiteralPath $Path -ErrorAction Stop
     $identity = $item.FullName
     $driver = ($identity -replace '\\', '/') -match '/host/(macos\.utm|ubuntu\.kvm|windows\.hyper-v)/modules/Yuruna\.Host\.psm1$'
-    $stampItems = if ($driver) { @(Get-ChildItem -LiteralPath $item.DirectoryName -Filter 'Yuruna.Host*' -File) } else { @($item) }
+    $stampItems = @($item)
+    if ($driver) {
+        $stampItems += Get-ChildItem -LiteralPath $item.DirectoryName -Filter 'Import-*Helper.ps1' -File
+    }
     $stamp = ($stampItems | ForEach-Object { "$($_.Name):$($_.LastWriteTimeUtc.Ticks):$($_.Length)" }) -join '|'
     if (-not (Get-Variable -Name TestAstCache -Scope Script -ErrorAction SilentlyContinue)) { $script:TestAstCache = @{} }
     if ($script:TestAstCache.ContainsKey($identity) -and $script:TestAstCache[$identity].Stamp -eq $stamp) { return $script:TestAstCache[$identity].Ast }
@@ -1044,7 +1047,7 @@ function Stop-YurunaTestBrowserProfile {
                 Where-Object { [string]$_.CommandLine -match $owned })
         foreach ($candidate in $running) {
             # One that exits between the listing and the stop is already what was wanted.
-            try { Stop-Process -ID $candidate.ProcessId -Force -ErrorAction Stop; $stopped++ } catch { $null = $_ }
+            try { Stop-Process -ID $candidate.ProcessID -Force -ErrorAction Stop; $stopped++ } catch { $null = $_ }
         }
         if ($running.Count) { Start-Sleep -Milliseconds 200 }
     } while ($running.Count -and [DateTime]::UtcNow -lt $deadline)

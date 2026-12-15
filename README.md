@@ -33,12 +33,12 @@ REQUIRED, then run the rest from the `yuruna` folder.
 **2 -- Configure the host.**
 
 ```
-pwsh install/setup.ps1
+pwsh install/Invoke-YurunaSetup.ps1
 ```
 
 One guided command ([details](install/README.md#guided-setup)): it
 turns off sleep and screen lock, sets up storage, builds the
-cache VM and stash VM, and ends on the `Test-Config`
+cache VM and stash VM, and ends on the `Test-RunnerConfig`
 validation gate. On Windows it relaunches itself elevated once.
 
 **3 -- Run your first test.**
@@ -113,4 +113,4 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14

@@ -6,14 +6,14 @@ ties hosts together lives in [`../pool/`](../pool/).
 
 ## Host-neutral entry points
 
-Four dispatchers. Each detects the host type and runs that host's copy of
-the script from `host/<host type>/`, so the same command works everywhere:
+Four dispatchers. Each detects the host platform and runs that host's copy of
+the script from `host/<host platform>/`, so the same command works everywhere:
 
 ```
 pwsh test/lab/Enable-TestAutomation.ps1                        # prepare this host for unattended runs
 pwsh test/lab/Disable-TestAutomation.ps1                       # ... and put those host settings back
 pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host> # copy another pool host's test.config.yml
-pwsh test/lab/Remove-OrphanedVMFiles.ps1                       # delete files left by VMs that are already gone
+pwsh test/lab/Remove-OrphanedVMArtifact.ps1                    # delete files left by VMs that are already gone
 ```
 
 Arguments (`-WhatIf` among them) are forwarded to the per-host script,
@@ -30,9 +30,9 @@ because they sit one below `test/`. The redirect module resolves the
 per-host script from its own location, so it is unaffected by where the
 dispatcher lives.
 
-`Remove-OrphanedVMFiles` only sweeps files whose VM is already gone. To
+`Remove-OrphanedVMArtifact` only sweeps files whose VM is already gone. To
 stop and unregister the test VMs *and* sweep, use
-[`../Remove-TestVMFiles.ps1`](../Remove-TestVMFiles.ps1).
+[`../Remove-TestVM.ps1`](../Remove-TestVM.ps1).
 
 ## Lab creation and storage
 
@@ -45,27 +45,27 @@ stop and unregister the test VMs *and* sweep, use
 | `New-Lab.ps1` | create a lab: its storage layout, config and identity |
 | `New-LocalLabStorage.ps1` | publish this machine's pool, stash, and images SMB shares and their scoped accounts |
 | `Clear-LocalLabStorage.ps1` | withdraw those shares and accounts (leaves the data) |
-| `Set-LabToken.ps1` | enroll this host: redeem the dashboard's 6-character Lab token for the internal authentication key |
-| `Lab-Diag.ps1` | show where a Lab token exchange stops, step by step, when `Set-LabToken.ps1` fails |
-| `Receive-Netconsole.ps1` | receive kernel messages over UDP from a host in deep diagnostics mode (`host/ubuntu.kvm/Enable-DeepDiagnostics.ps1 -NetconsoleTarget`): one log per sender and UTC day under `~/.yuruna/netconsole`, each line stamped with its UTC arrival time; runs in the foreground until Ctrl+C or `-DurationSeconds`; this machine's firewall must accept the UDP port, because one that drops it gives no sign ([how to open and check it](../../host/ubuntu.kvm/README.md#run-the-receiver)) -- see [Ubuntu KVM deep diagnostics mode](../../host/ubuntu.kvm/README.md#deep-diagnostics-mode) |
+| `Register-LabHost.ps1` | enroll this host: redeem the dashboard's 6-character Lab token for the internal authentication key |
+| `Trace-LabTokenExchange.ps1` | show where a Lab token exchange stops, step by step, when `Register-LabHost.ps1` fails |
+| `Receive-Netconsole.ps1` | receive kernel messages over UDP from a host in deep diagnostics mode (`host/ubuntu.kvm/Enable-DeepDiagnosticsMode.ps1 -NetconsoleTarget`): one log per sender and UTC day under `~/.yuruna/netconsole`, each line stamped with its UTC arrival time; runs in the foreground until Ctrl+C or `-DurationSeconds`; this machine's firewall must accept the UDP port, because one that drops it gives no sign ([how to open and check it](../../host/ubuntu.kvm/README.md#run-the-receiver)) -- see [Ubuntu KVM deep diagnostics mode](../../host/ubuntu.kvm/README.md#deep-diagnostics-mode) |
 | `Invoke-HostRepair.ps1` | repair a wedged hypervisor within a bounded budget: probe and reclaim owned runner processes on all three hosts, and start a stopped hypervisor on Hyper-V or KVM when the rung is available, then restore the service VMs and runner it disrupted. It never reclaims the runner that called it. `-WhatIf` previews with no lock, request or mutation; `-Resume` finishes an interrupted repair; `-DisposeObligation` records that the operator took over one it could not finish. Exit `0` healthy or repaired, `1` refused or failed before changing anything, `2` needs attention |
 | `Invoke-HostUpdate.ps1` | ask for a host update from this host's shell, the same request the Diagnostics page's **Update host** queues; it sends nothing over HTTP and writes one queued row for the host controller. `-Scope restart` (the default) or `full`, `-DrainSeconds`, `-ExpectCommit`, and `-Drain now`, which ends the running cycle instead of waiting for it and exists only here; it never preempts another update. Refused, with nothing queued, when no controller holds its lock, for a scope the controller does not run, or while another host operation holds the host. It prints the request id, the progress file (`runtime/host-update.state.json`) and the command that attaches to the runner's console. `-Release <id>` ends a claimed update: refused, naming the controller's process id, while a controller runs one that is not recovering; marks a recovering one and reports the verdict the controller writes within 60 seconds; with no controller, takes both locks, refuses while a step child of the update is alive (on Windows also while the shim's PowerShell upgrade may still run), ends the `full` scope's transient units (on macOS the process tree of its installer or `Enable-TestAutomation`) and removes its temporary sudoers rule, opens the runner gate, starts nothing and writes `released` with what was still owed. Exit `0` queued or released, `1` refused, `2` could not run |
-| `Invoke-HostUpdateController.ps1` | the host controller, started by the shim from a private snapshot under `~/.yuruna/host-repair/host-controller/versions/` (on Windows `%ProgramData%\yuruna\host-controller\versions\`), never from the checkout; it claims queued host updates and runs their phases, continuing from the journal after any interruption -- see [Host update and the runner's console](../../docs/runner-outer-loop.md#host-update-and-the-runners-console). Exit `75` start again on the current snapshot, `76` another controller holds the lock, `77` run the PowerShell 7 upgrade (Windows), `1` anything else |
+| `Start-HostUpdateController.ps1` | the host controller, started by the shim from a private snapshot under `~/.yuruna/host-repair/host-controller/versions/` (on Windows `%ProgramData%\yuruna\host-controller\versions\`), never from the checkout; it claims queued host updates and runs their phases, continuing from the journal after any interruption -- see [Host update and the runner's console](../../docs/runner-outer-loop.md#host-update-and-the-runners-console). Exit `75` start again on the current snapshot, `76` another controller holds the lock, `77` run the PowerShell 7 upgrade (Windows), `1` anything else |
 | `Invoke-HostUpdateStep.ps1` | one phase of a host update (`preflight`, `stop_runner`, `update_source`, `install`, `enable`, `start_listener`, `start_runner`), started detached by the controller. It reads the request journal and never writes it; its outcome is a result file in `<controller root>/work/<request id>/` (`schemaVersion`, `step`, `requestId`, `attempt`, `outcome`, `reason`, `remarks`, `operatorAction`, `protocol`, `commit`, `runnerConsole`, `reclaimed`, `detail`), written last, and a path outside that folder is refused. Exit `0` done, `2` done with remarks, `3` skipped, `1` failed or no result |
 | `yuruna-host-controller-shim.sh` | the POSIX `sh` supervisor of the controller that `Enable-TestAutomation` deploys as `<controller root>/shim`; on KVM the system unit `yuruna-host-controller.service` runs it, and on macOS, which registers no job, an ordinary runner start from the desktop session starts it in a detached session of its own. It starts the controller from the snapshot `current` names, restarts it with a backoff, rejects a snapshot that dies three times without starting, and passes a stop on without ever killing the controller |
-| `yuruna-host-controller-shim.ps1` | the Windows supervisor of the controller that `Enable-TestAutomation` deploys as `%ProgramData%\yuruna\host-controller\shim.ps1` and the scheduled task "Yuruna Host Controller" runs under Windows PowerShell 5.1: it starts the controller from the snapshot `current` names, restarts it with a backoff, rejects a snapshot that dies three times without starting, runs the PowerShell 7 upgrade the controller asks for with exit `77`, and ends only the controller process on a stop |
+| `Start-HostUpdateSupervisor.ps1` | the Windows supervisor of the controller that `Enable-TestAutomation` deploys as `%ProgramData%\yuruna\host-controller\shim.ps1` and the scheduled task "Yuruna Host Controller" runs under Windows PowerShell 5.1: it starts the controller from the snapshot `current` names, restarts it with a backoff, rejects a snapshot that dies three times without starting, runs the PowerShell 7 upgrade the controller asks for with exit `77`, and ends only the controller process on a stop |
 | `Set-HostRepairCredential.ps1` | provision what remote host repair and remote host update need: `-NewAuthority` creates the repair signing authority and operator credential for the pool control service in `/etc/yuruna/host-repair/`, `-ExportHostKey -HostID -OutputPath` writes one host's repair verification key, `-InstallHostKey -KeyPath` (or `-AuthorityDirectory`) installs it on that host, `-RemoveHostKey` withdraws it, `-NewUpdateSigningKey` creates the host update signing key for the pool control service and prints the public key line each host installs, `-InstallPoolControlRecord -PoolControlUrl` (with `-PublicKey` or `-AuthorityDirectory`) installs this host's pool control service record, `-RemovePoolControlRecord` deletes it, and no switch reports the state; never prompts and never prints a secret -- see [remote host repair](../../docs/pool-admin.md#remote-host-repair) and [remote host update](../../docs/pool-admin.md#remote-host-update) |
-| `Invoke-HostAddressChurn.ps1` | Linux (Ubuntu KVM) only: force the bridge (`-BridgeName`, default `yuruna-br0`) to take a fresh DHCP lease every `-IntervalSeconds` (default 780) for `-Count` renewals (`0`, the default, runs until stopped), so a cycle can be shown to survive address changes; logs each renewal to `hostaddress.churn.log` in the runtime directory and refuses to start without the sudoers rule in `yuruna-churn.sudoers` |
-| `yuruna-churn.sudoers` | the sudoers rule `Invoke-HostAddressChurn.ps1` needs: it lets the runner's account run only `nmcli --version` and `nmcli connection up yuruna-br0` as root without a password; its header shows how to install and verify it |
-| `Start-RecordedTestRunner.ps1` | start a runner the installer stopped, with the options captured in the private `state.json` the installer printed (`-SnapshotPath`); refuses while a runner is already running, and on macOS needs the owner's desktop session |
+| `Start-HostAddressChurn.ps1` | Linux (Ubuntu KVM) only: force the bridge (`-BridgeName`, default `yuruna-br0`) to take a fresh DHCP lease every `-IntervalSeconds` (default 780) for `-Count` renewals (`0`, the default, runs until stopped), so a cycle can be shown to survive address changes; logs each renewal to `hostaddress.churn.log` in the runtime directory and refuses to start without the sudoers rule in `yuruna-churn.sudoers` |
+| `yuruna-churn.sudoers` | the sudoers rule `Start-HostAddressChurn.ps1` needs: it lets the runner's account run only `nmcli --version` and `nmcli connection up yuruna-br0` as root without a password; its header shows how to install and verify it |
+| `Start-CapturedRunner.ps1` | start a runner the installer stopped, with the options captured in the private `state.json` the installer printed (`-SnapshotPath`); refuses while a runner is already running, and on macOS needs the owner's desktop session |
 
 ```
-pwsh test/lab/Set-LabToken.ps1 -LabToken <code from the dashboard's Lab token tile>
+pwsh test/lab/Register-LabHost.ps1 -LabToken <code from the dashboard's Lab token tile>
 ```
 
 `New-LocalLabStorage.ps1` calls `New-Lab.ps1` directly (same folder), and
-is itself invoked by `install/setup.ps1`. `Clear-LocalLabStorage.ps1` is
-run for you by [`../pool/Convert-ToPoolWorker.ps1`](../pool/Convert-ToPoolWorker.ps1)
+is itself invoked by `install/Invoke-YurunaSetup.ps1`. `Clear-LocalLabStorage.ps1` is
+run for you by [`../pool/ConvertTo-PoolWorker.ps1`](../pool/ConvertTo-PoolWorker.ps1)
 when a standalone machine joins a lab.
 
 `Start-Syzygy.ps1` and `Stop-Syzygy.ps1` resolve their sibling `../service`
@@ -180,7 +180,7 @@ the address suffix changes. Stop prefers the names of active local Syzygy VMs an
 with the old `-service` names before the first start with the new naming scheme.
 
 Before the pool control service starts, `Start-Syzygy.ps1` creates the Syzygy's pool when it
-is missing. Its name is `syzygy-<host type>-N` with the same `N`, for example
+is missing. Its name is `syzygy-<host platform>-N` with the same `N`, for example
 `syzygy-macos-159`. The pool control service tells new pool workers which pool to join.
 A `default` pool from an older lab is left as it is.
 
@@ -228,6 +228,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../README.md)

@@ -3,7 +3,7 @@
 // GUID: 42b43dbb-8cdd-4455-9a28-0d90f88e6180
 //
 // The catalog kernel: resolve a locale, look a message up, format its
-// arguments. This file is the single source. tools/Invoke-CatalogEmbed.ps1
+// arguments. This file is the single source. tools/Update-EmbeddedCatalog.ps1
 // copies it, byte for byte, into every browser runtime that needs it, so a
 // page never spends a request on it and the two runtimes cannot drift apart.
 // Edit here and re-run that tool; an edit made in a copy is overwritten and

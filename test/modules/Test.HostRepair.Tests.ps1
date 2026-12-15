@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4253a1e0-9103-4f16-8461-710adf91da65
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -45,7 +45,7 @@ BeforeAll {
     $script:IntentPath = Join-Path $here 'Test.HostOperationJournal.psm1'
     $script:EntryPath = Join-Path $script:RepoRoot 'test/lab/Invoke-HostRepair.ps1'
     $script:Pwsh = (Get-Process -ID $PID).Path
-    $script:AllHostTypes = @('host.macos.utm', 'host.ubuntu.kvm', 'host.windows.hyper-v')
+    $script:AllHostPlatforms = @('host.macos.utm', 'host.ubuntu.kvm', 'host.windows.hyper-v')
     $script:ExpectedNames = @('probe', 'reclaim', 'start-if-stopped', 'restart-if-hung', 'restart-broker', 'reapply-settings', 'reinstall', 'reboot')
     $script:Created = [System.Collections.Generic.List[string]]::new()
     # One temp directory per run (TMPDIR decides where), removed in AfterAll.
@@ -112,39 +112,39 @@ BeforeDiscovery {
 }
 
 Describe 'Get-VirtualizationRepairRung: shape and completeness' {
-    It 'returns all eight rungs, in order, for every supported host type' {
-        foreach ($hostType in $script:AllHostTypes) {
-            $rungs = @(Get-VirtualizationRepairRung -HostType $hostType)
-            Assert-Equal 8 $rungs.Count "$hostType declares every rung, unavailable ones included"
+    It 'returns all eight rungs, in order, for every supported host platform' {
+        foreach ($hostPlatform in $script:AllHostPlatforms) {
+            $rungs = @(Get-VirtualizationRepairRung -HostPlatform $hostPlatform)
+            Assert-Equal 8 $rungs.Count "$hostPlatform declares every rung, unavailable ones included"
             Assert-Equal ($script:ExpectedNames -join ',') (@($rungs.Name) -join ',')
             Assert-Equal '0,1,2,3,4,5,6,7' (@($rungs.Order) -join ',')
         }
     }
 
     It 'never unrolls to a scalar for a single-element filter' {
-        $probeOnly = @(Get-VirtualizationRepairRung -HostType 'host.macos.utm' | Where-Object { $_.Name -eq 'probe' })
+        $probeOnly = @(Get-VirtualizationRepairRung -HostPlatform 'host.macos.utm' | Where-Object { $_.Name -eq 'probe' })
         Assert-Equal 1 $probeOnly.Count
         Assert-Equal 'probe' $probeOnly[0].Name
     }
 
-    It 'refuses an unrecognized host type rather than silently returning nothing' {
-        Assert-Throw { Get-VirtualizationRepairRung -HostType 'host.not-a-real-platform' }
+    It 'refuses an unrecognized host platform rather than silently returning nothing' {
+        Assert-Throw { Get-VirtualizationRepairRung -HostPlatform 'host.not-a-real-platform' }
     }
 
     It 'carries every field with its type, and a code and rendered reason exactly when unavailable' {
         $known = @('runner-restart-unqualified', 'gui-launch-unqualified', 'vmms-start-unqualified', 'utm-restart-unqualified', 'daemon-layout-unqualified',
             'provider-recipe-missing', 'broker-recipe-missing', 'modular-daemon-recipe-missing', 'settings-recipe-unsafe', 'package-recovery-unqualified',
             'unsupported-on-platform', 'no-reboot-supervision', 'not-implemented', 'lock-unqualified')
-        foreach ($hostType in $script:AllHostTypes) {
-            foreach ($rung in @(Get-VirtualizationRepairRung -HostType $hostType)) {
+        foreach ($hostPlatform in $script:AllHostPlatforms) {
+            foreach ($rung in @(Get-VirtualizationRepairRung -HostPlatform $hostPlatform)) {
                 Assert-True ($rung.Name -is [string] -and $rung.Order -is [int] -and $rung.Destructive -is [bool])
                 Assert-True ($rung.RequiresElevation -is [bool] -and $rung.RequiresSession -is [bool] -and $rung.EstimatedSeconds -is [int] -and $rung.Available -is [bool])
                 if ($rung.Available) {
-                    Assert-Null $rung.UnavailableCode "$hostType/$($rung.Name)"
-                    Assert-Null $rung.UnavailableReason "$hostType/$($rung.Name)"
+                    Assert-Null $rung.UnavailableCode "$hostPlatform/$($rung.Name)"
+                    Assert-Null $rung.UnavailableReason "$hostPlatform/$($rung.Name)"
                 } else {
-                    Assert-True ($rung.UnavailableCode -in $known) "$hostType/$($rung.Name) code $($rung.UnavailableCode)"
-                    Assert-True ([bool]$rung.UnavailableReason) "$hostType/$($rung.Name) must say why"
+                    Assert-True ($rung.UnavailableCode -in $known) "$hostPlatform/$($rung.Name) code $($rung.UnavailableCode)"
+                    Assert-True ([bool]$rung.UnavailableReason) "$hostPlatform/$($rung.Name) must say why"
                 }
             }
         }
@@ -169,20 +169,20 @@ Describe 'Get-VirtualizationRepairRung: the declaration and its executor honesty
             'host.ubuntu.kvm'      = 'available,available,available,daemon-layout-unqualified,modular-daemon-recipe-missing,settings-recipe-unsafe,unsupported-on-platform,no-reboot-supervision'
             'host.windows.hyper-v' = 'available,available,available,provider-recipe-missing,unsupported-on-platform,settings-recipe-unsafe,unsupported-on-platform,no-reboot-supervision'
         }
-        foreach ($hostType in $script:AllHostTypes) {
-            $codes = @(Get-VirtualizationRepairRung -HostType $hostType | ForEach-Object { if ($_.Available) { 'available' } else { $_.UnavailableCode } })
-            Assert-Equal $expected[$hostType] ($codes -join ',') $hostType
+        foreach ($hostPlatform in $script:AllHostPlatforms) {
+            $codes = @(Get-VirtualizationRepairRung -HostPlatform $hostPlatform | ForEach-Object { if ($_.Available) { 'available' } else { $_.UnavailableCode } })
+            Assert-Equal $expected[$hostPlatform] ($codes -join ',') $hostPlatform
         }
-        $kvm = @(Get-VirtualizationRepairRung -HostType host.ubuntu.kvm)
+        $kvm = @(Get-VirtualizationRepairRung -HostPlatform host.ubuntu.kvm)
         Assert-True $kvm[2].RequiresElevation 'the KVM start rung runs sudo -n'
         Assert-Equal 60 $kvm[2].EstimatedSeconds
-        Assert-True (@(Get-VirtualizationRepairRung -HostType host.macos.utm)[1].RequiresSession) 'a restarted macOS runner drives UTM from the desktop session'
+        Assert-True (@(Get-VirtualizationRepairRung -HostPlatform host.macos.utm)[1].RequiresSession) 'a restarted macOS runner drives UTM from the desktop session'
     }
 
     It 'makes every rung above the probe unavailable where the repair lock is unqualified' {
         Mock -ModuleName Test.HostRepair Get-YurunaSingleFlightLockQualification { [pscustomobject]@{ PlatformQualified = $false } }
         Mock -ModuleName Test.HostRepair Get-YurunaRunnerProtocolCapability { [pscustomobject]@{ Available = $true } }
-        $kvm = @(Get-VirtualizationRepairRung -HostType host.ubuntu.kvm)
+        $kvm = @(Get-VirtualizationRepairRung -HostPlatform host.ubuntu.kvm)
         Assert-True $kvm[0].Available 'the probe mutates nothing'
         Assert-Equal 'lock-unqualified' $kvm[1].UnavailableCode
         Assert-Equal 'lock-unqualified' $kvm[2].UnavailableCode
@@ -191,23 +191,23 @@ Describe 'Get-VirtualizationRepairRung: the declaration and its executor honesty
     It 'makes reclaim unavailable where the runner protocol is unqualified or not loaded' {
         Mock -ModuleName Test.HostRepair Get-YurunaSingleFlightLockQualification { [pscustomobject]@{ PlatformQualified = $true } }
         Mock -ModuleName Test.HostRepair Get-YurunaRunnerProtocolCapability { [pscustomobject]@{ Available = $false } }
-        Assert-Equal 'runner-restart-unqualified' (@(Get-VirtualizationRepairRung -HostType host.ubuntu.kvm)[1]).UnavailableCode
+        Assert-Equal 'runner-restart-unqualified' (@(Get-VirtualizationRepairRung -HostPlatform host.ubuntu.kvm)[1]).UnavailableCode
         Mock -ModuleName Test.HostRepair Get-HostRepairCommand { $null } -ParameterFilter { $Name -eq 'Get-YurunaRunnerProtocolCapability' }
-        Assert-Equal 'runner-restart-unqualified' (@(Get-VirtualizationRepairRung -HostType host.ubuntu.kvm)[1]).UnavailableCode
+        Assert-Equal 'runner-restart-unqualified' (@(Get-VirtualizationRepairRung -HostPlatform host.ubuntu.kvm)[1]).UnavailableCode
     }
 
     It 'gives every available rung an executor defined in the module and every command it needs defined and exported in its source' {
         $moduleFunctions = @((Get-YurunaTestFileAst -Path $script:ModulePath).FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true) | ForEach-Object { $_.Name })
         $executors = & (Get-Module Test.HostRepair) { $script:HostRepairRungExecutor }
         $findings = [System.Collections.Generic.List[string]]::new()
-        foreach ($hostType in $script:AllHostTypes) {
-            foreach ($rung in @(Get-VirtualizationRepairRung -HostType $hostType | Where-Object { $_.Available })) {
+        foreach ($hostPlatform in $script:AllHostPlatforms) {
+            foreach ($rung in @(Get-VirtualizationRepairRung -HostPlatform $hostPlatform | Where-Object { $_.Available })) {
                 $executor = $executors[$rung.Name]
-                if (-not $executor -or $executor -notin $moduleFunctions) { $findings.Add("$hostType/$($rung.Name): no executor"); continue }
-                foreach ($row in @(Get-HostRepairRequiredCommand -HostType $hostType -Rung $rung.Name | Where-Object { $_.Rung -eq $rung.Name })) {
+                if (-not $executor -or $executor -notin $moduleFunctions) { $findings.Add("$hostPlatform/$($rung.Name): no executor"); continue }
+                foreach ($row in @(Get-HostRepairRequiredCommand -HostPlatform $hostPlatform -Rung $rung.Name | Where-Object { $_.Rung -eq $rung.Name })) {
                     $source = Join-Path $script:RepoRoot $row.Source
-                    if (-not (Test-Path -LiteralPath $source)) { $findings.Add("$hostType/$($rung.Name): $($row.Source) missing"); continue }
-                    if ($row.Name -notin @(Get-ExportedFunctionName -Path $source)) { $findings.Add("$hostType/$($rung.Name): $($row.Name) not exported by $($row.Source)") }
+                    if (-not (Test-Path -LiteralPath $source)) { $findings.Add("$hostPlatform/$($rung.Name): $($row.Source) missing"); continue }
+                    if ($row.Name -notin @(Get-ExportedFunctionName -Path $source)) { $findings.Add("$hostPlatform/$($rung.Name): $($row.Name) not exported by $($row.Source)") }
                 }
             }
         }
@@ -216,9 +216,9 @@ Describe 'Get-VirtualizationRepairRung: the declaration and its executor honesty
 
     It 'builds the macOS restart executor although the rung stays unavailable, so enabling it is a declaration change' {
         $executors = & (Get-Module Test.HostRepair) { $script:HostRepairRungExecutor }
-        Assert-Equal 'Invoke-HostRepairRestartIfHungRung' $executors['restart-if-hung']
-        Assert-NotNull (& (Get-Module Test.HostRepair) { Get-Command Invoke-HostRepairRestartIfHungRung -CommandType Function })
-        $row = @(Get-VirtualizationRepairRung -HostType host.macos.utm | Where-Object { $_.Name -eq 'restart-if-hung' })[0]
+        Assert-Equal 'Restart-UnresponsiveUtm' $executors['restart-if-hung']
+        Assert-NotNull (& (Get-Module Test.HostRepair) { Get-Command Restart-UnresponsiveUtm -CommandType Function })
+        $row = @(Get-VirtualizationRepairRung -HostPlatform host.macos.utm | Where-Object { $_.Name -eq 'restart-if-hung' })[0]
         Assert-False $row.Available
         Assert-Equal 'utm-restart-unqualified' $row.UnavailableCode
         foreach ($name in @('Restart-UtmApplication', 'Resume-YurunaServiceVM', 'Resolve-UtmctlExecutable')) {
@@ -229,21 +229,21 @@ Describe 'Get-VirtualizationRepairRung: the declaration and its executor honesty
 
 Describe 'Get-HostRepairRungCeiling' {
     It 'maps restart to order 4 and full to 6, and MaxRung only lowers it' {
-        $restart = Get-HostRepairRungCeiling -HostType host.ubuntu.kvm -Tier restart
+        $restart = Get-HostRepairRungCeiling -HostPlatform host.ubuntu.kvm -Tier restart
         Assert-True $restart.Valid
         Assert-Equal 4 $restart.CeilingOrder
         Assert-Equal 'restart-broker' $restart.CeilingName
-        Assert-Equal 6 (Get-HostRepairRungCeiling -HostType host.ubuntu.kvm -Tier full).CeilingOrder
-        Assert-Equal 2 (Get-HostRepairRungCeiling -HostType host.ubuntu.kvm -Tier restart -MaxRung start-if-stopped).CeilingOrder
-        $reboot = Get-HostRepairRungCeiling -HostType host.ubuntu.kvm -Tier restart -MaxRung reboot
+        Assert-Equal 6 (Get-HostRepairRungCeiling -HostPlatform host.ubuntu.kvm -Tier full).CeilingOrder
+        Assert-Equal 2 (Get-HostRepairRungCeiling -HostPlatform host.ubuntu.kvm -Tier restart -MaxRung start-if-stopped).CeilingOrder
+        $reboot = Get-HostRepairRungCeiling -HostPlatform host.ubuntu.kvm -Tier restart -MaxRung reboot
         Assert-Equal 4 $reboot.CeilingOrder 'a ceiling above the tier clamps to the tier'
-        Assert-Equal 6 (Get-HostRepairRungCeiling -HostType host.ubuntu.kvm -Tier full -MaxRung reboot).CeilingOrder 'reboot belongs to no tier'
+        Assert-Equal 6 (Get-HostRepairRungCeiling -HostPlatform host.ubuntu.kvm -Tier full -MaxRung reboot).CeilingOrder 'reboot belongs to no tier'
     }
 
     It 'refuses an unknown rung, tier or host' {
-        Assert-Equal 'unknown-rung' (Get-HostRepairRungCeiling -HostType host.ubuntu.kvm -Tier restart -MaxRung everything).Reason
-        Assert-Equal 'unknown-tier' (Get-HostRepairRungCeiling -HostType host.ubuntu.kvm -Tier forever).Reason
-        Assert-Equal 'unsupported-host' (Get-HostRepairRungCeiling -HostType host.nope -Tier restart).Reason
+        Assert-Equal 'unknown-rung' (Get-HostRepairRungCeiling -HostPlatform host.ubuntu.kvm -Tier restart -MaxRung everything).Reason
+        Assert-Equal 'unknown-tier' (Get-HostRepairRungCeiling -HostPlatform host.ubuntu.kvm -Tier forever).Reason
+        Assert-Equal 'unsupported-host' (Get-HostRepairRungCeiling -HostPlatform host.nope -Tier restart).Reason
     }
 
     It 'matches the entry script: its -MaxRung set is the declared ladder' {
@@ -290,7 +290,7 @@ Describe 'Get-HostRepairCapability' {
     }
 
     It 'has exactly the five wire keys and stays small' {
-        $summary = Get-HostRepairCapability -HostType host.ubuntu.kvm -RepoRoot $script:RepoRoot -JournalPath (Join-Path (New-ScratchDir -Prefix 'cap') 'absent.journal')
+        $summary = Get-HostRepairCapability -HostPlatform host.ubuntu.kvm -RepoRoot $script:RepoRoot -JournalPath (Join-Path (New-ScratchDir -Prefix 'cap') 'absent.journal')
         Assert-Equal 'protocol,availability,ceiling,reason,state' (@($summary.Keys) -join ',')
         Assert-True ((ConvertTo-Json -InputObject $summary -Compress).Length -le 256)
         Assert-Equal 'idle' $summary.state
@@ -300,25 +300,25 @@ Describe 'Get-HostRepairCapability' {
         Mock -ModuleName Test.HostRepair Get-YurunaSingleFlightLockQualification { [pscustomobject]@{ PlatformQualified = $true } }
         Mock -ModuleName Test.HostRepair Get-YurunaRunnerProtocolCapability { [pscustomobject]@{ Available = $true } }
         $journal = Join-Path (New-ScratchDir -Prefix 'cap') 'absent.journal'
-        foreach ($hostType in @('host.ubuntu.kvm', 'host.windows.hyper-v')) {
-            $qualified = Get-HostRepairCapability -HostType $hostType -RepoRoot $script:RepoRoot -JournalPath $journal
+        foreach ($hostPlatform in @('host.ubuntu.kvm', 'host.windows.hyper-v')) {
+            $qualified = Get-HostRepairCapability -HostPlatform $hostPlatform -RepoRoot $script:RepoRoot -JournalPath $journal
             Assert-Equal 'available' $qualified.availability
             Assert-Equal 'start-if-stopped' $qualified.ceiling
             Assert-Equal '' $qualified.reason
         }
-        $other = Get-HostRepairCapability -HostType host.macos.utm -RepoRoot $script:RepoRoot -JournalPath $journal
+        $other = Get-HostRepairCapability -HostPlatform host.macos.utm -RepoRoot $script:RepoRoot -JournalPath $journal
         Assert-Equal 'available' $other.availability
         Assert-Equal '' $other.reason
         Assert-Equal 'reclaim' $other.ceiling
-        Assert-Equal 'unsupported_host' (Get-HostRepairCapability -HostType host.other -RepoRoot $script:RepoRoot -JournalPath $journal).reason
+        Assert-Equal 'unsupported_host' (Get-HostRepairCapability -HostPlatform host.other -RepoRoot $script:RepoRoot -JournalPath $journal).reason
     }
 
     It 'reports an unreadable protocol file and an unreadable journal' {
         $root = New-ScratchDir -Prefix 'cap'
-        Assert-Equal 'protocol_unreadable' (Get-HostRepairCapability -HostType host.ubuntu.kvm -RepoRoot $root -JournalPath (Join-Path $root 'j')).reason
+        Assert-Equal 'protocol_unreadable' (Get-HostRepairCapability -HostPlatform host.ubuntu.kvm -RepoRoot $root -JournalPath (Join-Path $root 'j')).reason
         $bad = Join-Path $root 'bad.journal'
         [IO.File]::WriteAllText($bad, 'garbage')
-        $summary = Get-HostRepairCapability -HostType host.ubuntu.kvm -RepoRoot $script:RepoRoot -JournalPath $bad
+        $summary = Get-HostRepairCapability -HostPlatform host.ubuntu.kvm -RepoRoot $script:RepoRoot -JournalPath $bad
         Assert-Equal 'journal_unreadable' $summary.reason
         Assert-Equal 'unknown' $summary.state
     }
@@ -326,11 +326,11 @@ Describe 'Get-HostRepairCapability' {
     It 'reports active and recovery-pending state from the journal' {
         $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
         $running = New-JournalFixture -Request @([ordered]@{ requestId = 'a'; state = 'running'; createdUnixMs = $now; obligations = @() })
-        Assert-Equal 'active' (Get-HostRepairCapability -HostType host.ubuntu.kvm -RepoRoot $script:RepoRoot -JournalPath $running).state
+        Assert-Equal 'active' (Get-HostRepairCapability -HostPlatform host.ubuntu.kvm -RepoRoot $script:RepoRoot -JournalPath $running).state
         $pending = New-JournalFixture -Request @([ordered]@{ requestId = 'b'; state = 'recovery-pending'; createdUnixMs = $now; obligations = @(@{ id = 'runner'; status = 'armed' }) })
-        Assert-Equal 'recovery_pending' (Get-HostRepairCapability -HostType host.ubuntu.kvm -RepoRoot $script:RepoRoot -JournalPath $pending).state
+        Assert-Equal 'recovery_pending' (Get-HostRepairCapability -HostPlatform host.ubuntu.kvm -RepoRoot $script:RepoRoot -JournalPath $pending).state
         $old = New-JournalFixture -Request @([ordered]@{ requestId = 'c'; state = 'queued'; createdUnixMs = $now - 3600000; obligations = @() })
-        Assert-Equal 'idle' (Get-HostRepairCapability -HostType host.ubuntu.kvm -RepoRoot $script:RepoRoot -JournalPath $old).state 'an expired queued request holds nothing'
+        Assert-Equal 'idle' (Get-HostRepairCapability -HostPlatform host.ubuntu.kvm -RepoRoot $script:RepoRoot -JournalPath $old).state 'an expired queued request holds nothing'
     }
 
     It 'imports with the journal module into a plain runspace with no driver and resolves what the listener calls' {
@@ -495,7 +495,7 @@ Describe 'command closure and the module set' {
         Assert-True ([array]::IndexOf($set, 'Test.SingleFlightLock.psm1') -lt [array]::IndexOf($set, 'Test.SingleInstance.psm1'))
         foreach ($name in $set) { Assert-True (Test-Path -LiteralPath (Join-Path $script:RepoRoot "test/modules/$name")) "$name exists" }
         foreach ($row in $excluded) { Assert-False ($row.Name -in $set) "$($row.Name) is excluded" }
-        Assert-True ('Test.RunnerOuterLoop.psm1' -in @($excluded.Name)) 'the outer loop brings an unpruned tree kill'
+        Assert-True ('Test.OuterRunner.psm1' -in @($excluded.Name)) 'the outer runner brings an unpruned tree kill'
         $prelude = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot 'test/modules/Test.Prelude.psm1')
         $repair = @($prelude.FindAll({ param($n) $n -is [System.Management.Automation.Language.HashtableAst] }, $true) |
                 ForEach-Object { $_.KeyValuePairs } | Where-Object { $_.Item1.Extent.Text -eq 'Repair' } | Select-Object -First 1)
@@ -520,15 +520,15 @@ Import-Module '$($script:ModulePath)' -DisableNameChecking
         $output = @(& $script:Pwsh -NoLogo -NoProfile -NonInteractive -Command $script 2>&1 | ForEach-Object { ([string]$_) -replace '\x1b\[[0-9;]*m', '' })
         Assert-True ($output -contains 'COMPLETE=False')
         $missing = (@($output | Where-Object { $_ -like 'MISSING=*' })[0]) -replace '^MISSING=', ''
-        Assert-True ($missing -split ',' -contains 'Get-HostType')
+        Assert-True ($missing -split ',' -contains 'Get-HostPlatform')
         Assert-True ($missing -split ',' -contains 'Write-OuterLog')
         Assert-False ($missing -split ',' -contains 'Invoke-HostRepairWorker') 'the module itself resolves'
     }
 
     It 'names the driver source for driver commands and each rung''s commands' {
-        $row = @(Get-HostRepairRequiredCommand -HostType host.ubuntu.kvm -Stage Driver | Where-Object { $_.Name -eq 'Test-VirtualizationResponsive' })[0]
+        $row = @(Get-HostRepairRequiredCommand -HostPlatform host.ubuntu.kvm -Stage Driver | Where-Object { $_.Name -eq 'Invoke-VirtualizationProbe' })[0]
         Assert-Equal 'host/ubuntu.kvm/modules/Yuruna.Host.psm1' $row.Source
-        $rung = @(Get-HostRepairRequiredCommand -HostType host.ubuntu.kvm -Rung start-if-stopped | Where-Object { $_.Rung -eq 'start-if-stopped' })
+        $rung = @(Get-HostRepairRequiredCommand -HostPlatform host.ubuntu.kvm -Rung start-if-stopped | Where-Object { $_.Rung -eq 'start-if-stopped' })
         Assert-True ('Start-VirtualizationServiceIfStopped' -in @($rung.Name))
     }
 }
@@ -562,7 +562,7 @@ Describe 'Resolve-HostRepairContext' {
         }
         $script:SavedRuntimeDir = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR', 'YURUNA_CONFIG_PATH'
         Remove-Item -LiteralPath Env:YURUNA_RUNTIME_DIR, Env:YURUNA_CONFIG_PATH -ErrorAction SilentlyContinue
-        $script:Deadline = New-YurunaDeadline -TotalMilliseconds 60000
+        $script:Deadline = New-YurunaDeadline -TotalMs 60000
     }
     AfterAll {
         Restore-YurunaTestEnvironment -Saved $script:SavedRuntimeDir
@@ -570,7 +570,7 @@ Describe 'Resolve-HostRepairContext' {
 
     It 'falls back to the default runtime and configuration, creating nothing in preview' {
         $fixture = New-ContextFixture
-        $context = Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Preview -Deadline $script:Deadline
+        $context = Resolve-HostRepairContext -Paths $fixture.Paths -HostPlatform host.ubuntu.kvm -Preview -Deadline $script:Deadline
         Assert-True $context.Resolved $context.Reason
         Assert-Equal 'default' $context.RuntimeSource
         Assert-Equal 'default' $context.ConfigSource
@@ -583,7 +583,7 @@ Describe 'Resolve-HostRepairContext' {
         $fixture = New-ContextFixture
         $alias = Join-Path $fixture.Root 'alias'
         $null = New-Item -ItemType SymbolicLink -Path $alias -Target (Split-Path -Parent $fixture.Config)
-        $context = Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -ConfigPath (Join-Path $alias 'test.config.yml') -Preview -Deadline $script:Deadline
+        $context = Resolve-HostRepairContext -Paths $fixture.Paths -HostPlatform host.ubuntu.kvm -ConfigPath (Join-Path $alias 'test.config.yml') -Preview -Deadline $script:Deadline
         Assert-Equal 'explicit' $context.ConfigSource
         Assert-Equal $fixture.Config $context.ConfigPath
     }
@@ -598,14 +598,14 @@ Describe 'Resolve-HostRepairContext' {
             [IO.File]::WriteAllText($other, "cycle: {}`n")
             Add-Envelope -Runtime $fixture.Runtime -Source $other
             Add-Envelope -Runtime $fixture.Runtime -Source $fixture.Config
-            $context = Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Preview -Deadline $script:Deadline
+            $context = Resolve-HostRepairContext -Paths $fixture.Paths -HostPlatform host.ubuntu.kvm -Preview -Deadline $script:Deadline
             Assert-True $context.Resolved $context.Reason
             Assert-Equal 'default' $context.ConfigSource
             Assert-Equal $fixture.Config $context.ConfigPath
             Assert-Equal 'environment' $context.RuntimeSource
 
             Remove-Item -LiteralPath $fixture.Config
-            $missing = Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Preview -Deadline $script:Deadline
+            $missing = Resolve-HostRepairContext -Paths $fixture.Paths -HostPlatform host.ubuntu.kvm -Preview -Deadline $script:Deadline
             Assert-Equal 'config-missing' $missing.Reason
             Assert-Equal $fixture.Config $missing.ConfigPath
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
@@ -617,7 +617,7 @@ Describe 'Resolve-HostRepairContext' {
         $fixture = New-ContextFixture
         Remove-Item -LiteralPath $fixture.Config
         $script:RecordedFixtureConfig = Join-Path $fixture.Paths.TestRoot 'test.config.yml'
-        $arguments = @{ Paths = $fixture.Paths; HostType = 'host.ubuntu.kvm'; Preview = $true; Deadline = $script:Deadline }
+        $arguments = @{ Paths = $fixture.Paths; HostPlatform = 'host.ubuntu.kvm'; Preview = $true; Deadline = $script:Deadline }
         if ($Source -eq 'launch-record') {
             Mock -ModuleName Test.HostRepair Read-YurunaRunnerLaunchRecord {
                 [pscustomobject]@{ Valid = $true; Record = @{ parameters = @{ ConfigPath = $script:RecordedFixtureConfig } } }
@@ -643,9 +643,9 @@ Describe 'Resolve-HostRepairContext' {
         $savedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         $env:YURUNA_RUNTIME_DIR = Join-Path $fixture.Root 'nope'
         try {
-            Assert-Equal 'runtime-missing' (Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Preview -Deadline $script:Deadline).Reason
+            Assert-Equal 'runtime-missing' (Resolve-HostRepairContext -Paths $fixture.Paths -HostPlatform host.ubuntu.kvm -Preview -Deadline $script:Deadline).Reason
             $env:YURUNA_RUNTIME_DIR = $fixture.Runtime
-            Assert-Equal 'runtime-mismatch' (Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -RequestRuntimeDir (Join-Path $fixture.Root 'home') -Preview -Deadline $script:Deadline).Reason
+            Assert-Equal 'runtime-mismatch' (Resolve-HostRepairContext -Paths $fixture.Paths -HostPlatform host.ubuntu.kvm -RequestRuntimeDir (Join-Path $fixture.Root 'home') -Preview -Deadline $script:Deadline).Reason
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
         $journal = Get-YurunaHostRepairRequestPath
         $payload = [ordered]@{ schemaVersion = 2; writtenUtc = ''; owner = @{ runtimeDir = (Join-Path $fixture.Root 'home') }; requests = @(); reservations = @(); tombstones = @() }
@@ -653,18 +653,18 @@ Describe 'Resolve-HostRepairContext' {
         $savedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         $env:YURUNA_RUNTIME_DIR = $fixture.Runtime
         try {
-            $mismatch = Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Preview -Deadline $script:Deadline
+            $mismatch = Resolve-HostRepairContext -Paths $fixture.Paths -HostPlatform host.ubuntu.kvm -Preview -Deadline $script:Deadline
             Assert-Equal 'runtime-owner-mismatch' $mismatch.Reason
             Assert-Equal (Join-Path $fixture.Root 'home') $mismatch.RegisteredRuntimeDir
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
         Remove-Item -LiteralPath Env:YURUNA_RUNTIME_DIR -ErrorAction SilentlyContinue
-        $registered = Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Preview -Deadline $script:Deadline
+        $registered = Resolve-HostRepairContext -Paths $fixture.Paths -HostPlatform host.ubuntu.kvm -Preview -Deadline $script:Deadline
         Assert-Equal 'owner-registration' $registered.RuntimeSource
     }
 
     It 'creates the private root when executing, and marks a HOME other than the account''s as unverified' {
         $fixture = New-ContextFixture
-        $context = Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Deadline $script:Deadline
+        $context = Resolve-HostRepairContext -Paths $fixture.Paths -HostPlatform host.ubuntu.kvm -Deadline $script:Deadline
         Assert-True $context.Resolved $context.Reason
         Assert-True ([IO.Directory]::Exists((Join-Path $fixture.Home '.yuruna/host-repair')))
         Assert-Equal (Join-Path $fixture.Home '.yuruna/host-repair/host-operation.lock') $context.LifetimeLockPath
@@ -682,12 +682,12 @@ Describe 'Resolve-HostRepairContext' {
             $fixture = New-ContextFixture
             $script:ContextOwner = $case.Owner
             Mock -ModuleName Test.HostRepair Get-YurunaCurrentOwnerID { $script:ContextOwner }
-            $context = Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Deadline $script:Deadline
+            $context = Resolve-HostRepairContext -Paths $fixture.Paths -HostPlatform host.ubuntu.kvm -Deadline $script:Deadline
             Assert-False $context.Resolved $case.Code
             Assert-Equal 'identity-refused' $context.Reason
             Assert-True (@($context.Observation) -contains "identity-$($case.Code)")
             Assert-False (Test-Path -LiteralPath (Join-Path $fixture.Home '.yuruna')) "$($case.Code): nothing was created under HOME"
-            Assert-Equal $case.Code (Get-HostRepairOperatorIdentity -HostType host.ubuntu.kvm -RuntimeDir $fixture.Runtime -Deadline $script:Deadline).Reason
+            Assert-Equal $case.Code (Get-HostRepairOperatorIdentity -HostPlatform host.ubuntu.kvm -RuntimeDir $fixture.Runtime -Deadline $script:Deadline).Reason
         }
     }
 
@@ -697,8 +697,8 @@ Describe 'Resolve-HostRepairContext' {
         $env:YURUNA_RUNTIME_DIR = $fixture.Runtime
         try {
             Remove-Item -LiteralPath $fixture.Config
-            Assert-Equal 'config-missing' (Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Deadline $script:Deadline).Reason
-            $dispose = Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -NoConfig -Deadline $script:Deadline
+            Assert-Equal 'config-missing' (Resolve-HostRepairContext -Paths $fixture.Paths -HostPlatform host.ubuntu.kvm -Deadline $script:Deadline).Reason
+            $dispose = Resolve-HostRepairContext -Paths $fixture.Paths -HostPlatform host.ubuntu.kvm -NoConfig -Deadline $script:Deadline
             Assert-True $dispose.Resolved $dispose.Reason
             Assert-Null $dispose.ConfigPath
             Assert-Equal $fixture.Runtime $dispose.RuntimeDir
@@ -709,36 +709,36 @@ Describe 'Resolve-HostRepairContext' {
 
 Describe 'Get-HostRepairOperatorIdentity' {
     It 'refuses root, an unknown identity and a runtime owned by another account' {
-        $deadline = New-YurunaDeadline -TotalMilliseconds 30000
+        $deadline = New-YurunaDeadline -TotalMs 30000
         $runtime = New-ScratchDir -Prefix 'id'
         if (-not $IsWindows) {
             Mock -ModuleName Test.HostRepair Get-YurunaCurrentOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = '0'; UserName = 'root'; IsRoot = $true; Elevated = $true } }
-            Assert-Equal 'root-refused' (Get-HostRepairOperatorIdentity -HostType host.ubuntu.kvm -RuntimeDir $runtime -Deadline $deadline).Reason
+            Assert-Equal 'root-refused' (Get-HostRepairOperatorIdentity -HostPlatform host.ubuntu.kvm -RuntimeDir $runtime -Deadline $deadline).Reason
         }
         Mock -ModuleName Test.HostRepair Get-YurunaCurrentOwnerID { [pscustomobject]@{ Resolved = $false } }
-        Assert-Equal 'identity-unknown' (Get-HostRepairOperatorIdentity -HostType host.ubuntu.kvm -RuntimeDir $runtime -Deadline $deadline).Reason
+        Assert-Equal 'identity-unknown' (Get-HostRepairOperatorIdentity -HostPlatform host.ubuntu.kvm -RuntimeDir $runtime -Deadline $deadline).Reason
         Mock -ModuleName Test.HostRepair Get-YurunaCurrentOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = '1001'; UserName = 'ytest'; IsRoot = $false; Elevated = $false } }
         Mock -ModuleName Test.HostRepair Get-YurunaPathOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = '2002'; Reason = 'ok' } }
-        Assert-Equal 'runtime-owner-mismatch' (Get-HostRepairOperatorIdentity -HostType host.ubuntu.kvm -RuntimeDir $runtime -Deadline $deadline).Reason
+        Assert-Equal 'runtime-owner-mismatch' (Get-HostRepairOperatorIdentity -HostPlatform host.ubuntu.kvm -RuntimeDir $runtime -Deadline $deadline).Reason
         Mock -ModuleName Test.HostRepair Get-YurunaPathOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = '1001'; Reason = 'ok' } }
-        $ok = Get-HostRepairOperatorIdentity -HostType host.ubuntu.kvm -RuntimeDir $runtime -Deadline $deadline
+        $ok = Get-HostRepairOperatorIdentity -HostPlatform host.ubuntu.kvm -RuntimeDir $runtime -Deadline $deadline
         Assert-True $ok.Allowed
         Assert-False $ok.GuiAllowed
     }
 
     It 'allows the desktop session on macOS only when it is Aqua' {
-        $deadline = New-YurunaDeadline -TotalMilliseconds 30000
+        $deadline = New-YurunaDeadline -TotalMs 30000
         $runtime = New-ScratchDir -Prefix 'id'
         Mock -ModuleName Test.HostRepair Get-YurunaCurrentOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = '501'; UserName = 'u'; IsRoot = $false; Elevated = $false } }
         Mock -ModuleName Test.HostRepair Get-YurunaPathOwnerID { [pscustomobject]@{ Resolved = $true; OwnerId = '501'; Reason = 'ok' } }
         function global:Get-MacSessionKind { param([int]$TimeoutSeconds) $null = $TimeoutSeconds; 'Remote' }
         try {
-            $remote = Get-HostRepairOperatorIdentity -HostType host.macos.utm -RuntimeDir $runtime -Deadline $deadline
+            $remote = Get-HostRepairOperatorIdentity -HostPlatform host.macos.utm -RuntimeDir $runtime -Deadline $deadline
             Assert-True $remote.Allowed 'a remote shell may still observe'
             Assert-Equal 'Remote' $remote.SessionKind
             Assert-False $remote.GuiAllowed
             Mock -ModuleName Test.HostRepair Get-MacSessionKind { 'Aqua' }
-            Assert-True (Get-HostRepairOperatorIdentity -HostType host.macos.utm -RuntimeDir $runtime -Deadline $deadline).GuiAllowed
+            Assert-True (Get-HostRepairOperatorIdentity -HostPlatform host.macos.utm -RuntimeDir $runtime -Deadline $deadline).GuiAllowed
         } finally { Remove-Item -LiteralPath Function:\Get-MacSessionKind -ErrorAction SilentlyContinue }
     }
 }
@@ -757,14 +757,14 @@ Describe 'Start-HostOperationHostService' {
     }
 
     It 'reports disabled for port 0, unavailable without a non-destructive mode, and a deadline with no time left' {
-        $deadline = New-YurunaDeadline -TotalMilliseconds 60000
+        $deadline = New-YurunaDeadline -TotalMs 60000
         Assert-Equal 'disabled' (Start-HostOperationHostService -RepoRoot $script:RepoRoot -RuntimeDir '/tmp' -Port 0 -ResultPath '/tmp/x' -Deadline $deadline -Confirm:$false).Outcome
         $plain = New-FakeListenerRepo -Body "param([int]`$Port)`n"
         $missing = Start-HostOperationHostService -RepoRoot $plain -RuntimeDir '/tmp' -Port 8080 -ResultPath (Join-Path $plain 'r.json') -Deadline $deadline -Confirm:$false
         Assert-Equal 'unavailable' $missing.Outcome
         Assert-Equal 'non-destructive-mode-missing' $missing.Reason
         $safe = New-FakeListenerRepo -Body "param([switch]`$NonDestructive, [int]`$Port, [string]`$ResultPath, [long]`$DeadlineTickMs)`n"
-        $spent = New-YurunaDeadline -TotalMilliseconds 0
+        $spent = New-YurunaDeadline -TotalMs 0
         Assert-Equal 'deadline-exhausted' (Start-HostOperationHostService -RepoRoot $safe -RuntimeDir '/tmp' -Port 8080 -ResultPath (Join-Path $safe 'r.json') -Deadline $spent -Confirm:$false).Outcome
     }
 
@@ -778,13 +778,13 @@ exit 0
 '@
         $root = New-FakeListenerRepo -Body $body
         $runtime = New-ScratchDir -Prefix 'svc'
-        $result = Start-HostOperationHostService -RepoRoot $root -RuntimeDir $runtime -Port 8123 -ResultPath (Join-Path $root 'result.json') -Deadline (New-YurunaDeadline -TotalMilliseconds 60000) -Confirm:$false
+        $result = Start-HostOperationHostService -RepoRoot $root -RuntimeDir $runtime -Port 8123 -ResultPath (Join-Path $root 'result.json') -Deadline (New-YurunaDeadline -TotalMs 60000) -Confirm:$false
         Assert-Equal 'existing-ready' $result.Outcome
         Assert-Equal $runtime $result.Reason 'the child received the owning runtime directory'
         Assert-Equal 4242 $result.Pid
         Assert-False $result.ShaMatches
         $garbage = New-FakeListenerRepo -Body "param([switch]`$NonDestructive, [int]`$Port, [string]`$ResultPath, [long]`$DeadlineTickMs)`n[IO.File]::WriteAllText(`$ResultPath, 'nope')`n"
-        $unreadable = Start-HostOperationHostService -RepoRoot $garbage -RuntimeDir $runtime -Port 8123 -ResultPath (Join-Path $garbage 'result.json') -Deadline (New-YurunaDeadline -TotalMilliseconds 60000) -Confirm:$false
+        $unreadable = Start-HostOperationHostService -RepoRoot $garbage -RuntimeDir $runtime -Port 8123 -ResultPath (Join-Path $garbage 'result.json') -Deadline (New-YurunaDeadline -TotalMs 60000) -Confirm:$false
         Assert-Equal 'unavailable' $unreadable.Outcome
         Assert-Equal 'result-unreadable' $unreadable.Reason
     }
@@ -792,7 +792,7 @@ exit 0
     It 'keeps the repair''s listener vector without ReplaceWedged and appends it only when asked' {
         $root = New-FakeListenerRepo -Body "param([switch]`$NonDestructive, [int]`$Port, [string]`$ResultPath, [long]`$DeadlineTickMs, [switch]`$ReplaceWedged)`n"
         $resultPath = Join-Path $root 'result.json'
-        $deadline = New-YurunaDeadline -TotalMilliseconds 60000
+        $deadline = New-YurunaDeadline -TotalMs 60000
         $script:ListenerVector = [System.Collections.Generic.List[string]]::new()
         Mock Invoke-BoundedNativeCommand -ModuleName Test.HostRepair {
             $script:ListenerVector.Add((@($PesterBoundParameters['ArgumentList']) -join '|'))
@@ -811,7 +811,7 @@ exit 0
         $resultPath = Join-Path $silent 'result.json'
         $earlier = @{ schemaVersion = 1; outcome = 'existing-ready'; pid = 4242; startTimeUnixMs = 1 } | ConvertTo-Json -Compress
         [IO.File]::WriteAllText($resultPath, $earlier)
-        $removed = Start-HostOperationHostService -RepoRoot $silent -RuntimeDir '/tmp' -Port 8123 -ResultPath $resultPath -Deadline (New-YurunaDeadline -TotalMilliseconds 60000) -Confirm:$false
+        $removed = Start-HostOperationHostService -RepoRoot $silent -RuntimeDir '/tmp' -Port 8123 -ResultPath $resultPath -Deadline (New-YurunaDeadline -TotalMs 60000) -Confirm:$false
         Assert-Equal 'unavailable' $removed.Outcome 'a child that wrote nothing has no outcome of its own'
         Assert-Equal 'result-unreadable' $removed.Reason
     }
@@ -830,7 +830,7 @@ exit 0
         if ($IsWindows) { (Get-Item -LiteralPath $resultPath).IsReadOnly = $true }
         else { [IO.File]::SetUnixFileMode($resultDir, [IO.UnixFileMode]'UserRead, UserExecute') }
         try {
-            $stale = Start-HostOperationHostService -RepoRoot $root -RuntimeDir '/tmp' -Port 8123 -ResultPath $resultPath -Deadline (New-YurunaDeadline -TotalMilliseconds 60000) -Confirm:$false
+            $stale = Start-HostOperationHostService -RepoRoot $root -RuntimeDir '/tmp' -Port 8123 -ResultPath $resultPath -Deadline (New-YurunaDeadline -TotalMs 60000) -Confirm:$false
         } finally {
             if ($IsWindows) { (Get-Item -LiteralPath $resultPath).IsReadOnly = $false }
             else { [IO.File]::SetUnixFileMode($resultDir, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute') }
@@ -872,7 +872,7 @@ Describe 'Write-HostRepairSummary hung-hypervisor guidance' {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test fixture: builds an in-memory worker-result object; no system state.')]
             [CmdletBinding()]
-            param([string]$HostType = 'host.windows.hyper-v', [object[]]$Rungs = $null, [string]$ProbeReason = 'timeout', [string]$Verdict = 'still-unresponsive')
+            param([string]$HostPlatform = 'host.windows.hyper-v', [object[]]$Rungs = $null, [string]$ProbeReason = 'timeout', [string]$Verdict = 'still-unresponsive')
             if ($null -eq $Rungs) {
                 $Rungs = @(
                     [pscustomobject]@{ order = 0; name = 'probe'; outcome = 'succeeded'; reason = $ProbeReason }
@@ -882,7 +882,7 @@ Describe 'Write-HostRepairSummary hung-hypervisor guidance' {
                 )
             }
             return [pscustomobject]@{
-                hostType = $HostType; plan = $null
+                hostPlatform = $HostPlatform; plan = $null
                 finalProbe = [pscustomobject]@{ state = 'Unresponsive'; reason = $ProbeReason; elapsedMs = 19037 }
                 initialProbe = $null; runnerStatus = 'AliveOwned'; context = $null; rungs = $Rungs
                 verdict = $Verdict; requestId = 'r1'; attempt = 1; state = 'recovery-pending'
@@ -894,11 +894,11 @@ Describe 'Write-HostRepairSummary hung-hypervisor guidance' {
         Write-HostRepairSummary -Result (New-HungSummaryResult)
         Assert-True (@($script:SummaryKeys) -contains 'runner.host_repair_hung_hypervisor_manual_hyperv') 'the Hyper-V manual remedy is named'
     }
-    It 'names each host type its own remedy' {
-        Write-HostRepairSummary -Result (New-HungSummaryResult -HostType 'host.ubuntu.kvm')
+    It 'names each host platform its own remedy' {
+        Write-HostRepairSummary -Result (New-HungSummaryResult -HostPlatform 'host.ubuntu.kvm')
         Assert-True (@($script:SummaryKeys) -contains 'runner.host_repair_hung_hypervisor_manual_kvm') 'the KVM manual remedy is named'
         $script:SummaryKeys.Clear()
-        Write-HostRepairSummary -Result (New-HungSummaryResult -HostType 'host.macos.utm')
+        Write-HostRepairSummary -Result (New-HungSummaryResult -HostPlatform 'host.macos.utm')
         Assert-True (@($script:SummaryKeys) -contains 'runner.host_repair_hung_hypervisor_manual_utm') 'the UTM manual remedy is named'
     }
     It 'stays quiet when a hung-repair rung actually ran' {
@@ -926,7 +926,7 @@ Describe 'source guards over the repair files' {
     }
 
     It 'calls none of the forbidden commands' {
-        $forbidden = @('Stop-StaleRunner', 'Stop-YurunaProcessTree', 'Stop-ProcessTree', 'Remove-TestVMFiles', 'taskkill', 'Read-Host', 'Confirm-Step',
+        $forbidden = @('Stop-StaleRunner', 'Stop-YurunaProcessTree', 'Stop-ProcessTree', 'Remove-TestVM', 'taskkill', 'Read-Host', 'Confirm-Step',
             'Send-YurunaDegradation', 'Initialize-YurunaRuntimeDir', 'Get-EntryPointExitCode', 'Resolve-PortOrphan', 'Update-RunnerFaultStatus',
             'Start-Process', 'Set-Content', 'Out-File', 'killall', 'pkill', 'kill', 'Stop-Process')
         $findings = foreach ($file in $script:GuardFiles) {

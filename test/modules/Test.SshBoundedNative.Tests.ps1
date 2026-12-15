@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f71118-c871-4ce5-99f5-744301324e82
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -72,7 +72,7 @@ Describe 'Native SSH subprocess lifecycle' {
             $r.KillFailed | Should -BeFalse
             $r.StdOut | Should -Be 'partial-out'
             $r.StdErr | Should -Be 'partial-err'
-            Get-Process -ID $r.ProcessId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+            Get-Process -ID $r.ProcessID -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         }
     }
 
@@ -108,7 +108,7 @@ Describe 'Native SSH subprocess lifecycle' {
         $observed[0] | Should -BeFalse -Because ($r | ConvertTo-Json -Compress)
         $r.TimedOut | Should -BeTrue
         $r.KillFailed | Should -BeFalse -Because ($r | ConvertTo-Json -Compress)
-        Get-Process -ID $r.ProcessId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        Get-Process -ID $r.ProcessID -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
     }
 
     It 'calls the idle observer while a running child is silent, and not after it exits' {
@@ -186,12 +186,12 @@ $child = [Diagnostics.Process]::Start($psi)
             $r.CleanupPending | Should -BeTrue
             $r.StdOut | Should -Be 'before-kill'
             $reap = [Diagnostics.Stopwatch]::StartNew()
-            while ((Get-Process -ID $r.ProcessId -ErrorAction SilentlyContinue) -and $reap.Elapsed.TotalSeconds -lt 2) { Start-Sleep -Milliseconds 25 }
-            Get-Process -ID $r.ProcessId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+            while ((Get-Process -ID $r.ProcessID -ErrorAction SilentlyContinue) -and $reap.Elapsed.TotalSeconds -lt 2) { Start-Sleep -Milliseconds 25 }
+            Get-Process -ID $r.ProcessID -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         } finally {
             $script:PendingKill.TrySetResult($true) | Out-Null
             if ($r) {
-                $remaining = Get-Process -ID $r.ProcessId -ErrorAction SilentlyContinue
+                $remaining = Get-Process -ID $r.ProcessID -ErrorAction SilentlyContinue
                 if ($remaining -and $remaining.Path -eq $script:Pwsh) { $remaining.Kill() }
             }
         }

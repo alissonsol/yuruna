@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42716d16-84b0-4329-82d3-c96aec139664
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,7 +26,7 @@
     and mkcert local CA installed. Reports problems with suggested solutions,
     or lists Docker images and running containers when everything is healthy.
 
-    .PARAMETER logLevel
+    .PARAMETER LogLevel
     One of Error|Warning|Information|Verbose|Debug. Each level shows
     itself + all higher-priority streams (Error highest). Default 'Error'.
 
@@ -46,13 +46,13 @@
 
 param (
     [ValidateSet('Error','Warning','Information','Verbose','Debug', IgnoreCase = $true)]
-    [string]$logLevel='Error'
+    [string]$LogLevel='Error'
 )
 
 # logLevel cascade: shared by every automation entrypoint (see Yuruna.LogLevel.psm1).
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.LogLevel.psm1') -Global -Force
-Set-YurunaLogLevel -LogLevel $logLevel
+Set-YurunaLogLevel -LogLevel $LogLevel
 
 $problems = [System.Collections.Generic.List[string]]::new()
 
@@ -205,7 +205,7 @@ if ($problems | Where-Object { $_ -like "KUBECTL:*" }) {
     }
 }
 
-# 4. helm -- installed and runnable. Every chart deployment in Set-Workload
+# 4. helm -- installed and runnable. Every chart deployment in Deploy-Workload
 # shells out to it, so a helm that cannot run means nothing will deploy.
 Write-Verbose "Checking helm..."
 $helmVersion = Get-ToolProbeOutput -Name 'helm' -ToolArgs @('version', '--short')

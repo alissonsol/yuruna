@@ -1,135 +1,139 @@
 # Globalization
 
-Trace how a client requests a language, how a server selects a response, and how the browser keeps dynamic text in that language.
+Follow a language preference from the request to the server response, browser controls, and companion project messages.
 
 ## Catalog authority and delivery
 
 The [locale manifest](../../globalization/locale-manifest.json) defines
-`en-US` as the default and supports `pt-BR`, `zh-CN`, and `he-IL`.
-It supplies aliases, writing direction, plural rules, and number separators.
-Hebrew uses right-to-left layout. The generated pseudo-locales `qps-Ploc`
-and `qps-Plocm` expose expansion and mirroring problems in tests.
+the default `en-US`, the other supported locales `pt-BR`, `zh-CN`, and
+`he-IL`, and the aliases each resolver accepts. Hebrew uses right-to-left
+layout. Shared plural rules and number separators keep formatting
+consistent across runtimes. The compiler also produces `qps-Ploc` for
+expansion tests and `qps-Plocm` for mirrored layout tests.
 
-The [compiler](../../tools/Invoke-CatalogCompile.ps1) validates
+The [compiler](../../tools/Build-MessageCatalog.ps1) checks
 [message catalogs](../../globalization/catalogs/) by locale and domain,
-prepares message arguments, and records the resulting files in the
+validates arguments, and records the results in the
 [catalog set](../../globalization/manifests/catalog-set.json).
-The diagram groups the [PowerShell, Go and browser outputs](../../globalization/generated/)
-in one directory.
+The diagram groups the PowerShell, Go, and browser files under
+[generated/](../../globalization/generated/).
 
 ```mermaid
 flowchart TD
-    locale-manifest["locale-manifest.json"] --> invoke-catalog-compile["Invoke-CatalogCompile.ps1"]
-    catalogs["catalogs/"] --> invoke-catalog-compile
-    invoke-catalog-compile --> generated["generated/"]
-    generated -->|PowerShell tables| test-catalog["Test.Catalog.psm1"]
-    generated -->|Go and JavaScript| invoke-catalog-embed["Invoke-CatalogEmbed.ps1"]
-    yuruna-i18n["yuruna.i18n.js"] --> invoke-catalog-embed
+    locale-manifest-json["locale-manifest.json"] --> build-message-catalog-ps1["Build-MessageCatalog.ps1"]
+    globalization-catalogs["catalogs/"] --> build-message-catalog-ps1
+    build-message-catalog-ps1 --> globalization-generated["generated/"]
+    globalization-generated -->|PowerShell tables| test-catalog-psm1["Test.Catalog.psm1"]
+    globalization-generated -->|Go and JavaScript| update-embedded-catalog-ps1["Update-EmbeddedCatalog.ps1"]
+    yuruna-i18n-js["yuruna.i18n.js"] --> update-embedded-catalog-ps1
 ```
 
 [PowerShell](../../test/modules/Test.Catalog.psm1) loads a
 `<locale>.<domain>.psd1` table on first use and caches it.
-[Embedding](../../tools/Invoke-CatalogEmbed.ps1) builds service-specific
-Go registries and packages the [browser kernel](../../globalization/kernel/yuruna.i18n.js)
+[Update-EmbeddedCatalog](../../tools/Update-EmbeddedCatalog.ps1) builds
+service-specific Go registries and packages the [browser kernel](../../globalization/kernel/yuruna.i18n.js)
 with the domains each page needs. The [Go renderer](../../test/extension/extension-sdk/i18n/catalog.go)
-and browser kernel try the default catalog if a translated key is
-missing. If neither contains it, the reader sees the key.
+and browser kernel try the default catalog for a missing translation.
+If both lookups fail, the reader sees the message key.
 
 ## Locale decisions at boundaries
 
 The [PowerShell resolver](../../test/modules/Test.Locale.psm1) and
-[Go resolver](../../test/extension/extension-sdk/i18n/locale.go) produce a
-context with the requested tag, resolved tag, writing direction, and
-decision source. The context also records the UTC time policy, catalog
-version, and catalog hash. Inputs depend on the caller. A nonblank
-[configured language](../../config/template/test.config.yml.template)
-other than `auto` locks the choice. An unsupported lock selects
-`en-US` and keeps `config` as the source.
+[Go resolver](../../test/extension/extension-sdk/i18n/locale.go) record
+the requested tag, resolved tag, writing direction, and source of the
+decision. The context also carries the UTC time policy, catalog version,
+and catalog hash.
+
+A nonblank [configured language](../../config/template/test.config.yml.template)
+other than `auto` locks the choice. An unsupported lock still wins.
+It selects `en-US` with `config` as the source. Otherwise each resolver
+tries the available inputs in order, skipping missing preferences.
 
 ```mermaid
 flowchart TD
-    config-language{"Config lock?"} -->|Yes| locale-context["Locale context"]
+    config-language{"Language locked?"} -->|Supported| locale-context["Locale context"]
+    config-language -->|Unsupported| default-locale["en-US"]
     config-language -->|No| user-language{"User match?"}
-    %% Optional caller input
+    %% Optional caller preference
     user-language -.->|Yes| locale-context
     user-language -->|No| accept-language{"Header match?"}
     accept-language -->|Yes| locale-context
     accept-language -->|No| process-culture{"Culture match?"}
-    %% Optional caller input
+    %% Optional caller culture
     process-culture -.->|Yes| locale-context
-    process-culture -->|No| default-locale["en-US"]
+    process-culture -->|No| default-locale
     default-locale --> locale-context
 ```
 
-A tag must match a supported locale or an explicit alias. For example,
-`pt-PT` maps to `pt-BR`, while `pt-AO` has no mapping. The manifest limits
-tags to 35 characters and the header to 512. An oversized header supplies no
-preference. Both resolvers ignore wildcards and entries with malformed or
-zero weights. They prefer the highest quality and break ties by resolved
-tag, then requested tag, in ordinal order.
+The manifest maps `pt-PT` to `pt-BR` and has no mapping for `pt-AO`.
+The resolvers accept a supported tag or an explicit alias, with a
+35-character tag limit and a 512-character header limit. They ignore an
+oversized header, wildcards, and entries with malformed or zero weights.
+Highest quality wins. Ties use ordinal order by resolved tag, then by
+requested tag.
 
-| Boundary | Inputs and lifetime |
+| Caller | Inputs and lifetime |
 | --- | --- |
-| [PowerShell operator](../../automation/Yuruna.Globalization.psm1) | Reads configuration and the process UI culture on first use. Caches the decision for subsequent messages. |
-| [Host service](../../test/service/Invoke-HostServiceRuntime.ps1) | Reads the configured language and the request's `Accept-Language` for each localized response. |
-| [Go HTTP negotiator](../../test/extension/extension-sdk/i18n/http.go) | Combines service configuration with each request's header and limits choices to available catalogs. |
+| [PowerShell operator](../../automation/Yuruna.Globalization.psm1) | Reads configuration and the process UI culture on first use. Caches the decision for later messages. |
+| [Host service](../../test/service/Start-HostServiceListener.ps1) | Rereads the configured language and checks `Accept-Language` for each localized response. |
+| [Go HTTP negotiator](../../test/extension/extension-sdk/i18n/http.go) | Combines the service setting with each request's header. Services restrict choices to the catalogs in their binary. |
 
-These HTTP paths supply neither a separate user preference nor the
-server's process culture. Pseudo-locales require explicit enablement.
-The [automation MCP server](../../test/service/Start-McpServer.ps1) and
+Both HTTP paths omit a separate user preference and the server process
+culture. Pseudo-locales require explicit enablement.
+
+The [automation MCP server](../../test/service/Start-FrameworkMcpServer.ps1) and
 [workload MCP server](../../test/service/Start-WorkloadMcpServer.ps1)
 use the operator formatter for tool descriptions.
 
 ## Status browser exchange
 
-Suppose `language: auto` and the browser sends
-`Accept-Language: pt-PT`. The [host service](../../test/service/Invoke-HostServiceRuntime.ps1)
-resolves the request to `pt-BR`, fills the
-[status page's marked text and attributes](../../test/status/index.html),
-and hashes the localized HTML for its ETag.
+With `language: auto`, a browser asking for `pt-PT` receives
+`pt-BR`. The [host service](../../test/service/Start-HostServiceListener.ps1)
+uses [Test.Locale](../../test/modules/Test.Locale.psm1) to select the language
+and [Test.Catalog](../../test/modules/Test.Catalog.psm1) to escape and fill
+the [status page's marked text and attributes](../../test/status/index.html).
+It computes the ETag over the localized bytes.
 
 ```mermaid
 sequenceDiagram
     participant browser as Browser
-    participant host-service as Host service
-    participant test-locale as Test.Locale
-    participant yuruna-common as yuruna.common.js
-    browser->>host-service: GET index.html, pt-PT
-    host-service->>test-locale: auto and pt-PT
-    test-locale-->>host-service: pt-BR, ltr, http
-    host-service-->>browser: Localized HTML and ETag
-    browser->>host-service: GET yuruna.common.js
-    host-service-->>browser: Runtime with English
+    participant start-host-service-listener-ps1 as Host service
+    participant test-locale-psm1 as Test.Locale
+    participant test-catalog-psm1 as Test.Catalog
+    participant yuruna-common-js as yuruna.common.js
+    participant yuruna-i18n-js as Browser kernel
+    browser->>start-host-service-listener-ps1: GET index.html, pt-PT
+    start-host-service-listener-ps1->>test-locale-psm1: auto and pt-PT
+    test-locale-psm1-->>start-host-service-listener-ps1: pt-BR, ltr, http
+    start-host-service-listener-ps1->>test-catalog-psm1: Render pt-BR labels
+    test-catalog-psm1-->>start-host-service-listener-ps1: Escaped HTML
+    start-host-service-listener-ps1-->>browser: Localized HTML and ETag
+    browser->>start-host-service-listener-ps1: GET yuruna.common.js
+    start-host-service-listener-ps1-->>browser: Runtime with English
     opt Non-English status page
-        browser->>host-service: GET hashed catalog
-        host-service-->>browser: Selected JavaScript table
-        browser->>browser: Register translated messages
+        browser->>start-host-service-listener-ps1: GET hashed catalog
+        start-host-service-listener-ps1-->>browser: Selected JavaScript table
+        browser->>browser: Populate YurunaCatalog
     end
-    browser->>yuruna-common: DOMContentLoaded
-    yuruna-common->>yuruna-common: Read document locale
+    browser->>yuruna-common-js: DOMContentLoaded
+    yuruna-common-js->>yuruna-i18n-js: Initialize from document
 ```
 
 The HTML carries `lang="pt-BR"`, `dir="ltr"`,
-`data-yuruna-requested-language="pt-PT"` and
+`data-yuruna-requested-language="pt-PT"`, and
 `data-yuruna-locale-source="http"`. The
-[server-side formatter](../../test/modules/Test.Catalog.psm1) escapes
-catalog text before inserting it into the page.
-[`yuruna.common.js`](../../test/status/yuruna.common.js) initializes the
-[kernel](../../globalization/kernel/yuruna.i18n.js) from the document.
-The [translated script](../../globalization/generated/browser/pt-BR.status.js)
-registers its messages before the page handles `DOMContentLoaded`. The
-first initialization fixes the locale for dynamic labels such as Pause
-and Resume.
-
-The host inserts the extra script only on non-English pages that load
-`yuruna.common.js`. A transcript without that script receives the language
-metadata without a catalog download.
+[translated script](../../globalization/generated/browser/pt-BR.status.js)
+registers messages before [yuruna.common.js](../../test/status/yuruna.common.js)
+initializes the [kernel](../../globalization/kernel/yuruna.i18n.js) on page
+readiness. The first initialization fixes the locale for dynamic labels
+such as Pause and Resume. A transcript without `yuruna.common.js`
+receives the language metadata without the extra catalog download.
 
 ## Go pages and response caching
 
 The [Go page store](../../test/extension/extension-sdk/i18n/page.go)
-prepares variants keyed by page name, resolved tag, requested tag, and
-source. A request for `pt-PT` and one for `pt-BR` can share translated
+prepares variants keyed by page name, resolved tag, requested tag,
+and source. A request for `pt-PT` and one for `pt-BR` can share translated
 text while carrying different request metadata. A page lookup selects
 the matching representation before the handler checks `If-None-Match`.
 
@@ -148,46 +152,47 @@ selects the encoding and ETag.
 ```mermaid
 sequenceDiagram
     participant browser as Browser
-    participant negotiator as Negotiator
-    participant handlers as HTTP handlers
-    participant assets as Asset store
-    browser->>negotiator: GET /
-    negotiator->>handlers: Request with locale
-    handlers->>assets: Select board variant
-    assets-->>handlers: Prepared board
-    handlers->>handlers: Set language headers
-    handlers->>assets: Negotiate encoding
+    participant negotiator as HTTP negotiator
+    participant handlers-go as Pool handlers
+    participant assets-go as Asset store
+    browser->>negotiator: GET /, pt-PT
+    negotiator->>handlers-go: Request with pt-BR
+    handlers-go->>assets-go: Select board.html variant
+    assets-go-->>handlers-go: Prepared board
+    handlers-go->>handlers-go: Set language headers
+    handlers-go->>assets-go: Select encoding and ETag
     alt If-None-Match matches
-        assets-->>browser: 304 with ETag
-    else New representation
-        assets-->>browser: 200 with HTML
+        assets-go-->>browser: 304 with ETag
+    else Missing or different ETag
+        assets-go-->>browser: 200 with HTML
     end
     opt Diagnostics request
         browser->>negotiator: GET /api/diagnostics
-        negotiator->>handlers: Request with locale
-        handlers-->>browser: Localized JSON
+        negotiator->>handlers-go: Request with locale
+        handlers-go-->>browser: Localized JSON
     end
 ```
 
-The [pool control MCP registry](../../test/extension/pool-control-service/server/internal/httpsrv/mcp.go)
+A second request negotiates independently, including a call to
+`/api/diagnostics`. The [pool control MCP registry](../../test/extension/pool-control-service/server/internal/httpsrv/mcp.go)
 also exposes diagnostics. Its [route adapter](../../test/extension/extension-sdk/mcp/mcp.go)
 passes the incoming context to the wrapped HTTP handler.
 
 ### Catalog delivery and validators
 
 Negotiated HTML carries `Content-Language` and `Vary: Accept-Language`,
-including on a `304`. The pool control service adds `Vary: Accept-Encoding` and keeps
-distinct ETags for gzip and uncompressed bytes. A hashed catalog URL
-already identifies its bytes, so it can be cached as immutable.
+including on a `304`. The pool control service adds `Vary: Accept-Encoding`
+and keeps separate ETags for gzip and uncompressed bytes. A hashed catalog
+URL identifies its bytes and can be cached as immutable.
 
 | Surface | Delivery |
 | --- | --- |
-| [Host status](../../test/service/Invoke-HostServiceRuntime.ps1) | English in `yuruna.common.js`, other locales in `<tag>.<hash>.status.js` |
+| [Host status](../../test/service/Start-HostServiceListener.ps1) | English in `yuruna.common.js`, other locales in `<tag>.<hash>.status.js` |
 | [Pool control service](../../test/extension/pool-control-service/server/internal/httpsrv/assets.go) | Shared runtime plus `<tag>.<hash>.pool.js` for other locales |
-| [Stash](../../test/extension/stash-service/server/internal/httpsrv/localization.go) and [download agent](../../test/extension/download-agent-service/server/internal/httpsrv/localization.go) | [Shared page support](../../test/extension/extension-sdk/webui/localized.go) adds `locale.<hash>.js` after `common.js` for other locales |
+| [Stash service](../../test/extension/stash-service/server/internal/httpsrv/localization.go) and [download agent](../../test/extension/download-agent-service/server/internal/httpsrv/localization.go) | [Shared page support](../../test/extension/extension-sdk/webui/localized.go) adds `locale.<hash>.js` after `common.js` for other locales |
 | [Caching proxy](../../test/extension/caching-proxy-service/localization.go) and [parser](../../test/extension/caching-proxy-parser-service/localization.go) | Prepared dashboard HTML includes the kernel and selected messages inline |
 
-The [Syzygy landing page](../../test/extension/caching-proxy-service/landing.go)
+The [Syzygy landing page](../../test/extension/caching-proxy-service/lab_dashboard.go)
 renders on each request with `Cache-Control: no-store`. Its Storage section
 translates labels and missing-value messages while escaping the actual
 paths and account names. The
@@ -207,39 +212,40 @@ description leaves the authored `step` unchanged. For example, the
 
 The Text-to-SQL web app has its own
 [ASP.NET request localization](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Program.cs)
-for the same four supported cultures with `en-US` as default. The diagram
-follows an invalid model decision from the
+for the same four supported cultures with `en-US` as default. A response
+that supplies both SQL and a refusal reason fails validation. Follow the
+request from the
 [page model](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Pages/Index.cshtml.cs)
 through the [orchestrator](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Services/AgentOrchestrator.cs)
-and [decision validator](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Services/ILlmClient.cs).
+and [decision validator](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Services/ISqlGenerator.cs).
 
 ```mermaid
 sequenceDiagram
     participant browser as Browser
-    participant request-localization as ASP.NET
-    participant index as Razor page
-    participant agent-orchestrator as AgentOrchestrator
-    participant llm-decision as LlmDecision
-    participant service-messages as ServiceMessages
+    participant request-localization as ASP.NET localization
+    participant index-cshtml-cs as Index page
+    participant agent-orchestrator-cs as AgentOrchestrator
+    participant sql-decision as SqlDecision
+    participant service-messages-cs as ServiceMessages
     browser->>request-localization: Submit question
-    request-localization->>index: Set request cultures
-    index->>agent-orchestrator: RunAsync
-    agent-orchestrator->>llm-decision: Validate decision
-    llm-decision->>service-messages: InvalidDecision
-    service-messages-->>llm-decision: Localized message
-    llm-decision-->>agent-orchestrator: LlmClientException
-    agent-orchestrator-->>index: Failed generation step
-    index-->>browser: Page with failure
+    request-localization->>index-cshtml-cs: Set request cultures
+    index-cshtml-cs->>agent-orchestrator-cs: RunAsync
+    agent-orchestrator-cs->>sql-decision: Validate generated decision
+    sql-decision->>service-messages-cs: InvalidDecision
+    service-messages-cs-->>sql-decision: Localized message
+    sql-decision-->>agent-orchestrator-cs: LlmClientException
+    agent-orchestrator-cs-->>index-cshtml-cs: Failed generation step
+    index-cshtml-cs-->>browser: Page with failure
 ```
 
 [ServiceMessages](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Services/ServiceMessages.cs)
 selects a string by UI culture and formats it with the current culture.
 The [agent timeline](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Pages/Index.cshtml)
-shows the localized exception in the failed step's note. The
+shows the translated exception in the failed step's note. The summary
+still reads `SQL generation failed (LLM/API error).` The
 [Text-to-SQL layout](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Pages/Shared/_Layout.cshtml)
 and [website layout](https://github.com/alissonsol/yuruna-project/blob/main/example/website/components/frontend/website/Pages/Shared/_Layout.cshtml)
-both declare `lang="en"`. Service message localization leaves the page
-labels in English.
+both declare `lang="en"`. Their page labels remain in English.
 
 ## Translation interchange
 
@@ -270,6 +276,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 [Architecture](../architecture.md) | [Design overview](README.md)

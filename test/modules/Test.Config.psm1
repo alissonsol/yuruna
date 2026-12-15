@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c1e552-e3c2-4c54-b73a-ac2577a100fc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,13 +33,13 @@ Import-Module (Join-Path $PSScriptRoot 'Test.Hash.psm1') -Global -Force
 # path, and on a case-sensitive file system two paths differing only in case are
 # DIFFERENT files that must not share a slot (the default @{} literal is case-
 # insensitive). Bounded by a small FIFO cap -- the resolved-config-path set is normally
-# small (the sequence files and snippet libraries Test-Config scans), so the cap is a
+# small (the sequence files and snippet libraries Test-RunnerConfig scans), so the cap is a
 # safety net against unbounded growth, not a hot path.
 $script:TestConfigCacheMax = 64
 function Initialize-TestConfigCacheStore {
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseLiteralInitializerForHashtable', '',
-        Justification = 'A case-SENSITIVE Ordinal comparer is required so case-distinct paths on a case-sensitive filesystem do not share a cache slot; the @{} literal PSSA prefers here is case-insensitive, so the literal initializer is unusable.')]
+        Justification = 'A case-SENSITIVE Ordinal comparer is required so case-distinct paths on a case-sensitive file system do not share a cache slot; the @{} literal PSSA prefers here is case-insensitive, so the literal initializer is unusable.')]
     param()
     $script:TestConfigCache      = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
     $script:TestConfigCacheOrder = [System.Collections.Generic.List[string]]::new()
@@ -251,17 +251,17 @@ function Resolve-CleanupVMNamePrefix {
         Return every VM-name prefix the framework may stop and remove.
     .DESCRIPTION
         Single source of truth for "which VMs are disposable", consumed by
-        the cycle-start sweep, the teardown sweep and Remove-TestVMFiles.
+        the cycle-start sweep, the teardown sweep and Remove-TestVM.
 
-        The test-VM prefix (vmStart.testVmNamePrefix, default "test-") is
+        The test-VM prefix (vmStart.testVMNamePrefix, default "test-") is
         ALWAYS included, whatever else is configured. A project adds its own
-        names through vmStart.cleanupVmNamePrefixes; if that list replaced
+        names through vmStart.cleanupVMNamePrefixes; if that list replaced
         the test prefix instead of extending it, an operator who set it
         would stop sweeping the framework's own guests and they would
         accumulate every cycle -- the exact regression the sweep exists to
         prevent.
 
-        cleanupVmNamePrefixes accepts a list or a bare string, because a
+        cleanupVMNamePrefixes accepts a list or a bare string, because a
         single-entry YAML list is easy to write as a scalar and silently
         matching nothing would be worse than accepting both.
     .PARAMETER VmStart
@@ -277,11 +277,11 @@ function Resolve-CleanupVMNamePrefix {
     $testPrefix = 'test-'
     $extra = @()
     if ($VMStart -is [System.Collections.IDictionary]) {
-        if ($VMStart.Contains('testVmNamePrefix') -and $VMStart['testVmNamePrefix']) {
-            $testPrefix = [string]$VMStart['testVmNamePrefix']
+        if ($VMStart.Contains('testVMNamePrefix') -and $VMStart['testVMNamePrefix']) {
+            $testPrefix = [string]$VMStart['testVMNamePrefix']
         }
-        if ($VMStart.Contains('cleanupVmNamePrefixes') -and $VMStart['cleanupVmNamePrefixes']) {
-            $extra = @($VMStart['cleanupVmNamePrefixes'])
+        if ($VMStart.Contains('cleanupVMNamePrefixes') -and $VMStart['cleanupVMNamePrefixes']) {
+            $extra = @($VMStart['cleanupVMNamePrefixes'])
         }
     }
     $ordered = [System.Collections.Generic.List[string]]::new()
@@ -302,7 +302,7 @@ function Get-YurunaHostServiceSeed {
         Host-service port for a guest seed, plus the parsed config the
         caller almost always needs next.
     .DESCRIPTION
-        Every New-VM.ps1 bakes the host-service address into its guest
+        Every New-GuestVM.ps1 bakes the host-service address into its guest
         seed. Resolve the runner's selected configuration and read the
         corresponding host or Syzygy service port from it.
 

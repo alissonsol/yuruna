@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 428f620a-6793-4a91-af55-61a1a07b3e6c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 BeforeAll {
     $repoRoot = Split-Path (Split-Path $PSScriptRoot)
-    Import-Module (Join-Path $repoRoot 'automation/Import.Yaml.psm1') -Force
+    Import-Module (Join-Path $repoRoot 'automation/Yuruna.Yaml.psm1') -Force
     Import-Module (Join-Path $repoRoot 'automation/Yuruna.Component.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
@@ -403,7 +403,7 @@ Start-Sleep -Milliseconds 50
         $root = Join-Path $TestDrive 'expanded-command-secret'
         $env:YURUNA_REGISTRY_PASSWORD = 'private-expanded-command-value'
         New-ComponentExecutionFixture -Root $root -Build 'throw "$env:YURUNA_REGISTRY_PASSWORD"'
-        $yaml = ConvertFrom-File "$root/config/lab/components.yml"
+        $yaml = Read-YamlFile "$root/config/lab/components.yml"
         $yaml.globalVariables['YURUNA_REGISTRY_PASSWORD'] = $env:YURUNA_REGISTRY_PASSWORD
         Set-Content -LiteralPath "$root/config/lab/components.yml" -Value (ConvertTo-Yaml $yaml)
         $emitted = @(Publish-ComponentList $root lab -Debug *>&1)

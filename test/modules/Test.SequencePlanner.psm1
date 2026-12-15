@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 423c7308-8393-45aa-a74f-97c52bf1c3df
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,8 +26,8 @@
     sequence names. Each guest sequence has a guestPrerequisites map keyed by OS,
     pointing at one or more prerequisite sequences. Walking the prereq
     graph depth-first produces an ordered chain ending in the top-level
-    sequence; partitioning by name prefix yields the start (Start-GuestOS)
-    and workload (Start-GuestWorkload) lists per (top-level, guest) pair.
+    sequence; partitioning by name prefix yields the start (Invoke-GuestOSSequence)
+    and workload (Invoke-GuestWorkloadSequence) lists per (top-level, guest) pair.
 
     A guest can appear in multiple chains (one per top-level it serves).
     The runner currently merges all sequences for the same guest into a
@@ -181,7 +181,7 @@ function Get-ProjectLabelMap {
 
 # Internal helper: $true when a parsed sequence is an orchestration sequence
 # (no `guestPrerequisites:`, a nonempty `steps:`, first step action InvokeTestSequence).
-# Inlined mirror of Test.Orchestrator\Test-IsOrchestrationSequence so the planner
+# Inlined mirror of Test.Orchestrator\Test-OrchestrationSequence so the planner
 # classifies entries without a runtime dependency on Test.Orchestrator (keeps this
 # module unit-testable in isolation). Keep in sync with that canonical predicate.
 function Test-PlannerSequenceIsOrchestration {
@@ -197,14 +197,14 @@ function Test-PlannerSequenceIsOrchestration {
 # Internal helper: depth-first walk of a sequence's prereq chain for a
 # specific guest OS. Adds each visited sequence to $Chain in dependency
 # order (deepest prereqs first) and uses $Visited to skip duplicates.
-function Add-CyclePrereqChainEntry {
+function Add-DependencyChainEntry {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$SequenceName,
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][string]$SequencesDir,
-        [string]$HostType,
-        [Parameter(Mandatory)][string]$OsKey,
+        [string]$HostPlatform,
+        [Parameter(Mandatory)][string]$OSKey,
         [Parameter(Mandatory)]$Chain,
         [Parameter(Mandatory)]$Visited,
         [string[]]$Visiting = @()
@@ -217,21 +217,21 @@ function Add-CyclePrereqChainEntry {
     }
     if ($Visited.Contains($SequenceName)) { return }
     $Visiting = @($Visiting) + $SequenceName
-    $path = Resolve-SequencePath -SequencesDir $SequencesDir -Name $SequenceName -HostType $HostType -RepoRoot $RepoRoot
+    $path = Resolve-SequencePath -SequencesDir $SequencesDir -Name $SequenceName -HostPlatform $HostPlatform -RepoRoot $RepoRoot
     if (-not $path) {
         # PlannerFatal so the runner's Resolve-CyclePlan catch hits the
         # banner branch instead of degrading to legacy guestSequence on a
         # silent typo. List the actual searched locations so the operator
         # sees every probed path -- a single "resolved path: <X>" naming
         # the last-attempted file would be misleading.
-        $searched = Get-SequenceSearchPath -SequencesDir $SequencesDir -Name $SequenceName -HostType $HostType -RepoRoot $RepoRoot
+        $searched = Get-SequenceSearchPath -SequencesDir $SequencesDir -Name $SequenceName -HostPlatform $HostPlatform -RepoRoot $RepoRoot
         $list = Format-SequenceSearchList -Item $searched
         throw (New-SequencePlannerException -Key 'exceptions.runner_f1bde95b1f050137' -Arguments @{ sequenceName = "$SequenceName"; list = "$list" })
     }
     $seq = Read-SequenceFile -Path $path
-    if ($seq.guestPrerequisites -and $seq.guestPrerequisites.Contains($OsKey)) {
-        foreach ($prereq in $seq.guestPrerequisites[$OsKey]) {
-            Add-CyclePrereqChainEntry -SequenceName $prereq -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostType $HostType -OsKey $OsKey -Chain $Chain -Visited $Visited -Visiting $Visiting
+    if ($seq.guestPrerequisites -and $seq.guestPrerequisites.Contains($OSKey)) {
+        foreach ($prereq in $seq.guestPrerequisites[$OSKey]) {
+            Add-DependencyChainEntry -SequenceName $prereq -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostPlatform $HostPlatform -OSKey $OSKey -Chain $Chain -Visited $Visited -Visiting $Visiting
         }
     }
     [void]$Visited.Add($SequenceName)
@@ -317,14 +317,14 @@ function Add-CyclePlanEntriesForTopLevel {
         [Parameter(Mandatory)][string]$TopName,
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][string]$SequencesDir,
-        [string]$HostType,
+        [string]$HostPlatform,
         [string]$SourceLabel = '',
         [AllowNull()]$PerGuestOverrides,
         [AllowNull()][string[]]$RestrictGuests
     )
-    $topPath = Resolve-SequencePath -SequencesDir $SequencesDir -Name $TopName -HostType $HostType -RepoRoot $RepoRoot
+    $topPath = Resolve-SequencePath -SequencesDir $SequencesDir -Name $TopName -HostPlatform $HostPlatform -RepoRoot $RepoRoot
     if (-not $topPath) {
-        $searched = Get-SequenceSearchPath -SequencesDir $SequencesDir -Name $TopName -HostType $HostType -RepoRoot $RepoRoot
+        $searched = Get-SequenceSearchPath -SequencesDir $SequencesDir -Name $TopName -HostPlatform $HostPlatform -RepoRoot $RepoRoot
         $list = Format-SequenceSearchList -Item $searched
         throw (New-SequencePlannerException -Key 'exceptions.runner_d72dd7b3536de5e5' -Arguments @{ topName = "$TopName"; sourceLabel = "$(if ($SourceLabel) { " $SourceLabel" })"; list = "$list" })
     }
@@ -347,7 +347,7 @@ function Add-CyclePlanEntriesForTopLevel {
         $chain   = New-Object System.Collections.Generic.List[string]
         $visited = [System.Collections.Generic.HashSet[string]]::new()
         try {
-            Add-CyclePrereqChainEntry -SequenceName $TopName -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostType $HostType -OsKey $osKey -Chain $chain -Visited $visited
+            Add-DependencyChainEntry -SequenceName $TopName -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostPlatform $HostPlatform -OSKey $osKey -Chain $chain -Visited $visited
         } catch {
             # PlannerFatal (duplicate project sequence file) MUST propagate.
             if (Test-SequencePlannerFailure -ErrorObject $_) { throw }
@@ -355,7 +355,7 @@ function Add-CyclePlanEntriesForTopLevel {
             continue
         }
         $paths = [ordered]@{}
-        foreach ($name in $chain) { $paths[$name] = Resolve-SequencePath -SequencesDir $SequencesDir -Name $name -HostType $HostType -RepoRoot $RepoRoot }
+        foreach ($name in $chain) { $paths[$name] = Resolve-SequencePath -SequencesDir $SequencesDir -Name $name -HostPlatform $HostPlatform -RepoRoot $RepoRoot }
         $context = Get-SequenceChainContext -Chain $chain -Paths $paths
         $startSeqs = $context.Start; $workSeqs = $context.Work; $effectiveVars = $context.Variables
         # Per-guest overrides layer ON TOP of the cascade (override wins).
@@ -405,8 +405,8 @@ function Add-CyclePlanEntriesForTopLevel {
       - topLevel:          the top-level sequence name from the cycle config
       - guestKey:          "guest.<os>"
       - fullChain:         dependency-ordered sequence names (start* first, top-level last)
-      - startSequences:    chain entries matching ^start\. (run during Start-GuestOS)
-      - workloadSequences: every other chain entry (run during Start-GuestWorkload)
+      - startSequences:    chain entries matching ^start\. (run during Invoke-GuestOSSequence)
+      - workloadSequences: every other chain entry (run during Invoke-GuestWorkloadSequence)
 
     A missing top-level or unresolvable prereq is logged and skipped -- the
     rest of the plan still runs. The runner is responsible for handling
@@ -419,7 +419,7 @@ function Resolve-CyclePlan {
     param(
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][string]$SequencesDir,
-        [string]$HostType
+        [string]$HostPlatform
     )
     $cycleCfg = Get-CycleConfig -RepoRoot $RepoRoot
     $entries = New-Object System.Collections.Generic.List[Object]
@@ -430,7 +430,7 @@ function Resolve-CyclePlan {
         # to `.yml` shouldn't break those clones.
         $topName = ([string]$raw) -replace '\.(ya?ml|json)$',''
         Add-CyclePlanEntriesForTopLevel -Entries $entries -TopName $topName -RepoRoot $RepoRoot `
-            -SequencesDir $SequencesDir -HostType $HostType -SourceLabel $srcLabel
+            -SequencesDir $SequencesDir -HostPlatform $HostPlatform -SourceLabel $srcLabel
     }
     # Wrap in @() at return so a single entry doesn't unwrap to scalar.
     return ,@($entries.ToArray())
@@ -457,13 +457,13 @@ function Get-CycleOrchestrationList {
     param(
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][string]$SequencesDir,
-        [string]$HostType
+        [string]$HostPlatform
     )
     $cycleCfg = Get-CycleConfig -RepoRoot $RepoRoot
     $list = New-Object System.Collections.Generic.List[Object]
     foreach ($raw in $cycleCfg.sequences) {
         $name = ([string]$raw) -replace '\.(ya?ml|json)$',''
-        $path = Resolve-SequencePath -SequencesDir $SequencesDir -Name $name -HostType $HostType -RepoRoot $RepoRoot
+        $path = Resolve-SequencePath -SequencesDir $SequencesDir -Name $name -HostPlatform $HostPlatform -RepoRoot $RepoRoot
         if (-not $path) { continue }
         $seq = Read-SequenceFile -Path $path
         if (Test-PlannerSequenceIsOrchestration -Sequence $seq) {
@@ -544,7 +544,7 @@ function Get-CyclePlanSequenceList {
     single VM lifecycle and concatenates the chains in plan order, with
     duplicate sequence names suppressed. Returns a hashtable with
     startSequences and workloadSequences arrays for the runner to feed
-    into Start-GuestOS and Start-GuestWorkload.
+    into Invoke-GuestOSSequence and Invoke-GuestWorkloadSequence.
 #>
 function Get-CyclePlanSequencesForGuest {
     param(
@@ -559,7 +559,7 @@ function Get-CyclePlanSequencesForGuest {
     # effectiveVariables win for keys they share (plan order = order top-
     # levels appear in project/test/test.runner.yml). Other entries fill
     # in keys the first one didn't declare. The 'username' and 'hostname'
-    # shortcuts are surfaced separately because both feed New-VM directly
+    # shortcuts are surfaced separately because both feed New-YurunaVM directly
     # (the cloud-init account and the guest's local-hostname).
     $mergedVars     = [ordered]@{}
     $mergedUsername = ''
@@ -624,7 +624,7 @@ function Get-CyclePlanSequencesForGuest {
     convention is that every workload declares the prereq it needs), the
     chain degenerates to the sequence itself.
 
-    -OsKey is optional; absent, the first key of the sequence's own
+    -OSKey is optional; absent, the first key of the sequence's own
     `guestPrerequisites:` map is used. Pass it explicitly when a sequence supports
     more than one OS and the caller wants a specific one (Debug-TestSequence
     derives it from the resolved GuestKey, stripping the "guest." prefix).
@@ -638,24 +638,24 @@ function Get-CyclePlanSequencesForGuest {
     Prereqs outside both standard search paths still fail with the usual
     PlannerFatal error.
 #>
-function Resolve-NamedSequenceChain {
+function Resolve-SequenceDependencyChain {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][string]$SequencesDir,
-        [string]$HostType,
+        [string]$HostPlatform,
         [Parameter(Mandatory)][string]$SequenceName,
-        [string]$OsKey,
+        [string]$OSKey,
         [string]$TopLevelPath
     )
     # Top-level: prefer the explicit override (Debug-TestSequence path-form),
     # fall back to Resolve-SequencePath for the name form.
     $topPath = if ($TopLevelPath) { $TopLevelPath } else {
-        Resolve-SequencePath -SequencesDir $SequencesDir -Name $SequenceName -HostType $HostType -RepoRoot $RepoRoot
+        Resolve-SequencePath -SequencesDir $SequencesDir -Name $SequenceName -HostPlatform $HostPlatform -RepoRoot $RepoRoot
     }
     if (-not $topPath -or -not (Test-Path -LiteralPath $topPath)) {
-        $searched = Get-SequenceSearchPath -SequencesDir $SequencesDir -Name $SequenceName -HostType $HostType -RepoRoot $RepoRoot
+        $searched = Get-SequenceSearchPath -SequencesDir $SequencesDir -Name $SequenceName -HostPlatform $HostPlatform -RepoRoot $RepoRoot
         $list = Format-SequenceSearchList -Item $searched
         throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_6c293b52d562e7c0' -Arguments @{ sequenceName = "$SequenceName"; list = "$list" })
     }
@@ -664,17 +664,17 @@ function Resolve-NamedSequenceChain {
     # Resolve the OS key once. Sequences without guest prerequisites are run
     # standalone (no prereq chain); the operator sees just the named
     # sequence in the printed plan.
-    if (-not $OsKey) {
+    if (-not $OSKey) {
         if ($topSeq.guestPrerequisites -and $topSeq.guestPrerequisites.Keys.Count -gt 0) {
-            $OsKey = @($topSeq.guestPrerequisites.Keys)[0]
+            $OSKey = @($topSeq.guestPrerequisites.Keys)[0]
         }
     }
 
-    $guestKey = if ($OsKey) { "guest.$OsKey" } else { '' }
+    $guestKey = if ($OSKey) { "guest.$OSKey" } else { '' }
 
     # Only the top-level sequence runs without an OS key. chainPaths is
     # still populated so callers can use one lookup path.
-    if (-not $OsKey) {
+    if (-not $OSKey) {
         $vars = if ($topSeq.variables) { $topSeq.variables } else { [ordered]@{} }
         $uname = if ($vars -is [System.Collections.IDictionary] -and $vars.Contains('username')) { [string]$vars['username'] } else { '' }
         $hname = if ($vars -is [System.Collections.IDictionary] -and $vars.Contains('hostname')) { [string]$vars['hostname'] } else { '' }
@@ -700,15 +700,15 @@ function Resolve-NamedSequenceChain {
 
     # Walk the top-level's prereqs depth-first; append the top-level
     # ourselves at the end. This avoids handing the entry-point name to
-    # Add-CyclePrereqChainEntry, whose first call is `Resolve-SequencePath`
+    # Add-DependencyChainEntry, whose first call is `Resolve-SequencePath`
     # -- which would override $TopLevelPath if the named sequence happens
     # to be resolvable by some other lookup tier (and would fail outright
     # when the project tree is not under <RepoRoot>/project/).
     $chain   = New-Object System.Collections.Generic.List[string]
     $visited = [System.Collections.Generic.HashSet[string]]::new()
-    if ($topSeq.guestPrerequisites -and $topSeq.guestPrerequisites.Contains($OsKey)) {
-        foreach ($prereq in $topSeq.guestPrerequisites[$OsKey]) {
-            Add-CyclePrereqChainEntry -SequenceName $prereq -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostType $HostType -OsKey $OsKey -Chain $chain -Visited $visited
+    if ($topSeq.guestPrerequisites -and $topSeq.guestPrerequisites.Contains($OSKey)) {
+        foreach ($prereq in $topSeq.guestPrerequisites[$OSKey]) {
+            Add-DependencyChainEntry -SequenceName $prereq -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostPlatform $HostPlatform -OSKey $OSKey -Chain $chain -Visited $visited
         }
     }
     [void]$visited.Add($SequenceName)
@@ -723,7 +723,7 @@ function Resolve-NamedSequenceChain {
         if ($s -eq $SequenceName) {
             $paths[$s] = $topPath
         } else {
-            $paths[$s] = Resolve-SequencePath -SequencesDir $SequencesDir -Name $s -HostType $HostType -RepoRoot $RepoRoot
+            $paths[$s] = Resolve-SequencePath -SequencesDir $SequencesDir -Name $s -HostPlatform $HostPlatform -RepoRoot $RepoRoot
         }
     }
 
@@ -747,4 +747,4 @@ function Resolve-NamedSequenceChain {
     }
 }
 
-Export-ModuleMember -Function Resolve-ProjectLabel, Get-ProjectLabelMap, Get-CycleConfigPath, Get-CycleConfig, Resolve-CyclePlan, Get-CycleOrchestrationList, Get-CyclePlanGuestList, Get-CyclePlanSequenceList, Get-CyclePlanSequencesForGuest, Resolve-NamedSequenceChain
+Export-ModuleMember -Function Resolve-ProjectLabel, Get-ProjectLabelMap, Get-CycleConfigPath, Get-CycleConfig, Resolve-CyclePlan, Get-CycleOrchestrationList, Get-CyclePlanGuestList, Get-CyclePlanSequenceList, Get-CyclePlanSequencesForGuest, Resolve-SequenceDependencyChain

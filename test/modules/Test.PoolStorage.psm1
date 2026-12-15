@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42273fc7-eee1-4ff4-9191-32ad482e41dd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -47,7 +47,7 @@ $script:PoolStorageProjectionSample        = 5
 $script:PoolStorageProjectionFloorBytes    = 1GB
 
 # The bound on waiting for the detached push forwarder to finish reading the
-# cycle folder before move mode deletes it (Get-OuterPoolStoragePushWait reads
+# cycle folder before move mode deletes it (Get-OuterPoolStoragePushWaitSeconds reads
 # it). The move phase itself has no overall deadline; each copy is bounded by
 # PoolStorageCopyTimeoutSeconds above.
 $script:PoolStoragePushDrainWaitSeconds    = 120
@@ -1006,7 +1006,7 @@ function Resolve-YurunaConfigDoc {
 # Tolerant boolean coercion for config-sourced values. A raw [bool] cast is wrong
 # here: [bool]'false' is $true in PowerShell, so a YAML value quoted by an operator
 # ('false') would read as ON -- and moveLogsToPoolStorage gates the deletion of the
-# only local copy of a cycle's results. Test-Config.ps1 carries its own copy of this
+# only local copy of a cycle's results. Test-RunnerConfig.ps1 carries its own copy of this
 # logic (ConvertTo-YurunaBool); the two are duplicated deliberately rather than
 # introducing a cross-module dependency for a single key.
 function ConvertTo-PoolStorageBool {
@@ -1121,8 +1121,8 @@ function Get-YurunaStashStorageConfig {
     }
 }
 
-# --- REGION: Get-YurunaImagesStorageMode
-function Get-YurunaImagesStorageMode {
+# --- REGION: Get-ImageStorageMode
+function Get-ImageStorageMode {
     <# .SYNOPSIS
     Return the advertised storage mode for a Syzygy with configured images.
     #>
@@ -1131,25 +1131,27 @@ function Get-YurunaImagesStorageMode {
     param([AllowNull()]$Config)
     $storage = if ($Config -is [Collections.IDictionary]) { $Config['networkStorage'] }
     if ($storage -isnot [Collections.IDictionary] -or
-        [string]::IsNullOrWhiteSpace([string]$storage['imagesStorageNetworkPath'])) { return '' }
+        [string]::IsNullOrWhiteSpace([string]$storage['imageStorageNetworkPath'])) { return '' }
     if ([string]::IsNullOrWhiteSpace([string]$storage['labStorageRoot'])) { return 'nas' }
     return 'local'
 }
 
-# --- REGION: Get-YurunaImagesDownloadLimit
-function Get-YurunaImagesDownloadLimit {
+# --- REGION: Get-ImageDownloadHeadStartSeconds
+function Get-ImageDownloadHeadStartSeconds {
     <# .SYNOPSIS
     Return the configured whole number of seconds for the primary NAS attempt.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
+        Justification = 'Seconds specifies the unit of one duration.')]
     [CmdletBinding()]
     [OutputType([int])]
     param([AllowNull()][Collections.IDictionary]$Storage)
-    if (-not $Storage -or -not $Storage.Contains('single-download-limit')) { return 10800 }
-    $value = $Storage['single-download-limit']
+    if (-not $Storage -or -not $Storage.Contains('downloadHeadStartSeconds')) { return 10800 }
+    $value = $Storage['downloadHeadStartSeconds']
     $seconds = 0
     if ($value -isnot [int] -and $value -isnot [long] -or
         ([string]$value -notmatch '\A[1-9][0-9]*\z') -or -not [int]::TryParse([string]$value, [ref]$seconds)) {
-        throw 'networkStorage.single-download-limit must be a positive integer number of seconds.'
+        throw 'networkStorage.downloadHeadStartSeconds must be a positive integer number of seconds.'
     }
     return $seconds
 }
@@ -1167,7 +1169,7 @@ function Assert-YurunaImagesNasPath {
     )
     $path = (Get-PoolStorageUncPath -Path $NetworkPath -Style unix).TrimEnd('/')
     if ($path -inotmatch '\A//[^/@\s]+/[^/]+/yuruna\.images\z' -or $path -match '(?:^|/)\.{1,2}(?:/|$)') {
-        throw 'networkStorage.imagesStorageNetworkPath must be yuruna.images directly under the NAS share root.'
+        throw 'networkStorage.imageStorageNetworkPath must be yuruna.images directly under the NAS share root.'
     }
     $parts = $path.TrimStart('/').Split('/', 2)
     foreach ($key in 'poolStorageNetworkPath', 'stashStorageNetworkPath') {
@@ -1190,21 +1192,21 @@ function Assert-YurunaImagesNasPath {
     }
 }
 
-# --- REGION: Get-YurunaImagesStorageConfig
-function Get-YurunaImagesStorageConfig {
+# --- REGION: Get-ImageStorageConfig
+function Get-ImageStorageConfig {
     <# .SYNOPSIS
     Resolve the image share and derive its credential key without reading any password.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([Parameter()][AllowNull()]$Config)
-    if (-not $Config) { $Config = Resolve-YurunaConfigDoc -CallerName 'Get-YurunaImagesStorageConfig' }
+    if (-not $Config) { $Config = Resolve-YurunaConfigDoc -CallerName 'Get-ImageStorageConfig' }
     $storage = if ($Config -is [Collections.IDictionary]) { $Config['networkStorage'] }
     if ($storage -isnot [Collections.IDictionary]) { return $null }
-    $seconds = Get-YurunaImagesDownloadLimit -Storage $storage
-    $path = ([string]$storage['imagesStorageNetworkPath']).Trim()
-    $user = ([string]$storage['imagesStorageNetworkUser']).Trim()
-    $local = ([string]$storage['imagesStorageLocalPath']).Trim()
+    $seconds = Get-ImageDownloadHeadStartSeconds -Storage $storage
+    $path = ([string]$storage['imageStorageNetworkPath']).Trim()
+    $user = ([string]$storage['imageStorageSmbAccount']).Trim()
+    $local = ([string]$storage['imageStorageMountPoint']).Trim()
     if (-not $path -or -not $user -or -not $local) { return $null }
     $local = Expand-YurunaLocalPath -Path $local
     $imagePoint = (Get-PoolStorageComparableMountPoint -Path $local).TrimEnd('/', '\')
@@ -1212,10 +1214,10 @@ function Get-YurunaImagesStorageConfig {
         if (-not $storage[$key]) { continue }
         $otherPoint = (Get-PoolStorageComparableMountPoint -Path (Expand-YurunaLocalPath -Path $storage[$key])).TrimEnd('/', '\')
         if ($imagePoint -ieq $otherPoint) {
-            throw "networkStorage.imagesStorageLocalPath and networkStorage.$key must name distinct mount points."
+            throw "networkStorage.imageStorageMountPoint and networkStorage.$key must name distinct mount points."
         }
     }
-    $shared = (Get-YurunaImagesStorageMode -Config $Config) -eq 'nas'
+    $shared = (Get-ImageStorageMode -Config $Config) -eq 'nas'
     $key = $user
     if ($shared) {
         Assert-YurunaImagesNasPath -NetworkPath $path -Storage $storage
@@ -1241,7 +1243,7 @@ Returns $true when a pool configuration repository location resolves inside this
 The lab token and host configuration sync write the proxy route into
 pool.configurationRepositoryUrl, and the caching proxy serves the LabFolder store
 there, so the route is accepted under any host. Get-PoolConfigurationSeedUrl
-in Test.CachingProxyService.psm1 recognizes the same route; the pattern is
+in Test.CachingProxy.psm1 recognizes the same route; the pattern is
 repeated here so this module stays free of that dependency.
 Drive-letter and UNC paths compare without case, as Windows and SMB do. Host
 POSIX paths compare by case on Linux and without case on Windows and macOS,
@@ -1412,7 +1414,7 @@ Two questions, both of which have to be yes: the mount table shows our share at
 our point (Test-PoolStorageMountEntry), and the mount is usable
 (Test-PoolStorageWriteProbe). The second is what a table-only check cannot
 answer -- a dead SMB mount reads as healthy forever -- and answering it wrong is
-expensive in exactly the place it is asked: setup.ps1's storage gate skips
+expensive in exactly the place it is asked: Invoke-YurunaSetup.ps1's storage gate skips
 standing up storage on a $true, so a dead mount makes the run skip the one step
 that would have fixed it and fail in every later step that touches the share.
 
@@ -1554,7 +1556,7 @@ function Connect-YurunaPoolStorage {
                 $stream = [System.IO.FileStream]::new($credFile, $options)
                 try {
                     if (([int][System.IO.File]::GetUnixFileMode($credFile) -band 0x3F) -ne 0) {
-                        throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_7387b2930b7001c9' -Arguments @{ lASTEXITCODE = 'mode' })
+                        throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_7387b2930b7001c9' -Arguments @{ lastExitCode = 'mode' })
                     }
                     $credBytes = [System.Text.UTF8Encoding]::new($false).GetBytes("username=$($Config.NetworkUser)`npassword=$password`n")
                     $stream.Write($credBytes, 0, $credBytes.Length)
@@ -1964,7 +1966,7 @@ function Get-PoolStorageMountTier {
     try { $pool = Get-YurunaPoolStorageConfig -WarningAction SilentlyContinue; if ($pool) { $tiers += $pool } } catch { Write-Verbose "pool tier: $($_.Exception.Message)" }
     try { $stash = Get-YurunaStashStorageConfig; if ($stash) { $tiers += $stash } } catch { Write-Verbose "stash tier: $($_.Exception.Message)" }
     try {
-        $images = Get-YurunaImagesStorageConfig
+        $images = Get-ImageStorageConfig
         if ($images -and -not $images.SharedNas) { $tiers += $images }
     } catch { Write-Verbose "images tier: $($_.Exception.Message)" }
     return , $tiers
@@ -1996,7 +1998,7 @@ function Get-PoolStorageLinuxSudoHint {
         "Fix (one-time, run as a sudoer -- the unattended runner cannot self-install this: 'sudo -n' never prompts and /etc/sudoers.d needs root; from an interactive session Sync-HostConfiguration installs it for you):",
         "  printf '%s\n' '$($spec.Rule)' | sudo tee $($spec.File) >/dev/null",
         "  sudo chmod 0440 $($spec.File) && sudo visudo -cf $($spec.File)",
-        "Then re-run Test-Config. (Adjust the binary paths if your distro differs.)"
+        "Then re-run Test-RunnerConfig. (Adjust the binary paths if your distro differs.)"
     )
 }
 
@@ -2423,8 +2425,8 @@ function Sync-YurunaPoolStorageFolder {
 }
 
 # --- REGION: Replicator: fail-fast, atomic, backlog-draining
-# The host->pool copy is driven by Invoke-PoolStorageDrain (run at cycle end by
-# the outer loop, single-instance via a lock file). It copies EVERY
+# The host->pool copy is driven by Invoke-PoolStorageReplication (run at cycle end by
+# the outer runner, single-instance via a lock file). It copies EVERY
 # not-yet-replicated cycle (oldest first), each atomically (a cycle is committed
 # only after its copy AND a .yuruna-complete sentinel succeed, then recorded in a
 # LOCAL ledger that is the source of truth). The pool share has no live reader, so
@@ -2969,7 +2971,7 @@ function Format-PoolStorageSize {
 # through the script -- one deleting local folders the other is mid-copy from. The lock file itself is Yuruna.Common's
 # PID-file lock, which the push forwarder takes too.
 
-function Enter-PoolStorageDrainLock {
+function Enter-PoolStorageReplicationLock {
     <#
     .SYNOPSIS
     Acquires runtime/poolstorage.drain.lock, reclaiming it once when stale. Returns $true when the caller owns the lock and must release it.
@@ -2981,7 +2983,7 @@ function Enter-PoolStorageDrainLock {
     return (Enter-YurunaPidFileLock -Path (Join-Path $RuntimeDir 'poolstorage.drain.lock'))
 }
 
-function Exit-PoolStorageDrainLock {
+function Exit-PoolStorageReplicationLock {
     <#
     .SYNOPSIS
     Releases the drain lock, but only when this process still owns it -- so a stale-lock reclaim by another drain cannot have us delete its newer lock.
@@ -3061,7 +3063,7 @@ Start no further cycle copy once this many seconds have passed, and report that 
 summary's deadlineReached field; 0 means no budget. A copy already started finishes
 under its own cap, so a run can end that much later than the budget.
 #>
-function Invoke-PoolStorageDrain {
+function Invoke-PoolStorageReplication {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([hashtable])]
     param(
@@ -3088,7 +3090,7 @@ function Invoke-PoolStorageDrain {
 
     $haveLock = $false
     if (-not $NoLock) {
-        $haveLock = Enter-PoolStorageDrainLock -RuntimeDir $RuntimeDir
+        $haveLock = Enter-PoolStorageReplicationLock -RuntimeDir $RuntimeDir
         if (-not $haveLock) {
             $summary.lockBusy = $true
             $summary.error = 'another drain holds the lock'
@@ -3186,7 +3188,7 @@ function Invoke-PoolStorageDrain {
         # cycle reaches the share within one drain even behind a deep backlog (the
         # remainder still backfills oldest-first). Equivalent to oldest-first when the
         # whole backlog fits in one run.
-        foreach ($name in @(Get-PoolStorageDrainOrder -PendingOldestFirst $pending -Max $MaxPerRun)) {
+        foreach ($name in @(Get-PoolStorageReplicationOrder -PendingOldestFirst $pending -Max $MaxPerRun)) {
             $src = [string]$cycleMap[$name]
             if (-not $src -or -not (Test-Path -LiteralPath $src)) { continue }
             if ($DeadlineSeconds -gt 0 -and $budgetClock.Elapsed.TotalSeconds -ge $DeadlineSeconds) {
@@ -3266,7 +3268,7 @@ function Invoke-PoolStorageDrain {
         $merged = Merge-PoolStorageLedger -Ledger $ledger -Committed @($committed) -Status $status -LocalNames $localNamesAfter -NowUtc $nowUtc
         $null = Write-PoolStorageLedger -RuntimeDir $RuntimeDir -Ledger $merged -Confirm:$false
 
-        # Rewrite this host's NAS identity record (hosts/info.<HostId>.yml) once per
+        # Rewrite this host's NAS identity record (hosts/info.<HostID>.yml) once per
         # successful drain, so a reimaged host can later recognize + reclaim its uuid.
         # Best-effort + optional: gated on Test.HostIdentity being loaded (the drain
         # script imports it) so Test.PoolStorage carries no hard dependency, and never
@@ -3279,15 +3281,15 @@ function Invoke-PoolStorageDrain {
         }
         return $summary
     } finally {
-        if ($haveLock) { $null = Exit-PoolStorageDrainLock -RuntimeDir $RuntimeDir -Confirm:$false }
+        if ($haveLock) { $null = Exit-PoolStorageReplicationLock -RuntimeDir $RuntimeDir -Confirm:$false }
     }
 }
 
 <#
 .SYNOPSIS
-Returns this host's ROOT on the share -- '<localPath>/hosts/<HostId>' -- the parent of the per-host archive subtrees (cycles/ written here, services/ written by the caching proxy guest). Pure + testable.
+Returns this host's ROOT on the share -- '<localPath>/hosts/<HostID>' -- the parent of the per-host archive subtrees (cycles/ written here, services/ written by the caching proxy guest). Pure + testable.
 .DESCRIPTION
-'hosts/' already carries the info.<hostId>.yml registry records; per-host DIRECTORIES sit beside those files without collision (the reclaim scanner enumerates with -Filter 'info.*.yml' -File, so a directory is invisible to it). Shares written before this layout keep a bare '<localPath>/<hostId>/' root: those are frozen -- never read, never migrated -- and Remove-PoolHost is their only sanctioned deleter.
+'hosts/' already carries the info.<hostID>.yml registry records; per-host DIRECTORIES sit beside those files without collision (the reclaim scanner enumerates with -Filter 'info.*.yml' -File, so a directory is invisible to it). Shares written before this layout keep a bare '<localPath>/<hostID>/' root: those are frozen -- never read, never migrated -- and Remove-PoolHost is their only sanctioned deleter.
 #>
 function Get-PoolStorageHostFolderPath {
     [CmdletBinding()]
@@ -3306,9 +3308,9 @@ function Get-PoolStorageHostFolderPath {
 
 <#
 .SYNOPSIS
-Returns the per-host CYCLE ARCHIVE root -- '<localPath>/hosts/<HostId>/cycles' -- the parent of every archived cycle folder. Pure + testable; the gate's preflight target, the copy destination, the host's serving fallback and the aggregator's archive root all derive from this one helper so they cannot drift apart.
+Returns the per-host CYCLE ARCHIVE root -- '<localPath>/hosts/<HostID>/cycles' -- the parent of every archived cycle folder. Pure + testable; the gate's preflight target, the copy destination, the host's serving fallback and the aggregator's archive root all derive from this one helper so they cannot drift apart.
 .DESCRIPTION
-Leaf names under this root are ALWAYS the stable stripped cycle identity ('NNNNNN.date.time.hostId'): the drain keys its map, destination and ledger on Get-PoolStorageCycleIdentity, so no '.incomplete'/'.aborted.<UTC>' suffix and no 'history.YYYY-MM-DD/' bucket ever appears here -- rotated cycles flatten in. Every reader depends on that, and on the reverse mapping when translating a local log/ URL back to a share path.
+Leaf names under this root are ALWAYS the stable stripped cycle identity ('NNNNNN.date.time.hostID'): the drain keys its map, destination and ledger on Get-PoolStorageCycleIdentity, so no '.incomplete'/'.aborted.<UTC>' suffix and no 'history.YYYY-MM-DD/' bucket ever appears here -- rotated cycles flatten in. Every reader depends on that, and on the reverse mapping when translating a local log/ URL back to a share path.
 #>
 function Get-PoolStorageCycleRootPath {
     [CmdletBinding()]
@@ -3323,7 +3325,7 @@ function Get-PoolStorageCycleRootPath {
 
 <#
 .SYNOPSIS
-ACTIVE write-path preflight: mounts the share at localPath and ensures the per-host folder '<localPath>/<HostId>' exists (creating it if missing), exercising every precondition a cycle's replication actually needs -- a working mount (networkUser credential, share name, and on Linux passwordless sudo all good) AND a WRITABLE share -- to catch the "reachable NAS but replication silently never happens" class a passive :445 probe cannot see. Best-effort + bounded (mount wall-clock-capped, folder create/verify under a bounded thread job); returns @{ ok; stage; folder; error }. Assumes the caller already found the server reachable. Never throws.
+ACTIVE write-path preflight: mounts the share at localPath and ensures the per-host folder '<localPath>/<HostID>' exists (creating it if missing), exercising every precondition a cycle's replication actually needs -- a working mount (networkUser credential, share name, and on Linux passwordless sudo all good) AND a WRITABLE share -- to catch the "reachable NAS but replication silently never happens" class a passive :445 probe cannot see. Best-effort + bounded (mount wall-clock-capped, folder create/verify under a bounded thread job); returns @{ ok; stage; folder; error }. Assumes the caller already found the server reachable. Never throws.
 #>
 function Initialize-PoolStorageHostFolder {
     [CmdletBinding(SupportsShouldProcess)]
@@ -3816,7 +3818,7 @@ function Initialize-PoolStorageTargetFolder {
 .SYNOPSIS
 Picks the cycle names to copy THIS run from the oldest-first pending list, as a hybrid of the NEWEST $NewestShare and the OLDEST remainder (at most $Max total). Copying some newest each run makes TODAY's cycle output appear on the share within ONE drain instead of lagging the whole backlog (pure oldest-first leaves the share weeks behind on a deep backlog, so an operator looking for recent cycles sees only old ones and concludes replication is dead); the oldest remainder still backfills before local rotation can prune it, so nothing is starved. Pure: names in, names out. When the backlog fits in one run ($Max), ordering is irrelevant and the list is returned as-is.
 #>
-function Get-PoolStorageDrainOrder {
+function Get-PoolStorageReplicationOrder {
     [CmdletBinding()]
     [OutputType([string[]], [object[]])]
     param(
@@ -3840,7 +3842,7 @@ function Get-PoolStorageDrainOrder {
 
 <#
 .SYNOPSIS
-Returns a human-readable warning string when the PRIOR drain's ledger indicates archiving is failing/stalled, else $null. Archiving is best-effort, so a host that has STOPPED archiving (bad credential, read-only share, a Windows drive-letter/credential collision) otherwise records the failure ONLY in the ledger, where no operator looks; the outer loop calls this each cycle so the failure surfaces loudly (console + outer.log). Pure: ledger hashtable in, message out. Distinguishes a genuine stall from healthy states: caught-up (pending 0) and mid-backlog (copied > 0) both return $null.
+Returns a human-readable warning string when the PRIOR drain's ledger indicates archiving is failing/stalled, else $null. Archiving is best-effort, so a host that has STOPPED archiving (bad credential, read-only share, a Windows drive-letter/credential collision) otherwise records the failure ONLY in the ledger, where no operator looks; the outer runner calls this each cycle so the failure surfaces loudly (console + outer.log). Pure: ledger hashtable in, message out. Distinguishes a genuine stall from healthy states: caught-up (pending 0) and mid-backlog (copied > 0) both return $null.
 .DESCRIPTION
 The caller decides WHETHER to ask -- it holds the config and knows whether the three
 paths are populated. There is no flag parameter here: a ledger with no recorded
@@ -3909,7 +3911,7 @@ function Select-PoolStorageSeedAddress {
 
 <#
 .SYNOPSIS
-Resolves the STASH storage coordinates the stash-service VM's cloud-init seed needs -- the share UNC (unix form), the stashStorageSmbAccount, its vault password, and this host's id -- read from the ISOLATED networkStorage stash* keys (Get-YurunaStashStorageConfig), not the pool keys. Returns empty strings when unavailable so a caller bakes blanks (the guest then uses local fallback); the fail-fast gate lives in Start-StashServiceVM, not here. Get-YurunaHostID and Get-Password must be loaded in the caller's session.
+Resolves the STASH storage coordinates the stash-service VM's cloud-init seed needs -- the share UNC (unix form), the stashStorageSmbAccount, its vault password, and this host's id -- read from the ISOLATED networkStorage stash* keys (Get-YurunaStashStorageConfig), not the pool keys. Returns empty strings when unavailable so a caller bakes blanks (the guest then uses local fallback); the fail-fast gate lives in Start-StashVM, not here. Get-YurunaHostID and Get-Password must be loaded in the caller's session.
 .PARAMETER GuestReachableAddress
 The address this host is reachable at FROM the guest being built. Substituted when the share's server name resolves to an address no guest could dial (loopback / link-local), which is what a local-lab hosts-file alias resolves to.
 #>
@@ -3936,19 +3938,19 @@ function Get-PoolStorageSeedValueCore {
     )
     $reader = switch ($Tier) {
         'stash' { 'Get-YurunaStashStorageConfig' }
-        'images' { 'Get-YurunaImagesStorageConfig' }
+        'images' { 'Get-ImageStorageConfig' }
         default { 'Get-YurunaPoolStorageConfig' }
     }
     $messageKey0 = if ($Tier -eq 'stash') { 'runner.operator_a598b092ac269721' } else { 'runner.operator_93b53fc9b0a7e742' }
     $messageKey1 = if ($Tier -eq 'stash') { 'runner.operator_a858d26a381eba4d' } else { 'runner.operator_5be04f6e27fb57bc' }
     $messageKey2 = if ($Tier -eq 'stash') { 'runner.operator_51c78706304ea43f' } else { 'runner.operator_775ac9694d358236' }
-    $out = @{ NetworkPath = ''; NetworkIp = ''; NetworkUser = ''; Password = ''; HostId = '' }
+    $out = @{ NetworkPath = ''; NetworkIP = ''; NetworkUser = ''; Password = ''; HostID = '' }
     if ($Tier -eq 'images') {
         $out.SharedNas = $false
         $out.SingleDownloadLimit = 10800
     }
-    try { $out.HostId = [string](Get-YurunaHostID) } catch { Write-Verbose "pool seed hostId: $($_.Exception.Message)" }
-    if (-not $out.HostId) { $out.HostId = 'unknown-host' }
+    try { $out.HostID = [string](Get-YurunaHostID) } catch { Write-Verbose "pool seed hostID: $($_.Exception.Message)" }
+    if (-not $out.HostID) { $out.HostID = 'unknown-host' }
     $cfg = $null
     if ($Config) {
         try { $cfg = & $reader -Config $Config } catch { Write-Verbose "pool seed config: $($_.Exception.Message)" }
@@ -3989,11 +3991,11 @@ function Get-PoolStorageSeedValueCore {
             if ($ip) { $resolved = $ip.IPAddressToString }
         }
     } catch { Write-Verbose "pool seed ip resolve: $($_.Exception.Message)" }
-    $out.NetworkIp = Select-PoolStorageSeedAddress -ResolvedAddress $resolved -GuestReachableAddress $GuestReachableAddress
+    $out.NetworkIP = Select-PoolStorageSeedAddress -ResolvedAddress $resolved -GuestReachableAddress $GuestReachableAddress
     if ($Tier -eq 'images') { return $out }
-    if ($resolved -and $out.NetworkIp -eq $resolved) { return $out }
-    if ($resolved -and $out.NetworkIp) {
-        Write-Information (Format-YurunaOperatorMessage -Key $messageKey1 -Arguments @{ server = "$server"; resolved = "$resolved"; networkIp = "$($out.NetworkIp)" }) -InformationAction Continue
+    if ($resolved -and $out.NetworkIP -eq $resolved) { return $out }
+    if ($resolved -and $out.NetworkIP) {
+        Write-Information (Format-YurunaOperatorMessage -Key $messageKey1 -Arguments @{ server = "$server"; resolved = "$resolved"; networkIp = "$($out.NetworkIP)" }) -InformationAction Continue
     } elseif ($resolved) {
         Write-Warning (Format-YurunaOperatorMessage -Key $messageKey2 -Arguments @{ server = "$server"; resolved = "$resolved" })
     }
@@ -4125,7 +4127,7 @@ function Remove-PoolStorageTree {
     param(
         [Parameter(Mandatory)][string]$Path,
         [int]$BudgetSeconds = 60,
-        [int]$DelayMilliseconds = 250
+        [int]$DelayMs = 250
     )
     if (-not (Test-Path -LiteralPath $Path)) { return $true }
     if (-not $PSCmdlet.ShouldProcess($Path, (Format-YurunaOperatorMessage -Key 'runner.operator_5fe7035d37195fae'))) { return $false }
@@ -4141,12 +4143,12 @@ function Remove-PoolStorageTree {
             $lastError = $_.Exception.Message
             if (-not (Test-Path -LiteralPath $Path)) { return $true }
         }
-        if ([DateTime]::UtcNow.AddMilliseconds($DelayMilliseconds) -ge $deadlineUtc) {
+        if ([DateTime]::UtcNow.AddMilliseconds($DelayMs) -ge $deadlineUtc) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_bcd16e2884ef961a' -Arguments @{ path = "$Path"; budgetSeconds = "${BudgetSeconds}"; lastError = "$lastError" })
             return $false
         }
         Write-Verbose "poolStorage: retrying delete of '$Path' ($lastError)"
-        Start-Sleep -Milliseconds $DelayMilliseconds
+        Start-Sleep -Milliseconds $DelayMs
     }
 }
 
@@ -4163,8 +4165,8 @@ Export-ModuleMember -Function `
     Get-PoolStorageMultichannelPeer, Get-PoolStorageEstablishedPeer, Get-PoolStorageCifsPeer, `
     Get-PoolStorageSocketLine, Resolve-PoolStorageMountPeer, Get-PoolStorageMountOwnership, `
     Dismount-PoolStorageShare, Dismount-PoolStorageLabMount, `
-    Get-YurunaPoolStorageConfig, Get-YurunaStashStorageConfig, Get-YurunaImagesStorageConfig, Get-YurunaImagesStorageMode, `
-    Get-YurunaImagesDownloadLimit, Assert-YurunaImagesNasPath, Test-PoolStorageLabFolderLocation, Test-YurunaPoolStorageMounted, `
+    Get-YurunaPoolStorageConfig, Get-YurunaStashStorageConfig, Get-ImageStorageConfig, Get-ImageStorageMode, `
+    Get-ImageDownloadHeadStartSeconds, Assert-YurunaImagesNasPath, Test-PoolStorageLabFolderLocation, Test-YurunaPoolStorageMounted, `
     Test-PoolStorageMountEntry, Test-PoolStorageWriteProbe, Connect-YurunaPoolStorage, `
     Get-PoolStorageRuntimeDirectory, Get-PoolStorageLiveLease, Enter-PoolStorageMount, Exit-PoolStorageMount, Repair-YurunaPoolStorageMount, `
     Get-PoolStorageLinuxSudoHint, Get-PoolStorageSudoSpec, Get-PoolStorageMountCommand, Get-PoolStorageMountTier, Set-PoolStorageSudoers, `
@@ -4177,10 +4179,10 @@ Export-ModuleMember -Function `
     Remove-PoolStorageStaleAliasMount, Initialize-PoolStorageTargetFolder, Get-PoolStorageLabMountPoint, Confirm-YurunaLabStorageCopy, Copy-YurunaLabStorageDirectory, `
     Get-YurunaSyzygyStorageRootType, `
     Get-PoolStorageHostFolderPath, Get-PoolStorageCycleRootPath, Initialize-PoolStorageHostFolder, `
-    Get-PoolStorageDrainOrder, Get-PoolStorageHealthWarning, `
-    Invoke-PoolStorageDrain, Get-YurunaStashSeedValue, Get-YurunaPoolSeedValue, Get-YurunaImagesSeedValue, `
+    Get-PoolStorageReplicationOrder, Get-PoolStorageHealthWarning, `
+    Invoke-PoolStorageReplication, Get-YurunaStashSeedValue, Get-YurunaPoolSeedValue, Get-YurunaImagesSeedValue, `
     Test-PoolStorageRoutableAddress, Select-PoolStorageSeedAddress, `
     Remove-PoolStorageTree, ConvertTo-PoolStorageBool, `
     Test-PoolStorageCycleCopy, Get-PoolStorageFolderSize, Get-PoolStorageFreeSpace, `
     Test-PoolStorageSpaceSufficient, Get-PoolStorageProjectedSize, Format-PoolStorageSize, `
-    Add-PoolStorageArchivedSize, Enter-PoolStorageDrainLock, Exit-PoolStorageDrainLock
+    Add-PoolStorageArchivedSize, Enter-PoolStorageReplicationLock, Exit-PoolStorageReplicationLock

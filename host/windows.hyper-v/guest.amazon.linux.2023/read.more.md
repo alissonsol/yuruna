@@ -10,7 +10,7 @@ Amazon Linux 2023 --
 From an elevated PowerShell:
 
 ```
-.\Get-Image.ps1
+.\Initialize-GuestImage.ps1
 ```
 
 One-time per host: install the ADK Deployment Tools (for
@@ -27,7 +27,7 @@ the same file name on both, so step 2 does not change.
 ## 2) Create the VM
 
 ```
-.\New-VM.ps1 amazon-linux01
+.\New-GuestVM.ps1 amazon-linux01
 ```
 
 Generates a cloud-init `seed.iso` from `vmconfig/`, creates a per-VM
@@ -63,6 +63,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../README.md)

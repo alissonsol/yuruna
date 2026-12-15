@@ -6,7 +6,7 @@ configurationService:
 downloadAgentService:
   # Lab enrollment records the advertised image storage mode.
   imageStorageMode: ""
-  # Pre-download the stable image families for the host types the aggregator
+  # Pre-download the stable image families for the host platforms the aggregator
   # reports, instead of waiting for a host to ask for one.
   autoSeed: true
   # null leaves the bring-up to the mode: a lab runs the agent, a standalone
@@ -51,11 +51,11 @@ networkStorage:
   stashStorageMountPoint: ""
   stashStorageNetworkPath: ""
   stashStorageSmbAccount: ""
-  imagesStorageLocalPath: ""
-  imagesStorageNetworkPath: ""
-  imagesStorageNetworkUser: ""
+  imageStorageMountPoint: ""
+  imageStorageNetworkPath: ""
+  imageStorageSmbAccount: ""
   # Seconds the first NAS download has before a second Syzygy can join it.
-  single-download-limit: 10800
+  downloadHeadStartSeconds: 10800
 notification:
   failuresBeforeAlert: 2
   successesBeforeRearm: 5
@@ -194,16 +194,16 @@ vmStart:
   cachingProxyZotSha256: ""
   cachingProxyZotVersion: ""
   # Names hosts and browsers use to reach the stash, download agent and
-  # cache VMs built here, besides their addresses, host names,
+  # cache VMs built here, besides their addresses, hostnames,
   # localhost and the proxy names this file already holds; a request naming
   # any other host is refused. Seed-time setting; rebuild those VMs to apply.
-  serviceHostNames: []
+  serviceHostnames: []
   startTimeoutSeconds: 120
-  testVmNamePrefix: test-
+  testVMNamePrefix: test-
   # Extra VM-name prefixes the cycle sweep may stop and delete, for a project
   # whose VMs are promoted out of the test-VM namespace (a snapshot id becomes
-  # the VM name, so those guests no longer carry testVmNamePrefix and would
-  # otherwise survive every cycle and block the next one). testVmNamePrefix is
+  # the VM name, so those guests no longer carry testVMNamePrefix and would
+  # otherwise survive every cycle and block the next one). testVMNamePrefix is
   # always swept and needs no repeating here. Prefixes match literally, never as
   # wildcards; an empty entry is ignored rather than matching every VM.
-  cleanupVmNamePrefixes: []
+  cleanupVMNamePrefixes: []

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4252ba0e-8842-420d-b24b-8ad8834b6ea2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -89,7 +89,7 @@ BeforeAll {
         }
         Set-Content -LiteralPath (Join-Path $checkout 'automation/A.psm1') -Value 'function Get-A { 1 }'
         Set-Content -LiteralPath (Join-Path $checkout 'test/modules/B.psm1') -Value 'function Get-B { 2 }'
-        Set-Content -LiteralPath (Join-Path $checkout 'test/lab/Invoke-HostUpdateController.ps1') -Value 'param() exit 0'
+        Set-Content -LiteralPath (Join-Path $checkout 'test/lab/Start-HostUpdateController.ps1') -Value 'param() exit 0'
         [System.IO.File]::WriteAllText((Join-Path $checkout 'test/host-update.protocol-version'), $Protocol)
         & (Get-Module Test.HostOperationJournal) { param($h) $script:HostOperationHomePath = $h } $dir
         $privateRoot = (Get-HostOperationPrivateRoot).Path
@@ -139,7 +139,7 @@ BeforeAll {
                 $outcome = if ($spec.Outcome) { $spec.Outcome } else { 'done' }
                 if (-not $spec.NoResult) {
                     $result = [ordered]@{
-                        schemaVersion = 1; step = $Launch.Step; requestId = $Launch.RequestId; attempt = $Launch.Attempt; outcome = $outcome
+                        schemaVersion = 1; step = $Launch.Step; requestId = $Launch.RequestID; attempt = $Launch.Attempt; outcome = $outcome
                         reason = $spec.Reason; remarks = @($spec.Remarks | Where-Object { $_ }); operatorAction = $spec.Action
                         protocol = if ($null -ne $spec.Protocol) { $spec.Protocol } else { 1 }
                         commit = $spec.Commit; runnerConsole = $spec.Console; reclaimed = $spec.Reclaimed; detail = @{ note = 'stand-in' }
@@ -151,7 +151,7 @@ BeforeAll {
                     # The new runner's acknowledgment opens the gate.
                     $gate = & $fake.Gate -RuntimeDir $Launch.Environment.YURUNA_RUNTIME_DIR -PrivateRoot $fake.PrivateRoot
                     if ($gate.State -ne 'open') {
-                        $null = Set-YurunaRunnerGate -State released -RequestID ([string]$gate.RequestId) -Attempt 1 -RuntimeDir $Launch.Environment.YURUNA_RUNTIME_DIR `
+                        $null = Set-YurunaRunnerGate -State released -RequestID ([string]$gate.RequestID) -Attempt 1 -RuntimeDir $Launch.Environment.YURUNA_RUNTIME_DIR `
                             -ExpectedGeneration $gate.Generation -PrivateRoot $fake.PrivateRoot -Confirm:$false
                     }
                 }
@@ -170,7 +170,7 @@ BeforeAll {
             FindStep = {
                 param($Phase, $RequestID)
                 foreach ($found in $fake.Found) {
-                    if ($found.Phase -eq $Phase -and $found.RequestId -eq $RequestID) { [pscustomobject]@{ Pid = $found.Pid; StartTimeUnixMs = $found.StartTimeUnixMs; Attempt = $found.Attempt } }
+                    if ($found.Phase -eq $Phase -and $found.RequestID -eq $RequestID) { [pscustomobject]@{ Pid = $found.Pid; StartTimeUnixMs = $found.StartTimeUnixMs; Attempt = $found.Attempt } }
                 }
             }.GetNewClosure()
             Log = { param([string]$Line) $fake.Log.Add($Line) }.GetNewClosure()
@@ -227,7 +227,7 @@ BeforeAll {
         param([Parameter(Mandatory)]$Fixture, [string]$Channel = 'listener', [string]$Drain = 'after-cycle', [int]$DrainSeconds = 7200, [string]$Scope = 'restart', [string]$RequestID)
         $id = if ($RequestID) { $RequestID } else { New-YurunaHostOperationRequestID }
         $admission = Request-HostUpdateAdmission -RequestID $id -Channel $Channel -Scope $Scope -Drain $Drain -DrainSeconds $DrainSeconds `
-            -RuntimeDir $Fixture.Runtime -HostType 'host.ubuntu.kvm' -Confirm:$false
+            -RuntimeDir $Fixture.Runtime -HostPlatform 'host.ubuntu.kvm' -Confirm:$false
         Assert-True ($admission.Decision -in @('queued', 'taken-over')) "fixture sanity: admission queues the update ($($admission.Decision) $($admission.Reason))"
         $id
     }
@@ -260,8 +260,8 @@ BeforeAll {
     function New-TestContext {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: builds an in-memory value or a scoped mock.')]
-        param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)]$Fake, [string]$HostType = (Get-HostUpdateHostType))
-        $context = New-HostUpdateControllerContext -ControllerRoot $Fixture.ControllerRoot -Snapshot $Fixture.Snapshot -Checkout $Fixture.Checkout -Service $Fake.Service -HostType $HostType
+        param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)]$Fake, [string]$HostPlatform = (Get-HostUpdatePlatform))
+        $context = New-HostUpdateControllerContext -ControllerRoot $Fixture.ControllerRoot -Snapshot $Fixture.Snapshot -Checkout $Fixture.Checkout -Service $Fake.Service -HostPlatform $HostPlatform
         $context.PrivateRoot = $Fixture.PrivateRoot
         $context.RuntimeDir = $Fixture.Runtime
         $context
@@ -275,7 +275,7 @@ BeforeAll {
     function New-StopWhenTerminal {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: builds an in-memory value or a scoped mock.')]
-        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'RequestId',
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'RequestID',
             Justification = 'Captured by the closure it returns.')]
         param([Parameter(Mandatory)][string]$RequestID)
         { param($Context) $null = $Context; $row = Get-HostUpdateRequest -RequestID $RequestID; -not $row -or [string]$row['state'] -in @('completed', 'refused', 'abandoned') }.GetNewClosure()
@@ -347,7 +347,7 @@ Describe 'the snapshot' {
             Set-Content -LiteralPath (Join-Path $tree 'globalization/generated/powershell/en-US.runner.psd1') -Value '@{}'
             Set-Content -LiteralPath (Join-Path $tree 'globalization/locale-manifest.json') -Value '{}'
             Set-Content -LiteralPath (Join-Path $tree 'globalization/manifests/catalog-set.json') -Value '{}'
-            Set-Content -LiteralPath (Join-Path $tree 'test/lab/Invoke-HostUpdateController.ps1') -Value 'param() exit 0'
+            Set-Content -LiteralPath (Join-Path $tree 'test/lab/Start-HostUpdateController.ps1') -Value 'param() exit 0'
             Set-Content -LiteralPath (Join-Path $tree 'test/lab/Other.ps1') -Value 'exit 0'
             Set-Content -LiteralPath (Join-Path $tree 'docs/readme.md') -Value '# x'
             [System.IO.File]::WriteAllText((Join-Path $tree 'test/host-update.protocol-version'), '1')
@@ -384,7 +384,7 @@ Describe 'the snapshot' {
         $files = (Get-HostUpdateSnapshotManifest -SourceRoot $tree).Files
         $expected = @('automation/Yuruna.X.psm1', 'automation/sub/data.json', 'globalization/generated/powershell/en-US.runner.psd1',
             'globalization/locale-manifest.json', 'globalization/manifests/catalog-set.json', 'test/host-update.protocol-version',
-            'test/lab/Invoke-HostUpdateController.ps1', 'test/modules/Test.Y.psm1')
+            'test/lab/Start-HostUpdateController.ps1', 'test/modules/Test.Y.psm1')
         Assert-Equal -Expected ($expected -join ',') -Actual ($files -join ',') 'ordinal order; tests, baseline, docs and other lab scripts stay out'
         $before = (Get-HostUpdateSnapshotManifest -SourceRoot $tree).Hash
         Add-Content -LiteralPath (Join-Path $tree 'test/modules/Test.Y.Tests.ps1') -Value '# changed'
@@ -452,16 +452,16 @@ Describe 'the snapshot' {
         $staged = New-HostUpdateSnapshot -SourceRoot $script:RepoRoot -ControllerRoot $root -Confirm:$false
         Assert-Equal -Expected 'staged' -Actual $staged.Reason "the checkout stages ($($staged.Detail))"
         $snapshot = Join-Path $root "versions/$($staged.Hash16)"
-        Assert-True (Test-Path -LiteralPath (Join-Path $snapshot 'test/lab/Invoke-HostUpdateController.ps1')) 'the controller script is in the snapshot'
+        Assert-True (Test-Path -LiteralPath (Join-Path $snapshot 'test/lab/Start-HostUpdateController.ps1')) 'the controller script is in the snapshot'
         Assert-True (Test-Path -LiteralPath (Join-Path $snapshot 'test/host-update.protocol-version')) 'the protocol number is in the snapshot'
         $probe = Join-Path $script:ScratchBase ('probe-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.ps1')
         Set-Content -LiteralPath $probe -Value @'
 param([string]$Snapshot)
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $Snapshot 'automation/Yuruna.Globalization.psm1') -DisableNameChecking
-'LINE=' + (Format-YurunaOperatorMessage -Key 'runner.host_repair_other_kind' -Arguments @{ requestId = '00000000-0000-4000-8000-000000000000' })
+'LINE=' + (Format-YurunaOperatorMessage -Key 'runner.host_repair_other_kind' -Arguments @{ requestID = '00000000-0000-4000-8000-000000000000' })
 Import-Module (Join-Path $Snapshot 'test/modules/../extension/pool-aggregator-service/default.psm1') -Global -DisableNameChecking
-'RING=' + [string](Get-PoolAggregatorServiceManifest).Endpoints.FrameworkRing
+'RING=' + [string](Get-PoolAggregatorManifest).Endpoints.CanaryRing
 Import-Module (Join-Path $Snapshot 'test/modules/Test.Prelude.psm1') -Global -Force -DisableNameChecking
 Initialize-YurunaEntryPointModuleSet -For HostUpdateController -ModulesDir (Join-Path $Snapshot 'test/modules')
 'CONTROLLER=' + [bool](Get-Command Invoke-HostUpdateController -ErrorAction SilentlyContinue)
@@ -660,7 +660,7 @@ Describe 'step children the journal does not name' {
     It 'adopts a live child of a started attempt that has no child recorded instead of launching another' {
         $null = Set-HostUpdatePhase -RequestID $script:ID -ControllerPid $PID -Phase update_source -State started -Confirm:$false
         $childPid = 4199001
-        $script:Fake.Found.Add(@{ Phase = 'update_source'; RequestId = $script:ID; Pid = $childPid; StartTimeUnixMs = $script:Fake.Clock.Ms; Attempt = 1 })
+        $script:Fake.Found.Add(@{ Phase = 'update_source'; RequestID = $script:ID; Pid = $childPid; StartTimeUnixMs = $script:Fake.Clock.Ms; Attempt = 1 })
         $script:Fake.Hang[$childPid] = $script:Fake.Clock.Tick + 3000
         $script:Fake.Pending[$childPid] = @{ Path = (Join-Path $script:Work 'update_source.1.result.json'); Text = (New-TestStepResultText -Step update_source -RequestID $script:ID -Attempt 1) }
         $step = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:ID } { param($Ctx, $ID) Invoke-HostUpdateStepPhase -Context $Ctx -RequestID $ID -Phase 'update_source' }
@@ -680,8 +680,8 @@ Describe 'step children the journal does not name' {
             $fake.Launches.Add($Launch)
             $childPid = $fake.NextPid; $fake.NextPid++
             $fake.Hang[$childPid] = $fake.Clock.Tick + 3000
-            $fake.Pending[$childPid] = @{ Path = $Launch.ResultPath; Text = (& $resultText -Step $Launch.Step -RequestID $Launch.RequestId -Attempt $Launch.Attempt) }
-            $fake.Found.Add(@{ Phase = $Launch.Step; RequestId = $Launch.RequestId; Pid = $childPid; StartTimeUnixMs = $fake.Clock.Ms; Attempt = $Launch.Attempt })
+            $fake.Pending[$childPid] = @{ Path = $Launch.ResultPath; Text = (& $resultText -Step $Launch.Step -RequestID $Launch.RequestID -Attempt $Launch.Attempt) }
+            $fake.Found.Add(@{ Phase = $Launch.Step; RequestID = $Launch.RequestID; Pid = $childPid; StartTimeUnixMs = $fake.Clock.Ms; Attempt = $Launch.Attempt })
             [pscustomobject]@{ Launched = $false; Pid = $null; StartTimeUnixMs = $null; Reason = 'launcher-failed' }
         }.GetNewClosure()
         $step = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:ID } { param($Ctx, $ID) Invoke-HostUpdateStepPhase -Context $Ctx -RequestID $ID -Phase 'update_source' }
@@ -695,7 +695,7 @@ Describe 'step children the journal does not name' {
     It 'ends an unnamed child past its bound and sees it dead before the next attempt' {
         $null = Set-HostUpdatePhase -RequestID $script:ID -ControllerPid $PID -Phase update_source -State started -Confirm:$false
         $childPid = 4199002
-        $script:Fake.Found.Add(@{ Phase = 'update_source'; RequestId = $script:ID; Pid = $childPid; StartTimeUnixMs = $script:Fake.Clock.Ms - 400000; Attempt = 1 })
+        $script:Fake.Found.Add(@{ Phase = 'update_source'; RequestID = $script:ID; Pid = $childPid; StartTimeUnixMs = $script:Fake.Clock.Ms - 400000; Attempt = 1 })
         $script:Fake.Hang[$childPid] = $script:Fake.Clock.Tick + 3600000
         $fake = $script:Fake
         $inner = $script:Context.Service.StartStep
@@ -749,7 +749,7 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
         $fixture = New-ControllerFixture
         $id = Add-TestUpdate -Fixture $fixture -Scope full
         $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
-        $null = Invoke-HostUpdateController -Context (New-TestContext -Fixture $fixture -Fake $fake -HostType 'host.ubuntu.kvm')
+        $null = Invoke-HostUpdateController -Context (New-TestContext -Fixture $fixture -Fake $fake -HostPlatform 'host.ubuntu.kvm')
         $state = Get-Content -LiteralPath (Join-Path $fixture.Runtime 'host-controller.state.json') -Raw | ConvertFrom-Json -AsHashtable
         Assert-Equal -Expected 'schemaVersion,snapshot,protocol,pid,startTimeUnixMs,startedUtc,heartbeatUtc,activity,requestId,session,sessionUsable,scopes' -Actual ($state.Keys -join ',')
         Assert-Equal -Expected $fixture.Snapshot -Actual $state['snapshot']
@@ -794,7 +794,7 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
     It 'refuses a claimed row whose scope it does not run before phase 1' {
         $fixture = New-ControllerFixture
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        # A host type that runs the restart scope only, as macOS does until
+        # A host platform that runs the restart scope only, as macOS does until
         # the full scope is qualified there.
         $run = Invoke-TestUpdate -Fixture $fixture -RequestID $id -Configure { param($Fake) $Fake.Service.SupportedScope = { [string[]]@('restart') } }
         Assert-Equal -Expected 'refused' -Actual $run.Row['state']
@@ -914,7 +914,7 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
         $fake.Service.StartStep = {
             param($Launch)
             if ($Launch.Step -eq 'update_source') { [System.IO.File]::WriteAllText((Join-Path $checkout 'test/host-update.protocol-version'), '2') }
-            $result = [ordered]@{ schemaVersion = 1; step = $Launch.Step; requestId = $Launch.RequestId; attempt = $Launch.Attempt; outcome = 'done'; protocol = if ($Launch.Step -eq 'update_source') { 2 } else { 1 } }
+            $result = [ordered]@{ schemaVersion = 1; step = $Launch.Step; requestId = $Launch.RequestID; attempt = $Launch.Attempt; outcome = 'done'; protocol = if ($Launch.Step -eq 'update_source') { 2 } else { 1 } }
             [System.IO.File]::WriteAllText($Launch.ResultPath, ($result | ConvertTo-Json))
             [pscustomobject]@{ Launched = $true; Pid = 4199999; StartTimeUnixMs = [long]1; Reason = 'launched' }
         }.GetNewClosure()
@@ -1236,7 +1236,7 @@ Describe 'the full scope' {
             $id = Add-TestUpdate -Fixture $fixture -Scope full
             $copyDirectory = Join-Path $env:ProgramData "yuruna/host-update-$id-1"
             $null = New-Item -ItemType Directory -Path $copyDirectory -Force
-            $copy = Join-Path $copyDirectory 'windows.hyper-v.ps1'
+            $copy = Join-Path $copyDirectory 'Install-YurunaHyperVHost.ps1'
             [System.IO.File]::WriteAllText($copy, "# stand-in installer`n")
             $sha = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([System.IO.File]::ReadAllBytes($copy)))
             $requestPath = Join-Path $fixture.ControllerRoot 'pwsh-upgrade.request'
@@ -1322,7 +1322,7 @@ Describe 'the drain' {
         Assert-Equal -Expected 'closed' -Actual $gate.State
         Assert-Equal -Expected 'controller' -Actual $gate.Owner['role']
         Assert-Equal -Expected $PID -Actual ([int]$gate.Owner['pid'])
-        Assert-Equal -Expected $script:ID -Actual $gate.RequestId
+        Assert-Equal -Expected $script:ID -Actual $gate.RequestID
         Assert-Equal -Expected 'armed' -Actual (Get-TestObligation -RequestID $script:ID)['gate']
         $script:Fake.Clock.Ms += 600000; $script:Fake.Clock.Tick += 600000
         $null = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $script:Context; Id = $script:ID } { param($Ctx, $ID) Invoke-HostUpdateDrain -Context $Ctx -RequestID $ID }
@@ -1500,7 +1500,7 @@ Describe 'recovering, release and takeover' {
             }.GetNewClosure()
         }
         Assert-Equal -Expected 'free,free,free' -Actual ($seen.Lock -join ',') 'host-operation.lock is not held during the backoff'
-        Assert-Equal -Expected 'act_at_host' -Actual $seen.Recovering['operatorAction'] 'a refused config gate asks for the host'
+        Assert-Equal -Expected 'act_at_host' -Actual $seen.Recovering['operatorAction'] 'a refused pre-cycle configuration check asks for the host'
         Assert-True ([long]$seen.Recovering['nextUnixMs'] - $run.Fake.StartMs -ge 300000) 'the first attempt is 5 minutes out'
         Assert-Equal -Expected 'released' -Actual $run.Row['update']['verdict']
     }
@@ -1570,7 +1570,7 @@ Describe 'recovering, release and takeover' {
             $row = Get-HostUpdateRequest -RequestID $id
             if ([string]$row['state'] -ne 'recovery-pending') { return }
             $state.NewId = New-YurunaHostOperationRequestID
-            $admission = Request-HostUpdateAdmission -RequestID $state.NewId -Channel listener -RuntimeDir $runtime -HostType 'host.ubuntu.kvm' -Confirm:$false
+            $admission = Request-HostUpdateAdmission -RequestID $state.NewId -Channel listener -RuntimeDir $runtime -HostPlatform 'host.ubuntu.kvm' -Confirm:$false
             $state.Decision = $admission.Decision
         }.GetNewClosure()
         $fake.Service.ShouldStop = {
@@ -1608,7 +1608,7 @@ Describe 'recovering, release and takeover' {
             $row = Get-HostUpdateRequest -RequestID $id
             if ([string]$row['state'] -ne 'recovery-pending') { return }
             $state.NewId = New-YurunaHostOperationRequestID
-            $null = Request-HostUpdateAdmission -RequestID $state.NewId -Channel listener -RuntimeDir $runtime -HostType 'host.ubuntu.kvm' -Confirm:$false
+            $null = Request-HostUpdateAdmission -RequestID $state.NewId -Channel listener -RuntimeDir $runtime -HostPlatform 'host.ubuntu.kvm' -Confirm:$false
         }.GetNewClosure()
         $fake.Service.ShouldStop = {
             param($Context) $null = $Context
@@ -1642,13 +1642,13 @@ Describe 'recovering, release and takeover' {
             [System.IO.File]::WriteAllText((Join-Path $controllerRoot 'rejected'), "$rejected`n")
             $state.NewId = New-YurunaHostOperationRequestID
             $state.Takeover = $F.Launches.Count
-            $state.Decision = (Request-HostUpdateAdmission -RequestID $state.NewId -Channel listener -RuntimeDir $runtime -HostType 'host.ubuntu.kvm' -Confirm:$false).Decision
+            $state.Decision = (Request-HostUpdateAdmission -RequestID $state.NewId -Channel listener -RuntimeDir $runtime -HostPlatform 'host.ubuntu.kvm' -Confirm:$false).Decision
         }.GetNewClosure()
         $inner = $fake.Service.StartStep
         $fake.Service.StartStep = {
             param($Launch)
             # The recovering pull brings a commit that fixes the protocol number.
-            if ($Launch.Step -eq 'update_source' -and $Launch.RequestId -eq $state.NewId) { [System.IO.File]::WriteAllText((Join-Path $checkout 'test/host-update.protocol-version'), '1') }
+            if ($Launch.Step -eq 'update_source' -and $Launch.RequestID -eq $state.NewId) { [System.IO.File]::WriteAllText((Join-Path $checkout 'test/host-update.protocol-version'), '1') }
             & $inner $Launch
         }.GetNewClosure()
         $fake.Service.ShouldStop = {
@@ -1983,7 +1983,7 @@ Describe 'continuation after an interruption' {
             Assert-Equal -Expected 'controller' -Actual $after.Owner['role']
             Assert-Equal -Expected $PID -Actual ([int]$after.Owner['pid'])
             Assert-Equal -Expected $before.State -Actual $after.State 'the state is kept'
-            Assert-Equal -Expected $id -Actual $after.RequestId 'the gate moves to the update that continues it'
+            Assert-Equal -Expected $id -Actual $after.RequestID 'the gate moves to the update that continues it'
         } else {
             Assert-Equal -Expected $before.Generation -Actual $after.Generation 'nothing is written'
         }
@@ -1993,7 +1993,7 @@ Describe 'continuation after an interruption' {
         $fixture = New-ControllerFixture
         $context = New-TestContext -Fixture $fixture -Fake (New-FakeService -Fixture $fixture)
         $id = New-YurunaHostOperationRequestID
-        Mock Get-HostUpdateGate -ModuleName Test.HostUpdate { [pscustomobject]@{ State = 'handoff'; RequestId = $id; Generation = 'g' } }.GetNewClosure()
+        Mock Get-HostUpdateGate -ModuleName Test.HostUpdate { [pscustomobject]@{ State = 'handoff'; RequestID = $id; Generation = 'g' } }.GetNewClosure()
         Mock Set-YurunaRunnerGate -ModuleName Test.HostUpdate { throw 'a handoff gate must not be written' }
         $row = @{ requestId = $id; runtimeDir = $fixture.Runtime; update = @{} }
         $answer = InModuleScope Test.HostUpdate -Parameters @{ Ctx = $context; Row = $row } { param($Ctx, $Row) Update-HostUpdateGateOwner -Context $Ctx -Row $Row -Confirm:$false }
@@ -2103,7 +2103,7 @@ Describe 'the public state' {
         $fake.Clock.Ms += [long]$AgeMinutes * 60000
         if ($AgeMinutes -gt 0) {
             # Any transaction runs housekeeping, which expires the row.
-            $null = Request-HostUpdateAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -RuntimeDir $fixture.Runtime -HostType 'host.ubuntu.kvm' `
+            $null = Request-HostUpdateAdmission -RequestID (New-YurunaHostOperationRequestID) -Channel listener -RuntimeDir $fixture.Runtime -HostPlatform 'host.ubuntu.kvm' `
                 -UtcNow $fake.Service.UtcNow -Confirm:$false
             $journal = (Read-HostOperationJournal).Journal
             $journal.requests = [System.Collections.Generic.List[object]]@($journal.requests | Where-Object { $_['requestId'] -ceq $id })
@@ -2141,7 +2141,7 @@ Describe 'the controller log a scheduled task keeps' {
     }
 }
 
-# The macOS rules run here on any host: the host type comes from the context
+# The macOS rules run here on any host: the host platform comes from the context
 # or a parameter, every native call goes to a recorder, and no sudo, visudo,
 # tmux, screen or launchctl runs.
 Describe 'macOS: the declaration, the temporary rule and the permanent entry' {
@@ -2175,19 +2175,19 @@ Describe 'macOS: the declaration, the temporary rule and the permanent entry' {
         $script:MacRemove = 'sudo -n /bin/rm -f /etc/sudoers.d/yuruna-host-update'
     }
 
-    It 'declares restart and full for every host type, and restart only for an unknown one' {
-        foreach ($hostType in @('host.ubuntu.kvm', 'host.windows.hyper-v', 'host.macos.utm')) {
-            Assert-Equal -Expected 'restart,full' -Actual ((Get-HostUpdateSupportedScope -HostType $hostType) -join ',') -Because $hostType
+    It 'declares restart and full for every host platform, and restart only for an unknown one' {
+        foreach ($hostPlatform in @('host.ubuntu.kvm', 'host.windows.hyper-v', 'host.macos.utm')) {
+            Assert-Equal -Expected 'restart,full' -Actual ((Get-HostUpdateSupportedScope -HostPlatform $hostPlatform) -join ',') -Because $hostPlatform
         }
-        Assert-Equal -Expected 'restart' -Actual ((Get-HostUpdateSupportedScope -HostType 'host.other') -join ',')
+        Assert-Equal -Expected 'restart' -Actual ((Get-HostUpdateSupportedScope -HostPlatform 'host.other') -join ',')
         $expected = if ($IsWindows) { 'host.windows.hyper-v' } elseif ($IsMacOS) { 'host.macos.utm' } else { 'host.ubuntu.kvm' }
-        Assert-Equal -Expected $expected -Actual (Get-HostUpdateHostType)
+        Assert-Equal -Expected $expected -Actual (Get-HostUpdatePlatform)
     }
 
     It 'bounds the enable phase at 600 s on macOS and keeps every other bound' {
-        $kvm = Get-HostUpdatePhaseBound -HostType 'host.ubuntu.kvm'
-        $mac = Get-HostUpdatePhaseBound -HostType 'host.macos.utm'
-        $windows = Get-HostUpdatePhaseBound -HostType 'host.windows.hyper-v'
+        $kvm = Get-HostUpdatePhaseBound -HostPlatform 'host.ubuntu.kvm'
+        $mac = Get-HostUpdatePhaseBound -HostPlatform 'host.macos.utm'
+        $windows = Get-HostUpdatePhaseBound -HostPlatform 'host.windows.hyper-v'
         Assert-Equal -Expected 300 -Actual $kvm['enable']
         Assert-Equal -Expected 600 -Actual $mac['enable']
         Assert-Equal -Expected 2400 -Actual $mac['install']
@@ -2197,13 +2197,13 @@ Describe 'macOS: the declaration, the temporary rule and the permanent entry' {
             if ($name -ne 'enable') { Assert-Equal -Expected $kvm[$name] -Actual $mac[$name] -Because $name }
         }
         $fixture = New-ControllerFixture
-        $context = New-HostUpdateControllerContext -ControllerRoot $fixture.ControllerRoot -Snapshot $fixture.Snapshot -Checkout $fixture.Checkout -HostType 'host.macos.utm'
+        $context = New-HostUpdateControllerContext -ControllerRoot $fixture.ControllerRoot -Snapshot $fixture.Snapshot -Checkout $fixture.Checkout -HostPlatform 'host.macos.utm'
         Assert-Equal -Expected 600 -Actual $context.Bound['enable']
-        Assert-Equal -Expected 'host.macos.utm' -Actual $context.HostType
+        Assert-Equal -Expected 'host.macos.utm' -Actual $context.HostPlatform
         $row = @{ requestId = '4242aaaa-0000-4000-8000-000000000001'; state = 'running'; update = @{ phase = 'enable'; request = @{ scope = 'full'; drainSeconds = 60 } } }
-        $public = ConvertTo-HostUpdatePublicState -Row $row -Now ([DateTimeOffset]::UtcNow) -HostType 'host.macos.utm'
+        $public = ConvertTo-HostUpdatePublicState -Row $row -Now ([DateTimeOffset]::UtcNow) -HostPlatform 'host.macos.utm'
         Assert-Equal -Expected 600 -Actual $public['phase']['bound'] 'the public state names the macOS bound'
-        Assert-Equal -Expected 300 -Actual (ConvertTo-HostUpdatePublicState -Row $row -Now ([DateTimeOffset]::UtcNow) -HostType 'host.ubuntu.kvm')['phase']['bound']
+        Assert-Equal -Expected 300 -Actual (ConvertTo-HostUpdatePublicState -Row $row -Now ([DateTimeOffset]::UtcNow) -HostPlatform 'host.ubuntu.kvm')['phase']['bound']
     }
 
     It 'writes the macOS rule with its own expiry through the allowed tee, confirms it uncached, and starts no timer' {
@@ -2211,7 +2211,7 @@ Describe 'macOS: the declaration, the temporary rule and the permanent entry' {
         $null = New-Item -ItemType Directory -Path $work -Force
         $recorder = New-NativeRecorder
         $before = [DateTimeOffset]::UtcNow
-        $rule = Set-HostUpdateSudoRule -Account 'ytest' -ExpirySeconds 2520 -WorkDirectory $work -Native $recorder.Native -HostType 'host.macos.utm' -Confirm:$false
+        $rule = Set-HostUpdateSudoersRule -Account 'ytest' -ExpirySeconds 2520 -WorkDirectory $work -Native $recorder.Native -HostPlatform 'host.macos.utm' -Confirm:$false
         $after = [DateTimeOffset]::UtcNow
         Assert-True $rule.Written $rule.Reason
         Assert-Equal -Expected 'ok' -Actual $rule.Reason
@@ -2236,7 +2236,7 @@ Describe 'macOS: the declaration, the temporary rule and the permanent entry' {
         $work = Join-Path $script:ScratchBase ('rule-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
         $null = New-Item -ItemType Directory -Path $work -Force
         $recorder = New-NativeRecorder -Exit $Exit
-        $rule = Set-HostUpdateSudoRule -Account 'ytest' -ExpirySeconds 720 -WorkDirectory $work -Native $recorder.Native -HostType 'host.macos.utm' -Confirm:$false
+        $rule = Set-HostUpdateSudoersRule -Account 'ytest' -ExpirySeconds 720 -WorkDirectory $work -Native $recorder.Native -HostPlatform 'host.macos.utm' -Confirm:$false
         Assert-False $rule.Written
         Assert-Equal -Expected $Reason -Actual $rule.Reason
         Assert-Equal -Expected ([int]$Removes) -Actual @($recorder.Calls | Where-Object { $_ -ceq $script:MacRemove }).Count
@@ -2245,20 +2245,20 @@ Describe 'macOS: the declaration, the temporary rule and the permanent entry' {
 
     It 'removes the rule on macOS with the one call the entry allows, and on KVM as before' {
         $mac = New-NativeRecorder
-        Assert-True (Remove-HostUpdateSudoRule -Native $mac.Native -HostType 'host.macos.utm' -Confirm:$false)
+        Assert-True (Remove-HostUpdateSudoersRule -Native $mac.Native -HostPlatform 'host.macos.utm' -Confirm:$false)
         Assert-Equal -Expected $script:MacRemove -Actual ($mac.Calls -join ' | ')
         $kvm = New-NativeRecorder
-        Assert-True (Remove-HostUpdateSudoRule -Native $kvm.Native -HostType 'host.ubuntu.kvm' -Confirm:$false)
+        Assert-True (Remove-HostUpdateSudoersRule -Native $kvm.Native -HostPlatform 'host.ubuntu.kvm' -Confirm:$false)
         Assert-Equal -Expected 'sudo -n rm -f /etc/sudoers.d/yuruna-host-update | sudo -n systemctl stop yuruna-host-update-expire.timer' -Actual ($kvm.Calls -join ' | ')
         $failed = New-NativeRecorder -Exit @{ 'sudo *' = 1 }
-        Assert-False (Remove-HostUpdateSudoRule -Native $failed.Native -HostType 'host.macos.utm' -Confirm:$false)
+        Assert-False (Remove-HostUpdateSudoersRule -Native $failed.Native -HostPlatform 'host.macos.utm' -Confirm:$false)
     }
 
-    It 'writes the KVM rule with the same calls as before when no host type is named on a Linux host' -Skip:(-not $IsLinux) {
+    It 'writes the KVM rule with the same calls as before when no host platform is named on a Linux host' -Skip:(-not $IsLinux) {
         $work = Join-Path $script:ScratchBase ('rule-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
         $null = New-Item -ItemType Directory -Path $work -Force
         $recorder = New-NativeRecorder
-        $rule = Set-HostUpdateSudoRule -Account 'ytest' -ExpirySeconds 720 -WorkDirectory $work -Native $recorder.Native -Confirm:$false
+        $rule = Set-HostUpdateSudoersRule -Account 'ytest' -ExpirySeconds 720 -WorkDirectory $work -Native $recorder.Native -Confirm:$false
         Assert-Equal -Expected 'ok' -Actual $rule.Reason
         $text = Join-Path $work "sudo-rule.$PID"
         $visudo = if ([System.IO.File]::Exists('/usr/sbin/visudo')) { '/usr/sbin/visudo' } else { 'visudo' }
@@ -2379,10 +2379,10 @@ Describe 'macOS: the elevated work of an install or enable phase' {
         $table = $script:MacTable
         $work = Get-HostUpdateMacElevatedWork -RequestID $script:MacRequest -Checkout '/u/git/yuruna' -Service @{ ProcessTable = { $table }.GetNewClosure() }
         Assert-Equal -Expected '200:install:False,210:install:True,211:install:True,220:install:False,400:enable:False,410:enable:True' `
-            -Actual ((@($work) | Sort-Object ProcessId | ForEach-Object { "$($_.ProcessId):$($_.Kind):$($_.Root)" }) -join ',')
-        $order = @(@($work) | ForEach-Object { $_.ProcessId })
+            -Actual ((@($work) | Sort-Object ProcessID | ForEach-Object { "$($_.ProcessID):$($_.Kind):$($_.Root)" }) -join ',')
+        $order = @(@($work) | ForEach-Object { $_.ProcessID })
         Assert-True ([array]::IndexOf($order, 210) -lt [array]::IndexOf($order, 211)) 'a parent comes before its child'
-        Assert-Equal -Expected ([long]1700000000210) -Actual @($work | Where-Object { $_.ProcessId -eq 210 })[0].StartTimeUnixMs
+        Assert-Equal -Expected ([long]1700000000210) -Actual @($work | Where-Object { $_.ProcessID -eq 210 })[0].StartTimeUnixMs
     }
 
     # macOS paths, which resolve as given only on a POSIX host.
@@ -2409,8 +2409,8 @@ Describe 'macOS: the elevated work of an install or enable phase' {
         $table = [pscustomobject]@{ Complete = $true; Rows = $rows }
         $work = Get-HostUpdateMacElevatedWork -RequestID $script:MacRequest -Checkout '/Users/u/git/yuruna', '/Users/u/My Repos/yuruna' -Service @{ ProcessTable = { $table }.GetNewClosure() }
         Assert-Equal -Expected '200:install:False,210:install:True,211:install:True,220:install:False,400:enable:False,410:enable:True,700:enable:False' `
-            -Actual ((@($work) | Sort-Object ProcessId | ForEach-Object { "$($_.ProcessId):$($_.Kind):$($_.Root)" }) -join ',')
-        Assert-Equal -Expected ([long]$rows[2].StartTimeUnixMs) -Actual @($work | Where-Object { $_.ProcessId -eq 210 })[0].StartTimeUnixMs
+            -Actual ((@($work) | Sort-Object ProcessID | ForEach-Object { "$($_.ProcessID):$($_.Kind):$($_.Root)" }) -join ',')
+        Assert-Equal -Expected ([long]$rows[2].StartTimeUnixMs) -Actual @($work | Where-Object { $_.ProcessID -eq 210 })[0].StartTimeUnixMs
     }
 
     It 'answers an empty list when nothing runs, and $null when the table is incomplete' {
@@ -2443,8 +2443,8 @@ Describe 'macOS: the elevated work of an install or enable phase' {
         }
         $work = Get-HostUpdateMacElevatedWork -RequestID $script:MacRequest -Checkout '/u/git/yuruna/' -Service @{ ProcessTable = { $table }.GetNewClosure() }
         Assert-Equal -Expected '400:enable:False,410:enable:True,450:enable:False' `
-            -Actual ((@($work) | Sort-Object ProcessId | ForEach-Object { "$($_.ProcessId):$($_.Kind):$($_.Root)" }) -join ',') `
-            'another checkout, a checkout whose path only starts the same, a relative path and another host type''s script are left alone'
+            -Actual ((@($work) | Sort-Object ProcessID | ForEach-Object { "$($_.ProcessID):$($_.Kind):$($_.Root)" }) -join ',') `
+            'another checkout, a checkout whose path only starts the same, a relative path and another host platform''s script are left alone'
     }
 
     # macOS paths, which resolve as given only on a POSIX host.
@@ -2467,7 +2467,7 @@ Describe 'macOS: the elevated work of an install or enable phase' {
         $table = [pscustomobject]@{ Complete = $true; Rows = $rows }
         $work = Get-HostUpdateMacElevatedWork -RequestID $script:MacRequest -Checkout '/Users/u/My Repos/yuruna' -Service @{ ProcessTable = { $table }.GetNewClosure() }
         Assert-Equal -Expected '700:enable:False,710:enable:True,720:enable:False' `
-            -Actual ((@($work) | Sort-Object ProcessId | ForEach-Object { "$($_.ProcessId):$($_.Kind):$($_.Root)" }) -join ',')
+            -Actual ((@($work) | Sort-Object ProcessID | ForEach-Object { "$($_.ProcessID):$($_.Kind):$($_.Root)" }) -join ',')
     }
 
     It 'takes the checkout of its own module when no checkout is given' {
@@ -2481,7 +2481,7 @@ Describe 'macOS: the elevated work of an install or enable phase' {
             )
         }
         $work = Get-HostUpdateMacElevatedWork -RequestID $script:MacRequest -Service @{ ProcessTable = { $table }.GetNewClosure() }
-        Assert-Equal -Expected '400' -Actual ((@($work) | ForEach-Object { $_.ProcessId }) -join ',')
+        Assert-Equal -Expected '400' -Actual ((@($work) | ForEach-Object { $_.ProcessID }) -join ',')
     }
 
     It 'ends test-account members first, then root members through sudo kill, TERM before KILL, start time checked' {
@@ -2512,12 +2512,12 @@ Describe 'macOS: the elevated work of an install or enable phase' {
             @{ ExitCode = 0; TimedOut = $false }
         }.GetNewClosure()
         $work = @(
-            [pscustomobject]@{ ProcessId = 200; StartTimeUnixMs = 1700000000200; Kind = 'install'; Root = $false }
-            [pscustomobject]@{ ProcessId = 210; StartTimeUnixMs = 1700000000210; Kind = 'install'; Root = $true }
-            [pscustomobject]@{ ProcessId = 220; StartTimeUnixMs = 1700000000220; Kind = 'install'; Root = $false }
-            [pscustomobject]@{ ProcessId = 211; StartTimeUnixMs = 1700000000211; Kind = 'install'; Root = $true }
-            [pscustomobject]@{ ProcessId = 230; StartTimeUnixMs = 1700000000230; Kind = 'install'; Root = $false }
-            [pscustomobject]@{ ProcessId = 240; StartTimeUnixMs = 1700000000240; Kind = 'install'; Root = $true }
+            [pscustomobject]@{ ProcessID = 200; StartTimeUnixMs = 1700000000200; Kind = 'install'; Root = $false }
+            [pscustomobject]@{ ProcessID = 210; StartTimeUnixMs = 1700000000210; Kind = 'install'; Root = $true }
+            [pscustomobject]@{ ProcessID = 220; StartTimeUnixMs = 1700000000220; Kind = 'install'; Root = $false }
+            [pscustomobject]@{ ProcessID = 211; StartTimeUnixMs = 1700000000211; Kind = 'install'; Root = $true }
+            [pscustomobject]@{ ProcessID = 230; StartTimeUnixMs = 1700000000230; Kind = 'install'; Root = $false }
+            [pscustomobject]@{ ProcessID = 240; StartTimeUnixMs = 1700000000240; Kind = 'install'; Root = $true }
         )
         Assert-True (Stop-HostUpdateMacElevatedWork -Work $work -Native $native -Service $service -Confirm:$false)
         Assert-Equal -Expected '200' -Actual ($stopped -join ',') 'a member already gone, or whose pid another process now has, is not stopped'
@@ -2530,7 +2530,7 @@ Describe 'macOS: the elevated work of an install or enable phase' {
         Assert-True (Stop-HostUpdateMacElevatedWork -Work @() -Confirm:$false) 'nothing to end is gone'
         $service = @{ Liveness = { 'alive' }; StopProcess = { param($ProcessID) $null = $ProcessID }; Sleep = { param($Milliseconds) $null = $Milliseconds } }
         $native = { param($FilePath, $ArgumentList, $TimeoutSeconds) $null = $FilePath, $ArgumentList, $TimeoutSeconds; @{ ExitCode = 1; TimedOut = $false } }
-        $work = @([pscustomobject]@{ ProcessId = 210; StartTimeUnixMs = 1; Kind = 'install'; Root = $true })
+        $work = @([pscustomobject]@{ ProcessID = 210; StartTimeUnixMs = 1; Kind = 'install'; Root = $true })
         Assert-False (Stop-HostUpdateMacElevatedWork -Work $work -Native $native -Service $service -Confirm:$false)
     }
 }
@@ -2540,8 +2540,8 @@ Describe 'macOS: the controller' {
         function New-MacTestContext {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test fixture: builds an in-memory context.')]
-            param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)]$Fake, [string]$HostType = 'host.macos.utm')
-            $context = New-HostUpdateControllerContext -ControllerRoot $Fixture.ControllerRoot -Snapshot $Fixture.Snapshot -Checkout $Fixture.Checkout -Service $Fake.Service -HostType $HostType
+            param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)]$Fake, [string]$HostPlatform = 'host.macos.utm')
+            $context = New-HostUpdateControllerContext -ControllerRoot $Fixture.ControllerRoot -Snapshot $Fixture.Snapshot -Checkout $Fixture.Checkout -Service $Fake.Service -HostPlatform $HostPlatform
             $context.PrivateRoot = $Fixture.PrivateRoot
             $context.RuntimeDir = $Fixture.Runtime
             $context
@@ -2635,8 +2635,8 @@ Describe 'macOS: the controller' {
     }
 
     It 'never probes while the journal cannot be read, at start nor on the ten-minute timer: <Case>' -ForEach @(
-        @{ Case = 'macOS'; HostType = 'host.macos.utm'; Probes = '' }
-        @{ Case = 'KVM probes as before'; HostType = 'host.ubuntu.kvm'; Probes = '0,600000,1200000' }
+        @{ Case = 'macOS'; HostPlatform = 'host.macos.utm'; Probes = '' }
+        @{ Case = 'KVM probes as before'; HostPlatform = 'host.ubuntu.kvm'; Probes = '0,600000,1200000' }
     ) {
         $fixture = New-ControllerFixture
         [System.IO.File]::WriteAllText((Join-Path $fixture.PrivateRoot 'host-operation.journal'), 'not a journal')
@@ -2645,7 +2645,7 @@ Describe 'macOS: the controller' {
         $fake.Service.ShouldStop = { param($Context) $null = $Context; $holder.Fake.Clock.Ms - $holder.Fake.StartMs -ge 1300000 }.GetNewClosure()
         Add-MacFake -Fake $fake
         Get-IdleControllerState -Fixture $fixture -Prepare
-        $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake -HostType $HostType)
+        $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake -HostPlatform $HostPlatform)
         Assert-True ($fake.Log | Where-Object { $_ -match 'event=started .*journal=corrupt' }) 'fixture sanity: the journal reads corrupt'
         Assert-Equal -Expected $Probes -Actual (@($fake.ProbeAt) -join ',') 'a claimed update the journal cannot show may have its rule in force'
         Assert-Equal -Expected 'restart' -Actual (Get-IdleControllerState -Fixture $fixture)['scopes']
@@ -2654,8 +2654,8 @@ Describe 'macOS: the controller' {
     # A fresh host has no journal until its first update is queued, and a
     # missing journal holds no claim, so it must not keep full off the list.
     It 'probes a host with no journal yet, at start and on the ten-minute timer, and lists full: <Case>' -ForEach @(
-        @{ Case = 'macOS'; HostType = 'host.macos.utm' }
-        @{ Case = 'KVM as before'; HostType = 'host.ubuntu.kvm' }
+        @{ Case = 'macOS'; HostPlatform = 'host.macos.utm' }
+        @{ Case = 'KVM as before'; HostPlatform = 'host.ubuntu.kvm' }
     ) {
         $fixture = New-ControllerFixture
         $fake = New-FakeService -Fixture $fixture
@@ -2666,13 +2666,13 @@ Describe 'macOS: the controller' {
         $fake.SleepHook = { param($F) if ($F.Clock.Ms - $F.StartMs -ge 300000) { $F.FullReady = $true } }
         Add-MacFake -Fake $fake
         Get-IdleControllerState -Fixture $fixture -Prepare
-        $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake -HostType $HostType)
+        $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake -HostPlatform $HostPlatform)
         Assert-True ($fake.Log | Where-Object { $_ -match 'event=started .*journal=absent' }) 'fixture sanity: no journal exists'
         Assert-Equal -Expected '0,600000' -Actual (@($fake.ProbeAt) -join ',') 'one probe at start, one on the timer'
         Assert-Equal -Expected 'restart,full' -Actual (Get-IdleControllerState -Fixture $fixture)['scopes']
     }
 
-    It 'ends a macOS step child at its bound through StopStep with the host type and the native calls' {
+    It 'ends a macOS step child at its bound through StopStep with the host platform and the native calls' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
@@ -2682,7 +2682,7 @@ Describe 'macOS: the controller' {
         Add-MacFake -Fake $fake -Work @()
         $seen = [System.Collections.Generic.List[object]]::new()
         $inner = $fake.Service.StopStep
-        $fake.Service.StopStep = { param($ProcessID, $HostType, $Native) $seen.Add(@($ProcessID, $HostType, $Native)); & $inner $ProcessID }.GetNewClosure()
+        $fake.Service.StopStep = { param($ProcessID, $HostPlatform, $Native) $seen.Add(@($ProcessID, $HostPlatform, $Native)); & $inner $ProcessID }.GetNewClosure()
         $native = $fake.Service.Native
         $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake)
         $install = @($fake.Launches | Where-Object { $_.Step -eq 'install' })
@@ -2695,9 +2695,9 @@ Describe 'macOS: the controller' {
         Assert-True (@($fake.Log | Where-Object { $_ -match 'event=step-bound-reached ' }).Count -ge 1) 'the install child reached its bound'
     }
 
-    It 'ends a macOS step child with the default StopStep through the tree that includes root members, and the other host types as before' {
+    It 'ends a macOS step child with the default StopStep through the tree that includes root members, and the other host platforms as before' {
         $fixture = New-ControllerFixture
-        $context = New-HostUpdateControllerContext -ControllerRoot $fixture.ControllerRoot -Snapshot $fixture.Snapshot -Checkout $fixture.Checkout -HostType 'host.macos.utm'
+        $context = New-HostUpdateControllerContext -ControllerRoot $fixture.ControllerRoot -Snapshot $fixture.Snapshot -Checkout $fixture.Checkout -HostPlatform 'host.macos.utm'
         # Script scope: a mock body sees its own parameters, not a closure's
         # captures; not named Native, which the mock's parameter would shadow.
         $script:StopStepCalls = [System.Collections.Generic.List[string]]::new()
@@ -2740,9 +2740,9 @@ Describe 'macOS: the controller' {
     }
 
     It 'never probes while an update is claimed, and keeps the full scope the last state listed: <Case>' -ForEach @(
-        @{ Case = 'macOS, listed'; HostType = 'host.macos.utm'; Seed = 'restart,full'; Scopes = 'restart,full'; Probes = '' }
-        @{ Case = 'macOS, not listed'; HostType = 'host.macos.utm'; Seed = 'restart'; Scopes = 'restart'; Probes = '' }
-        @{ Case = 'KVM probes as before'; HostType = 'host.ubuntu.kvm'; Seed = 'restart'; Scopes = 'restart,full'; Probes = '0' }
+        @{ Case = 'macOS, listed'; HostPlatform = 'host.macos.utm'; Seed = 'restart,full'; Scopes = 'restart,full'; Probes = '' }
+        @{ Case = 'macOS, not listed'; HostPlatform = 'host.macos.utm'; Seed = 'restart'; Scopes = 'restart'; Probes = '' }
+        @{ Case = 'KVM probes as before'; HostPlatform = 'host.ubuntu.kvm'; Seed = 'restart'; Scopes = 'restart,full'; Probes = '0' }
     ) {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
@@ -2752,13 +2752,13 @@ Describe 'macOS: the controller' {
         $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $fake.FullReady = $true
         Add-MacFake -Fake $fake
-        $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake -HostType $HostType)
+        $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake -HostPlatform $HostPlatform)
         Assert-Equal -Expected $Probes -Actual (@($fake.ProbeAt) -join ',')
         Assert-Equal -Expected $Scopes -Actual ($fake.SeenScopes -join ',') 'the continued update reads the scopes the controller published'
         Assert-Equal -Expected 'updated' -Actual (Get-TestRow -RequestID $id)['update']['verdict']
     }
 
-    It 'never probes a host type whose declaration lacks the full scope' {
+    It 'never probes a host platform whose declaration lacks the full scope' {
         $fixture = New-ControllerFixture
         $fake = New-FakeService -Fixture $fixture
         $holder = @{ Fake = $fake }
@@ -2777,7 +2777,7 @@ Describe 'macOS: the controller' {
         $fixture = New-ControllerFixture
         Set-TestLaunchRecord -CleanExit $false
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $work = @([pscustomobject]@{ ProcessId = 210; StartTimeUnixMs = 1; Kind = 'install'; Root = $true })
+        $work = @([pscustomobject]@{ ProcessID = 210; StartTimeUnixMs = 1; Kind = 'install'; Root = $true })
         $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $fake.FullReady = $true
         Add-MacFake -Fake $fake -Work $work
@@ -2787,7 +2787,7 @@ Describe 'macOS: the controller' {
         Assert-Equal -Expected 'preflight,stop_runner,update_source,install,enable,start_listener,start_runner' -Actual (($fake.Launches | ForEach-Object { $_.Step }) -join ',')
         Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestID $id)['elevation']
         Assert-Equal -Expected 2 -Actual $fake.WorkStops.Count 'the work found after each privileged phase is ended'
-        Assert-Equal -Expected 210 -Actual @($fake.WorkStops[0])[0].ProcessId
+        Assert-Equal -Expected 210 -Actual @($fake.WorkStops[0])[0].ProcessID
         Assert-Equal -Expected "stop-elevated-work,$($script:MacRemove),stop-elevated-work,$($script:MacRemove)" -Actual ($fake.Native -join ',') 'the work is ended before the rule goes; only the allowed rm, once per privileged phase'
     }
 
@@ -2814,7 +2814,7 @@ Describe 'macOS: the controller' {
         $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake)
         Assert-Equal -Expected 'updated' -Actual (Get-TestRow -RequestID $id)['update']['verdict']
         Assert-Equal -Expected 2 -Actual $fake.WorkStops.Count 'the work is read after each privileged phase'
-        Assert-Equal -Expected '400|400' -Actual ((@($fake.WorkStops) | ForEach-Object { (@($_) | ForEach-Object { $_.ProcessId }) -join ',' }) -join '|') `
+        Assert-Equal -Expected '400|400' -Actual ((@($fake.WorkStops) | ForEach-Object { (@($_) | ForEach-Object { $_.ProcessID }) -join ',' }) -join '|') `
             'only the Enable of the controller''s checkout is ended'
     }
 
@@ -2839,7 +2839,7 @@ Describe 'macOS: the controller' {
         $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestID $id)
         $fake.FullReady = $true
         Add-StepPlan -Fake $fake -Step 'install' -Spec @(@{ Outcome = 'failed'; Reason = 'clt_missing'; Action = 'act_at_host' })
-        Add-MacFake -Fake $fake -Work @([pscustomobject]@{ ProcessId = 200; StartTimeUnixMs = 1; Kind = 'install'; Root = $false })
+        Add-MacFake -Fake $fake -Work @([pscustomobject]@{ ProcessID = 200; StartTimeUnixMs = 1; Kind = 'install'; Root = $false })
         $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake)
         $row = Get-TestRow -RequestID $id
         Assert-Equal -Expected 'failed_restored' -Actual $row['update']['verdict']
@@ -2875,7 +2875,7 @@ Describe 'macOS: the controller' {
             $fake = New-FakeService -Fixture $fixture -ShouldStop { $true }
             Add-MacFake -Fake $fake
             $seen = [System.Collections.Generic.List[object]]::new()
-            $fake.Service.SessionProbe = { param($HostType, $SnapshotRoot, $Native) $null = $Native; $seen.Add(@($HostType, $SnapshotRoot)); $Reading }.GetNewClosure()
+            $fake.Service.SessionProbe = { param($HostPlatform, $SnapshotRoot, $Native) $null = $Native; $seen.Add(@($HostPlatform, $SnapshotRoot)); $Reading }.GetNewClosure()
             $context = New-MacTestContext -Fixture $fixture -Fake $fake
             Get-IdleControllerState -Fixture $fixture -Prepare
             $null = Invoke-HostUpdateController -Context $context
@@ -2896,7 +2896,7 @@ Describe 'macOS: the controller' {
         $fake = New-FakeService -Fixture $fixture -ShouldStop { $true }
         Add-MacFake -Fake $fake -Usable $false
         Get-IdleControllerState -Fixture $fixture -Prepare
-        $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake -HostType 'host.ubuntu.kvm')
+        $null = Invoke-HostUpdateController -Context (New-MacTestContext -Fixture $fixture -Fake $fake -HostPlatform 'host.ubuntu.kvm')
         $state = Get-IdleControllerState -Fixture $fixture
         Assert-Equal -Expected 'system-unit' -Actual $state['session']
         Assert-True ([bool]$state['sessionUsable'])
@@ -3158,7 +3158,7 @@ Describe 'macOS: the controller session a runner start starts' {
         $source = Join-Path $fixture.Checkout 'test/lab/yuruna-host-controller-shim.sh'
         [System.IO.File]::WriteAllText($source, "#!/bin/sh`n# shim`n")
         $shimName = if ($IsWindows) { 'shim.ps1' } else { 'shim' }
-        if ($IsWindows) { $source = Join-Path $fixture.Checkout 'test/lab/yuruna-host-controller-shim.ps1'; [System.IO.File]::WriteAllText($source, "# shim`n") }
+        if ($IsWindows) { $source = Join-Path $fixture.Checkout 'test/lab/Start-HostUpdateSupervisor.ps1'; [System.IO.File]::WriteAllText($source, "# shim`n") }
         $deployed = Join-Path $fixture.ControllerRoot $shimName
         switch ($Expected) {
             'ready' { Copy-Item -LiteralPath $source -Destination $deployed }
@@ -3168,9 +3168,9 @@ Describe 'macOS: the controller session a runner start starts' {
                 $null = Write-HostUpdateControllerCurrent -ControllerRoot $fixture.ControllerRoot -Current '0123456789abcdef' -Previous '' -Checkout $fixture.Checkout -Confirm:$false
             }
         }
-        Assert-Equal -Expected $Expected -Actual (Test-HostUpdateControllerDeployment -RepoRoot $fixture.Checkout -NoDefinition)
+        Assert-Equal -Expected $Expected -Actual (Get-HostUpdateControllerDeploymentState -RepoRoot $fixture.Checkout -NoDefinition)
         if ($Expected -eq 'ready') {
-            Assert-Equal -Expected 'definition-missing' -Actual (Test-HostUpdateControllerDeployment -RepoRoot $fixture.Checkout -Definition 'x' -InstalledDefinition $null) 'the definition form is unchanged'
+            Assert-Equal -Expected 'definition-missing' -Actual (Get-HostUpdateControllerDeploymentState -RepoRoot $fixture.Checkout -Definition 'x' -InstalledDefinition $null) 'the definition form is unchanged'
         }
     }
 }

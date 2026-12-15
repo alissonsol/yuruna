@@ -11,7 +11,7 @@ spawns per cycle --
 [`Invoke-CycleWorker.ps1`](Invoke-CycleWorker.ps1) (the cycle worker,
 launched in a fresh `pwsh` so an edit to cycle logic takes effect
 without restarting the runner) and
-[`Invoke-TestRunnerInnerLoop.ps1`](Invoke-TestRunnerInnerLoop.ps1) (the
+[`Invoke-InnerRunner.ps1`](Invoke-InnerRunner.ps1) (the
 inner runner). Both live here rather than in `test/` because they
 are implementation details and should not be invoked directly; the
 single-instance check in the inner runner warns and exits if it
@@ -32,11 +32,11 @@ while the credential is valid. For a conditional operation, pass `-Reason`
 to `Invoke-YurunaSudo` so the box appears only if sudo asks for a password.
 
 **Strict binding.** `../Start-TestRunner.ps1`, `Invoke-CycleWorker.ps1`
-and `Invoke-TestRunnerInnerLoop.ps1` each carry `[CmdletBinding()]`, so an
+and `Invoke-InnerRunner.ps1` each carry `[CmdletBinding()]`, so an
 unknown or misspelled parameter is a binding error, never a value absorbed
 into `$args` while the script runs on its defaults. The inner runner's argument list is built
 from the caller's own bound parameters with
-`Test.InnerSpawn\New-InnerRunnerArgList` -- by the runner and again by the
+`Test.InnerSpawn\New-InnerRunnerArgumentList` -- by the runner and again by the
 cycle worker -- so a parameter the caller accepts and the inner runner does not must
 be excluded there: the runner's handoff pair (`-HandoffResume`,
 `-HandoffToken`) and the cycle's `-Cycle` and `-CycleGeneration` are. A
@@ -85,7 +85,7 @@ and runs every sequence inline through
 implements the YAML `actions` (keystrokes, OCR waits, SSH pushes,
 etc.). Action reference and per-host
 [Yuruna.Host](../../host) contract notes:
-[Sequence actions and host contracts](../../docs/test-sequences.md).
+[Actions and host contracts](../../docs/test-sequences.md).
 
 ### Where the work lives
 
@@ -120,7 +120,7 @@ etc.). Action reference and per-host
 | `Get-CyclePlanSequencesForGuest` | Merged `startSequences` / `workloadSequences` for a single guest across all matching plan entries (current runner contract: one VM lifecycle per unique guest). |
 
 Sequences whose name starts with `start.` route to the runner's
-`Start-GuestOS` step; everything else routes to `Start-GuestWorkload`.
+`Invoke-GuestOSSequence` step; everything else routes to `Invoke-GuestWorkloadSequence`.
 
 ## Three loggers, three jobs
 
@@ -148,7 +148,7 @@ tree:
 |---|---|---|---|
 | `Yuruna.Log` | [`automation/Yuruna.Log.psm1`](../../automation/Yuruna.Log.psm1) | **Stream interceptor.** Shadows `Write-Output`, `Write-Error`, `Write-Warning`, `Write-Debug`, `Write-Verbose`, `Write-Information` so every framework call that goes to the operator's console also gets teed into `$global:__YurunaLogFile`. | Doesn't manage file system layout; doesn't tally PASS/FAIL. |
 | `Test.Log` | [`Test.Log.psm1`](Test.Log.psm1) | **Cycle-filesystem owner.** Creates `test/status/log/<cycleFolder>/`, manages per-guest subfolders (`Get-CycleGuestDataFolder`, `Get-CycleScreenDir`), appends to `cycle.events.ndjson` (`Write-CycleNdjsonEvent`), writes `manifest.json` at cycle close (`Write-CycleManifest`). | Doesn't wrap any `Write-*` cmdlet; doesn't print to the console directly. |
-| `Test.Output` | [`Test.Output.psm1`](Test.Output.psm1) | **Per-script PASS/FAIL tally.** `Write-Pass` / `Write-Fail` / `Write-Warn` / `Write-Info` / `Write-Section` increment counters in a script-scope state object; `Write-Summary` prints a banner + final pass/fail count; `Exit-WithSummary` exits 0/1 accordingly. Used by `Test-Config.ps1` and `Test.ConfigValidator.psm1`. | Doesn't touch the cycle folder; doesn't shadow standard cmdlets. |
+| `Test.Output` | [`Test.Output.psm1`](Test.Output.psm1) | **Per-script PASS/FAIL tally.** `Write-Pass` / `Write-Fail` / `Write-InstallerWarning` / `Write-Info` / `Write-Section` increment counters in a script-scope state object; `Write-Summary` prints a banner + final pass/fail count; `Exit-WithSummary` exits 0/1 accordingly. Used by `Test-RunnerConfig.ps1` and `Test.ConfigValidator.psm1`. | Doesn't touch the cycle folder; doesn't shadow standard cmdlets. |
 
 ### Drift scenarios this section prevents
 
@@ -180,6 +180,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../README.md)

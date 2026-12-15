@@ -15,7 +15,7 @@
 ## What a pool is
 
 A **pool** is a named group of test hosts that run the same assigned work and report
-under one label (the `poolId`). You manage a pool by editing one small file
+under one label (the `poolID`). You manage a pool by editing one small file
 of **configuration** -- `pools.yml` -- through a handful of admin commands. You never touch the
 hosts directly: each runner **pulls** the configuration every cycle and acts on it.
 
@@ -31,7 +31,7 @@ Configuration has three parts:
 ```
   you --run--> admin CLI --writes--> pools.yml  (pool configuration repository on the cache VM)
                                           |
-  every host --pulls read-only each cycle-+--> runs the pool's project, reports under <poolId>
+  every host --pulls read-only each cycle-+--> runs the pool's project, reports under <poolID>
 ```
 
 The configuration repository holds **only non-secret** files (`pools.yml`,
@@ -50,9 +50,9 @@ configured repositories rather than throwing or halting the loop.
 **The pull itself** is a small git spine, optional and default-off: a host
 with `pool.enabled: false`, or one whose configuration store is unreachable,
 keeps cycling as a single host. Each runner clones/fetches the configuration repository
-over the LAN, finds its own pool by locating its stable `hostId` in
+over the LAN, finds its own pool by locating its stable `hostID` in
 `members[]` -- the single source of truth for membership -- and reconciles
-the pulled `configuredState` (`run`/`paused`/`drain`) into the outer loop
+the pulled `configuredState` (`run`/`paused`/`drain`) into the outer runner
 exactly like the local `control.cycle-restart` flag. Every git call is
 wall-clock-bounded and proofed against a credential prompt
 (`GIT_TERMINAL_PROMPT=0`, an empty `GIT_ASKPASS`, `GCM_INTERACTIVE=never`,
@@ -77,7 +77,7 @@ interactive one.
    ```
    A host with `pool.enabled: false` (the default) runs standalone.
 3. **You know each host's id.** Every host has a stable id in `runtime/host.uuid` -- a
-   `42`-prefixed 32-hex string, also shown as `hostId` on the host's own status page and
+   `42`-prefixed 32-hex string, also shown as `hostID` on the host's own status page and
    on the Yuruna hosts dashboard. Anywhere a FULL one is put in front of you it is spelled
    GUID-dashed (`42abcdef-0123-4567-89ab-cdef01234567`); the stores hold the bare hex.
 4. **You can write the configuration repository.** The HTTP URL above is read-only. The admin commands
@@ -108,7 +108,7 @@ To diagnose access, read `http://<proxy>/pool-configuration-status` and
 Apache read permissions, HTTP status, and a full HTTP clone check; its timestamp
 shows when it last ran. Detailed command errors are in
 `journalctl -u yuruna-pool-configuration.service` on the VM. The boot readiness
-summary includes this result. `Test-CachingProxyService.ps1` also checks Git
+summary includes this result. `Test-CachingProxy.ps1` also checks Git
 `HEAD` and `info/refs` from the calling host, so an HTTP 403 or an HTML landing
 page cannot be mistaken for working pool access merely because port 80 answers.
 The runner retains its cached configuration when a fetch fails; without a cache,
@@ -140,7 +140,7 @@ pwsh test/pool/New-Pool.ps1 -PoolID lab -DisplayName 'Lab pool' -ConfigurationGi
 Run once per host:
 
 ```powershell
-pwsh test/pool/Add-HostToPool.ps1 -PoolID lab -HostID 42abcdef0123456789abcdef01234567 -ConfigurationGitUrl <writable-url>
+pwsh test/pool/Add-PoolMembership.ps1 -PoolID lab -HostID 42abcdef0123456789abcdef01234567 -ConfigurationGitUrl <writable-url>
 ```
 
 - `-HostID` is the host's `runtime/host.uuid` (`42` + 30 hex). The Yuruna hosts dashboard's
@@ -188,7 +188,7 @@ pwsh test/pool/Set-PoolRepository.ps1 -PoolID lab -Clear -ConfigurationGitUrl <w
   ```yaml
   schemaVersion: 4
   pools:
-    - poolId: lab
+    - poolID: lab
       # ...poolGuid, displayName, members, configuredState...
       repositories:
         frameworkUrl: <framework-url>
@@ -216,7 +216,7 @@ pwsh test/pool/Get-PoolStatus.ps1 -PoolID lab  # shows members, configuredState,
 There is nothing to "deploy": each runner picks up the new configuration at the start of its
 **next cycle**, so no host restart is needed. Once a pooled host completes a cycle,
 confirm it took effect on the **Yuruna hosts dashboard** in Grafana (it groups every host under
-your `poolId`), or directly: `curl -sk https://<proxy>:9400/api/v1/pool-status`.
+your `poolID`), or directly: `curl -sk https://<proxy>:9400/api/v1/pool-status`.
 
 `Test-PoolConfiguration.ps1` validates the stored document against schemaVersion 4.
 Readers accept versions 2 and 3 in memory and preserve `run`, `paused`, and
@@ -231,7 +231,7 @@ understand the new field and must not keep running against a version 4 store.
 Then run:
 
 ```powershell
-pwsh tools/Update-TestConfigNaming.ps1 -ConfigPath <test.config.yml>
+pwsh tools/Convert-RunnerConfig.ps1 -ConfigPath <test.config.yml>
 pwsh test/pool/Update-PoolConfigurationSchema.ps1 -ConfigurationGitUrl <writable-url>
 ```
 
@@ -260,7 +260,7 @@ key taking precedence. Upgrade the service unit together with the binary.
 
 ```powershell
 pwsh test/pool/Set-PoolConfiguredState.ps1 -PoolID lab -State paused -ConfigurationGitUrl <writable-url>   # run | paused | drain
-pwsh test/pool/Remove-HostFromPool.ps1  -PoolID lab -HostID 42<...30 hex...> -ConfigurationGitUrl <writable-url>
+pwsh test/pool/Remove-PoolMembership.ps1  -PoolID lab -HostID 42<...30 hex...> -ConfigurationGitUrl <writable-url>
 ```
 
 - **run** -- cycle normally.
@@ -268,7 +268,7 @@ pwsh test/pool/Remove-HostFromPool.ps1  -PoolID lab -HostID 42<...30 hex...> -Co
   it back to `run`.
 - **drain** -- stop after the current cycle; the runner process exits. Re-add the host and
   restart its runner to rejoin.
-- **Removing a running host:** set `drain` first, let it stop, then `Remove-HostFromPool`.
+- **Removing a running host:** set `drain` first, let it stop, then `Remove-PoolMembership`.
 
 In-flight cycles always finish, so pause/drain never corrupt an accumulating run.
 
@@ -305,8 +305,8 @@ alias survives a restart and the retired ID stays retired.
 
 ## Purging a stale host
 
-`Remove-HostFromPool` only drops a host from ONE pool's `members[]`. A host that
-ran cycles also leaves a `hosts/info.<hostId>.yml` identity record plus replicated
+`Remove-PoolMembership` only drops a host from ONE pool's `members[]`. A host that
+ran cycles also leaves a `hosts/info.<hostID>.yml` identity record plus replicated
 cycle folders on the NAS, and -- separately -- keeps showing on the **Yuruna hosts dashboard**, which is the pool aggregator's own polled, in-memory view (each host
 kept for the aggregator's host TTL after last contact -- 24h by default, set with
 `-host-ttl`), *not* the NAS records. To fully retire a stale host -- a disposable
@@ -317,7 +317,7 @@ pwsh test/pool/Remove-PoolHost.ps1 -HostID 42<...30 hex...>          # add -What
 ```
 
 It (1) reads `networkStorage.poolStorageMountPoint` from `test.config.yml` and deletes
-`<poolStorageMountPoint>/hosts/info.<hostId>.yml` + `<poolStorageMountPoint>/hosts/<hostId>/` + the legacy `<poolStorageMountPoint>/<hostId>/`; (2) strips
+`<poolStorageMountPoint>/hosts/info.<hostID>.yml` + `<poolStorageMountPoint>/hosts/<hostID>/` + the legacy `<poolStorageMountPoint>/<hostID>/`; (2) strips
 the id from EVERY pool's `members[]` (needs `pool.configurationRepositoryUrl`; without it the NAS
 records are still removed and membership is skipped with a warning); and (3) asks
 the aggregator to **forget** the host (`POST /api/v1/forget-host`) so it leaves the
@@ -345,7 +345,7 @@ successful probes afterward can miss a transient failure.
    tiles, every other guest's line still present in the per-client panels, and the
    failing guest's line absent, points toward that guest's path; continue with
    check 2. Red tiles, or every client line ending at once, point toward a shared
-   service or network failure: continue on the cache health dashboard (the proxy
+   service or network failure: continue on the cache health dashboard (the cache
    VM's own board). What each tile and panel means is in
    [pool-dashboard](https://yuruna.link/422226cb).
 2. **The failure folder on the host, beside `last_failure.json`.** The host writes two
@@ -383,9 +383,9 @@ Every command below lives in `test/pool/`.
 |---|---|---|
 | `New-Pool.ps1` | create a pool | `-PoolID` (req), `-DisplayName`, `-ConfiguredState` |
 | `Remove-Pool.ps1` | delete a pool (refuses one that still has members unless `-Force`) | `-PoolID` (req), `-Force` |
-| `Add-HostToPool.ps1` | add a host | `-PoolID` (req), `-HostID` (req) |
-| `Remove-HostFromPool.ps1` | remove a host from ONE pool's members | `-PoolID` (req), `-HostID` (req) |
-| `Move-PoolHostIdentity.ps1` | replace a re-keyed host ID in one configuration-store commit | `-OldHostID` (req), `-NewHostID` (req) |
+| `Add-PoolMembership.ps1` | add a host | `-PoolID` (req), `-HostID` (req) |
+| `Remove-PoolMembership.ps1` | remove a host from ONE pool's members | `-PoolID` (req), `-HostID` (req) |
+| `Move-PoolMembership.ps1` | replace a re-keyed host ID in one configuration-store commit | `-OldHostID` (req), `-NewHostID` (req) |
 | `Remove-PoolHost.ps1` | **purge** a stale host: delete its NAS records + strip ALL memberships | `-HostID` (req), `-Force`, `-ConfigPath` |
 | `Set-PoolRepository.ps1` | set the pool's framework and project URLs (replaces), or clear them | `-PoolID` (req), then `-FrameworkUrl` + `-ProjectUrl` (req together) or `-Clear` |
 | `Set-PoolConfiguredState.ps1` | run / pause / drain | `-PoolID` (req), `-State` (req) |
@@ -393,7 +393,7 @@ Every command below lives in `test/pool/`.
 | `Get-PoolConfiguration.ps1` | dump the whole configuration store as JSON (what the dashboard reads) | -- |
 | `Test-PoolConfiguration.ps1` | validate the configuration files | -- |
 | `Update-PoolConfigurationSchema.ps1` | migrate `pools.yml` to `schemaVersion: 4` once (a re-run changes nothing) | -- |
-| `Convert-ToPoolWorker.ps1` | turn a standalone machine into a worker of an existing lab | `-ReferenceHost` (req), `-InternalAuthenticationKey`, `-KeepCachingProxy` |
+| `ConvertTo-PoolWorker.ps1` | turn a standalone machine into a worker of an existing lab | `-ReferenceHost` (req), `-InternalAuthenticationKey`, `-KeepCachingProxy` |
 
 All mutating commands support `-WhatIf` (preview) and `-Confirm`, validate against the
 schemas **before** writing, and `git commit` + `push` for you. `-ConfigurationGitUrl` defaults to
@@ -428,7 +428,7 @@ so the UI and the command line cannot diverge.
   the network scan found, not just pool members, so a host that was never
   auto-enrolled &mdash; or never registered at all &mdash; is visible along with
   the reason. Columns: **Host ID** (links to that host's status page),
-  **Hostname**, **Type** (the host type without its `host.` prefix, e.g.
+  **Hostname**, **Type** (the host platform without its `host.` prefix, e.g.
   `ubuntu.kvm`), **Memory**, **Cores**, **Total storage** and **Free storage**
   (each host's own report of its hardware, read from its host service),
   **Control** (the wire value: `ready` / `none` / `mismatch` /
@@ -531,7 +531,7 @@ and as a tooltip on the host's **Project** cell.
 `denied` **fails that host's cycle**, and the host does *not* fall back to its
 own project: a green cycle running something the pool never assigned would
 misreport the pool's coverage. It is classed `project_access_denied`, which
-routes to operator intervention instead of consuming auto-remediation attempts
+routes to operator intervention instead of consuming automatic repair attempts
 on a problem no retry can fix -- so every member of a pool with a bad assignment
 goes red until someone acts, which is the intended loudness. The board names the
 same hosts as a pool-level attention flag, which is advisory and changes no
@@ -649,7 +649,7 @@ This column is what the pool tells its members to run. The **Framework** and
 what each host holds.
 
 Automation makes the same change with `POST /api/pool/repositories` and the
-body `{"poolId": "...", "frameworkUrl": "...", "projectUrl": "..."}` -- both
+body `{"poolID": "...", "frameworkUrl": "...", "projectUrl": "..."}` -- both
 URLs empty clears them -- or with the MCP tool
 `pool_control_set_pool_repositories`, which also clears when both URLs are
 omitted. Both take the write credential described in
@@ -675,16 +675,20 @@ A small Go daemon (`test/extension/pool-control-service/server`, module `pool-co
   everything that rewrites pool configuration goes through `gate.Require`.
 - **Reads the aggregator's `GET /api/v1/pool-stats`** for the numbers on the
   board's cards: per-**host** terminal-cycle counts over a preset window.
+  A partial pass counts toward the success percentage. The card also shows
+  how many passes skipped quarantined guests and how many guest runs were
+  skipped across all passes and failures. A guest skipped in three cycles
+  counts three times.
   Per-host rather than per-pool because that route returns only what Loki can
   answer, and pool membership lives in the configuration store the aggregator has never
-  read -- its sole notion of a pool is the `poolId` a host self-advertises. The
+  read -- its sole notion of a pool is the `poolID` a host self-advertises. The
   control service owns the join, because it already reads `members[]`. That
   split is what lets the board render a card for a pool whose hosts are all
   silent (`0` reporting) instead of that pool vanishing because no Loki stream
   happened to mention it. Read-only and open, like `pool-status`.
 - **Shells out to the PowerShell pool-admin CLIs** in `test/pool/` (`Get-PoolConfiguration.ps1`,
   `New-Pool.ps1`, `Remove-Pool.ps1`, `Set-PoolConfiguredState.ps1`,
-  `Add-HostToPool.ps1`, `Remove-HostFromPool.ps1`, `Move-PoolHostIdentity.ps1`,
+  `Add-PoolMembership.ps1`, `Remove-PoolMembership.ps1`, `Move-PoolMembership.ps1`,
   `Set-PoolRepository.ps1`) rather than reimplementing
   git + YAML + schema validation + commit/push in Go &mdash; one authoritative
   implementation. A failed push surfaces to the UI as an error. A read starts
@@ -712,13 +716,13 @@ resolved board address. `Get-PoolControlServiceInfo` returns the same uniform
 status hashtable every extension area's host-side cmdlet vocabulary uses,
 currently a stub whose flags stay `$false` until host-side status probing
 against a running board VM is wired up. `Test-PoolControlServiceHost` is the
-reachability preflight, the same contract `Test-DownloadAgentServiceHost` and
+reachability preflight, the same contract `Test-DownloadAgentHost` and
 the stash preflight carry.
 
 The **pool aggregator** it reads `/api/v1/pool-stats` from and
 self-announces to is a separate, read-only daemon on the caching proxy
 machine. It needs no configured host list: it auto-discovers pool members from
-the Squid access log, identifies each one on its stable `hostId`
+the Squid access log, identifies each one on its stable `hostID`
 (`runtime/host.uuid`, DHCP- and DNS-independent) rather than its address, and
 ships cycle transitions and per-step events to Loki and Prometheus for the
 Grafana Yuruna hosts dashboard. Being read-only and killable without affecting any
@@ -792,7 +796,7 @@ Remote repair is **off until provisioned**, and stays off for a host unless
 all of these hold:
 
 - this service holds both of its remote-repair secrets (below);
-- the host has installed its own verifier key;
+- the host has installed its own repair verification key;
 - the host runs on a platform that qualifies for remote repair -- today
   Ubuntu KVM only; macOS and Windows hosts report `unqualified`;
 - the host's host service advertises repair as available, and the pool
@@ -812,7 +816,7 @@ proof.
 |---|---|---|
 | Signing authority | one line `yrpa1.<key>` | the operator's machine, and this service's `/etc/yuruna/host-repair/authority.key` (`-repair-authority-file`) |
 | Operator credential | one line `yoc1.<key>` | the operator or automation, and this service's `/etc/yuruna/host-repair/operator.credential` (`-operator-credential-file`) |
-| Host verifier key | one line `yrpk1.<hostId>.<key>` | each host's `$HOME/.yuruna/host-repair/remote-verifier.key` |
+| Repair verification key | one line `yrpk1.<hostID>.<key>` | each host's `$HOME/.yuruna/host-repair/remote-verifier.key` |
 
 Every file must be readable by its owner only (`chmod 600`); a file that is
 missing, malformed or readable by others disables remote repair with one log
@@ -837,10 +841,10 @@ pwsh test/lab/Set-HostRepairCredential.ps1 -NewAuthority
 # pool-control VM's /etc/yuruna/host-repair/, owner-only, then restart the service.
 
 # 2. Still on the operator's machine: write one host's key.
-pwsh test/lab/Set-HostRepairCredential.ps1 -ExportHostKey -HostID <hostId> -OutputPath ./<hostId>.key
+pwsh test/lab/Set-HostRepairCredential.ps1 -ExportHostKey -HostID <hostID> -OutputPath ./<hostID>.key
 
 # 3. On that host, after moving the file there privately: install it, then delete the file.
-pwsh test/lab/Set-HostRepairCredential.ps1 -InstallHostKey -KeyPath ./<hostId>.key
+pwsh test/lab/Set-HostRepairCredential.ps1 -InstallHostKey -KeyPath ./<hostID>.key
 
 # Status of this host's key and of the local authority; withdraw a host.
 pwsh test/lab/Set-HostRepairCredential.ps1
@@ -883,11 +887,11 @@ curl -s -X POST http://<pool-control>/api/host/repair \
   -H 'Content-Type: application/json' \
   -H "Authorization: Bearer $(cat internal-auth.key)" \
   -H "X-Yuruna-Operator-Credential: $(cat operator.credential)" \
-  -d '{"hostId":"<hostId>","requestId":"<uuid>","tier":"restart","maxRung":"start-if-stopped"}'
+  -d '{"hostID":"<hostID>","requestId":"<uuid>","tier":"restart","maxRung":"start-if-stopped"}'
 ```
 
 The request needs the ordinary write credential **and** the operator credential
-in its own header. The body is exactly `hostId`, `requestId` (a lowercase UUID
+in its own header. The body is exactly `hostID`, `requestId` (a lowercase UUID
 the caller generates once and reuses on every retry), `tier` (`restart`) and
 optionally `maxRung` (`probe`, `reclaim`, `start-if-stopped`,
 `restart-if-hung` or `restart-broker`, default `restart-broker`; the host
@@ -944,7 +948,7 @@ It needs, besides the operator credential of [Remote host repair](#remote-host-r
 | Pool control service record | pool control service's base URL and the signing key's public half | each host's `$HOME/.yuruna/host-repair/pool-control.record` |
 
 The host keeps no secret for this: it verifies the signature with a public key, so no host
-type is barred by where a secret could be kept. What it relies on is that only its own
+platform is barred by where a secret could be kept. What it relies on is that only its own
 account can replace the record. The key file must be readable by its owner only; a key
 that is missing, malformed, smaller than 3072 bits or readable by others disables remote
 host update with one log line that names the file.
@@ -971,7 +975,7 @@ A host that is also the operator's machine can use `-AuthorityDirectory <dir>` i
 record must then be installed again with the new public key.
 
 **From a host's Diagnostics page.** On another machine, **Update host** opens this service's
-confirmation page, `GET /host/update?host=<hostId>&scope=<scope>`, at the address the
+confirmation page, `GET /host/update?host=<hostID>&scope=<scope>`, at the address the
 host's record names. The page shows the host by id, address and type and every field it
 will sign, mints the request id, and asks for the operator credential; nothing is signed
 or sent before that. After the host queues the update, the page returns to the host's
@@ -986,10 +990,10 @@ curl -s -X POST http://<pool-control>/api/host/update \
   -H 'Content-Type: application/json' \
   -H "Authorization: Bearer $(cat internal-auth.key)" \
   -H "X-Yuruna-Operator-Credential: $(cat operator.credential)" \
-  -d '{"hostId":"<hostId>","requestId":"<uuid>","scope":"restart"}'
+  -d '{"hostID":"<hostID>","requestId":"<uuid>","scope":"restart"}'
 ```
 
-The body is exactly `hostId`, `requestId` (a lowercase UUID the caller generates once and
+The body is exactly `hostID`, `requestId` (a lowercase UUID the caller generates once and
 reuses on every retry), and optionally `scope` (`restart`, the default, or `full`),
 `drainSeconds` (a JSON integer from 60 to 21600, default 7200: how long the update waits for
 the running cycle before it gives up with nothing changed) and `expectCommit` (7 to 40
@@ -1028,15 +1032,15 @@ the host's status and reason -- never a credential, key or proof.
 **Default &mdash; on its own VM:**
 
 ```powershell
-pwsh test/service/Start-PoolControlServiceVM.ps1 [-VMName yuruna-pool-control-service]
-# stop (and tear down the VM) with test/service/Stop-PoolControlServiceVM.ps1
+pwsh test/service/Start-PoolControlVM.ps1 [-VMName yuruna-pool-control-service]
+# stop (and tear down the VM) with test/service/Stop-PoolControlVM.ps1
 ```
 
-Like Start-CachingProxyServiceVM / Start-StashServiceVM, this brings the service up on a
+Like Start-CacheVM / Start-StashVM, this brings the service up on a
 dedicated VM. `host/vmconfig/pool-control-service.base.user-data` seeds an Ubuntu guest
 that builds the daemon, installs pwsh + `powershell-yaml`, CIFS-mounts the pool NAS
 for the state dir, and runs it under systemd (`guest/ubuntu.server.26/ubuntu.server.26.pool-control-service.sh`).
-The per-hypervisor `guest.pool-control-service/New-VM.ps1` (mirroring the stash VM chain)
+The per-hypervisor `guest.pool-control-service/New-GuestVM.ps1` (mirroring the stash VM chain)
 generates the seed with `/etc/yuruna/{globalization.env,pool.env,host.env,pool-nas.cifs.cred}` and a
 distinct guest username. **No `go` toolchain is needed on the host.** The
 Extension hosts row then points at the VM (beacon self-IP); deleting the VM
@@ -1058,8 +1062,8 @@ key and prints them, so a failed build shows you the reason instead of a dead UR
 **Host-side (proof / fallback):**
 
 ```powershell
-pwsh test/service/Start-PoolControlServiceVM.ps1 -HostSideProof [-Port 8090] [-AggregatorUrl <url>]
-# UI at http://<host>:8090/ ; stop with test/service/Stop-PoolControlServiceVM.ps1
+pwsh test/service/Start-PoolControlVM.ps1 -HostSideProof [-Port 8090] [-AggregatorUrl <url>]
+# UI at http://<host>:8090/ ; stop with test/service/Stop-PoolControlVM.ps1
 ```
 
 `-HostSideProof` builds + runs the daemon directly on this host instead of a VM.
@@ -1180,7 +1184,7 @@ to reuse downloads even after a lab shuts down.
 ### What it does
 
 - **Stores verified images.** Local storage keeps the current and previous
-  generations for each `(hostType, imageKey, arch, variant)`. The agent writes
+  generations for each `(hostPlatform, imageKey, arch, variant)`. The agent writes
   the `current.<arch>.<variant>.json` pointer last so a refresh can finish
   while a host streams the previous generation. Shared NAS storage keeps
   completed generations until an operator removes them manually.
@@ -1188,11 +1192,11 @@ to reuse downloads even after a lab shuts down.
   `downloadAgentService.scanIntervalSeconds` and acts on anything expiring within
   `prefetchLeadSeconds` of its `freshnessSeconds` budget. Freshness probes go
   **direct** to the origin, never through the Squid cache -- a proxied HEAD would
-  return frozen prewarm-era headers and certify staleness as freshness. Byte
+  return frozen headers captured during cache warming and certify staleness as freshness. Byte
   downloads do use the cache, falling back to direct on any proxy failure. When a
   refresh fails, the previous verified artifact stays servable.
 - **Seeds itself.** With `autoSeed` on (the default) it reads the pool
-  aggregator's host roster, derives the host types actually present, and
+  aggregator's host roster, derives the host platforms actually present, and
   pre-downloads the stable families for them. Hosts the aggregator has no status
   for are covered on demand instead.
 - **Announces itself.** A beacon to the pool aggregator plus the
@@ -1240,7 +1244,7 @@ typing its address, or bookmarked, or the proof expired while the tab sat open.
 
 The board's **Unlock actions** prompt takes the rotating 6-character **Lab
 token** the Yuruna hosts dashboard already displays on its own tile -- the same
-code `test/lab/Set-LabToken.ps1` redeems to enroll a host. Read it off the tile,
+code `test/lab/Register-LabHost.ps1` redeems to enroll a host. Read it off the tile,
 type it in, and that browser stays unlocked for a week. Nothing is provisioned
 or stored on the agent VM.
 
@@ -1262,21 +1266,21 @@ routes answer `503` -- never an ungated write.
 ### Running it
 
 ```powershell
-pwsh test/service/Start-DownloadAgentServiceVM.ps1 [-VMName yuruna-download-agent-service]
-# stop (and tear down the VM) with test/service/Stop-DownloadAgentServiceVM.ps1
+pwsh test/service/Start-DownloadAgentVM.ps1 [-VMName yuruna-download-agent-service]
+# stop (and tear down the VM) with test/service/Stop-DownloadAgentVM.ps1
 ```
 
 Like the pool control service, the daemon is built **inside** the guest (no host
 `go` toolchain) from `host/vmconfig/download-agent-service.base.user-data` +
 `guest/ubuntu.server.26/ubuntu.server.26.download-agent-service.sh`, which
-CIFS-mounts the pool share at `/mnt/yuruna-pool` and the images share at
+CIFS-mounts the pool share at `/mnt/yuruna-pool` and the image storage at
 `/mnt/yuruna-images`. The launcher waits for the
 daemon to serve on `:80` (45 min by default, extending to at most twice that
 while SSH confirms cloud-init is running or has not started; override with
 `YURUNA_DOWNLOAD_AGENT_SERVICE_READY_TIMEOUT_SECONDS=<seconds>`) and pulls the
 in-guest build log and journal when the bring-up fails. A confirmed ongoing
 build ends the wait as nonfatal `StillBuilding`, with an inactive marker.
-`install/setup.ps1` runs the
+`install/Invoke-YurunaSetup.ps1` runs the
 stop/start pair for you in a lab, or in a standalone host that states
 `downloadAgentService.enabled: true`, whenever storage is configured
 (`enabled: false` skips it in either mode), and never fails setup on it. Config keys:
@@ -1316,12 +1320,12 @@ These have no dedicated command yet -- author them directly in `pools.yml` (vali
 ## Advanced: the canary ring
 
 Without it, every member of a pool installs the framework tip at its next cycle
-boundary, so a bad commit reaches the whole pool at once. A `frameworkRing` block
+boundary, so a bad commit reaches the whole pool at once. A `canaryRing` block
 on the pool, authored in `pools.yml` like the blocks above, lets a few members try
 each tip first:
 
 ```yaml
-    frameworkRing:
+    canaryRing:
       canaryMembers:
         - 42abcdef0123456789abcdef01234567
       requiredPasses: 2
@@ -1341,7 +1345,7 @@ each tip first:
 - A member learns its role from the configuration its previous cycle pulled, so a
   change takes effect one cycle later; a host that has never pulled the pool
   configuration runs its first cycle as a standalone host does.
-- `Remove-HostFromPool.ps1`, `Remove-PoolHost.ps1` and `Move-PoolHostIdentity.ps1`
+- `Remove-PoolMembership.ps1`, `Remove-PoolHost.ps1` and `Move-PoolMembership.ps1`
   keep `canaryMembers` in step with `members`, and `Test-PoolConfiguration.ps1`
   reports a canary that is not a member.
 
@@ -1374,6 +1378,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

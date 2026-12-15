@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 429b7f76-69f3-4b3e-9d30-6b5954d0dae9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -70,13 +70,13 @@ try {
     Import-Module (Join-Path $PSScriptRoot '../modules/Test.Prelude.psm1') -Global -Force -DisableNameChecking
     $modulesDir = Join-Path $PSScriptRoot '../modules'
     # The source update calls the pull a cycle calls, which only the Outer
-    # set loads; every other step keeps the outer loop's kills out.
+    # set loads; every other step keeps the outer runner's kills out.
     if ($Step -eq 'update_source') { Initialize-YurunaEntryPointModuleSet -For Outer -ModulesDir $modulesDir }
     Initialize-YurunaEntryPointModuleSet -For HostUpdate -ModulesDir $modulesDir
     Import-Module (Join-Path $modulesDir 'Test.HostUpdateStep.psm1') -Global -Force -DisableNameChecking
 
     # --- REGION: Run the update step
-    $stepArgs = @{ Step = $Step; RequestId = $RequestID; Attempt = $Attempt; ResultPath = $ResultPath; RepoRoot = $RepoRoot; StartTickMs = $startTick }
+    $stepArgs = @{ Step = $Step; RequestID = $RequestID; Attempt = $Attempt; ResultPath = $ResultPath; RepoRoot = $RepoRoot; StartTickMs = $startTick }
     if ($PSBoundParameters.ContainsKey('ControllerPid')) { $stepArgs.ControllerPid = $ControllerPid }
     $exitCode = Get-HostUpdateStepExitCode -Result (Invoke-HostUpdateStep @stepArgs)
 } catch {

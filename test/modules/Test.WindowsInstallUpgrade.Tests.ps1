@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42bac1db-129d-4eb2-b959-5f0109738abb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@ param()
 .DESCRIPTION
     A run under pwsh cannot upgrade the pwsh it runs in, so it leaves the
     upgrade to a Windows PowerShell script that waits for it to exit. The
-    functions are taken from install/windows.hyper-v.ps1 by name. The helper
+    functions are taken from install/Install-YurunaHyperVHost.ps1 by name. The helper
     script runs for real on Linux, against a fake winget and a fake pwsh on
     PATH; those shell fakes cannot run on Windows, so those cases skip there.
 #>
@@ -35,11 +35,11 @@ BeforeAll {
     $here = Split-Path -Parent $PSCommandPath
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
-    $script:Installer = Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1'
+    $script:Installer = Join-Path $script:RepoRoot 'install/Install-YurunaHyperVHost.ps1'
     foreach ($name in 'ConvertFrom-WingetListRow', 'Get-PwshMachineRecovery', 'Get-PwshUpgradePlan', 'New-PwshUpgradeHelperScript', 'Get-LastPwshUpgradeResult',
         'Format-NewerVersionReport', 'Get-YurunaModulePinVersion', 'Install-YurunaYamlModule') {
         $ast = Get-YurunaTestFunctionAst -Path $script:Installer -FunctionName $name
-        if (-not $ast) { throw "install/windows.hyper-v.ps1 no longer defines $name." }
+        if (-not $ast) { throw "install/Install-YurunaHyperVHost.ps1 no longer defines $name." }
         . ([scriptblock]::Create($ast.Extent.Text))
     }
     $script:InstallerAst = Get-YurunaTestFileAst -Path $script:Installer
@@ -325,7 +325,7 @@ Describe 'Tesseract package selection (Windows installer)' {
             Assert-Equal 'Tesseract OCR' $FriendlyName
             'install'
         }
-        function Write-Warn { param([string]$Message) if ($Message -match 'legacy installation was kept') { 'legacy' } }
+        function Write-InstallerWarning { param([string]$Message) if ($Message -match 'legacy installation was kept') { 'legacy' } }
         function Write-Step { param([string]$Message) if ($Message -match 'keeping Tesseract') { 'keep' } }
         Assert-Equal $Action (& $selection)
     }
@@ -348,7 +348,7 @@ Describe 'Tesseract package selection (Windows installer)' {
             Assert-False $ManagedMachine.IsPresent
             if ($Version) { [version]$Version }
         }
-        function Write-Warn { param([string]$Message) $Message }
+        function Write-InstallerWarning { param([string]$Message) $Message }
         $out = & $advisory
         if ($Warn) { Assert-Match 'releases below 5\.5\.5 lack upstream security fixes' $out } else { Assert-Null $out }
     }
@@ -426,8 +426,8 @@ Describe 'the -AllUsers switch (Windows installer)' {
                 @{ Name = 'the materialized copy'; Var = 'matArgs'; Empty = '@()' }
                 @{ Name = 'the elevated copy'; Var = 'elevatedParameter'; Empty = '[ordered]@{}' }
                 @{ Name = 'the PowerShell 7 re-execution'; Var = 'argList'; Empty = '@()' })) {
-            @{ Name = $builder.Name; Var = $builder.Var; Empty = $builder.Empty; Case = 'unattended'; Unattended = $true; RequestId = '0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e'; Attempt = 3 }
-            @{ Name = $builder.Name; Var = $builder.Var; Empty = $builder.Empty; Case = 'attended'; Unattended = $false; RequestId = ''; Attempt = 0 }
+            @{ Name = $builder.Name; Var = $builder.Var; Empty = $builder.Empty; Case = 'unattended'; Unattended = $true; RequestID = '0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e'; Attempt = 3 }
+            @{ Name = $builder.Name; Var = $builder.Var; Empty = $builder.Empty; Case = 'attended'; Unattended = $false; RequestID = ''; Attempt = 0 }
         }
     ) {
         # A relaunched stage that lost -Unattended would continue as an attended
@@ -445,7 +445,7 @@ Describe 'the -AllUsers switch (Windows installer)' {
         if ($Var -eq 'elevatedParameter') {
             if ($Unattended) {
                 Assert-Equal $true $out['Unattended'] "$Name is unattended"
-                Assert-Equal $RequestID $out['RequestId'] "$Name records the same request"
+                Assert-Equal $RequestID $out['RequestID'] "$Name records the same request"
                 Assert-Equal $Attempt $out['Attempt'] "$Name records the same attempt"
             } else {
                 Assert-Equal 0 $out.Count "$Name of an attended run gains nothing"
@@ -655,7 +655,7 @@ Describe 'powershell-yaml is raised to its pin (Windows installer)' {
         function Get-Module { param([switch]$ListAvailable, [string]$Name, $ErrorAction) $script:Installed }
         function Install-YurunaPinnedGalleryModule { param([string]$Name) $script:Pinned++; if ($script:InstallThrows) { throw 'gallery unreachable' } }
         function Write-Step { param([string]$m) }
-        function Write-Warn { param([string]$m) $script:Warned.Add($m) }
+        function Write-InstallerWarning { param([string]$m) $script:Warned.Add($m) }
         function Add-InstallIssue { param([string]$m) $script:Issue.Add($m) }
     }
 
@@ -707,7 +707,7 @@ Describe 'tools under a Git installed for one account (Windows readers)' {
     }
 
     It 'is the same reading in <File>, which runs without the module' -ForEach @(
-        @{ File = 'tools/Update-YurunaReleasePins.ps1' }
+        @{ File = 'tools/Update-YurunaReleaseManifest.ps1' }
         @{ File = 'test/modules/Test.Transport.Tests.ps1' }
     ) {
         Assert-NotNull $script:GitRootPattern 'the module carries the pattern'
@@ -719,10 +719,10 @@ Describe 'tools under a Git installed for one account (Windows readers)' {
 Describe 'an unelevated run where every machine-wide step is in place (Windows installer)' {
     BeforeAll {
         $ast = Get-YurunaTestFunctionAst -Path $script:Installer -FunctionName 'Get-YurunaMachineStepNeed'
-        if (-not $ast) { throw 'install/windows.hyper-v.ps1 no longer defines Get-YurunaMachineStepNeed.' }
+        if (-not $ast) { throw 'install/Install-YurunaHyperVHost.ps1 no longer defines Get-YurunaMachineStepNeed.' }
         $script:MachineStepNeedText = $ast.Extent.Text
         $wingetAst = Get-YurunaTestFunctionAst -Path $script:Installer -FunctionName 'Install-WingetPackage'
-        if (-not $wingetAst) { throw 'install/windows.hyper-v.ps1 no longer defines Install-WingetPackage.' }
+        if (-not $wingetAst) { throw 'install/Install-YurunaHyperVHost.ps1 no longer defines Install-WingetPackage.' }
         $script:InstallWingetText = $wingetAst.Extent.Text
         $script:Ifs = @($script:InstallerAst.FindAll({ param($n) $n -is [Management.Automation.Language.IfStatementAst] }, $true))
 
@@ -858,14 +858,14 @@ Describe 'an unelevated run where every machine-wide step is in place (Windows i
     It 'runs no DISM, no test-VM removal and no Hyper-V Manager' {
         $feature = $script:Ifs | Where-Object { $_.Clauses[0].Item1.Extent.Text -eq '$script:RunUnelevated' -and $_.Extent.Text -match 'Get-FeatureInfo' } | Select-Object -First 1
         Assert-NotNull $feature 'the Hyper-V feature step reads whether the run is elevated'
-        $out = @(& ([scriptblock]::Create("`$script:RunUnelevated = `$true`nfunction Write-Step { param(`$m) `"STEP `$m`" }`nfunction Write-Die { param(`$m) throw `$m }`n$($feature.Extent.Text)"))) -join "`n"
+        $out = @(& ([scriptblock]::Create("`$script:RunUnelevated = `$true`nfunction Write-Step { param(`$m) `"STEP `$m`" }`nfunction Write-InstallerError { param(`$m) throw `$m }`n$($feature.Extent.Text)"))) -join "`n"
         Assert-Match 'already enabled and deployed' $out
-        $cleanup = $script:Ifs | Where-Object { $_.Clauses[0].Item1.Extent.Text -eq '$Unattended' -and $_.Extent.Text -match 'Remove-TestVMFiles' } | Select-Object -First 1
+        $cleanup = $script:Ifs | Where-Object { $_.Clauses[0].Item1.Extent.Text -eq '$Unattended' -and $_.Extent.Text -match 'Remove-TestVM\.ps1' } | Select-Object -First 1
         Assert-NotNull $cleanup 'the test-VM cleanup is found'
         $fixture = @(
-            "`$Unattended = `$false; `$script:RestartNeeded = `$false; `$script:RunUnelevated = `$true; `$removeTestVMs = '$TestDrive\Remove-TestVMFiles.ps1'"
+            "`$Unattended = `$false; `$script:RestartNeeded = `$false; `$script:RunUnelevated = `$true; `$removeTestVMs = '$TestDrive\Remove-TestVM.ps1'"
             'function Write-Step { param($m) "STEP $m" }'
-            'function Write-Warn { param($m) "WARN $m" }'
+            'function Write-InstallerWarning { param($m) "WARN $m" }'
             $cleanup.Extent.Text
         ) -join "`n"
         $out = @(& ([scriptblock]::Create($fixture))) -join "`n"
@@ -878,7 +878,7 @@ Describe 'an unelevated run where every machine-wide step is in place (Windows i
                 "`$script:RunUnelevated = `$$unelevated; `$hypervOpened = `$false"
                 'function Start-Process { param($FilePath) $script:Launched.Add([string]$FilePath) }'
                 'function Write-Step { param($m) "STEP $m" }'
-                'function Write-Warn { param($m) "WARN $m" }'
+                'function Write-InstallerWarning { param($m) "WARN $m" }'
                 $manager.Extent.Text
                 '"OPENED $hypervOpened"'
             ) -join "`n"

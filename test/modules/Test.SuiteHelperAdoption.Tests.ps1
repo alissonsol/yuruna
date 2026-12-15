@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 424fcb83-70f8-4a61-899b-5252d0c26fea
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,7 +44,7 @@
       * "no file-scope assignment after the first Describe" -- false. Those
         feed the discovery pass, e.g. `It ... -TestCases $cases`, which is
         evaluated while the statement is still in scope
-        (Test.CachingProxyServiceStart).
+        (Test.CachingProxyStart).
       * "no It body may read a file-scope variable" -- false. Test.SetupAnswerFile
         does exactly that and passes under both invocations.
 
@@ -141,6 +141,8 @@ BeforeAll {
             @(git ls-files --cached --others --exclude-standard |
                     Where-Object { $_ -match '\.Tests\.ps1$' } |
                     Where-Object { $_ -like 'test/modules/*' -or $_ -like 'host/modules/*' } |
+                    # Git also lists the old path of an unstaged rename. The runner checks files on disk.
+                    Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
                     Sort-Object -Unique)
         } finally { Pop-Location }
     }
@@ -468,7 +470,7 @@ BeforeAll {
     # each with the reason. An entry that stops applying fails the stale-entry
     # test below.
     $script:ListenerCopyAllowed = [ordered]@{
-        'test/modules/Test.DownloadAgentService.Tests.ps1'    = 'a fake download agent answers the agent API from a plan the test changes as it runs (an ensure queue, Range requests, a first transfer cut short), which scripted replies cannot express'
+        'test/modules/Test.DownloadAgent.Tests.ps1'    = 'a fake download agent answers the agent API from a plan the test changes as it runs (an ensure queue, Range requests, a first transfer cut short), which scripted replies cannot express'
         'test/modules/Test.PortOwner.Tests.ps1'               = 'the module under test probes a port with an HttpListener prefix bind, so the port it must find held is held by an HttpListener prefix'
         'test/modules/Test.HostServiceNonDestructive.Tests.ps1' = 'the test proves the listener that held the port still accepts after a refused start, so it accepts on that listener itself'
         'test/modules/Test.Transport.Tests.ps1'               = 'a fake VNC server speaks the RFB handshake and closes its end the way a stopping VM does, which is not HTTP'
@@ -519,15 +521,15 @@ BeforeAll {
         'test/modules/Test.HostRepair.Tests.ps1'
         'test/modules/Test.HostUpdateController.Tests.ps1'
         'test/modules/Test.HostUpdateStep.Tests.ps1'
-        'test/modules/Test.HyperVHostSeedIp.Tests.ps1'
+        'test/modules/Test.HyperVHostSeedIP.Tests.ps1'
         'test/modules/Test.RecoveryOuterLoop.Tests.ps1'
         'test/modules/Test.RunnerCycleOptionForwarding.Tests.ps1'
         'test/modules/Test.RunnerCycleSplit.Tests.ps1'
         'test/modules/Test.RunnerOutcomeRecord.Tests.ps1'
-        'test/modules/Test.RunnerOuterLoop.Tests.ps1'
+        'test/modules/Test.OuterRunner.Tests.ps1'
         'test/modules/Test.RunnerSelfRescue.Tests.ps1'
-        'test/modules/Test.ServiceVmIntegrity.Tests.ps1'
-        'test/modules/Test.ServiceVmReadiness.Tests.ps1'
+        'test/modules/Test.ServiceGuestIntegrity.Tests.ps1'
+        'test/modules/Test.ServiceGuestReadiness.Tests.ps1'
         'test/modules/Test.TempHousekeeping.Tests.ps1'
         'test/modules/Test.WorkloadSession.Tests.ps1'
     )

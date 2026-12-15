@@ -121,9 +121,9 @@ func TestRecordAddressScanCountsTheUnion(t *testing.T) {
 	if !v.AddressScanDue(t0, time.Hour) {
 		t.Fatal("a scan that never ran is not due")
 	}
-	v.Hosts["42a"] = &HostView{HostId: "42a", CurrentIP: "192.0.2.1"}
-	v.Hosts["42b"] = &HostView{HostId: "42b", CurrentIP: "192.0.2.9"}
-	v.Hosts["42c"] = &HostView{HostId: "42c"}
+	v.Hosts["42a"] = &HostView{HostID: "42a", CurrentIP: "192.0.2.1"}
+	v.Hosts["42b"] = &HostView{HostID: "42b", CurrentIP: "192.0.2.9"}
+	v.Hosts["42c"] = &HostView{HostID: "42c"}
 	v.RecordAddressScan(map[string]bool{"192.0.2.1": true, "192.0.2.2": true}, true, t0)
 	got := v.AddressCounts()
 	want := AddressCounts{Distinct: 2, Complete: true, InUse: 3, InUseHosts: 2, ScannedAt: t0}
@@ -135,28 +135,28 @@ func TestRecordAddressScanCountsTheUnion(t *testing.T) {
 	}
 }
 
-// Rotation keeps the newest codes; a redemption matches any kept code,
+// Rotation keeps the newest tokens; a redemption matches any kept token,
 // records a miss against its bucket, throttles at the limit without comparing,
 // and counts every outcome.
-func TestLabCodeRotationAndRedemption(t *testing.T) {
+func TestLabTokenRotationAndRedemption(t *testing.T) {
 	v := New().view
 	for _, c := range []string{"aaaaaa", "bbbbbb", "cccccc", "dddddd"} {
-		v.RotateLabCode(c, 3, time.Time{})
+		v.StoreLabToken(c, 3, time.Time{})
 	}
-	if codes := v.LabCodes(); len(codes) != 3 || codes[0] != "dddddd" || codes[2] != "bbbbbb" {
-		t.Fatalf("codes = %v", codes)
+	if tokens := v.LabTokens(); len(tokens) != 3 || tokens[0] != "dddddd" || tokens[2] != "bbbbbb" {
+		t.Fatalf("tokens = %v", tokens)
 	}
 	cut := t0.Add(-10 * time.Minute)
-	if a := v.RedeemLabCode("10.0.0.7", "bbbbbb", t0, cut, 2, 10); !a.Matched || a.Outcome != "ok" {
-		t.Fatalf("a kept code did not redeem: %+v", a)
+	if a := v.RedeemLabToken("10.0.0.7", "bbbbbb", t0, cut, 2, 10); !a.Matched || a.Outcome != "ok" {
+		t.Fatalf("a kept token did not redeem: %+v", a)
 	}
 	for i := 0; i < 2; i++ {
-		if a := v.RedeemLabCode("10.0.0.7", "zzzzzz", t0, cut, 2, 10); a.Matched || a.Throttled || a.Outcome != "refused" || a.Recent != i {
+		if a := v.RedeemLabToken("10.0.0.7", "zzzzzz", t0, cut, 2, 10); a.Matched || a.Throttled || a.Outcome != "refused" || a.Recent != i {
 			t.Fatalf("miss %d = %+v", i, a)
 		}
 	}
-	if a := v.RedeemLabCode("10.0.0.7", "dddddd", t0, cut, 2, 10); !a.Throttled || a.Matched || a.Outcome != "throttled" {
-		t.Fatalf("a throttled bucket compared its code: %+v", a)
+	if a := v.RedeemLabToken("10.0.0.7", "dddddd", t0, cut, 2, 10); !a.Throttled || a.Matched || a.Outcome != "throttled" {
+		t.Fatalf("a throttled bucket compared its token: %+v", a)
 	}
 	if n := len(v.LabFailures("10.0.0.7")); n != 2 {
 		t.Fatalf("a throttled attempt was recorded as a failure: %d", n)
@@ -164,7 +164,7 @@ func TestLabCodeRotationAndRedemption(t *testing.T) {
 	if v.LabExchangeCount("ok") != 1 || v.LabExchangeCount("refused") != 2 || v.LabExchangeCount("throttled") != 1 {
 		t.Fatal("the outcomes were not counted")
 	}
-	v.RotateLabCode("eeeeee", 3, t0)
+	v.StoreLabToken("eeeeee", 3, t0)
 	if v.LabFailures("10.0.0.7") != nil || v.LabFailureBuckets() != 0 {
 		t.Fatal("rotation kept failures at or before its cut")
 	}
@@ -174,20 +174,20 @@ func TestLabCodeRotationAndRedemption(t *testing.T) {
 // the expired ones.
 func TestLabFailureBucketsAreBounded(t *testing.T) {
 	v := New().view
-	v.RotateLabCode("aaaaaa", 3, time.Time{})
+	v.StoreLabToken("aaaaaa", 3, time.Time{})
 	old := t0.Add(-time.Hour)
-	v.RedeemLabCode("10.0.0.1", "zzzzzz", old, old.Add(-time.Minute), 10, 2)
-	v.RedeemLabCode("10.0.0.2", "zzzzzz", t0, t0.Add(-time.Minute), 10, 2)
-	v.RedeemLabCode("10.0.0.3", "zzzzzz", t0, t0.Add(-time.Minute), 10, 2)
+	v.RedeemLabToken("10.0.0.1", "zzzzzz", old, old.Add(-time.Minute), 10, 2)
+	v.RedeemLabToken("10.0.0.2", "zzzzzz", t0, t0.Add(-time.Minute), 10, 2)
+	v.RedeemLabToken("10.0.0.3", "zzzzzz", t0, t0.Add(-time.Minute), 10, 2)
 	if v.LabFailures("10.0.0.1") != nil || v.LabFailures("10.0.0.3") == nil {
 		t.Fatal("a full map did not prune its expired bucket for the new one")
 	}
-	v.RedeemLabCode("10.0.0.4", "zzzzzz", t0, t0.Add(-time.Minute), 10, 2)
+	v.RedeemLabToken("10.0.0.4", "zzzzzz", t0, t0.Add(-time.Minute), 10, 2)
 	if v.LabFailures("10.0.0.4") != nil || v.LabFailureBuckets() != 2 {
 		t.Fatalf("a full map grew: %d buckets", v.LabFailureBuckets())
 	}
-	if a := v.RedeemLabCode("10.0.0.5", "aaaaaa", t0, t0.Add(-time.Minute), 10, 2); !a.Matched {
-		t.Fatal("a correct code did not redeem at capacity")
+	if a := v.RedeemLabToken("10.0.0.5", "aaaaaa", t0, t0.Add(-time.Minute), 10, 2); !a.Matched {
+		t.Fatal("a correct token did not redeem at capacity")
 	}
 }
 

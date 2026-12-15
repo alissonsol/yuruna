@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42bc2da1-ebdb-48ed-9d8a-68099d34d1f5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -126,18 +126,18 @@ Describe 'Get-WarmResumeDecision' {
 
 Describe 'New-WarmResumeEvent (schema)' {
     It 'builds a schema-valid warm_resume event' {
-        $ev = New-WarmResumeEvent -GuestKey 'guest.ubuntu.server.26' -VMName 'test-a' -SequenceName 'ubuntu.server.26.k8s' -ResumeFromStep 27 -FailureClass 'network_timeout' -Attempt 1 -HostType 'host.ubuntu.kvm'
+        $ev = New-WarmResumeEvent -GuestKey 'guest.ubuntu.server.26' -VMName 'test-a' -SequenceName 'ubuntu.server.26.k8s' -ResumeFromStep 27 -FailureClass 'network_timeout' -Attempt 1 -HostPlatform 'host.ubuntu.kvm'
         Assert-Equal -Expected 'warm_resume' -Actual $ev.event
         Assert-Equal -Expected 27 -Actual $ev.resumeFromStep
         Assert-Equal -Expected 1 -Actual $ev.attempt
-        $v = @(Test-CycleEventSchema -Record ([hashtable]$ev))
+        $v = @(Get-CycleEventSchemaViolation -Record ([hashtable]$ev))
         Assert-Equal -Expected 0 -Actual $v.Count -Because "schema violations: $($v -join '; ')"
     }
-    It 'drops blank vmName / hostType so the typed-string check passes' {
-        $ev = New-WarmResumeEvent -GuestKey 'g' -VMName '' -SequenceName 'k8s' -ResumeFromStep 5 -FailureClass 'wait_timeout' -Attempt 2 -HostType ''
+    It 'drops blank vmName / hostPlatform so the typed-string check passes' {
+        $ev = New-WarmResumeEvent -GuestKey 'g' -VMName '' -SequenceName 'k8s' -ResumeFromStep 5 -FailureClass 'wait_timeout' -Attempt 2 -HostPlatform ''
         Assert-True (-not $ev.Contains('vmName'))   'blank vmName dropped'
-        Assert-True (-not $ev.Contains('hostType')) 'blank hostType dropped'
-        $v = @(Test-CycleEventSchema -Record ([hashtable]$ev))
+        Assert-True (-not $ev.Contains('hostPlatform')) 'blank hostPlatform dropped'
+        $v = @(Get-CycleEventSchemaViolation -Record ([hashtable]$ev))
         Assert-Equal -Expected 0 -Actual $v.Count -Because "schema violations: $($v -join '; ')"
     }
 }
@@ -238,11 +238,11 @@ Describe 'warm_resume event records a replay' {
 
     It 'carries the checkpoint and the replayed count when the resume was rewound' {
         $ev = New-WarmResumeEvent -GuestKey 'g' -VMName 'vm' -SequenceName 's010' -ResumeFromStep 1 `
-            -FailureClass 'network_timeout' -Attempt 1 -HostType 'host.ubuntu.kvm' -CheckpointStep 3
+            -FailureClass 'network_timeout' -Attempt 1 -HostPlatform 'host.ubuntu.kvm' -CheckpointStep 3
         Assert-Equal -Expected 1 -Actual $ev.resumeFromStep
         Assert-Equal -Expected 3 -Actual $ev.checkpointStep
         Assert-Equal -Expected 2 -Actual $ev.rewoundSteps -Because 'a resumed pass must say how much work it replayed'
-        $v = @(Test-CycleEventSchema -Record ([hashtable]$ev))
+        $v = @(Get-CycleEventSchemaViolation -Record ([hashtable]$ev))
         Assert-Equal -Expected 0 -Actual $v.Count -Because "schema violations: $($v -join '; ')"
     }
 
@@ -254,10 +254,10 @@ Describe 'warm_resume event records a replay' {
     }
     It 'omits the replay fields when nothing was rewound' {
         $ev = New-WarmResumeEvent -GuestKey 'g' -VMName 'vm' -SequenceName 's010' -ResumeFromStep 3 `
-            -FailureClass 'network_timeout' -Attempt 1 -HostType 'host.ubuntu.kvm' -CheckpointStep 3
+            -FailureClass 'network_timeout' -Attempt 1 -HostPlatform 'host.ubuntu.kvm' -CheckpointStep 3
         Assert-True (-not $ev.Contains('checkpointStep')) 'an unrewound resume must not claim replayed work'
         Assert-True (-not $ev.Contains('rewoundSteps'))
-        $v = @(Test-CycleEventSchema -Record ([hashtable]$ev))
+        $v = @(Get-CycleEventSchemaViolation -Record ([hashtable]$ev))
         Assert-Equal -Expected 0 -Actual $v.Count -Because "schema violations: $($v -join '; ')"
     }
 }
@@ -467,8 +467,8 @@ Describe 'Replay safety is declared by every registered action' {
     It 'classes the verbs that type or change state as unsafe to replay in place' -TestCases @(
         @{ Verb = 'pressKey' }, @{ Verb = 'inputText' }, @{ Verb = 'typeTextAndPressEnter' }, @{ Verb = 'waitForAndEnter' }
         @{ Verb = 'passwdPrompt' }, @{ Verb = 'tapOn' }, @{ Verb = 'callExtension' }, @{ Verb = 'fetchAndExecute' }
-        @{ Verb = 'sshExec' }, @{ Verb = 'sshFetchAndExecute' }, @{ Verb = 'saveDiskSnapshot' }, @{ Verb = 'startVm' }
-        @{ Verb = 'networkRelease' }, @{ Verb = 'loadDiskSnapshot' }, @{ Verb = 'recoverFromSnapshot' }, @{ Verb = 'stopVm' }
+        @{ Verb = 'sshExec' }, @{ Verb = 'sshFetchAndExecute' }, @{ Verb = 'saveDiskSnapshot' }, @{ Verb = 'startVM' }
+        @{ Verb = 'networkRelease' }, @{ Verb = 'loadDiskSnapshot' }, @{ Verb = 'recoverFromSnapshot' }, @{ Verb = 'stopVM' }
         @{ Verb = 'webOpen' }, @{ Verb = 'webClick' }, @{ Verb = 'webFill' }, @{ Verb = 'webSelect' }
         @{ Verb = 'webPress' }, @{ Verb = 'webClose' }
     ) {
@@ -563,7 +563,7 @@ requiresSnapshot:
 component:
   - action: retry
     description: "Observe, power-cycling between attempts"
-    restartVmBeforeRetry: coldPowerCycle
+    restartVMBeforeRetry: coldPowerCycle
     steps:
       - action: waitForText
         pattern: "login:"
@@ -647,29 +647,29 @@ Describe 'New-WarmResumeDeclinedEvent' {
 
     It 'builds a schema-valid event carrying the reason and the step class' {
         $ev = New-WarmResumeDeclinedEvent -GuestKey 'guest.ubuntu.server.24' -VMName 'vm-01' -SequenceName 'workload.guest.ubuntu.server.24.x' `
-            -ResumeFromStep 3 -FailureClass 'host_io_blocked' -Reason 'no-restore-point' -ReplayClass 'input' -HostType 'host.ubuntu.kvm'
+            -ResumeFromStep 3 -FailureClass 'host_io_blocked' -Reason 'no-restore-point' -ReplayClass 'input' -HostPlatform 'host.ubuntu.kvm'
         Assert-Equal -Expected 'warm_resume_declined' -Actual $ev.event
         Assert-Equal -Expected 'no-restore-point' -Actual $ev.reason
         Assert-Equal -Expected 'input' -Actual $ev.replayClass
         Assert-Equal -Expected 3 -Actual $ev.resumeFromStep
-        $v = @(Test-CycleEventSchema -Record ([hashtable]$ev))
+        $v = @(Get-CycleEventSchemaViolation -Record ([hashtable]$ev))
         Assert-Equal -Expected 0 -Actual $v.Count -Because "schema violations: $($v -join '; ')"
     }
     It 'builds a schema-valid event for the page reason without a replay class' {
         $ev = New-WarmResumeDeclinedEvent -GuestKey 'guest.ubuntu.server.24' -VMName 'vm-01' -SequenceName 'workload.guest.ubuntu.server.24.x' `
-            -ResumeFromStep 5 -FailureClass 'network_timeout' -Reason 'page-session-ended' -ReplayClass '' -HostType 'host.ubuntu.kvm'
+            -ResumeFromStep 5 -FailureClass 'network_timeout' -Reason 'page-session-ended' -ReplayClass '' -HostPlatform 'host.ubuntu.kvm'
         Assert-Equal -Expected 'page-session-ended' -Actual $ev.reason
         Assert-True (-not $ev.Contains('replayClass')) 'a page decline names no replay class'
-        $v = @(Test-CycleEventSchema -Record ([hashtable]$ev))
+        $v = @(Get-CycleEventSchemaViolation -Record ([hashtable]$ev))
         Assert-Equal -Expected 0 -Actual $v.Count -Because "schema violations: $($v -join '; ')"
     }
     It 'drops blank context fields so the typed-string schema check passes' {
         $ev = New-WarmResumeDeclinedEvent -GuestKey 'g' -VMName '' -SequenceName 's' -ResumeFromStep 1 -FailureClass '' `
-            -Reason 'safety-check-unavailable' -ReplayClass '' -HostType ''
-        foreach ($field in 'vmName', 'failureClass', 'replayClass', 'hostType') {
+            -Reason 'safety-check-unavailable' -ReplayClass '' -HostPlatform ''
+        foreach ($field in 'vmName', 'failureClass', 'replayClass', 'hostPlatform') {
             Assert-True (-not $ev.Contains($field)) "$field is omitted rather than blank"
         }
-        $v = @(Test-CycleEventSchema -Record ([hashtable]$ev))
+        $v = @(Get-CycleEventSchemaViolation -Record ([hashtable]$ev))
         Assert-Equal -Expected 0 -Actual $v.Count -Because "schema violations: $($v -join '; ')"
     }
 }

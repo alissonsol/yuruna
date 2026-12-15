@@ -1,4 +1,4 @@
-# Yuruna per-repo git defaults. Applied by the install scripts via
+# Yuruna per-repo git defaults. Applied by the host installation scripts via
 # `git config --local --add include.path ../.gitconfig.yuruna` so the
 # values themselves stay version-controlled and future tweaks land
 # via a normal commit instead of a re-install.

@@ -71,7 +71,7 @@ func (f *fakeConfiguration) ClearPoolRepositories(ctx context.Context, a string)
 const testBearer = "test-internal-auth-key"
 
 func newTestServer(f *fakeConfiguration) *httptest.Server {
-	return httptest.NewServer(New(f, Options{Version: "test", AuthToken: testBearer}).Handler())
+	return httptest.NewServer(New(f, Options{Version: "test", InternalAuthenticationKey: testBearer}).Handler())
 }
 
 func do(t *testing.T, method, url, body string) (*http.Response, map[string]any) {
@@ -94,7 +94,7 @@ func do(t *testing.T, method, url, body string) (*http.Response, map[string]any)
 }
 
 func TestStateRelaysCLIJson(t *testing.T) {
-	f := &fakeConfiguration{stateRes: configuration.Result{OK: true, Stdout: `{"ok":true,"pools":[{"poolId":"lab"}],"autoEnrollment":{"enabled":false,"targetPoolId":"","excluded":[]}}`}}
+	f := &fakeConfiguration{stateRes: configuration.Result{OK: true, Stdout: `{"ok":true,"pools":[{"poolID":"lab"}],"autoEnrollment":{"enabled":false,"targetPoolID":"","excluded":[]}}`}}
 	srv := newTestServer(f)
 	defer srv.Close()
 	resp, m := do(t, "GET", srv.URL+"/api/state", "")
@@ -111,7 +111,7 @@ func TestNewPoolSuccessAndArgs(t *testing.T) {
 	f := &fakeConfiguration{ret: configuration.Result{OK: true, Stdout: "Pool 'lab' created."}}
 	srv := newTestServer(f)
 	defer srv.Close()
-	resp, m := do(t, "POST", srv.URL+"/api/pool", `{"poolId":"lab","displayName":"Lab","configuredState":"run"}`)
+	resp, m := do(t, "POST", srv.URL+"/api/pool", `{"poolID":"lab","displayName":"Lab","configuredState":"run"}`)
 	if resp.StatusCode != 200 || m["ok"] != true {
 		t.Fatalf("new pool: got %d %v", resp.StatusCode, m)
 	}
@@ -126,7 +126,7 @@ func TestNewPoolValidation(t *testing.T) {
 	defer srv.Close()
 	resp, m := do(t, "POST", srv.URL+"/api/pool", `{}`)
 	if resp.StatusCode != 400 || m["ok"] != false {
-		t.Fatalf("missing poolId must be 400; got %d %v", resp.StatusCode, m)
+		t.Fatalf("missing poolID must be 400; got %d %v", resp.StatusCode, m)
 	}
 	if f.lastCall != "" {
 		t.Fatalf("validation failure must not invoke the CLI; called %s", f.lastCall)
@@ -136,10 +136,10 @@ func TestNewPoolValidation(t *testing.T) {
 func TestConfiguredStateForwardsAndAudits(t *testing.T) {
 	f := &fakeConfiguration{ret: configuration.Result{OK: true}}
 	store := state.New(filepath.Join(t.TempDir(), "pc"), time.Now())
-	srv := httptest.NewServer(New(f, Options{Store: store, AuthToken: testBearer}).Handler())
+	srv := httptest.NewServer(New(f, Options{Store: store, InternalAuthenticationKey: testBearer}).Handler())
 	defer srv.Close()
 
-	resp, m := do(t, "POST", srv.URL+"/api/pool/configured-state", `{"poolId":"lab","configuredState":"drain"}`)
+	resp, m := do(t, "POST", srv.URL+"/api/pool/configured-state", `{"poolID":"lab","configuredState":"drain"}`)
 	if resp.StatusCode != http.StatusOK || m["ok"] != true {
 		t.Fatalf("configured state: got %d %v", resp.StatusCode, m)
 	}
@@ -158,7 +158,7 @@ func TestFailedPushSurfaces(t *testing.T) {
 	f := &fakeConfiguration{ret: configuration.Result{OK: false, Exit: 1, Error: "Committed locally but NOT pushed to the remote", Stderr: "git push failed"}}
 	srv := newTestServer(f)
 	defer srv.Close()
-	resp, m := do(t, "POST", srv.URL+"/api/pool", `{"poolId":"lab"}`)
+	resp, m := do(t, "POST", srv.URL+"/api/pool", `{"poolID":"lab"}`)
 	if resp.StatusCode != 500 || m["ok"] != false {
 		t.Fatalf("failed push must be 500 ok:false; got %d %v", resp.StatusCode, m)
 	}
@@ -173,7 +173,7 @@ func TestSetPoolRepositoriesForwardsTrimmedPair(t *testing.T) {
 	f := &fakeConfiguration{ret: configuration.Result{OK: true}}
 	srv := newTestServer(f)
 	defer srv.Close()
-	resp, m := do(t, "POST", srv.URL+"/api/pool/repositories", `{"poolId":" lab ","frameworkUrl":" https://x/f ","projectUrl":"https://x/p\t"}`)
+	resp, m := do(t, "POST", srv.URL+"/api/pool/repositories", `{"poolID":" lab ","frameworkUrl":" https://x/f ","projectUrl":"https://x/p\t"}`)
 	if resp.StatusCode != 200 || m["ok"] != true {
 		t.Fatalf("set repositories: got %d %v", resp.StatusCode, m)
 	}
@@ -187,8 +187,8 @@ func TestSetPoolRepositoriesForwardsTrimmedPair(t *testing.T) {
 // repositories, and an MCP caller may simply omit both.
 func TestSetPoolRepositoriesBothEmptyClears(t *testing.T) {
 	for _, body := range []string{
-		`{"poolId":"lab","frameworkUrl":"","projectUrl":"  "}`,
-		`{"poolId":"lab"}`,
+		`{"poolID":"lab","frameworkUrl":"","projectUrl":"  "}`,
+		`{"poolID":"lab"}`,
 	} {
 		f := &fakeConfiguration{ret: configuration.Result{OK: true}}
 		srv := newTestServer(f)
@@ -207,8 +207,8 @@ func TestSetPoolRepositoriesBothEmptyClears(t *testing.T) {
 // repository would pair a framework with a project it was never tested against.
 func TestSetPoolRepositoriesRefusesOneURL(t *testing.T) {
 	for _, body := range []string{
-		`{"poolId":"lab","frameworkUrl":"https://x/f","projectUrl":""}`,
-		`{"poolId":"lab","projectUrl":"https://x/p"}`,
+		`{"poolID":"lab","frameworkUrl":"https://x/f","projectUrl":""}`,
+		`{"poolID":"lab","projectUrl":"https://x/p"}`,
 	} {
 		f := &fakeConfiguration{ret: configuration.Result{OK: true}}
 		srv := newTestServer(f)
@@ -228,11 +228,11 @@ func TestSetPoolRepositoriesRefusesOneURL(t *testing.T) {
 // are refused with a message that names the rule instead of a bind error.
 func TestSetPoolRepositoriesRefusesUnsafeURL(t *testing.T) {
 	for _, body := range []string{
-		`{"poolId":"lab","frameworkUrl":"https://x/f g","projectUrl":"https://x/p"}`,
-		`{"poolId":"lab","frameworkUrl":"https://x/f","projectUrl":"https://x/\bp"}`,
-		`{"poolId":"lab","frameworkUrl":"https://x/f","projectUrl":"https://x/p\nmore"}`,
-		`{"poolId":"lab","frameworkUrl":"-ConfigurationGitUrl","projectUrl":"https://x/p"}`,
-		`{"poolId":"lab","frameworkUrl":"https://x/f","projectUrl":" -x"}`,
+		`{"poolID":"lab","frameworkUrl":"https://x/f g","projectUrl":"https://x/p"}`,
+		`{"poolID":"lab","frameworkUrl":"https://x/f","projectUrl":"https://x/\bp"}`,
+		`{"poolID":"lab","frameworkUrl":"https://x/f","projectUrl":"https://x/p\nmore"}`,
+		`{"poolID":"lab","frameworkUrl":"-ConfigurationGitUrl","projectUrl":"https://x/p"}`,
+		`{"poolID":"lab","frameworkUrl":"https://x/f","projectUrl":" -x"}`,
 	} {
 		f := &fakeConfiguration{ret: configuration.Result{OK: true}}
 		srv := newTestServer(f)
@@ -254,9 +254,9 @@ func TestSetPoolRepositoriesRequiresPoolID(t *testing.T) {
 	f := &fakeConfiguration{ret: configuration.Result{OK: true}}
 	srv := newTestServer(f)
 	defer srv.Close()
-	resp, m := do(t, "POST", srv.URL+"/api/pool/repositories", `{"poolId":"  ","frameworkUrl":"https://x/f","projectUrl":"https://x/p"}`)
+	resp, m := do(t, "POST", srv.URL+"/api/pool/repositories", `{"poolID":"  ","frameworkUrl":"https://x/f","projectUrl":"https://x/p"}`)
 	if resp.StatusCode != 400 || m["ok"] != false {
-		t.Fatalf("missing poolId must be 400; got %d %v", resp.StatusCode, m)
+		t.Fatalf("missing poolID must be 400; got %d %v", resp.StatusCode, m)
 	}
 	if f.lastCall != "" {
 		t.Fatalf("validation failure must not invoke the CLI; called %s", f.lastCall)
@@ -268,11 +268,11 @@ func TestSetPoolRepositoriesRequiresPoolID(t *testing.T) {
 func TestSetPoolRepositoriesAuditsSetAndClear(t *testing.T) {
 	f := &fakeConfiguration{ret: configuration.Result{OK: true, Stdout: "ok"}}
 	store := state.New(filepath.Join(t.TempDir(), "pc"), time.Now())
-	srv := httptest.NewServer(New(f, Options{Store: store, AuthToken: testBearer}).Handler())
+	srv := httptest.NewServer(New(f, Options{Store: store, InternalAuthenticationKey: testBearer}).Handler())
 	defer srv.Close()
 	for _, tc := range []struct{ body, action string }{
-		{`{"poolId":"lab","frameworkUrl":"https://x/f","projectUrl":"https://x/p"}`, "set-repositories"},
-		{`{"poolId":"lab","frameworkUrl":"","projectUrl":""}`, "clear-repositories"},
+		{`{"poolID":"lab","frameworkUrl":"https://x/f","projectUrl":"https://x/p"}`, "set-repositories"},
+		{`{"poolID":"lab","frameworkUrl":"","projectUrl":""}`, "clear-repositories"},
 	} {
 		if _, m := do(t, "POST", srv.URL+"/api/pool/repositories", tc.body); m["ok"] != true {
 			t.Fatalf("%s should succeed: %v", tc.body, m)
@@ -286,10 +286,10 @@ func TestSetPoolRepositoriesAuditsSetAndClear(t *testing.T) {
 func TestMutationAuditsAndHealthz(t *testing.T) {
 	f := &fakeConfiguration{ret: configuration.Result{OK: true, Stdout: "ok"}}
 	store := state.New(filepath.Join(t.TempDir(), "pc"), time.Now())
-	srv := httptest.NewServer(New(f, Options{Store: store, AuthToken: testBearer}).Handler())
+	srv := httptest.NewServer(New(f, Options{Store: store, InternalAuthenticationKey: testBearer}).Handler())
 	defer srv.Close()
 
-	if _, m := do(t, "POST", srv.URL+"/api/pool", `{"poolId":"lab"}`); m["ok"] != true {
+	if _, m := do(t, "POST", srv.URL+"/api/pool", `{"poolID":"lab"}`); m["ok"] != true {
 		t.Fatalf("new pool should succeed: %v", m)
 	}
 	// /healthz now reports the audited write.

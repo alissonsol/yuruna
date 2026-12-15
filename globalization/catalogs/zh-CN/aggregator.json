@@ -24,8 +24,8 @@
       "origin": "machine"
     },
     "aggregator.announced_address_serves_a_different_hostid": {
-      "sourceHash": "2e8fd58b3c884cbe3970fae46939a81d530cc5afb8416bda7635d742f2295ee9",
-      "message": "通告的地址提供了不同的hostId",
+      "sourceHash": "5cef8aa75f97cb989af36de0a68890f8aa90f6bee753ec2195f540f6114e0115",
+      "message": "通告的地址提供了不同的hostID",
       "origin": "machine"
     },
     "aggregator.batch_mixes_multiple_hostids": {
@@ -76,8 +76,8 @@
       "origin": "machine"
     },
     "aggregator.hostid_must_be_a_42_prefixed_32_hex_id": {
-      "sourceHash": "c295c7870afba9a80478c537b2ffed0e28bde2dde0faf002d7e6ec04fd775364",
-      "message": "hostId必须是以42开头的32位十六进制标识符",
+      "sourceHash": "3e0c2a20c08a1c1f224bee0a05f017bf32d961a851c74b557844646611af0530",
+      "message": "hostID必须是以42开头的32位十六进制标识符",
       "origin": "machine"
     },
     "aggregator.ingest_disabled": {
@@ -86,13 +86,13 @@
       "origin": "machine"
     },
     "aggregator.invalid_hostid": {
-      "sourceHash": "c7ecf492ff3d99c2505a6336542ce1ff35f9194da867edafcdc13b1ded4b7293",
-      "message": "hostId无效",
+      "sourceHash": "713bbb0725239419198937fa0035b1b85bd02f24a6b7bd7013bf68063c8bc02a",
+      "message": "hostID无效",
       "origin": "machine"
     },
     "aggregator.invalid_hostid_or_area": {
-      "sourceHash": "994eedb595e07e09d8a15033372a6aceeae55135701ee6fef50276f777c4b595",
-      "message": "hostId或area无效",
+      "sourceHash": "e46d96a87730419a35332ba0aceae2996a6d8b0b2fba1cb12280466f0e672691",
+      "message": "hostID或area无效",
       "origin": "machine"
     },
     "aggregator.invalid_hostserviceport": {
@@ -180,8 +180,8 @@
       "origin": "machine"
     },
     "aggregator.sender_identity_could_not_be_bound_undiscovered_ip_hostid_not_own": {
-      "sourceHash": "1068b704777c39f44c2b0872710e692d8162c68460470700f430948722962f91",
-      "message": "无法绑定发送方身份（IP尚未发现、hostId不属于此IP或存在歧义）",
+      "sourceHash": "fa1876b56d6b24b5440250c5db027c6e949f93f5b23cf849d6fa7cffc1639dc9",
+      "message": "无法绑定发送方身份（IP尚未发现、hostID不属于此IP或存在歧义）",
       "origin": "machine"
     },
     "aggregator.stash_target_not_known_to_the_pool": {
@@ -274,8 +274,8 @@
       "message": "清除在此窗口内未刷新的自行通告扩展（POST /announce）；0表示禁用通告路由"
     },
     "aggregator.help_rotate_the_dashboard_lab_connection_token_this_often_0_f9f6d959": {
-      "sourceHash": "b5a0a4590e5808aa9f3f812cf9a540a7aa523d4f5a0713691cbf9d1a6525f1b7",
-      "message": "按此间隔轮换仪表板的实验室连接令牌；0表示禁用实验室令牌磁贴和POST /api/v1/lab-token交换"
+      "sourceHash": "6e22e00dd442bf2ced5341a14435970078be2d7d9a7a555ddc728b51ea348c9d",
+      "message": "按此间隔轮换仪表板的实验室令牌；0表示禁用实验室令牌磁贴和POST /api/v1/lab-token交换"
     },
     "aggregator.help_squid_access_log_to_discover_pool_client_ips_from_93473aba": {
       "sourceHash": "b2de0ae45193d99d71945e23a865ca1a0280edca3e264ac0f404e8eed2faccd0",
@@ -433,8 +433,8 @@
       "message": "轮询/发现（poll/discover）间隔"
     },
     "aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e": {
-      "sourceHash": "53411e8e0909dd63747926ec000c54c7f7848b2b58804d5559a933e43e41a39b",
-      "message": "池共享在本机上的hosts/目录（例如，e.g. /mnt/ypool-nas/hosts）；通过 /archive/<hostId>/cycles/... 提供已归档的周期结果，并允许 /go/cycle 解析这些结果。留空将禁用这两项功能，完全不注册该路由",
+      "sourceHash": "4110ddbc507264b5154166864e3a0ab11b295c0d00fd122b9d8740b8fabba4cd",
+      "message": "池共享在本机上的hosts/目录（例如，e.g. /mnt/ypool-nas/hosts）；通过 /archive/<hostID>/cycles/... 提供已归档的周期结果，并允许 /go/cycle 解析这些结果。留空将禁用这两项功能，完全不注册该路由",
       "origin": "machine"
     },
     "aggregator.labtoken_must_be_6_lowercase_letters_digits": {
@@ -535,12 +535,12 @@
       "message": "保存每个主机已完成周期所运行的框架修订版本的文件，使金丝雀环在重启后仍然保留（为空则仅保存在内存中）"
     },
     "aggregator.log_framework_ring_state_unreadable": {
-      "sourceHash": "3c5cc59a8755739e9ea4005150abb49da6bcff5691fce633c10166a551b14501",
-      "message": "框架环：无法读取 {path}（{reason}）；将从主机接下来报告的内容重新开始"
+      "sourceHash": "9ce54cfb42fc103a75cdff9b7b4662ed9ad92f7e9a905e1e012e61e2604273fa",
+      "message": "金丝雀环：无法读取 {path}（{reason}）；将从主机接下来报告的内容重新开始"
     },
     "aggregator.log_framework_ring_state_unwritten": {
-      "sourceHash": "41063595a20922a8731b9cc7e85eddc935ca0b80fa0844b5cc2005e40c5d8768",
-      "message": "框架环：无法写入 {path}（{reason}）；修订版本保留在内存中，直到写入成功"
+      "sourceHash": "7606cd0c80205df454661ae2d7896f3b117557d463f163183c70bfed693f0dce",
+      "message": "金丝雀环：无法写入 {path}（{reason}）；修订版本保留在内存中，直到写入成功"
     },
     "aggregator.ingest_not_recorded": {
       "sourceHash": "b2726f2439a8d0ad219cbd0c2e638a614b3da00749cfff5ec443b49d7186eec9",

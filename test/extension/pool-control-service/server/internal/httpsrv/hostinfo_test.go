@@ -18,7 +18,7 @@ import (
 const testHostID = "42512149deadbeef"
 
 // TestHostInfo covers the chrome's host-facts endpoint: ok=true, the local
-// hostId, the daemon version, and a serverIps STRING (newline-separated lines,
+// hostID, the daemon version, and a serverIps STRING (newline-separated lines,
 // possibly empty in a sandboxed CI with no non-loopback interface -- the contract
 // is the shape, not a specific address).
 func TestHostInfo(t *testing.T) {
@@ -33,8 +33,8 @@ func TestHostInfo(t *testing.T) {
 		t.Fatalf("hostinfo should carry the host id and version; got %v", m)
 	}
 	// The page header shows the VM name, and a joining host reads the pool.
-	if m["hostName"] != hostinfo.HostName() || m["defaultPoolId"] != "syzygy-ubuntu-7" {
-		t.Fatalf("hostinfo should carry the host name and default pool; got %v", m)
+	if m["hostName"] != hostinfo.Hostname() || m["defaultPoolId"] != "syzygy-ubuntu-7" {
+		t.Fatalf("hostinfo should carry the hostname and default pool; got %v", m)
 	}
 	ips, ok := m["serverIps"].(string)
 	if !ok {

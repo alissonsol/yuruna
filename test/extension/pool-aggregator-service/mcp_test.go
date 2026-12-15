@@ -96,10 +96,10 @@ func TestCycleLinksToolAnswersTheClickDestinations(t *testing.T) {
 	const hostID = "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	s.st.Do(func(view *poolstate.View) {
 		view.Hosts[hostID] = &hostView{
-			HostId:  hostID,
+			HostID:  hostID,
 			BaseURL: "http://192.168.7.92:8080",
 			Status: &hostStatus{
-				HostId:         hostID,
+				HostID:         hostID,
 				StartedAt:      "2026-08-22T09:18:47Z",
 				CycleFolderUrl: "log/000246.2026-08-22.09-18-47." + hostID + "/",
 			},
@@ -108,7 +108,7 @@ func TestCycleLinksToolAnswersTheClickDestinations(t *testing.T) {
 
 	h := s.mcpServer("2026.10.30").Handler()
 	got := mcpPost(t, h, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"pool_cycle_links",`+
-		`"arguments":{"hostId":"`+hostID+`"}}}`)
+		`"arguments":{"hostID":"`+hostID+`"}}}`)
 	res, ok := got["result"].(map[string]any)
 	if !ok || res["isError"] == true {
 		t.Fatalf("tool call failed: %v", got)
@@ -147,7 +147,7 @@ func TestCycleLinksToolRefusesAnUnknownHost(t *testing.T) {
 	s := newPoolState("default", 8080)
 	h := s.mcpServer("2026.10.30").Handler()
 	got := mcpPost(t, h, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"pool_cycle_links",`+
-		`"arguments":{"hostId":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}}`)
+		`"arguments":{"hostID":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}}`)
 	res, _ := got["result"].(map[string]any)
 	if res == nil || res["isError"] != true {
 		t.Fatalf("an unknown host must be an error, got %v", got)

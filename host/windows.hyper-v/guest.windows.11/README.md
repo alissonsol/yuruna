@@ -12,7 +12,7 @@ From `yuruna\host\windows.hyper-v\guest.windows.11` in an
 elevated PowerShell:
 
 ```
-.\Get-Image.ps1
+.\Initialize-GuestImage.ps1
 ```
 
 Automates the Windows 11 ISO download from
@@ -22,8 +22,8 @@ prints manual instructions if blocked.
 ## For each VM
 
 ```
-.\New-VM.ps1                       # default hostname windows11-01
-.\New-VM.ps1 -VMName myhost
+.\New-GuestVM.ps1                       # default hostname windows11-01
+.\New-GuestVM.ps1 -VMName myhost
 ```
 
 The script creates and starts the VM, then sends the initial DVD boot key
@@ -37,7 +37,7 @@ login). Elevated PowerShell:
 
 ```
 $nc = if ($env:YurunaCacheContent) { "?nocache=$env:YurunaCacheContent" } else { "" }
-irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/guest/windows.11/windows.11.update.ps1$nc" | iex
+irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/guest/windows.11/Update-WindowsGuest.ps1$nc" | iex
 Restart-Computer
 ```
 
@@ -56,6 +56,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../README.md)

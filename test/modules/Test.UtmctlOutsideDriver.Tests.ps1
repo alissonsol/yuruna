@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 429aa498-3e96-4845-88b0-cbeb890aeb90
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -39,7 +39,7 @@ BeforeAll {
     $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Globalization.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -Force -Global -DisableNameChecking
-    $script:OrphanScript = Join-Path $script:RepoRoot 'host/macos.utm/Remove-OrphanedVMFiles.ps1'
+    $script:OrphanScript = Join-Path $script:RepoRoot 'host/macos.utm/Remove-OrphanedVMArtifact.ps1'
     $script:SshModule = Join-Path $here 'Test.Ssh.psm1'
     $script:DiagScript = Join-Path $script:RepoRoot 'automation/Get-SystemDiagnostic.ps1'
     $script:Temp = New-YurunaTestTempDir -Prefix 'utmctl-outside'
@@ -132,7 +132,7 @@ AfterAll {
 
 Describe 'No bare utmctl invocation outside the driver' {
     It 'runs utmctl in <File> only through a bounded runner' -TestCases @(
-        @{ File = 'host/macos.utm/Remove-OrphanedVMFiles.ps1' }
+        @{ File = 'host/macos.utm/Remove-OrphanedVMArtifact.ps1' }
         @{ File = 'test/modules/Test.Ssh.psm1' }
         @{ File = 'automation/Get-SystemDiagnostic.ps1' }
     ) {
@@ -147,7 +147,7 @@ Describe 'No bare utmctl invocation outside the driver' {
 }
 
 # Uses a POSIX utmctl stand-in, which Windows cannot launch.
-Describe 'Remove-OrphanedVMFiles.ps1 -- the bounded registration helpers' -Skip:$IsWindows {
+Describe 'Remove-OrphanedVMArtifact.ps1 -- the bounded registration helpers' -Skip:$IsWindows {
     BeforeAll {
         foreach ($definition in (Import-ScriptFunction -Path $script:OrphanScript -Name 'Invoke-OrphanSweepUtmctl', 'Get-OrphanSweepRegistration')) {
             . ([scriptblock]::Create($definition))
@@ -221,7 +221,7 @@ Describe 'Remove-OrphanedVMFiles.ps1 -- the bounded registration helpers' -Skip:
 }
 
 # Uses a POSIX utmctl stand-in, which Windows cannot launch.
-Describe 'Remove-OrphanedVMFiles.ps1 -- the sweep end to end against a stand-in utmctl' -Skip:$IsWindows {
+Describe 'Remove-OrphanedVMArtifact.ps1 -- the sweep end to end against a stand-in utmctl' -Skip:$IsWindows {
     BeforeAll {
         function Invoke-OrphanSweep {
             [CmdletBinding()]

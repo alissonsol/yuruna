@@ -9,7 +9,7 @@
 // It exists apart from hostrepair because the repair proof is an HMAC under a
 // key the host must keep secret, and the checks that such a key is private are
 // qualified only on Linux. A yup1 proof is an RSA signature, so a host holds
-// only a public key and no host type is barred by where it can keep a secret.
+// only a public key and no host platform is barred by where it can keep a secret.
 // What a host relies on instead is that only its own account can replace the
 // record that holds the key.
 package hostupdate
@@ -173,7 +173,7 @@ func parseUnix(s string) (int64, bool) {
 
 // Message is the exact text a yup1 signature covers:
 //
-//	yuruna-host-update|v2|<hostId>|<requestId>|<scope>|<drainSeconds>|<expectCommit or empty>|<issued>|<expiry>
+//	yuruna-host-update|v2|<hostID>|<requestId>|<scope>|<drainSeconds>|<expectCommit or empty>|<issued>|<expiry>
 //
 // A field is never escaped: every field's syntax excludes the separator.
 func Message(c Claims) string {
@@ -184,7 +184,7 @@ func Message(c Claims) string {
 func validateClaims(c Claims) error {
 	switch {
 	case !hostIDValid(c.HostID):
-		return fmt.Errorf("%w: hostId", ErrInvalidClaim)
+		return fmt.Errorf("%w: hostID", ErrInvalidClaim)
 	case !hostrepair.ValidRequestID(c.RequestID):
 		return fmt.Errorf("%w: requestId", ErrInvalidClaim)
 	case !ValidScope(c.Scope):
@@ -208,7 +208,7 @@ func hostIDValid(s string) bool {
 
 // Proof is the deterministic core of the update proof:
 //
-//	yup1.<hostId>.<requestId>.<scope>.<drainSeconds>.<expectCommit or empty>.<iat>.<exp>.<b64u signature>
+//	yup1.<hostID>.<requestId>.<scope>.<drainSeconds>.<expectCommit or empty>.<iat>.<exp>.<b64u signature>
 //
 // with the signature over Message of the same fields. PKCS#1 v1.5 padding is
 // deterministic, so one key and one set of claims give one wire, which is what

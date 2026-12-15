@@ -138,7 +138,7 @@ func newRepairHost(t *testing.T) *repairHost {
 	h.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/runtime/status.json":
-			fmt.Fprintf(w, `{"hostId":%q,"host":"host.ubuntu.kvm","overallStatus":"pass"}`, repairHostID)
+			fmt.Fprintf(w, `{"hostID":%q,"host":"host.ubuntu.kvm","overallStatus":"pass"}`, repairHostID)
 		case "/control/control-status":
 			h.mu.Lock()
 			f := h.control
@@ -173,7 +173,7 @@ func pollState(t *testing.T, h *repairHost, now time.Time) (*poolState, *http.Cl
 		t.Fatal(err)
 	}
 	s := newPoolState("default", port)
-	s.view().Hosts[repairHostID] = &hostView{HostId: repairHostID, CurrentIP: u.Hostname(), LastSeenUnixMs: now.UnixMilli()}
+	s.view().Hosts[repairHostID] = &hostView{HostID: repairHostID, CurrentIP: u.Hostname(), LastSeenUnixMs: now.UnixMilli()}
 	return s, h.srv.Client()
 }
 
@@ -303,12 +303,12 @@ func readSource(t *testing.T, name string) string {
 func TestPoolStatusCarriesRepairBesideTheControlString(t *testing.T) {
 	const token = "yuruna-net1-golden-token"
 	s := newPoolState("default", 8080)
-	s.authToken = token
+	s.internalAuthenticationKey = token
 	now := time.Now()
-	s.view().Hosts[repairHostID] = &hostView{HostId: repairHostID, BaseURL: "http://192.0.2.10:8080", Reachable: true, Control: controlReady,
+	s.view().Hosts[repairHostID] = &hostView{HostID: repairHostID, BaseURL: "http://192.0.2.10:8080", Reachable: true, Control: controlReady,
 		LastSeenUnixMs: now.UnixMilli(), Repair: sdkpool.HostRepair{Protocol: 1, Availability: sdkpool.RepairAvailable,
 			Ceiling: sdkpool.RungStartIfStopped, Remote: sdkpool.RepairRemoteProvisioned, State: sdkpool.RepairStateIdle, ObservedUnixMs: now.UnixMilli()}}
-	s.view().Hosts["42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] = &hostView{HostId: "42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", BaseURL: "http://192.0.2.11:8080"}
+	s.view().Hosts["42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] = &hostView{HostID: "42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", BaseURL: "http://192.0.2.11:8080"}
 	rec := httptest.NewRecorder()
 	s.handlePoolStatus(rec, httptest.NewRequest(http.MethodGet, routePoolStatus, nil))
 	body := rec.Body.String()
@@ -329,7 +329,7 @@ func TestPoolStatusCarriesRepairBesideTheControlString(t *testing.T) {
 		}
 	}
 	var hid string
-	_ = json.Unmarshal(doc.Hosts[0]["hostId"], &hid)
+	_ = json.Unmarshal(doc.Hosts[0]["hostID"], &hid)
 	var first, second sdkpool.HostRepair
 	_ = json.Unmarshal(doc.Hosts[0]["repair"], &first)
 	_ = json.Unmarshal(doc.Hosts[1]["repair"], &second)
@@ -343,7 +343,7 @@ func TestPoolStatusCarriesRepairBesideTheControlString(t *testing.T) {
 	}
 }
 
-var repairGaugeRE = regexp.MustCompile(`(?m)^yuruna_pool_host_repair_available\{pool="[^"]*",hostId="([^"]*)",hostIdDashed="[^"]*",state="([^"]*)"\} (\d+)$`)
+var repairGaugeRE = regexp.MustCompile(`(?m)^yuruna_pool_host_repair_available\{pool="[^"]*",hostID="([^"]*)",hostIdDashed="[^"]*",state="([^"]*)"\} (\d+)$`)
 
 // Garbage from fifty hosts cannot grow the series: the gauge carries only the
 // four states and a 0/1 value, and host_info's label set is untouched.
@@ -352,11 +352,11 @@ func TestRepairGaugeCardinalityIsBounded(t *testing.T) {
 	now := time.Now()
 	for i := 0; i < 50; i++ {
 		id := fmt.Sprintf("42%030x", i)
-		s.view().Hosts[id] = &hostView{HostId: id, BaseURL: "http://192.0.2.1:8080", LastSeenUnixMs: now.UnixMilli(),
+		s.view().Hosts[id] = &hostView{HostID: id, BaseURL: "http://192.0.2.1:8080", LastSeenUnixMs: now.UnixMilli(),
 			Repair: sdkpool.HostRepair{Protocol: 1, Availability: []string{sdkpool.RepairAvailable, "garbage-" + strconv.Itoa(i)}[i%2],
 				Ceiling: sdkpool.RungProbe, State: fmt.Sprintf("state-%d\"}", i), ObservedUnixMs: now.UnixMilli()}}
 	}
-	s.view().Hosts["42ffffffffffffffffffffffffffffff"] = &hostView{HostId: "42ffffffffffffffffffffffffffffff", LastSeenUnixMs: now.UnixMilli(),
+	s.view().Hosts["42ffffffffffffffffffffffffffffff"] = &hostView{HostID: "42ffffffffffffffffffffffffffffff", LastSeenUnixMs: now.UnixMilli(),
 		Repair: sdkpool.HostRepair{Protocol: 1, Availability: sdkpool.RepairAvailable, Ceiling: sdkpool.RungProbe,
 			State: sdkpool.RepairStateRecoveryPending, ObservedUnixMs: now.UnixMilli()}}
 	rec := httptest.NewRecorder()
@@ -395,7 +395,7 @@ func TestRepairGaugeCardinalityIsBounded(t *testing.T) {
 	for _, kv := range regexp.MustCompile(`(\w+)="`).FindAllStringSubmatch(info[1], -1) {
 		keys = append(keys, kv[1])
 	}
-	want := "pool,poolGuid,hostId,hostIdDashed,hostType,version,commit,commitUrl,projectCommitUrl,baseUrl,cycleStartTimeUtc,cycleFolderUrl,status,control"
+	want := "pool,poolGuid,hostID,hostIdDashed,hostPlatform,version,commit,commitUrl,projectCommitUrl,baseUrl,cycleStartTimeUtc,cycleFolderUrl,status,control"
 	if strings.Join(keys, ",") != want {
 		t.Fatalf("host_info labels changed:\n got  %s\n want %s", strings.Join(keys, ","), want)
 	}
@@ -406,8 +406,8 @@ func TestRepairGaugeCardinalityIsBounded(t *testing.T) {
 // only the legacy key.
 func TestTheAggregatorMintsNoRepairAuthority(t *testing.T) {
 	s := newPoolState("default", 8080)
-	s.authToken = proofToken
-	s.view().Hosts[repairHostID] = &hostView{HostId: repairHostID, BaseURL: "http://192.0.2.10:8080", CurrentIP: "192.0.2.10",
+	s.internalAuthenticationKey = proofToken
+	s.view().Hosts[repairHostID] = &hostView{HostID: repairHostID, BaseURL: "http://192.0.2.10:8080", CurrentIP: "192.0.2.10",
 		Reachable: true, LastSeenUnixMs: time.Now().UnixMilli(), ExtensionTargets: map[string]string{"stash-service": "http://192.0.2.12"}}
 	seedExtensionHealth(s, repairHostID, stashArea, "http://192.0.2.12")
 	// The whole Location is pinned: the destination the route resolves, no
@@ -441,7 +441,7 @@ func TestTheAggregatorMintsNoRepairAuthority(t *testing.T) {
 		t.Fatal(err)
 	}
 	opened, err := openLabEnvelope(t, "abc123", env)
-	if err != nil || opened != ls.authToken || strings.HasPrefix(opened, "yrp") {
+	if err != nil || opened != ls.internalAuthenticationKey || strings.HasPrefix(opened, "yrp") {
 		t.Fatalf("the exchange opened %q (%v), want only the legacy key", opened, err)
 	}
 
@@ -451,7 +451,7 @@ func TestTheAggregatorMintsNoRepairAuthority(t *testing.T) {
 	for _, name := range []string{"main.go", "mcp.go"} {
 		src := readSource(t, name)
 		if strings.Contains(src, "extension-sdk/hostrepair") || strings.Contains(src, `"yrp`) {
-			t.Fatalf("%s links or spells repair authority material", name)
+			t.Fatalf("%s links or spells repair signing authority material", name)
 		}
 		for _, line := range strings.Split(src, "\n") {
 			if strings.Contains(line, "mux.HandleFunc(") && strings.Contains(strings.ToLower(line), "repair") {

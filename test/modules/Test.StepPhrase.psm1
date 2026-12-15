@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 429fd4b0-8b00-4ec2-bb5e-d495a36950c5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -371,7 +371,7 @@ function Get-StepPhraseLibrary {
                     if (-not $contract.Verb.Contains($action)) { throw (& $invalid 'unknown-action' "$position $action") }
                     $fieldReference = [ordered]@{}
                     foreach ($fieldKey in $templateStep.Keys) {
-                        if ([string]$fieldKey -in 'steps', 'stepsAfterVmRestart') { continue }
+                        if ([string]$fieldKey -in 'steps', 'stepsAfterVMRestart') { continue }
                         $fieldReference[[string]$fieldKey] = @(Get-StepPhraseSlotReference -Node $templateStep[$fieldKey])
                     }
                     foreach ($fieldKey in $fieldReference.Keys) {
@@ -385,7 +385,7 @@ function Get-StepPhraseLibrary {
                         if ($secretReference.Count -eq 0) { continue }
                         if ($fieldKey -cnotin 'text', 'command' -or $templateStep[$fieldKey] -isnot [string]) { throw (& $invalid 'secret-slot-field' "$position $fieldKey") }
                     }
-                    foreach ($nestedKey in 'stepsAfterVmRestart', 'steps') {
+                    foreach ($nestedKey in 'stepsAfterVMRestart', 'steps') {
                         if (-not $templateStep.Contains($nestedKey)) { continue }
                         $nested = @($templateStep[$nestedKey])
                         for ($at = $nested.Count - 1; $at -ge 0; $at--) { $pending.Push(@{ Node = $nested[$at]; Position = "$position.$nestedKey[$($at + 1)]" }) }
@@ -622,7 +622,7 @@ function Expand-StepPhraseNode {
         foreach ($key in $Node.Keys) {
             $child = Expand-StepPhraseNode -Node $Node[$key] -Value $Value -Type $Type
             $copy[$key] = $child.Node
-            if ($child.Secret -and [string]$key -notin 'steps', 'stepsAfterVmRestart') { $secret = $true }
+            if ($child.Secret -and [string]$key -notin 'steps', 'stepsAfterVMRestart') { $secret = $true }
         }
         if ($secret) { $copy['sensitive'] = $true }
         return @{ Node = $copy; Secret = $false }
@@ -731,7 +731,7 @@ function Resolve-StepPhrase {
             $node = $pending.Pop()
             if ($node -isnot [Collections.IDictionary]) { continue }
             if ($node['action'] -is [string] -and $contract.Timeout.Contains($node['action'])) { $node['timeoutSeconds'] = $TimeoutSeconds; $written++ }
-            foreach ($nestedKey in 'steps', 'stepsAfterVmRestart') {
+            foreach ($nestedKey in 'steps', 'stepsAfterVMRestart') {
                 if ($node.Contains($nestedKey)) { foreach ($nested in @($node[$nestedKey])) { $pending.Push($nested) } }
             }
         }

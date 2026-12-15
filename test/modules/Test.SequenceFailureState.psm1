@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 428d5583-549b-428b-9150-dfe8fe3266a4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -213,7 +213,7 @@ Add-SequenceFailureSlot -Name 'StepAptIndexMismatch' -Lifetime step -Default $nu
 # update, from Get-GuestAptUpdateStall: the matched failure sentinel says only
 # that the script exited, not that an index fetch never ended.
 Add-SequenceFailureSlot -Name 'StepAptUpdateStall' -Lifetime step -Default $null
-# Set by stopVm and startVm when the guest did not reach the stopped state
+# Set by stopVM and startVM when the guest did not reach the stopped state
 # inside the step's deadline. A VM that ignores a shutdown request is not a
 # provisioning fault, and retrying the same wait cannot help it: the record
 # carries the state the host observed, how long it waited, and the console
@@ -694,7 +694,7 @@ function Test-StepHostClickDeliveryUncertain {
     $fault = $State.StepHostInputFault
     if ($fault -isnot [System.Collections.IDictionary]) { return $false }
     if ([string]$fault.stepInvocationId -cne [string]$State.LastFailedStepInvocationId) { return $false }
-    if ([string]$fault.action -cne 'Send-Click') { return $false }
+    if ([string]$fault.action -cne 'Send-VMClick') { return $false }
     return ([string]$fault.reason -ceq 'delivery-unknown' -or [int]$fault.delivered -gt 0)
 }
 
@@ -952,7 +952,7 @@ function New-SequenceFailureRecord {
         [Parameter(Mandatory)][ValidateSet('step', 'crash')][string]$Reason,
         [Parameter(Mandatory)][string]$VMName,
         [AllowEmptyString()][string]$GuestKey,
-        [AllowEmptyString()][string]$HostType,
+        [AllowEmptyString()][string]$HostPlatform,
         [AllowEmptyString()][string]$SequencePath,
         [Parameter(Mandatory)][string]$LogDir,
         [int]$TotalSteps = 0,
@@ -1307,7 +1307,7 @@ function New-SequenceFailureRecord {
         $reproParts = @('pwsh test/Debug-TestSequence.ps1', "-SequenceName `"$(& $shellSafe $sequenceName)`"")
         if ($GuestKey) { $reproParts += "-GuestKey `"$(& $shellSafe $GuestKey)`"" }
         if ($VMName)   { $reproParts += "-VMName `"$(& $shellSafe $VMName)`"" }
-        $reproParts += '-logLevel Debug'
+        $reproParts += '-LogLevel Debug'
         $reproCommand = $reproParts -join ' '
     }
     $repro = [ordered]@{
@@ -1390,7 +1390,7 @@ function New-SequenceFailureRecord {
             innerSeverity            = $fail.LastInnerSeverity
             innerSuggestedRecoveries = @($fail.LastInnerSuggestedRecoveries)
             context             = [ordered]@{
-                hostType              = $HostType
+                hostPlatform              = $HostPlatform
                 matchedFailurePattern = $matchedFailPattern
                 sequencePath          = $SequencePath
                 crash = [ordered]@{
@@ -1427,7 +1427,7 @@ function New-SequenceFailureRecord {
             innerSeverity              = $fail.LastInnerSeverity
             innerSuggestedRecoveries   = @($fail.LastInnerSuggestedRecoveries)
             context             = [ordered]@{
-                hostType              = $HostType
+                hostPlatform              = $HostPlatform
                 stepFailurePhase      = [string]$fail.StepFailurePhase
                 fromStep              = [string]$fail.LastFailureFromStep
                 matchedFailurePattern = $matchedFailPattern
@@ -1573,7 +1573,7 @@ function New-SequenceFailureRecord {
         innerSuggestedRecoveries   = @($fail.LastInnerSuggestedRecoveries)
         vmName                  = $VMName
         guestKey                = $GuestKey
-        hostType                = $HostType
+        hostPlatform                = $HostPlatform
         action                  = $label
         description             = $desc
         sequenceName            = $sequenceName
@@ -1690,7 +1690,7 @@ function New-InfraFailureRecord {
     <#
     .SYNOPSIS
         Build a schema-v2 failure record for a host-side infra stage (GitPull,
-        ProjectClone, Resolve-CyclePlan, New-VM, Start-VM, ...) that has no
+        ProjectClone, Resolve-CyclePlan, New-YurunaVM, Start-YurunaVM, ...) that has no
         sequence/$script:Fail slot state to read.
     .DESCRIPTION
         Infra stages fail before (or outside) the sequence engine, so they never
@@ -1714,7 +1714,7 @@ function New-InfraFailureRecord {
         [string]$Severity = 'hard',
         [AllowEmptyString()][string]$VMName = '',
         [AllowEmptyString()][string]$GuestKey = '',
-        [AllowEmptyString()][string]$HostType = '',
+        [AllowEmptyString()][string]$HostPlatform = '',
         [AllowEmptyString()][string]$ErrorMessage = '',
         # The host's own resource position at the moment the stage failed, when
         # the driver could measure it. Left unbound rather than zeroed when it
@@ -1747,7 +1747,7 @@ function New-InfraFailureRecord {
         classificationSource = 'infra-stage'
         sequenceName         = ''
         context              = [ordered]@{
-            hostType = $HostType
+            hostPlatform = $HostPlatform
             stage    = $Stage
         }
     }
@@ -1767,7 +1767,7 @@ function New-InfraFailureRecord {
         suggestedRecoveries  = $suggested
         vmName               = $VMName
         guestKey             = $GuestKey
-        hostType             = $HostType
+        hostPlatform             = $HostPlatform
         action               = $Stage
         description          = $ErrorMessage
         sequenceName         = ''

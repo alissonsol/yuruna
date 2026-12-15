@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f4d2ce-8bea-4df2-9273-6b149f08d814
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,7 +16,7 @@ BeforeAll {
     $script:PreviousRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
     Import-Module (Join-Path $PSScriptRoot 'Test.Config.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.DiagnosticPreservation.psm1') -Force -DisableNameChecking
-    Import-Module (Join-Path $PSScriptRoot 'Test.RunnerOuterLoop.psm1') -Force -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot 'Test.OuterRunner.psm1') -Force -DisableNameChecking
     $script:PreservationModule = Get-Module Test.DiagnosticPreservation -All | Select-Object -First 1
     function Get-PreservationLoopState {
         return @{
@@ -41,7 +41,7 @@ Describe 'Durable stopOnFailure preservation marker' {
 
 
     It 'records only inspection metadata, with an atomic completed marker' {
-        Set-DiagnosticVMPreservation -VMName test-vm -GuestKey guest.ubuntu.server.26 -StepName Start-GuestWorkload -Confirm:$false | Should -BeTrue
+        Set-DiagnosticVMPreservation -VMName test-vm -GuestKey guest.ubuntu.server.26 -StepName Invoke-GuestWorkloadSequence -Confirm:$false | Should -BeTrue
         $record = Get-DiagnosticVMPreservation
         $record.schemaVersion | Should -Be 1
         $record.vmName | Should -Be 'test-vm'
@@ -184,25 +184,25 @@ Describe 'Outer runner preservation gates precede destructive automation' {
         $null = Set-DiagnosticVMPreservation -VMName test-vm -Confirm:$false
         $state = Get-PreservationLoopState
         Mock Start-Sleep -ModuleName Test.DiagnosticPreservation { $state.ShutdownState['Requested']=$true }
-        Mock Invoke-OuterCycleDispatch -ModuleName Test.RunnerOuterLoop { throw 'A preserved VM must not reach a new cycle.' }
-        Invoke-RunnerOuterLoop -State $state
-        Should -Invoke Invoke-OuterCycleDispatch -ModuleName Test.RunnerOuterLoop -Times 0 -Exactly
+        Mock Invoke-OuterCycleDispatch -ModuleName Test.OuterRunner { throw 'A preserved VM must not reach a new cycle.' }
+        Start-OuterRunner -State $state
+        Should -Invoke Invoke-OuterCycleDispatch -ModuleName Test.OuterRunner -Times 0 -Exactly
         Test-Path -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'diagnostic-preserve.json') | Should -BeTrue
     }
 
     It 'parks immediately after a failed dispatch before automatic repair or recovery can run' {
         $state = Get-PreservationLoopState
         Mock Start-Sleep -ModuleName Test.DiagnosticPreservation { $state.ShutdownState['Requested']=$true }
-        Mock Invoke-OuterCycleDispatch -ModuleName Test.RunnerOuterLoop {
+        Mock Invoke-OuterCycleDispatch -ModuleName Test.OuterRunner {
             $null = Set-DiagnosticVMPreservation -VMName test-vm -Confirm:$false
             return @{Outcome='completed'; ExitCode=1}
         }
-        Mock Publish-OuterRecoveryResult -ModuleName Test.RunnerOuterLoop { return $null }
-        Mock Import-OuterRepairTriggerModule -ModuleName Test.RunnerOuterLoop { throw 'Automatic repair must not run during preservation.' }
-        Mock Invoke-OuterRecovery -ModuleName Test.RunnerOuterLoop { throw 'Recovery must not run during preservation.' }
-        Invoke-RunnerOuterLoop -State $state
-        Should -Invoke Invoke-OuterCycleDispatch -ModuleName Test.RunnerOuterLoop -Times 1 -Exactly
-        Should -Invoke Import-OuterRepairTriggerModule -ModuleName Test.RunnerOuterLoop -Times 0 -Exactly
-        Should -Invoke Invoke-OuterRecovery -ModuleName Test.RunnerOuterLoop -Times 0 -Exactly
+        Mock Publish-OuterRecoveryResult -ModuleName Test.OuterRunner { return $null }
+        Mock Import-OuterRepairTriggerModule -ModuleName Test.OuterRunner { throw 'Automatic repair must not run during preservation.' }
+        Mock Invoke-OuterRecovery -ModuleName Test.OuterRunner { throw 'Recovery must not run during preservation.' }
+        Start-OuterRunner -State $state
+        Should -Invoke Invoke-OuterCycleDispatch -ModuleName Test.OuterRunner -Times 1 -Exactly
+        Should -Invoke Import-OuterRepairTriggerModule -ModuleName Test.OuterRunner -Times 0 -Exactly
+        Should -Invoke Invoke-OuterRecovery -ModuleName Test.OuterRunner -Times 0 -Exactly
     }
 }

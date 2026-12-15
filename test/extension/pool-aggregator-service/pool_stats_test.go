@@ -49,7 +49,7 @@ func newLokiStub(t *testing.T, pass, fail map[string]int64, seen *[]string) *htt
 		}
 		for hid, n := range src {
 			out.Data.Result = append(out.Data.Result, sample{
-				Metric: map[string]string{"hostId": hid},
+				Metric: map[string]string{"hostID": hid},
 				// Loki renders the sample value as a STRING in [ts, "value"],
 				// which is exactly what the reader must cope with.
 				Value: [2]any{1.0, strconv.FormatInt(n, 10)},
@@ -110,7 +110,7 @@ func TestPoolStatsPerHostRowsIncludeFailOnlyHosts(t *testing.T) {
 	var got struct {
 		Range string `json:"range"`
 		Hosts []struct {
-			HostID string `json:"hostId"`
+			HostID string `json:"hostID"`
 			Passed int64  `json:"passed"`
 			Failed int64  `json:"failed"`
 		} `json:"hosts"`
@@ -135,16 +135,42 @@ func TestPoolStatsPerHostRowsIncludeFailOnlyHosts(t *testing.T) {
 			t.Errorf("%s = %d/%d, want %d/%d", h.HostID, h.Passed, h.Failed, w[0], w[1])
 		}
 	}
-	// Rows are keyed by host and grouped by hostId, never by the `pool` stream
+	// Rows are keyed by host and grouped by hostID, never by the `pool` stream
 	// label -- that label falls back to the literal "default" for an
 	// unidentified host, so summing on it would fold non-members into a pool.
 	for _, q := range seen {
-		if !strings.Contains(q, "sum by (hostId)") {
-			t.Errorf("query does not group by hostId: %s", q)
+		if !strings.Contains(q, "sum by (hostID, quarantinedGuestCount)") {
+			t.Errorf("query does not group by hostID: %s", q)
 		}
 		if strings.Contains(q, "sum by (pool)") {
 			t.Errorf("query groups by the push-time pool label: %s", q)
 		}
+	}
+}
+
+func TestPoolStatsCountsQuarantineSkipsWithoutDoubleCountingCycles(t *testing.T) {
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query().Get("query")
+		if !strings.Contains(q, "sum by (hostID, quarantinedGuestCount)") {
+			t.Errorf("expected host counts split by quarantine skips: %s", q)
+		}
+		body := `{"data":{"result":[{"metric":{"hostID":"42aa"},"value":[1,"3"]},{"metric":{"hostID":"42aa","quarantinedGuestCount":"2"},"value":[1,"4"]}]}}`
+		if strings.Contains(q, `overallStatus="fail"`) {
+			body = `{"data":{"result":[{"metric":{"hostID":"42aa","quarantinedGuestCount":"1"},"value":[1,"2"]}]}}`
+		}
+		_, _ = w.Write([]byte(body))
+	}))
+	defer stub.Close()
+	rec := httptest.NewRecorder()
+	newStatsState(stub.URL).handlePoolStats(rec, httptest.NewRequest(http.MethodGet, "/api/v1/pool-stats", nil))
+	var got struct {
+		Hosts []struct{ Passed, Failed, Degraded, QuarantinedGuestCount int64 }
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || len(got.Hosts) != 1 {
+		t.Fatalf("bad stats: %s (%v)", rec.Body.String(), err)
+	}
+	if h := got.Hosts[0]; h.Passed != 7 || h.Failed != 2 || h.Degraded != 4 || h.QuarantinedGuestCount != 10 {
+		t.Fatalf("expected 7 passes (4 degraded), 2 failures, 10 guest skips: %+v", h)
 	}
 }
 

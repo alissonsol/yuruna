@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f6a7b8-9c0d-4e1f-af2a-3b4c5d6e7f8a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -132,7 +132,7 @@ try {
         Write-HostRepairLog -Key 'runner.host_repair_protocol_mismatch' -Arguments @{ path = "$($protocol.Path)"; found = "$($protocol.Version)"; expected = "$($protocol.Expected)" } -Level Warning -ConsoleOnly
         exit 1
     }
-    $hostType = Get-HostType
+    $hostPlatform = Get-HostPlatform
 
     if (-not $script:HostRepairPreview) {
         $phase = 'relaunch'
@@ -140,7 +140,7 @@ try {
         # and its parameters; the ticks travel with them so the child keeps
         # this budget instead of starting a new one.
         $forward = New-HostRepairRelaunchParameter -BoundParameters $PSBoundParameters -Budget $budget
-        Invoke-LibvirtGroupReExecIfNeeded -HostType $hostType -ScriptPath $PSCommandPath -BoundParameters $forward
+        Invoke-LibvirtGroupReExecIfNeeded -HostPlatform $hostPlatform -ScriptPath $PSCommandPath -BoundParameters $forward
         try {
             Import-Module powershell-yaml -Global -ErrorAction Stop
         } catch {
@@ -158,8 +158,8 @@ try {
 
     # --- REGION: Initialize host access
     $phase = 'driver'
-    [void](Initialize-YurunaHost -RepoRoot $paths.RepoRoot -HostType $hostType)
-    $driver = Assert-HostRepairCommandSet -HostType $hostType -Stage Driver
+    [void](Initialize-YurunaHost -RepoRoot $paths.RepoRoot -HostPlatform $hostPlatform)
+    $driver = Assert-HostRepairCommandSet -HostPlatform $hostPlatform -Stage Driver
     if (-not $driver.Complete) {
         for ($i = 0; $i -lt $driver.Missing.Count; $i++) {
             Write-HostRepairLog -Key 'runner.host_repair_command_missing' -Arguments @{ command = $driver.Missing[$i]; module = $driver.MissingModule[$i] } -Level Warning -ConsoleOnly
@@ -175,14 +175,14 @@ try {
         'Dispose' { 'Dispose' }
         default { 'New' }
     }
-    $contextArguments = @{ Paths = $paths; HostType = $hostType; Preview = $script:HostRepairPreview; Deadline = $preAdmission }
+    $contextArguments = @{ Paths = $paths; HostPlatform = $hostPlatform; Preview = $script:HostRepairPreview; Deadline = $preAdmission }
     $targetRequest = $null
     if ($mode -eq 'Claim') { $targetRequest = Read-YurunaHostRepairRequest -RequestID $RequestID }
     elseif ($mode -in @('Resume', 'Dispose')) { $targetRequest = Get-HostOperationActiveRequest }
     # A host update shares the journal; its controller continues it and its
     # own command releases it, so a repair never adopts one.
     if ($targetRequest -and [string]$targetRequest['kind'] -and [string]$targetRequest['kind'] -cne 'host-repair') {
-        Write-HostRepairLog -Key 'runner.host_repair_other_kind' -Arguments @{ requestId = "$($targetRequest['requestId'])" } -Level Warning -ConsoleOnly
+        Write-HostRepairLog -Key 'runner.host_repair_other_kind' -Arguments @{ requestID = "$($targetRequest['requestId'])" } -Level Warning -ConsoleOnly
         exit 1
     }
     # A disposition touches only the journal and the runner gate. Resolving a
@@ -208,7 +208,7 @@ try {
         $env:YURUNA_RUNTIME_DIR = [string]$context.RuntimeDir
         Remove-Item -LiteralPath Env:YURUNA_LOG_DIR -ErrorAction SilentlyContinue -Confirm:$false
     }
-    $identity = Get-HostRepairOperatorIdentity -HostType $hostType -RuntimeDir ([string]$context.RuntimeDir) -Deadline $preAdmission
+    $identity = Get-HostRepairOperatorIdentity -HostPlatform $hostPlatform -RuntimeDir ([string]$context.RuntimeDir) -Deadline $preAdmission
     if ($identity.Allowed -and $identity.SessionKind -in @('Remote', 'Unknown')) {
         Write-HostRepairLog -Key 'runner.host_repair_session_passive' -Arguments @{ sessionKind = "$($identity.SessionKind)" } -Preview:$script:HostRepairPreview
     }
@@ -224,7 +224,7 @@ try {
             restoreServiceVmName = [string[]]@($RestoreServiceVMName); leaveStoppedServiceVmName = [string[]]@($LeaveStoppedServiceVMName)
         }
     }
-    if ($mode -eq 'Claim') { $workerArguments.RequestId = $RequestID }
+    if ($mode -eq 'Claim') { $workerArguments.RequestID = $RequestID }
     if ($mode -eq 'Dispose') { $workerArguments.DisposeObligation = $DisposeObligation }
     $result = Invoke-HostRepairWorker @workerArguments
     if ($script:HostRepairPreview) { Write-Output $result.plan }

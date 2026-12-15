@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e437e6-8cf0-45ba-9f8c-03558f1d5809
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,7 +21,7 @@
     Functional Pester coverage for test/pool/Remove-PoolHost.ps1: it deletes a stale
     host's NAS records (identity + replicated cycles) resolved from
     test.config.yml, refuses a recently-seen record without -Force, resolves the
-    GUID-dashed hostId form the dashboard displays, and rejects a malformed hostId.
+    GUID-dashed hostID form the dashboard displays, and rejects a malformed hostID.
 .DESCRIPTION
     Each case builds a throwaway pool share + a -ConfigPath fixture pointing at
     it, runs the script in a child pwsh, and asserts exit code + on-disk state.
@@ -94,7 +94,7 @@ Describe 'Remove-PoolHost' {
         } finally { Remove-YurunaTestTempDir $f.Tmp }
     }
 
-    It 'accepts the hostId as it is shown to an operator (GUID-dashed)' {
+    It 'accepts the hostID as it is shown to an operator (GUID-dashed)' {
         $f = New-RphFixture
         try {
             # The 8-4-4-4-12 split every surface reveals a FULL id with, so this is
@@ -102,17 +102,17 @@ Describe 'Remove-PoolHost' {
             $dashed = $f.Id -replace '^(.{8})(.{4})(.{4})(.{4})(.{12})$', '$1-$2-$3-$4-$5'
             Assert-True ($dashed -ne $f.Id) 'the fixture id really is reformatted'
             & pwsh -NoProfile -File $script:rph -HostID $dashed -ConfigPath $f.CfgPath *> $null
-            Assert-Equal -Expected 0 -Actual $LASTEXITCODE -Because 'a dashed hostId is accepted'
+            Assert-Equal -Expected 0 -Actual $LASTEXITCODE -Because 'a dashed hostID is accepted'
             Assert-True (-not (Test-Path -LiteralPath $f.InfoFile)) 'it resolves to the same identity record'
             Assert-True (-not (Test-Path -LiteralPath $f.CycleDir)) 'and the same cycle folder'
         } finally { Remove-YurunaTestTempDir $f.Tmp }
     }
 
-    It 'rejects a malformed hostId with a non-zero exit' {
+    It 'rejects a malformed hostID with a non-zero exit' {
         $f = New-RphFixture
         try {
             & pwsh -NoProfile -File $script:rph -HostID 'not-a-uuid' -ConfigPath $f.CfgPath *> $null
-            Assert-True ($LASTEXITCODE -ne 0) 'a bad hostId fails'
+            Assert-True ($LASTEXITCODE -ne 0) 'a bad hostID fails'
             Assert-True (Test-Path -LiteralPath $f.InfoFile) 'nothing is deleted on a bad id'
         } finally { Remove-YurunaTestTempDir $f.Tmp }
     }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 420bd99b-9a43-48a6-9d05-9d19abdacd2d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@
     gap-free atomic replace, so a concurrent reader never catches a half-written or
     momentarily-absent file.
 .DESCRIPTION
-    The host service runtime (test/service/Invoke-HostServiceRuntime.ps1) writes several
+    The host service runtime (test/service/Start-HostServiceListener.ps1) writes several
     read-by-others files (test.config.yml from the UI, perf checkpoints, status.json,
     streamed diagnostics). A write-.tmp-then-Move-Item -Force publish deletes the
     destination before renaming, so a reader that lands in the gap sees no file (or,
@@ -35,7 +35,7 @@
     are unique, and the overwrite overload behaves as relied upon.
 
     The start-cycle status.json rewrite runs in the detached start-cycle worker
-    (test/modules/Invoke-StartCycleWorker.ps1), not in the listener, so its
+    (test/modules/Invoke-CycleRequestWorker.ps1), not in the listener, so its
     publish is pinned there: through Write-YurunaStateFile, which is the same
     per-writer temp plus [IO.File]::Move replace.
 
@@ -45,9 +45,9 @@
 
 BeforeAll {
 $here = Split-Path -Parent $PSCommandPath
-$sss  = Join-Path (Split-Path -Parent $here) 'service/Invoke-HostServiceRuntime.ps1'
+$sss  = Join-Path (Split-Path -Parent $here) 'service/Start-HostServiceListener.ps1'
 $script:txt  = Get-Content -Raw -LiteralPath $sss
-$script:startCycleWorker = Get-Content -Raw -LiteralPath (Join-Path $here 'Invoke-StartCycleWorker.ps1')
+$script:startCycleWorker = Get-Content -Raw -LiteralPath (Join-Path $here 'Invoke-CycleRequestWorker.ps1')
 $script:startService = Get-Content -Raw -LiteralPath (Join-Path (Split-Path -Parent $here) 'service/Start-HostService.ps1')
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
@@ -120,7 +120,7 @@ Describe 'status.json writers outside the listener hold the shared status-file l
     # after the writer under test has had its turn.
     BeforeAll {
         Import-Module (Join-Path $here 'Test.Status.psm1')          -Force -Global -DisableNameChecking
-        Import-Module (Join-Path $here 'Test.RunnerOuterLoop.psm1') -Force -DisableNameChecking -ErrorAction SilentlyContinue
+        Import-Module (Join-Path $here 'Test.OuterRunner.psm1') -Force -DisableNameChecking -ErrorAction SilentlyContinue
         Import-Module (Join-Path $here 'Test.ConfigPreflight.psm1') -Force -DisableNameChecking
         function Start-HeldPauseStamp {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -169,7 +169,7 @@ Describe 'status.json writers outside the listener hold the shared status-file l
         $gate = @{ passed = $true; skipped = $false; exitCode = 0; startedAtUtc = [DateTime]::UtcNow.ToString('o'); lines = @('ok'); failureLines = @(); structuredResult = $null }
         $job = Start-HeldPauseStamp -StatusPath $sf -HoldMilliseconds 1200
         try {
-            $null = Write-ConfigGateArtifact -RuntimeDir $script:lockDir -Gate $gate -AttemptGeneration 'runner:1' -Confirm:$false
+            $null = Write-PreCycleConfigReport -RuntimeDir $script:lockDir -Gate $gate -AttemptGeneration 'runner:1' -Confirm:$false
         } finally { $null = Wait-Job -Job $job -Timeout 15; Remove-Job -Job $job -Force }
         $doc = Get-Content -Raw -LiteralPath $sf | ConvertFrom-Json
         Assert-True ($null -eq $doc.runnerFault) 'the gate''s fault clear survives the pause route writing after it'

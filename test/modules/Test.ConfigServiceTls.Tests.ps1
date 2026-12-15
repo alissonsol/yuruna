@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b2a26c-2f83-45a5-9ea1-2968fe3e40d9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,11 +27,11 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     $script:Work = New-YurunaTestTempDir -Prefix 'yrn-config-tls'
     $script:SavedRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
-    $script:CAModule = Join-Path $here 'Test.ConfigServiceCA.psm1'
+    $script:CAModule = Join-Path $here 'Test.ConfigurationServiceCA.psm1'
     Import-Module $script:CAModule -Force -DisableNameChecking
     $env:YURUNA_RUNTIME_DIR = Join-Path $script:Work 'trusted'
     $null = [IO.Directory]::CreateDirectory($env:YURUNA_RUNTIME_DIR)
-    $null = Initialize-YurunaConfigCA -Confirm:$false
+    $null = Initialize-ConfigurationServiceCA -Confirm:$false
     $null = New-YurunaConfigServerCertificate -Confirm:$false
     $script:CAPath = Join-Path $env:YURUNA_RUNTIME_DIR 'host-config-ca/ca.crt'
     $script:TrustedRuntime = $env:YURUNA_RUNTIME_DIR
@@ -189,7 +189,7 @@ namespace Yuruna.Test {
     }
 
     $repo = Get-YurunaTestRepoRoot -SuiteDirectory $here
-    $ast = Get-YurunaTestFileAst -Path (Join-Path $repo 'test/service/Start-ConfigService.ps1')
+    $ast = Get-YurunaTestFileAst -Path (Join-Path $repo 'test/service/Start-ConfigurationService.ps1')
     $definitions = foreach ($name in @('Read-YurunaHttpRequest', 'Write-YurunaHttpResponse', 'Invoke-YurunaConfigServeLoop')) {
         $definition = $ast.FindAll({
             param($node)
@@ -280,7 +280,7 @@ Describe 'the configuration service launcher recognizes only a service a newly s
     }
 
     It 'answers false for a closed port and for a runtime tree that has no CA, minting none' {
-        Assert-False (Test-YurunaConfigServiceIdentity -Port (Get-YurunaTestFreePort) -TimeoutMilliseconds 1000) 'nothing listens there'
+        Assert-False (Test-YurunaConfigServiceIdentity -Port (Get-YurunaTestFreePort) -TimeoutMs 1000) 'nothing listens there'
         $env:YURUNA_RUNTIME_DIR = Join-Path $script:Work 'no-ca'
         $null = [IO.Directory]::CreateDirectory($env:YURUNA_RUNTIME_DIR)
         Assert-False (Test-YurunaConfigServiceIdentity -Port $script:Port) 'no CA, no proof'
@@ -296,8 +296,8 @@ Describe 'the configuration service launcher takes over from a service left by a
     # firewall and launch regions are not run, so no host rule is touched.
     BeforeAll {
         Import-Module (Join-Path $here 'Test.PortOwner.psm1') -Force -DisableNameChecking
-        Import-Module (Join-Path $here 'Test.YurunaDir.psm1') -Force -DisableNameChecking
-        $launcherText = Get-Content -Raw -LiteralPath (Join-Path (Get-YurunaTestRepoRoot -SuiteDirectory $here) 'test/service/Start-ConfigService.ps1')
+        Import-Module (Join-Path $here 'Test.YurunaDirectory.psm1') -Force -DisableNameChecking
+        $launcherText = Get-Content -Raw -LiteralPath (Join-Path (Get-YurunaTestRepoRoot -SuiteDirectory $here) 'test/service/Start-ConfigurationService.ps1')
         $script:LauncherRegion = {
             param([string]$From, [string]$To)
             $start = $launcherText.IndexOf($From, [StringComparison]::Ordinal)
@@ -305,7 +305,7 @@ Describe 'the configuration service launcher takes over from a service left by a
             if ($start -lt 0 -or $end -le $start) { throw "the launcher no longer has the region '$From'" }
             $launcherText.Substring($start, $end - $start)
         }.GetNewClosure()
-        $script:OrphanPath = Join-Path $script:Work 'old-tree/test/service/Start-ConfigService.ps1'
+        $script:OrphanPath = Join-Path $script:Work 'old-tree/test/service/Start-ConfigurationService.ps1'
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $script:OrphanPath))
         [IO.File]::WriteAllText($script:OrphanPath, @'
 param([switch]$Serve, [string]$ModulePath, [int]$ListenPort, [string]$FixtureRoot)
@@ -354,12 +354,12 @@ Import-Module $ModulePath -Force -DisableNameChecking
         $script:Health = $null
         function Write-YurunaConfigHealth { param([bool]$Up, [int]$HealthPort) $script:Health = $Up; $null = $HealthPort }
         $null = $RuntimeDir, $PidFile, $Port, $Restart # Read by the launcher region.
-        $other = Join-Path $script:Work 'other-tree/test/service/Start-ConfigService.ps1'
+        $other = Join-Path $script:Work 'other-tree/test/service/Start-ConfigurationService.ps1'
         $region = (& $script:LauncherRegion '# --- REGION: Check for an existing server' '# --- REGION: Mint the CA and the server leaf').Replace('$PSCommandPath', "'$other'")
         $output = @(& ([scriptblock]::Create($region)) 3>&1 | ForEach-Object { "$_" })
         Start-Sleep -Milliseconds 500
         $script:Orphan.HasExited | Should -BeFalse -Because 'a service of another tree is not this tree''s orphan'
-        $output -join "`n" | Should -Match "PID $($script:Orphan.Id), Start-ConfigService\.ps1 -Serve from another checkout or worktree: .*old-tree"
+        $output -join "`n" | Should -Match "PID $($script:Orphan.Id), Start-ConfigurationService\.ps1 -Serve from another checkout or worktree: .*old-tree"
         $script:Health | Should -BeFalse
     }
 
@@ -475,7 +475,7 @@ Describe 'configuration service entry point uses the inherited configuration' {
                 'globalization/generated/powershell', 'globalization/manifests')) {
             $null = [IO.Directory]::CreateDirectory((Join-Path $script:EntryRoot $relative))
         }
-        foreach ($module in @('Test.Prelude', 'Test.YurunaDir', 'Test.ConfigServiceCA', 'Test.PoolStorage',
+        foreach ($module in @('Test.Prelude', 'Test.YurunaDirectory', 'Test.ConfigurationServiceCA', 'Test.PoolStorage',
                 'Test.Config', 'Test.Extension', 'Test.Hash', 'Test.HostIdentitySeed', 'Test.Catalog', 'Test.Locale')) {
             Copy-Item -LiteralPath (Join-Path $PSScriptRoot "$module.psm1") -Destination (Join-Path $script:EntryRoot 'test/modules')
         }
@@ -485,7 +485,7 @@ Describe 'configuration service entry point uses the inherited configuration' {
             Copy-Item -Destination (Join-Path $script:EntryRoot 'globalization/generated/powershell')
         Copy-Item -LiteralPath (Join-Path $repo 'globalization/locale-manifest.json') -Destination (Join-Path $script:EntryRoot 'globalization')
         Copy-Item -LiteralPath (Join-Path $repo 'globalization/manifests/catalog-set.json') -Destination (Join-Path $script:EntryRoot 'globalization/manifests')
-        Copy-Item -LiteralPath (Join-Path $repo 'test/service/Start-ConfigService.ps1') -Destination (Join-Path $script:EntryRoot 'test/service')
+        Copy-Item -LiteralPath (Join-Path $repo 'test/service/Start-ConfigurationService.ps1') -Destination (Join-Path $script:EntryRoot 'test/service')
         Copy-Item -LiteralPath (Join-Path $repo 'test/extension/authentication/default.psm1') -Destination (Join-Path $script:EntryRoot 'test/extension/authentication')
         Copy-Item -LiteralPath (Get-YurunaConfigPath -ID 'extension:authentication' -Template -RepoRoot $repo) -Destination (Join-Path $script:EntryRoot 'config/template')
         [IO.File]::WriteAllText((Get-YurunaConfigPath -ID users -Template -RepoRoot $script:EntryRoot), "users: {}
@@ -526,9 +526,9 @@ networkStorage:
   poolStorageSmbAccount: $($setting.User)
 " +
                     "  poolStorageMountPoint: /tmp/fixture-pool
-  imagesStorageNetworkPath: //127.0.0.1/images-fixture/yuruna.images
-  imagesStorageNetworkUser: fixture-default
-  imagesStorageLocalPath: /tmp/fixture-images
+  imageStorageNetworkPath: //127.0.0.1/images-fixture/yuruna.images
+  imageStorageSmbAccount: fixture-default
+  imageStorageMountPoint: /tmp/fixture-images
 configurationService:
   port: $($setting.Port)
 "))
@@ -536,7 +536,7 @@ configurationService:
             $expectedPort = if ($Inherit) { $selectedPort } else { $defaultPort }
             $psi = [Diagnostics.ProcessStartInfo]::new([Environment]::ProcessPath)
             foreach ($arg in @('-NoProfile', '-NonInteractive', '-File',
-                    (Join-Path $script:EntryRoot 'test/service/Start-ConfigService.ps1'), '-Serve')) { $psi.ArgumentList.Add($arg) }
+                    (Join-Path $script:EntryRoot 'test/service/Start-ConfigurationService.ps1'), '-Serve')) { $psi.ArgumentList.Add($arg) }
             if ($ExplicitPort) { $psi.ArgumentList.Add('-Port'); $psi.ArgumentList.Add([string]$expectedPort) }
             $psi.Environment['YURUNA_RUNTIME_DIR'] = $script:TrustedRuntime
             $psi.Environment['YURUNA_ROOT'] = $script:EntryRoot

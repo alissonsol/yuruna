@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42fba86f-4ea4-4dbf-82c2-0ea57b04218c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -123,7 +123,7 @@ Describe 'Write-RunnerStepHeartbeat reports a heartbeat it cannot write' {
     }
     It 'is the only writer of runner.stepHeartbeat in the inner runner' {
         $root = Split-Path -Parent $here
-        foreach ($relative in 'modules/Test.RunnerHeartbeat.psm1', 'modules/Test.RunnerInnerLoop.psm1', 'modules/Invoke-TestRunnerInnerLoop.ps1') {
+        foreach ($relative in 'modules/Test.RunnerHeartbeat.psm1', 'modules/Test.InnerRunner.psm1', 'modules/Invoke-InnerRunner.ps1') {
             $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root $relative), [ref]$null, [ref]$null)
             $direct = @($ast.FindAll({ param($n)
                 $n -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and [string]$n.Member -eq 'WriteAllText' -and
@@ -175,7 +175,10 @@ Describe 'Runner phase evidence' {
 Describe 'Control pause progress' {
     BeforeAll {
         Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
-        function Get-PollDelay { param([int]$Attempt) $null = $Attempt; return 1 }
+        function Get-PollDelayMs {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
+                Justification = 'Ms specifies the unit of one duration.')]
+            param([int]$Attempt) $null = $Attempt; return 1 }
         function Write-OrchestratorLine { param([string]$Line) $null = $Line }
         function Send-CycleEventSafely { param([hashtable]$EventRecord) $null = $EventRecord }
     }
@@ -205,7 +208,7 @@ Describe 'Control pause progress' {
         Set-Content -LiteralPath $script:pauseFlag -Value ([datetime]::UtcNow.ToString('o'))
         Set-Content -LiteralPath $script:pauseHb -Value 'seed'
         $script:pausePolls = 0
-        Mock Get-PollDelay {
+        Mock Get-PollDelayMs {
             if ($script:pausePolls -gt 0) {
                 ([datetime]::UtcNow - (Get-Item $script:pauseHb).LastWriteTimeUtc).TotalSeconds | Should -BeLessThan 5
             }

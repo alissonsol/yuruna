@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f88b85-1359-4e89-a7fb-e0e5795a448b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,7 +32,7 @@ BeforeAll {
     $script:RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
     $script:Sh = Get-Command sh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     $script:Pwsh = (Get-Process -ID $PID).Path
-    $script:Bootstrap = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'automation/windows-guest-bootstrap.ps1'))
+    $script:Bootstrap = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'automation/Initialize-WindowsGuest.ps1'))
 
     function Get-SeedCredentialHelper {
         <# .SYNOPSIS
@@ -153,7 +153,7 @@ findstr /i /c:"//github.com'" /c:"@github.com'" >nul
 '@.Trim()))
     }
     It 'asks Windows to eject the seed media after its last read and before the token check' {
-        $copy = $script:Bootstrap.IndexOf("Copy-Item -LiteralPath (Join-Path `$PSScriptRoot 'yuruna-host-locate.ps1')", [StringComparison]::Ordinal)
+        $copy = $script:Bootstrap.IndexOf("Copy-Item -LiteralPath (Join-Path `$PSScriptRoot 'Resolve-YurunaHostAddress.ps1')", [StringComparison]::Ordinal)
         $eject = $script:Bootstrap.IndexOf("InvokeVerb('Eject')", [StringComparison]::Ordinal)
         $tokenReturn = $script:Bootstrap.IndexOf('if (-not $token) { return }', [StringComparison]::Ordinal)
         $copy | Should -BeGreaterThan 0
@@ -165,7 +165,7 @@ findstr /i /c:"//github.com'" /c:"@github.com'" >nul
 Describe 'The Hyper-V Windows answer file matches the host architecture' {
     BeforeAll {
         Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.GuestSeed.psm1') -Force -DisableNameChecking
-        $builderPath = Join-Path $script:RepoRoot 'host/windows.hyper-v/guest.windows.11/New-VM.ps1'
+        $builderPath = Join-Path $script:RepoRoot 'host/windows.hyper-v/guest.windows.11/New-GuestVM.ps1'
         $ast = [Management.Automation.Language.Parser]::ParseFile($builderPath, [ref]$null, [ref]$null)
         $assignments = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] }, $true))
         $script:ArchStatement = @($assignments | Where-Object { $_.Left.Extent.Text -eq '$answerArch' })[0]
@@ -196,8 +196,8 @@ Describe 'The Hyper-V Windows answer file matches the host architecture' {
 
 Describe 'Windows workloads report the steps they could not complete' {
     BeforeAll {
-        $script:K8sWin = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'guest/windows.11/windows.11.k8s.ps1'))
-        $script:CodeWin = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'guest/windows.11/windows.11.code.ps1'))
+        $script:K8sWin = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'guest/windows.11/Install-WindowsKubernetesToolchain.ps1'))
+        $script:CodeWin = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'guest/windows.11/Install-WindowsDevelopmentToolchain.ps1'))
     }
     It 'prints the OpenSSH outcome it observed instead of a fixed success line' {
         $script:K8sWin | Should -Not -Match 'OpenSSH\.Server~~~~0\.0\.1\.0 -ErrorAction SilentlyContinue'

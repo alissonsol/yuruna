@@ -35,7 +35,7 @@ func mustCommit(t *testing.T, s *Store, id ImageID, filename, sha string, size i
 		t.Fatalf("write artifact: %v", err)
 	}
 	sc := Sidecar{
-		ImageKey: id.ImageKey, HostType: id.HostType, Arch: id.Arch, Variant: id.Variant,
+		ImageKey: id.ImageKey, HostPlatform: id.HostPlatform, Arch: id.Arch, Variant: id.Variant,
 		SourceURL: "https://example.invalid/" + filename, UpstreamFilename: filename,
 		ByteCount: size, SHA256: sha, ChecksumVerdict: VerdictVerified,
 		DownloadedAt: verifiedAt.UTC().Format(time.RFC3339), LastVerifiedAt: verifiedAt.UTC().Format(time.RFC3339),
@@ -67,7 +67,7 @@ func TestValidGenerationNameRejectsMetadataAndTraversal(t *testing.T) {
 
 func TestCommitWritesSidecarBeforePointer(t *testing.T) {
 	s := testStore(t)
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	gen := "ubuntu-26.04-live-server-amd64.iso.aaaabbbbcccc"
 	if err := os.MkdirAll(s.Dir(id), 0o755); err != nil {
 		t.Fatal(err)
@@ -89,7 +89,7 @@ func TestCommitWritesSidecarBeforePointer(t *testing.T) {
 
 func TestCommitPromotesAndPointerNamesTheNewGeneration(t *testing.T) {
 	s := testStore(t)
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	now := time.Now()
 	first := mustCommit(t, s, id, "ubuntu-26.04-live-server-amd64.iso", "1111111111111111", 10, now)
 
@@ -124,7 +124,7 @@ func TestCommitPromotesAndPointerNamesTheNewGeneration(t *testing.T) {
 
 func TestPromoteStagingDiscardsARedownloadOfIdenticalBytes(t *testing.T) {
 	s := testStore(t)
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	gen := mustCommit(t, s, id, "img.iso", "3333333333333333", 8, time.Now())
 
 	staged, err := s.NewStagingPath(id, "img.iso")
@@ -144,7 +144,7 @@ func TestPromoteStagingDiscardsARedownloadOfIdenticalBytes(t *testing.T) {
 
 func TestPromoteStagingNeverReplacesAServedGeneration(t *testing.T) {
 	s := testStore(t)
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	gen := mustCommit(t, s, id, "img.iso", "4444444444444444", 8, time.Now())
 	served := filepath.Join(s.Dir(id), gen)
 
@@ -193,7 +193,7 @@ func TestPromoteStagingReplacesAGenerationOfTheWrongSize(t *testing.T) {
 				t.Skip("Windows rejects unlinking the generation while an os.Open reader holds it")
 			}
 			s := testStore(t)
-			id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+			id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 			gen := mustCommit(t, s, id, "img.iso", "6666666666666666", 8, time.Now())
 			served := filepath.Join(s.Dir(id), gen)
 			var reader *os.File
@@ -239,8 +239,8 @@ func TestPromoteStagingReplacesAGenerationOfTheWrongSize(t *testing.T) {
 
 func TestTwoPreferencesSharingOneGenerationBothReportIt(t *testing.T) {
 	s := testStore(t)
-	stable := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
-	daily := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily}
+	stable := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	daily := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily}
 	// When both preferences resolve to the same artifact, content addressing
 	// collapses them onto ONE generation with ONE sidecar, and the second commit
 	// overwrites that sidecar with its own variant. Attribution therefore cannot
@@ -269,8 +269,8 @@ func TestTwoPreferencesSharingOneGenerationBothReportIt(t *testing.T) {
 
 func TestAnotherIdentitysCurrentGenerationIsNotCountedAsPrevious(t *testing.T) {
 	s := testStore(t)
-	stable := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
-	daily := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily}
+	stable := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	daily := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily}
 	mustCommit(t, s, stable, "stable.iso", "1111111111111111", 10, time.Now())
 	mustCommit(t, s, daily, "daily.iso", "2222222222222222", 20, time.Now())
 
@@ -286,7 +286,7 @@ func TestAnotherIdentitysCurrentGenerationIsNotCountedAsPrevious(t *testing.T) {
 
 func TestAPointerWriteIsNotBlockedByAnotherWritersTemp(t *testing.T) {
 	s := testStore(t)
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	if err := os.MkdirAll(s.Dir(id), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +313,7 @@ func TestAPointerWriteIsNotBlockedByAnotherWritersTemp(t *testing.T) {
 
 func TestConcurrentPointerWritesAlwaysPublishAValidPointer(t *testing.T) {
 	s := testStore(t)
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	if err := os.MkdirAll(s.Dir(id), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -392,7 +392,7 @@ func TestConcurrentPointerWritesAlwaysPublishAValidPointer(t *testing.T) {
 
 func TestRetainKeepsCurrentPlusOnePrevious(t *testing.T) {
 	s := testStore(t)
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	base := time.Now()
 	oldest := mustCommit(t, s, id, "img.iso", "aaaaaaaaaaaaaaaa", 4, base.Add(-72*time.Hour))
 	middle := mustCommit(t, s, id, "img.iso", "bbbbbbbbbbbbbbbb", 5, base.Add(-48*time.Hour))
@@ -425,7 +425,7 @@ func TestRetainKeepsCurrentPlusOnePrevious(t *testing.T) {
 
 func TestPrunePreviousLeavesCurrentServable(t *testing.T) {
 	s := testStore(t)
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	prev := mustCommit(t, s, id, "img.iso", "dddddddddddddddd", 4, time.Now().Add(-time.Hour))
 	cur := mustCommit(t, s, id, "img.iso", "eeeeeeeeeeeeeeee", 9, time.Now())
 
@@ -449,8 +449,8 @@ func TestPrunePreviousLeavesCurrentServable(t *testing.T) {
 
 func TestDeleteRemovesPointerAndOwnGenerationsOnly(t *testing.T) {
 	s := testStore(t)
-	stable := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
-	daily := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily}
+	stable := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	daily := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily}
 	stableGen := mustCommit(t, s, stable, "stable.iso", "1111111111111111", 4, time.Now())
 	dailyGen := mustCommit(t, s, daily, "daily.iso", "2222222222222222", 4, time.Now())
 
@@ -473,8 +473,8 @@ func TestDeleteRemovesPointerAndOwnGenerationsOnly(t *testing.T) {
 
 func TestDeleteClearsOnlyItsOwnStaging(t *testing.T) {
 	s := testStore(t)
-	stable := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
-	daily := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily}
+	stable := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	daily := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily}
 	mustCommit(t, s, stable, "stable.iso", "1111111111111111", 4, time.Now())
 
 	stableStage, _ := s.NewStagingPath(stable, "stable.iso")
@@ -497,7 +497,7 @@ func TestDeleteClearsOnlyItsOwnStaging(t *testing.T) {
 
 func TestSweepStagingRemovesOldAndDeadPidEntries(t *testing.T) {
 	s := testStore(t)
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	dir := s.StagingDir(id)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -561,8 +561,8 @@ func TestProcessAliveTreatsAnInconclusiveProbeAsAlive(t *testing.T) {
 
 func TestListFindsEveryPointerAndSkipsDotEntries(t *testing.T) {
 	s := testStore(t)
-	a := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
-	b := ImageID{HostType: HostTypeHyperV, ImageKey: KeyAmazonLinux2023, Arch: ArchAMD64, Variant: VariantStable}
+	a := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	b := ImageID{HostPlatform: HostPlatformHyperV, ImageKey: KeyAmazonLinux2023, Arch: ArchAMD64, Variant: VariantStable}
 	mustCommit(t, s, a, "a.iso", "1111111111111111", 3, time.Now())
 	mustCommit(t, s, b, "b.zip", "2222222222222222", 3, time.Now())
 	if err := os.WriteFile(filepath.Join(s.ImagesDir(), config.LeaseFileName), []byte("{}"), 0o644); err != nil {
@@ -585,17 +585,17 @@ func TestListFindsEveryPointerAndSkipsDotEntries(t *testing.T) {
 
 func TestValidateRejectsUnknownIdentities(t *testing.T) {
 	cases := []ImageID{
-		{HostType: "linux.qemu", ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable},
-		{HostType: HostTypeKVM, ImageKey: "../escape", Arch: ArchAMD64, Variant: VariantStable},
-		{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: "riscv", Variant: VariantStable},
-		{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: "nightly"},
+		{HostPlatform: "linux.qemu", ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable},
+		{HostPlatform: HostPlatformKVM, ImageKey: "../escape", Arch: ArchAMD64, Variant: VariantStable},
+		{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: "riscv", Variant: VariantStable},
+		{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: "nightly"},
 	}
 	for _, id := range cases {
 		if err := id.Validate(); err == nil {
 			t.Errorf("Validate(%+v) accepted an out-of-set identity", id)
 		}
 	}
-	ok := ImageID{HostType: HostTypeUTM, ImageKey: KeyUbuntuExtension, Arch: ArchARM64, Variant: VariantStable}
+	ok := ImageID{HostPlatform: HostPlatformUTM, ImageKey: KeyUbuntuExtension, Arch: ArchARM64, Variant: VariantStable}
 	if err := ok.Validate(); err != nil {
 		t.Errorf("Validate rejected a valid identity: %v", err)
 	}
@@ -606,7 +606,7 @@ func TestStagingSweepNeverProbesForeignOrLegacyPIDs(t *testing.T) {
 	s.stagingOwner = stagingOwner("machine-a")
 	other := NewStore(s.poolDir)
 	other.stagingOwner = stagingOwner("machine-b")
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	mine, err := s.NewStagingPath(id, "image.iso")
 	if err != nil {
 		t.Fatal(err)
@@ -643,7 +643,7 @@ func TestCleanupProtectsRecentlyPromotedSiblingWithoutSidecar(t *testing.T) {
 	for _, operation := range []string{"delete", "prune", "retain"} {
 		t.Run(operation, func(t *testing.T) {
 			s := testStore(t)
-			id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+			id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 			mustCommit(t, s, id, "stable.iso", "1111111111111111", 4, time.Now())
 			fresh := GenerationName("daily.iso", "2222222222222222")
 			old := GenerationName("old.iso", "3333333333333333")
@@ -688,7 +688,7 @@ func TestCleanupProtectsRecentlyPromotedSiblingWithoutSidecar(t *testing.T) {
 // like a generation is no generation.
 func TestOpenServesOnlyARegularFileInTheImageFolder(t *testing.T) {
 	s := testStore(t)
-	id := ImageID{HostTypeKVM, KeyUbuntuServer26, ArchAMD64, VariantStable}
+	id := ImageID{HostPlatformKVM, KeyUbuntuServer26, ArchAMD64, VariantStable}
 	gen := mustCommit(t, s, id, "img.iso", strings.Repeat("ab", 32), 10, time.Now())
 	outside := filepath.Join(t.TempDir(), "secret")
 	if err := os.WriteFile(outside, []byte("not an image"), 0o600); err != nil {
@@ -717,7 +717,7 @@ func TestOpenServesOnlyARegularFileInTheImageFolder(t *testing.T) {
 // adopted through to whatever it points at.
 func TestAManualLinkIsNotAdopted(t *testing.T) {
 	s := testStore(t)
-	id := ImageID{HostTypeKVM, KeyUbuntuServer26, ArchAMD64, VariantStable}
+	id := ImageID{HostPlatformKVM, KeyUbuntuServer26, ArchAMD64, VariantStable}
 	outside := filepath.Join(t.TempDir(), "secret")
 	if err := os.WriteFile(outside, []byte("not an image"), 0o600); err != nil {
 		t.Fatal(err)

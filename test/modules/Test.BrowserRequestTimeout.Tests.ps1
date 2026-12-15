@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f60b19-4d8a-4e27-9b53-1c7048ae3d62
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -142,7 +142,7 @@ Describe 'a stalled request is given up on rather than left hanging' {
         # actually serve rather than out of the source it was generated from.
         $generated = Join-Path $script:RepoRoot 'test/extension/caching-proxy-service/requestadapter.go'
         Assert-True (Test-Path -LiteralPath $generated -PathType Leaf) `
-            'the caching-proxy service carries no generated request adapter'
+            'the caching proxy carries no generated request adapter'
         $goText = [IO.File]::ReadAllText($generated)
         $m = [regex]::Match($goText, '(?s)const requestAdapterScript = `(.*)`
 ?

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d93b11-69e5-4250-b84e-294562b68efd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,6 +26,29 @@
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -DisableNameChecking -ErrorAction SilentlyContinue
+
+function Write-YurunaImageProgress {
+    <#
+    .SYNOPSIS
+        Send numbers and an image key to the runner supervising Save-YurunaVMImage.
+    .DESCRIPTION
+        Progress records do not cross the native pwsh pipe. Write a separate
+        line outside the success stream so a caller assigning the download's
+        result still receives just its byte count. Never include a URI, a
+        response message, a file path or an activity string in this channel.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][ValidateSet('agent', 'transfer', 'verify')][string]$Phase,
+        [string]$ImageKey = '-',
+        [long]$Bytes = 0,
+        [long]$TotalBytes = 0,
+        [int]$RetryCount = 0
+    )
+    if ($env:YURUNA_PROVISION_RESULT -notlike '*.GetImage.json') { return }
+    if ($ImageKey -cnotmatch '^[a-z0-9.-]{1,64}$') { $ImageKey = '-' }
+    [Console]::Out.WriteLine("YURUNA_IMAGE_PROGRESS $Phase $ImageKey $Bytes $TotalBytes $RetryCount")
+}
 
 function Test-CachingProxyServicePort {
     <#
@@ -138,7 +161,7 @@ function Write-ImageSentinel {
         Write the 4-line image sentinel (filename, source URL, byte count,
         Last-Modified) that Test-DownloadAlreadyCurrent reads back.
     .DESCRIPTION
-        One writer for every Get-Image path, so the sentinel shape stays in
+        One writer for every Save-YurunaVMImage path, so the sentinel shape stays in
         lockstep with the reader: the filename is derived from the URL the SAME
         way the reader expects it, closing the noble->resolute URL-bump
         regression a 3-line sentinel silently misses. When -LastModified is
@@ -267,7 +290,7 @@ function Get-CacheProxyForHostDownload {
     $verdict = $null
     try {
         if (-not (Get-Command Resolve-YurunaPinnedProxyCA -ErrorAction SilentlyContinue)) {
-            Import-Module (Join-Path $PSScriptRoot '../../test/modules/Test.CachingProxyService.psm1') -Global -DisableNameChecking -WarningAction SilentlyContinue
+            Import-Module (Join-Path $PSScriptRoot '../../test/modules/Test.CachingProxy.psm1') -Global -DisableNameChecking -WarningAction SilentlyContinue
         }
         $verdict = Resolve-YurunaPinnedProxyCA -Pem ([IO.File]::ReadAllText($caPem)) -CacheHost $cacheIP -Statement (Get-CachingProxyServiceCAStatement -CacheHost $cacheIP)
     } catch { Write-Verbose "Get-CacheProxyForHostDownload: CA trust check failed: $($_.Exception.Message)" }
@@ -464,7 +487,9 @@ function Invoke-YurunaResumableDownload {
         [ValidateRange(1, 20)][int]$MaxAttempt = 3,
         [string]$Activity
     )
-    if (-not $Activity) { $Activity = "Downloading $Uri" }
+    $displayUri = if ($Uri -match '[?@#]') { '[redacted]' } else { $Uri }
+    if (-not $Activity) { $Activity = "Downloading $displayUri" }
+    elseif ($displayUri -ne $Uri) { $Activity = $Activity.Replace($Uri, $displayUri) }
     $partial = "$OutFile.partial"
     $sidecarPath = "$partial.json"
     $parent = Split-Path -Parent $OutFile
@@ -507,18 +532,19 @@ function Invoke-YurunaResumableDownload {
             if ([datetime]::UtcNow -ge $Deadline) { $lastError = 'the deadline expired'; break }
             $offset = if (Test-Path -LiteralPath $partial) { (Get-Item -LiteralPath $partial).Length } else { 0L }
             if ($state -and $state.length -gt 0 -and $offset -eq $state.length) { $complete = $true; break }
+            Write-YurunaImageProgress -Phase transfer -Bytes $offset -TotalBytes $ExpectedByteCount -RetryCount ($attempt - 1)
             try {
                 $answer = Receive-YurunaDownloadResponse -Client $client -Uri $Uri -Partial $partial -SidecarPath $sidecarPath `
                     -State $state -Offset $offset -ExpectedByteCount $ExpectedByteCount `
-                    -Deadline $Deadline -IdleTimeoutSeconds $IdleTimeoutSeconds -Activity $Activity
+                    -Deadline $Deadline -IdleTimeoutSeconds $IdleTimeoutSeconds -Activity $Activity -RetryCount ($attempt - 1)
                 $state = $answer.State
                 $complete = [bool]$answer.Complete
                 if (-not $complete) { $lastError = "the transfer ended at $((Get-Item -LiteralPath $partial).Length) of $($state.length) byte(s)" }
             } catch {
-                $lastError = $_.Exception.Message
+                $lastError = $_.Exception.Message.Replace($Uri, $displayUri)
                 if ($_.Exception.Data.Contains('YurunaTerminal')) { throw }
                 $state = Read-YurunaDownloadSidecar -Path $sidecarPath
-                Write-Verbose "Invoke-YurunaResumableDownload: attempt $attempt of $Uri failed: $lastError"
+                Write-Verbose "Invoke-YurunaResumableDownload: attempt $attempt of $displayUri failed: $lastError"
             }
         }
     } finally {
@@ -528,7 +554,7 @@ function Invoke-YurunaResumableDownload {
     }
     if (-not $complete) {
         $have = if (Test-Path -LiteralPath $partial) { (Get-Item -LiteralPath $partial).Length } else { 0L }
-        throw (Format-YurunaOperatorMessage -Key 'host.download_incomplete' -Arguments @{ uri = "$Uri"; bytes = "$have"; detail = "$lastError" })
+        throw (Format-YurunaOperatorMessage -Key 'host.download_incomplete' -Arguments @{ uri = $displayUri; bytes = "$have"; detail = "$lastError" })
     }
     Move-Item -LiteralPath $partial -Destination $OutFile -Force -ErrorAction Stop
     Remove-Item -LiteralPath $sidecarPath -Force -ErrorAction SilentlyContinue
@@ -553,6 +579,7 @@ function Receive-YurunaDownloadResponse {
         [AllowNull()][hashtable]$State,
         [int64]$Offset = 0,
         [int64]$ExpectedByteCount = 0,
+        [int]$RetryCount = 0,
         [datetime]$Deadline = [datetime]::MaxValue,
         [ValidateRange(1, 3600)][int]$IdleTimeoutSeconds = 60,
         [Parameter(Mandatory)][string]$Activity
@@ -591,7 +618,8 @@ function Receive-YurunaDownloadResponse {
             throw "the server refused the range from byte $Offset"
         }
         if (-not $response.IsSuccessStatusCode) {
-            $failure = [System.InvalidOperationException]::new((Format-YurunaOperatorMessage -Key 'exceptions.host_3fa13d65fc1bcf6d' -Arguments @{ statusCode = "$status"; reasonPhrase = "$($response.ReasonPhrase)"; uri = "$Uri" }))
+            $displayUri = if ($Uri -match '[?@#]') { '[redacted]' } else { $Uri }
+            $failure = [System.InvalidOperationException]::new((Format-YurunaOperatorMessage -Key 'exceptions.host_3fa13d65fc1bcf6d' -Arguments @{ statusCode = "$status"; reasonPhrase = "$($response.ReasonPhrase)"; uri = $displayUri }))
             if ($status -ge 400 -and $status -lt 500 -and $status -notin @(408, 425, 429)) { $failure.Data['YurunaTerminal'] = $true }
             throw $failure
         }
@@ -627,7 +655,7 @@ function Receive-YurunaDownloadResponse {
             try {
                 $buffer = [byte[]]::new(256 * 1024)
                 $written = if ($append) { $Offset } else { 0L }
-                $next = [datetime]::UtcNow.AddSeconds(2)
+                $next = [datetime]::MinValue
                 while ($true) {
                     $idleCancellation.CancelAfter([TimeSpan]::FromSeconds($IdleTimeoutSeconds))
                     $read = $stream.ReadAsync($buffer, 0, $buffer.Length, $idleCancellation.Token).GetAwaiter().GetResult()
@@ -635,6 +663,7 @@ function Receive-YurunaDownloadResponse {
                     $out.Write($buffer, 0, $read)
                     $written += $read
                     if ([datetime]::UtcNow -gt $next) {
+                        Write-YurunaImageProgress -Phase transfer -Bytes $written -TotalBytes $State.length -RetryCount $RetryCount
                         if ($State.length -gt 0) {
                             $pct = [Math]::Min(100, [Math]::Round($written * 100.0 / $State.length, 1))
                             Write-Progress -Activity $Activity -Status (Format-YurunaOperatorMessage -Key 'host.operator_ede646f387ba0602' -FormatValues (($written / 1MB), ($State.length / 1MB), $pct) -FormatBindings @{ mB = '0:N1'; mB2 = '1:N1'; pct = '2' }) -PercentComplete $pct
@@ -644,7 +673,10 @@ function Receive-YurunaDownloadResponse {
                         $next = [datetime]::UtcNow.AddSeconds(2)
                     }
                 }
-            } finally { $out.Dispose() }
+            } finally {
+                $out.Dispose()
+                Write-YurunaImageProgress -Phase transfer -Bytes $written -TotalBytes $State.length -RetryCount $RetryCount
+            }
         } finally { $stream.Dispose() }
         $have = (Get-Item -LiteralPath $Partial).Length
         if ($State.length -gt 0 -and $have -gt $State.length) {
@@ -664,4 +696,4 @@ function Receive-YurunaDownloadResponse {
 
 # --- REGION: Exports
 Export-ModuleMember -Function Test-CachingProxyServicePort, Test-DownloadAlreadyCurrent, Write-ImageSentinel, Get-CacheProxyForHostDownload, Save-CachedHttpUri, Invoke-HttpsViaSquidBump, `
-    Invoke-YurunaResumableDownload
+    Invoke-YurunaResumableDownload, Write-YurunaImageProgress

@@ -27,7 +27,7 @@
           "state": { "enum": ["new", "changed", "machine", "accepted"] },
           "sourceSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
           "english": { "type": "string" },
-          "previousTranslation": { "type": "string", "description": "The text the tree holds for this row today, sent as context: a machine draft, or a translation of English that has since moved. It is never an answer." }
+          "previousTranslation": { "type": "string", "description": "The text the tree holds for this row today, sent as context: a machine translation, or a translation of English that has since moved. It is never an answer." }
         }
       }
     }

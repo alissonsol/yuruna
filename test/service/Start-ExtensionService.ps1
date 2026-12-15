@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a250bd-06e8-40d3-8cee-cc9f04e23650
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,12 +20,12 @@
 .SYNOPSIS
     Brings up an extension service on its own VM and publishes its readiness.
 .DESCRIPTION
-    The one Start pipeline behind Start-StashServiceVM.ps1,
-    Start-PoolControlServiceVM.ps1 and Start-DownloadAgentServiceVM.ps1, which
+    The one Start pipeline behind Start-StashVM.ps1,
+    Start-PoolControlVM.ps1 and Start-DownloadAgentVM.ps1, which
     name their service and run this script. Every phase up to the VM build is
     the same for the three services. The phases from the guest address on --
     Shared NAT forwarding, the readiness wait, the outcome, the marker and the
-    report -- differ per service and live in Start-ExtensionService.<key>.ps1,
+    report -- differ per service and live in the profile's extension script,
     which this script runs in its own scope inside the start operation's try
     block, so each of their exits closes the operation like an exit here.
 .PARAMETER VMName
@@ -86,6 +86,7 @@ if (-not $PSCmdlet.ShouldProcess($VMName, 'Start or rebuild the service VM and c
 # initializes it right before its readiness probe and goes on without it.
 $serviceProfile = @{
     'stash'          = @{
+        StartPart = 'Invoke-StashService.ps1'
         User = 'stash-admin'; Storage = 'stash'; SessionPreferences = $true; EarlyRuntimeModules = $null; OutcomeToOutput = $true
         ElevationRemedy = 'Re-launch PowerShell as Administrator and run this script again.'
         StorageUnconfigured = @'
@@ -104,6 +105,7 @@ NOT persist to the stash share until this is fixed.
 '@
     }
     'pool-control'   = @{
+        StartPart = 'Invoke-PoolControlService.ps1'
         User = 'pool-control-service-admin'; Storage = 'pool'; SessionPreferences = $false; EarlyRuntimeModules = @('Test.Config.psm1', 'Test.Locale.psm1'); OutcomeToOutput = $false
         ElevationRemedy = 'Re-launch PowerShell as Administrator, or use -HostSideProof (no VM, no elevation).'
         StorageUnconfigured = @'
@@ -122,7 +124,8 @@ Bringing the VM up anyway: the daemon will START but persist NOTHING until this 
 '@
     }
     'download-agent' = @{
-        User = 'download-agent-service-admin'; Storage = 'pool'; SessionPreferences = $false; EarlyRuntimeModules = @('Test.DownloadAgentService.psm1'); OutcomeToOutput = $false
+        StartPart = 'Invoke-DownloadAgentService.ps1'
+        User = 'download-agent-service-admin'; Storage = 'pool'; SessionPreferences = $false; EarlyRuntimeModules = @('Test.DownloadAgent.psm1'); OutcomeToOutput = $false
         ElevationRemedy = 'Re-launch PowerShell as Administrator and run this script again.'
         StorageUnconfigured = @'
 requires the pool storage to be configured:
@@ -168,7 +171,7 @@ $ExitOk      = Get-EntryPointExitCode -Outcome Ok
 $ExitFailure = Get-EntryPointExitCode -Outcome Failure
 $RepoRoot    = $paths.RepoRoot
 $ModulesDir  = $paths.ModulesDir
-Import-Module (Join-Path $ModulesDir 'Test.ServiceVm.psm1') -Global -DisableNameChecking -Verbose:$false
+Import-Module (Join-Path $ModulesDir 'Test.ServiceGuest.psm1') -Global -DisableNameChecking -Verbose:$false
 
 # Every refusal below writes its Write-Error with -ErrorAction Continue before
 # it exits: under a caller's ErrorActionPreference Stop a bare Write-Error
@@ -200,7 +203,7 @@ if ($IsWindows -and -not ([Security.Principal.WindowsPrincipal] [Security.Princi
 # After the elevation check, so a refusal changes nothing.
 $runtimeDir = $null
 if ($serviceProfile.EarlyRuntimeModules) {
-    Import-Module (Join-Path $ModulesDir 'Test.YurunaDir.psm1') -Global -Force
+    Import-Module (Join-Path $ModulesDir 'Test.YurunaDirectory.psm1') -Global -Force
     foreach ($module in $serviceProfile.EarlyRuntimeModules) { Import-Module (Join-Path $ModulesDir $module) -Global -Force }
     $runtimeDir = Initialize-YurunaRuntimeDir
     if ([string]::IsNullOrWhiteSpace($runtimeDir)) { Write-Error 'No runtime dir (YURUNA_RUNTIME_DIR).' -ErrorAction Continue; exit $ExitFailure }
@@ -209,12 +212,12 @@ if ($serviceProfile.EarlyRuntimeModules) {
 # --- REGION: Initialize host access
 # See https://yuruna.link/42e220c4-0008
 Import-Module (Join-Path $ModulesDir 'Test.HostContract.psm1') -Global -Force
-Invoke-LibvirtGroupReExecIfNeeded -HostType (Get-HostType) -ScriptPath $PSCommandPath -BoundParameters $PSBoundParameters
+Invoke-LibvirtGroupReExecIfNeeded -HostPlatform (Get-HostPlatform) -ScriptPath $PSCommandPath -BoundParameters $PSBoundParameters
 
-$HostType = Get-HostType
-if (-not $HostType) { exit $ExitFailure }
-Write-Verbose "Host type: $HostType"
-[void](Initialize-YurunaHost -RepoRoot $RepoRoot -HostType $HostType)
+$HostPlatform = Get-HostPlatform
+if (-not $HostPlatform) { exit $ExitFailure }
+Write-Verbose "Host platform: $HostPlatform"
+[void](Initialize-YurunaHost -RepoRoot $RepoRoot -HostPlatform $HostPlatform)
 
 # --- REGION: Record the start intent
 # See https://yuruna.link/42e220c4-0008
@@ -272,7 +275,7 @@ if ($ServiceKey -eq 'download-agent') {
     $imagesCfg = $null
     $imagesCredentialReady = $false
     try {
-        $imagesCfg = Get-YurunaImagesStorageConfig -Config $tc
+        $imagesCfg = Get-ImageStorageConfig -Config $tc
         if ($imagesCfg) {
             $imagesCredentialReady = if ($imagesCfg.SharedNas) {
                 -not [string]::IsNullOrEmpty((Get-VaultSecret -VaultKey $imagesCfg.CredentialKey))
@@ -285,11 +288,11 @@ if ($ServiceKey -eq 'download-agent') {
         exit $ExitFailure
     }
     if (-not $imagesCfg) {
-        Write-Error "$startName requires the images share. Run Start-Syzygy.ps1 to configure it." -ErrorAction Continue
+        Write-Error "$startName requires the image storage. Run Start-Syzygy.ps1 to configure it." -ErrorAction Continue
         exit $ExitFailure
     }
     if (-not $imagesCredentialReady) {
-        Write-Error "The images share '$($imagesCfg.NetworkPath)' has no stored credential for '$($imagesCfg.NetworkUser)'. Run Start-Syzygy.ps1 to configure it." -ErrorAction Continue
+        Write-Error "The image storage '$($imagesCfg.NetworkPath)' has no stored credential for '$($imagesCfg.NetworkUser)'. Run Start-Syzygy.ps1 to configure it." -ErrorAction Continue
         exit $ExitFailure
     }
 }
@@ -322,11 +325,11 @@ $remedy
 
 # --- REGION: Resolve the VM builder
 # See https://yuruna.link/42e220c4-0008
-$hostFolder = Get-HostFolder $HostType
+$hostFolder = Get-HostDriverPath $HostPlatform
 $guestDir   = Join-Path -Path $RepoRoot -ChildPath $hostFolder -AdditionalChildPath $guestKey
-$newVM      = Join-Path $guestDir 'New-VM.ps1'
+$newVM      = Join-Path $guestDir 'New-GuestVM.ps1'
 if (-not (Test-Path -LiteralPath $newVM)) {
-    Write-Error "New-VM.ps1 not found for $HostType at $newVM" -ErrorAction Continue
+    Write-Error "New-GuestVM.ps1 not found for $HostPlatform at $newVM" -ErrorAction Continue
     exit $ExitFailure
 }
 
@@ -360,7 +363,7 @@ if (-not (Assert-GuestFrameworkSource -RepoRoot $RepoRoot -StatusDecision $statu
 Import-Module (Join-Path $ModulesDir 'Test.Ssh.psm1') -Global -Force
 $previousUtmMode = ''
 $requestedUtmMode = ''
-if ($HostType -eq 'host.macos.utm' -and $env:YURUNA_UTM_SERVICE_NETWORK_MODE -in @('Bridged', 'Shared')) {
+if ($HostPlatform -eq 'host.macos.utm' -and $env:YURUNA_UTM_SERVICE_NETWORK_MODE -in @('Bridged', 'Shared')) {
     $requestedUtmMode = Resolve-UtmNetworkMode
     $previousUtmMode = Get-UtmNetworkModeFromBundle -VMName $VMName
 }
@@ -387,17 +390,17 @@ if ($adoption.Decision -ne 'rebuild') {
     # lets the builder tear down the prior VM, create the new one, and
     # (Hyper-V + KVM) start it. UTM only builds the bundle;
     # Invoke-YurunaServiceVMBuild registers and starts it.
-    Write-Verbose "== Bringing up '$VMName' on $HostType ($($adoption.Reason)) =="
-    $plan = Test-YurunaServiceVMBuildPlan -BuilderPath $newVM -VMName $VMName -AllowPseudoLocale:$AllowPseudoLocale
+    Write-Verbose "== Bringing up '$VMName' on $HostPlatform ($($adoption.Reason)) =="
+    $plan = Invoke-ServiceGuestBuildCheck -BuilderPath $newVM -VMName $VMName -AllowPseudoLocale:$AllowPseudoLocale
     if (-not $plan.Ok) { Write-Error $plan.Error -ErrorAction Continue; exit $ExitFailure }
     # A stash start has no runtime directory yet; the withdrawal then resolves it.
-    [void](Remove-YurunaServiceVMAdvertisement -ExtensionArea $Area -HostPlatform $HostType -RepoRoot $RepoRoot -RuntimeDir $runtimeDir -Confirm:$false)
+    [void](Remove-YurunaServiceVMAdvertisement -ExtensionArea $Area -HostPlatform $HostPlatform -RepoRoot $RepoRoot -RuntimeDir $runtimeDir -Confirm:$false)
     if ($rebuildForUtmMode -and $previousUtmMode -eq 'Shared') {
         # A bridged replacement serves on its own address. Retire the old
         # host listeners before the Shared lease can go to another VM.
-        [void](Remove-PortMap -Owner $Area -Confirm:$false)
+        [void](Remove-PortForwarding -Owner $Area -Confirm:$false)
     }
-    $build = Invoke-YurunaServiceVMBuild -BuilderPath $newVM -HostType $HostType -VMName $VMName -OperationContext $serviceOp -AllowPseudoLocale:$AllowPseudoLocale -Confirm:$false
+    $build = Invoke-YurunaServiceVMBuild -BuilderPath $newVM -HostPlatform $HostPlatform -VMName $VMName -OperationContext $serviceOp -AllowPseudoLocale:$AllowPseudoLocale -Confirm:$false
     if (-not $build.Ok) { Write-Error $build.Error -ErrorAction Continue; exit $build.ExitCode }
     $buildDegraded = @($build.Degraded)
 }
@@ -470,7 +473,7 @@ $decideServiceStartOutcome = {
 # script's scope, and an exit in it ends this script through the finally
 # below. An exit in a dot-sourced script FILE would end only that file and
 # fall through to here.
-$startPart = Join-Path $PSScriptRoot "Start-ExtensionService.$ServiceKey.ps1"
+$startPart = Join-Path $PSScriptRoot $serviceProfile.StartPart
 . (Get-Command -CommandType ExternalScript -Name $startPart).ScriptBlock
 } finally {
     [void](Exit-YurunaServiceOperation -Context $serviceOp -Result $serviceOpResult -Confirm:$false)

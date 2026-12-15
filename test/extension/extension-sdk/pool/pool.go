@@ -81,7 +81,7 @@ const (
 	RepairAvailable   = "available"
 	RepairUnavailable = "unavailable"
 
-	// Whether the host holds a verifier key for remote requests.
+	// Whether the host holds a repair verification key for remote requests.
 	RepairRemoteProvisioned = "provisioned"
 	RepairRemoteMissing     = "missing"
 	RepairRemoteInvalid     = "invalid"
@@ -235,8 +235,8 @@ func (r HostRepair) Normalized() HostRepair {
 	return out
 }
 
-// hostTypePrefix is how the aggregator serializes a host type in pool-status.
-const hostTypePrefix = "host."
+// hostPlatformPrefix is how the aggregator serializes a host platform in pool-status.
+const hostPlatformPrefix = "host."
 
 var (
 	// ErrNotConfigured means no aggregator URL was supplied. A host with no
@@ -264,7 +264,7 @@ type Options struct {
 	CacheTTL time.Duration
 
 	// HTTPClient replaces the built-in client wholesale. Tests inject one; a
-	// deployment that pins the pool CA supplies one here rather than editing
+	// deployment that pins the proxy CA supplies one here rather than editing
 	// this package.
 	HTTPClient *http.Client
 }
@@ -329,7 +329,7 @@ func (c *Client) Healthz(ctx context.Context) error {
 }
 
 // SyzygyNAS lists the only storage settings published by /api/v1/syzygy.
-// The builder and the landing page share this wire format.
+// The builder and the lab dashboard share this wire format.
 type SyzygyNAS struct {
 	PoolParentDirectory   string `json:"poolParentDirectory"`
 	PoolAccount           string `json:"poolAccount"`
@@ -342,23 +342,23 @@ type SyzygyNAS struct {
 // HostStatus is the host's own status.json as the aggregator last read it;
 // absent (nil on the Host) when that host was unreachable at poll time.
 type HostStatus struct {
-	HostID string `json:"hostId"`
-	// Host is the host type in its prefixed form, e.g. "host.windows.hyper-v".
+	HostID string `json:"hostID"`
+	// Host is the host platform in its prefixed form, e.g. "host.windows.hyper-v".
 	Host              string `json:"host"`
 	OverallStatus     string `json:"overallStatus"`
 	CycleStartTimeUTC string `json:"cycleStartTimeUtc"`
 }
 
-// Host is one discovered pool member, keyed by the stable hostId. The pool view
+// Host is one discovered pool member, keyed by the stable hostID. The pool view
 // is hostname-free by design, so nothing identifying is carried here.
 type Host struct {
-	HostID         string `json:"hostId"`
+	HostID         string `json:"hostID"`
 	CurrentIP      string `json:"currentIp"`
 	HostBaseURL    string `json:"baseUrl"`
 	Reachable      bool   `json:"reachable"`
 	LastSeenUnixMs int64  `json:"lastSeenUnixMs"`
 	Version        string `json:"version"`
-	PoolID         string `json:"poolId"`
+	PoolID         string `json:"poolID"`
 	PoolGUID       string `json:"poolGuid"`
 	// Control is the remote-control verdict: one of the Control* constants.
 	Control string `json:"control"`
@@ -376,13 +376,13 @@ type Host struct {
 	Status              *HostStatus `json:"status"`
 }
 
-// HostType is the host type with the "host." prefix stripped
+// HostPlatform is the host platform with the "host." prefix stripped
 // ("windows.hyper-v"), or "" when the host's status was not readable.
-func (h Host) HostType() string {
+func (h Host) HostPlatform() string {
 	if h.Status == nil {
 		return ""
 	}
-	return strings.TrimPrefix(strings.TrimSpace(h.Status.Host), hostTypePrefix)
+	return strings.TrimPrefix(strings.TrimSpace(h.Status.Host), hostPlatformPrefix)
 }
 
 // Status is the aggregator's snapshot of every discovered host's last poll.
@@ -402,13 +402,13 @@ func (s Status) Host(hostID string) (Host, bool) {
 	return Host{}, false
 }
 
-// HostTypes is every distinct host type in the pool, sorted, plus the number of
+// HostPlatforms is every distinct host platform in the pool, sorted, plus the number of
 // hosts whose status was unreadable. Unknown-status hosts are counted rather
 // than guessed at: their type is simply not known this poll.
-func (s Status) HostTypes() (types []string, unknown int) {
+func (s Status) HostPlatforms() (types []string, unknown int) {
 	seen := map[string]bool{}
 	for _, h := range s.Hosts {
-		ht := h.HostType()
+		ht := h.HostPlatform()
 		if ht == "" {
 			unknown++
 			continue
@@ -532,7 +532,7 @@ func (c *Client) authenticatedDo(req *http.Request) (*http.Response, error) {
 // A pool host's row answers first. An identity that is not a pool host -- the
 // Syzygy, which builds the lab's service VMs and registers them without being
 // a member -- has no row, so when the row gives nothing the pool's extension
-// registry is asked for that exact (hostId, area). Only an entry the pool
+// registry is asked for that exact (hostID, area). Only an entry the pool
 // hands out counts: a suppressed one carries no target.
 func (c *Client) ExtensionTarget(ctx context.Context, hostID, area string) string {
 	s, err := c.Status(ctx)
@@ -573,7 +573,7 @@ type ExtensionHost struct {
 	// Target is the advertised base URL. Both are blank on a suppressed entry.
 	Host           string `json:"host"`
 	Target         string `json:"target"`
-	HostID         string `json:"hostId"`
+	HostID         string `json:"hostID"`
 	Source         string `json:"source"` // "registration" | "announce"
 	LastSeenUnixMs int64  `json:"lastSeenUnixMs"`
 	// SupersededTarget is what the OTHER source claimed when the two disagreed:
@@ -593,7 +593,7 @@ type ExtensionHost struct {
 }
 
 // ExtensionHosts is the full extension registry: one answer per area, plus
-// every (hostId, area) the pool knows -- including the ones it refuses, so a
+// every (hostID, area) the pool knows -- including the ones it refuses, so a
 // second host advertising an area at an address nobody can reach is visible
 // before a cycle needs it rather than after one fails.
 type ExtensionHosts struct {

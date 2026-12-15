@@ -17,7 +17,7 @@
     },
     "automation.deploy_phase_reused": {
       "message": "The {phase} phase is skipped: it passed with these inputs before the {failedPhase} phase failed, and its outputs are still in place. Delete {ledgerPath} to run every phase again.",
-      "description": "Write-Information in automation/Yuruna.DeployLedger.psm1 (Invoke-YurunaDeployPhase) when a retry reuses a deploy phase that passed. phase and failedPhase are the phase names resources, components or workloads, which stay in English; preserve the ledger path.",
+      "description": "Write-Information in automation/Yuruna.DeploymentPhaseLedger.psm1 (Invoke-YurunaDeployPhase) when a retry reuses a deploy phase that passed. phase and failedPhase are the phase names resources, components or workloads, which stay in English; preserve the ledger path.",
       "lifecycle": "active",
       "placeholders": {
         "phase": {
@@ -373,11 +373,11 @@
       "lifecycle": "active"
     },
     "automation.operator_04b616b009d4b902": {
-      "message": "EXITCODE: {lASTEXITCODE} for Build: {executionCommand}",
+      "message": "EXITCODE: {lastExitCode} for Build: {executionCommand}",
       "description": "Whole Write-Information message in automation/Yuruna.Component.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -401,7 +401,7 @@
     },
     "automation.operator_06024f72c4a294e2": {
       "message": "  For a NAS or a separate file server, stop now and answer this question differently:",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_06926d1d2c8038fd": {
@@ -436,12 +436,12 @@
     },
     "automation.operator_0889da7a4985af01": {
       "message": "with two consequences worth knowing:",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_08adaa87a2f693da": {
       "message": "Probe failed: {message}",
-      "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Result message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "message": {
@@ -453,15 +453,15 @@
     },
     "automation.operator_08d7d3525b3a0f99": {
       "message": "Destination context cannot be empty",
-      "description": "Whole Write-Information message in automation/context-copy.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Information message in automation/Copy-KubernetesContext.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_0966db03993b9bcb": {
-      "message": "EXITCODE: {lASTEXITCODE} for: {executionCommand}",
+      "message": "EXITCODE: {lastExitCode} for: {executionCommand}",
       "description": "Whole Write-Information message in automation/Yuruna.Component.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -498,11 +498,11 @@
       }
     },
     "automation.operator_09f0b1c12db44484": {
-      "message": "Refusing to run as root.\n\nYuruna setup elevates the individual operations that need it and prompts for\nyour password when it does. Running the WHOLE script under sudo puts every\nartifact in root's home (HOME={hOME}) -- base images, VM bundles and the\nstorage mounts -- where the hypervisor, which runs as {asUser}, cannot reach\nthem.\n\nRe-run without sudo:\n    pwsh install/setup.ps1",
-      "description": "Whole Write-SetupError message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "Refusing to run as root.\n\nYuruna setup elevates the individual operations that need it and prompts for\nyour password when it does. Running the WHOLE script under sudo puts every\nartifact in root's home (HOME={home}) -- base images, VM bundles and the\nstorage mounts -- where the hypervisor, which runs as {asUser}, cannot reach\nthem.\n\nRe-run without sudo:\n    pwsh install/Invoke-YurunaSetup.ps1",
+      "description": "Whole Write-SetupError message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "hOME": {
+        "home": {
           "type": "detail",
           "trust": "external",
           "example": "$env:HOME"
@@ -560,7 +560,7 @@
     },
     "automation.operator_0b83d0b9395f9cbc": {
       "message": "The storage root could not be resolved from the platform convention ({message}).",
-      "description": "Whole Write-SetupWarning message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupWarning message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "message": {
@@ -572,7 +572,7 @@
     },
     "automation.operator_0b8563c838574b32": {
       "message": "Re-run WITHOUT -Rebuild: the caching proxy came up, and re-running with it pays for",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_0c0b6c2779c42621": {
@@ -633,7 +633,7 @@
     },
     "automation.operator_115fdbece1d774ee": {
       "message": "Version manifest not found: {path}",
-      "description": "Whole operator-terminal-error message in automation/Check-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole operator-terminal-error message in automation/Compare-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "path": {
@@ -645,7 +645,7 @@
     },
     "automation.operator_116716ac2e661aef": {
       "message": "Could not write the answer file {answerOut} ({message}). This run is unaffected, but there is no answer file to set up the next machine with. If it exists and is owned by root, remove it (sudo rm '{answerOut}') and re-run.",
-      "description": "Whole Write-SetupWarning message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupWarning message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "answerOut": {
@@ -685,7 +685,7 @@
         "hostMemoryMb": {
           "type": "detail",
           "trust": "external",
-          "example": "(& $gb $HostMemoryMb)"
+          "example": "(& $gb $HostMemoryMiB)"
         },
         "remaining": {
           "type": "detail",
@@ -696,7 +696,7 @@
     },
     "automation.operator_11dfac53e0602112": {
       "message": "  those accounts and permissions have to be created on that device, by its own tools.",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_1228b31b1ce78688": {
@@ -725,7 +725,7 @@
     },
     "automation.operator_12ce8eb88f3b2110": {
       "message": "The suggested lab storage root is on the system drive ({systemDrive}). Pool archives can fill this drive. Use NAS storage if system drive capacity is limited.",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "systemDrive": {
@@ -770,11 +770,11 @@
       }
     },
     "automation.operator_134bb283b64fa9b9": {
-      "message": "EXITCODE: {lASTEXITCODE} for Tag: {executionCommand}",
+      "message": "EXITCODE: {lastExitCode} for Tag: {executionCommand}",
       "description": "Whole Write-Information message in automation/Yuruna.Component.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -828,12 +828,12 @@
       }
     },
     "automation.operator_159f23f7bbf09a33": {
-      "message": "  1. add autoEnrollment: { enabled: true, targetPoolId: default } to pools.yml in the configuration store",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "  1. add autoEnrollment: { enabled: true, targetPoolID: default } to pools.yml in the configuration store",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_163577cbcc97e68e": {
-      "message": "'{scriptName}' is not available for {hostType} (looked for: {scriptPath}).",
+      "message": "'{scriptName}' is not available for {hostPlatform} (looked for: {scriptPath}).",
       "description": "Whole operator-terminal-error message in automation/Yuruna.HostRedirect.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -842,10 +842,10 @@
           "trust": "external",
           "example": "$ScriptName"
         },
-        "hostType": {
+        "hostPlatform": {
           "type": "detail",
           "trust": "external",
-          "example": "$HostType"
+          "example": "$HostPlatform"
         },
         "scriptPath": {
           "type": "detail",
@@ -856,7 +856,7 @@
     },
     "automation.operator_16adc8435da55782": {
       "message": "Nothing on {leavingServer} is deleted, emptied or changed -- its shares are left",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "leavingServer": {
@@ -885,7 +885,7 @@
     },
     "automation.operator_172b5623f4f06af8": {
       "message": "  Linux (ufw) suggested commands:",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_17c3a371250a4683": {
@@ -905,7 +905,7 @@
     },
     "automation.operator_18982d04385047ff": {
       "message": "{updateCount} pinned dependency(ies) have a newer stable release -- bump them in {versionsFile}.",
-      "description": "Whole Write-Information message in automation/Check-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Information message in automation/Compare-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "updateCount": {
@@ -934,7 +934,7 @@
     },
     "automation.operator_196fa0e4f293a074": {
       "message": "K8S current configuration is empty: {currentConfig}",
-      "description": "Whole Write-Information message in automation/context-copy.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Information message in automation/Copy-KubernetesContext.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "currentConfig": {
@@ -945,11 +945,11 @@
       }
     },
     "automation.operator_1976f6226f942cc8": {
-      "message": "EXITCODE: {lASTEXITCODE} for postProcessor: {executionCommand}",
+      "message": "EXITCODE: {lastExitCode} for postProcessor: {executionCommand}",
       "description": "Whole Write-Information message in automation/Yuruna.Component.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -963,7 +963,7 @@
     },
     "automation.operator_19bdfd5f627c414b": {
       "message": "Host-tool floors from {requirementFile}",
-      "description": "Whole Write-Information message in automation/Check-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Information message in automation/Compare-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "requirementFile": {
@@ -981,7 +981,7 @@
         "processId": {
           "type": "detail",
           "trust": "external",
-          "example": "$_.ProcessId"
+          "example": "$_.ProcessID"
         },
         "commandLine": {
           "type": "detail",
@@ -992,7 +992,7 @@
     },
     "automation.operator_19cd199193631c68": {
       "message": "  Enter a number between 1 and {count}.",
-      "description": "Shown after an answer that names no option, in install/setup.ps1's questionnaire and in every numbered question (Read-YurunaChoice); {count} is the number of options.",
+      "description": "Shown after an answer that names no option, in install/Invoke-YurunaSetup.ps1's questionnaire and in every numbered question (Read-YurunaChoice); {count} is the number of options.",
       "lifecycle": "active",
       "placeholders": {
         "count": {
@@ -1004,7 +1004,7 @@
     },
     "automation.operator_19fa10611ea08e8b": {
       "message": "Root resolution failed; no workload was deployed.",
-      "description": "Whole Write-Warning message in automation/Set-Workload.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Warning message in automation/Deploy-Workload.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_1a3e3a5fa77346d0": {
@@ -1071,7 +1071,7 @@
       }
     },
     "automation.operator_1dbf1398dbcee3d7": {
-      "message": "(bridge fdb show br {br} returned exit {lASTEXITCODE}: {join})",
+      "message": "(bridge fdb show br {br} returned exit {lastExitCode}: {join})",
       "description": "Whole Write-Output message in automation/Get-SystemDiagnostic.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -1080,7 +1080,7 @@
           "trust": "external",
           "example": "$br"
         },
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -1138,7 +1138,7 @@
     },
     "automation.operator_228896e3eb28a705": {
       "message": "exactly as they are, and nothing is copied off them, so the storage created",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_231522de7ad0c540": {
@@ -1198,8 +1198,8 @@
       "lifecycle": "active"
     },
     "automation.operator_26f9c3d0c529d327": {
-      "message": "yuruna clear [project_root] [config_subfolder]\n    Clear resources for given configuration.",
-      "description": "Whole Write-Output message in automation/yuruna.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "yuruna clear [ProjectRoot] [ConfigSubfolder]\n    Clear resources for given configuration.",
+      "description": "Whole Write-Output message in automation/Invoke-Yuruna.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_27627383486fd63c": {
@@ -1233,7 +1233,7 @@
     },
     "automation.operator_287506e0d1314af9": {
       "message": "Until (1) is written, the 'target pool carries no repositories' guard is not armed for",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_29759c8a58f5d70a": {
@@ -1338,12 +1338,12 @@
     },
     "automation.operator_2becfac1438e0c34": {
       "message": "the pool and stash shares from this machine instead.",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_2beedb6fff0f94ac": {
-      "message": "Host type could not be determined. Only macOS (UTM), Windows (Hyper-V) and Linux (KVM/libvirt) are supported.",
-      "description": "Whole Write-SetupError message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "Host platform could not be determined. Only macOS (UTM), Windows (Hyper-V) and Linux (KVM/libvirt) are supported.",
+      "description": "Whole Write-SetupError message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_2c034a64269ac7d5": {
@@ -1382,7 +1382,7 @@
     },
     "automation.operator_2cc4e66e0035e6a7": {
       "message": "{count} step(s) failed -- this machine is NOT fully set up. The Failed list above names each one.",
-      "description": "Whole Write-SetupWarning message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupWarning message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "count": {
@@ -1406,7 +1406,7 @@
     },
     "automation.operator_2dfbf02a6050f367": {
       "message": "Until the rebuild lands, fetch-and-execute.sh will silently fall",
-      "description": "Whole Write-Output message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_2e15c2e53d3f7ff5": {
@@ -1428,7 +1428,7 @@
     },
     "automation.operator_2f89b400662cacb4": {
       "message": "K8S configuration problems. Try deleting invalid contexts: {currentConfig}",
-      "description": "Whole Write-Information message in automation/context-copy.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Information message in automation/Copy-KubernetesContext.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "currentConfig": {
@@ -1440,7 +1440,7 @@
     },
     "automation.operator_2fbfbb8a667a9470": {
       "message": "Yuruna setup -- {hostFolderName}",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "hostFolderName": {
@@ -1554,7 +1554,7 @@
     },
     "automation.operator_36a9f2bd83246e41": {
       "message": "latest release {latestFull}",
-      "description": "Whole display-result-Detail message in automation/Check-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole display-result-Detail message in automation/Compare-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "latestFull": {
@@ -1566,7 +1566,7 @@
     },
     "automation.operator_36db573bfe1ac885": {
       "message": "Root resolution failed; no resource was provisioned.",
-      "description": "Whole Write-Warning message in automation/Set-Resource.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Warning message in automation/Deploy-Resource.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_37ab2c9f0d8d6336": {
@@ -1680,7 +1680,7 @@
     },
     "automation.operator_3a0c224edeb697d8": {
       "message": "{name} failed: {message}",
-      "description": "Whole Write-SetupError message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupError message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "name": {
@@ -1746,7 +1746,7 @@
     },
     "automation.operator_3a9c0f6767b77dc5": {
       "message": "YURUNA_HOST_SERVICE_IP missing or empty in {hostEnvFile}",
-      "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Result message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "hostEnvFile": {
@@ -1763,7 +1763,7 @@
     },
     "automation.operator_3afa1715b4f04e1b": {
       "message": "host.env: YURUNA_HOST_SERVICE_IP={hostIp} YURUNA_HOST_SERVICE_PORT={hostPort}",
-      "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Result message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "hostIp": {
@@ -1829,7 +1829,7 @@
     },
     "automation.operator_3d27e61ad4660394": {
       "message": "Links to services will become active after their initialization.",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_3d4ee76ddb60efa9": {
@@ -1892,7 +1892,7 @@
     },
     "automation.operator_3e64c84b3fef9e73": {
       "message": "This machine's lab storage is currently served by another machine:",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_3e92708420fcba11": {
@@ -1909,7 +1909,7 @@
     },
     "automation.operator_3f717ea683c65c4f": {
       "message": "Could not parse a release tag from redirect target '{final}'.",
-      "description": "Whole operator-terminal-error message in automation/Check-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole operator-terminal-error message in automation/Compare-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "final": {
@@ -1984,11 +1984,11 @@
     },
     "automation.operator_4212a91ebd33d406": {
       "message": "Fix what it names and re-run this script: completed steps detect themselves and are skipped.",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_4221b57b738104bc": {
-      "message": "(no tofu.tfstate files under {projectRoot} -- Set-Resource has not run; skipping)",
+      "message": "(no tofu.tfstate files under {projectRoot} -- Deploy-Resource has not run; skipping)",
       "description": "Whole Write-Output message in automation/Get-SystemDiagnostic.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -2052,7 +2052,7 @@
     },
     "automation.operator_44307ca3abfeb77b": {
       "message": "Source context cannot be empty",
-      "description": "Whole Write-Information message in automation/context-copy.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Information message in automation/Copy-KubernetesContext.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_44b14d5da1878689": {
@@ -2078,7 +2078,7 @@
       "lifecycle": "active"
     },
     "automation.operator_4788a5c9b68d9b0a": {
-      "message": "{problemTag}: exit code {lASTEXITCODE} from '{tool} {join}'.",
+      "message": "{problemTag}: exit code {lastExitCode} from '{tool} {join}'.",
       "description": "Whole Add-Problem message in automation/Get-SystemDiagnostic.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -2087,7 +2087,7 @@
           "trust": "external",
           "example": "$($ProblemTag)"
         },
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -2152,7 +2152,7 @@
         "hostMemoryMb": {
           "type": "detail",
           "trust": "external",
-          "example": "(& $gb $HostMemoryMb)"
+          "example": "(& $gb $HostMemoryMiB)"
         },
         "plan": {
           "type": "detail",
@@ -2221,11 +2221,11 @@
       "lifecycle": "active"
     },
     "automation.operator_4bcda64ddc713b3c": {
-      "message": "kubectl config view --flatten failed (exit {lASTEXITCODE})",
-      "description": "Whole Write-Information message in automation/context-copy.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "kubectl config view --flatten failed (exit {lastExitCode})",
+      "description": "Whole Write-Information message in automation/Copy-KubernetesContext.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -2261,7 +2261,7 @@
     },
     "automation.operator_4cd81329e032794c": {
       "message": "{answerOut} is incomplete for an unattended run: {join}.",
-      "description": "Whole Write-SetupWarning message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupWarning message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "answerOut": {
@@ -2346,7 +2346,7 @@
     },
     "automation.operator_4eeea39bff48dea5": {
       "message": "powershell-yaml is required. Install it with: Install-Module -Name powershell-yaml",
-      "description": "Whole operator-terminal-error message in automation/Import.Yaml.psm1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole operator-terminal-error message in automation/Yuruna.Yaml.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_4f49b26ecda1d965": {
@@ -2363,7 +2363,7 @@
     },
     "automation.operator_4f68be4909fd3297": {
       "message": "host.env not found at {hostEnvFile}",
-      "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Result message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "hostEnvFile": {
@@ -2409,7 +2409,7 @@
     },
     "automation.operator_521d33a2b84cdcd4": {
       "message": "another full teardown and rebuild (roughly 15 minutes, and a cold squid cache).",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_5240a16c69305911": {
@@ -2468,12 +2468,12 @@
     },
     "automation.operator_53d63125deb58dff": {
       "message": "  - this machine is now the single point of failure for the pool storage;",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_545f599c8329b23f": {
       "message": "/etc/hosts maps yuruna-host to {mappedIp} but YURUNA_HOST_SERVICE_IP is {hostIp} -- stale name->IP mapping; name-based URLs will hit the wrong host.",
-      "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Result message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "mappedIp": {
@@ -2519,7 +2519,7 @@
     },
     "automation.operator_55a6da533049c54d": {
       "message": "/livecheck JSON does not identify as yuruna-host-service (service='{service}')",
-      "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Result message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "service": {
@@ -2560,7 +2560,7 @@
     },
     "automation.operator_57118242879db9a9": {
       "message": "iteration changes on the host will NOT be visible in this guest.",
-      "description": "Whole Write-Output message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_57e9b1596ecdf272": {
@@ -2570,12 +2570,12 @@
     },
     "automation.operator_58e0bb2082b9b937": {
       "message": "Root-owned leftovers were found but none of them block this run; continuing. The block above lists them.",
-      "description": "Whole Write-SetupWarning message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupWarning message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_58ff80ccf6e0d414": {
       "message": "Answer file not found: {answerFile}",
-      "description": "Whole Write-SetupError message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupError message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "answerFile": {
@@ -2627,8 +2627,8 @@
       }
     },
     "automation.operator_5b2ea4673a88ff6f": {
-      "message": "yuruna resources [project_root] [config_subfolder]\n    Deploys resources using OpenTofu as helper.",
-      "description": "Whole Write-Output message in automation/yuruna.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "yuruna resources [ProjectRoot] [ConfigSubfolder]\n    Deploys resources using OpenTofu as helper.",
+      "description": "Whole Write-Output message in automation/Invoke-Yuruna.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_5b61d37259974d2f": {
@@ -2718,7 +2718,7 @@
     },
     "automation.operator_5c07f5289661e7e1": {
       "message": "To join another machine: read the Lab token tile on the dashboard",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_5d063be800d28f8d": {
@@ -2752,7 +2752,7 @@
     },
     "automation.operator_5e3e34e68522ecb2": {
       "message": "Nothing was changed (-WhatIf).",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_5f419145bd02451c": {
@@ -2824,7 +2824,7 @@
       }
     },
     "automation.operator_60747ca0849cfbc6": {
-      "message": "Host type could not be determined. Only macOS (UTM), Windows (Hyper-V), and Linux (KVM/libvirt) are supported.",
+      "message": "Host platform could not be determined. Only macOS (UTM), Windows (Hyper-V), and Linux (KVM/libvirt) are supported.",
       "description": "Whole operator-terminal-error message in automation/Yuruna.HostRedirect.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -2894,12 +2894,12 @@
     },
     "automation.operator_6300fb1f8affd460": {
       "message": "Your questions are done: from here only this script speaks, and nothing it starts can ask.",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_6335eb75973bfc19": {
       "message": "yuruna-host is reachable. Server time: {time}",
-      "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Result message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "time": {
@@ -2910,11 +2910,11 @@
       }
     },
     "automation.operator_634f2762ed20d183": {
-      "message": "(ip -4 neigh show returned exit {lASTEXITCODE}: {join})",
+      "message": "(ip -4 neigh show returned exit {lastExitCode}: {join})",
       "description": "Whole Write-Output message in automation/Get-SystemDiagnostic.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -2928,7 +2928,7 @@
     },
     "automation.operator_63e3af676d098fb9": {
       "message": "/etc/hosts has no yuruna-host entry -- only IP-based URLs will work.",
-      "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Result message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_63fd3d91f443af9b": {
@@ -2989,17 +2989,17 @@
     },
     "automation.operator_655a3cbad32833be": {
       "message": "This setup needs sudo once, now, for:",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_657d36ac7fd4580a": {
       "message": "Make sure the host service is running on the host first:",
-      "description": "Whole Write-Output message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_659703929bd102c5": {
       "message": "{nameUrl} failed ({message}); the name->IP path is broken though the IP path works.",
-      "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Result message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "nameUrl": {
@@ -3027,11 +3027,11 @@
       }
     },
     "automation.operator_69144d64953b7a98": {
-      "message": "EXITCODE: {lASTEXITCODE} for preProcessor: {executionCommand}",
+      "message": "EXITCODE: {lastExitCode} for preProcessor: {executionCommand}",
       "description": "Whole Write-Information message in automation/Yuruna.Component.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -3072,7 +3072,7 @@
     },
     "automation.operator_69bcdce303eb8a3d": {
       "message": "Setup log could not be written ({message}); the rest of this run is console-only.",
-      "description": "Whole Write-Warning message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Warning message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "message": {
@@ -3195,7 +3195,7 @@
     },
     "automation.operator_6fd9ccb12f673bfb": {
       "message": "Blocked (something they need did not succeed):",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_7062ead52be3e83c": {
@@ -3284,7 +3284,7 @@
       "lifecycle": "active"
     },
     "automation.operator_72c1075973a89231": {
-      "message": "Diagnostic observation: {tfStateCount} tofu.tfstate file(s) present but helm has 0 releases across all namespaces. The workloads phase may have been skipped or exited 0 without calling Set-Workload. Check the helm.stderr.log files above and the wrapper script's last lines.",
+      "message": "Diagnostic observation: {tfStateCount} tofu.tfstate file(s) present but helm has 0 releases across all namespaces. The workloads phase may have been skipped or exited 0 without calling Deploy-Workload. Check the helm.stderr.log files above and the wrapper script's last lines.",
       "description": "Whole Add-Problem message in automation/Get-SystemDiagnostic.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -3312,7 +3312,7 @@
     },
     "automation.operator_748e4216448e7f0d": {
       "message": "Yuruna hosts dashboard: http://{proxyIp}:3000{path}",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "proxyIp": {
@@ -3329,7 +3329,7 @@
     },
     "automation.operator_74cd64678d9ced5d": {
       "message": "host service is not reachable. The supported fix is to rebuild",
-      "description": "Whole Write-Output message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_74de2e28a089729b": {
@@ -3362,7 +3362,7 @@
         "hostMemoryMb": {
           "type": "detail",
           "trust": "external",
-          "example": "(& $gb $HostMemoryMb)"
+          "example": "(& $gb $HostMemoryMiB)"
         },
         "remaining": {
           "type": "detail",
@@ -3572,7 +3572,7 @@
     },
     "automation.operator_7cbd86bd81900553": {
       "message": "{failCount} dependency(ies) could not be checked (see the Detail column).",
-      "description": "Whole Write-Information message in automation/Check-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Information message in automation/Compare-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "failCount": {
@@ -3621,7 +3621,7 @@
     },
     "automation.operator_80503e4a3d349cc5": {
       "message": "/etc/hosts maps yuruna-host to {mappedIp} (matches YURUNA_HOST_SERVICE_IP).",
-      "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Result message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "mappedIp": {
@@ -3688,14 +3688,14 @@
       }
     },
     "automation.operator_82bcd42076e94095": {
-      "message": "Host type: {hostType}",
+      "message": "Host platform: {hostPlatform}",
       "description": "Whole Write-Output message in automation/Yuruna.HostRedirect.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "hostType": {
+        "hostPlatform": {
           "type": "detail",
           "trust": "external",
-          "example": "$($target.HostType)"
+          "example": "$($target.HostPlatform)"
         }
       }
     },
@@ -3706,7 +3706,7 @@
     },
     "automation.operator_83e94a134a825b6e": {
       "message": "YURUNA_HOST_SERVICE_PORT missing or empty in {hostEnvFile}",
-      "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Result message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "hostEnvFile": {
@@ -3730,7 +3730,7 @@
     },
     "automation.operator_8447eca0c0a9d73f": {
       "message": "Pinned dependency versions from {versionsFile}",
-      "description": "Whole Write-Information message in automation/Check-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Information message in automation/Compare-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "versionsFile": {
@@ -3742,7 +3742,7 @@
     },
     "automation.operator_844deaf41917277b": {
       "message": "Answer file {answerFile} has no sections; it must be a YAML mapping with setup: and storage: keys.",
-      "description": "Whole Write-SetupError message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupError message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "answerFile": {
@@ -3771,7 +3771,7 @@
     },
     "automation.operator_86ef52add548f1a6": {
       "message": "Fix {answerFile} and re-run.",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "answerFile": {
@@ -3881,7 +3881,7 @@
     },
     "automation.operator_88d94868c16da4b7": {
       "message": "K8S source context not found: {sourceContext}\n",
-      "description": "Whole Write-Information message in automation/context-copy.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Information message in automation/Copy-KubernetesContext.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "sourceContext": {
@@ -3982,8 +3982,8 @@
       "lifecycle": "active"
     },
     "automation.operator_8cc3b54d17ecd066": {
-      "message": "yuruna workloads [project_root] [config_subfolder]\n    Deploy workloads using Helm as helper.",
-      "description": "Whole Write-Output message in automation/yuruna.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "yuruna workloads [ProjectRoot] [ConfigSubfolder]\n    Deploy workloads using Helm as helper.",
+      "description": "Whole Write-Output message in automation/Invoke-Yuruna.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_8deabd038eb2770d": {
@@ -4042,7 +4042,7 @@
     },
     "automation.operator_8fbc9fb190730004": {
       "message": "Setup log could not be opened at {target} ({message}); this run is console-only.",
-      "description": "Whole Write-Warning message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Warning message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "target": {
@@ -4118,7 +4118,7 @@
     },
     "automation.operator_92cf51282b025cb1": {
       "message": "This guest does not have the yuruna-host configuration.",
-      "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Result message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_92d670bc7925ddf3": {
@@ -4159,7 +4159,7 @@
     },
     "automation.operator_93f5be3ae63d7cac": {
       "message": "back to https://raw.githubusercontent.com/alissonsol/yuruna/... -- i.e.",
-      "description": "Whole Write-Output message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_93fe53da38102f00": {
@@ -4175,7 +4175,7 @@
         "hostMemoryMb": {
           "type": "detail",
           "trust": "external",
-          "example": "(& $gb $HostMemoryMb)"
+          "example": "(& $gb $HostMemoryMiB)"
         },
         "remaining": {
           "type": "detail",
@@ -4225,12 +4225,12 @@
     },
     "automation.operator_95b70a8cbc67dfd3": {
       "message": "To enable service VM communication, allow traffic to your local network subnet.",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_95bd2668cfa67b2b": {
       "message": "Setup processing:",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_966e9d1dffe3cee1": {
@@ -4252,7 +4252,7 @@
     },
     "automation.operator_9676f7771566a233": {
       "message": "every Hyper-V VM operation require it. Relaunching elevated...",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_96ad56a16e901bb7": {
@@ -4279,7 +4279,7 @@
     },
     "automation.operator_977327e4a8e5b75a": {
       "message": "  (same page by address, if the name ever stops resolving: http://{proxyIp}:3000{path})",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "proxyIp": {
@@ -4318,7 +4318,7 @@
     },
     "automation.operator_990b0100f26b0d55": {
       "message": "Moving to a NAS later is a re-run of the storage step, not a rebuild.",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_9911832dfc6a1a02": {
@@ -4374,7 +4374,7 @@
     },
     "automation.operator_9a305d78bd89da96": {
       "message": "This lab uses LOCAL shares on this machine. That is a real lab others can join,",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_9a7a2b89b445e955": {
@@ -4401,7 +4401,7 @@
     },
     "automation.operator_9aae0dfbbf78d36e": {
       "message": "  2. start the pool control service with --auto-enroll",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_9afc6dc3fd49c033": {
@@ -4440,7 +4440,7 @@
     },
     "automation.operator_9becc4a51e2efe4f": {
       "message": "The yuruna-host coordinates baked into this guest are stale or the",
-      "description": "Whole Write-Output message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_9cf3996f93916a8c": {
@@ -4520,7 +4520,7 @@
     },
     "automation.operator_9ee6bb00d3a4a86f": {
       "message": "{answerFile} carries section(s) this script does not read: {join}. Expected: {join2}.",
-      "description": "Whole Write-SetupWarning message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupWarning message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "answerFile": {
@@ -4553,11 +4553,11 @@
       }
     },
     "automation.operator_a020fcb6f53ad8cd": {
-      "message": "This run was: pwsh {pSCommandPath} {invokedWith}",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "This run was: pwsh {psCommandPath} {invokedWith}",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "pSCommandPath": {
+        "psCommandPath": {
           "type": "detail",
           "trust": "external",
           "example": "$PSCommandPath"
@@ -4631,7 +4631,7 @@
     },
     "automation.operator_a0ec8f6ea6d810ce": {
       "message": "Answers written to {answerOut} -- pass it with -AnswerFile to set up the next machine the same way.",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "answerOut": {
@@ -4647,11 +4647,11 @@
       "lifecycle": "active"
     },
     "automation.operator_a15f59ef0d1479f4": {
-      "message": "EXITCODE: {lASTEXITCODE} for Push: {executionCommand}",
+      "message": "EXITCODE: {lastExitCode} for Push: {executionCommand}",
       "description": "Whole Write-Information message in automation/Yuruna.Component.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -4664,8 +4664,8 @@
       }
     },
     "automation.operator_a2a19cf79b334375": {
-      "message": "Could not relaunch elevated ({message}). This account may not be a local administrator; add it from one that is, sign back in, and re-run: pwsh {pSCommandPath}",
-      "description": "Whole Write-SetupError message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "Could not relaunch elevated ({message}). This account may not be a local administrator; add it from one that is, sign back in, and re-run: pwsh {psCommandPath}",
+      "description": "Whole Write-SetupError message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "message": {
@@ -4673,7 +4673,7 @@
           "trust": "external",
           "example": "$($_.Exception.Message)"
         },
-        "pSCommandPath": {
+        "psCommandPath": {
           "type": "detail",
           "trust": "external",
           "example": "$PSCommandPath"
@@ -4687,12 +4687,12 @@
     },
     "automation.operator_a2fd0c17817a279f": {
       "message": "  - 'ypool-nas' and 'ystash-nas' map to loopback here, so each joining host needs",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_a34795a8608f486f": {
       "message": "This setup needs Administrator: host settings, the firewall rules and",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_a352a82ac44d9d01": {
@@ -4702,7 +4702,7 @@
     },
     "automation.operator_a379553e78e3f321": {
       "message": "{nameUrl} returned HTTP {statusCode} (IP path works; name path degraded).",
-      "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Result message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "nameUrl": {
@@ -4718,16 +4718,16 @@
       }
     },
     "automation.operator_a3928565043bd38e": {
-      "message": "{pID} {pPID} {eTIME} {cPU}  CMD",
+      "message": "{pid} {parentPid} {eTIME} {cPU}  CMD",
       "description": "Whole Write-Output message in automation/Get-SystemDiagnostic.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "pID": {
+        "pid": {
           "type": "detail",
           "trust": "external",
           "example": "'PID'"
         },
-        "pPID": {
+        "parentPid": {
           "type": "detail",
           "trust": "external",
           "example": "'PPID'"
@@ -4819,7 +4819,7 @@
     },
     "automation.operator_a5d3784c19c2e8f7": {
       "message": "Planned tasks for a {setupType} setup on {hostFolderName} :",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "setupType": {
@@ -5000,7 +5000,7 @@
     },
     "automation.operator_acfdc6c69e5739b9": {
       "message": "Runtime preflight failed; no workload was deployed.",
-      "description": "Whole Write-Warning message in automation/Set-Workload.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Warning message in automation/Deploy-Workload.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_ad4c01d36493a583": {
@@ -5039,7 +5039,7 @@
     },
     "automation.operator_af1b6f5726980144": {
       "message": "All pinned dependencies are up to date with their upstream stable releases.",
-      "description": "Whole Write-Information message in automation/Check-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Information message in automation/Compare-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_af3b08b6cf7fc2be": {
@@ -5054,7 +5054,7 @@
     },
     "automation.operator_afe1f122a5fe1eda": {
       "message": "K8S configuration not found: {currentConfig}",
-      "description": "Whole Write-Information message in automation/context-copy.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Information message in automation/Copy-KubernetesContext.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "currentConfig": {
@@ -5129,7 +5129,7 @@
     },
     "automation.operator_b31e13c9f6666800": {
       "message": "could not clear: {summary}. Run the commands listed above by hand.",
-      "description": "Whole Write-SetupWarning message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupWarning message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "summary": {
@@ -5172,11 +5172,11 @@
       }
     },
     "automation.operator_b34ace96616eb2ca": {
-      "message": "(cloud-init analyze blame exit {lASTEXITCODE})",
+      "message": "(cloud-init analyze blame exit {lastExitCode})",
       "description": "Whole Write-Output message in automation/Get-SystemDiagnostic.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -5208,13 +5208,13 @@
       }
     },
     "automation.operator_b4b7d067da09b239": {
-      "message": "the guest VM from the host:",
-      "description": "Whole Write-Output message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "the guest from the host:",
+      "description": "Whole Write-Output message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_b5362b267131b912": {
       "message": "The output directory already exists; choose a new directory to preserve prior evidence.",
-      "description": "Whole operator-terminal-error message in automation/Collect-HostPerformance.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole operator-terminal-error message in automation/Export-HostPerformanceEvidence.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_b5e24639de15386d": {
@@ -5312,7 +5312,7 @@
     },
     "automation.operator_b831671d51bb8258": {
       "message": "Yuruna hosts dashboard: http://{aliasName}:3000{path}",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "aliasName": {
@@ -5443,17 +5443,17 @@
     },
     "automation.operator_bb0c3d93bfb12851": {
       "message": "No LTS entry found in nodejs.org/dist/index.json.",
-      "description": "Whole operator-terminal-error message in automation/Check-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole operator-terminal-error message in automation/Compare-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_bb12775978dc7d56": {
-      "message": "yuruna validate [project_root] [config_subfolder]\n    Validate configuration files.",
-      "description": "Whole Write-Output message in automation/yuruna.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "yuruna validate [ProjectRoot] [ConfigSubfolder]\n    Validate configuration files.",
+      "description": "Whole Write-Output message in automation/Invoke-Yuruna.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_bbbaa5da661ba342": {
       "message": "Network connectivity check failed: Outbound traffic to the local /24 subnet is restricted by firewall rules.",
-      "description": "Whole Write-SetupWarning message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupWarning message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_bbf65c9184e07ba9": {
@@ -5570,7 +5570,7 @@
     },
     "automation.operator_bdbf233b751e53a0": {
       "message": "Done, with something still unmet:",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_be35048de6a6280c": {
@@ -5580,7 +5580,7 @@
     },
     "automation.operator_be415be6232790f3": {
       "message": "  Windows PowerShell (elevated) suggested command:",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_beb381d52a393ad5": {
@@ -5661,7 +5661,7 @@
     },
     "automation.operator_bf62fc801f72e42d": {
       "message": "  local OS accounts, an SMB server, shares, hosts-file aliases and mounted drives.",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_bfcbf1a3d4f19f5d": {
@@ -5699,7 +5699,7 @@
       }
     },
     "automation.operator_c0d772dace958bda": {
-      "message": "(neighbor table is empty -- nothing has been resolved recently on any interface)",
+      "message": "(neighbor cache is empty -- nothing has been resolved recently on any interface)",
       "description": "Whole Write-Output message in automation/Get-SystemDiagnostic.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -5722,7 +5722,7 @@
     },
     "automation.operator_c1e63b1cf5008b04": {
       "message": "here starts empty.",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_c1eddd578c2a9c04": {
@@ -5754,7 +5754,7 @@
     },
     "automation.operator_c4bb0e59cd2b6b17": {
       "message": "{floorBehind} host-tool floor(s) trail their upstream stable release -- informational; raise them in {requirementFile} when a host is known to carry the newer build.",
-      "description": "Whole Write-Information message in automation/Check-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Information message in automation/Compare-DependencyVersion.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "floorBehind": {
@@ -5792,7 +5792,7 @@
         "hostMemoryMb": {
           "type": "detail",
           "trust": "external",
-          "example": "(& $gb $HostMemoryMb)"
+          "example": "(& $gb $HostMemoryMiB)"
         },
         "remaining": {
           "type": "detail",
@@ -5808,7 +5808,7 @@
     },
     "automation.operator_c684c661d5615781": {
       "message": "Answer file {answerFile} is not valid YAML ({message}).",
-      "description": "Whole Write-SetupError message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupError message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "answerFile": {
@@ -5846,7 +5846,7 @@
       "lifecycle": "active"
     },
     "automation.operator_c7e1634dbc149906": {
-      "message": "IPv4 neighbor table (ip -4 neigh show)",
+      "message": "IPv4 neighbor cache (ip -4 neigh show)",
       "description": "Whole Write-Sub message in automation/Get-SystemDiagnostic.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -5920,7 +5920,7 @@
     },
     "automation.operator_cc2e6d3f0701ae2f": {
       "message": "  {kind} {remote}  mounted at {mountPoint}",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "kind": {
@@ -5942,7 +5942,7 @@
     },
     "automation.operator_ccb71d2cb4689150": {
       "message": "================ Yuruna setup ================",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_cd63c049294a2c32": {
@@ -5979,7 +5979,7 @@
     },
     "automation.operator_ce09531d5eab7838": {
       "message": "    New-NetFirewallRule -DisplayName 'Allow Local Subnet' -Direction Outbound -Action Allow -RemoteAddress LocalSubnet",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_ce3524d480509234": {
@@ -6028,7 +6028,7 @@
     },
     "automation.operator_d040472089a90429": {
       "message": "Root resolution failed; no component was built.",
-      "description": "Whole Write-Warning message in automation/Set-Component.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Warning message in automation/Publish-Component.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_d06b949771ace46b": {
@@ -6037,11 +6037,11 @@
       "lifecycle": "active"
     },
     "automation.operator_d0a19f78bb71a684": {
-      "message": "this runtime has no AES-GCM, so Lab token enrollment and config-sync credential exchange both fail on this host until PowerShell is upgraded (found {pSVersion} on {trim})",
+      "message": "this runtime has no AES-GCM, so Lab token enrollment and config-sync credential exchange both fail on this host until PowerShell is upgraded (found {psVersion} on {trim})",
       "description": "Whole display-assignment-$reason message in automation/Yuruna.Requirement.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "pSVersion": {
+        "psVersion": {
           "type": "detail",
           "trust": "external",
           "example": "$($PSVersionTable.PSVersion)"
@@ -6182,7 +6182,7 @@
     },
     "automation.operator_d4ecc627a9a631cd": {
       "message": "Only {freeGb} GB free on the volume holding {home} -- VM images need roughly 40 GB. Continuing.",
-      "description": "Whole Write-SetupWarning message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupWarning message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "freeGb": {
@@ -6221,7 +6221,7 @@
     },
     "automation.operator_d58761741eae9025": {
       "message": "/livecheck returned 200 but body is not JSON: {length}",
-      "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Result message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "length": {
@@ -6309,7 +6309,7 @@
         "hostMemoryMb": {
           "type": "detail",
           "trust": "external",
-          "example": "(& $gb $HostMemoryMb)"
+          "example": "(& $gb $HostMemoryMiB)"
         },
         "plan": {
           "type": "detail",
@@ -6474,7 +6474,7 @@
     },
     "automation.operator_db72b63273de3023": {
       "message": "A previous recording or unknown localized WPR status prevents a safe new recording.",
-      "description": "Whole display-assignment-$traceInfo.Reason message in automation/Collect-HostPerformance.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole display-assignment-$traceInfo.Reason message in automation/Export-HostPerformanceEvidence.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_dba4f2e3a437938b": {
@@ -6516,7 +6516,7 @@
     },
     "automation.operator_dcdd159b73d02608": {
       "message": "/livecheck returned HTTP {statusCode}",
-      "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Result message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "statusCode": {
@@ -6532,11 +6532,11 @@
       "lifecycle": "active"
     },
     "automation.operator_dcf3166a7dd19f7f": {
-      "message": "kubectl config view failed (exit {lASTEXITCODE}) for: {sourceContext}",
-      "description": "Whole Write-Information message in automation/context-copy.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "kubectl config view failed (exit {lastExitCode}) for: {sourceContext}",
+      "description": "Whole Write-Information message in automation/Copy-KubernetesContext.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -6566,18 +6566,18 @@
       }
     },
     "automation.operator_de05acb3122a8284": {
-      "message": "a pool merely NAMED default -- the guard binds to autoEnrollment.targetPoolId.",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "a pool merely NAMED default -- the guard binds to autoEnrollment.targetPoolID.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_de580b5b7b4a75be": {
       "message": "Host recording ended before an overlapping guest snapshot could be captured.",
-      "description": "Whole display-result-Reason message in automation/Collect-HostPerformance.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole display-result-Reason message in automation/Export-HostPerformanceEvidence.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_df08720fd08e0df4": {
       "message": "setup.type must be 'standalone', 'lab', or 'worker' (got '{setupType}').",
-      "description": "Whole Write-SetupError message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupError message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "setupType": {
@@ -6589,7 +6589,7 @@
     },
     "automation.operator_dfef811368420551": {
       "message": "  For detailed instructions, see: {documentationUrl}",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "documentationUrl": {
@@ -6644,8 +6644,8 @@
       "lifecycle": "active"
     },
     "automation.operator_e0765f1e2dfb2c75": {
-      "message": "yuruna components [project_root] [config_subfolder]\n    Build and push components to registry.",
-      "description": "Whole Write-Output message in automation/yuruna.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "yuruna components [ProjectRoot] [ConfigSubfolder]\n    Build and push components to registry.",
+      "description": "Whole Write-Output message in automation/Invoke-Yuruna.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_e08ec6745a750a1d": {
@@ -6760,7 +6760,7 @@
     },
     "automation.operator_e52adc6735b99987": {
       "message": "Who serves these mounts could not be established, so they are left as they are:",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_e62e8faba8815e88": {
@@ -6794,7 +6794,7 @@
     },
     "automation.operator_e6d55325874daa86": {
       "message": "    a hosts-file entry pointing those names at this machine, plus the share credential.",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_e6f4dbb4910837d1": {
@@ -6903,7 +6903,7 @@
     },
     "automation.operator_eac08d333d18b400": {
       "message": "WPR executable is unavailable.",
-      "description": "Whole display-assignment-$traceInfo.Reason message in automation/Collect-HostPerformance.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole display-assignment-$traceInfo.Reason message in automation/Export-HostPerformanceEvidence.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_ebc89a16d6b57e72": {
@@ -6954,7 +6954,7 @@
     },
     "automation.operator_ee4c81412b67b1c2": {
       "message": "Specify both GuestAddress and GuestUser to include a guest snapshot.",
-      "description": "Whole operator-terminal-error message in automation/Collect-HostPerformance.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole operator-terminal-error message in automation/Export-HostPerformanceEvidence.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_ee5948b70f314800": {
@@ -6981,7 +6981,7 @@
     },
     "automation.operator_f0cbbc50ffd86b13": {
       "message": "Not running as Administrator. This preview needs no elevation, but the real run does -- it will relaunch elevated.",
-      "description": "Whole Write-SetupWarning message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupWarning message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_f12c03f2812948ec": {
@@ -7047,7 +7047,7 @@
     },
     "automation.operator_f250b44132d70fac": {
       "message": "WPR start exceeded its deadline; recording ownership could not be confirmed. Inspect WPR status before starting another trace.",
-      "description": "Whole display-assignment-$traceInfo.Reason message in automation/Collect-HostPerformance.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole display-assignment-$traceInfo.Reason message in automation/Export-HostPerformanceEvidence.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_f2c81ff0219bedfa": {
@@ -7128,7 +7128,7 @@
     },
     "automation.operator_f4f81454232e5a55": {
       "message": "yuruna requirements\n    Check if machine has all requirements.",
-      "description": "Whole Write-Output message in automation/yuruna.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in automation/Invoke-Yuruna.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_f61604afb0d83e33": {
@@ -7150,7 +7150,7 @@
     },
     "automation.operator_f6931515ec49fa8a": {
       "message": "then run THERE (the code rotates every minute, so read it at the time):",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_f6bd22fdf471e472": {
@@ -7338,7 +7338,7 @@
     },
     "automation.operator_fbfc5171f0719513": {
       "message": "yuruna-host name resolves and {nameUrl} is reachable.",
-      "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Result message in automation/Test-HostServiceEndpoint.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "nameUrl": {
@@ -7421,7 +7421,7 @@
     },
     "automation.operator_fe8311a330cc8284": {
       "message": "The servers behind this machine's storage mounts could not be established ({message}); the storage step will decide on its own evidence.",
-      "description": "Whole Write-SetupWarning message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupWarning message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "message": {
@@ -7433,12 +7433,12 @@
     },
     "automation.operator_fe8635d4be96c860": {
       "message": "The auto-enrollment sweep is NOT on. Two steps turn it on when you want it:",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "automation.operator_fecdb825feac6c33": {
       "message": "Local storage changes THIS machine, under {storageLocalRoot} :",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-SetupMessage message in install/Invoke-YurunaSetup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "storageLocalRoot": {
@@ -7449,11 +7449,11 @@
       }
     },
     "automation.operator_ff01fa82ff0150ac": {
-      "message": "kubectl config use-context failed (exit {lASTEXITCODE}) for: {sourceContext}",
-      "description": "Whole Write-Information message in automation/context-copy.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "kubectl config use-context failed (exit {lastExitCode}) for: {sourceContext}",
+      "description": "Whole Write-Information message in automation/Copy-KubernetesContext.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -7504,22 +7504,22 @@
     },
     "automation.setup_service_vm_reason_intended_stopped": {
       "message": "it was stopped on purpose; rebuilding because setup was asked to bring it up",
-      "description": "Reason clause in install/setup.ps1 (Test-ServiceVMAdoptable) when the service was stopped by an explicit Stop request and setup rebuilds it; shown inside a sentence, keep it lowercase.",
+      "description": "Reason clause in install/Invoke-YurunaSetup.ps1 (Test-ServiceVMAdoptable) when the service was stopped by an explicit Stop request and setup rebuilds it; shown inside a sentence, keep it lowercase.",
       "lifecycle": "active"
     },
     "automation.setup_service_vm_reason_lock_unavailable": {
       "message": "its operation lock could not be taken",
-      "description": "Reason clause in install/setup.ps1 (Test-ServiceVMAdoptable) when the service's operation lock cannot be taken for a reason other than another holder, so setup preserves the VM; shown inside a sentence, keep it lowercase.",
+      "description": "Reason clause in install/Invoke-YurunaSetup.ps1 (Test-ServiceVMAdoptable) when the service's operation lock cannot be taken for a reason other than another holder, so setup preserves the VM; shown inside a sentence, keep it lowercase.",
       "lifecycle": "active"
     },
     "automation.setup_service_vm_reason_operation_busy": {
       "message": "another start or stop of this service is still running",
-      "description": "Reason clause in install/setup.ps1 (Test-ServiceVMAdoptable) when another start or stop script holds the service operation lock, so setup preserves the VM; shown inside a sentence, keep it lowercase.",
+      "description": "Reason clause in install/Invoke-YurunaSetup.ps1 (Test-ServiceVMAdoptable) when another start or stop script holds the service operation lock, so setup preserves the VM; shown inside a sentence, keep it lowercase.",
       "lifecycle": "active"
     },
     "automation.setup_service_vm_reason_state_unknown": {
       "message": "its VM state could not be confirmed ({reason})",
-      "description": "Reason clause in install/setup.ps1 (Test-ServiceVMAdoptable) when the service VM state could not be confirmed, so setup preserves it; reason is the probe reason code token; shown after the service name and inside a sentence, keep it lowercase.",
+      "description": "Reason clause in install/Invoke-YurunaSetup.ps1 (Test-ServiceVMAdoptable) when the service VM state could not be confirmed, so setup preserves it; reason is the probe reason code token; shown after the service name and inside a sentence, keep it lowercase.",
       "lifecycle": "active",
       "placeholders": {
         "reason": {
@@ -7531,20 +7531,20 @@
     },
     "automation.setup_worker_unfinished": {
       "message": "Syzygy worker setup has unfinished steps.",
-      "description": "Write-SetupWarning in install/setup.ps1 (4b. Join an existing Syzygy lab -- worker) after the step report when a worker setup step failed; setup then exits 1. Preserve the name Syzygy.",
+      "description": "Write-SetupWarning in install/Invoke-YurunaSetup.ps1 (4b. Join an existing Syzygy lab -- worker) after the step report when a worker setup step failed; setup then exits 1. Preserve the name Syzygy.",
       "lifecycle": "active"
     },
     "automation.setup_worker_unassigned": {
       "message": "This machine joined the Syzygy lab without a pool: the lab has neither its Syzygy pool nor a 'default' pool. Run Start-Syzygy.ps1 on the lab host to create its pool, then run setup again.",
-      "description": "Write-SetupWarning in install/setup.ps1 (4b. Join an existing Syzygy lab -- worker) when the join left this machine in no pool. Preserve the name Syzygy, the pool ID 'default' and the script name.",
+      "description": "Write-SetupWarning in install/Invoke-YurunaSetup.ps1 (4b. Join an existing Syzygy lab -- worker) when the join left this machine in no pool. Preserve the name Syzygy, the pool ID 'default' and the script name.",
       "lifecycle": "active"
     },
     "automation.setup_worker_complete": {
-      "message": "Syzygy worker setup is complete. Pool: {poolId}",
-      "description": "Write-SetupMessage in install/setup.ps1 (4b. Join an existing Syzygy lab -- worker) when every worker setup step succeeded; poolId is the pool this machine joined. Preserve the name Syzygy.",
+      "message": "Syzygy worker setup is complete. Pool: {poolID}",
+      "description": "Write-SetupMessage in install/Invoke-YurunaSetup.ps1 (4b. Join an existing Syzygy lab -- worker) when every worker setup step succeeded; poolID is the pool this machine joined. Preserve the name Syzygy.",
       "lifecycle": "active",
       "placeholders": {
-        "poolId": {
+        "poolID": {
           "type": "detail",
           "trust": "external",
           "example": "default"
@@ -7553,7 +7553,7 @@
     },
     "automation.setup_worker_next_runner": {
       "message": "  Next: pwsh test/Start-TestRunner.ps1",
-      "description": "Write-SetupMessage in install/setup.ps1 (4b. Join an existing Syzygy lab -- worker) after a complete worker setup, naming the command that starts the test runner; the two leading spaces indent it under the completion line. Preserve the command exactly.",
+      "description": "Write-SetupMessage in install/Invoke-YurunaSetup.ps1 (4b. Join an existing Syzygy lab -- worker) after a complete worker setup, naming the command that starts the test runner; the two leading spaces indent it under the completion line. Preserve the command exactly.",
       "lifecycle": "active"
     },
     "automation.stale_temp_remove_action": {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 429e89fa-f380-4a1b-8768-7b52c7f86767
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -75,7 +75,7 @@ if (-not $open.Ok) { Write-Error $open.Error -ErrorAction Continue; exit $ExitFa
 # --- REGION: Apply the change
 $doc  = Read-YurunaPoolsDoc -ConfigurationDir $t.ConfigurationDir
 $pool = Get-YurunaPoolFromDoc -Doc $doc -PoolID $PoolID
-if (-not $pool) { Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_945821c2fef42ae6' -Arguments @{ poolId = "$PoolID" }) -ErrorAction Continue; exit $ExitFailure }
+if (-not $pool) { Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_945821c2fef42ae6' -Arguments @{ poolID = "$PoolID" }) -ErrorAction Continue; exit $ExitFailure }
 Write-Information "pools.$PoolID.configuredState: $($pool['configuredState']) -> $State"
 $pool['configuredState'] = $State
 
@@ -83,5 +83,5 @@ $pool['configuredState'] = $State
 $pub = Publish-YurunaPoolDocChange -ConfigurationDir $t.ConfigurationDir -RelPath 'pools.yml' -Doc $doc -SchemaName 'pools.schema.yml' -Message "pool: $PoolID configuredState=$State" -Confirm:$false
 if (-not $pub.Ok) { Write-Error $pub.Error -ErrorAction Continue; exit $ExitFailure }
 
-Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_59650e3f07b2342b' -Arguments @{ poolId = "$PoolID"; state = "$State" }) -InformationAction Continue
+Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_59650e3f07b2342b' -Arguments @{ poolID = "$PoolID"; state = "$State" }) -InformationAction Continue
 exit $ExitOk

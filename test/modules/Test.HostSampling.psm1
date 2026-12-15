@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d6d3a9-02a1-4fb8-87ed-a2137333c910
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -291,7 +291,7 @@ function Invoke-YurunaHostSampling {
                 $record.CounterStatus = if (@($record.Counters | Where-Object Status -EQ 'present').Count) { 'present' } else { 'absent' }
                 $record.CounterReason = ($errors | ForEach-Object { $_.Exception.Message }) -join '; '
             }
-            $payload = Invoke-YurunaHostMetricsProbe -Port 9182 -TimeoutSec 3
+            $payload = Invoke-YurunaHostMetricsProbe -Port 9182 -TimeoutSeconds 3
             $record.Exporter = Get-YurunaHostMetricsCapability -Payload $payload -RunningVmCount $vm.RunningCount
             $record.CollectionSeconds = $timer.Elapsed.TotalSeconds - $start
             Write-YurunaHostSampleRecord -Directory $Directory -Record $record
@@ -368,7 +368,7 @@ function Start-YurunaHostSampling {
         $info = [Diagnostics.ProcessStartInfo]::new($PwshPath)
         $info.UseShellExecute = $false
         $info.CreateNoWindow = $true
-        foreach ($arg in @('-NoLogo','-NoProfile','-NonInteractive','-File',(Join-Path $PSScriptRoot '../../automation/Collect-HostPerformance.ps1'),'-Worker','-OutputDirectory',$directory,'-DurationSeconds','86400','-IntervalSeconds',"$($setting.IntervalSeconds)",'-OwnerProcessID',"$PID")) { $info.ArgumentList.Add($arg) }
+        foreach ($arg in @('-NoLogo','-NoProfile','-NonInteractive','-File',(Join-Path $PSScriptRoot '../../automation/Export-HostPerformanceEvidence.ps1'),'-Worker','-OutputDirectory',$directory,'-DurationSeconds','86400','-IntervalSeconds',"$($setting.IntervalSeconds)",'-OwnerProcessID',"$PID")) { $info.ArgumentList.Add($arg) }
         $process = [Diagnostics.Process]::Start($info)
         $interval = $setting.IntervalSeconds
         $job = Start-ThreadJob -ScriptBlock {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d0d3f5-5045-4fb5-9bb9-b7a3a91c01d6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -127,12 +127,12 @@ function Get-GitMirrorQualificationContract {
         foreach ($recipe in $catalog.recipes) {
             if ($recipe.ContainsKey('prepareOrigins') -and $recipe.prepareOrigins) {
                 $prepare = @{
-                    source = 'candidate'; path = 'tools/Invoke-GitMirrorNativeOrigins.ps1'; stage = 'setup'; timeoutSeconds = 600
+                    source = 'candidate'; path = 'tools/Set-GitMirrorTestOrigin.ps1'; stage = 'setup'; timeoutSeconds = 600
                     arguments = @('-Action', 'Prepare', '-ProxyHost', '${ProxyHost}', '-SshKeyPath', '${ProxySshKeyPath}',
                         '-RunID', '${OriginRunId}', '-UpstreamsPath', '${UpstreamsPath}', '-OutputPath', '${OriginPreparePath}', '-DisposableTarget')
                 }
                 $restore = @{
-                    source = 'candidate'; path = 'tools/Invoke-GitMirrorNativeOrigins.ps1'; timeoutSeconds = 180
+                    source = 'candidate'; path = 'tools/Set-GitMirrorTestOrigin.ps1'; timeoutSeconds = 180
                     arguments = @('-Action', 'Restore', '-ProxyHost', '${ProxyHost}', '-SshKeyPath', '${ProxySshKeyPath}',
                         '-RunID', '${OriginRunId}', '-OutputPath', '${OriginRestorePath}', '-DisposableTarget')
                 }
@@ -171,7 +171,7 @@ function Get-GitMirrorCandidateIdentity {
             'tools/GitMirror.NativeQualification.psm1',
             'tools/Invoke-GitMirrorQualification.ps1',
             'tools/Invoke-GitMirrorNativeQualification.ps1',
-            'tools/Test-GitMirrorNativeService.ps1',
+            'tools/Invoke-GitMirrorServiceTest.ps1',
             'tools/Invoke-GitMirrorNativeWorker.ps1',
             'tools/git_mirror_native_worker.py',
             'tools/Initialize-GitMirrorNativeInstall.ps1',
@@ -179,7 +179,7 @@ function Get-GitMirrorCandidateIdentity {
             'tools/Invoke-GitMirrorNativeGuest.ps1',
             'tools/Invoke-GitMirrorNativeOutage.ps1',
             'tools/git_mirror_outage_fixture.py',
-            'tools/Invoke-GitMirrorNativeOrigins.ps1',
+            'tools/Set-GitMirrorTestOrigin.ps1',
             'tools/git_mirror_native_origins.py',
             'tools/Invoke-GitMirrorNativeProvision.ps1',
             'tools/git_mirror_native_rotation.py',
@@ -256,12 +256,12 @@ function Test-GitMirrorCandidate {
             $kind = $name.Split('.')[0]
             $root = if ($kind -ceq 'framework') { $FrameworkRoot } else { $ProjectRoot }
             Test-GitMirrorArchiveTree -ArchivePath $file -Root $root -Tree $identity.trees[$kind]
-        } elseif ($name -in @('ubuntu.kvm.sh', 'macos.utm.sh', 'windows.hyper-v.ps1', 'install.sha256', 'install.sha256.sig')) {
+        } elseif ($name -in @('ubuntu.kvm.sh', 'macos.utm.sh', 'Install-YurunaHyperVHost.ps1', 'install.sha256', 'install.sha256.sig')) {
             $current = (Get-FileHash -LiteralPath (Join-Path $FrameworkRoot "install/$name") -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($current -cne $artifact.sha256) { throw "Prepared artifact differs from current staged installer: $name" }
         } else { throw "Unexpected prepared artifact: $name" }
     }
-    foreach ($name in @('framework.tar', 'project.tar', 'ubuntu.kvm.sh', 'macos.utm.sh', 'windows.hyper-v.ps1', 'install.sha256', 'install.sha256.sig')) {
+    foreach ($name in @('framework.tar', 'project.tar', 'ubuntu.kvm.sh', 'macos.utm.sh', 'Install-YurunaHyperVHost.ps1', 'install.sha256', 'install.sha256.sig')) {
         if (@($manifest.artifacts | Where-Object { [IO.Path]::GetFileName($_.path) -ceq $name }).Count -ne 1) {
             throw "Required prepared artifact missing: $name"
         }
@@ -308,7 +308,7 @@ function New-GitMirrorCandidate {
             $null = Invoke-GitMirrorCandidateGit -Root $pair.root -Arguments @('archive', '--format=tar',
                 "--output=$(Join-Path $directory ($pair.name + '.tar'))", $identity.trees[$pair.name])
         }
-        foreach ($name in @('ubuntu.kvm.sh', 'macos.utm.sh', 'windows.hyper-v.ps1', 'install.sha256', 'install.sha256.sig')) {
+        foreach ($name in @('ubuntu.kvm.sh', 'macos.utm.sh', 'Install-YurunaHyperVHost.ps1', 'install.sha256', 'install.sha256.sig')) {
             Copy-Item -LiteralPath (Join-Path $FrameworkRoot "install/$name") -Destination (Join-Path $directory $name)
         }
         $artifacts = @(Get-ChildItem -LiteralPath $directory -File | Sort-Object Name | ForEach-Object {

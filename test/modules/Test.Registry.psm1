@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 420753a0-884d-4f10-bd0f-fb04fea52a79
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,7 +42,7 @@ function New-YurunaRegistry {
         $global:<AnchorVar>) so `-Force` re-imports of the calling
         module do NOT evict live entries.
 
-        Both Test.SequenceAction and Test.HostIO use
+        Both Test.Action and Test.HostIO use
         `[ordered]@{}` (PowerShell-default case-insensitive). Pass
         -Comparer when a different case-sensitivity policy is required.
     .PARAMETER Name
@@ -55,7 +55,7 @@ function New-YurunaRegistry {
         cannot rename without breaking cross-module visibility.
     .PARAMETER Comparer
         'OrdinalIgnoreCase' (default) uses `[ordered]@{}` which is
-        case-insensitive -- matches Test.SequenceAction and Test.HostIO
+        case-insensitive -- matches Test.Action and Test.HostIO
         today. 'Ordinal' uses [Hashtable]::new([StringComparer]::Ordinal)
         for callers that need case-sensitive keys.
 

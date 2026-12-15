@@ -25,7 +25,7 @@ the source of truth.
 - **[install.md](install.md)** -- load-bearing rationale for the three bootstrap
   installers (Windows Hyper-V, Ubuntu KVM, macOS UTM): what each step does and
   why it is ordered that way. The installers stop at packages and the clone;
-  [`install/setup.ps1`](../install/README.md#guided-setup) takes a machine from
+  [`install/Invoke-YurunaSetup.ps1`](../install/README.md#guided-setup) takes a machine from
   there to a working standalone host or lab, and
   [`test/lab/Disable-TestAutomation.ps1`](operator.md#putting-the-machine-back)
   puts it back.
@@ -43,7 +43,7 @@ the source of truth.
   existing lab, step by step: creating the account the harness runs as (and
   what a domain password policy does to it), signing in, the GitHub
   credential, the configuration sync and its Lab-token prompt, and which
-  warnings a first `Test-Config.ps1` is expected to print.
+  warnings a first `Test-RunnerConfig.ps1` is expected to print.
 - **[definition.md](definition.md)** -- the glossary: generic and
   Yuruna-specific terms in one place, so the framework, guest scripts, and docs
   stay consistent.
@@ -314,6 +314,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

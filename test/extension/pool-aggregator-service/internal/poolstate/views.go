@@ -28,9 +28,9 @@ const (
 // nobody has renewed reads as unavailable.
 const RepairObservationFloor = 2 * time.Minute
 
-// HostView is a discovered pool member, keyed by the stable hostId.
+// HostView is a discovered pool member, keyed by the stable hostID.
 type HostView struct {
-	HostId         string               `json:"hostId"`
+	HostID         string               `json:"hostID"`
 	CurrentIP      string               `json:"currentIp"`
 	BaseURL        string               `json:"baseUrl"`
 	Reachable      bool                 `json:"reachable"`
@@ -42,25 +42,25 @@ type HostView struct {
 	// own status pages read for their header). Refreshed each poll; kept across a
 	// transient fetch miss (it is stable). "" until first learned.
 	Version string `json:"version,omitempty"`
-	// PoolId is the pool this host advertises in its registration record, which
+	// PoolID is the pool this host advertises in its registration record, which
 	// the runner derived from pools.yml members[] (the single source of truth).
 	// Empty until learned; the aggregator then falls back to the -pool flag.
-	PoolId string `json:"poolId,omitempty"`
+	PoolID string `json:"poolID,omitempty"`
 	// PoolGuid is the pool's stable 42-GUID; empty until learned.
 	PoolGuid string `json:"poolGuid,omitempty"`
 	// ActiveExtensions are the extension areas this host is ACTIVELY running right
-	// now (e.g. "stash-service" when it hosts a stash-service VM) -- distinct from
+	// now (e.g. "stash-service" when it hosts a stash VM) -- distinct from
 	// capabilities.extensions (what it COULD run). Read from the host's
 	// registration record each poll; drives the dashboard's Extension hosts table.
 	// Registration-sourced, so the aggregator never mounts ystash-nas to discover
 	// stash services (no cross-host configuration service / NAS-credential dependency).
 	ActiveExtensions []string `json:"activeExtensions,omitempty"`
 	// ExtensionTargets maps an active extension area to the deep-link URL the host
-	// advertises for it (e.g. "stash-service" -> the stash-service VM's UI base URL the host
+	// advertises for it (e.g. "stash-service" -> the stash VM's UI base URL the host
 	// resolved into its marker via Get-VMIP). Lets the dashboard's Extension cell
-	// /go/stash to the stash-service VM without the aggregator keeping an address store of its
+	// /go/stash to the stash VM without the aggregator keeping an address store of its
 	// own. Registration-sourced like ActiveExtensions; empty until the host advertises
-	// one. Also exposed in /api/v1/pool-status for the stash UI's hostId->stashBaseUrl
+	// one. Also exposed in /api/v1/pool-status for the stash UI's hostID->stashBaseUrl
 	// resolution.
 	ExtensionTargets map[string]string `json:"extensionTargets,omitempty"`
 	// Control is whether the dashboard's Host link can actually DRIVE this host:
@@ -158,11 +158,19 @@ func (hv *HostView) ControlLabel() string {
 	return hv.Control
 }
 
+// CycleLabel distinguishes partial coverage without changing the terminal verdict.
+func CycleLabel(status string, degraded bool) string {
+	if status == "pass" && degraded {
+		return "degraded"
+	}
+	return status
+}
+
 // StatusLabel folds reachability, runner liveness, overallStatus and the two
 // pause flags into one value for the per-host table; StatusCode is its numeric
 // twin for the state-timeline panel (unreachable=0, running=1, pass=2, fail=3,
 // idle=4, paused=5, pausing-cycle=6, pausing-step=7, stopped=8,
-// preflight-failed=9, lost=10). See https://yuruna.link/42c29d04-0005.
+// preflight-failed=9, lost=10, degraded=11). See https://yuruna.link/42c29d04-0005.
 func (hv *HostView) StatusLabel() string {
 	if hv == nil || !hv.Reachable {
 		return "unreachable"
@@ -203,7 +211,7 @@ func (hv *HostView) StatusLabel() string {
 	}
 	switch hv.Status.OverallStatus {
 	case "running", "pass", "fail":
-		return hv.Status.OverallStatus
+		return CycleLabel(hv.Status.OverallStatus, hv.Status.Degraded)
 	default:
 		return "idle"
 	}
@@ -232,13 +240,15 @@ func (hv *HostView) StatusCode() int {
 		return 9
 	case "lost":
 		return 10
+	case "degraded":
+		return 11
 	default: // unreachable
 		return 0
 	}
 }
 
 // AnnounceView is one extension service's SELF-ANNOUNCED presence (POST
-// /announce): the service VM itself reports "hostId X actively runs area Y at
+// /announce): the service VM itself reports "hostID X actively runs area Y at
 // target Z", refreshed every beacon period, with the target taken from the
 // request's source address. It outranks the registration path when the two
 // disagree; see https://yuruna.link/42c29d04-0006. Entries are reaped after the
@@ -246,7 +256,7 @@ func (hv *HostView) StatusCode() int {
 // Serialized into /api/v1/pool-status (announcedExtensions); SourceIP is never
 // serialized, so the snapshot exposes no requester address.
 type AnnounceView struct {
-	HostId         string `json:"hostId"`
+	HostID         string `json:"hostID"`
 	Area           string `json:"area"`
 	Target         string `json:"target,omitempty"`
 	LastSeenUnixMs int64  `json:"lastSeenUnixMs"`
@@ -274,8 +284,8 @@ type AnnounceView struct {
 type SyzygyView struct {
 	Configured        bool
 	Reachable         bool
-	HostId            string
-	HostType          string
+	HostID            string
+	HostPlatform      string
 	Version           string
 	BaseURL           string
 	ConfiguredBaseURL string
@@ -288,7 +298,7 @@ type SyzygyView struct {
 
 // ExtHealthView is this aggregator's own verdict on one advertised extension
 // address: has THIS process reached <target>/healthz, and when did that last
-// work. Keyed by hostId|area, and reset whenever the advertised address
+// work. Keyed by hostID|area, and reset whenever the advertised address
 // changes -- a verdict belongs to an address, not to a service. Confirmed
 // separates "never reached" (refused outright) from "reached, then lost"
 // (carried through the health grace); see https://yuruna.link/42c29d04-0010.
@@ -323,7 +333,7 @@ type AddressFootprintView struct {
 	Observed time.Time
 }
 
-// RingFacts is revision -> hostId -> cycleStartTimeUtc -> passed: the framework
+// RingFacts is revision -> hostID -> cycleStartTimeUtc -> passed: the framework
 // canary ring's record of each host's completed cycles. Recording is
 // idempotent, because every poll re-reads each host's whole recent history.
 type RingFacts map[string]map[string]map[string]bool

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42191308-0e6e-424e-80de-c21361984966
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,8 +21,8 @@ BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.SyzygyMembership.psm1') -Force -DisableNameChecking
     $script:machineID = '42' + ('a' * 30)
     $script:code = 'abc123'
-    $script:emptyDefault = New-YurunaTestHttpReply -Body '{"ok":true,"pools":[{"poolId":"default","members":[]}]}' -ContentType 'application/json'
-    $script:emptyBoth = New-YurunaTestHttpReply -Body '{"ok":true,"pools":[{"poolId":"default","members":[]},{"poolId":"syzygy-ubuntu-7","members":[]}]}' -ContentType 'application/json'
+    $script:emptyDefault = New-YurunaTestHttpReply -Body '{"ok":true,"pools":[{"poolID":"default","members":[]}]}' -ContentType 'application/json'
+    $script:emptyBoth = New-YurunaTestHttpReply -Body '{"ok":true,"pools":[{"poolID":"default","members":[]},{"poolID":"syzygy-ubuntu-7","members":[]}]}' -ContentType 'application/json'
     $script:syzygyInfo = New-YurunaTestHttpReply -Body '{"ok":true,"defaultPoolId":"syzygy-ubuntu-7"}' -ContentType 'application/json'
     $script:login = New-YurunaTestHttpReply -Body '{"ok":true}' -ContentType 'application/json' `
         -Header @{ 'Set-Cookie' = 'yuruna_board=fixture-session; Path=/; HttpOnly; SameSite=Lax' }
@@ -35,7 +35,7 @@ Describe 'Add-YurunaSyzygyDefaultMembership' {
         try {
             $result = Add-YurunaSyzygyDefaultMembership -PoolControlBaseUrl $responder.BaseUrl -LabToken ' ABC123 ' -HostID $script:machineID -Confirm:$false
         } finally { $requests = @(Stop-YurunaTestHttpResponder -Responder $responder) }
-        $result.PoolId | Should -BeExactly 'syzygy-ubuntu-7'
+        $result.PoolID | Should -BeExactly 'syzygy-ubuntu-7'
         $result.Added | Should -BeTrue
         $requests | Should -HaveCount 4
         $requests[0] | Should -Match '^GET /api/state HTTP/'
@@ -47,8 +47,8 @@ Describe 'Add-YurunaSyzygyDefaultMembership' {
         $requests[3] | Should -Match '(?im)^Cookie: yuruna_board=fixture-session\r?$'
         $requests[3] | Should -Not -Match $script:code
         $posted = ($requests[3] -split '\r\n\r\n', 2)[1] | ConvertFrom-Json
-        $posted.poolId | Should -BeExactly 'syzygy-ubuntu-7'
-        $posted.hostId | Should -BeExactly $script:machineID
+        $posted.poolID | Should -BeExactly 'syzygy-ubuntu-7'
+        $posted.hostID | Should -BeExactly $script:machineID
     }
 
     It 'falls back to the default pool when <Case>' -ForEach @(
@@ -61,34 +61,34 @@ Describe 'Add-YurunaSyzygyDefaultMembership' {
         try {
             $result = Add-YurunaSyzygyDefaultMembership -PoolControlBaseUrl $responder.BaseUrl -LabToken $script:code -HostID $script:machineID -Confirm:$false
         } finally { $requests = @(Stop-YurunaTestHttpResponder -Responder $responder) }
-        $result.PoolId | Should -BeExactly 'default'
+        $result.PoolID | Should -BeExactly 'default'
         $result.Added | Should -BeTrue
         $posted = ($requests[3] -split '\r\n\r\n', 2)[1] | ConvertFrom-Json
-        $posted.poolId | Should -BeExactly 'default'
+        $posted.poolID | Should -BeExactly 'default'
     }
 
     It 'keeps existing membership in <CurrentPool> without logging in' -ForEach @(
         @{ CurrentPool = 'default' }
         @{ CurrentPool = 'existing' }
     ) {
-        $body = '{"ok":true,"pools":[{"poolId":"' + $CurrentPool + '","members":["' + $script:machineID + '"]}]}'
+        $body = '{"ok":true,"pools":[{"poolID":"' + $CurrentPool + '","members":["' + $script:machineID + '"]}]}'
         $responder = Start-YurunaTestHttpResponder -Reply (New-YurunaTestHttpReply -Body $body -ContentType 'application/json')
         try {
             $result = Add-YurunaSyzygyDefaultMembership -PoolControlBaseUrl $responder.BaseUrl -LabToken $script:code -HostID $script:machineID -Confirm:$false
         } finally { $requests = @(Stop-YurunaTestHttpResponder -Responder $responder) }
-        $result.PoolId | Should -BeExactly $CurrentPool
+        $result.PoolID | Should -BeExactly $CurrentPool
         $result.Added | Should -BeFalse
         $requests | Should -HaveCount 1
         $requests[0] | Should -Match '^GET /api/state HTTP/'
     }
 
     It 'leaves an unassigned machine unassigned without logging in when the lab has no pool to join' {
-        $state = New-YurunaTestHttpReply -Body '{"ok":true,"pools":[{"poolId":"other","members":[]}]}' -ContentType 'application/json'
+        $state = New-YurunaTestHttpReply -Body '{"ok":true,"pools":[{"poolID":"other","members":[]}]}' -ContentType 'application/json'
         $responder = Start-YurunaTestHttpResponder -Reply @($state, $script:syzygyInfo)
         try {
             $result = Add-YurunaSyzygyDefaultMembership -PoolControlBaseUrl $responder.BaseUrl -LabToken $script:code -HostID $script:machineID -Confirm:$false
         } finally { $requests = @(Stop-YurunaTestHttpResponder -Responder $responder) }
-        $result.PoolId | Should -BeExactly ''
+        $result.PoolID | Should -BeExactly ''
         $result.Added | Should -BeFalse
         $requests | Should -HaveCount 2
         $requests[1] | Should -Match '^GET /api/hostinfo HTTP/'
@@ -99,7 +99,7 @@ Describe 'Add-YurunaSyzygyDefaultMembership' {
         try {
             $result = Add-YurunaSyzygyDefaultMembership -PoolControlBaseUrl $responder.BaseUrl -LabToken $script:code -HostID $script:machineID -WhatIf
         } finally { $requests = @(Stop-YurunaTestHttpResponder -Responder $responder) }
-        $result.PoolId | Should -BeNullOrEmpty
+        $result.PoolID | Should -BeNullOrEmpty
         $result.Added | Should -BeFalse
         $requests | Should -HaveCount 2
     }
@@ -134,14 +134,14 @@ Describe 'Add-YurunaSyzygyDefaultMembership' {
         @{ CurrentPool = 'default' }
         @{ CurrentPool = 'existing' }
     ) {
-        $body = '{"ok":true,"pools":[{"poolId":"' + $CurrentPool + '","members":["' + $script:machineID + '"]}]}'
+        $body = '{"ok":true,"pools":[{"poolID":"' + $CurrentPool + '","members":["' + $script:machineID + '"]}]}'
         $refused = New-YurunaTestHttpReply -StatusCode 500 -Body '{"ok":false}' -ContentType 'application/json'
         $finalState = New-YurunaTestHttpReply -Body $body -ContentType 'application/json'
         $responder = Start-YurunaTestHttpResponder -Reply @($script:emptyDefault, $script:syzygyInfo, $script:login, $refused, $finalState)
         try {
             $result = Add-YurunaSyzygyDefaultMembership -PoolControlBaseUrl $responder.BaseUrl -LabToken $script:code -HostID $script:machineID -Confirm:$false
         } finally { $requests = @(Stop-YurunaTestHttpResponder -Responder $responder) }
-        $result.PoolId | Should -BeExactly $CurrentPool
+        $result.PoolID | Should -BeExactly $CurrentPool
         $result.Added | Should -BeFalse
         $requests | Should -HaveCount 5
         $requests[4] | Should -Match '^GET /api/state HTTP/'

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 424d8a56-b48d-45fb-82a4-dcd615a7bce8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -77,18 +77,18 @@ try {
         $seed = & $module { param($source, $mirror)
             New-WindowsGuestBootstrap -RepoRoot $source -HostServiceIP 127.0.0.1 `
                 -HostServicePort 1 -HostID qualification -CachingProxyIP $mirror `
-                -FrameworkUrl https://github.com/alissonsol/yuruna.git -ProjectUrl '' -GhToken ''
+                -FrameworkUrl https://github.com/alissonsol/yuruna.git -ProjectUrl '' -GitHubToken ''
         } $seedRoot $MirrorAddress
         $environment = [regex]::Match($seed.Files['yuruna-bootstrap.ps1'], '(?ms)^\s*YURUNA_HOST_ID=.*?^(?="@)')
         if (-not $environment.Success -or $environment.Value -match '__[A-Z_]+__') { throw 'The shipping seed did not render a complete host environment.' }
         $payload.seed = $environment.Value
-        $updaterPath = Join-Path $root 'guest/windows.11/windows.11.update.ps1'
+        $updaterPath = Join-Path $root 'guest/windows.11/Update-WindowsGuest.ps1'
         $updater = [IO.File]::ReadAllText($updaterPath)
         $start = $updater.IndexOf('# --- REGION: Materialize the yuruna framework and project repos')
         $end = $updater.IndexOf('$yurunaProject = Join-Path', $start)
         if ($start -lt 0 -or $end -le $start) { throw 'Cannot locate the shipping Windows framework entry point.' }
         $payload.block = $updater.Substring($start, $end - $start)
-        $sources['guest/windows.11/windows.11.update.ps1'] = (Get-FileHash $updaterPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        $sources['guest/windows.11/Update-WindowsGuest.ps1'] = (Get-FileHash $updaterPath -Algorithm SHA256).Hash.ToLowerInvariant()
         $sources['seed/bootstrap'] = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($seed.Files['yuruna-bootstrap.ps1']))).ToLowerInvariant()
         $program = @'
 $ErrorActionPreference = 'Stop'

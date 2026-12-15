@@ -21,7 +21,7 @@ under `vmStart`, `vmImage`, `vmCommunication`, `repositories`, and
 | `cycle.automaticRepair.repairAttemptLimit` | `2` | Repair attempts per failure fingerprint and repair, counted in the recovery ledger across runner restarts; a passing cycle or 24 hours re-arms it |
 | `vmStart.startTimeoutSeconds` | `120` | Wait for VM to reach running state |
 | `vmStart.bootDelaySeconds` | `15` | Extra wait after running, before tests |
-| `vmStart.testVmNamePrefix` | `"test-"` | Prefix for test VM names |
+| `vmStart.testVMNamePrefix` | `"test-"` | Prefix for test VM names |
 | `vmImage.refreshIntervalSeconds` | `604800` | Seconds between automatic re-downloads |
 | `vmImage.alwaysRedownload` | `false` | Force re-download even if image exists |
 | `vmCommunication.delayBetweenCharactersMs` | `10` | ms between keystrokes in `inputText`/`typeTextAndPressEnter` (per-step `charDelayMs` in sequences overrides this default) |
@@ -81,8 +81,8 @@ event code (`cycle.failure`, `config.smoke`).
     - `transports.resend.fromEmail`
     - `subscribers["cycle.failure"][].address` (one entry per recipient)
     - `subscribers["config.smoke"]` -- leave empty unless you want
-      `Test-Config.ps1` smoke runs to deliver mail.
-5. Run `pwsh test/Test-Config.ps1` to validate the config and dispatch a
+      `Test-RunnerConfig.ps1` smoke runs to deliver mail.
+5. Run `pwsh test/Test-RunnerConfig.ps1` to validate the config and dispatch a
    `config.smoke` event end-to-end. The file is gitignored.
 
 Legacy `secrets.resend` and `notification.toEmailAddress` keys in
@@ -116,15 +116,15 @@ value).
 The `caching-proxy-service-admin` user persists across cycles via
 `test/status/runtime/yuruna-caching-proxy-service.yml`
 (host-agnostic, gitignored, managed by
-[`test/modules/Test.CachingProxyService.psm1`](modules/Test.CachingProxyService.psm1)),
-which the cache VM's `New-VM.ps1` writes back to the vault on each
+[`test/modules/Test.CachingProxy.psm1`](modules/Test.CachingProxy.psm1)),
+which the cache VM's `New-GuestVM.ps1` writes back to the vault on each
 cycle start. The same file also carries the cache VM's IP; the
 per-platform `cache-ip.txt` breadcrumb near the VHD/raw image is no
 longer read.
 
 The test user is configured per-guest in `test/sequences/**/*.yml`
 (under `variables.username`) and mirrored as the `-Username` default
-in each host's `guest.<type>/New-VM.ps1`. Ubuntu guests carry the
+in each host's `guest.<type>/New-GuestVM.ps1`. Ubuntu guests carry the
 major version in the suffix so 24.04 and 26.04 don't collide in shared
 logs: `yuuser24` for ubuntu.server.24, `yuuser26` for ubuntu.server.26.
 Other guests use the greppable `y[aw]user1` form encoding the family in
@@ -150,7 +150,7 @@ variables:
 
 Entries there are evaluated eagerly at sequence start, in file order, so
 each entry can reference earlier entries and the built-ins
-(`${vmName}`, `${hostType}`, `${guestKey}`). Use `$$` for a literal `$`
+(`${vmName}`, `${hostPlatform}`, `${guestKey}`). Use `$$` for a literal `$`
 (in particular `$${foo}` stores the six-character literal `${foo}`).
 
 ### Username cascade + corporate identity mapping
@@ -196,12 +196,12 @@ passwords).
 # receives a fresh auto-gen password from vault[webuser] so the
 # corporate plaintext never lands in the guest's /etc/shadow.
 webuser:
-  localOsUser: webuser
+  localOSUser: webuser
   corporate:
     domain: "CORP"
     sam:    "alisson.sol"
   vaultKey:           "corp.alisson.sol"
-  localOsPasswordRef: ""
+  localOSPasswordRef: ""
 ```
 
 Inside sequences, use:
@@ -216,15 +216,15 @@ Inside sequences, use:
     the sequence-login prompt. Routed through `users.yml`'s `vaultKey`.
   - `${ext:authentication.GetLocalOsPassword(${username})}` -- password
     for the local OS account at cloud-init time. Routed through
-    `users.yml`'s `localOsPasswordRef`.
+    `users.yml`'s `localOSPasswordRef`.
 
 `users.yml` validation defaults to `strict: true`; the shipped template
 sets it false. Every logical username referenced by an active sequence
 MUST be declared, and every populated `vaultKey` MUST exist in
-`vault.yml` -- `Test-Config.ps1`
+`vault.yml` -- `Test-RunnerConfig.ps1`
 blocks the cycle on the first violation, and `Start-TestRunner.ps1`
-runs `Test-Config.ps1` automatically as a pre-cycle configuration check (bypass with
-`-NoConfigGate` for ad-hoc / in-progress edit runs).
+runs `Test-RunnerConfig.ps1` automatically as a pre-cycle configuration check (bypass with
+`-SkipPreCycleConfigCheck` for ad-hoc / in-progress edit runs).
 Side-effecting commits (e.g. `authentication.SetPassword`) use the
 `callExtension` action.
 
@@ -273,18 +273,18 @@ Debug-TestSequence mirrors the runner-side resolutions:
   the first step of the deepest prereq -- not the named sequence's
   step 1. Prereqs resolve via the standard search (framework
   `test/sequences/` and project `<RepoRoot>/project/...`).
-* `Test-Config.ps1` runs as a pre-cycle configuration check (same as Start-TestRunner).
-  Pass `-NoConfigGate` to skip while iterating on test.config.yml,
+* `Test-RunnerConfig.ps1` runs as a pre-cycle configuration check (same as Start-TestRunner).
+  Pass `-SkipPreCycleConfigCheck` to skip while iterating on test.config.yml,
   vault.yml, or users.yml edits.
 * The chain's `effectiveUsername` (cascaded top-down from the named
   sequence's `variables.username` through every prereq) is forwarded as
-  `-Username` to `New-VM`, matching the runner's same forward. The
+  `-Username` to `New-YurunaVM`, matching the runner's same forward. The
   full `effectiveVariables` map is passed as `-EffectiveVariables` to
   each `Invoke-Sequence` call so a workload-level `username: webuser`
   propagates into the baseline's `${username}` substitutions.
-* `Test-CachingProxyServiceAvailable` is consulted and the resolved URL is
-  forwarded as `-CachingProxyServiceUrl` to `New-VM`. Before that, the shared
-  `Resolve-CachingProxyServiceEndpoint` probes `vmStart.cachingProxyIPAddress` from
+* `Resolve-CachingProxyUrl` is consulted and the resolved URL is
+  forwarded as `-CachingProxyUrl` to `New-YurunaVM`. Before that, the shared
+  `Resolve-CachingProxyEndpoint` probes `vmStart.cachingProxyIPAddress` from
   test.config.yml first and `$Env:YURUNA_CACHING_PROXY_SERVICE_IP` only on its
   failure, publishing the winner into the env var (same precedence the
   runner uses).
@@ -298,14 +298,14 @@ each sequence in the chain; `-StopStep` leaves the VM running.
 
 Parameters: `-SequenceName` (required), `-StartStep` (default 1),
 `-StopStep`, `-ConfigPath`, `-VMName`, `-GuestKey`, `-ShowSensitive`,
-`-NoConfigGate`, `-NoHostService`, `-NoProjectClone`, `-logLevel`.
+`-SkipPreCycleConfigCheck`, `-NoHostService`, `-NoProjectClone`, `-LogLevel`.
 
 ## Logging knobs
 
-`-logLevel` accepts `Error|Warning|Information|Verbose|Debug`. Each level
+`-LogLevel` accepts `Error|Warning|Information|Verbose|Debug`. Each level
 shows itself plus all higher-priority streams (Error is highest); the
 default is `Information`, so the runner's progress narration reaches the
-console. Three-state resolution: cmdline `-logLevel <level>` (for the
+console. Three-state resolution: cmdline `-LogLevel <level>` (for the
 lifetime of the runner) > `logLevel` in `test.config.yml` >
 `Information`. The level maps to PowerShell's preference variables:
 
@@ -320,8 +320,8 @@ lifetime of the runner) > `logLevel` in `test.config.yml` >
 ## Status page details
 
 `http://localhost:8080/status/` polls `status.json` every 60s and
-shows pass/fail, per-guest step status (New-VM, Start-VM,
-New-VM.Resource, Start-GuestOS, Screenshots, Start-GuestWorkload),
+shows pass/fail, per-guest step status (New-YurunaVM, Start-YurunaVM,
+New-YurunaVM.Resource, Invoke-GuestOSSequence, Screenshots, Invoke-GuestWorkloadSequence),
 history, and clickable cycle-start timestamps. Stop
 the detached server with `pwsh test/service/Stop-HostService.ps1`.
 
@@ -339,6 +339,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

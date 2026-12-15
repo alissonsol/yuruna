@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b151d1-856e-48cb-8f07-88010f773bcb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -49,7 +49,7 @@ Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameCh
 # functions the stdio loop drives.
 $script:SavedNoRun = Save-YurunaTestEnvironment -Name 'YURUNA_MCP_SERVER_NO_RUN'
 $env:YURUNA_MCP_SERVER_NO_RUN = '1'
-. (Join-Path (Join-Path $TestRoot 'service') 'Start-McpServer.ps1')
+. (Join-Path (Join-Path $TestRoot 'service') 'Start-FrameworkMcpServer.ps1')
 
 <#
 .SYNOPSIS
@@ -111,7 +111,7 @@ Describe 'the core MCP server protocol' {
 
         # Only one of them discards something a repeat call cannot restore.
         $destructive = @($tools | Where-Object { $_.annotations.destructiveHint } | ForEach-Object { $_.name })
-        Assert-Equal 'yuruna_invoke_clear' ($destructive -join ',') 'exactly Invoke-Clear is destructive'
+        Assert-Equal 'yuruna_invoke_clear' ($destructive -join ',') 'exactly Remove-DeploymentResource is destructive'
     }
 
     It 'answers a notification with nothing at all' {
@@ -167,7 +167,7 @@ Describe 'the entry points that do not answer like the others' {
         Assert-Match 'problems' $out.output 'the report itself is where the problems are'
     }
 
-    It 'passes Check-DependencyVersion JSON through rather than re-wrapping it' {
+    It 'passes Compare-DependencyVersion JSON through rather than re-wrapping it' {
         # Shaped like the real emitter: a bare ARRAY of rows keyed
         # Dependency/Pinned/Latest/Status/Source/Detail. An invented envelope
         # here would parse where the real stream did not, which is exactly how
@@ -203,7 +203,7 @@ Describe 'the entry points that do not answer like the others' {
         # -AsJson the narration has to stay off stdout: ConvertFrom-Json reads
         # the whole stream, so one line of prose ahead of the document fails the
         # parse on its first character and the pass-through never fires.
-        $script = Join-Path $script:RepoRoot 'automation/Check-DependencyVersion.ps1'
+        $script = Join-Path $script:RepoRoot 'automation/Compare-DependencyVersion.ps1'
         $pwshPath = (Get-Process -ID $PID).Path
         Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -Global -DisableNameChecking
         $run = Invoke-BoundedNativeCommand -FilePath $pwshPath -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $script, '-AsJson') -TimeoutSeconds 30
@@ -292,7 +292,7 @@ Describe 'the stdio contract' {
     It 'has no listener and takes no credential' {
         # The transport IS the trust boundary. A -Listen parameter or a token
         # here would imply a boundary this server does not have.
-        $body = Get-Content -Raw -LiteralPath (Join-Path (Join-Path $TestRoot 'service') 'Start-McpServer.ps1')
+        $body = Get-Content -Raw -LiteralPath (Join-Path (Join-Path $TestRoot 'service') 'Start-FrameworkMcpServer.ps1')
         Assert-False ($body -match '(?m)^\s*\[string\]\$Listen') 'this server must never grow a listener'
         Assert-False ($body -match 'HttpListener') 'this server must never grow a listener'
         Assert-Match 'stdio' $body 'the trust model is documented in the script that relies on it'
@@ -301,7 +301,7 @@ Describe 'the stdio contract' {
 
 Describe 'a bare boolean verdict outranks the exit code' {
     It 'reads a top-level `return $false` as a failure, not a pass' {
-        # Test-Configuration takes an early `return $false` when the root set
+        # Test-DeploymentConfig takes an early `return $false` when the root set
         # will not resolve. At top level that EMITS False and exits 0, so
         # reading the exit code alone reports a validation that never ran as a
         # clean pass -- which is exactly what a smoke test caught.
@@ -344,7 +344,7 @@ Describe 'the server passes only what an entry point can bind' {
     }
 
     It 'refuses an argument the entry point does not declare' {
-        $run = Invoke-McpEntryPoint -Script 'Test-Configuration.ps1' `
+        $run = Invoke-McpEntryPoint -Script 'Test-DeploymentConfig.ps1' `
             -ScriptArgument @('-ConfigFile', '/tmp/nowhere.yml')
         try {
             Assert-NotEqual -ExcludedValue 0 -Actual $run.ExitCode `
@@ -376,7 +376,7 @@ Describe 'the server passes only what an entry point can bind' {
     }
 
     It 'still passes an argument the entry point does declare' {
-        $run = Invoke-McpEntryPoint -Script 'Test-Configuration.ps1' -ScriptArgument @('-logLevel', 'Error')
+        $run = Invoke-McpEntryPoint -Script 'Test-DeploymentConfig.ps1' -ScriptArgument @('-LogLevel', 'Error')
         try {
             Assert-NotEqual -ExcludedValue 126 -Actual $run.ExitCode 'a declared parameter must not be refused'
         } finally {
@@ -405,22 +405,22 @@ Describe 'the server passes only what an entry point can bind' {
         # which binds none and absorbs them into $args instead.
         $automation = Join-Path $script:RepoRoot 'automation'
         $cases = @(
-            @{ Script = 'Test-Configuration.ps1'; Name = 'Conf' }          # declared beats Confirm
-            @{ Script = 'Test-Configuration.ps1'; Name = 'c' }             # shortest unambiguous prefix
-            @{ Script = 'Test-Configuration.ps1'; Name = 'project_root' }
-            @{ Script = 'Test-Configuration.ps1'; Name = 'logLevel' }
-            @{ Script = 'Test-Configuration.ps1'; Name = 'Verbose' }       # no CmdletBinding: not bound
-            @{ Script = 'Test-Configuration.ps1'; Name = 'Confirm' }
-            @{ Script = 'Test-Configuration.ps1'; Name = 'ProgressAction' }
-            @{ Script = 'Test-Configuration.ps1'; Name = 'NoSuchThing' }
+            @{ Script = 'Test-DeploymentConfig.ps1'; Name = 'Conf' }          # declared beats Confirm
+            @{ Script = 'Test-DeploymentConfig.ps1'; Name = 'c' }             # shortest unambiguous prefix
+            @{ Script = 'Test-DeploymentConfig.ps1'; Name = 'ProjectRoot' }
+            @{ Script = 'Test-DeploymentConfig.ps1'; Name = 'logLevel' }
+            @{ Script = 'Test-DeploymentConfig.ps1'; Name = 'Verbose' }       # no CmdletBinding: not bound
+            @{ Script = 'Test-DeploymentConfig.ps1'; Name = 'Confirm' }
+            @{ Script = 'Test-DeploymentConfig.ps1'; Name = 'ProgressAction' }
+            @{ Script = 'Test-DeploymentConfig.ps1'; Name = 'NoSuchThing' }
             @{ Script = 'Set-HostAlias.ps1'; Name = 'H' }                  # Hostname
             @{ Script = 'Set-HostAlias.ps1'; Name = 'I' }                  # IPAddress, not InformationAction
             @{ Script = 'Set-HostAlias.ps1'; Name = 'Verbose' }            # advanced: common set exists
             @{ Script = 'Set-HostAlias.ps1'; Name = 'W' }                  # ambiguous among common names
             @{ Script = 'Get-SystemDiagnostic.ps1'; Name = 'O' }
             @{ Script = 'Get-SystemDiagnostic.ps1'; Name = 'S' }           # genuinely ambiguous
-            @{ Script = 'Check-DependencyVersion.ps1'; Name = 'P' }
-            @{ Script = 'Check-DependencyVersion.ps1'; Name = 'AsJson' }
+            @{ Script = 'Compare-DependencyVersion.ps1'; Name = 'P' }
+            @{ Script = 'Compare-DependencyVersion.ps1'; Name = 'AsJson' }
             @{ Script = 'Test-Requirement.ps1'; Name = 'Warn' }
         )
         $findings = @()
@@ -450,8 +450,8 @@ Describe 'the server passes only what an entry point can bind' {
 
     It 'ignores values and reports only names' {
         $unbound = @(Get-UnboundParameterName `
-            -ScriptPath (Join-Path $script:RepoRoot 'automation/Test-Configuration.ps1') `
-            -Argument @('-project_root', '-not-a-switch-just-a-value', '-logLevel:Error'))
+            -ScriptPath (Join-Path $script:RepoRoot 'automation/Test-DeploymentConfig.ps1') `
+            -Argument @('-ProjectRoot', '-not-a-switch-just-a-value', '-LogLevel:Error'))
         Assert-Equal -Expected 1 -Actual $unbound.Count 'only the one undeclared name counts'
         Assert-StringEqual -Expected 'not-a-switch-just-a-value' -Actual $unbound[0]
     }
@@ -463,7 +463,7 @@ Describe 'the transcript pointer is decided, not discovered' {
         # printed. Reading the source is the assertion here because the
         # alternative -- matching a word in rendered output -- leaves no trace
         # a behavior test can see until a host changes language.
-        $source = [IO.File]::ReadAllText((Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSCommandPath)) 'service') 'Start-McpServer.ps1'))
+        $source = [IO.File]::ReadAllText((Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSCommandPath)) 'service') 'Start-FrameworkMcpServer.ps1'))
         Assert-Match 'YURUNA_TRANSCRIPT_PATH' $source 'the server has to name the file it will read'
         # Any comparison against a transcript-shaped literal, however it is
         # spelled. Pinning one formatting of the statement
@@ -552,10 +552,10 @@ Describe 'the transcript pointer is decided, not discovered' {
         # server just stops finding one.
         $automation = Join-Path $script:RepoRoot 'automation'
         # An entry point starts its transcript itself or through
-        # Invoke-YurunaEntrypoint, which starts it at the path the entry point
+        # Invoke-YurunaEntryPoint, which starts it at the path the entry point
         # resolved.
         $writers = @(Get-ChildItem -Path $automation -Filter '*.ps1' | Where-Object {
-                [IO.File]::ReadAllText($_.FullName) -match '(?m)^\$null = Start-Transcript |Invoke-YurunaEntrypoint -TranscriptFile \$transcriptFileName' })
+                [IO.File]::ReadAllText($_.FullName) -match '(?m)^\$null = Start-Transcript |Invoke-YurunaEntryPoint -TranscriptFile \$transcriptFileName' })
         Assert-True ($writers.Count -ge 6) "expected the transcript-writing entry points, found $($writers.Count)"
         foreach ($writer in $writers) {
             $text = [IO.File]::ReadAllText($writer.FullName)

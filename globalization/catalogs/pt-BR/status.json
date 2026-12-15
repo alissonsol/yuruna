@@ -213,8 +213,8 @@
       "message": "test.config.yml não foi encontrado"
     },
     "status.api_test_configservicesync_test_config_could_not_be_loaded_084ff97c": {
-      "sourceHash": "1bf65453b3fabc5caae1e8f039c0835af7258ce87839fbe84fe2465cc6c203d8",
-      "message": "Test.ConfigServiceSync / Test.Config não pôde ser carregado no espaço de execução do servidor (ver runtime/server.err)"
+      "sourceHash": "135881d364da276c79400dcca2c32dd4e58c11bb404905d5ce99bcf655fa928c",
+      "message": "Test.HostConfigSync / Test.Config não pôde ser carregado no espaço de execução do servidor (ver runtime/server.err)"
     },
     "status.api_test_poolstorage_test_config_could_not_be_loaded_in_th_108a1c6c": {
       "sourceHash": "fc160d5572b841b246d7aa0f50d908358a4f7fa940025beb664ea94600f8a0db",
@@ -361,7 +361,7 @@
       "origin": "machine"
     },
     "status.config_field_cleanupvmnameprefixes": {
-      "sourceHash": "afd97afac733f7d797558617b33b2679e0f087199cfbd017dd6f1fa94c84d74d",
+      "sourceHash": "f268c0059e6f52e5f8cadbee2798a6df5a4bc5284e3e8a1caf098f872840ea99",
       "message": "limpezaVmNamePrefixes"
     },
     "status.config_field_configservice": {
@@ -584,8 +584,8 @@
       "origin": "machine"
     },
     "status.config_field_testvmnameprefix": {
-      "sourceHash": "ed00b46d2b5f3dce4947e83f3c8b27c1d9b8cd77b6ef7fec049bbc64e647deb4",
-      "message": "testVmNamePrefix"
+      "sourceHash": "10ec26771d09b1b882be71779d5758157980980d276e49f8d82032d1d5dce420",
+      "message": "testVMNamePrefix"
     },
     "status.config_field_timeoutseconds": {
       "sourceHash": "854d79e1e04e259cf662f45b150229693897e89d17dd360cc0bd8e09707d424e",
@@ -672,7 +672,7 @@
       "message": "configuração da rota de controlo"
     },
     "status.control_this_host_has_no_lab_auth_token_so_remote_control_is_l_f0440f80": {
-      "sourceHash": "f3754c5ce41e55366dc86a79e833bc4c8a12112afbeab102569ee23c7689b673",
+      "sourceHash": "0889e186a04309aa098f8a5e32fce8365620da341a7144b78d0cb0390aec17b5",
       "message": "Esta máquina não tem chave de autenticação interna, então o controle remoto é somente loopback. Abra esta página como {address} na máquina, ou inscreva-a: {command} <code from the dashboard’s Lab token tile>. Veja {documentation}"
     },
     "status.control_verifier_unavailable": {
@@ -1128,6 +1128,11 @@
       "sourceHash": "5bcd42ec532198b3cfadb3ad420950293063cfc60667bd027dde6655d56f53c2",
       "message": "Páginas"
     },
+    "status.partial_coverage": {
+      "sourceHash": "0709ba0ad328b1c7cc94363899800801fbbabc2b6a03581aeb2954e154a1b64d",
+      "message": "Aprovação parcial · Execuções de convidados ignoradas por quarentena: {count}",
+      "origin": "machine"
+    },
     "status.pause": {
       "sourceHash": "7446f89b513b523ea139f2df7407dcb5aded089c4f435075e5d01be21d51af59",
       "message": "Pausa"
@@ -1438,8 +1443,8 @@
       "message": "A prova de controlo expirou."
     },
     "status.the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif": {
-      "sourceHash": "3b55d5593c5b0a089fde510d9978ff59dd79243e75ab1a48fdef6547f7da484d",
-      "message": "A prova de controle foi rejeitada. Ela pode ter sido cunhada com uma chave de autenticação interna diferente da que este hospedeiro mantém; a nova inscrição com test/lab/Set-LabToken.ps1 as realinha."
+      "sourceHash": "81c86a4045c7916d39208e4917264f37bb34b4fd68cc5ed4bf750548bd0b75eb",
+      "message": "A prova de controle foi rejeitada. Ela pode ter sido cunhada com uma chave de autenticação interna diferente da que este hospedeiro mantém; a nova inscrição com test/lab/Register-LabHost.ps1 as realinha."
     },
     "status.the_host_could_not_load_its_control_proof_verifier_check_the_stat": {
       "sourceHash": "bc6d9b42da314c7549123464acc64a94bd7b95fea2a4caf265e85a6279ea8519",
@@ -1606,7 +1611,7 @@
       "message": "nenhum controlador do hospedeiro está em execução neste hospedeiro; nada foi enfileirado"
     },
     "status.api_host_update_proof_missing": {
-      "sourceHash": "d57443eabd3ab6f05d0aaef27c46a7ede031914f00fe5d83f8b5a1b61dfcfada",
+      "sourceHash": "b60de4e368df9804951808e09079230c1ab7a713194fb0239a49740158b9167e",
       "origin": "machine",
       "message": "uma atualização de hospedeiro vinda de outra máquina precisa de uma prova de atualização do pool-control; nada foi enfileirado"
     },
@@ -1696,40 +1701,40 @@
       "message": "Este reparo exige uma prova de reparo que esta página não tem ({reason}). Use a página de status no próprio hospedeiro ou a ação de reparo do controle do grupo."
     },
     "status.host_repair_busy": {
-      "sourceHash": "d87a43b80ae07a3e48e62acfbd4b6f6c76f13490c38c522a2d6fb6bf917f25b7",
-      "message": "Outro reparo do hospedeiro ({requestId}) está em andamento; exibindo o progresso dele."
+      "sourceHash": "d64fdf15847e054dbbf951b7b8b01619d6c012cd3850e67e65fcf1aed2fa92ae",
+      "message": "Outro reparo do hospedeiro ({requestID}) está em andamento; exibindo o progresso dele."
     },
     "status.host_repair_check_host": {
       "sourceHash": "659c5327da85ee79077b96637dfdd4b3f59b10bb77eefc80de421cd9187fd8cd",
       "message": "No hospedeiro, execute pwsh test/lab/Invoke-HostRepair.ps1 -WhatIf para ver o estado atual."
     },
     "status.host_repair_closed": {
-      "sourceHash": "baae55105a8aa087f6b6ff1b49f6c071ababbbe41d1adeeea47e0763a0482935",
-      "message": "A solicitação {requestId} já foi encerrada ({state}); inicie um novo reparo."
+      "sourceHash": "9f76de18902d32c79696247bf03fd36240ddf14ee9e75f61b000102b8a350106",
+      "message": "A solicitação {requestID} já foi encerrada ({state}); inicie um novo reparo."
     },
     "status.host_repair_confirm": {
-      "sourceHash": "ead7f8a4194abc01685cb12d72775490267140c462f57d77287f29c257dfda7c",
-      "message": "Reparar este hospedeiro, até a etapa {ceiling}? As VMs convidadas neste hospedeiro podem ser suspensas ou reiniciadas enquanto o hipervisor se recupera, e o executor será reiniciado. Isso pode levar até {minutes} minutos."
+      "sourceHash": "13ed670ba7fb79d9baf134f179a857f8cdb62111c3fe14a8047806c7097ebebb",
+      "message": "Reparar este hospedeiro, até a etapa {ceiling}? Os convidados neste hospedeiro podem ser suspensos ou reiniciados enquanto o hipervisor se recupera, e o executor será reiniciado. Isso pode levar até {minutes} minutos."
     },
     "status.host_request_conflict": {
-      "sourceHash": "5b355c49f1237c7f73556c4d8f848df51528e3916d9526e48df3742dd0d63803",
-      "message": "A solicitação {requestId} já foi enviada com configurações diferentes; inicie uma nova solicitação."
+      "sourceHash": "1eb0df50e5e2d3b2a7334534c3e1691322b391fcd0841fc8585bf9c84f129927",
+      "message": "A solicitação {requestID} já foi enviada com configurações diferentes; inicie uma nova solicitação."
     },
     "status.host_repair_launcher_failed": {
       "sourceHash": "994f497817540e04cff3769e9d0fdbca447b5e904c14849e36887da45b5f2cde",
       "message": "O hospedeiro não pôde iniciar o processo de reparo. A solicitação foi mantida; selecione Tentar novamente para iniciá-la de novo."
     },
     "status.host_repair_lost": {
-      "sourceHash": "9176ee0a54140eee431554c5683b0cffd1ca49beac3071776d65189dffab2403",
-      "message": "Reparo {requestId}: nenhum resultado após {seconds} segundos, ou uma solicitação posterior substituiu o relatório dele. Selecione Tentar novamente para perguntar ao hospedeiro como ele terminou, ou Reparar hospedeiro para iniciar um novo."
+      "sourceHash": "67c1532a172bc898e0fdb9d9cfb81b9831d0e43e696688b7b3b8cbf03d80bc2b",
+      "message": "Reparo {requestID}: nenhum resultado após {seconds} segundos, ou uma solicitação posterior substituiu o relatório dele. Selecione Tentar novamente para perguntar ao hospedeiro como ele terminou, ou Reparar hospedeiro para iniciar um novo."
     },
     "status.host_repair_note": {
-      "sourceHash": "fa82cecdb5d604a7286426a49de9308af9d5a5908b26b70783e4505b767a8b84",
-      "message": "Repara um executor ou hipervisor travado neste hospedeiro. As VMs convidadas neste hospedeiro podem ser suspensas ou reiniciadas enquanto o hipervisor se recupera."
+      "sourceHash": "e6ee3a587782cffca7916e875c09a5ede2f22f56168e2cbd82c52c37015fad39",
+      "message": "Repara um executor ou hipervisor travado neste hospedeiro. Os convidados neste hospedeiro podem ser suspensos ou reiniciados enquanto o hipervisor se recupera."
     },
     "status.host_repair_progress": {
-      "sourceHash": "94b666f914742f7e4ee236debf13bd30430756593042fcb196e029d643d5e1f4",
-      "message": "Reparo {requestId}: etapa {step} de {count} ({stepName}), até {remainingSeconds} segundos restantes."
+      "sourceHash": "5f0c69860d096c3ce258fccac063046ec79e3ae7f4e4da9c11b8d4472f8337f0",
+      "message": "Reparo {requestID}: etapa {step} de {count} ({stepName}), até {remainingSeconds} segundos restantes."
     },
     "status.host_repair_recovery_pending": {
       "sourceHash": "632685d9060f0e984594d41435c2d9dac5d7acfe23ff715be3f8fecda1123e37",
@@ -1748,8 +1753,8 @@
       "message": "Tentar novamente"
     },
     "status.host_repair_stale": {
-      "sourceHash": "1d73bfe180882e2a2fa2998768751746238af2dc797c7f021a8117feab1295f3",
-      "message": "Reparo {requestId}: nenhum relatório de progresso há {seconds} segundos. O processo de trabalho pode ter parado; verifique o hospedeiro antes de iniciar outro reparo."
+      "sourceHash": "7385ae2ed057fcc8bba41e60d3c2847c316986cfea05d79cd6bc769f692a55d5",
+      "message": "Reparo {requestID}: nenhum relatório de progresso há {seconds} segundos. O processo de trabalho pode ter parado; verifique o hospedeiro antes de iniciar outro reparo."
     },
     "status.host_repair_start": {
       "sourceHash": "410a3c507e856517fee16e200e4a93b9e9fd91f4e52bcdf69572dde63ab93f73",
@@ -1772,44 +1777,44 @@
       "message": "O reparo do hospedeiro não está disponível neste hospedeiro ({reason})."
     },
     "status.host_repair_verdict_abandoned": {
-      "sourceHash": "ef252fdf2668508a3a41b314e0fb73d5c65f179ffa7324ef2d6d8bb8f26d186c",
-      "message": "O reparo {requestId} foi abandonado após tentativas repetidas; o registro de recuperação dele é mantido no hospedeiro."
+      "sourceHash": "1f638892b260979ce9052144a9a4cd58cfca9a7c488e08931d4b3b95c822cba3",
+      "message": "O reparo {requestID} foi abandonado após tentativas repetidas; o registro de recuperação dele é mantido no hospedeiro."
     },
     "status.host_repair_verdict_already_healthy": {
-      "sourceHash": "eac5b2d59af889aa14bc3273020adaa6a5f1fcf625d1fedd2f3adff3ddda930f",
-      "message": "Reparo {requestId} concluído: o hospedeiro já estava íntegro, então nada foi alterado."
+      "sourceHash": "406d038dd2c868d33adbbfa8eb10bc7d2fc5e28767121ea279f633f21c24e9ce",
+      "message": "Reparo {requestID} concluído: o hospedeiro já estava íntegro, então nada foi alterado."
     },
     "status.host_repair_verdict_failed": {
-      "sourceHash": "28cdc32b23487f7455cded4d0068d48f50e8e1c2d7cc6bdb0a1c3f162eccc552",
-      "message": "O reparo {requestId} falhou ({reason})."
+      "sourceHash": "1b08ea11d42ac18da9f00caa728bce9e390f50f025b4ffa0499e61b71bd9cb3f",
+      "message": "O reparo {requestID} falhou ({reason})."
     },
     "status.host_repair_verdict_partial": {
-      "sourceHash": "3a0ee9fee4add5465625869c3de7be6eb8721a154013e3dec4407c57cdc34071",
-      "message": "O reparo {requestId} terminou incompleto ({reason}); alguns serviços ou o executor ainda precisam de atenção."
+      "sourceHash": "1b02f0663038d95302c18cc93186f1d60e4e638f4a0f731b44cae09fe3326edb",
+      "message": "O reparo {requestID} terminou incompleto ({reason}); alguns serviços ou o executor ainda precisam de atenção."
     },
     "status.host_repair_verdict_refused": {
-      "sourceHash": "c092ca374a5d6635f46e5a26d125fa6d3f1f3a9b7c9b168130277e2f996d3629",
-      "message": "O reparo {requestId} foi recusado antes de qualquer alteração ({reason})."
+      "sourceHash": "b91ab4628956c4c12b6451b9ebb7173f84cacd974fae45173f18aac5df8b5366",
+      "message": "O reparo {requestID} foi recusado antes de qualquer alteração ({reason})."
     },
     "status.host_repair_verdict_repaired": {
-      "sourceHash": "81da0fe8852721597970647747dcb168e4e5f544639290e3e2cee0c3fc7a37ef",
-      "message": "Reparo {requestId} concluído: o hospedeiro foi reparado e o executor está pronto."
+      "sourceHash": "7fbc66a807aee957cf3e7962eefe4a5c9b9635c81e12ed29992fa62aa42a6235",
+      "message": "Reparo {requestID} concluído: o hospedeiro foi reparado e o executor está pronto."
     },
     "status.host_repair_verdict_still_unresponsive": {
-      "sourceHash": "f18f4a7c10469962b6d01d1876133fcaa0d3acab904ccfeb0c9ab15e38f31f89",
-      "message": "Reparo {requestId} encerrado: o hipervisor ainda não responde."
+      "sourceHash": "6e644a3ac3c131f59e8c4e8443152ac23b1b03a2373898ef9936393e32d41e56",
+      "message": "Reparo {requestID} encerrado: o hipervisor ainda não responde."
     },
     "status.host_repair_verdict_unknown": {
-      "sourceHash": "8004e636a79b633329f9b32f0bd9e973376fbca1672d337bfebb188b559f7f3e",
-      "message": "O reparo {requestId} terminou com um resultado que esta página não reconhece ({verdict})."
+      "sourceHash": "13885f683dc3924bfcb0779b0f260f664e2bd80f1837bbfc7b158ff79f1ec06f",
+      "message": "O reparo {requestID} terminou com um resultado que esta página não reconhece ({verdict})."
     },
     "status.host_repair_waiting": {
-      "sourceHash": "574e1ef800ac38535993036b6a60e9bad110e21676bb3b698d95c5f5a93ef9cb",
-      "message": "O reparo {requestId} foi aceito; aguardando o primeiro relatório do worker."
+      "sourceHash": "3f4ab93d9ea5d1f059da150f7100271d231affaf76071ea9618dec78ae01c14a",
+      "message": "O reparo {requestID} foi aceito; aguardando o primeiro relatório do worker."
     },
     "status.host_repair_waiting_long": {
-      "sourceHash": "59ddef9d78cff8a81bb57b1e9e1047f5257a3e9e2308c8c2db727c66d2d897c6",
-      "message": "Reparo {requestId}: nenhum relatório após {seconds} segundos. O worker pode ter falhado ao iniciar; verifique o hospedeiro."
+      "sourceHash": "90f660987d1463c4c8232ce98dc79990e807492a4fcc45bf34809930590b13b2",
+      "message": "Reparo {requestID}: nenhum relatório após {seconds} segundos. O worker pode ter falhado ao iniciar; verifique o hospedeiro."
     },
     "status.host_update_title": {
       "sourceHash": "457ab3a744fa8aed5c01f6cc2f3922d8656e541b4c521a18767768f1c4f82a3b",
@@ -1845,14 +1850,14 @@
       "message": "O ciclo em execução já dura {elapsed}; ciclos recentes levaram cerca de {median}."
     },
     "status.host_update_unavailable": {
-      "sourceHash": "e3f93355b484bb498afc62f91bf660b788738bfbbfbd1c8857609a530d2c14f7",
+      "sourceHash": "39c4d0427e93834cc68276100588c55380689275e2ece10ae31d2df6a92aaffd",
       "origin": "machine",
       "select": {
         "variants": {
           "controller_absent": "Nenhum controlador de hospedeiro está em execução aqui. Para configurar um, execute no hospedeiro: {command}",
           "controller_absent_macos": "Nenhum controlador de hospedeiro está em execução aqui. No macOS, o início do executor o inicia: execute {runner} em um terminal da sessão da área de trabalho, ou pare um executor em execução após seu ciclo e inicie-o de novo dessa forma. Em um hospedeiro nunca preparado para atualizações de hospedeiro, execute {command} primeiro.",
           "controller_absent_gate": "Uma atualização de hospedeiro retém o executor deste hospedeiro e nenhum controlador de hospedeiro está em execução. Execute {runner} mais uma vez em um terminal da sessão da área de trabalho e deixe como está um executor em execução: esse início para no portão do executor e inicia o controlador, que continua a atualização.",
-          "host_type": "Atualizações de hospedeiro ainda não estão disponíveis neste tipo de hospedeiro.",
+          "host_type": "Atualizações de hospedeiro ainda não estão disponíveis nesta plataforma de hospedeiro.",
           "journal_unreadable": "O hospedeiro não consegue ler seu diário de operações; verifique o hospedeiro.",
           "session_unusable": "A sessão do controlador do hospedeiro não consegue iniciar um executor funcional: ela não é a sessão da área de trabalho, ou falta ali uma permissão de privacidade. No hospedeiro, encerre a sessão yuruna-controller com {tmux} (no screen, encerre a sessão yuruna-controller que {screen} lista), pare um executor em execução após seu ciclo e inicie o executor de novo em um terminal da sessão da área de trabalho que tenha as permissões.",
           "listener_dependency_missing": "O serviço do hospedeiro não carregou o que as atualizações de hospedeiro exigem; reinicie-o no hospedeiro.",
@@ -1868,35 +1873,35 @@
       "message": "Atualizar hospedeiro abre o pool-control em {url}, que assina a solicitação e traz você de volta aqui."
     },
     "status.host_update_busy": {
-      "sourceHash": "bb34582769153c86cb9ca71b0e953e376c1179614a0d986cdc03a1b078a6c5a8",
+      "sourceHash": "92e402cddd173217095928e2583f8e35d47c0507ba2a706c9d98c095b6745372",
       "select": {
         "variants": {
-          "host_update": "Outra atualização de hospedeiro ({requestId}) está em andamento; mostrando o progresso dela.",
-          "host_repair": "Um reparo do hospedeiro ({requestId}) está em andamento; tente novamente quando ele terminar.",
+          "host_update": "Outra atualização de hospedeiro ({requestID}) está em andamento; mostrando o progresso dela.",
+          "host_repair": "Um reparo do hospedeiro ({requestID}) está em andamento; tente novamente quando ele terminar.",
           "other": "Uma solicitação de início de ciclo está em andamento; tente novamente quando ela terminar."
         }
       }
     },
     "status.host_update_blocks": {
-      "sourceHash": "18feb95e63ff704bd3d65f48902157d6f0b1eb7933e631f94d95a859f5e7ea95",
-      "message": "Uma atualização de hospedeiro ({requestId}) está em andamento; tente novamente quando ela terminar.",
+      "sourceHash": "d543c1b630c609a02f836d6840149265db819633b246d3c1f9f121f5d7bb2e0c",
+      "message": "Uma atualização de hospedeiro ({requestID}) está em andamento; tente novamente quando ela terminar.",
       "origin": "machine"
     },
     "status.host_update_queued": {
-      "sourceHash": "473c787be3d6c5584ea2d5fe007c7d119eea2fccb675f8241a91a5f5577e3af5",
-      "message": "A atualização de hospedeiro {requestId} está na fila; ela começa quando o ciclo em execução termina."
+      "sourceHash": "12c0fc2f81d08d2b1fe3f9799f4b5280576ec5048f9fb621f5b0f451b0e0ad2c",
+      "message": "A atualização de hospedeiro {requestID} está na fila; ela começa quando o ciclo em execução termina."
     },
     "status.host_update_progress": {
-      "sourceHash": "e85fd925020af7e2190a6c8f60bfdf79726f32926525823730937b4e39650043",
-      "message": "Atualização de hospedeiro {requestId}: fase {index} de {count} ({phase}), limitada a {bound}."
+      "sourceHash": "a45c988d8577bb88ede94a70c28a0f4aa4692cf691c3d60a5941e4da96f9b3be",
+      "message": "Atualização de hospedeiro {requestID}: fase {index} de {count} ({phase}), limitada a {bound}."
     },
     "status.host_update_stale": {
-      "sourceHash": "e41cbc66b300a3f3a9f716e75720c48c4d291fe787a85c95372fe9a2a6286632",
-      "message": "Atualização de hospedeiro {requestId}: nenhum relatório há {seconds} segundos; verifique o hospedeiro."
+      "sourceHash": "a6facd120f16870df2adc4410eb937a1e110e63cf7c5d1a0704c80d8e3346fb5",
+      "message": "Atualização de hospedeiro {requestID}: nenhum relatório há {seconds} segundos; verifique o hospedeiro."
     },
     "status.host_update_lost": {
-      "sourceHash": "b44daaa38cc437cfa71ef3c0dc7dd9b8711e9244093290f877518fa00a3b397d",
-      "message": "Atualização de hospedeiro {requestId}: o hospedeiro não a reporta mais, então o resultado é desconhecido aqui; verifique o hospedeiro."
+      "sourceHash": "a21b09b694db9d7175f477b326abdd4e33beb8b5bce8d82cc044800e70d8b9e7",
+      "message": "Atualização de hospedeiro {requestID}: o hospedeiro não a reporta mais, então o resultado é desconhecido aqui; verifique o hospedeiro."
     },
     "status.host_update_countdown": {
       "sourceHash": "8a939936057ecd2a27354de738148cf50a3ef3bccba2ebe4b43a52547ea59a0e",
@@ -1904,28 +1909,28 @@
       "message": "O serviço do hospedeiro está reiniciando; previsto de volta em {seconds} segundos."
     },
     "status.host_update_verdict": {
-      "sourceHash": "1e517ff2584e6acb88a7bbf7a4b2ed08f9fc9e2d98dc41e2265880a6c3af0983",
+      "sourceHash": "1d0d6735ef180eb985de20ccf9109a7e46457f58fc00bc5734a7b92fb42368dd",
       "origin": "machine",
       "select": {
         "variants": {
-          "refused": "A atualização de hospedeiro {requestId} foi recusada; nada mudou ({reason}).",
-          "drain_timeout": "A atualização de hospedeiro {requestId} desistiu: o ciclo em execução durou mais que a espera. Nada mudou.",
-          "stop_failed": "Atualização de hospedeiro {requestId}: não foi possível parar o executor, então nada foi iniciado.",
-          "recovering": "Atualização de hospedeiro {requestId}: o executor ainda não está em execução; o hospedeiro continua tentando ({reason}).",
-          "recovering_without_controller": "Atualização de hospedeiro {requestId}: o executor ainda não está em execução ({reason}), e nenhum controlador de hospedeiro está em execução para tentar de novo.",
-          "released": "A atualização de hospedeiro {requestId} foi liberada no hospedeiro.",
-          "superseded": "A atualização de hospedeiro {requestId} foi assumida por {supersededBy}.",
-          "failed_restored": "A atualização de hospedeiro {requestId} não foi concluída ({reason}); o hospedeiro foi restaurado.",
-          "reboot_required": "A atualização de hospedeiro {requestId} terminou, mas o Windows precisa reiniciar antes que o hipervisor possa ser executado, então o executor não foi iniciado.",
-          "updated_not_started": "A atualização de hospedeiro {requestId} terminou; o executor estava parado antes dela, então não foi iniciado.",
-          "updated_with_remarks": "A atualização de hospedeiro {requestId} terminou com observações; o executor executa o código atual.",
-          "updated": "A atualização de hospedeiro {requestId} terminou; o executor executa o código atual.",
-          "other": "A atualização de hospedeiro {requestId} terminou com um resultado que esta página não reconhece ({verdict})."
+          "refused": "A atualização de hospedeiro {requestID} foi recusada; nada mudou ({reason}).",
+          "drain_timeout": "A atualização de hospedeiro {requestID} desistiu: o ciclo em execução durou mais que a espera. Nada mudou.",
+          "stop_failed": "Atualização de hospedeiro {requestID}: não foi possível parar o executor, então nada foi iniciado.",
+          "recovering": "Atualização de hospedeiro {requestID}: o executor ainda não está em execução; o hospedeiro continua tentando ({reason}).",
+          "recovering_without_controller": "Atualização de hospedeiro {requestID}: o executor ainda não está em execução ({reason}), e nenhum controlador de hospedeiro está em execução para tentar de novo.",
+          "released": "A atualização de hospedeiro {requestID} foi liberada no hospedeiro.",
+          "superseded": "A atualização de hospedeiro {requestID} foi assumida por {supersededBy}.",
+          "failed_restored": "A atualização de hospedeiro {requestID} não foi concluída ({reason}); o hospedeiro foi restaurado.",
+          "reboot_required": "A atualização de hospedeiro {requestID} terminou, mas o Windows precisa reiniciar antes que o hipervisor possa ser executado, então o executor não foi iniciado.",
+          "updated_not_started": "A atualização de hospedeiro {requestID} terminou; o executor estava parado antes dela, então não foi iniciado.",
+          "updated_with_remarks": "A atualização de hospedeiro {requestID} terminou com observações; o executor executa o código atual.",
+          "updated": "A atualização de hospedeiro {requestID} terminou; o executor executa o código atual.",
+          "other": "A atualização de hospedeiro {requestID} terminou com um resultado que esta página não reconhece ({verdict})."
         }
       }
     },
     "status.host_update_action": {
-      "sourceHash": "0649f69cf0cd5a07eb4270eb0a4e9aa37873f04e336102880fcf417fb34884ad",
+      "sourceHash": "3582e3bbb7d68cbf36e458af7c95c99db30745121a48f110a7ca55d10c959dad",
       "origin": "machine",
       "select": {
         "variants": {
@@ -1976,8 +1981,8 @@
       }
     },
     "status.start_cycle_blocked_by_repair": {
-      "sourceHash": "8b75bd585d19d255c80e59fb8ff310733a0dd8891818d938036be3ee7455c4ff",
-      "message": "Um reparo do hospedeiro ({requestId}) está em andamento; o ciclo não pode iniciar até que ele termine.",
+      "sourceHash": "dacbabdafca3b1e96fd1b53739901d8f31e6b5ec54fd7cd8edb1f7502076fafb",
+      "message": "Um reparo do hospedeiro ({requestID}) está em andamento; o ciclo não pode iniciar até que ele termine.",
       "origin": "machine"
     },
     "status.start_cycle_cycle_restarted": {

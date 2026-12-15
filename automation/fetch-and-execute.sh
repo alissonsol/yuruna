@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.13
+# Version: 2026.12.14
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 4293fe9e-c743-4e9d-b6c1-586585bfa3d1
@@ -150,7 +150,7 @@ resolve_fetch_source() {
         >&2 echo ""
         >&2 echo "!! HOST UNREACHABLE"
         >&2 echo "!!   url:     http://${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}/livecheck"
-        >&2 echo "!!   source:  /etc/yuruna/host.env (provisioned at New-VM time)"
+        >&2 echo "!!   source:  /etc/yuruna/host.env (provisioned at New-YurunaVM time)"
         >&2 echo "!!   probe:   wget --no-proxy --timeout=2 -O /dev/null, ${_probe_rounds} attempts"
         >&2 echo "!!            ${_probe_gap}s apart -> no response to any of them. A path still"
         >&2 echo "!!            settling answers inside that spread, so this is a host or"
@@ -166,7 +166,7 @@ resolve_fetch_source() {
         # Report the directory lookup already attempted, including missing coordinates.
         if [ -r /usr/local/lib/yuruna/yuruna-host-locate.sh ]; then
             >&2 echo "!!   lookup:  asked the pool directory at ${YURUNA_CACHING_PROXY_SERVICE_IP:-(no caching proxy seeded)}:9400"
-            >&2 echo "!!            for hostId ${YURUNA_HOST_ID:-(none seeded)} -- no address this guest can"
+            >&2 echo "!!            for hostID ${YURUNA_HOST_ID:-(none seeded)} -- no address this guest can"
             >&2 echo "!!            reach came back, so a renumbered host is already ruled out"
             >&2 echo "!!            unless the directory itself is stale or unreachable."
         fi
@@ -664,7 +664,7 @@ if [ "$FETCH_SOURCE" = 'github' ] && [ -z "${GH_TOKEN:-}" ]; then
     echo "!!           column for this host. DENIED means the credential cannot"
     echo "!!           read the project its pool assigned, and no retry fixes"
     echo "!!           that; unreachable means network rather than permission."
-    echo "!!           standalone: run 'pwsh test/Test-Config.ps1' on the host."
+    echo "!!           standalone: run 'pwsh test/Test-RunnerConfig.ps1' on the host."
     echo ""
 fi
 
@@ -747,7 +747,7 @@ if [ "$wget_rc" -ne 0 ] || [ "$byte_count" -eq 0 ]; then
                     echo "!!               'Project' column. DENIED means its credential"
                     echo "!!               cannot read the assigned project and no retry"
                     echo "!!               fixes that; unreachable means network instead."
-                    echo "!!               Standalone: run 'pwsh test/Test-Config.ps1'."
+                    echo "!!               Standalone: run 'pwsh test/Test-RunnerConfig.ps1'."
                 fi
                 echo "!!   check:      is that commit pushed to the remote? a commit that"
                 echo "!!               exists only on the host cannot be fetched from GitHub."

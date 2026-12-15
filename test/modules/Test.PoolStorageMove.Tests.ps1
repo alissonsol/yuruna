@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d76e1e-670d-4849-af41-08ce879f3532
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,7 +34,7 @@
       * writing the ledger after the delete leaves a killed delete looking pending,
         so the folder is neither swept nor re-archived.
 
-    These tests drive the real Invoke-PoolStorageDrain against a local directory
+    These tests drive the real Invoke-PoolStorageReplication against a local directory
     standing in for the mounted share -- the mount is the one part not exercised
     here, and it is the part every other poolStorage suite already covers.
 
@@ -213,18 +213,18 @@ Describe 'Test-PoolStorageCycleCopy (shape verification)' {
     }
 }
 
-Describe 'Invoke-PoolStorageDrain -MoveLogs (the commit sequence)' {
+Describe 'Invoke-PoolStorageReplication -MoveLogs (the commit sequence)' {
     It 'copies, commits with the sentinel, records the ledger, and deletes the local folder' {
         $f = Get-MoveFixture
         try {
             Enable-MoveStub
             $cycle = '000001.2026-08-16.10-00-00.HOSTID'
-            $r = Invoke-PoolStorageDrain -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
+            $r = Invoke-PoolStorageReplication -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
                 -Config (Get-MoveConfigDoc -Fixture $f) -MoveLogs -NoLock -Confirm:$false
             Assert-Equal -Expected 1 -Actual $r.moved -Because 'one cycle moved'
             Assert-Equal -Expected 1 -Actual $r.deleted -Because 'its local folder deleted'
             $dest = Get-ArchivedCyclePath -Fixture $f -HostID $script:HOSTID -Cycle $cycle
-            Assert-True (Test-Path -LiteralPath $dest) 'archived under hosts/<hostId>/cycles/'
+            Assert-True (Test-Path -LiteralPath $dest) 'archived under hosts/<hostID>/cycles/'
             Assert-True (Test-Path -LiteralPath (Join-Path $dest '.yuruna-complete')) 'sentinel committed'
             Assert-True (Test-Path -LiteralPath (Join-Path $dest "$cycle.html")) 'artifacts archived'
             Assert-True (Test-Path -LiteralPath (Join-Path $dest 'guest-1/diag.txt')) 'nested artifacts archived'
@@ -236,7 +236,7 @@ Describe 'Invoke-PoolStorageDrain -MoveLogs (the commit sequence)' {
         $f = Get-MoveFixture -Cycles @('000002.2026-08-16.11-00-00.HOSTID') -Suffix '.incomplete'
         try {
             Enable-MoveStub
-            $r = Invoke-PoolStorageDrain -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
+            $r = Invoke-PoolStorageReplication -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
                 -Config (Get-MoveConfigDoc -Fixture $f) -MoveLogs -NoLock -Confirm:$false
             Assert-Equal -Expected 0 -Actual $r.moved -Because 'the running cycle is not archived'
             Assert-Equal -Expected 0 -Actual $r.deleted -Because 'and certainly not deleted'
@@ -261,7 +261,7 @@ Describe 'Invoke-PoolStorageDrain -MoveLogs (the commit sequence)' {
             # A half-deleted local source, exactly as an interrupted delete leaves it.
             Remove-Item -LiteralPath (Join-Path $f.LogDir "$cycle/guest-1/diag.txt") -Force
 
-            $r = Invoke-PoolStorageDrain -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
+            $r = Invoke-PoolStorageReplication -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
                 -Config (Get-MoveConfigDoc -Fixture $f) -MoveLogs -NoLock -Confirm:$false
             Assert-Equal -Expected 1 -Actual $r.moved -Because 'the committed archive is adopted'
             Assert-True (Test-Path -LiteralPath (Join-Path $dest '.yuruna-complete')) 'THE ARCHIVE SURVIVED'
@@ -284,7 +284,7 @@ Describe 'Invoke-PoolStorageDrain -MoveLogs (the commit sequence)' {
             $ledger = [ordered]@{ replicated = [ordered]@{ $cycle = '2026-08-16T10:30:00Z' } }
             $null = Write-PoolStorageLedger -RuntimeDir $f.RuntimeDir -Ledger $ledger -Confirm:$false
 
-            $r = Invoke-PoolStorageDrain -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
+            $r = Invoke-PoolStorageReplication -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
                 -Config (Get-MoveConfigDoc -Fixture $f) -MoveLogs -NoLock -Confirm:$false
             Assert-Equal -Expected 1 -Actual $r.deleted -Because 'the sweep finished the interrupted delete'
             Assert-False (Test-Path -LiteralPath (Join-Path $f.LogDir $cycle)) 'local folder gone'
@@ -310,7 +310,7 @@ Describe 'Invoke-PoolStorageDrain -MoveLogs (the commit sequence)' {
                     return $true
                 }
             }
-            $r = Invoke-PoolStorageDrain -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
+            $r = Invoke-PoolStorageReplication -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
                 -Config (Get-MoveConfigDoc -Fixture $f) -MoveLogs -NoLock -Confirm:$false
             Assert-Equal -Expected 0 -Actual $r.moved -Because 'a failed verification is not a move'
             Assert-True (Test-Path -LiteralPath (Join-Path $f.LogDir $cycle)) 'LOCAL FOLDER KEPT -- nothing is lost'
@@ -324,7 +324,7 @@ Describe 'Invoke-PoolStorageDrain -MoveLogs (the commit sequence)' {
             Enable-MoveStub
             & (Get-Module Test.PoolStorage) { Set-Item -Path function:script:Get-PoolStorageFreeSpace -Value { param($Config) $null = $Config; return [long]1024 } }
             $cycle = '000001.2026-08-16.10-00-00.HOSTID'
-            $r = Invoke-PoolStorageDrain -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
+            $r = Invoke-PoolStorageReplication -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
                 -Config (Get-MoveConfigDoc -Fixture $f) -MoveLogs -SpaceCheck -NoLock -Confirm:$false
             Assert-True $r.spaceShort 'spaceShort reported'
             Assert-Equal -Expected 0 -Actual $r.moved -Because 'nothing copied'
@@ -339,7 +339,7 @@ Describe 'Invoke-PoolStorageDrain -MoveLogs (the commit sequence)' {
         try {
             Enable-MoveStub
             $cycle = '000001.2026-08-16.10-00-00.HOSTID'
-            $null = Invoke-PoolStorageDrain -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
+            $null = Invoke-PoolStorageReplication -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
                 -Config (Get-MoveConfigDoc -Fixture $f -MoveLogs $false) -SpaceCheck -NoLock -Confirm:$false
             $led = Read-PoolStorageLedger -RuntimeDir $f.RuntimeDir
             Assert-True ($led.Contains('recentArchivedBytes')) 'the sample exists after a copy-mode run'
@@ -356,12 +356,12 @@ Describe 'Invoke-PoolStorageDrain -MoveLogs (the commit sequence)' {
         try {
             Enable-MoveStub
             $cfg = Get-MoveConfigDoc -Fixture $f
-            $null = Invoke-PoolStorageDrain -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir -Config $cfg -MoveLogs -NoLock -Confirm:$false
+            $null = Invoke-PoolStorageReplication -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir -Config $cfg -MoveLogs -NoLock -Confirm:$false
             $dest = Get-ArchivedCyclePath -Fixture $f -HostID $script:HOSTID -Cycle '000001.2026-08-16.10-00-00.HOSTID'
             # -Force: the sentinel is dot-prefixed, so it is hidden on Unix and
             # Get-Item skips it without one.
             $stamp = (Get-Item -Force -LiteralPath (Join-Path $dest '.yuruna-complete')).LastWriteTimeUtc
-            $second = Invoke-PoolStorageDrain -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir -Config $cfg -MoveLogs -NoLock -Confirm:$false
+            $second = Invoke-PoolStorageReplication -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir -Config $cfg -MoveLogs -NoLock -Confirm:$false
             Assert-Equal -Expected 0 -Actual $second.moved -Because 'nothing left to move'
             Assert-Equal -Expected $stamp -Actual (Get-Item -Force -LiteralPath (Join-Path $dest '.yuruna-complete')).LastWriteTimeUtc -Because 'the archive was not rewritten'
         } finally { Clear-MoveFixture $f }
@@ -376,7 +376,7 @@ Describe 'Invoke-PoolStorageDrain -MoveLogs (the commit sequence)' {
             New-Item -ItemType Directory -Force -Path (Join-Path $bucket $rotated) | Out-Null
             Set-Content -LiteralPath (Join-Path $bucket "$rotated/$rotated.html") -Value 'old' -NoNewline
 
-            $r = Invoke-PoolStorageDrain -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
+            $r = Invoke-PoolStorageReplication -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
                 -Config (Get-MoveConfigDoc -Fixture $f) -MoveLogs -NoLock -Confirm:$false
             Assert-Equal -Expected 2 -Actual $r.moved -Because 'the top-level cycle AND the rotated one'
             $dest = Get-ArchivedCyclePath -Fixture $f -HostID $script:HOSTID -Cycle $rotated
@@ -386,7 +386,7 @@ Describe 'Invoke-PoolStorageDrain -MoveLogs (the commit sequence)' {
     }
 }
 
-Describe 'Enter-/Exit-PoolStorageDrainLock (single instance across BOTH invocation paths)' {
+Describe 'Enter-/Exit-PoolStorageReplicationLock (single instance across BOTH invocation paths)' {
     It 'is held once and refused to a second caller until released' {
         # The lock lives in the orchestrator rather than the detached wrapper
         # precisely so the in-process mover is covered by it: otherwise the
@@ -394,11 +394,11 @@ Describe 'Enter-/Exit-PoolStorageDrainLock (single instance across BOTH invocati
         # copying from.
         $f = Get-MoveFixture
         try {
-            Assert-True (Enter-PoolStorageDrainLock -RuntimeDir $f.RuntimeDir) 'first caller acquires'
-            Assert-False (Enter-PoolStorageDrainLock -RuntimeDir $f.RuntimeDir) 'second caller refused while it is held live'
-            $null = Exit-PoolStorageDrainLock -RuntimeDir $f.RuntimeDir -Confirm:$false
-            Assert-True (Enter-PoolStorageDrainLock -RuntimeDir $f.RuntimeDir) 'acquired again after release'
-            $null = Exit-PoolStorageDrainLock -RuntimeDir $f.RuntimeDir -Confirm:$false
+            Assert-True (Enter-PoolStorageReplicationLock -RuntimeDir $f.RuntimeDir) 'first caller acquires'
+            Assert-False (Enter-PoolStorageReplicationLock -RuntimeDir $f.RuntimeDir) 'second caller refused while it is held live'
+            $null = Exit-PoolStorageReplicationLock -RuntimeDir $f.RuntimeDir -Confirm:$false
+            Assert-True (Enter-PoolStorageReplicationLock -RuntimeDir $f.RuntimeDir) 'acquired again after release'
+            $null = Exit-PoolStorageReplicationLock -RuntimeDir $f.RuntimeDir -Confirm:$false
         } finally { Clear-MoveFixture $f }
     }
     It 'reclaims a lock left behind by a process that no longer exists' {
@@ -407,8 +407,8 @@ Describe 'Enter-/Exit-PoolStorageDrainLock (single instance across BOTH invocati
             $lock = Join-Path $f.RuntimeDir 'poolstorage.drain.lock'
             # A PID that cannot be running, with a start time that cannot match.
             Set-Content -LiteralPath $lock -Value (@{ pid = 999999; startedAt = '2000-01-01T00:00:00.0000000Z' } | ConvertTo-Json -Compress)
-            Assert-True (Enter-PoolStorageDrainLock -RuntimeDir $f.RuntimeDir) 'stale lock reclaimed rather than blocking archiving forever'
-            $null = Exit-PoolStorageDrainLock -RuntimeDir $f.RuntimeDir -Confirm:$false
+            Assert-True (Enter-PoolStorageReplicationLock -RuntimeDir $f.RuntimeDir) 'stale lock reclaimed rather than blocking archiving forever'
+            $null = Exit-PoolStorageReplicationLock -RuntimeDir $f.RuntimeDir -Confirm:$false
         } finally { Clear-MoveFixture $f }
     }
     It 'holds a lock whose creator is still writing its body, and reclaims it once that has plainly stalled' {
@@ -418,11 +418,11 @@ Describe 'Enter-/Exit-PoolStorageDrainLock (single instance across BOTH invocati
         try {
             $lock = Join-Path $f.RuntimeDir 'poolstorage.drain.lock'
             [IO.File]::WriteAllText($lock, '')
-            Assert-False (Enter-PoolStorageDrainLock -RuntimeDir $f.RuntimeDir) 'a lock created a moment ago with no body yet is not stale'
+            Assert-False (Enter-PoolStorageReplicationLock -RuntimeDir $f.RuntimeDir) 'a lock created a moment ago with no body yet is not stale'
             Assert-Equal -Expected '' -Actual ([IO.File]::ReadAllText($lock)) -Because 'and it is left in place'
             [IO.File]::SetLastWriteTimeUtc($lock, [datetime]::UtcNow.AddMinutes(-1))
-            Assert-True (Enter-PoolStorageDrainLock -RuntimeDir $f.RuntimeDir) 'an empty lock past the write grace is stale'
-            $null = Exit-PoolStorageDrainLock -RuntimeDir $f.RuntimeDir -Confirm:$false
+            Assert-True (Enter-PoolStorageReplicationLock -RuntimeDir $f.RuntimeDir) 'an empty lock past the write grace is stale'
+            $null = Exit-PoolStorageReplicationLock -RuntimeDir $f.RuntimeDir -Confirm:$false
         } finally { Clear-MoveFixture $f }
     }
     It 'puts back a lock that a live holder published after the reclaimer judged the old one stale' {
@@ -438,7 +438,7 @@ Describe 'Enter-/Exit-PoolStorageDrainLock (single instance across BOTH invocati
                 if ($Path -like '*poolstorage.drain.lock') { return '{"pid":999999,"startTicks":1}' }
                 return [IO.File]::ReadAllText($Path)
             }
-            Assert-False (Enter-PoolStorageDrainLock -RuntimeDir $f.RuntimeDir) 'the live lock is not taken'
+            Assert-False (Enter-PoolStorageReplicationLock -RuntimeDir $f.RuntimeDir) 'the live lock is not taken'
             Assert-Equal -Expected $live -Actual ([IO.File]::ReadAllText($lock)) -Because 'it is back in place'
             Assert-Equal -Expected 1 -Actual @(Get-ChildItem -LiteralPath $f.RuntimeDir -Filter 'poolstorage.drain.lock*').Count -Because 'and no taken copy is left behind'
         } finally { Clear-MoveFixture $f }
@@ -447,13 +447,13 @@ Describe 'Enter-/Exit-PoolStorageDrainLock (single instance across BOTH invocati
         $f = Get-MoveFixture
         try {
             Enable-MoveStub
-            Assert-True (Enter-PoolStorageDrainLock -RuntimeDir $f.RuntimeDir) 'hold it'
-            $r = Invoke-PoolStorageDrain -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
+            Assert-True (Enter-PoolStorageReplicationLock -RuntimeDir $f.RuntimeDir) 'hold it'
+            $r = Invoke-PoolStorageReplication -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
                 -Config (Get-MoveConfigDoc -Fixture $f) -MoveLogs -Confirm:$false
             Assert-True $r.lockBusy 'lockBusy reported'
             Assert-Equal -Expected 0 -Actual $r.moved -Because 'nothing archived while another run holds the lock'
             Assert-True (Test-Path -LiteralPath (Join-Path $f.LogDir '000001.2026-08-16.10-00-00.HOSTID')) 'and nothing deleted'
-            $null = Exit-PoolStorageDrainLock -RuntimeDir $f.RuntimeDir -Confirm:$false
+            $null = Exit-PoolStorageReplicationLock -RuntimeDir $f.RuntimeDir -Confirm:$false
         } finally { Clear-MoveFixture $f }
     }
 }
@@ -480,8 +480,8 @@ while (-not (Test-Path -LiteralPath $StopPath) -and [datetime]::UtcNow -lt $unti
             $readyUntil = [datetime]::UtcNow.AddSeconds(10)
             while (-not (Test-Path -LiteralPath $lockPath) -and [datetime]::UtcNow -lt $readyUntil) { Start-Sleep -Milliseconds 50 }
             Assert-True (Test-Path -LiteralPath $lockPath) 'child reported ownership'
-            Assert-False (Enter-PoolStorageDrainLock -RuntimeDir $f.RuntimeDir) 'a second process cannot steal a live lock'
-            $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'Invoke-PoolPushForwarder.ps1'), [ref]$null, [ref]$null)
+            Assert-False (Enter-PoolStorageReplicationLock -RuntimeDir $f.RuntimeDir) 'a second process cannot steal a live lock'
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'Send-CycleEventBatch.ps1'), [ref]$null, [ref]$null)
             $forwarderLock = @($ast.FindAll({param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Enter-YurunaPidFileLock'}, $true))
             Assert-Equal -Expected 1 -Actual $forwarderLock.Count -Because 'the push forwarder takes the same PID-file lock'
             Assert-True (Test-YurunaPidFileLockLive -Path $lockPath) 'the shared lock reader recognizes the same live owner'
@@ -489,7 +489,7 @@ while (-not (Test-Path -LiteralPath $StopPath) -and [datetime]::UtcNow -lt $unti
             $body.startTicks = [long]$body.startTicks - [TimeSpan]::TicksPerMinute
             $body | ConvertTo-Json -Compress | Set-Content -LiteralPath $lockPath
             Assert-False (Test-YurunaPidFileLockLive -Path $lockPath) 'a reused PID with a different start is stale'
-            Assert-True (Enter-PoolStorageDrainLock -RuntimeDir $f.RuntimeDir) 'the stale process identity is reclaimed'
+            Assert-True (Enter-PoolStorageReplicationLock -RuntimeDir $f.RuntimeDir) 'the stale process identity is reclaimed'
         } finally {
             if ($child) {
                 Set-Content -LiteralPath (Join-Path $f.RuntimeDir 'stop') -Value 'stop'
@@ -501,7 +501,7 @@ while (-not (Test-Path -LiteralPath $StopPath) -and [datetime]::UtcNow -lt $unti
     }
 }
 
-Describe 'Invoke-PoolStorageDrain -DeadlineSeconds (the copy budget at cycle end)' {
+Describe 'Invoke-PoolStorageReplication -DeadlineSeconds (the copy budget at cycle end)' {
     It 'starts no further copy once the budget has passed, and the next run copies the rest' {
         $cycles = @('000001.2026-08-16.10-00-00.HOSTID', '000002.2026-08-16.11-00-00.HOSTID', '000003.2026-08-16.12-00-00.HOSTID')
         $f = Get-MoveFixture -Cycles $cycles
@@ -518,12 +518,12 @@ Describe 'Invoke-PoolStorageDrain -DeadlineSeconds (the copy budget at cycle end
                 }
             }
             $doc = Get-MoveConfigDoc -Fixture $f -MoveLogs $false
-            $r = Invoke-PoolStorageDrain -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
+            $r = Invoke-PoolStorageReplication -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
                 -Config $doc -DeadlineSeconds 1 -NoLock -Confirm:$false
             Assert-Equal -Expected 1 -Actual $r.copied -Because 'the budget allows the copy it started, and no other'
             Assert-True $r.deadlineReached 'the summary says the budget stopped the run'
             Assert-Equal -Expected 3 -Actual $r.pending -Because 'pending counts the backlog the run started with'
-            $again = Invoke-PoolStorageDrain -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
+            $again = Invoke-PoolStorageReplication -HostID $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
                 -Config $doc -NoLock -Confirm:$false
             Assert-Equal -Expected 2 -Actual $again.copied -Because 'the cycles the budget left are copied by the next run'
             Assert-False $again.deadlineReached 'a run without a budget is never stopped by one'

@@ -84,23 +84,29 @@
 
 
   function paintMeasured(g) {
-    var best = g.bestEffort || [];
-    var fam = null;
-    for (var i = 0; i < best.length; i++) {
-      if (best[i].imageKey === 'guest.windows.11') { fam = best[i]; break; }
-    }
-    var sub;
-    if (fam && fam.available) {
-      sub = window.YurunaI18n.t("download.interpreter_and_script_present_resolves_are_attempted");
-      setCard('dg-family', window.YurunaI18n.t("download.available"), sub);
+    var fam = (g.bestEffort || []).find(function (f) { return f.imageKey === 'guest.windows.11'; });
+    var failures = g.rememberedFailures || [];
+    var up = window.YurunaI18n.t('download.available');
+    var down = window.YurunaI18n.t('download.unavailable');
+    if (failures.length) {
+      // A successful resolve clears only its own architecture's retry clock.
+      var architectures = ['amd64', 'arm64'];
+      var available = 0;
+      var details = architectures.map(function (arch) {
+        var failure = failures.find(function (item) { return item.arch === arch; });
+        var label = arch.toUpperCase() + ' — ';
+        if (failure) {
+          return label + failure.error + ' ' + window.YurunaI18n.t('download.retries_after', {time: Y.stamp(failure.expiresUtc)});
+        }
+        if (!fam || !fam.available) return label + ((fam && fam.reason) || down);
+        available++;
+        return label + up;
+      });
+      setCard('dg-family', window.YurunaI18n.t('download.value1_of_value2_available', {value1: available, value2: architectures.length}), details.join(' · '));
+    } else if (fam && fam.available) {
+      setCard('dg-family', up, window.YurunaI18n.t("download.interpreter_and_script_present_resolves_are_attempted"));
     } else {
-      // The remembered failure carries the retry horizon the reason alone does
-      // not: the family re-arms itself when the TTL runs out.
-      sub = fam ? (fam.reason || '') : '';
-      if (g.rememberedFailure && g.rememberedFailure.expiresUtc) {
-        sub += ' — ' + window.YurunaI18n.t('download.retries_after', {time: Y.stamp(g.rememberedFailure.expiresUtc)});
-      }
-      setCard('dg-family', window.YurunaI18n.t("download.unavailable"), sub);
+      setCard('dg-family', down, fam && fam.reason);
     }
 
     var it = g.interpreter || {};
@@ -119,7 +125,7 @@
       setCard('dg-proxy', window.YurunaI18n.t("download.none"), window.YurunaI18n.t("download.byte_downloads_go_direct"));
     }
 
-    setCard('dg-pool', g.poolAvailable ? window.YurunaI18n.t("download.available") : window.YurunaI18n.t("download.unavailable"), g.poolDir || '');
+    setCard('dg-pool', g.poolAvailable ? up : down, g.poolDir || '');
 
     renderAttempt($('attempt'), g.lastFidoAttempt);
     renderErrors(g.recentErrors);

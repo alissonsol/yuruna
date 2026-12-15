@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4253d862-e3c2-431e-ad10-71ce27db3462
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@
     host per UTC day.
 .DESCRIPTION
     The receiving half of deep diagnostics mode
-    (host/ubuntu.kvm/Enable-DeepDiagnostics.ps1 -NetconsoleTarget). A host
+    (host/ubuntu.kvm/Enable-DeepDiagnosticsMode.ps1 -NetconsoleTarget). A host
     that freezes loses the last seconds of what it was writing to its own
     disk, while every kernel line it sent here before the freeze is already on
     this machine. Run it on an always-on machine other than the one being

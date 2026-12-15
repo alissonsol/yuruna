@@ -47,10 +47,10 @@ package; browser code uses `YurunaI18n.t`. Static HTML marks leaf text with
 executable HTML. Generated tables and embedded runtimes are rebuilt together:
 
 ```powershell
-pwsh tools/Invoke-CatalogCompile.ps1 -Update
-pwsh tools/Invoke-CatalogEmbed.ps1
-pwsh tools/Invoke-CatalogCompile.ps1 -Check
-pwsh tools/Invoke-CatalogEmbed.ps1 -Check
+pwsh tools/Build-MessageCatalog.ps1 -Update
+pwsh tools/Update-EmbeddedCatalog.ps1
+pwsh tools/Build-MessageCatalog.ps1 -Check
+pwsh tools/Update-EmbeddedCatalog.ps1 -Check
 ```
 
 Both tools exit `0` when they are done, whether or not they wrote anything,
@@ -65,7 +65,7 @@ Each consumer reads one copy of a table. PowerShell reads
 `globalization/generated/powershell`. A browser page gets the default locale
 inside the runtime it loads and every other locale as one served file. A Go
 service reads its module's `internal/catalog/registry.go`. The pool control service,
-stash and download agent services serve their embedded `web/assets` catalog
+stash service and download agent serve their embedded `web/assets` catalog
 files, so their registries carry no second copy of those tables. No registry
 repeats the default locale's browser tables, because its kernel block already
 holds them.

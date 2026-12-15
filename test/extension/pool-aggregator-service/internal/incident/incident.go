@@ -133,7 +133,7 @@ type Event struct {
 	ClassHist     map[string]int // per-host: failure-class breakdown (live at open, peak at resolve)
 	DominantClass string         // per-host: argmax class of classHist
 	Class         string         // pool-wide: the pinned triggering (same) failure class
-	PoolLabel     string         // pool label for the Loki stream (per-host: poolFor(hostId); pool-wide: the -pool flag)
+	PoolLabel     string         // pool label for the Loki stream (per-host: poolFor(hostID); pool-wide: the -pool flag)
 	StartedAt     time.Time
 	Now           time.Time
 	// Pool gating ALERT lifecycle (distinct from the heuristic incidents above):
@@ -230,8 +230,8 @@ func StreamLine(pool string, ev Event) (map[string]string, []byte) {
 			rec["durationSeconds"] = int64(ev.Now.Sub(ev.StartedAt) / time.Second)
 		}
 	default:
-		stream["hostId"] = ev.HostID
-		rec["hostId"] = ev.HostID
+		stream["hostID"] = ev.HostID
+		rec["hostID"] = ev.HostID
 		// The failure-class breakdown on the incident OBJECT: dominantClass is the
 		// headline; ClassHistogram is the full per-class count (live at open, peak at
 		// resolve). Empty/unknown when the cycles carried no classified lastFailure.
@@ -333,7 +333,7 @@ func EvaluateHosts(r Rules, failWindow map[string][]FailRec, open map[string]*Ho
 			}
 		}
 	}
-	// affectedFor returns the sorted hostId list for a class (hostname-free: the pool
+	// affectedFor returns the sorted hostID list for a class (hostname-free: the pool
 	// feed drives the unauthenticated dashboard).
 	affectedFor := func(c string) []string {
 		a := make([]string, 0, len(hostsByClass[c]))

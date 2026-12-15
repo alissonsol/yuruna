@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c5f69b-6d9e-428a-b35d-8794342a81a0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -228,7 +228,7 @@ function New-GuestQuarantineEvent {
         [int]$SkipCycles,
         [AllowNull()][string]$GitCommit,
         [AllowNull()][string]$ProjectGitCommit,
-        [AllowNull()][string]$HostType
+        [AllowNull()][string]$HostPlatform
     )
     $emit = [ordered]@{
         timestamp              = (Get-GuestQuarantineUtcNow)
@@ -241,7 +241,7 @@ function New-GuestQuarantineEvent {
     }
     if ($ProjectGitCommit) { $emit['quarantinedUntilProjectCommit'] = [string]$ProjectGitCommit }
     if ($VMName)           { $emit['vmName']   = [string]$VMName }
-    if ($HostType)         { $emit['hostType'] = [string]$HostType }
+    if ($HostPlatform)         { $emit['hostPlatform'] = [string]$HostPlatform }
     return $emit
 }
 
@@ -397,7 +397,7 @@ function Register-GuestQuarantineOutcome {
         [AllowNull()][string]$VMName,
         [AllowNull()][string]$GitCommit,
         [AllowNull()][string]$ProjectGitCommit,
-        [AllowNull()][string]$HostType,
+        [AllowNull()][string]$HostPlatform,
         [int]$FailuresToQuarantine = 3,
         [int]$SkipCycles = 5
     )
@@ -420,7 +420,7 @@ function Register-GuestQuarantineOutcome {
     if ($r.NewlyQuarantined -and (Get-Command Send-CycleEventSafely -ErrorAction SilentlyContinue)) {
         $ev = New-GuestQuarantineEvent -GuestKey $GuestKey -VMName $VMName -FailureClass $r.FailureClass `
             -ConsecutiveFailures $r.ConsecutiveFailures -SkipCycles $SkipCycles `
-            -GitCommit $GitCommit -ProjectGitCommit $ProjectGitCommit -HostType $HostType
+            -GitCommit $GitCommit -ProjectGitCommit $ProjectGitCommit -HostPlatform $HostPlatform
         Send-CycleEventSafely -EventRecord ([hashtable]$ev)
     }
     return @{

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 426885fa-49ed-4e47-8e22-c7994fa575f8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -120,6 +120,8 @@ Describe 'discovery' {
             $tracked = @(git ls-files --cached --others --exclude-standard |
                     Where-Object { $_ -match '\.Tests\.ps1$' } |
                     Where-Object { $_ -like 'test/modules/*' -or $_ -like 'host/modules/*' } |
+                    # Git also lists the old path of an unstaged rename. The runner checks files on disk.
+                    Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
                     Sort-Object -Unique)
             $found = @(& (Get-Process -ID $PID).Path -NoProfile -File $script:Runner -ListOnly)
             $tracked.Count | Should -BeGreaterThan 100

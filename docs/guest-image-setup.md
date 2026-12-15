@@ -30,11 +30,11 @@ don't duplicate the common stages.
 ### 1. Download / refresh the image
 
 ```
-pwsh ./Get-Image.ps1                # macOS UTM, Ubuntu KVM
-.\Get-Image.ps1                     # Windows Hyper-V (elevated PowerShell)
+pwsh ./Initialize-GuestImage.ps1                # macOS UTM, Ubuntu KVM
+.\Initialize-GuestImage.ps1                     # Windows Hyper-V (elevated PowerShell)
 ```
 
-`Get-Image.ps1` is idempotent -- it skips the download when the local
+`Initialize-GuestImage.ps1` is idempotent -- it skips the download when the local
 copy matches the upstream metadata (size + timestamp). The script
 writes into an image family directory such as `ubuntu.env/` or
 `amazon.linux.2023/`. Ubuntu KVM uses `host-data/image/` within
@@ -47,11 +47,11 @@ Image source by host:
 
 - **Hyper-V** -- vendor ISO (Ubuntu live-server, Windows 11 media)
   pulled directly, on an AMD64 or ARM64 host. Some publishers gate the
-  download behind a short-lived URL; `Get-Image.ps1` prints manual
+  download behind a short-lived URL; `Initialize-GuestImage.ps1` prints manual
   fallback steps when the automated fetch is blocked. Amazon Linux 2023
   is the one guest whose publisher offers no ARM64 Hyper-V image, so on
   ARM64 the script pulls the ARM64 KVM qcow2 and converts it to VHDX
-  with `qemu-img` -- the same filename either way, so `New-VM.ps1` is
+  with `qemu-img` -- the same filename either way, so `New-GuestVM.ps1` is
   unaffected. The converted guest does not boot on Hyper-V, though: that
   image carries no Hyper-V drivers, so it finds neither its root disk nor
   a NIC. See
@@ -68,7 +68,7 @@ Image source by host:
 #### Agent-first image downloads
 
 When a [download agent](download-agent.md) is running somewhere in
-the lab, `Get-Image.ps1` asks it before touching the publisher. This
+the lab, `Initialize-GuestImage.ps1` asks it before touching the publisher. This
 covers the Ubuntu live-server ISOs (24.04, 26.04), the shared
 `ubuntu.extension.26` cloud image every extension-service VM boots,
 Amazon Linux 2023, the KVM guest's virtio-win driver ISO, and -- best
@@ -76,7 +76,7 @@ effort, see below -- the Windows 11 media. macOS images are not part of
 it (the Virtualization framework mints `.ipsw` URLs per Mac), and
 neither is the UTM guest's SPICE guest-tools fetch.
 
-The host sends the *identity* of what it wants -- host type, guest key,
+The host sends the *identity* of what it wants -- host platform, guest key,
 architecture, `stable` or `daily` -- plus a fingerprint of the copy it
 already holds, taken from the sentinel's filename and byte count. Three
 things can come back:
@@ -130,24 +130,18 @@ deliberate ways.
 scripts open with their own file-existence checks -- the configured VHD
 folder on Hyper-V, the download folder on UTM and KVM, plus the "adopt
 any `Win11*.iso` the operator dropped here" step -- and all of them run
-first. Only with no media anywhere on the host does the agent get asked;
-only if it cannot serve one does the fallback run (Fido on Hyper-V and
-UTM, the manual-download instructions on KVM). These scripts also keep
-their **2-line sidecar** (filename + source URL); they do not use the
-four-line image metadata file, so no byte-count fingerprint is sent -- the existence
-checks are the local-copy decision.
+first. The agent is asked only if the host lacks the ISO. The two-line
+sidecar records the filename and a stable source location. For a Windows
+download, the location is Microsoft's download page. The scripts use the
+file check in place of a byte-count fingerprint.
 
-**The family is best effort, so "no" is a normal answer.** Microsoft
-serves the media only through a short-lived signed URL, and the agent
-mints one the same way a host does: by running Fido under PowerShell
-inside its Linux VM. That is unproven, and either PowerShell or Fido can
-be missing from an agent VM. When any of it fails the agent reports the
-family absent and the scripts fall through **without a warning** -- an
-agent that does not hold Windows media is an ordinary state, not a fault.
-Only an agent that took the request and then broke warns. On KVM the
-manual-download instructions also show the reason the agent gives and
-the pool folder where it adopts an ISO an operator downloads by hand,
-so one manual download can serve every host.
+**Windows resolution is best effort.** If the agent cannot supply an ISO,
+Hyper-V and UTM try Fido when the storage policy allows it. A confirmed
+Microsoft refusal pauses automatic attempts for the affected architecture
+until the agent's retry time. KVM relies on the agent or manual installation
+media. The `image_media_required` failure gives the architecture, official
+download page, local path and, when available, the
+[shared folder for manual downloads](download-agent.md#4268e4cb-0007).
 
 What this buys, when it works, is uneven: on Hyper-V and UTM it replaces
 a repeated multi-gigabyte pull, and on **KVM it is a capability that host
@@ -164,7 +158,7 @@ that already holds the current one transfers nothing.
 #### Image reuse check
 
 `Test-DownloadAlreadyCurrent` (host/modules/Yuruna.HostDownload.psm1) returns
-`$true` -- and `Get-Image.ps1` exits without downloading -- only when ALL of
+`$true` -- and `Initialize-GuestImage.ps1` exits without downloading -- only when ALL of
 the following match the on-disk state:
 
 - the base image file exists, and
@@ -183,7 +177,7 @@ way the reader re-derives it, so a URL change can never be mistaken for
 "already current".
 
 `Write-ImageSentinel` (same module) is the one writer for every
-`Get-Image.ps1`, keeping the sentinel shape in lockstep with the reader. It
+`Initialize-GuestImage.ps1`, keeping the sentinel shape in lockstep with the reader. It
 captures the upstream Last-Modified header after the download finishes, so
 the sentinel records what the server said at fetch time. Some CDNs
 strip the header; a missing header records an empty 4th line and the reader
@@ -195,7 +189,7 @@ skip).
 ### 2. Checksum verification
 
 When the upstream publisher provides a `SHA256SUMS` (or equivalent)
-file alongside the image, `Get-Image.ps1` downloads it and verifies
+file alongside the image, `Initialize-GuestImage.ps1` downloads it and verifies
 the local file before declaring success. Failures surface as a
 script-level error, not a silent retry. If the publisher does not
 publish a checksum (Apple IPSWs, some Windows ISO mirrors), the
@@ -208,7 +202,7 @@ script falls back to size + timestamp and prints a one-line warning.
 Hyper-V requires VHDX. The caching proxy and any other cloud-image-based
 Hyper-V guests run `qemu-img convert ... -O vhdx` and then clear the
 NTFS-sparse flag that qemu-img leaves on the output (otherwise
-`Resize-VHD` fails with `0xC03A001A`). `Get-Image.ps1` encapsulates the
+`Resize-VHD` fails with `0xC03A001A`). `Initialize-GuestImage.ps1` encapsulates the
 step for the hosts that need it.
 
 <a id="42ec97cd-0009"></a>
@@ -216,12 +210,12 @@ step for the hosts that need it.
 ### 4. Create / install the VM
 
 ```
-pwsh ./New-VM.ps1                          # default VM name from the planner
-pwsh ./New-VM.ps1 -VMName myhost           # custom VM name
-pwsh ./New-VM.ps1 -CachingProxyServiceUrl http://192.168.122.10:3128
+pwsh ./New-GuestVM.ps1                          # default VM name from the planner
+pwsh ./New-GuestVM.ps1 -VMName myhost           # custom VM name
+pwsh ./New-GuestVM.ps1 -CachingProxyUrl http://192.168.122.10:3128
 ```
 
-What `New-VM.ps1` does depends on the host:
+What `New-GuestVM.ps1` does depends on the host:
 
 - **virt-install (KVM)** -- renders the shared `host/vmconfig/` user-data
   (base + per-host overlay) + meta-data with the per-cycle SSH key
@@ -229,9 +223,9 @@ What `New-VM.ps1` does depends on the host:
   builds a seed ISO with `genisoimage`, allocates an empty
   qcow2 install target, and runs `virt-install` against
   `qemu:///system` with the live ISO + seed CD attached.
-- **New-VM (Hyper-V)** -- calls `New-VM` / `Set-VMProcessor` /
-  `Add-VMHardDiskDrive` directly. Contract names (`New-VM`,
-  `Start-VM`, `Stop-VM`, `Remove-VM`) collide with the Hyper-V
+- **New-YurunaVM (Hyper-V)** -- calls `New-YurunaVM` / `Set-VMProcessor` /
+  `Add-VMHardDiskDrive` directly. Contract names (`New-YurunaVM`,
+  `Start-YurunaVM`, `Stop-YurunaVM`, `Remove-YurunaVM`) collide with the Hyper-V
   cmdlets; the Yuruna.Host module qualifies them with `Hyper-V\` to
   bypass the collision.
 - **UTM (macOS)** -- writes a `.utm` bundle in
@@ -264,7 +258,7 @@ The harness considers a guest ready when:
 1. The VM is in the `running` state (per the host driver's
    `Get-VMState`, polled by `Wait-VMRunning`).
 2. The guest's IP is discoverable (`Wait-VMIP` / `Get-VMIP`; KVP on
-   Hyper-V -- an External vSwitch puts a third party in charge of DHCP,
+   Hyper-V -- a Hyper-V external switch puts a third party in charge of DHCP,
    so KVP can be 5-15 min late and an active probe of the subnet may
    be needed; `virsh domifaddr` on KVM).
 3. SSH completes a real handshake -- `Wait-SshReady`, not just TCP/22
@@ -334,7 +328,7 @@ and PowerShell.
 | **Amazon Linux 2023** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/amazon.linux.2023/amazon.linux.2023.code.sh` |
 | **Ubuntu Server 24.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.24/ubuntu.server.24.code.sh` |
 | **Ubuntu Server 26.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.26/ubuntu.server.26.code.sh` |
-| **Windows 11** | `irm ".../guest/windows.11/windows.11.code.ps1$nc" \| iex` (see [Windows 11 ...](../guest/windows.11/README.md)) |
+| **Windows 11** | `irm ".../guest/windows.11/Install-WindowsDevelopmentToolchain.ps1$nc" \| iex` (see [Windows 11 ...](../guest/windows.11/README.md)) |
 
 After install:
 
@@ -440,7 +434,7 @@ retype before yielding a shell. The harness's `start.guest.*.yml`
 sequence drives that rotation against the OS prompt.
 
 For ad-hoc Ubuntu Server runs on KVM, set `$env:YURUNA_GUEST_PASSWORD`
-to a known plaintext before `New-VM.ps1` to bypass the vault. The Windows
+to a known plaintext before `New-GuestVM.ps1` to bypass the vault. The Windows
 and macOS builders use the host vault.
 
 <a id="42ec97cd-0013"></a>
@@ -450,11 +444,11 @@ and macOS builders use the host vault.
 ## Caching proxy
 
 When a `guest.caching-proxy-service` VM is running on any host, pass its IP via
-`-CachingProxyServiceUrl` to `New-VM.ps1` for supported guests. Ubuntu Server
+`-CachingProxyUrl` to `New-GuestVM.ps1` for supported guests. Ubuntu Server
 guests (24.04, 26.04) accept the parameter and cloud-init / autoinstall
 points apt at it for the install, much faster than hitting upstream
 mirrors on every rebuild. Amazon Linux 2023 guests take no
-`-CachingProxyServiceUrl` parameter, because templating a dnf proxy into
+`-CachingProxyUrl` parameter, because templating a dnf proxy into
 cloud-init proved unreliable on a guest that boots a prebuilt cloud image.
 They still use the cache: `amazon.linux.2023.update.sh` derives its address
 at run time and points dnf at it once a probe answers. See the per-guest
@@ -468,7 +462,7 @@ README files for feature availability, and
 The stash, pool control service, caching proxy and download agent VMs all boot
 the **same** Ubuntu Server cloud image: same release, same arch, same publisher
 URL. They differ only in cloud-init and required disk size. One
-artifact per host type therefore serves all of them -- a per-service copy would be
+artifact per host platform therefore serves all of them -- a per-service copy would be
 byte-identical, costing an extra download and an extra full-size disk each. The
 nominal size is deliberately **not** baked into the shared artifact (see
 `Expand-ExtensionVMDisk`): every consumer grows its own per-VM copy instead.
@@ -491,8 +485,8 @@ artifact rather than silently overwriting the one running VMs were built from.
 
 ### What each service VM folder holds
 
-Every `host/<host type>/guest.<service>-service/` folder holds the same three
-things -- `Get-Image.ps1`, `New-VM.ps1`, and (UTM only) a
+Every `host/<host platform>/guest.<service>-service/` folder holds the same three
+things -- `Initialize-GuestImage.ps1`, `New-GuestVM.ps1`, and (UTM only) a
 `config.plist.template` -- plus two shared cloud-init files under
 [`host/vmconfig/`](../host/vmconfig/): `<service>.base.user-data`, which creates
 the `yuruna` user with the harness SSH key and a console password from the
@@ -502,7 +496,7 @@ The following defaults apply to the stash VM, pool control VM and download agent
 RAM on all three hosts. Its memory can be configured separately. The base image
 format and VM configuration also vary by host:
 
-| Host type | Base image | What `New-VM.ps1` creates |
+| Host platform | Base image | What `New-GuestVM.ps1` creates |
 | --- | --- | --- |
 | `macos.utm` | arm64 qcow2, resized to 256 GB sparse on APFS | a UTM bundle (QEMU backend, `-vnc`, Bridged or Shared NAT networking), seeded via cloud-init |
 | `ubuntu.kvm` | host-architecture qcow2, resized to 256 GB sparse | a libvirt domain, seeded via a seed ISO |
@@ -530,7 +524,7 @@ The parser that reads its access log has its own notes:
 ## Shared host-driver modules
 
 Modules under [`host/modules/`](../host/modules/) hold the parts of the
-`New-VM.ps1` / `Get-Image.ps1` stack that are identical across the host
+`New-GuestVM.ps1` / `Initialize-GuestImage.ps1` stack that are identical across the host
 drivers, so a fix lands in one place instead of drifting between
 `windows.hyper-v`, `macos.utm`, and `ubuntu.kvm`.
 
@@ -538,7 +532,7 @@ drivers, so a fix lands in one place instead of drifting between
 
 ### Per-guest provisioning: `Yuruna.HostProvision.psm1`
 
-Holds the `New-VM` child-process runner and the `Get-Image` console +
+Holds the `New-YurunaVM` child-process runner and the `Save-YurunaVMImage` console +
 HTML-log line writer. A fix to the child-arg forwarding, the
 %-complete line filter, or the log-line HTML encoding lands here once.
 It also holds the three pieces of the host contract every driver shares:
@@ -547,19 +541,19 @@ disk snapshot save (`Invoke-YurunaDiskSnapshotSave`), and the port-map
 ownership record (`Set-YurunaPortMapOwner`); see
 [Host provisioning](source-consistency.md#42e220c4-0004).
 
-The **only** platform variable in the New-VM runner is the host
+The **only** platform variable in the New-YurunaVM runner is the host
 subdirectory string literal, so it is a plain `-HostSubdir` parameter
 each driver's thin wrapper fills in with its constant value.
 
 Each driver imports the module with `-Global` so a forced driver re-import
 preserves the shared commands used by other modules:
-`New-VM` becomes a thin wrapper passing its host subdir, and
-`Get-Image` calls the imported `Write-GetImageLine` directly. The
+`New-YurunaVM` becomes a thin wrapper passing its host subdir, and
+`Save-YurunaVMImage` calls the imported `Write-GetImageLine` directly. The
 driver-private pieces a shared body cannot see are **injected** as
 `CommandInfo` objects or scriptblocks rather than called by name:
 
-- `Get-VMIP` (used by `Invoke-WaitVMIP`)
-- `Get-ImagePath` (used by `Invoke-GetImage`)
+- `Get-VMIP` (used by `Wait-StableVMIP`)
+- `Get-YurunaVMImagePath` (used by `Invoke-GuestImageScript`)
 - the KVM-only `Write-Information` log writer
 
 Injection is required because a name typed inside the shared module
@@ -569,8 +563,8 @@ bind.
 
 The caching proxy probe's cross-module dependencies are the exception:
 `Get-CachingProxyServicePort`, `Test-IPAddress`, and `Format-IPUrlHost` from
-`Yuruna.Common`, plus `Read-CachingProxyServiceState` from
-`Test.CachingProxyService`, are called **by name**, so the module owns those
+`Yuruna.Common`, plus `Read-CachingProxyState` from
+`Test.CachingProxy`, are called **by name**, so the module owns those
 imports rather than assuming a driver imported them into a visible
 scope, mirroring the `Yuruna.HostDownload.psm1` self-import pattern. A
 load-time check warns if any of the four fails to resolve, so a broken
@@ -622,7 +616,7 @@ first and accepts an address only when Squid's HTTP port (`:3128`) answers.
 An unreachable explicit override returns no cache instead of selecting a local
 one. A stale address or stopped cache therefore permits a direct download.
 
-UTM next tries the address recorded by `Start-CachingProxyServiceVM.ps1` in
+UTM next tries the address recorded by `Start-CacheVM.ps1` in
 `<track>/yuruna-caching-proxy-service.yml`. A directly reachable guest exposes
 `:80` for the CA and `:3129` for SSL-bump as well as `:3128`. Its final fallback
 is the host's `127.0.0.1:3128` forwarder, which carries HTTP only. Separate
@@ -639,7 +633,7 @@ ports as well as HTTP.
 ### Ubuntu ISO downloads: `Yuruna.UbuntuImage.psm1`
 
 Centralizes the resolve / download / verify / swap workflow for
-`host/<HOST>/guest.ubuntu.server.<N>/Get-Image.ps1`.
+`host/<HOST>/guest.ubuntu.server.<N>/Initialize-GuestImage.ps1`.
 
 `Save-CachedHttpUri` and `Test-DownloadAlreadyCurrent` are exported
 from each per-host `Yuruna.Host.psm1` driver. With the driver imported,
@@ -665,7 +659,7 @@ Each driver imports it **globally**, right next to
 `Yuruna.HostDownload.psm1`, and that import is the whole switch: the
 hooks resolve both functions by name with `Get-Command`, so a driver
 that does not import this module never consults an agent and every
-`Get-Image.ps1` behaves exactly as it does in a lab with none. The
+`Initialize-GuestImage.ps1` behaves exactly as it does in a lab with none. The
 module deliberately exports only its own uniquely-named functions and
 imports nothing globally itself, so it cannot displace the driver's
 cache-injecting `Save-CachedHttpUri` wrapper. Its artifact fetch runs on
@@ -701,7 +695,7 @@ rm -rf ~/git/yuruna/host-data/vms/<VMName>
 ```
 
 Removing a VM preserves the platform's image cache so the next
-`New-VM.ps1` can reuse it.
+`New-GuestVM.ps1` can reuse it.
 
 KVM and UTM orphan sweeps use `Get-VMFolderSize` for directory totals. It
 recursively enumerates literal paths, so brackets in a VM name cannot select
@@ -716,6 +710,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

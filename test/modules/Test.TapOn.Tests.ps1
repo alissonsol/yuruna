@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42217d8b-7cee-4d21-a2ec-c0e80e72c346
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -84,7 +84,7 @@ BeforeAll {
     $script:Sleep = { param($ms) $script:Slept.Add($ms); $script:Tick.Value += $ms }
     $script:Clicks = [System.Collections.Generic.List[object]]::new()
 
-    Register-HostIOProvider -HostType 'test.tapon.click' -Action 'Send-Click' -Implementation {
+    Register-HostIOProvider -HostPlatform 'test.tapon.click' -Action 'Send-VMClick' -Implementation {
         param([hashtable]$a)
         $script:Clicks.Add($a)
         return $true
@@ -291,13 +291,13 @@ Describe 'Lines, closest words and halving' {
 
 Describe 'Invoke-TapOn' {
     BeforeAll {
-        Register-HostIOProvider -HostType 'test.tapon.hyperv' -Action 'Send-Click' -Implementation {
+        Register-HostIOProvider -HostPlatform 'test.tapon.hyperv' -Action 'Send-VMClick' -Implementation {
             param([hashtable]$a)
             # Hyper-V maps client pixels to the screen itself.
             $script:Transformed = @([int]$a.X, [int]$a.Y)
             return $true
         }
-        Register-HostIOProvider -HostType 'test.tapon.utm' -Action 'Send-Click' -Implementation {
+        Register-HostIOProvider -HostPlatform 'test.tapon.utm' -Action 'Send-VMClick' -Implementation {
             param([hashtable]$a)
             # UTM adds the window origin to the pixel divided by the Retina scale.
             $script:Transformed = @([int][math]::Round($a.Capture.OriginX + $a.X / $a.Capture.Scale), [int][math]::Round($a.Capture.OriginY + $a.Y / $a.Capture.Scale))
@@ -339,8 +339,8 @@ Describe 'Invoke-TapOn' {
     Context 'clicking' {
         It 'clicks the match center plus the offsets, once, with the capture it read' {
             $script:NativeBoxes = @(New-Box -Text 'Next' -X 100 -Y 50 -W 40 -H 12)
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') -OffsetX 5 -OffsetY -3 `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') -OffsetX 5 -OffsetY -3 `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             Assert-True ($all[-1] -eq $true) 'the click was sent'
             Assert-Equal -Expected 1 -Actual $script:Clicks.Count
             Assert-Equal -Expected 125 -Actual $script:Clicks[0].X
@@ -351,8 +351,8 @@ Describe 'Invoke-TapOn' {
 
         It 'reads a frame once for all labels and clicks the first label that matches' {
             $script:NativeBoxes = @(New-Box -Text 'Next' -X 100 -Y 50)
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Install', 'Next') `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Install', 'Next') `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             Assert-True ($all[-1] -eq $true) 'Next was clicked'
             Assert-Equal -Expected 1 -Actual $script:Clicks.Count
             Should -Invoke Get-TesseractWordBox -ModuleName Test.SequenceEngine -Times 1 -Exactly
@@ -360,8 +360,8 @@ Describe 'Invoke-TapOn' {
 
         It 'two word matches without nth fail at once, list both and send no click' {
             $script:NativeBoxes = @((New-Box -Text 'Next' -X 10 -Y 10 -Line 1), (New-Box -Text 'Next' -X 10 -Y 40 -Line 2))
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') -MatchMode 'word' `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') -MatchMode 'word' `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             $warnings = @($all | Where-Object { $_ -is [System.Management.Automation.WarningRecord] } | ForEach-Object { $_.Message })
             $state = Get-SequenceFailureState
             Assert-True ($all[-1] -eq $false) 'an ambiguous label fails the step'
@@ -380,8 +380,8 @@ Describe 'Invoke-TapOn' {
 
         It 'nth 2 clicks the second match' {
             $script:NativeBoxes = @((New-Box -Text 'Next' -X 10 -Y 10 -Line 1), (New-Box -Text 'Next' -X 10 -Y 40 -Line 2))
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') -Nth 2 `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') -Nth 2 `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             Assert-True ($all[-1] -eq $true) 'the second match was clicked'
             Assert-Equal -Expected 1 -Actual $script:Clicks.Count
             Assert-Equal -Expected 30 -Actual $script:Clicks[0].X
@@ -390,8 +390,8 @@ Describe 'Invoke-TapOn' {
 
         It 'nth beyond the matches keeps polling and its timeout names the count' {
             $script:NativeBoxes = @(New-Box -Text 'Next' -X 10 -Y 10)
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') -Nth 2 -PollSeconds 3 `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') -Nth 2 -PollSeconds 3 `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             Assert-True ($all[-1] -eq $false) 'one match cannot satisfy nth 2'
             Assert-Equal -Expected 2 -Actual $script:Captures
             Assert-Equal -Expected 0 -Actual $script:Clicks.Count
@@ -409,8 +409,8 @@ Describe 'Invoke-TapOn' {
             @{ Case = 'no label'; Set = @{ Label = @('  ') }; Detail = "label=''" }
             @{ Case = 'word label without letters'; Set = @{ MatchMode = 'word'; Label = '...' }; Detail = "label='...'" }
         ) {
-            $arguments = @{ HostType = 'test.tapon.click'; VMName = 'vm1'; Label = @('Next')
-                Deadline = (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock); Sleep = $script:Sleep }
+            $arguments = @{ HostPlatform = 'test.tapon.click'; VMName = 'vm1'; Label = @('Next')
+                Deadline = (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock); Sleep = $script:Sleep }
             foreach ($key in $Set.Keys) { $arguments[$key] = $Set[$key] }
             $all = @(Invoke-TapOn @arguments 3>&1)
             $fault = (Get-SequenceFailureState).StepHostInputFault
@@ -422,20 +422,20 @@ Describe 'Invoke-TapOn' {
         }
 
         It 'a host with no pointer provider fails before any capture' {
-            $all = @(Invoke-TapOn -HostType 'test.tapon.none' -VMName 'vm1' -Label @('Next') `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.none' -VMName 'vm1' -Label @('Next') `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             $fault = (Get-SequenceFailureState).StepHostInputFault
             Assert-True ($all[-1] -eq $false) 'nothing can click on this host'
             Assert-Equal -Expected 0 -Actual $script:Captures
-            Assert-StringEqual -Expected 'Send-Click' -Actual $fault.action
+            Assert-StringEqual -Expected 'Send-VMClick' -Actual $fault.action
             Assert-StringEqual -Expected 'action-unavailable' -Actual $fault.reason
             Assert-StringEqual -Expected 'deterministic' -Actual $fault.kind
         }
 
         It 'a host without Tesseract fails before any capture' {
             Mock Find-Tesseract -ModuleName Test.SequenceEngine { $null }
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             $fault = (Get-SequenceFailureState).StepHostInputFault
             Assert-True ($all[-1] -eq $false) 'nothing can locate the label'
             Assert-Equal -Expected 0 -Actual $script:Captures
@@ -445,15 +445,15 @@ Describe 'Invoke-TapOn' {
 
         It 'passes click <Kind> to the provider' -ForEach @(@{ Kind = 'left' }, @{ Kind = 'right' }, @{ Kind = 'double' }) {
             $script:NativeBoxes = @(New-Box -Text 'Next' -X 100 -Y 50)
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') -Click $Kind `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') -Click $Kind `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             Assert-True ($all[-1] -eq $true) 'the stand-in provider sends every kind'
             Assert-StringEqual -Expected $Kind -Actual $script:Clicks[0].Click
         }
 
         It 'a click the provider fails sets the input phase and is not sent again' {
             $script:FailingCalls = 0
-            Register-HostIOProvider -HostType 'test.tapon.failing' -Action 'Send-Click' -Implementation {
+            Register-HostIOProvider -HostPlatform 'test.tapon.failing' -Action 'Send-VMClick' -Implementation {
                 param([hashtable]$a)
                 $null = $a
                 $script:FailingCalls++
@@ -461,8 +461,8 @@ Describe 'Invoke-TapOn' {
                 return $false
             }
             $script:NativeBoxes = @(New-Box -Text 'Next' -X 100 -Y 50)
-            $all = @(Invoke-TapOn -HostType 'test.tapon.failing' -VMName 'vm1' -Label @('Next') `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.failing' -VMName 'vm1' -Label @('Next') `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             $state = Get-SequenceFailureState
             Assert-True ($all[-1] -eq $false) 'the click failed'
             Assert-Equal -Expected 1 -Actual $script:FailingCalls -Because 'one run of the step sends at most one click'
@@ -471,17 +471,17 @@ Describe 'Invoke-TapOn' {
         }
 
         It 'names a click kind the provider refuses' {
-            Register-HostIOProvider -HostType 'test.tapon.refusing' -Action 'Send-Click' -Implementation {
+            Register-HostIOProvider -HostPlatform 'test.tapon.refusing' -Action 'Send-VMClick' -Implementation {
                 param([hashtable]$a)
                 Set-HostInputFault -Kind deterministic -Reason 'click-kind-unsupported' -Transport 'test' -Detail ([string]$a.Click)
                 return $false
             }
             $script:NativeBoxes = @(New-Box -Text 'Next' -X 100 -Y 50)
-            $all = @(Invoke-TapOn -HostType 'test.tapon.refusing' -VMName 'vm1' -Label @('Next') -Click right `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.refusing' -VMName 'vm1' -Label @('Next') -Click right `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             $warnings = @($all | Where-Object { $_ -is [System.Management.Automation.WarningRecord] } | ForEach-Object { $_.Message })
             Assert-True ($all[-1] -eq $false) 'the provider refused the kind'
-            $expected = Format-YurunaOperatorMessage -Key 'runner.tapon_click_kind_unsupported' -Arguments @{ hostType = 'test.tapon.refusing'; click = 'right' }
+            $expected = Format-YurunaOperatorMessage -Key 'runner.tapon_click_kind_unsupported' -Arguments @{ hostPlatform = 'test.tapon.refusing'; click = 'right' }
             Assert-True ($warnings -contains $expected) "got: $($warnings -join ' | ')"
         }
 
@@ -492,8 +492,8 @@ Describe 'Invoke-TapOn' {
                 return $OutFile
             }
             $script:NativeBoxes = @(New-Box -Text 'Next' -X 100 -Y 50)
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             Assert-True ($all[-1] -eq $true) 'the label was clicked'
             Assert-StringEqual -Expected (Join-Path $script:LogDir 'clickbutton_vm1.png') -Actual $script:Clicks[0].Capture.ImagePath
         }
@@ -504,8 +504,8 @@ Describe 'Invoke-TapOn' {
             $loop = $function.Body.Find({ param($n) $n -is [System.Management.Automation.Language.WhileStatementAst] -and $n.Condition.Extent.Text -match 'Test-YurunaDeadlineExpired' }, $true)
             Assert-NotNull $loop 'Invoke-TapOn polls until its deadline'
             Assert-StringEqual -Expected 'Write-RunnerStepHeartbeat' -Actual $loop.Body.Statements[0].Extent.Text
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             Assert-True ($all[-1] -eq $false) 'nothing matched'
             Should -Invoke Write-RunnerStepHeartbeat -ModuleName Test.SequenceEngine -Times 2 -Exactly
             Should -Invoke Get-VMScreenshot -ModuleName Test.SequenceEngine -Times 2 -Exactly
@@ -523,8 +523,8 @@ Describe 'Invoke-TapOn' {
                 return $capture
             }
             $script:NativeBoxes = @(New-Box -Text 'Next' -X 100 -Y 50)
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 9000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
+                -Deadline (New-YurunaDeadline -TotalMs 9000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             Assert-True ($all[-1] -eq $true) 'the third capture was read and clicked'
             Assert-Equal -Expected 3 -Actual $script:Captures
             Should -Invoke Get-TesseractWordBox -ModuleName Test.SequenceEngine -Times 1 -Exactly
@@ -533,8 +533,8 @@ Describe 'Invoke-TapOn' {
 
         It 'warns a failed read once and names it on the timeout' {
             Mock Get-TesseractWordBox -ModuleName Test.SequenceEngine { throw 'tesseract exploded' }
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             $warnings = @($all | Where-Object { $_ -is [System.Management.Automation.WarningRecord] } | ForEach-Object { $_.Message })
             Assert-True ($all[-1] -eq $false) 'no read succeeded'
             Should -Invoke Get-TesseractWordBox -ModuleName Test.SequenceEngine -Times 2 -Exactly
@@ -549,8 +549,8 @@ Describe 'Invoke-TapOn' {
     Context 'failure output' {
         It 'a label that never appears writes the frame and the words read, and sets the wait phase' {
             $script:NativeBoxes = @((New-Box -Text 'Back' -X 10 -Y 10 -Line 1), (New-Box -Text 'Cancel' -X 10 -Y 40 -Line 2))
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             $state = Get-SequenceFailureState
             Assert-True ($all[-1] -eq $false) 'the label never appeared'
             Assert-StringEqual -Expected 'frame 2' -Actual (Get-Content -LiteralPath (Join-Path $script:LogDir 'failure_screenshot_vm1.png') -Raw).Trim()
@@ -564,8 +564,8 @@ Describe 'Invoke-TapOn' {
 
         It 'lists the closest words for each label on a timeout' {
             $script:NativeBoxes = @((New-Box -Text 'lagree' -X 10 -Y 10 -Line 1), (New-Box -Text 'Back' -X 10 -Y 40 -Line 2))
-            $null = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('I agree', 'Finish') -PollSeconds 3 `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $null = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('I agree', 'Finish') -PollSeconds 3 `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             $closest = @((Get-SequenceFailureState).WaitForTextClosestOnScreen)
             Assert-Equal -Expected 2 -Actual $closest.Count -Because "got: $($closest -join ' | ')"
             Assert-True ($closest[0].Contains("'lagree' 100%")) $closest[0]
@@ -573,8 +573,8 @@ Describe 'Invoke-TapOn' {
         }
 
         It 'says so when nothing was read' {
-            $null = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $null = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             $closest = @((Get-SequenceFailureState).WaitForTextClosestOnScreen)
             Assert-Equal -Expected 1 -Actual $closest.Count
             Assert-StringEqual -Expected "[tesseract] no words were read while looking for 'Next'" -Actual $closest[0]
@@ -594,8 +594,8 @@ Describe 'Invoke-TapOn' {
                 @{ Path = $script:DoubledPath; Reason = ''; Detail = '' }
             }
             $script:NativeBoxes = @(New-Box -Text 'Next' -X 100 -Y 50)
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             Assert-True ($all[-1] -eq $true) 'the label was on the frame as captured'
             Should -Invoke New-DoubledFrame -ModuleName Test.SequenceEngine -Times 0 -Exactly
             Should -Invoke Get-TesseractWordBox -ModuleName Test.SequenceEngine -Times 1 -Exactly
@@ -607,8 +607,8 @@ Describe 'Invoke-TapOn' {
                 @{ Path = $script:DoubledPath; Reason = ''; Detail = '' }
             }
             $script:DoubledBoxes = @(New-Box -Text 'Next' -X 2000 -Y 1200 -W 200 -H 80)
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') -OffsetX 5 -OffsetY -3 `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') -OffsetX 5 -OffsetY -3 `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             Assert-True ($all[-1] -eq $true) 'the doubled copy showed the label'
             Assert-Equal -Expected 1055 -Actual $script:Clicks[0].X
             Assert-Equal -Expected 617 -Actual $script:Clicks[0].Y
@@ -617,8 +617,8 @@ Describe 'Invoke-TapOn' {
         }
 
         It 'applies the <HostName> transform once to a label found on the doubled copy' -ForEach @(
-            @{ HostName = 'Hyper-V'; HostType = 'test.tapon.hyperv'; Shape = @{ HWnd = 1; Width = 1280; Height = 800 }; Expected = @(1050, 620) }
-            @{ HostName = 'UTM'; HostType = 'test.tapon.utm'; Expected = @(625, 360)
+            @{ HostName = 'Hyper-V'; HostPlatform = 'test.tapon.hyperv'; Shape = @{ HWnd = 1; Width = 1280; Height = 800 }; Expected = @(1050, 620) }
+            @{ HostName = 'UTM'; HostPlatform = 'test.tapon.utm'; Expected = @(625, 360)
                 Shape = @{ WindowId = 7; OriginX = 100; OriginY = 50; Width = 2560; Height = 1600; PointWidth = 1280; PointHeight = 800; Scale = 2.0 } }
         ) {
             Mock New-DoubledFrame -ModuleName Test.SequenceEngine {
@@ -627,8 +627,8 @@ Describe 'Invoke-TapOn' {
             }
             $script:CaptureShape = $Shape
             $script:DoubledBoxes = @(New-Box -Text 'Next' -X 2000 -Y 1200 -W 200 -H 80)
-            $all = @(Invoke-TapOn -HostType $HostType -VMName 'vm1' -Label @('Next') `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform $HostPlatform -VMName 'vm1' -Label @('Next') `
+                -Deadline (New-YurunaDeadline -TotalMs 6000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             Assert-True ($all[-1] -eq $true) 'the label was clicked'
             Assert-StringEqual -Expected ($Expected -join ',') -Actual (@($script:Transformed) -join ',') -Because 'a doubled or twice-halved coordinate gives other numbers'
         }
@@ -642,8 +642,8 @@ Describe 'Invoke-TapOn' {
                 if ((Split-Path -Leaf $ImagePath).StartsWith('clickbutton_')) { return $script:NativeBoxes }
                 throw 'the copy could not be read'
             }
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 3000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
+                -Deadline (New-YurunaDeadline -TotalMs 3000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             $warnings = @($all | Where-Object { $_ -is [System.Management.Automation.WarningRecord] } | ForEach-Object { $_.Message })
             Assert-True ($all[-1] -eq $false) 'the label was never read'
             Assert-False (Test-Path -LiteralPath $script:DoubledPath) 'the doubled copy is removed'
@@ -653,8 +653,8 @@ Describe 'Invoke-TapOn' {
         }
 
         It 'keeps one look for the rest of the step on a host with no scaler' {
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 9000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
+                -Deadline (New-YurunaDeadline -TotalMs 9000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             Assert-True ($all[-1] -eq $false) 'the label was never read'
             Assert-Equal -Expected 3 -Actual $script:Captures
             Should -Invoke New-DoubledFrame -ModuleName Test.SequenceEngine -Times 1 -Exactly
@@ -663,8 +663,8 @@ Describe 'Invoke-TapOn' {
 
         It 'keeps one look after the scaler fails and warns once' {
             Mock New-DoubledFrame -ModuleName Test.SequenceEngine { @{ Path = ''; Reason = 'scaler-failed'; Detail = 'stand-in failure' } }
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 9000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
+                -Deadline (New-YurunaDeadline -TotalMs 9000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             $warnings = @($all | Where-Object { $_ -is [System.Management.Automation.WarningRecord] } | ForEach-Object { $_.Message })
             Assert-True ($all[-1] -eq $false) 'the label was never read'
             Should -Invoke New-DoubledFrame -ModuleName Test.SequenceEngine -Times 1 -Exactly
@@ -683,8 +683,8 @@ Describe 'Invoke-TapOn' {
                 $script:Tick.Value += 1000
                 @{ Path = ''; Reason = 'scaler-failed'; Detail = 'stand-in failure' }
             }
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 5000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
+                -Deadline (New-YurunaDeadline -TotalMs 5000 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             Assert-True ($all[-1] -eq $false) 'the label was never read'
             Assert-StringEqual -Expected '5' -Actual (@($script:ReadTimeouts) -join ',')
             Assert-StringEqual -Expected '3' -Actual (@($script:ScalerTimeouts) -join ',')
@@ -693,8 +693,8 @@ Describe 'Invoke-TapOn' {
         }
 
         It 'starts nothing with under a second left' {
-            $all = @(Invoke-TapOn -HostType 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
-                -Deadline (New-YurunaDeadline -TotalMilliseconds 900 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
+            $all = @(Invoke-TapOn -HostPlatform 'test.tapon.click' -VMName 'vm1' -Label @('Next') -PollSeconds 3 `
+                -Deadline (New-YurunaDeadline -TotalMs 900 -ClockTicks $script:Clock) -Sleep $script:Sleep 3>&1)
             Assert-True ($all[-1] -eq $false) 'no read could start'
             Assert-Equal -Expected 1 -Actual $script:Captures
             Should -Invoke Get-TesseractWordBox -ModuleName Test.SequenceEngine -Times 0 -Exactly
@@ -869,7 +869,7 @@ Describe 'The tapOn handler, registration, schema and providers' {
         $handler = (Get-SequenceAction -Name tapOn).Handler
         $context = @{ Step = @{ action = 'tapOn'; label = 'Next'; match = 'word'; nth = 2; click = 'double' }; Vars = @{}
             ExpandVariable = { param($value, $variables) $null = $variables; $value }; DefaultTimeoutSeconds = 60; DefaultPollSeconds = 1
-            HostType = 'test.tapon.click'; VMName = 'vm1' }
+            HostPlatform = 'test.tapon.click'; VMName = 'vm1' }
         Assert-True ((& $handler $context) -eq $true) 'the handler returns the result'
         Assert-StringEqual -Expected 'word' -Actual $script:TapOnBound['MatchMode']
         Assert-Equal -Expected 2 -Actual $script:TapOnBound['Nth']
@@ -883,7 +883,7 @@ Describe 'The tapOn handler, registration, schema and providers' {
 
     It 'declares its requirements and keeps its own failure frame' {
         $entry = Get-SequenceAction -Name tapOn
-        Assert-StringEqual -Expected 'Send-Click' -Actual (@($entry.HostIORequirement) -join ',')
+        Assert-StringEqual -Expected 'Send-VMClick' -Actual (@($entry.HostIORequirement) -join ',')
         Assert-True $entry.OcrRequired 'tapOn reads the screen'
         Assert-StringEqual -Expected 'tesseract' -Actual (@($entry.OcrEngineRequirement) -join ',')
         Assert-True $entry.CapturesOwnFailureScreenshot 'tapOn saves the frame it read'
@@ -926,7 +926,7 @@ Describe 'The tapOn handler, registration, schema and providers' {
         @{ HostName = 'UTM'; Kind = 'right'; Key = 'host.macos.utm'; Backend = 'Send-ClickUtm'; Owner = 'Test.HostIO.Utm' }
         @{ HostName = 'UTM'; Kind = 'double'; Key = 'host.macos.utm'; Backend = 'Send-ClickUtm'; Owner = 'Test.HostIO.Utm' }
     ) {
-        $provider = (Get-Variable -Name 'YurunaHostIOProviders' -Scope Global -ValueOnly)[$Key]['Send-Click']
+        $provider = (Get-Variable -Name 'YurunaHostIOProviders' -Scope Global -ValueOnly)[$Key]['Send-VMClick']
         Mock -CommandName $Backend -ModuleName $Owner { throw 'the backend must not be called' }
         Clear-HostInputFault
         Assert-False (& $provider @{ VMName = 'vm1'; X = 1; Y = 1; Capture = $null; Click = $Kind }) 'the kind is refused'
@@ -941,7 +941,7 @@ Describe 'The tapOn handler, registration, schema and providers' {
         @{ HostName = 'Hyper-V'; Key = 'host.windows.hyper-v'; Backend = 'Send-ClickHyperV'; Owner = 'Test.HostIO.HyperV' }
         @{ HostName = 'UTM'; Key = 'host.macos.utm'; Backend = 'Send-ClickUtm'; Owner = 'Test.HostIO.Utm' }
     ) {
-        $provider = (Get-Variable -Name 'YurunaHostIOProviders' -Scope Global -ValueOnly)[$Key]['Send-Click']
+        $provider = (Get-Variable -Name 'YurunaHostIOProviders' -Scope Global -ValueOnly)[$Key]['Send-VMClick']
         Mock -CommandName $Backend -ModuleName $Owner { $true }
         Assert-True (& $provider @{ VMName = 'vm1'; X = 1; Y = 1; Capture = $null; Click = 'left' }) 'a left click is sent'
         Should -Invoke -CommandName $Backend -ModuleName $Owner -Times 1 -Exactly

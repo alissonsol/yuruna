@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e65ede-af28-4c1f-8f0d-b5461e23110d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -286,7 +286,7 @@ Detected (UTC):    $NowUtc
 The pool's healthy fraction has stayed below its configured quorum threshold long
 enough to latch the advisory 'degraded' state, and the alert hysteresis has fired.
 This is an ADVISORY pool alert: it does not pause or stop any host's cycles. Open
-the pool dashboard to see which members are unreachable or failing.
+the Yuruna hosts dashboard to see which members are unreachable or failing.
 "@
     return [ordered]@{
         id               = "pool-$Pool-$UnixSeconds"
@@ -348,7 +348,7 @@ account.
         id         = "recovery-$label-$UnixSeconds"
         eventCode  = $script:PoolAlertEventCode
         host       = $HostName
-        hostId     = $HostID
+        hostID     = $HostID
         event      = 'recovery_disabled'
         state      = $State
         ledgerPath = $LedgerPath
@@ -560,7 +560,7 @@ function Send-PoolAlertViaExtension {
     $subject = [string]$Message['subject']
     $body    = [string]$Message['body']
     $eventData = @{}
-    foreach ($k in @('pool', 'event', 'healthyFraction', 'healthyThreshold', 'membersHealthy', 'membersTotal', 'id', 'host', 'hostId', 'state', 'sinceUtc')) {
+    foreach ($k in @('pool', 'event', 'healthyFraction', 'healthyThreshold', 'membersHealthy', 'membersTotal', 'id', 'host', 'hostID', 'state', 'sinceUtc')) {
         if ($Message.Contains($k)) { $eventData[$k] = $Message[$k] }
     }
     $before = 0
@@ -606,7 +606,7 @@ function Invoke-PoolNotifierDelivery {
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
-        Justification = 'Best-effort spool drain; each filesystem move is guarded + never throws back into the cycle-end hook.')]
+        Justification = 'Best-effort spool drain; each file system move is guarded + never throws back into the cycle-end hook.')]
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$SpoolRoot,
@@ -755,8 +755,8 @@ function Invoke-PoolNotifierCycle {
         if (-not $unreadable) {
             # Resolve the dashboard on the shared caching-proxy-service.
             $ip = ''
-            if (Get-Command Read-CachingProxyServiceState -ErrorAction SilentlyContinue) {
-                try { $st = Read-CachingProxyServiceState; if ($st -and $st.ipAddress) { $ip = [string]$st.ipAddress } } catch { $null = $_ }
+            if (Get-Command Read-CachingProxyState -ErrorAction SilentlyContinue) {
+                try { $st = Read-CachingProxyState; if ($st -and $st.ipAddress) { $ip = [string]$st.ipAddress } } catch { $null = $_ }
             }
             if ([string]::IsNullOrWhiteSpace($ip) -and $env:YURUNA_CACHING_PROXY_SERVICE_IP) { $ip = $env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim() }
             $gauge = $null

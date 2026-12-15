@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a3e685-78ad-4652-bb9e-5eca911727a0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -45,7 +45,7 @@ if (-not $PSCmdlet.ShouldProcess($ServiceLabel, "Stop the $ServiceLabel and remo
 # See https://yuruna.link/42162449-0004
 Import-Module (Join-Path $PSScriptRoot '../modules/Test.LogLevel.psm1') -Global -Force -DisableNameChecking
 Use-LogLevelFromEnv
-Import-Module (Join-Path -Path (Split-Path -Parent $PSScriptRoot) -ChildPath "modules" -AdditionalChildPath "Test.YurunaDir.psm1") -Force
+Import-Module (Join-Path -Path (Split-Path -Parent $PSScriptRoot) -ChildPath "modules" -AdditionalChildPath "Test.YurunaDirectory.psm1") -Force
 $null = Initialize-YurunaRuntimeDir
 $StateDir = if ($Role -eq 'Syzygy') { Join-Path $env:YURUNA_RUNTIME_DIR 'syzygy-service' } else { $env:YURUNA_RUNTIME_DIR }
 $PidFile = Join-Path $StateDir "server.pid"

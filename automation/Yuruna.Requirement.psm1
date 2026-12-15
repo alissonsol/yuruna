@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 425681a0-b84a-453d-9df2-fb0f85f547f8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,10 +17,10 @@
 #requires -version 7
 
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Globalization.psm1') -DisableNameChecking
-$yuruna_root = Resolve-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath "..")
-$modulePath = Join-Path -Path $yuruna_root -ChildPath "automation/Import.Yaml.psm1"
+$yurunaRoot = Resolve-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath "..")
+$modulePath = Join-Path -Path $yurunaRoot -ChildPath "automation/Yuruna.Yaml.psm1"
 Import-Module -Name $modulePath
-Import-Module -Name (Join-Path -Path $PSScriptRoot -ChildPath "Invoke-DynamicExpression")
+Import-Module -Name (Join-Path -Path $PSScriptRoot -ChildPath "Yuruna.DynamicExpression.psm1")
 # New-YurunaValidationResult decorates a boxed [bool] with a Reason so the
 # missing/below-version tool list travels with the pass/fail decision instead
 # of reaching only Write-Information (silenced at Error/Warning). -Global -Force
@@ -40,7 +40,7 @@ function Confirm-RequirementList {
 
     $requirementsFile = Join-Path -Path $PSScriptRoot -ChildPath "Yuruna.Requirement.yml"
     if (-Not (Test-Path -Path $requirementsFile)) { $r = "File not found: $requirementsFile"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
-    $requirementsYaml = ConvertFrom-File $requirementsFile
+    $requirementsYaml = Read-YamlFile $requirementsFile
     if ($null -eq $requirementsYaml) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_f7b74149a97de81d' -Arguments @{ requirementsFile = "$requirementsFile" }); return (New-YurunaValidationResult $true); }
     if ($null -eq $requirementsYaml.requirements) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_f7b74149a97de81d' -Arguments @{ requirementsFile = "$requirementsFile" }); return (New-YurunaValidationResult $true); }
 
@@ -153,7 +153,7 @@ function Get-RuntimeCapability {
     $available = ($null -eq $AesGcmSupported) -or [bool]$AesGcmSupported
     $reason = ''
     if (-not $available) {
-        $reason = ((Format-YurunaOperatorMessage -Key 'automation.operator_d0a19f78bb71a684' -Arguments @{ pSVersion = "$($PSVersionTable.PSVersion)"; trim = "$([System.Runtime.InteropServices.RuntimeInformation]::OSDescription.Trim())" }))
+        $reason = ((Format-YurunaOperatorMessage -Key 'automation.operator_d0a19f78bb71a684' -Arguments @{ psVersion = "$($PSVersionTable.PSVersion)"; trim = "$([System.Runtime.InteropServices.RuntimeInformation]::OSDescription.Trim())" }))
     }
     return @(
         [pscustomobject]@{ Name = 'AES-GCM'; Available = $available; Reason = $reason }

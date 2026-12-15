@@ -12,21 +12,21 @@ From `yuruna\host\windows.hyper-v\guest.amazon.linux.2023` in an
 elevated PowerShell:
 
 ```
-.\Get-Image.ps1
+.\Initialize-GuestImage.ps1
 ```
 
 ## For each VM
 
 ```
-.\New-VM.ps1                       # default hostname amazon-linux01
-.\New-VM.ps1 -VMName myhost
+.\New-GuestVM.ps1                       # default hostname amazon-linux01
+.\New-GuestVM.ps1 -VMName myhost
 ```
 
 ## First login and GUI install
 
 Test sequences log in as the per-guest test user (`yauser1`, set in
 [test/sequences/start.guest.amazon.linux.2023.yml](../../../test/sequences/start.guest.amazon.linux.2023.yml)
-and mirrored as the `-Username` default of `New-VM.ps1`). cloud-init
+and mirrored as the `-Username` default of `New-GuestVM.ps1`). cloud-init
 creates it on top of the cloud-image default `ec2-user`. The password
 is managed by the authentication extension (the persistent vault at
 `vault/current/vault.yml`, code under
@@ -58,6 +58,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../README.md)

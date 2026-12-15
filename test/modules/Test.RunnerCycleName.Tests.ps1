@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b57614-29a8-40c6-9d50-e5b092ba1bf2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Structural Pester guard on test/modules/Test.RunnerInnerLoop.psm1: the
+    Structural Pester guard on test/modules/Test.InnerRunner.psm1: the
     rename-stable cycle base name (Get-CycleFolderIdentity else Split-Path -Leaf)
     is derived by one helper, not inlined at each URL/log site.
 .DESCRIPTION
@@ -34,7 +34,7 @@
 BeforeAll {
 $here       = Split-Path -Parent $PSCommandPath
 $repoRoot   = (Resolve-Path (Join-Path -Path $here -ChildPath '..' -AdditionalChildPath '..')).Path
-$modulePath = Join-Path $repoRoot 'test/modules/Test.RunnerInnerLoop.psm1'
+$modulePath = Join-Path $repoRoot 'test/modules/Test.InnerRunner.psm1'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 

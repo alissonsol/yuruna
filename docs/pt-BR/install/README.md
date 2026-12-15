@@ -16,14 +16,14 @@ No Windows e no Ubuntu, as configurações do hospedeiro de testes (suspensão
 de tela / bloqueio de tela) ficam a cargo do operador. O instalador do macOS
 aplica automaticamente as configurações do hospedeiro com `-SkipPoolStorage`;
 as permissões de privacidade e a configuração do armazenamento ainda exigem
-ação do operador. Execute [setup.ps1](../../../install/setup.ps1) após a instalação --
+ação do operador. Execute [Invoke-YurunaSetup.ps1](../../../install/Invoke-YurunaSetup.ps1) após a instalação --
 veja **Configuração guiada** abaixo -- ou, apenas para as configurações do
 hospedeiro, `host/<platform>/Enable-TestAutomation.ps1`.
 
 | Hospedeiro | Instalador | Notas de configuração |
 |------|-----------|-------------|
 | macOS UTM | [macos.utm.sh](../../../install/macos.utm.sh) | [macOS UTM ...](../../../host/macos.utm/README.md) |
-| Windows Hyper-V | [windows.hyper-v.ps1](../../../install/windows.hyper-v.ps1) | [Windows Hyper-V ...](../../../host/windows.hyper-v/README.md) |
+| Windows Hyper-V | [Install-YurunaHyperVHost.ps1](../../../install/Install-YurunaHyperVHost.ps1) | [Windows Hyper-V ...](../../../host/windows.hyper-v/README.md) |
 | Ubuntu KVM/libvirt | [ubuntu.kvm.sh](../../../install/ubuntu.kvm.sh) | [Ubuntu KVM/libvirt ...](../../../host/ubuntu.kvm/README.md) |
 
 <a id="420f54a5-0002"></a>
@@ -31,21 +31,21 @@ hospedeiro, `host/<platform>/Enable-TestAutomation.ps1`.
 ## Configuração guiada
 
 O instalador acima coloca os pacotes e o repositório na máquina. O
-[setup.ps1](../../../install/setup.ps1) configura um **hospedeiro de grupo**,
+[Invoke-YurunaSetup.ps1](../../../install/Invoke-YurunaSetup.ps1) configura um **hospedeiro de grupo**,
 um **hospedeiro autônomo** ou um **laboratório**.
 
 ```
-pwsh install/setup.ps1                    # interactive
-pwsh install/setup.ps1 -WhatIf            # print the ordered task list, change nothing
-pwsh install/setup.ps1 -AnswerFile a.yml  # unattended, same code path
-pwsh install/setup.ps1 -logLevel Debug    # everything the run and its children can say
+pwsh install/Invoke-YurunaSetup.ps1                    # interactive
+pwsh install/Invoke-YurunaSetup.ps1 -WhatIf            # print the ordered task list, change nothing
+pwsh install/Invoke-YurunaSetup.ps1 -AnswerFile a.yml  # unattended, same code path
+pwsh install/Invoke-YurunaSetup.ps1 -LogLevel Debug    # everything the run and its children can say
 ```
 
 | Modo | O que ele configura |
 |------|-----------------|
 | **Hospedeiro de grupo** (Pool worker) | Entra em um laboratório Syzygy existente pelo endereço do proxy de cache. Descobre os serviços do laboratório, cadastra o hospedeiro e o adiciona ao grupo Syzygy do laboratório se ele ainda não pertencer a um grupo. Um laboratório configurado antes dos grupos Syzygy o adiciona ao grupo `default`. Sem nenhum dos dois, o hospedeiro fica sem grupo e a configuração emite um aviso. |
 | **Hospedeiro autônomo** (Standalone host) | Uma máquina que executa os testes sozinha: configurações do hospedeiro, armazenamento, o proxy de cache e o serviço de stash. |
-| **Laboratório** (Lab) | Um laboratório Syzygy ao qual outras máquinas se conectam: armazenamento compartilhado, o proxy de cache, o serviço de stash, o serviço de controle do grupo e o agente de download, este hospedeiro cadastrado e o grupo próprio do Syzygy, `syzygy-<host type>-N` (por exemplo, `syzygy-macos-159`), em que `N` é o sufixo dos nomes das VMs de serviço. |
+| **Laboratório** (Lab) | Um laboratório Syzygy ao qual outras máquinas se conectam: armazenamento compartilhado, o proxy de cache, o serviço de stash, o serviço de controle do grupo e o agente de download, este hospedeiro cadastrado e o grupo próprio do Syzygy, `syzygy-<host platform>-N` (por exemplo, `syzygy-macos-159`), em que `N` é o sufixo dos nomes das VMs de serviço. |
 
 Para entrar no Syzygy, responda **Yes** (Sim) à primeira pergunta da
 configuração e informe a URL da página inicial do proxy de cache, por exemplo
@@ -129,13 +129,13 @@ interativa. As perguntas e as solicitações de credenciais ocorrem, portanto,
 antes de esses scripts iniciarem. No Windows, a reexecução elevada continua no
 mesmo arquivo.
 
-O log recebe tudo isso independentemente do que diga `-logLevel` -- o nível
+O log recebe tudo isso independentemente do que diga `-LogLevel` -- o nível
 decide quanto disso também chega ao terminal e quanto os scripts filhos
 dizem ali. É a [cascata compartilhada](../../loglevels.md): de `Error` a
 `Debug`, obtida de `logLevel:` em `config/current/test.config.yml` quando o parâmetro
 é omitido, e repassada a todos os scripts que a execução inicia --
 incluindo os construtores de imagem e de VM de cada convidado -- de modo
-que `-logLevel Debug` é a configuração indicada para uma preparação que falhou
+que `-LogLevel Debug` é a configuração indicada para uma preparação que falhou
 em algum ponto dentro de um script filho.
 
 Para saber o que é um laboratório e como os hospedeiros entram em um, veja
@@ -195,7 +195,7 @@ convidado), veja [docs/caching.md](../../caching.md).
 mesmo eleva privilégios):
 
 ```
-irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/windows.hyper-v.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)" | iex
+irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/Install-YurunaHyperVHost.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)" | iex
 ```
 
 **Ubuntu KVM/libvirt** (cole no Terminal):
@@ -236,7 +236,7 @@ Windows Hyper-V (um `irm | iex` em pipe não aceita parâmetros, então crie
 um scriptblock a partir dos bytes obtidos e passe o switch):
 
 ```
-& ([scriptblock]::Create((irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/windows.hyper-v.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)"))) -PinVersion
+& ([scriptblock]::Create((irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/Install-YurunaHyperVHost.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)"))) -PinVersion
 ```
 
 Ubuntu KVM/libvirt:
@@ -249,7 +249,7 @@ PIN_VERSION=1 bash <(curl -fsSL "https://raw.githubusercontent.com/alissonsol/yu
 
 ```
 # Windows
-.\install\windows.hyper-v.ps1 -PinVersion
+.\install\Install-YurunaHyperVHost.ps1 -PinVersion
 
 # macOS  (env var or flag, equivalent)
 PIN_VERSION=1 bash install/macos.utm.sh
@@ -314,7 +314,7 @@ macOS UTM:
 Windows Hyper-V:
 
 ```
-& ([scriptblock]::Create((irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/windows.hyper-v.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)"))) -AllUsers
+& ([scriptblock]::Create((irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/Install-YurunaHyperVHost.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)"))) -AllUsers
 ```
 
 Ubuntu KVM/libvirt:
@@ -327,7 +327,7 @@ bash <(curl -fsSL "https://raw.githubusercontent.com/alissonsol/yuruna/refs/head
 
 ```
 # Windows
-.\install\windows.hyper-v.ps1 -AllUsers
+.\install\Install-YurunaHyperVHost.ps1 -AllUsers
 
 # macOS  (env var or flag, equivalent)
 YURUNA_ALL_USERS=1 bash install/macos.utm.sh
@@ -374,19 +374,19 @@ bloco é uma única instrução, então uma verificação que falha o interrompe
 quando o console executa as linhas coladas uma de cada vez:
 
 ```
-& { $ErrorActionPreference='Stop'; $base='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.13'; $t=Join-Path $env:TEMP ('yuruna-install-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $t|Out-Null
-'install/windows.hyper-v.ps1','install/install.sha256','install/install.sha256.sig','install/keys/yuruna-release-signing.pub.xml'|%{ irm "$base/$_" -OutFile (Join-Path $t (Split-Path $_ -Leaf)) }
+& { $ErrorActionPreference='Stop'; $base='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.14'; $t=Join-Path $env:TEMP ('yuruna-install-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $t|Out-Null
+'install/Install-YurunaHyperVHost.ps1','install/install.sha256','install/install.sha256.sig','install/keys/yuruna-release-signing.pub.xml'|%{ irm "$base/$_" -OutFile (Join-Path $t (Split-Path $_ -Leaf)) }
 $k=New-Object System.Security.Cryptography.RSACryptoServiceProvider; $k.FromXmlString((Get-Content "$t\yuruna-release-signing.pub.xml" -Raw))
 if(-not $k.VerifyData([IO.File]::ReadAllBytes("$t\install.sha256"),'SHA256',[IO.File]::ReadAllBytes("$t\install.sha256.sig"))){throw 'SIGNATURE INVALID -- do not run'}
-$h=(Get-FileHash "$t\windows.hyper-v.ps1" -Algorithm SHA256).Hash.ToLower(); $w=@(Get-Content "$t\install.sha256" | %{ if($_ -cmatch '^([0-9a-f]{64})  install/windows\.hyper-v\.ps1$'){ $Matches[1] } }); if($w.Count -ne 1 -or $h -cnotmatch '^[0-9a-f]{64}$' -or $w[0] -cne $h){throw 'INSTALLER HASH MISMATCH -- do not run'}
-$ErrorActionPreference='Continue'; & "$t\windows.hyper-v.ps1" }
+$h=(Get-FileHash "$t\Install-YurunaHyperVHost.ps1" -Algorithm SHA256).Hash.ToLower(); $w=@(Get-Content "$t\install.sha256" | %{ if($_ -cmatch '^([0-9a-f]{64})  install/Install-YurunaHyperVHost\.ps1$'){ $Matches[1] } }); if($w.Count -ne 1 -or $h -cnotmatch '^[0-9a-f]{64}$' -or $w[0] -cne $h){throw 'INSTALLER HASH MISMATCH -- do not run'}
+$ErrorActionPreference='Continue'; & "$t\Install-YurunaHyperVHost.ps1" }
 ```
 
 **macOS UTM / Ubuntu KVM** (usa o `openssl`, presente em ambos). No Ubuntu,
 defina `S=install/ubuntu.kvm.sh` na primeira linha:
 
 ```
-BASE='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.13'; S=install/macos.utm.sh
+BASE='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.14'; S=install/macos.utm.sh
 t=$(mktemp -d); for f in "$S" install/install.sha256 install/install.sha256.sig install/keys/yuruna-release-signing.pub.pem; do curl -fsSL "$BASE/$f" -o "$t/$(basename "$f")" || { echo "DOWNLOAD FAILED: $f -- do not run"; exit 1; }; done
 openssl dgst -sha256 -verify "$t/yuruna-release-signing.pub.pem" -signature "$t/install.sha256.sig" "$t/install.sha256" || { echo 'SIGNATURE INVALID -- do not run'; exit 1; }
 got=$(openssl dgst -sha256 -r "$t/$(basename "$S")" | cut -d' ' -f1); want=$(awk -v p="$S" 'NF == 2 && $2 == p { print $1; n++ } END { if (n != 1) exit 1 }' "$t/install.sha256") || want=''
@@ -395,7 +395,7 @@ bash "$t/$(basename "$S")"
 ```
 
 A assinatura destacada é produzida no momento do release pelo
-`tools/Update-YurunaReleasePins.ps1`.
+`tools/Update-YurunaReleaseManifest.ps1`.
 
 Cada link na tabela acima leva ao README específico do hospedeiro, com as etapas
 pós-instalação (participação em grupos, configurações de protetor de tela,
@@ -426,7 +426,7 @@ ocupa a posição de `$0` que o `bash -c` dá ao texto do script, para que
 `--repair` chegue como argumento:
 
 ```
-YURUNA_REPAIR=1 /bin/bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.13/install/macos.utm.sh')" _ --repair
+YURUNA_REPAIR=1 /bin/bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.14/install/macos.utm.sh')" _ --repair
 ```
 
 Forma verificada: execute o bloco **macOS UTM / Ubuntu KVM** de **Instalação
@@ -481,6 +481,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.13
+Última revisão: 2026.12.14
 
 Voltar para [Yuruna](../../../README.md)

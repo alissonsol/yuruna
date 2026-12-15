@@ -69,9 +69,10 @@ requirements:
     releases: "https://kubernetes.io/releases/"
   - tool: "Visual Studio Code"
     # `code -v` prints three lines (version / commit / arch); first line
-    # is the version.
+    # is the version. The floor follows winget, whose manifest can trail the
+    # release that Homebrew and Microsoft's apt repository already offer.
     command: "(code -v | Select-Object -First 1)"
-    version: "1.150.0"
+    version: "1.149.1"
     releases: "https://code.visualstudio.com/Download"
   - tool: "mkcert"
     # mkcert writes its version banner to stderr -- the `2>&1` redirect
@@ -152,12 +153,11 @@ requirements:
     # the first whitespace is environment context, not version.
     command: |-
       ((aws --version) -replace '\s.*$','')
-    version: "aws-cli/2.43.7"
+    version: "aws-cli/2.44.0"
     releases: "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html"
   - tool: "Azure cli"
     # 2.94.1 carries the bundled cryptography, pyOpenSSL and urllib3 fixes
-    # for CVE-2026-69249 and CVE-2026-97687. A winget host meets it only once
-    # winget's Microsoft.AzureCLI manifest reaches 2.94.1.
+    # for CVE-2026-69249 and CVE-2026-97687.
     command: "($(az version) | ConvertFrom-Json).\"azure-cli\""
     version: "2.94.1"
     releases: "https://learn.microsoft.com/en-us/cli/azure/install-azure-cli"

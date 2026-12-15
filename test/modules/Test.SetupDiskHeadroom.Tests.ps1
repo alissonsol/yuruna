@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4222be5f-22b8-4260-9b7d-89468f29bec6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,13 +21,13 @@ Describe 'setup preflight disk headroom' {
         $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
         Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -DisableNameChecking
         Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -DisableNameChecking
-        $setupAst = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'install/setup.ps1')
+        $setupAst = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'install/Invoke-YurunaSetup.ps1')
 
-        # Throwing stand-ins keep the cases runnable against a setup.ps1 that
-        # lacks these helpers; the setup.ps1 definitions replace them below.
+        # Throwing stand-ins keep the cases runnable against a Invoke-YurunaSetup.ps1 that
+        # lacks these helpers; the Invoke-YurunaSetup.ps1 definitions replace them below.
         function Get-SetupBaseImagePath { throw 'Cache path resolver unavailable' }
         function Get-SetupCachedImageSize { throw 'Cache measurement unavailable' }
-        foreach ($name in 'Get-FreeSpaceGb', 'Get-SetupBaseImagePath', 'Get-SetupCachedImageSize', 'Write-SetupDiskHeadroom') {
+        foreach ($name in 'Get-FreeSpaceGiB', 'Get-SetupBaseImagePath', 'Get-SetupCachedImageSize', 'Write-SetupDiskHeadroom') {
             $definition = $setupAst.Find({
                 param($node)
                 $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -65,18 +65,18 @@ Describe 'setup preflight disk headroom' {
             return (Join-Path $TestRoot 'test.config.yml.template')
         }
         function Get-YurunaConfigContent { param([string]$ID, [string]$Path) $null = $ID, $Path; $script:DiskConfig }
-        function Initialize-YurunaHost { param([string]$RepoRoot, [string]$HostType) $null = $RepoRoot, $HostType }
+        function Initialize-YurunaHost { param([string]$RepoRoot, [string]$HostPlatform) $null = $RepoRoot, $HostPlatform }
         function Get-GuestList { param([System.Collections.IDictionary]$Config) $Config.guestSequence }
-        function Get-ImagePath { param([string]$GuestKey) Join-Path $TestDrive "$GuestKey.iso" }
+        function Get-YurunaVMImagePath { param([string]$GuestKey) Join-Path $TestDrive "$GuestKey.iso" }
         function Get-UbuntuExtensionImageInfo {
-            param([string]$HostType)
-            @{ BaseImageFile = (Join-Path $TestDrive "$HostType.ubuntu.extension.26.qcow2") }
+            param([string]$HostPlatform)
+            @{ BaseImageFile = (Join-Path $TestDrive "$HostPlatform.ubuntu.extension.26.qcow2") }
         }
         function Invoke-SetupDiskFixture {
-            param([switch]$Worker, [bool]$RunTestGuests = $true, [string]$HostType)
+            param([switch]$Worker, [bool]$RunTestGuests = $true, [string]$HostPlatform)
             $isWorker = [bool]$Worker
             $runTests = $RunTestGuests
-            $null = $isWorker, $runTests, $HostType
+            $null = $isWorker, $runTests, $HostPlatform
             . $script:PreflightDiskCheck
         }
     }
@@ -88,14 +88,14 @@ Describe 'setup preflight disk headroom' {
     }
 
     It 'checks the volume holding the KVM checkout' {
-        Mock Get-FreeSpaceGb { 100 }
-        Invoke-SetupDiskFixture -HostType 'host.ubuntu.kvm'
+        Mock Get-FreeSpaceGiB { 100 }
+        Invoke-SetupDiskFixture -HostPlatform 'host.ubuntu.kvm'
         $checkout = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
         Should -Invoke Get-YurunaPathDriveInfo -Exactly -Times 1 -ParameterFilter { $Path -eq $checkout }
     }
 
     It 'clears the warning at 35.9 GB when a reusable 5 GB image is already cached' {
-        Mock Get-FreeSpaceGb { 35.9 }
+        Mock Get-FreeSpaceGiB { 35.9 }
         Mock Get-SetupBaseImagePath { $script:FixtureImagePath }
         Mock Get-SetupCachedImageSize { 5GB }
 
@@ -106,7 +106,7 @@ Describe 'setup preflight disk headroom' {
     }
 
     It 'warns with the remaining estimate when the cache does not cover the shortfall' {
-        Mock Get-FreeSpaceGb { 35.9 }
+        Mock Get-FreeSpaceGiB { 35.9 }
         Mock Get-SetupBaseImagePath { $script:FixtureImagePath }
         Mock Get-SetupCachedImageSize { 1GB }
 
@@ -118,7 +118,7 @@ Describe 'setup preflight disk headroom' {
     }
 
     It 'warns about the full estimate when none of the images are cached' {
-        Mock Get-FreeSpaceGb { 35.9 }
+        Mock Get-FreeSpaceGiB { 35.9 }
         Mock Get-SetupBaseImagePath { $script:FixtureImagePath }
         Mock Get-SetupCachedImageSize { 0 }
 
@@ -129,7 +129,7 @@ Describe 'setup preflight disk headroom' {
     }
 
     It 'keeps the check advisory when no free-space reading is available' {
-        Mock Get-FreeSpaceGb { $null }
+        Mock Get-FreeSpaceGiB { $null }
         Mock Get-SetupBaseImagePath { $script:FixtureImagePath }
         Mock Get-SetupCachedImageSize { 5GB }
 
@@ -139,7 +139,7 @@ Describe 'setup preflight disk headroom' {
     }
 
     It 'credits test guest images without requesting service images for a Syzygy worker' {
-        Mock Get-FreeSpaceGb { 35.9 }
+        Mock Get-FreeSpaceGiB { 35.9 }
         Mock Get-SetupBaseImagePath { $script:FixtureImagePath }
         Mock Get-SetupCachedImageSize { 5GB }
 
@@ -191,13 +191,13 @@ Describe 'setup preflight disk headroom' {
         $RepoRoot = $TestDrive
         $TestRoot = Join-Path $TestDrive $Source
         $null = [IO.Directory]::CreateDirectory($TestRoot)
-        $HostType = 'host.ubuntu.kvm'
+        $HostPlatform = 'host.ubuntu.kvm'
         $HostFolderName = 'ubuntu.kvm'
         $ConfigPath = Join-Path $TestRoot 'test.config.yml'
         if ($HasConfig) { [IO.File]::WriteAllText($ConfigPath, '') }
         $expectedConfig = if ($HasConfig) { $ConfigPath } else { Join-Path $TestRoot 'test.config.yml.template' }
         $script:DiskConfig = @{ guestSequence = @('guest.ubuntu.server.24', 'guest.ubuntu.server.24') }
-        $null = $RepoRoot, $HostType
+        $null = $RepoRoot, $HostPlatform
         Mock Get-YurunaConfigContent { $script:DiskConfig }
 
         $paths = @(Get-SetupBaseImagePath -IncludeTestGuests -IncludeServices)

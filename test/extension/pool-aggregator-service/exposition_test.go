@@ -23,8 +23,8 @@ func TestMembersHealthyHelpNamesEveryCountedState(t *testing.T) {
 	const hid = "42cafe0000000000000000000000c0de"
 	const lostID = "42cafe0000000000000000000000c0df"
 	s := newPoolState("default", 8080)
-	s.view().Hosts[hid] = &hostView{HostId: hid, Reachable: true, RunnerStopped: true, LastSeenUnixMs: time.Now().UnixMilli()}
-	s.view().Hosts[lostID] = &hostView{HostId: lostID, Reachable: true, RunnerStopped: true, RunnerLostMidCycle: true, LastSeenUnixMs: time.Now().UnixMilli()}
+	s.view().Hosts[hid] = &hostView{HostID: hid, Reachable: true, RunnerStopped: true, LastSeenUnixMs: time.Now().UnixMilli()}
+	s.view().Hosts[lostID] = &hostView{HostID: lostID, Reachable: true, RunnerStopped: true, RunnerLostMidCycle: true, LastSeenUnixMs: time.Now().UnixMilli()}
 	s.st.Do(func(view *poolstate.View) { s.evaluatePoolGate(view, time.Now()) })
 	rec := httptest.NewRecorder()
 	s.handleMetricsBody(rec)
@@ -54,16 +54,16 @@ func TestIngestTellsAWriteFaultFromAFullOutbox(t *testing.T) {
 	const hid = "42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	dir := t.TempDir() + "/outbox"
 	s := newPoolState("default", 8080)
-	s.authToken = "secret"
+	s.internalAuthenticationKey = "secret"
 	s.httpClient = &http.Client{}
 	s.lokiURL = "http://127.0.0.1:9/loki/api/v1/push"
 	s.outbox = newLokiOutbox(dir, s.lokiURL)
 	if !s.outbox.Durable() {
 		t.Fatalf("the outbox did not open %s as durable", dir)
 	}
-	s.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: "10.0.0.5", PoolId: "lab"}
+	s.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: "10.0.0.5", PoolID: "lab"}
 	post := func() *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, "/ingest", strings.NewReader(`{"event":"step_end","hostId":"`+hid+`"}`+"\n"))
+		req := httptest.NewRequest(http.MethodPost, "/ingest", strings.NewReader(`{"event":"step_end","hostID":"`+hid+`"}`+"\n"))
 		req.RemoteAddr = "10.0.0.5:1"
 		req.Header.Set("Authorization", "Bearer secret")
 		w := httptest.NewRecorder()
@@ -89,7 +89,7 @@ func TestIngestTellsAWriteFaultFromAFullOutbox(t *testing.T) {
 func TestIngestFullOutboxRequestsBackpressure(t *testing.T) {
 	const hid = "42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	s := newPoolState("default", 8080)
-	s.authToken = "secret"
+	s.internalAuthenticationKey = "secret"
 	s.lokiURL = "http://127.0.0.1:9/loki/api/v1/push"
 	s.outbox = newLokiOutbox("", s.lokiURL)
 	for i := 0; i < loki.DefaultMaxItems; i++ {
@@ -97,8 +97,8 @@ func TestIngestFullOutboxRequestsBackpressure(t *testing.T) {
 			t.Fatalf("filling the outbox at item %d: %v", i, err)
 		}
 	}
-	s.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: "10.0.0.5", PoolId: "lab"}
-	req := httptest.NewRequest(http.MethodPost, "/ingest", strings.NewReader(`{"event":"step_end","hostId":"`+hid+`"}`+"\n"))
+	s.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: "10.0.0.5", PoolID: "lab"}
+	req := httptest.NewRequest(http.MethodPost, "/ingest", strings.NewReader(`{"event":"step_end","hostID":"`+hid+`"}`+"\n"))
 	req.RemoteAddr = "10.0.0.5:1"
 	req.Header.Set("Authorization", "Bearer secret")
 	w := httptest.NewRecorder()

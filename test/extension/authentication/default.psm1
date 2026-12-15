@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4236c7a4-0e24-4a2c-beef-a19ebb5235fa
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,7 +34,7 @@ $script:LogPath        = Join-Path $script:VaultDir 'events.log'
 $script:UsersPath      = Get-YurunaConfigPath -ID users -RepoRoot $script:RepoRoot
 $script:UsersTemplate  = Get-YurunaConfigPath -ID users -Template -RepoRoot $script:RepoRoot
 # Cached users.yml parse. Cleared by Reset-UsersConfigCache when callers
-# (Test-Config.ps1) want to re-read after editing the file.
+# (Test-RunnerConfig.ps1) want to re-read after editing the file.
 $script:UsersConfig    = $null
 $script:Alphabet       = [char[]]('abcdefghijklmnopqrstuvwxyz' +
                                   'ABCDEFGHIJKLMNOPQRSTUVWXYZ' +
@@ -159,7 +159,7 @@ function Merge-UsersTemplateEntry {
         this first, because each one arrives with its own administrator.
 
         Only entries carrying no operator meaning are merged: empty vaultKey,
-        empty localOsPasswordRef, empty corporate fields. Anything an operator
+        empty localOSPasswordRef, empty corporate fields. Anything an operator
         could have curated is left alone, so this can neither overwrite a
         mapping nor introduce a secret -- an entry whose template default is
         inert (internal-auth-key with no vaultKey names an un-enrolled host)
@@ -217,23 +217,23 @@ function Get-UsersTemplateAppend {
         $rec = $Template['users'][$name]
         if ($rec -isnot [System.Collections.IDictionary]) { continue }
         $vk = if ($rec.Contains('vaultKey')) { "$($rec['vaultKey'])".Trim() } else { '' }
-        $ref = if ($rec.Contains('localOsPasswordRef')) { "$($rec['localOsPasswordRef'])".Trim() } else { '' }
+        $ref = if ($rec.Contains('localOSPasswordRef')) { "$($rec['localOSPasswordRef'])".Trim() } else { '' }
         if ($vk -or $ref) { continue }
         $corp = if ($rec.Contains('corporate')) { $rec['corporate'] } else { $null }
         if ($corp -is [System.Collections.IDictionary]) {
             $curated = @('domain', 'sam', 'upn') | Where-Object { $corp.Contains($_) -and "$($corp[$_])".Trim() }
             if ($curated) { continue }
         }
-        $osUser = if ($rec.Contains('localOsUser')) { "$($rec['localOsUser'])" } else { '' }
+        $osUser = if ($rec.Contains('localOSUser')) { "$($rec['localOSUser'])" } else { '' }
         [void]$added.Add([string]$name)
         [void]$block.Add("  ${name}:")
-        [void]$block.Add("    localOsUser: `"$osUser`"")
+        [void]$block.Add("    localOSUser: `"$osUser`"")
         [void]$block.Add('    corporate:')
         [void]$block.Add('      domain: ""')
         [void]$block.Add('      sam: ""')
         [void]$block.Add('      upn: ""')
         [void]$block.Add('    vaultKey: ""')
-        [void]$block.Add('    localOsPasswordRef: ""')
+        [void]$block.Add('    localOSPasswordRef: ""')
     }
     if ($added.Count -eq 0) { return }
     $prefix = if ($LiveText.EndsWith("`n")) { '' } else { [Environment]::NewLine }
@@ -285,7 +285,7 @@ function Read-UsersConfig {
     The return shape:
         @{ strict = $true; users = @{ <name> = @{ ... } } }
     A missing or malformed file degrades to @{ strict = $true; users = @{} }
-    so callers don't have to null-guard; Test-Config.ps1 surfaces the
+    so callers don't have to null-guard; Test-RunnerConfig.ps1 surfaces the
     parse error separately.
 .PARAMETER ReadOnly
     Read the current runtime mapping, or its template when absent, without
@@ -364,7 +364,7 @@ function Repair-AuthenticationStateFile {
     before restarting its current copy.
 .DESCRIPTION
     An empty or unparseable state file holds nothing any reader can use: the
-    vault and the user mapping read it as no data, and the config gate refuses
+    vault and the user mapping read it as no data, and the pre-cycle configuration check refuses
     every cycle over it. An interrupted copy can leave zero-byte files under
     their usual names.
 
@@ -423,8 +423,8 @@ function Repair-AuthenticationStateFile {
 # Internal: resolve a logical user to its mapping entry. Returns a normalized
 # hashtable with every field present (empty string when unset), so callers
 # never null-guard. An undeclared logical user yields a lenient "local-only"
-# entry (localOsUser = logical name, no corporate, no vault overrides).
-# Strict-mode enforcement happens in Test-Config; this never throws.
+# entry (localOSUser = logical name, no corporate, no vault overrides).
+# Strict-mode enforcement happens in Test-RunnerConfig; this never throws.
 function Resolve-UserMapping {
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -437,15 +437,15 @@ function Resolve-UserMapping {
             throw "Authentication user mapping for '$LogicalUser' is not a valid object."
         }
     }
-    $localOsUser = $LogicalUser
+    $localOSUser = $LogicalUser
     $corpDomain  = ''
     $corpSam     = ''
     $corpUpn     = ''
     $vaultKey    = ''
     $localRef    = ''
     if ($entry -is [System.Collections.IDictionary]) {
-        if ($entry.Contains('localOsUser') -and "$($entry['localOsUser'])".Trim()) {
-            $localOsUser = [string]$entry['localOsUser']
+        if ($entry.Contains('localOSUser') -and "$($entry['localOSUser'])".Trim()) {
+            $localOSUser = [string]$entry['localOSUser']
         }
         if ($entry.Contains('corporate') -and $entry['corporate'] -is [System.Collections.IDictionary]) {
             $c = $entry['corporate']
@@ -454,11 +454,11 @@ function Resolve-UserMapping {
             if ($c.Contains('upn'))    { $corpUpn    = [string]$c['upn'] }
         }
         if ($entry.Contains('vaultKey'))           { $vaultKey = [string]$entry['vaultKey'] }
-        if ($entry.Contains('localOsPasswordRef')) { $localRef = [string]$entry['localOsPasswordRef'] }
+        if ($entry.Contains('localOSPasswordRef')) { $localRef = [string]$entry['localOSPasswordRef'] }
     }
     # Render loginUser. DOMAIN\sam wins over UPN when both are populated
     # (what Windows login prompts expect). With no corporate identity,
-    # loginUser is localOsUser, keeping the local-only behavior where
+    # loginUser is localOSUser, keeping the local-only behavior where
     # ${loginUser} renders as e.g. "yuuser26".
     if ($corpDomain -and $corpSam) {
         $loginUser = "$corpDomain\$corpSam"
@@ -467,17 +467,17 @@ function Resolve-UserMapping {
     } elseif ($corpUpn) {
         $loginUser = $corpUpn
     } else {
-        $loginUser = $localOsUser
+        $loginUser = $localOSUser
     }
     return @{
         logicalUser        = $LogicalUser
-        localOsUser        = $localOsUser
+        localOSUser        = $localOSUser
         loginUser          = $loginUser
         corporateDomain    = $corpDomain
         corporateSam       = $corpSam
         corporateUpn       = $corpUpn
         vaultKey           = $vaultKey
-        localOsPasswordRef = $localRef
+        localOSPasswordRef = $localRef
         declared           = [bool]$entry
     }
 }
@@ -488,12 +488,12 @@ function Resolve-UserMapping {
 .DESCRIPTION
     Sequences call this via the ${ext:authentication.GetEffectiveUser(...)}
     substitution form when they need any individual field (loginUser,
-    localOsUser, ...) by itself. For the common case of "give me the
+    localOSUser, ...) by itself. For the common case of "give me the
     login string and the password together", prefer Get-LoginCredential.
 .OUTPUTS
-    [hashtable] with keys: logicalUser, localOsUser, loginUser,
+    [hashtable] with keys: logicalUser, localOSUser, loginUser,
     corporateDomain, corporateSam, corporateUpn, vaultKey,
-    localOsPasswordRef, declared.
+    localOSPasswordRef, declared.
 #>
 function Get-EffectiveUser {
     [CmdletBinding()]
@@ -577,10 +577,10 @@ function New-RandomPassword {
 }
 
 # Internal: vault lookup keyed by an explicit vault key (NOT the logical user
-# name). Get-Password and Get-LocalOsPassword call it after resolving the key
+# name). Get-Password and Get-LocalOSPassword call it after resolving the key
 # via users.yml. AutoGenerate decides what a missing entry means: $true (the
 # logical/local-OS path) mints and stores a fresh random password; $false (the
-# corporate / operator-supplied path) throws, so Test-Config.ps1 surfaces the
+# corporate / operator-supplied path) throws, so Test-RunnerConfig.ps1 surfaces the
 # unpopulated vault key instead of the cycle inventing a password AD rejects.
 function Get-PasswordByVaultKey {
     [CmdletBinding()]
@@ -633,10 +633,10 @@ function Get-Password {
         populated the entry, so a missing corporate password is a
         cycle-fatal error rather than a silent random-password mint)
 
-    Cloud-init / New-VM.ps1 callers want a DIFFERENT password (the
+    Cloud-init / New-GuestVM.ps1 callers want a DIFFERENT password (the
     one set on the local OS account at provisioning time, independent
-    of any corporate identity). Those call Get-LocalOsPassword which
-    routes through `localOsPasswordRef` instead.
+    of any corporate identity). Those call Get-LocalOSPassword which
+    routes through `localOSPasswordRef` instead.
 .PARAMETER Username
     Logical user whose vaultKey mapping selects the credential.
 .PARAMETER ReadOnly
@@ -693,27 +693,27 @@ function Get-Password {
 .SYNOPSIS
     Returns the password to set on the LOCAL OS account during
     cloud-init provisioning. Routes through users.yml's
-    `localOsPasswordRef` indirection.
+    `localOSPasswordRef` indirection.
 .DESCRIPTION
     Default decoupled behavior:
-    `localOsPasswordRef` empty -> vault[logicalUser] auto-generated.
+    `localOSPasswordRef` empty -> vault[logicalUser] auto-generated.
     The local OS account on the transient test VM receives a fresh
     random secret that nobody needs to know; sequence-login uses the
     SEPARATE `vaultKey` indirection so corporate plaintext never lands
     in the local /etc/shadow.
 
     Operator-coupled behavior: set
-    `localOsPasswordRef` = same value as `vaultKey` in users.yml when
+    `localOSPasswordRef` = same value as `vaultKey` in users.yml when
     you want the local OS account to share its password with the
     corporate identity (e.g. for emergency console access using the
     operator's known corporate password).
 #>
-function Get-LocalOsPassword {
+function Get-LocalOSPassword {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$Username)
     $m = Resolve-UserMapping -LogicalUser $Username
-    $key = if ($m.localOsPasswordRef) { $m.localOsPasswordRef } else { $Username }
+    $key = if ($m.localOSPasswordRef) { $m.localOSPasswordRef } else { $Username }
     # The local OS account always auto-generates: a named-but-unpopulated
     # vault key still mints one. The asymmetry vs Get-Password is intentional
     # -- this password is ours to own, not one to align with a directory.
@@ -773,7 +773,7 @@ function Set-Password {
         if (-not $vault.Contains('users')) { $vault.users = [ordered]@{} }
         # Carry the outgoing password into previousPassword before overwriting.
         # A failed cycle leaves vault.yml on disk, where that field shows
-        # whether -- and from what -- the password rotated after New-VM created
+        # whether -- and from what -- the password rotated after New-YurunaVM created
         # the entry. Empty the first time a user is written.
         $priorPassword = ''
         if ($vault.users.Contains($user)) {
@@ -899,10 +899,10 @@ function Set-UserVaultKey {
     $users = $doc['users']
     if (-not $users.Contains($LogicalUser) -or -not ($users[$LogicalUser] -is [System.Collections.IDictionary])) {
         $users[$LogicalUser] = [ordered]@{
-            localOsUser        = ''
+            localOSUser        = ''
             corporate          = [ordered]@{ domain = ''; sam = ''; upn = '' }
             vaultKey           = ''
-            localOsPasswordRef = ''
+            localOSPasswordRef = ''
         }
     }
     $entry = $users[$LogicalUser]
@@ -1024,7 +1024,7 @@ Export-ModuleMember -Function `
     New-RandomPassword, `
     Get-Password, `
     Get-VaultSecret, `
-    Get-LocalOsPassword, `
+    Get-LocalOSPassword, `
     Get-LoginCredential, `
     Get-EffectiveUser, `
     Test-VaultEntry, `

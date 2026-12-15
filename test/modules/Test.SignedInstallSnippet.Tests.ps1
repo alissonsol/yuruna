@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42bcdf70-8f13-463a-8f88-0dcd1771f9c7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -74,13 +74,13 @@ BeforeDiscovery {
         & $newCase @{ CaseName = 'the repair variant still refuses a mismatched installer'; LastLine = 'repair'; Manifest = 'hash-under-other-row'; Expect = 'refused'; Message = 'INSTALLER HASH MISMATCH' }
     )
     $script:WindowsCases = @(
-        & $newCase @{ CaseName = 'a valid signed manifest runs the installer'; Target = 'install/windows.hyper-v.ps1' }
-        & $newCase @{ CaseName = 'the right hash under another pathname''s row refuses'; Target = 'install/windows.hyper-v.ps1'; Manifest = 'hash-under-other-row'; Expect = 'refused'; Message = 'INSTALLER HASH MISMATCH' }
-        & $newCase @{ CaseName = 'the hash appearing only inside a comment line refuses'; Target = 'install/windows.hyper-v.ps1'; Manifest = 'hash-in-comment'; Expect = 'refused'; Message = 'INSTALLER HASH MISMATCH' }
-        & $newCase @{ CaseName = 'duplicate rows for the requested path refuse'; Target = 'install/windows.hyper-v.ps1'; Manifest = 'duplicate-row'; Expect = 'refused'; Message = 'INSTALLER HASH MISMATCH' }
-        & $newCase @{ CaseName = 'a row whose path differs only in case refuses'; Target = 'install/windows.hyper-v.ps1'; Manifest = 'path-case'; Expect = 'refused'; Message = 'INSTALLER HASH MISMATCH' }
-        & $newCase @{ CaseName = 'a manifest that fails its signature refuses'; Target = 'install/windows.hyper-v.ps1'; Manifest = 'tampered'; Expect = 'refused'; Message = 'SIGNATURE INVALID' }
-        & $newCase @{ CaseName = 'a failed download stops the whole block before the installer runs'; Target = 'install/windows.hyper-v.ps1'; FailDownload = 'install/install.sha256.sig'; Expect = 'refused'; Message = '404' }
+        & $newCase @{ CaseName = 'a valid signed manifest runs the installer'; Target = 'install/Install-YurunaHyperVHost.ps1' }
+        & $newCase @{ CaseName = 'the right hash under another pathname''s row refuses'; Target = 'install/Install-YurunaHyperVHost.ps1'; Manifest = 'hash-under-other-row'; Expect = 'refused'; Message = 'INSTALLER HASH MISMATCH' }
+        & $newCase @{ CaseName = 'the hash appearing only inside a comment line refuses'; Target = 'install/Install-YurunaHyperVHost.ps1'; Manifest = 'hash-in-comment'; Expect = 'refused'; Message = 'INSTALLER HASH MISMATCH' }
+        & $newCase @{ CaseName = 'duplicate rows for the requested path refuse'; Target = 'install/Install-YurunaHyperVHost.ps1'; Manifest = 'duplicate-row'; Expect = 'refused'; Message = 'INSTALLER HASH MISMATCH' }
+        & $newCase @{ CaseName = 'a row whose path differs only in case refuses'; Target = 'install/Install-YurunaHyperVHost.ps1'; Manifest = 'path-case'; Expect = 'refused'; Message = 'INSTALLER HASH MISMATCH' }
+        & $newCase @{ CaseName = 'a manifest that fails its signature refuses'; Target = 'install/Install-YurunaHyperVHost.ps1'; Manifest = 'tampered'; Expect = 'refused'; Message = 'SIGNATURE INVALID' }
+        & $newCase @{ CaseName = 'a failed download stops the whole block before the installer runs'; Target = 'install/Install-YurunaHyperVHost.ps1'; FailDownload = 'install/install.sha256.sig'; Expect = 'refused'; Message = '404' }
     )
 }
 
@@ -159,7 +159,7 @@ function New-SignedFixture {
     foreach ($leaf in @('macos.utm.sh', 'ubuntu.kvm.sh')) {
         $installers["install/$leaf"] = "#!/bin/bash`nprintf '%s\n' '$leaf' > '$rec/ran'`nprintf '%s\n' `"`$@`" > '$rec/argv'`nprintf '%s' `"`${YURUNA_REPAIR-<unset>}`" > '$rec/repair'`n"
     }
-    $installers['install/windows.hyper-v.ps1'] = "[IO.File]::WriteAllText('$rec/ran', 'windows.hyper-v.ps1')`n"
+    $installers['install/Install-YurunaHyperVHost.ps1'] = "[IO.File]::WriteAllText('$rec/ran', 'Install-YurunaHyperVHost.ps1')`n"
     $hashes = @{}
     foreach ($path in $installers.Keys) {
         $full = Join-Path $srv $path
@@ -207,7 +207,7 @@ function New-SignedFixture {
     if ($Case.Manifest -eq 'tampered') {
         # Signed first, altered after: the swapped row is well formed and
         # carries the right hash, so only the signature can catch it.
-        $manifestBytes = [Text.Encoding]::ASCII.GetBytes(($manifestText -replace '(?m)^[0-9a-f]{64}(  install/windows)', ($unrelated + '$1')))
+        $manifestBytes = [Text.Encoding]::ASCII.GetBytes(($manifestText -replace '(?m)^[0-9a-f]{64}(  install/Install-YurunaHyperVHost\.ps1)', ($unrelated + '$1')))
     }
     [IO.File]::WriteAllBytes((Join-Path $srv 'install/install.sha256'), $manifestBytes)
     [IO.File]::WriteAllBytes((Join-Path $srv 'install/install.sha256.sig'), $signature)
@@ -420,7 +420,7 @@ Describe 'The published verification snippets' {
 
     It 'matches the Windows digest against the exact manifest row, case-sensitively' {
         Assert-False ($script:WindowsBlock -match 'SimpleMatch') 'a substring match accepts a hash from any line'
-        Assert-Match ([regex]::Escape("-cmatch '^([0-9a-f]{64})  install/windows\.hyper-v\.ps1$'")) $script:WindowsBlock 'the row is matched whole'
+        Assert-Match ([regex]::Escape("-cmatch '^([0-9a-f]{64})  install/Install-YurunaHyperVHost\.ps1$'")) $script:WindowsBlock 'the row is matched whole'
         Assert-Match ([regex]::Escape('$w.Count -ne 1')) $script:WindowsBlock 'a duplicated row refuses'
     }
 
@@ -455,7 +455,7 @@ Describe 'The repair forms in install/README.md' {
     }
 
     It 'repoints every tagged URL with the release-pin tool''s own pattern' {
-        $tool = [IO.File]::ReadAllText((Join-Path $repoRoot 'tools/Update-YurunaReleasePins.ps1'))
+        $tool = [IO.File]::ReadAllText((Join-Path $repoRoot 'tools/Update-YurunaReleaseManifest.ps1'))
         Assert-Match ([regex]::Escape("pat = '(alissonsol/yuruna/)refs/tags/' + `$calver")) $tool 'the pin tool rewrites every alissonsol/yuruna tag reference'
         $calver = '\d{4}\.\d{2}\.\d{2}(?:\.\d+)?'
         $tags = @([regex]::Matches($script:ReadmeText, "alissonsol/yuruna/refs/tags/($calver)") | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)

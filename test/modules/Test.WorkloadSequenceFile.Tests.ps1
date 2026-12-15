@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d5a706-d0d1-4156-aee4-d0f84a00a06d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -87,9 +87,9 @@ BeforeAll {
         return @{
             SessionId          = 'fixture'
             Folder             = (Join-Path $root 'session')
-            HostType           = 'host.ubuntu.kvm'
+            HostPlatform           = 'host.ubuntu.kvm'
             GuestKey           = 'guest.ubuntu.server.24'
-            OsKey              = 'ubuntu.server.24'
+            OSKey              = 'ubuntu.server.24'
             VMName             = 'test-guest.ubuntu.server.24-01'
             RepoRoot           = $root
             TestRoot           = (Join-Path $root 'test')
@@ -434,12 +434,12 @@ Describe 'a saved file as the gates and the runner read it' {
         $script:GateText = if ($script:GateResult.ok) { [IO.File]::ReadAllText($script:GateResult.absolutePath) } else { '' }
     }
 
-    It 'the saved file reads through Read-SequenceFile and plans through Resolve-NamedSequenceChain' {
+    It 'the saved file reads through Read-SequenceFile and plans through Resolve-SequenceDependencyChain' {
         Assert-True ($script:GateResult.ok -eq $true) "the save was refused with $($script:GateResult.error.code)"
         $read = Read-SequenceFile -Path $script:GateResult.absolutePath -NoCache
         Assert-True ($read.Contains('guestPrerequisites') -and $read.guestPrerequisites.Contains('ubuntu.server.24')) 'the file has no chain for the OS key'
-        $chain = Resolve-NamedSequenceChain -RepoRoot $script:GateSession.RepoRoot -SequencesDir $script:GateSession.SequencesDir -HostType 'host.ubuntu.kvm' `
-            -SequenceName 'workload.guest.ubuntu.server.24.gate-check' -OsKey 'ubuntu.server.24'
+        $chain = Resolve-SequenceDependencyChain -RepoRoot $script:GateSession.RepoRoot -SequencesDir $script:GateSession.SequencesDir -HostPlatform 'host.ubuntu.kvm' `
+            -SequenceName 'workload.guest.ubuntu.server.24.gate-check' -OSKey 'ubuntu.server.24'
         Assert-StringEqual 'start.guest.ubuntu.server.24,workload.guest.ubuntu.server.24.gate-check' (@($chain.fullChain) -join ',')
     }
 
@@ -668,8 +668,8 @@ Describe 'publishing a file' {
     It 'refuses the save when the name appears between validation and publish' {
         $session = New-SequenceFileFixture
         $script:RaceTarget = Join-Path $session.SequencesDir 'workload.guest.ubuntu.server.24.race.yml'
-        $script:RealChain = Get-Command Resolve-NamedSequenceChain -CommandType Function
-        Mock Resolve-NamedSequenceChain -ModuleName Test.WorkloadSequenceFile {
+        $script:RealChain = Get-Command Resolve-SequenceDependencyChain -CommandType Function
+        Mock Resolve-SequenceDependencyChain -ModuleName Test.WorkloadSequenceFile {
             [IO.File]::WriteAllText($script:RaceTarget, 'other-writer')
             & $script:RealChain @PesterBoundParameters
         }

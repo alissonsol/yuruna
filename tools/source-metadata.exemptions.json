@@ -4,7 +4,7 @@
   "generated": [
     {
       "repo": "yuruna",
-      "generator": "tools/Invoke-CatalogCompile.ps1",
+      "generator": "tools/Build-MessageCatalog.ps1",
       "paths": [
         "globalization/generated/browser/*.js",
         "globalization/generated/go/catalog/*.go",
@@ -15,7 +15,7 @@
     },
     {
       "repo": "yuruna",
-      "generator": "tools/Invoke-CatalogEmbed.ps1",
+      "generator": "tools/Update-EmbeddedCatalog.ps1",
       "paths": [
         "test/extension/*/internal/catalog/registry.go",
         "test/extension/*/requestadapter.go",
@@ -25,7 +25,7 @@
     },
     {
       "repo": "yuruna",
-      "generator": "tools/Sync-GuestWorkflows.py",
+      "generator": "tools/sync_release_wrappers.py",
       "paths": [
         "guest/ubuntu.server.*/ubuntu.server.*.update.sh",
         "guest/ubuntu.server.*/ubuntu.server.*.code.sh",

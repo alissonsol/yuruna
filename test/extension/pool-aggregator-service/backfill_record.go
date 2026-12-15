@@ -24,7 +24,8 @@ type cycleRecord struct {
 	End               time.Time
 	// Status is the overallStatus the host's status.json recorded for the cycle:
 	// pass, fail, or skipped for a cycle a held runner gate aborted.
-	Status string
+	Status                string
+	QuarantinedGuestCount int
 	// FailureClass is set on a fail: the class of the last step failure in the
 	// file, or "unknown" when nothing classified the failure.
 	FailureClass string
@@ -39,11 +40,12 @@ type cycleOutcome struct {
 	CycleStartTimeUTC string
 	Start, End        time.Time
 	Status            string
+	Degraded          bool
 	FailureClass      string
 }
 
 func outcomeOf(rec cycleRecord) cycleOutcome {
-	return cycleOutcome{CycleStartTimeUTC: rec.CycleStartTimeUTC, Start: rec.Start, End: rec.End, Status: rec.Status, FailureClass: rec.FailureClass}
+	return cycleOutcome{CycleStartTimeUTC: rec.CycleStartTimeUTC, Start: rec.Start, End: rec.End, Status: rec.Status, Degraded: rec.Status == "pass" && rec.QuarantinedGuestCount > 0, FailureClass: rec.FailureClass}
 }
 
 // statusForOutcome maps a cycle_end outcome to the overallStatus the runner wrote
@@ -82,12 +84,13 @@ func reconstructCycle(cf cycleFolder, data []byte) cycleRecord {
 			continue
 		}
 		var e struct {
-			Event             string `json:"event"`
-			Timestamp         string `json:"timestamp"`
-			CycleStartTimeUTC string `json:"cycleStartTimeUtc"`
-			Outcome           string `json:"outcome"`
-			Reason            string `json:"reason"`
-			FailureClass      string `json:"failureClass"`
+			Event                 string `json:"event"`
+			Timestamp             string `json:"timestamp"`
+			CycleStartTimeUTC     string `json:"cycleStartTimeUtc"`
+			Outcome               string `json:"outcome"`
+			QuarantinedGuestCount int    `json:"quarantinedGuestCount"`
+			Reason                string `json:"reason"`
+			FailureClass          string `json:"failureClass"`
 		}
 		if json.Unmarshal([]byte(line), &e) != nil {
 			continue
@@ -101,6 +104,7 @@ func reconstructCycle(cf cycleFolder, data []byte) cycleRecord {
 		switch e.Event {
 		case "cycle_end":
 			sawEnd = true
+			rec.QuarantinedGuestCount = e.QuarantinedGuestCount
 			endAt, outcome, reason = e.Timestamp, e.Outcome, e.Reason
 		case "step_failure":
 			if e.FailureClass != "" {

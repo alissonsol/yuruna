@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42db5b4f-9255-4491-9e61-27cc60af1914
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,7 +32,7 @@
     this cannot pass against an allowlist that no longer exists or has been
     widened somewhere else in the file.
 
-    Read from test/service/Invoke-HostServiceRuntime.ps1, the tracked
+    Read from test/service/Start-HostServiceListener.ps1, the tracked
     runtime the service runs.
 
     Throw-based assertions (no Should), so the file runs standalone.
@@ -42,7 +42,7 @@
 BeforeAll {
 $here     = Split-Path -Parent $PSCommandPath
 $repoRoot = Split-Path -Parent (Split-Path -Parent $here)
-$svcPath  = Join-Path $repoRoot 'test/service/Invoke-HostServiceRuntime.ps1'
+$svcPath  = Join-Path $repoRoot 'test/service/Start-HostServiceListener.ps1'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 

@@ -7,7 +7,7 @@ package main
 import "testing"
 
 // TestNormalizeHostID: the /go/* deep-links must resolve both spellings of a
-// hostId -- the undashed pool key and the GUID-formatted rendering every panel
+// hostID -- the undashed pool key and the GUID-formatted rendering every panel
 // and UI reveals a full id in -- and must not touch anything else (hostIds are
 // opaque by contract).
 func TestNormalizeHostID(t *testing.T) {

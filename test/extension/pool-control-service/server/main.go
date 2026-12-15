@@ -55,7 +55,7 @@ func main() {
 
 func run() error {
 	httpAddr := flag.String("http-addr", config.DefaultHTTPAddress, "UI/API listen address (empty disables the server)")
-	aggregatorURL := flag.String("aggregator-url", "", "pool-aggregator service base URL for the presence beacon (empty disables it)")
+	aggregatorURL := flag.String("aggregator-url", "", "pool aggregator base URL for the presence beacon (empty disables it)")
 	hostID := flag.String("host-id", "", "this host's stable id for the beacon (empty disables it)")
 	presenceInterval := flag.Duration("presence-interval", config.DefaultPresenceInterval, "beacon re-announce cadence")
 	pwshPath := flag.String("pwsh", "pwsh", "path to the pwsh executable")
@@ -65,7 +65,7 @@ func run() error {
 	stateDir := flag.String("state-dir", "", "directory (under poolStorageNetworkPath/pool-control-service/) for the audit log + status.json; empty disables persistence")
 	monitorInterval := flag.Duration("monitor-interval", 60*time.Second, "how often to probe the configuration + refresh status.json")
 	configPath := flag.String("config-file", "/etc/yuruna/pool-control-service.env", "env file re-read before each configuration operation for POOL_CONTROL_CONFIGURATION_GIT_URL (empty pins the launch flag)")
-	authTokenFile := flag.String("auth-token-file", config.DefaultAuthTokenFile, "file holding the internal authentication key accepted as a bearer on the mutating routes (empty or missing leaves the dashboard's lab token as the only way in)")
+	internalAuthenticationKeyFile := flag.String("auth-token-file", config.DefaultInternalAuthenticationKeyFile, "file holding the internal authentication key accepted as a bearer on the mutating routes (empty or missing leaves the dashboard's lab token as the only way in)")
 	repairAuthorityFile := flag.String("repair-authority-file", config.DefaultRepairAuthorityFile, "file holding the host repair signing authority (one yrpa1 line, owner-only); missing, malformed or group/world-readable disables remote host repair")
 	operatorCredentialFile := flag.String("operator-credential-file", config.DefaultOperatorCredentialFile, "file holding the operator credential (one yoc1 line, owner-only) required in X-Yuruna-Operator-Credential; missing, malformed or group/world-readable disables remote host repair and remote host update")
 	updateSigningKeyFile := flag.String("update-signing-key-file", config.DefaultUpdateSigningKeyFile, "file holding the host update signing key (one PKCS#8 RSA PEM block of at least 3072 bits, owner-only); missing, malformed or group/world-readable disables remote host update")
@@ -88,8 +88,8 @@ func run() error {
 	// An unreadable token file is not a startup failure: it only means the bearer
 	// route into the gate is unavailable, and an operator can still unlock with
 	// the dashboard's lab token.
-	authToken := readTokenFile(*authTokenFile)
-	repairAuthority, operatorCredential := readRepairSecrets(*repairAuthorityFile, *operatorCredentialFile, authToken)
+	internalAuthenticationKey := readTokenFile(*internalAuthenticationKeyFile)
+	repairAuthority, operatorCredential := readRepairSecrets(*repairAuthorityFile, *operatorCredentialFile, internalAuthenticationKey)
 	updateSigningKey := readUpdateSigningKey(*updateSigningKeyFile, operatorCredential)
 
 	runner := &configuration.Runner{Pwsh: *pwshPath, RepoDir: *repoDir, ConfigurationGitUrl: *configurationGitURL, ConfigPath: *configPath}
@@ -98,8 +98,8 @@ func run() error {
 		Addr: *httpAddr, Version: version, Store: store,
 		PwshPath: *pwshPath, RepoDir: *repoDir, StateDir: *stateDir,
 		AggregatorURL: *aggregatorURL, HostID: *hostID, ConfigurationGitURL: *configurationGitURL,
-		DefaultPoolID: *defaultPoolID,
-		AuthToken:     authToken, AuthTokenFile: *authTokenFile,
+		DefaultPoolID:             *defaultPoolID,
+		InternalAuthenticationKey: internalAuthenticationKey, InternalAuthenticationKeyFile: *internalAuthenticationKeyFile,
 		RepairAuthority: repairAuthority, OperatorCredential: operatorCredential, RepairAuthorityFile: *repairAuthorityFile,
 		UpdateSigningKey: updateSigningKey, UpdateSigningKeyFile: *updateSigningKeyFile,
 		ScanCIDR: *scanCIDR, ScanPort: *scanPort, ScanInterval: *scanInterval, ScanTTL: *scanTTL,
@@ -184,12 +184,12 @@ func run() error {
 // readTokenFile loads the internal authentication key; an absent or unreadable
 // file leaves bearer auth simply unconfigured rather than failing startup.
 func readTokenFile(path string) string {
-	token, source, err := servicecfg.ReadAuthToken(path, config.DefaultAuthTokenFile, config.LegacyAuthTokenFile)
+	token, source, err := servicecfg.ReadInternalAuthenticationKey(path, config.DefaultInternalAuthenticationKeyFile, config.LegacyInternalAuthenticationKeyFile)
 	if err != nil {
 		log.Printf("pool-control-service: internal authentication key file %s unreadable (%v); bearer auth disabled", path, err)
 	}
-	if source == config.LegacyAuthTokenFile {
-		log.Printf("pool-control-service: internal authentication key read from %s; rebuild this VM to move it to %s", source, config.DefaultAuthTokenFile)
+	if source == config.LegacyInternalAuthenticationKeyFile {
+		log.Printf("pool-control-service: internal authentication key read from %s; rebuild this VM to move it to %s", source, config.DefaultInternalAuthenticationKeyFile)
 	}
 	return token
 }

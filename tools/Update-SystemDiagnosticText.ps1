@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42010094-0b04-4cef-9a6e-9de6dfe8624a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,7 +34,7 @@
 
     Run it after changing a message the script prints, or after adding or
     removing a Format-YurunaOperatorMessage call in the script. Compile the
-    catalogs first (tools/Invoke-CatalogCompile.ps1), because this reads their
+    catalogs first (tools/Build-MessageCatalog.ps1), because this reads their
     compiled output.
 
     Exit codes:
@@ -125,7 +125,7 @@ function Get-DesiredMessageTable {
         if (-not $domains.ContainsKey($domain)) {
             $catalog = Join-Path $CatalogRoot "en-US.$domain.psd1"
             if (-not (Test-Path -LiteralPath $catalog -PathType Leaf)) {
-                throw "No compiled en-US catalog for domain '$domain' at $catalog. Run tools/Invoke-CatalogCompile.ps1 first."
+                throw "No compiled en-US catalog for domain '$domain' at $catalog. Run tools/Build-MessageCatalog.ps1 first."
             }
             $domains[$domain] = Import-PowerShellDataFile -LiteralPath $catalog -SkipLimitCheck
         }

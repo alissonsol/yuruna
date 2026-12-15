@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e44773-6606-4bbd-98b8-3b7ebd390f80
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,12 +34,12 @@ Describe 'existing monitor update boundaries' {
         $result.Output | Should -Match 'Ran 9 tests'
     }
     It 'previews an explicit proxy without SSH or remote changes' {
-        $result=Invoke-YurunaHostBoundedCommand -FilePath (Get-Process -ID $PID).Path -ArgumentList @('-NoLogo','-NoProfile','-File',(Join-Path $PSScriptRoot '../pool/Sync-PoolHostMetricsOnProxy.ps1'),'-ProxyAddress','192.0.2.1','-WhatIf') -TimeoutSeconds 20
+        $result=Invoke-YurunaHostBoundedCommand -FilePath (Get-Process -ID $PID).Path -ArgumentList @('-NoLogo','-NoProfile','-File',(Join-Path $PSScriptRoot '../pool/Sync-PrometheusHostMetricFilter.ps1'),'-ProxyAddress','192.0.2.1','-WhatIf') -TimeoutSeconds 20
         $result.ExitCode | Should -Be 0 -Because $result.Output
         $result.Output | Should -Match 'What if:.*pool-host Prometheus metric filter'
     }
     It 'resolves the proxy address from the entry point configuration path' {
-        $source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../pool/Sync-PoolHostMetricsOnProxy.ps1'))
+        $source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../pool/Sync-PrometheusHostMetricFilter.ps1'))
         $start = $source.IndexOf('# --- REGION: Resolve the proxy address', [StringComparison]::Ordinal)
         $end = $source.IndexOf('# --- REGION: Validate the source', $start, [StringComparison]::Ordinal)
         # The probe keeps the script's depth below the checkout, so a path
@@ -57,8 +57,8 @@ $PSStyle.OutputRendering = 'PlainText'
 $ErrorActionPreference = 'Stop'
 Import-Module powershell-yaml -ErrorAction Stop
 Import-Module $ConfigurationModule -DisableNameChecking
-function Resolve-CachingProxyServiceEndpoint { param($ConfigIP, $EnvIP) @{ EffectiveIp = $ConfigIP } }
-function Read-CachingProxyServiceState { @{ ipAddress = '' } }
+function Resolve-CachingProxyEndpoint { param($ConfigIP, $EnvIP) @{ EffectiveIP = $ConfigIP } }
+function Read-CachingProxyState { @{ ipAddress = '' } }
 $ProxyAddress = ''
 $paths = @{ ConfigPath = $ConfigPath }
 

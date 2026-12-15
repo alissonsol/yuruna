@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42541303-69a5-4838-b859-71ad4fcefc3e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,8 +19,8 @@
 <#
 .SYNOPSIS
     Structural (AST) guards on the local-service lifecycle entry-point scripts:
-    Stop-ConfigService.ps1, Stop-HostService.ps1, Start-ConfigService.ps1,
-    and Start-StashServiceVM.ps1, and the teardown order of the shared
+    Stop-ConfigurationService.ps1, Stop-HostService.ps1, Start-ConfigurationService.ps1,
+    and Start-StashVM.ps1, and the teardown order of the shared
     Stop-ExtensionService.ps1.
 .DESCRIPTION
     These scripts run top-to-bottom with `exit`/`return` and heavy I/O
@@ -39,7 +39,7 @@
         pass the typed int (not the raw string) to -ID -- a raw non-numeric
         string reaches -ID and throws a ParameterBindingException that
         -ErrorAction SilentlyContinue does NOT suppress.
-      * Start-ConfigService gates on an [int]::TryParse of the Linux detached
+      * Start-ConfigurationService gates on an [int]::TryParse of the Linux detached
         child's echoed PID and probes Get-Process -ID $bgPidInt right after
         launch, so a PID file is never written for a process that died
         immediately.
@@ -58,8 +58,8 @@ BeforeAll {
 $here    = Split-Path -Parent $PSCommandPath
 $testDir = Split-Path -Parent $here   # .../test
 
-$script:startHostConfig = Join-Path $testDir 'service/Start-ConfigService.ps1'
-$script:startStash      = Join-Path $testDir 'service/Start-StashServiceVM.ps1'
+$script:startHostConfig = Join-Path $testDir 'service/Start-ConfigurationService.ps1'
+$script:startStash      = Join-Path $testDir 'service/Start-StashVM.ps1'
 $script:stopExtension   = Join-Path $testDir 'service/Stop-ExtensionService.ps1'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
@@ -167,7 +167,9 @@ function Get-AssignedValueText {
 # module and host effect replaced by a stand-in that records its call, for a
 # service deployed on a VM (no host-side process to stop). VMPresent decides
 # whether the host still has the VM registered when the stop begins.
-function Invoke-ExtensionStopFixture {
+function Stop-ExtensionVMFixture {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'The fixture uses in-memory substitutes for system operations.')]
     param([Parameter(Mandatory)][string]$ServiceKey, [Parameter(Mandatory)][string]$Area, [bool]$VMPresent = $true)
     $driver = {
         param($Path, $ServiceKey, $Area, $VMPresent)
@@ -183,7 +185,7 @@ function Invoke-ExtensionStopFixture {
         function Initialize-YurunaEntryPoint { @{ RepoRoot = '/unused'; ModulesDir = '/unused/modules' } }
         function Get-EntryPointExitCode { param([string]$Outcome) if ($Outcome -eq 'Ok') { 0 } else { 1 } }
         function Invoke-LibvirtGroupReExecIfNeeded {}
-        function Get-HostType { 'test.host' }
+        function Get-HostPlatform { 'test.host' }
         function Initialize-YurunaHost { $true }
         function Format-YurunaOperatorMessage { param([string]$Key) $Key }
         function Initialize-YurunaRuntimeDir { '/unused/runtime' }
@@ -212,7 +214,7 @@ function Invoke-ExtensionStopFixture {
         }
         function Get-YurunaHostID { 'host' }
         function Write-HostRegistrationRecord { $false }
-        function Remove-PortMap {
+        function Remove-PortForwarding {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Isolated host-operation stub has no external effects.')]
             param([string]$Owner)
@@ -220,14 +222,14 @@ function Invoke-ExtensionStopFixture {
             $true
         }
         function Get-VMState { if ($VMPresent -and -not $fixture.Removed) { 'running' } else { 'absent' } }
-        function Stop-VM {
+        function Stop-YurunaVM {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Isolated host-operation stub has no external effects.')]
             param()
             $fixture.Order.Add('stop-vm')
             $true
         }
-        function Stop-VMForce {
+        function Stop-YurunaVMForce {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Isolated host-operation stub has no external effects.')]
             param()
@@ -282,12 +284,15 @@ $discoveryTestDir = Split-Path -Parent (Split-Path -Parent $PSCommandPath)   # .
 # checking.
 $serviceVMScriptCases = @(
     Get-ChildItem -LiteralPath (Join-Path $discoveryTestDir 'service') -Filter '*.ps1' -File -ErrorAction SilentlyContinue |
-        Where-Object { (($_.Name -like 'Start-*' -or $_.Name -like 'Stop-*') -and $_.Name -like '*ServiceVM.ps1') -or $_.Name -like 'Start-ExtensionService*.ps1' } |
+        Where-Object {
+            $_.Name -like 'Start-*VM.ps1' -or $_.Name -like 'Stop-*VM.ps1' -or
+                $_.Name -eq 'Start-ExtensionService.ps1' -or $_.Name -like 'Invoke-*Service.ps1'
+        } |
         Sort-Object Name |
         ForEach-Object { @{ Name = $_.Name; Path = $_.FullName } }
 )
 if ($serviceVMScriptCases.Count -lt 12) {
-    throw "Expected at least 12 Start-/Stop-*ServiceVM.ps1 and Start-ExtensionService scripts under $(Join-Path $discoveryTestDir 'service'), found $($serviceVMScriptCases.Count). The discovery glob is pointed at the wrong folder."
+    throw "Expected at least 12 service VM scripts including Start-ExtensionService.ps1 and Invoke-*Service.ps1 under $(Join-Path $discoveryTestDir 'service'), found $($serviceVMScriptCases.Count). The discovery glob is pointed at the wrong folder."
 }
 
 Describe 'service VM scripts leave ErrorActionPreference at the inherited value' {
@@ -308,7 +313,7 @@ Describe 'service VM scripts leave ErrorActionPreference at the inherited value'
 # --- REGION: Service stop fixtures
 # Both launchers use the same PID guard. Pass each discovered path through -TestCases.
 $stopScriptCases = @(
-    @{ Name = 'Stop-ConfigService.ps1'; Path = (Join-Path $discoveryTestDir 'service/Stop-ConfigService.ps1') },
+    @{ Name = 'Stop-ConfigurationService.ps1'; Path = (Join-Path $discoveryTestDir 'service/Stop-ConfigurationService.ps1') },
     @{ Name = 'Stop-HostService.ps1'; Path = (Join-Path $discoveryTestDir 'service/Stop-HostService.ps1') }
 )
 
@@ -319,7 +324,7 @@ Describe 'Stop-* scripts parse the PID defensively before process control' {
             # Both scripts hand the PID file to the shared stopper, which owns the guard.
             $ast = Get-ScriptAst $Path
             Assert-True ((Get-CommandCall -Ast $ast -Name 'Stop-YurunaPidFileService').Count -ge 1) 'the script stops the service through the shared PID-file stopper'
-            $module = Get-ScriptAst (Join-Path $discoveryTestDir 'modules/Test.YurunaDir.psm1')
+            $module = Get-ScriptAst (Join-Path $discoveryTestDir 'modules/Test.YurunaDirectory.psm1')
             $stopper = $module.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Stop-YurunaPidFileService' }, $true)
             Assert-True ($null -ne $stopper) 'the shared stopper exists'
             Assert-True ((Get-InvokedMember -Ast $stopper) -contains 'TryParse') 'a real [int]::TryParse invocation guards the PID (a comment does not count)'
@@ -334,7 +339,7 @@ Describe 'Stop-* scripts parse the PID defensively before process control' {
     }
 }
 
-Describe 'Start-ConfigService.ps1 verifies the Linux child survived launch' {
+Describe 'Start-ConfigurationService.ps1 verifies the Linux child survived launch' {
     It 'gates on [int]::TryParse of the echoed PID and probes Get-Process -ID $bgPidInt' {
         $ast = Get-ScriptAst $script:startHostConfig
         Assert-True ((Get-InvokedMember -Ast $ast) -contains 'TryParse') '[int]::TryParse validates the echoed child PID'
@@ -345,7 +350,7 @@ Describe 'Start-ConfigService.ps1 verifies the Linux child survived launch' {
     }
 }
 
-Describe 'Start-StashServiceVM.ps1 surfaces Syzygy service unreachability' {
+Describe 'Start-StashVM.ps1 surfaces Syzygy service unreachability' {
     It 'captures the start decision, TCP-probes the status port, and warns on unreachable' {
         # The start runs the shared pipeline with the stash readiness part, read here in place.
         $ast = Get-YurunaServiceStartAst -Path $script:startStash
@@ -370,7 +375,7 @@ Describe 'Stop-ExtensionService.ps1 releases the host port forwards its service 
         @{ Key = 'pool-control'; Area = 'pool-control-service' }
         @{ Key = 'download-agent'; Area = 'download-agent-service' }
     ) {
-        $run = Invoke-ExtensionStopFixture -ServiceKey $Key -Area $Area
+        $run = Stop-ExtensionVMFixture -ServiceKey $Key -Area $Area
         Assert-Equal -Expected 0 -Actual $run.Errors.Count -Because ($run.Errors -join '; ')
         Assert-StringEqual -Expected "enter,remove-marker,portmap:$Area,stop-vm,remove-vm" -Actual ($run.Order -join ',') `
             -Because 'the forwards are released under the service''s own owner, once its advertisement is withdrawn and before its VM is torn down'
@@ -379,7 +384,7 @@ Describe 'Stop-ExtensionService.ps1 releases the host port forwards its service 
     }
 
     It 'releases the forwards of a VM the host no longer has' {
-        $run = Invoke-ExtensionStopFixture -ServiceKey 'stash' -Area 'stash-service' -VMPresent $false
+        $run = Stop-ExtensionVMFixture -ServiceKey 'stash' -Area 'stash-service' -VMPresent $false
         Assert-Equal -Expected 0 -Actual $run.Errors.Count -Because ($run.Errors -join '; ')
         Assert-StringEqual -Expected 'enter,remove-marker,portmap:stash-service,remove-vm' -Actual ($run.Order -join ',') `
             -Because 'a forward outlives a VM removed by hand until its owner releases it'

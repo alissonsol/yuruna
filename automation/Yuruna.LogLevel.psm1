@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4215c5b2-75d8-47ea-9edd-261bf78adcaa
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -64,14 +64,14 @@ function Resolve-YurunaRootSet {
         from the caller's script folder; default an empty -ProjectRoot to the current
         location and Resolve-Path it (failing on a missing/ambiguous path); then resolve
         config/<subfolder> under it with the same guard. Each resolved path is exported
-        as Env:yuruna_root / Env:project_root / Env:config_root for the tofu/helm
+        as Env:yuruna_root / Env:ProjectRoot / Env:config_root for the tofu/helm
         subprocesses. Returns @{ YurunaRoot; ProjectRoot; ConfigRoot } on success, or
         $false after writing a 'not found or ambiguous' Information message.
 
         CALL BEFORE the 'Get-Module Yuruna.* | Remove-Module' eviction: the resolution
         never needs the operation modules, so running it first lets this leaf provide the
         helper before the eviction sweeps it up, and the operation modules -- which take
-        project_root as a parameter, not from the environment at load -- are unaffected by
+        ProjectRoot as a parameter, not from the environment at load -- are unaffected by
         the order.
     .OUTPUTS
         [hashtable] { YurunaRoot; ProjectRoot; ConfigRoot } on success; [bool] $false on a
@@ -94,8 +94,8 @@ function Resolve-YurunaRootSet {
     $resolvedRoot = Resolve-Path -LiteralPath $ProjectRoot -ErrorAction SilentlyContinue
     if ($null -eq $resolvedRoot -or @($resolvedRoot).Count -ne 1) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_6530aabbb1b7a40a' -Arguments @{ projectRoot = "$ProjectRoot" }); return $false }
     $ProjectRoot = $resolvedRoot
-    Set-Item -Path Env:project_root -Value ${ProjectRoot}
-    Write-Debug "project_root is $ProjectRoot"
+    Set-Item -Path Env:ProjectRoot -Value ${ProjectRoot}
+    Write-Debug "ProjectRoot is $ProjectRoot"
 
     $configRelative = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder"
     $configRoot = Resolve-Path -LiteralPath $configRelative -ErrorAction SilentlyContinue

@@ -7,7 +7,7 @@
 Este arquivo reúne a fundamentação essencial dos três instaladores de
 bootstrap:
 
-- [install/windows.hyper-v.ps1](../../install/windows.hyper-v.ps1)
+- [install/Install-YurunaHyperVHost.ps1](../../install/Install-YurunaHyperVHost.ps1)
 - [install/macos.utm.sh](../../install/macos.utm.sh)
 - [install/ubuntu.kvm.sh](../../install/ubuntu.kvm.sh)
 
@@ -80,7 +80,7 @@ janela elevada escreve, e cada etapa acrescenta a esse mesmo arquivo.
 
 ### Categorias de resultado e o armazenamento de fatos
 
-O `install/setup.ps1` classifica cada etapa em uma de cinco categorias, e
+O `install/Invoke-YurunaSetup.ps1` classifica cada etapa em uma de cinco categorias, e
 o relatório final imprime todas as cinco:
 
 - **Done** -- a etapa fez seu trabalho e nada ficou pendente.
@@ -132,7 +132,7 @@ GitHub que esta execução não tem.
 ### Fixação de release + integridade assinada
 
 `VERSION` (CalVer, `YYYY.MM.DD` ou `YYYY.MM.DD.N` para um patch) é a fonte da verdade para as releases.
-No momento da release, o `tools/Update-YurunaReleasePins.ps1` regenera
+No momento da release, o `tools/Update-YurunaReleaseManifest.ps1` regenera
 `install/install.sha256`, o assina (`install/install.sha256.sig`, RSA-4096),
 executa o gate ASCII/sem-BOM como pré-condição obrigatória e atualiza a única
 tag ainda fixada em uma URL -- o caminho de download verificado do README --
@@ -176,7 +176,7 @@ assinatura está em [install/keys/README.md](../../install/keys/README.md).
 ### Tolerância a uma referência de tag com prefixo v
 
 As tags canônicas de release do Yuruna são **CalVer puro** (`YYYY.MM.DD`,
-sem `v`), e a ferramenta de release (`tools/Update-YurunaReleasePins.ps1`)
+sem `v`), e a ferramenta de release (`tools/Update-YurunaReleaseManifest.ps1`)
 valida `VERSION` como CalVer puro e se recusa a criar uma variante com `v`.
 Um humano, uma ferramenta ou um argumento `-YurunaBranch` /
 `YURUNA_BRANCH=` ainda pode pedir a forma errada, e uma referência com
@@ -268,10 +268,10 @@ capturado mesmo quando um dos canais o perde:
 2. Correspondência de padrão na linha de comando -- captura um executor
    ad-hoc iniciado fora do diretório de runtime gerenciado, cuja
    localização do arquivo de PID não pode ser prevista. Os padrões são
-   `Start-TestRunner.ps1`, `Invoke-TestRunnerInnerLoop.ps1`,
+   `Start-TestRunner.ps1`, `Invoke-InnerRunner.ps1`,
    `Debug-TestSequence.ps1`, `Start-HostService.ps1`, `.host-service.ps1`,
    `Start-SyzygyService.ps1`, `.syzygy-service.ps1`,
-   `Invoke-HostAddressBeacon.ps1` e `Start-ConfigService.ps1`. Os scripts
+   `Start-HostAddressBeacon.ps1` e `Start-ConfigurationService.ps1`. Os scripts
    gerados `.host-service.ps1` e `.syzygy-service.ps1` têm padrões próprios
    para que o instalador encontre as instâncias desacopladas. O beacon e o
    serviço de configuração não escrevem arquivos de PID que o instalador leia.
@@ -340,7 +340,7 @@ instalador. Por isso, um PID lido de um arquivo de PID também precisa
 ainda pertencer ao seu dono: o processo executa um dos scripts do canal 2,
 ou foi iniciado, com diferença de até dois segundos, no instante que o
 registro `.start` ao lado do arquivo de PID indica (`runner.start` do
-executor externo, `inner.start` do laço interno, ambos em ISO-8601 UTC).
+executor externo, `inner.start` do executor interno, ambos em ISO-8601 UTC).
 O `server.pid` não tem registro de início, então o serviço do hospedeiro é
 reconhecido apenas pela linha de comando. O Windows lê a linha de comando de uma única
 listagem de `Win32_Process`, que também atende o canal 2, e o instante de
@@ -353,8 +353,8 @@ início de `Get-Process`; os instaladores bash leem `ps -o args=` e
 
 A VM de cache (`yuruna-caching-proxy-service`) guarda dezenas
 de GB de conteúdo `.deb` / `.iso` pré-buscado, acumulado ao longo dos
-ciclos. O instalador nunca para VMs do Hyper-V (nenhum `Stop-VM` /
-`Remove-VM` em qualquer instalador), então o cache sobrevive às
+ciclos. O instalador nunca para VMs do Hyper-V (nenhum `Stop-YurunaVM` /
+`Remove-YurunaVM` em qualquer instalador), então o cache sobrevive às
 reexecuções por padrão.
 
 A etapa de parada de processos acima também não alcança as VMs: no Windows
@@ -422,7 +422,7 @@ renomeação. O `Set-Location` move apenas a localização do PowerShell; o
 diretório de trabalho no nível do SO com o qual o processo foi iniciado
 permanece onde está, e a reexecução elevada o herda. Como a maneira
 documentada de rodar o instalador é de dentro do checkout
-(`install\windows.hyper-v.ps1`), mover apenas a localização do PowerShell
+(`install\Install-YurunaHyperVHost.ps1`), mover apenas a localização do PowerShell
 deixa o instalador como o único processo bloqueando sua própria
 atualização -- uma falha autoinfligida em toda execução.
 `[System.IO.Directory]::SetCurrentDirectory` no diretório pai do checkout
@@ -555,7 +555,7 @@ anteriores. Veja [arquivos de configuração e cofre](../../config/README.md).
 
 Uma instalação é uma operação de retorno à linha de base. Os processos do
 serviço do hospedeiro + executor são encerrados antes (`stop_yuruna_processes` /
-`Stop-YurunaProcess`); suas VMs não. O `test/Remove-TestVMFiles.ps1`
+`Stop-YurunaProcess`); suas VMs não. O `test/Remove-TestVM.ps1`
 enumera as VMs que correspondem ao prefixo `test-` e para + remove cada uma.
 A VM `yuruna-caching-proxy-service` NÃO corresponde a esse prefixo e é
 preservada. Uma falha aqui não é fatal -- um auxiliar de hipervisor travado
@@ -578,7 +578,7 @@ grupo. Por isso a limpeza roda sob `sg libvirt` -- veja
 Os pontos de entrada se recusam a rodar como root, mas recusar só impede a
 PRÓXIMA execução como root -- isso não faz nada quanto à máquina que uma
 execução ANTERIOR já alterou, e esse estado é silencioso, duradouro e
-parece bug de outra pessoa. Por isso o `install/setup.ps1` faz uma
+parece bug de outra pessoa. Por isso o `install/Invoke-YurunaSetup.ps1` faz uma
 varredura atrás dele através de
 [`test/modules/Test.RootArtifact.psm1`](../../test/modules/Test.RootArtifact.psm1).
 
@@ -622,7 +622,7 @@ Feche e reabra o UTM para aplicar as configurações de App Nap e fechamento da
 
 O `powershell-yaml` é exigido pelo `Resolve-CyclePlan` e por todo leitor de
 YAML no harness. O pwsh 7 NÃO o distribui, e o preflight do
-`test/Invoke-TestProject.ps1` falha rápido com "powershell-yaml is not
+`test/Invoke-ProjectCycle.ps1` falha rápido com "powershell-yaml is not
 installed" se o módulo estiver ausente -- o atrito de todo bootstrap em
 hospedeiro novo. Cada instalador instala o `powershell-yaml` em uma versão
 fixada (escopo CurrentUser): baixa o pacote dessa versão da PowerShell Gallery
@@ -651,7 +651,7 @@ suítes carrega essa linha (veja
 pre-commit a exige no hospedeiro.
 
 O instalador não remove nada. Um Pester mais antigo deixado no hospedeiro nunca é
-selecionado: `tools/Invoke-TestSuite.ps1` e `tools/_InvokeOneSuite.ps1` importam
+selecionado: `tools/Invoke-TestSuite.ps1` e `tools/Invoke-SingleTestSuite.ps1` importam
 o 6.x mais recente pelo caminho resolvido. Um `Invoke-Pester` sem qualificação carrega a
 cópia instalada mais recente, seja qual for a linha, então execute as suítes pelo executor.
 
@@ -678,7 +678,7 @@ Install-Module Pester -MinimumVersion 6.0.0 -MaximumVersion 6.999.999 -Scope Cur
 
 ### Restrição de apenas ASCII
 
-O `install/windows.hyper-v.ps1` é invocado a partir de um Windows recém
+O `install/Install-YurunaHyperVHost.ps1` é invocado a partir de um Windows recém
 instalado, onde o `pwsh.exe` ainda não existe, via `irm <url> | iex` a
 partir do único shell que vem na caixa: o Windows PowerShell 5.1. O
 `Invoke-RestMethod` do PS 5.1 NÃO remove um BOM UTF-8 inicial. Quando a
@@ -980,7 +980,7 @@ em um texto que um humano lê sem problema. O Windows 11 recém instalado
 novos na primeira vez que rodam um ciclo.
 
 O preflight do instalador em
-[install/windows.hyper-v.ps1](../../install/windows.hyper-v.ps1)
+[install/Install-YurunaHyperVHost.ps1](../../install/Install-YurunaHyperVHost.ps1)
 (`Test-DisplayScaling`) é **apenas de aviso** -- ele nunca bloqueia a
 instalação. Ele lê três fontes de registro que podem sobrescrever o padrão
 de 100%:
@@ -1212,7 +1212,7 @@ precisa de root para as configurações sem as quais um ciclo não começa, e
 só executá-lo diz se alguma está pendente), e o Homebrew, o UTM ou o link do
 `utmctl` quando faltam. Ele prepara o sudo uma única vez, para que o
 instalador do Homebrew e os pós-instaladores dos casks reutilizem todos o
-mesmo timestamp. Executado sozinho (à mão, pelo `install/setup.ps1` ou na
+mesmo timestamp. Executado sozinho (à mão, pelo `install/Invoke-YurunaSetup.ps1` ou na
 fase de habilitação de uma atualização do hospedeiro), o script de
 configurações lê cada configuração primeiro e pede a credencial ele mesmo,
 uma vez por processo e com cada escrita que pode fazer na tela, quando a
@@ -1591,7 +1591,7 @@ arquivos de disco das VMs. O `virt-install` então falha com "Cannot access
 storage file ... Permission denied". O instalador aplica a ACL POSIX
 apenas de travessia (`setfacl -m u:libvirt-qemu:--x "$HOME"`, executado
 pela conta dona de `$HOME`, portanto sem `sudo`) logo no início, para que o operador não descubra isso na primeira vez que o
-`New-VM.ps1` rodar.
+`New-GuestVM.ps1` rodar.
 
 O preflight final verifica se o `libvirt-qemu` consegue de fato alcançar
 arquivos sob `$HOME` criando um arquivo de sonda com `mktemp` (modo 0644 --
@@ -1655,7 +1655,7 @@ em no-op. O binário fica no PATH, mas sem autenticação -- rode
 
 ### sg libvirt para a limpeza da primeira execução
 
-A limpeza do `Remove-TestVMFiles.ps1` roda logo depois de `usermod -aG
+A limpeza do `Remove-TestVM.ps1` roda logo depois de `usermod -aG
 libvirt $USER`, então o conjunto de grupos do shell atual ainda não inclui
 `libvirt` e uma chamada direta de `pwsh -File` herdaria o conjunto de
 grupos obsoleto e falharia com "Permission denied" em
@@ -1675,6 +1675,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.13
+Última revisão: 2026.12.14
 
 Voltar para [Yuruna](../../README.md)

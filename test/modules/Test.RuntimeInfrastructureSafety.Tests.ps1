@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42756b16-4f56-4574-9bb7-56d74bcfe44f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -11,7 +11,7 @@
 
 BeforeAll {
     Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
-    foreach ($name in @('Test.PoolNotifier', 'Test.PoolStorage', 'Test.PoolSync', 'Test.CachingProxyServiceLock', 'Test.ConfigServiceCA', 'Test.LocalizationExchange')) {
+    foreach ($name in @('Test.PoolNotifier', 'Test.PoolStorage', 'Test.PoolSync', 'Test.CachingProxyLock', 'Test.ConfigurationServiceCA', 'Test.LocalizationExchange')) {
         Import-Module (Join-Path $PSScriptRoot ($name + '.psm1')) -Force -Global -DisableNameChecking
     }
 }
@@ -59,7 +59,7 @@ Describe 'pool runtime safety' {
         $file = Join-Path $TestDrive 'ordinary-file'
         Set-Content -LiteralPath $file -Value 'fixture'
         $clock = [Diagnostics.Stopwatch]::StartNew()
-        { Enter-CachingProxyServiceLock -RuntimeDir "$file/child" -TimeoutSeconds 1 } | Should -Throw
+        { Enter-CachingProxyLock -RuntimeDir "$file/child" -TimeoutSeconds 1 } | Should -Throw
         $clock.Elapsed.TotalSeconds | Should -BeLessThan 3
     }
 }
@@ -70,7 +70,7 @@ Describe 'private configuration and confined localization paths' {
         $existing = $null; $renewed = $null; $ca = $null; $key = $null
         try {
             $env:YURUNA_RUNTIME_DIR = Join-Path $TestDrive 'certificate-runtime'
-            $ca = Initialize-YurunaConfigCA -Confirm:$false
+            $ca = Initialize-ConfigurationServiceCA -Confirm:$false
             $caThumb = $ca.Thumbprint
             $key = [Security.Cryptography.ECDsa]::Create([Security.Cryptography.ECCurve+NamedCurves]::nistP256)
             $request = [Security.Cryptography.X509Certificates.CertificateRequest]::new('CN=fixture', $key, [Security.Cryptography.HashAlgorithmName]::SHA256)
@@ -80,7 +80,7 @@ Describe 'private configuration and confined localization paths' {
             $renewed = New-YurunaConfigServerCertificate -Confirm:$false
             $renewed.Thumbprint | Should -Not -Be $existing.Thumbprint
             $renewed.NotAfter.ToUniversalTime() | Should -BeGreaterThan ([DateTime]::UtcNow.AddDays(30))
-            (Initialize-YurunaConfigCA -Confirm:$false).Thumbprint | Should -Be $caThumb
+            (Initialize-ConfigurationServiceCA -Confirm:$false).Thumbprint | Should -Be $caThumb
         } finally {
             Restore-YurunaTestEnvironment -Saved $prior
             foreach ($item in @($existing, $renewed, $ca, $key)) { if ($item) { $item.Dispose() } }

@@ -31,18 +31,27 @@ var instantQueryURL = loki.InstantQueryURL
 // one would silently return a partial answer that reads as a real number.
 var PoolStatsRanges = map[string]bool{"1h": true, "24h": true, "7d": true, "30d": true}
 
+type hostCycleStats struct {
+	HostID                string `json:"hostID"`
+	Passed                int64  `json:"passed"`
+	Failed                int64  `json:"failed"`
+	Degraded              int64  `json:"degraded"`
+	QuarantinedGuestCount int64  `json:"quarantinedGuestCount"`
+}
+
 // countCyclesByHost runs one instant LogQL count for a terminal overallStatus
-// over the window, lab-wide and grouped by hostId, and returns hostId -> count.
+// over the window. Grouping by the number of skipped guests keeps both counts
+// in the same snapshot. Old lines have no skip count and still count once.
 // It deliberately does not group by the pool label: the caller joins the rows
 // onto pool membership.
 // See https://yuruna.link/42c29d04-001b.
-func (s *Server) countCyclesByHost(status, window string) (map[string]int64, error) {
-	out := map[string]int64{}
+func (s *Server) countCyclesByHost(status, window string) (map[string]hostCycleStats, error) {
+	out := map[string]hostCycleStats{}
 	if s.lokiURL == "" || s.httpClient == nil {
 		return out, errors.New("loki-unconfigured")
 	}
 	params := url.Values{}
-	params.Set("query", fmt.Sprintf(`sum by (hostId) (count_over_time({pool=~".+"} | json | overallStatus=%q [%s]))`, status, window))
+	params.Set("query", fmt.Sprintf(`sum by (hostID, quarantinedGuestCount) (count_over_time({pool=~".+"} | json | overallStatus=%q [%s]))`, status, window))
 	ctx, cancel := context.WithTimeout(context.Background(), pushTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, instantQueryURL(s.lokiURL)+"?"+params.Encode(), nil)
@@ -62,14 +71,27 @@ func (s *Server) countCyclesByHost(status, window string) (map[string]int64, err
 		return out, err
 	}
 	for _, r := range vr.Data.Result {
-		hid := r.Metric["hostId"]
+		hid := r.Metric["hostID"]
 		if hid == "" {
 			continue
 		}
 		// Loki renders the sample value as a string in the [ts, "value"] pair.
 		if sv, ok := r.Value[1].(string); ok {
 			if n, err := strconv.ParseInt(sv, 10, 64); err == nil {
-				out[hid] = n
+				skips, _ := strconv.ParseInt(r.Metric["quarantinedGuestCount"], 10, 32)
+				row := out[hid]
+				if status == "pass" {
+					row.Passed += n
+					if skips > 0 {
+						row.Degraded += n
+					}
+				} else {
+					row.Failed += n
+				}
+				if skips > 0 {
+					row.QuarantinedGuestCount += n * skips
+				}
+				out[hid] = row
 			}
 		}
 	}
@@ -107,45 +129,33 @@ func (s *Server) HandlePoolStats(w http.ResponseWriter, r *http.Request) {
 		localizedJSONError(w, r, "aggregator.loki_query_failed", http.StatusBadGateway)
 		return
 	}
-	// Loki retains the original hostId label. Project its counts through the
+	// Loki retains the original hostID label. Project its counts through the
 	// durable alias ledger so pool membership on the live ID sees all cycles.
-	canonicalPassed, canonicalFailed := map[string]int64{}, map[string]int64{}
+	byHost := map[string]hostCycleStats{}
 	s.st.Do(func(view *poolstate.View) {
-		for id, n := range passed {
-			canonicalPassed[view.CanonicalHostID(id)] += n
-		}
-		for id, n := range failed {
-			canonicalFailed[view.CanonicalHostID(id)] += n
+		for _, results := range []map[string]hostCycleStats{passed, failed} {
+			for id, counts := range results {
+				key := view.CanonicalHostID(id)
+				row := byHost[key]
+				row.HostID = key
+				row.Passed += counts.Passed
+				row.Failed += counts.Failed
+				row.Degraded += counts.Degraded
+				row.QuarantinedGuestCount += counts.QuarantinedGuestCount
+				byHost[key] = row
+			}
 		}
 	})
-	passed, failed = canonicalPassed, canonicalFailed
-
-	type hostRow struct {
-		HostID string `json:"hostId"`
-		Passed int64  `json:"passed"`
-		Failed int64  `json:"failed"`
+	rows := make([]hostCycleStats, 0, len(byHost))
+	for _, row := range byHost {
+		rows = append(rows, row)
 	}
-	ids := map[string]bool{}
-	for id := range passed {
-		ids[id] = true
-	}
-	for id := range failed {
-		ids[id] = true
-	}
-	sorted := make([]string, 0, len(ids))
-	for id := range ids {
-		sorted = append(sorted, id)
-	}
-	sort.Strings(sorted)
-	rows := make([]hostRow, 0, len(sorted))
-	for _, id := range sorted {
-		rows = append(rows, hostRow{HostID: id, Passed: passed[id], Failed: failed[id]})
-	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].HostID < rows[j].HostID })
 
 	out := struct {
-		Range      string    `json:"range"`
-		ComputedAt string    `json:"computedAt"`
-		Hosts      []hostRow `json:"hosts"`
+		Range      string           `json:"range"`
+		ComputedAt string           `json:"computedAt"`
+		Hosts      []hostCycleStats `json:"hosts"`
 	}{Range: window, ComputedAt: time.Now().UTC().Format(time.RFC3339), Hosts: rows}
 
 	payload, err := json.Marshal(out)

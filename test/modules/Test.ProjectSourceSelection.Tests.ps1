@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42adb3a3-d392-473c-9950-ce00a1d52620
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,11 +17,11 @@ BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.SourceSelection.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.RecoveryContract.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.HostGit.psm1') -Global -DisableNameChecking
-    Import-Module (Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1') -Force -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot 'Test.InnerRunner.psm1') -Force -DisableNameChecking
     Import-Module powershell-yaml -Force
-    $script:EntryAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $script:Root 'test/Invoke-TestProject.ps1'), [ref]$null, [ref]$null)
+    $script:EntryAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $script:Root 'test/Invoke-ProjectCycle.ps1'), [ref]$null, [ref]$null)
     $guards = @($script:EntryAst.EndBlock.Statements | Where-Object {
-        $_ -is [Management.Automation.Language.IfStatementAst] -and $_.Clauses[0].Item1.Extent.Text -ceq '-not (Assert-Elevation -HostType (Get-HostType))'
+        $_ -is [Management.Automation.Language.IfStatementAst] -and $_.Clauses[0].Item1.Extent.Text -ceq '-not (Assert-Elevation -HostPlatform (Get-HostPlatform))'
     })
     if ($guards.Count -ne 1) { throw 'Expected one native elevation admission check in the project entry point.' }
     $script:ElevationGuard = $guards[0]
@@ -136,7 +136,7 @@ Describe 'The cycle refreshes the project from the pin its gate selected' {
         Should -Invoke Resolve-GitSourceSelection -ModuleName Test.SourceSelection -Times 0
     }
     It 'never records installed provenance when the checkout fails' {
-        Mock Invoke-CycleCheckoutStep -ModuleName Test.RunnerInnerLoop { [pscustomobject]@{ Ok=$false; Skipped=$false; ErrorMessage='fixture failed'; SourceSelection=@{ selectedSha=$script:Pin } } }
+        Mock Invoke-CycleCheckoutStep -ModuleName Test.InnerRunner { [pscustomobject]@{ Ok=$false; Skipped=$false; ErrorMessage='fixture failed'; SourceSelection=@{ selectedSha=$script:Pin } } }
         $handoff = Initialize-CycleSourceFixture -Gate $true
         $step = Invoke-CycleRefreshFixture -Handoff $handoff
         $step.Ok | Should -BeFalse
@@ -145,14 +145,14 @@ Describe 'The cycle refreshes the project from the pin its gate selected' {
     }
 }
 
-Describe 'Invoke-TestProject -WhatIf' {
+Describe 'Invoke-ProjectCycle -WhatIf' {
     It 'keeps native elevation admission before the preview when access is <Allowed>' -ForEach @(@{Allowed=$false}, @{Allowed=$true}) {
         $fixture = @'
 $script:Allowed=$false
 $script:Stopped=$null
 $ExitFailure=1
-function Get-HostType { 'host.windows.hyper-v' }
-function Assert-Elevation { param($HostType) $null=$HostType; return $script:Allowed }
+function Get-HostPlatform { 'host.windows.hyper-v' }
+function Assert-Elevation { param($HostPlatform) $null=$HostPlatform; return $script:Allowed }
 function Stop-WithReason { param($Code,$Step,$Reason) $script:Stopped=@{Code=$Code;Step=$Step;Reason=$Reason}; throw 'fixture-elevation-stop' }
 '@
         $module = New-Module -ScriptBlock ([scriptblock]::Create($fixture + "`nfunction Invoke-Admission {`n" + $script:ElevationGuard.Extent.Text + "`n}"))
@@ -178,10 +178,10 @@ function Stop-WithReason { param($Code,$Step,$Reason) $script:Stopped=@{Code=$Co
         [IO.File]::WriteAllText($config, "repositories:`n  projectUrl: file:///nonexistent/yuruna-project`n")
         # Supply native platform admission in the disposable copy so every host
         # exercises the real imports and preview. Admission is tested separately.
-        $source = [IO.File]::ReadAllText((Join-Path $script:Root 'test/Invoke-TestProject.ps1'))
+        $source = [IO.File]::ReadAllText((Join-Path $script:Root 'test/Invoke-ProjectCycle.ps1'))
         $source = $source.Remove($script:ElevationGuard.Extent.StartOffset, $script:ElevationGuard.Extent.Text.Length)
         $source = $source.Replace('$PSScriptRoot', "'" + (Join-Path $script:Root 'test').Replace("'", "''") + "'")
-        $entry = Join-Path $TestDrive 'Invoke-TestProject.preview.ps1'
+        $entry = Join-Path $TestDrive 'Invoke-ProjectCycle.preview.ps1'
         [IO.File]::WriteAllText($entry, $source)
         $before = [IO.File]::ReadAllText($config)
         $stderrPath = Join-Path $TestDrive 'whatif.err'
@@ -201,13 +201,13 @@ function Stop-WithReason { param($Code,$Step,$Reason) $script:Stopped=@{Code=$Co
     }
 }
 
-Describe 'Invoke-TestProject runs one runner cycle' {
+Describe 'Invoke-ProjectCycle runs one runner cycle' {
     It 'dispatches through the runner and restores the caller''s generation on every outcome' {
         $commands = @($script:EntryAst.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] }, $true))
         $names = @($commands | ForEach-Object { $_.GetCommandName() })
         $names | Should -Contain 'Invoke-OuterCycleDispatch'
         $names | Should -Contain 'Get-OneShotCycleExitCode'
-        foreach ($inline in 'Invoke-CycleCheckoutStep', 'Update-ProjectClone', 'Invoke-GitSourceGate', 'Invoke-ConfigGate', 'Invoke-RunnerOuterCycle', 'New-InnerRunnerArgList') {
+        foreach ($inline in 'Invoke-CycleCheckoutStep', 'Update-ProjectClone', 'Invoke-GitSourceGate', 'Invoke-PreCycleConfigCheck', 'Invoke-RunnerOuterCycle', 'New-InnerRunnerArgumentList') {
             $names | Should -Not -Contain $inline -Because "the cycle's own processes own $inline"
         }
         $dispatch = @($commands | Where-Object { $_.GetCommandName() -eq 'Invoke-OuterCycleDispatch' })[0]

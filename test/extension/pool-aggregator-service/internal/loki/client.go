@@ -129,7 +129,7 @@ func QueryRangeURL(pushURL string) string {
 
 // InstantQueryURL derives the Loki INSTANT query endpoint from the push
 // endpoint. Distinct from QueryRangeURL because a metric query like
-// `sum by (hostId) (count_over_time(...))` evaluated once over a window is an
+// `sum by (hostID) (count_over_time(...))` evaluated once over a window is an
 // instant query returning a VECTOR, not a stream of log lines -- the same shape
 // the Grafana tiles use (their targets carry "instant": true).
 func InstantQueryURL(pushURL string) string {

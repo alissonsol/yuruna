@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 429cf70d-40bb-4de7-a305-1a10d263253b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -62,7 +62,7 @@ if (-not (Get-Command -Name Describe -ErrorAction SilentlyContinue)) {
 BeforeAll {
     $script:RepoRoot   = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSCommandPath))
     $script:DriverPath = Join-Path $script:RepoRoot 'host/ubuntu.kvm/modules/Yuruna.Host.psm1'
-    $script:RunnerPath = Join-Path $script:RepoRoot 'test/modules/Test.RunnerInnerLoop.psm1'
+    $script:RunnerPath = Join-Path $script:RepoRoot 'test/modules/Test.InnerRunner.psm1'
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.DriverSource.psm1') -DisableNameChecking
     $script:DriverText = Get-YurunaSourceText -Path $script:DriverPath
@@ -88,8 +88,8 @@ BeforeAll {
 
 Describe 'kvm DHCP evidence: armed at the only moment that sees the first ask' {
 
-    It 'arms inside Start-VM, after the start actually succeeded' {
-        $fn = Get-PsFunctionText -Source $script:DriverText -Name 'Start-VM'
+    It 'arms inside Start-YurunaVM, after the start actually succeeded' {
+        $fn = Get-PsFunctionText -Source $script:DriverText -Name 'Start-YurunaVM'
         $fn | Should -Match 'Start-VMDhcpCapture' -Because 'no later hook runs before the guest first asks for a lease'
         $armAt   = $fn.IndexOf('Start-VMDhcpCapture')
         $startAt = $fn.IndexOf("Invoke-Virsh -VirshArgs @('start'")
@@ -100,51 +100,51 @@ Describe 'kvm DHCP evidence: armed at the only moment that sees the first ask' {
         # That transaction is already in the past. A window opened after it
         # shows an empty slice for a guest that did ask, which reads as the
         # opposite of what happened.
-        $fn = Get-PsFunctionText -Source $script:DriverText -Name 'Start-VM'
+        $fn = Get-PsFunctionText -Source $script:DriverText -Name 'Start-YurunaVM'
         $alreadyAt = $fn.IndexOf('alreadyRunning')
         $armAt     = $fn.IndexOf('Start-VMDhcpCapture')
         ($alreadyAt -ge 0 -and $armAt -gt $alreadyAt) | Should -BeTrue -Because 'the early return must not carry an arm with it'
     }
 
-    It 'leaves the imported guest shut off for Start-VM to boot' {
-        # The cases above describe a window Start-VM opens on a domain it
+    It 'leaves the imported guest shut off for Start-YurunaVM to boot' {
+        # The cases above describe a window Start-YurunaVM opens on a domain it
         # started itself. A builder that boots the domain sends every cycle
         # through the already-running return instead, and the window it needs
-        # is then only as early as New-VM's fallback arm below.
+        # is then only as early as New-YurunaVM's fallback arm below.
         $builder = Get-Content -Raw -LiteralPath `
-            (Join-Path $script:RepoRoot 'host/ubuntu.kvm/guest.amazon.linux.2023/New-VM.ps1')
+            (Join-Path $script:RepoRoot 'host/ubuntu.kvm/guest.amazon.linux.2023/New-GuestVM.ps1')
         $builder | Should -Match "'--import'" -Because 'the cloud image is bootable, so there is no install phase'
-        $builder | Should -Match "'--noreboot'" -Because 'virt-install boots an --import domain unless told not to, which puts the first DISCOVER past any window Start-VM could open'
+        $builder | Should -Match "'--noreboot'" -Because 'virt-install boots an --import domain unless told not to, which puts the first DISCOVER past any window Start-YurunaVM could open'
     }
 
-    It 'arms from New-VM for a builder that booted the domain itself' {
+    It 'arms from New-YurunaVM for a builder that booted the domain itself' {
         # Not every builder can be made to define without booting: an ISO
         # install boots to run the installer, and --noreboot governs only the
         # reboot AFTER an install phase, so it leaves a --cdrom domain running.
-        # Those guests would otherwise reach Start-VM already running and never
+        # Those guests would otherwise reach Start-YurunaVM already running and never
         # be armed at all, which surfaces only as a missing artifact on the one
         # failure that needed it.
-        $fn = Get-PsFunctionText -Source $script:DriverText -Name 'New-VM'
+        $fn = Get-PsFunctionText -Source $script:DriverText -Name 'New-YurunaVM'
         $fn | Should -Match 'Start-VMDhcpCapture' -Because 'a builder that boots the domain leaves no later hook before the first ask'
         $fn | Should -Match "Get-VirshDomState -VMName \`$VMName\) -eq 'running'" `
-            -Because 'a builder that left the domain shut off must be armed by Start-VM instead, which is earlier'
-        $createAt = $fn.IndexOf('Invoke-PerGuestNewVM')
+            -Because 'a builder that left the domain shut off must be armed by Start-YurunaVM instead, which is earlier'
+        $createAt = $fn.IndexOf('Invoke-GuestVMBuilder')
         $armAt    = $fn.IndexOf('Start-VMDhcpCapture')
         ($createAt -ge 0 -and $armAt -gt $createAt) | Should -BeTrue -Because 'a window for a domain that was never created describes nothing'
     }
 
-    It 'arms from New-VM only for a domain the builder actually left running' -ForEach @(
+    It 'arms from New-YurunaVM only for a domain the builder actually left running' -ForEach @(
         @{ Created = $true;  State = 'running';  Times = 1; Case = 'builder booted it' }
         @{ Created = $true;  State = 'shut off'; Times = 0; Case = 'builder left it defined' }
         @{ Created = $false; State = 'running';  Times = 0; Case = 'create failed' }
     ) {
         # The shape assertions above cannot tell the guard from its inverse, and
-        # an inverted guard arms exactly the guests Start-VM already covers while
+        # an inverted guard arms exactly the guests Start-YurunaVM already covers while
         # leaving the ones that need it unarmed.
-        Mock -ModuleName 'Yuruna.Host' Invoke-PerGuestNewVM { @{ success = $Created; errorMessage = $null } }
+        Mock -ModuleName 'Yuruna.Host' Invoke-GuestVMBuilder { @{ success = $Created; errorMessage = $null } }
         Mock -ModuleName 'Yuruna.Host' Get-VirshDomState { $State }
         Mock -ModuleName 'Yuruna.Host' Start-VMDhcpCapture { $true }
-        $r = Yuruna.Host\New-VM -GuestKey 'guest.test' -RepoRoot '/tmp' -VMName 'test-vm-01' -Confirm:$false
+        $r = Yuruna.Host\New-YurunaVM -GuestKey 'guest.test' -RepoRoot '/tmp' -VMName 'test-vm-01' -Confirm:$false
         $r.success | Should -Be $Created -Because 'the create result must pass through the arm untouched'
         Should -Invoke -ModuleName 'Yuruna.Host' Start-VMDhcpCapture -Times $Times -Exactly -Because $Case
     }
@@ -215,7 +215,7 @@ Describe 'kvm DHCP evidence: a wire capture that cannot run never costs the jour
     BeforeEach {
         & $script:Driver { $script:YurunaDhcpCapture = $null; $script:YurunaDhcpWireRefusal = ''; $script:YurunaDhcpTrail = '' }
         Mock -ModuleName 'Yuruna.Host' Get-YurunaGuestBridge { @{ Bridge = 'br-test0'; Network = '' } }
-        Mock -ModuleName 'Yuruna.Host' Get-VMMac { '52:54:00:0a:0b:0c' }
+        Mock -ModuleName 'Yuruna.Host' Get-VMMacAddress { '52:54:00:0a:0b:0c' }
     }
 
     It 'arms the window when tcpdump refuses the bridge and is gone before its stdin is written' {
@@ -271,8 +271,8 @@ Describe 'kvm DHCP evidence: collected with the failure, discarded with the gues
         $fn | Should -Match "'dhcp\.capture\.txt'" -Because 'the runner prints that path; a different name is a link to nothing'
     }
 
-    It 'discards at Remove-VM only a window the removed VM owns' {
-        $fn = Get-PsFunctionText -Source $script:DriverText -Name 'Remove-VM'
+    It 'discards at Remove-YurunaVM only a window the removed VM owns' {
+        $fn = Get-PsFunctionText -Source $script:DriverText -Name 'Remove-YurunaVM'
         $fn | Should -Match 'Stop-VMDhcpCapture' -Because 'the no-failure teardown must not leak a running capture'
         $fn | Should -Match '\.VMName -eq \$VMName' -Because 'the cycle-start sweep removes leftover VMs; an unowned discard kills the window of the guest under test'
     }
@@ -282,7 +282,7 @@ Describe 'kvm DHCP evidence: collected with the failure, discarded with the gues
            Expect = 'nothing in this process ever armed one'
            Case   = 'no arm ran at all -- the hole is in the start path' }
         @{ Setup = { Yuruna.Host\Start-VMDhcpCapture -VMName 'test-other-01' | Out-Null
-                     Yuruna.Host\Remove-VM -VMName 'test-other-01' -Confirm:$false | Out-Null }
+                     Yuruna.Host\Remove-YurunaVM -VMName 'test-other-01' -Confirm:$false | Out-Null }
            Expect = "was discarded when 'test-other-01' was removed"
            Case   = 'a teardown took it -- the hole is in the discard guard' }
         @{ Setup = { Mock -ModuleName 'Yuruna.Host' Get-YurunaGuestBridge { throw 'fixture: virsh did not answer' }
@@ -296,7 +296,7 @@ Describe 'kvm DHCP evidence: collected with the failure, discarded with the gues
         # and the next occurrence is as unreadable as this one.
         InModuleScope 'Yuruna.Host' { $script:YurunaDhcpCapture = $null; $script:YurunaDhcpTrail = '' }
         Mock -ModuleName 'Yuruna.Host' Get-YurunaGuestBridge { @{ Bridge = ''; Network = '' } }
-        Mock -ModuleName 'Yuruna.Host' Get-VMMac { '52:54:00:aa:bb:cc' }
+        Mock -ModuleName 'Yuruna.Host' Get-VMMacAddress { '52:54:00:aa:bb:cc' }
         Mock -ModuleName 'Yuruna.Host' Invoke-Virsh { @() }
         $warnings = @()
         & $Setup

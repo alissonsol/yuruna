@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f1809a-b8c8-4dd4-ba80-fcc20a881d12
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -175,7 +175,7 @@ BeforeAll {
     }
 
     # The runner's failure step reads a saved serial log for the guest kernel's
-    # reports (Save-SerialConsoleKernelFault in Test.RunnerInnerLoop.psm1). It
+    # reports (Save-SerialConsoleKernelFault in Test.InnerRunner.psm1). It
     # runs in a child process, bounded, so the runner's modules stay out of
     # this suite's session; the reading is $null when it wrote nothing.
     $script:KernelReaderDir = New-YurunaTestTempDir -Prefix 'yrn-utmkernel'
@@ -185,7 +185,7 @@ param([Parameter(Mandatory)][string]$Repo, [Parameter(Mandatory)][string]$Folder
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $Repo 'test/modules/Test.Diagnostic.psm1') -DisableNameChecking
 Import-Module (Join-Path $Repo 'test/modules/Test.StateFile.psm1') -DisableNameChecking
-$ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $Repo 'test/modules/Test.RunnerInnerLoop.psm1'), [ref]$null, [ref]$null)
+$ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $Repo 'test/modules/Test.InnerRunner.psm1'), [ref]$null, [ref]$null)
 $definition = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Save-SerialConsoleKernelFault' }, $true)
 . ([scriptblock]::Create($definition.Extent.Text))
 Save-SerialConsoleKernelFault -OutputDirectory $Folder
@@ -446,8 +446,8 @@ Describe 'A start or a rename repairs console ports left on another display' -Ta
             param()
             Invoke-InDriver {
                 Set-Item -Path 'function:script:Start-UtmDialogWatchdog' -Value { }
-                Set-Item -Path 'function:script:Start-UtmDetachedLaunch' -Value { [CmdletBinding(SupportsShouldProcess)] param([string]$Tool, [string[]]$ArgumentList) $null = $Tool, $ArgumentList; $true }
-                Set-Item -Path 'function:script:Invoke-UtmVMStartWithRetry' -Value { [CmdletBinding(SupportsShouldProcess)] param([string]$VMName) $null = $VMName; @{ success = $true } }
+                Set-Item -Path 'function:script:Start-DetachedUtmProcess' -Value { [CmdletBinding(SupportsShouldProcess)] param([string]$Tool, [string[]]$ArgumentList) $null = $Tool, $ArgumentList; $true }
+                Set-Item -Path 'function:script:Start-UtmVMWithRetry' -Value { [CmdletBinding(SupportsShouldProcess)] param([string]$VMName) $null = $VMName; @{ success = $true } }
             }
         }
     }
@@ -456,7 +456,7 @@ Describe 'A start or a rename repairs console ports left on another display' -Ta
         $script:SavedLaunch = Invoke-InDriver {
             return @{
                 Find = ${function:Find-FreeVncDisplay}; Watchdog = ${function:Start-UtmDialogWatchdog}
-                Launch = ${function:Start-UtmDetachedLaunch}; Start = ${function:Invoke-UtmVMStartWithRetry}
+                Launch = ${function:Start-DetachedUtmProcess}; Start = ${function:Start-UtmVMWithRetry}
             }
         }
         Invoke-InDriver {
@@ -468,8 +468,8 @@ Describe 'A start or a rename repairs console ports left on another display' -Ta
             param($s)
             Set-Item -Path 'function:script:Find-FreeVncDisplay' -Value $s.Find
             Set-Item -Path 'function:script:Start-UtmDialogWatchdog' -Value $s.Watchdog
-            Set-Item -Path 'function:script:Start-UtmDetachedLaunch' -Value $s.Launch
-            Set-Item -Path 'function:script:Invoke-UtmVMStartWithRetry' -Value $s.Start
+            Set-Item -Path 'function:script:Start-DetachedUtmProcess' -Value $s.Launch
+            Set-Item -Path 'function:script:Start-UtmVMWithRetry' -Value $s.Start
         } @($script:SavedLaunch)
         if ($script:CanShim) { Exit-MacUtmFakeHost -FakeHost $script:Fake }
     }
@@ -494,14 +494,14 @@ Describe 'A start or a rename repairs console ports left on another display' -Ta
         Assert-Equal 0 @(Get-Call 'PlistBuddy').Count -Because 'nothing in the bundle needs a rewrite'
     }
 
-    It 'Rename-VM rewrites the console ports of a bundle already on the display it is handed' {
+    It 'Rename-YurunaVM rewrites the console ports of a bundle already on the display it is handed' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'test-src' -Status 'stopped'
         Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'rename.from' -Value 'test-src'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'watchdog.mode' -Value 'live'
         Set-ConsoleBundle -Name 'test-src' -Display 47 -SerialPort 6925 -MonitorPort 7925
-        Assert-True (Rename-VM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue) 'the rename surfaced'
+        Assert-True (Rename-YurunaVM -VMName 'test-src' -NewName 'test-dst' -Confirm:$false -WarningAction SilentlyContinue) 'the rename surfaced'
         $edits = @(Get-Call 'PlistBuddy' | Where-Object { $_ -like '*/test-dst.utm/config.plist' })
         Assert-Equal 1 @($edits | Where-Object { $_ -like '*Set :Serial:0:TcpPort 6947 *' }).Count -Because "the serial console follows display 47 ($($edits -join '; '))"
         Assert-Equal 1 @($edits | Where-Object { $_ -like '*Set :Serial:1:TcpPort 7947 *' }).Count -Because 'the monitor follows display 47'
@@ -536,7 +536,7 @@ Describe 'The serial reader' -Tag 'Host:linux,macos' {
         $port = Get-YurunaTestFreePort
         Set-ConsoleBundle -Name 'reader-vm' -SerialPort $port
         $files = Get-CaptureFile -VMName 'reader-vm'
-        # Armed before anything listens, as Start-VM arms it before the VM powers on.
+        # Armed before anything listens, as Start-YurunaVM arms it before the VM powers on.
         Assert-True (Invoke-InDriver { Start-VMSerialCapture -VMName 'reader-vm' }) 'armed'
         $listener = New-YurunaTestTcpListener -Port $port
         $guest = $null
@@ -886,8 +886,8 @@ Describe 'The serial reader' -Tag 'Host:linux,macos' {
             $job = @(Get-Job | Where-Object { $_.Name -eq 'yuruna-serial-named-vm' })[0]
             Wait-Until { @(Receive-Job -Job $job -Keep).Count -gt 0 } -Because 'the reader''s first output is its identity'
             $identity = @(Receive-Job -Job $job -Keep)[0]
-            Assert-True ([int]$identity.ProcessId -ne $PID) 'the reader runs in its own process'
-            Assert-StringEqual 'alive' (Get-YurunaProcessIdentityLiveness -ProcessID $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs)
+            Assert-True ([int]$identity.ProcessID -ne $PID) 'the reader runs in its own process'
+            Assert-StringEqual 'alive' (Get-YurunaProcessIdentityLiveness -ProcessID $identity.ProcessID -StartTimeUnixMs $identity.StartTimeUnixMs)
         } finally {
             Assert-True (Invoke-InDriver { Stop-VMSerialCapture -VMName 'named-vm' }) 'nothing left running'
         }
@@ -905,7 +905,7 @@ Describe 'The serial reader' -Tag 'Host:linux,macos' {
         # a request it dropped: Stop-Job would wait two minutes on this job.
         $job = Start-Job -Name 'yuruna-serial-deaf-vm' -ScriptBlock {
             $self = [System.Diagnostics.Process]::GetCurrentProcess()
-            [pscustomobject]@{ ProcessId = $self.Id; StartTimeUnixMs = [DateTimeOffset]::new($self.StartTime).ToUnixTimeMilliseconds() }
+            [pscustomobject]@{ ProcessID = $self.Id; StartTimeUnixMs = [DateTimeOffset]::new($self.StartTime).ToUnixTimeMilliseconds() }
             [System.Threading.Thread]::Sleep(600000)
         }
         Wait-Until { @(Receive-Job -Job $job -Keep).Count -gt 0 } -Because 'the stand-in reader has named its process'
@@ -913,7 +913,7 @@ Describe 'The serial reader' -Tag 'Host:linux,macos' {
         $clock = [System.Diagnostics.Stopwatch]::StartNew()
         Assert-True (Invoke-InDriver { Stop-VMSerialCapture -VMName 'deaf-vm' }) 'the process the job named is gone, so no reader is left'
         Assert-True ($clock.Elapsed.TotalSeconds -lt 10) "the stop is held to its cap ($([int]$clock.Elapsed.TotalSeconds) s)"
-        Assert-StringEqual 'dead' (Get-YurunaProcessIdentityLiveness -ProcessID $identity.ProcessId -StartTimeUnixMs $identity.StartTimeUnixMs)
+        Assert-StringEqual 'dead' (Get-YurunaProcessIdentityLiveness -ProcessID $identity.ProcessID -StartTimeUnixMs $identity.StartTimeUnixMs)
         Assert-False $job.Finished.WaitOne(0) 'the next stop must meet the job while it still reads Running'
         $clock.Restart()
         Assert-True (Invoke-InDriver { Stop-VMSerialCapture -VMName 'deaf-vm' }) 'the same reader, stopped by name again'
@@ -1049,7 +1049,7 @@ Describe 'The QEMU monitor capture' {
         try {
             $spent = Invoke-InDriver {
                 param($p, $d)
-                Save-UtmQemuMonitorCapture -VMName 'late-vm' -Port $p -OutputDirectory $d -Trigger 'late' -Deadline (New-YurunaDeadline -TotalMilliseconds 0)
+                Save-UtmQemuMonitorCapture -VMName 'late-vm' -Port $p -OutputDirectory $d -Trigger 'late' -Deadline (New-YurunaDeadline -TotalMs 0)
             } @($monitor.Port, $script:MonitorDir)
             Assert-StringEqual 'deadline-exhausted' $spent.outcome
             Start-Sleep -Milliseconds 200
@@ -1096,7 +1096,7 @@ Describe 'The control snapshot reads the guest before UTM' -Tag 'Host:linux,maco
             $r = Invoke-InDriver {
                 param($d)
                 Save-UtmControlSnapshot -OutputDirectory $d -Trigger 'startup-timeout' -VMName 'test-guest.ubuntu.server.26-01' `
-                    -LogTimeoutSeconds 1 -Deadline (New-YurunaDeadline -TotalMilliseconds 4000) -SkipScreenshot -Confirm:$false
+                    -LogTimeoutSeconds 1 -Deadline (New-YurunaDeadline -TotalMs 4000) -SkipScreenshot -Confirm:$false
             } @($failed)
             Assert-True $r.Written $r.Reason
             $record = Get-Content -Raw -LiteralPath $r.Path | ConvertFrom-Json -AsHashtable
@@ -1152,7 +1152,7 @@ Describe 'The control snapshot reads the guest before UTM' -Tag 'Host:linux,maco
     }
 }
 
-Describe 'Start-VM, Remove-VM and Rename-VM manage the reader' {
+Describe 'Start-YurunaVM, Remove-YurunaVM and Rename-YurunaVM manage the reader' {
     BeforeEach {
         $script:Saved = Invoke-InDriver {
             $script:WiringCall = [System.Collections.Generic.List[string]]::new()
@@ -1183,7 +1183,7 @@ Describe 'Start-VM, Remove-VM and Rename-VM manage the reader' {
         Invoke-InDriver {
             Set-Item -Path 'function:script:Start-UtmVM' -Value { [CmdletBinding(SupportsShouldProcess)] param([string]$VMName) $script:WiringCall.Add("start $VMName"); @{ success = $true; errorMessage = $null } }
         }
-        $r = Start-VM -VMName 'wired-vm' -Confirm:$false
+        $r = Start-YurunaVM -VMName 'wired-vm' -Confirm:$false
         Assert-True ($r -is [hashtable] -and $r.success) 'the start record passes through unchanged'
         Assert-Equal 'capture wired-vm|start wired-vm|capture wired-vm' ((Invoke-InDriver { $script:WiringCall }) -join '|')
     }
@@ -1192,14 +1192,14 @@ Describe 'Start-VM, Remove-VM and Rename-VM manage the reader' {
         Invoke-InDriver {
             Set-Item -Path 'function:script:Start-UtmVM' -Value { [CmdletBinding(SupportsShouldProcess)] param([string]$VMName) $script:WiringCall.Add("start $VMName"); @{ success = $false; errorMessage = 'refused' } }
         }
-        $r = Start-VM -VMName 'wired-vm' -Confirm:$false
+        $r = Start-YurunaVM -VMName 'wired-vm' -Confirm:$false
         Assert-False $r.success
         Assert-StringEqual 'refused' $r.errorMessage
         Assert-Equal 'capture wired-vm|start wired-vm' ((Invoke-InDriver { $script:WiringCall }) -join '|')
     }
 
     It 'stops the reader before removing the VM' {
-        Assert-True (Remove-VM -VMName 'wired-vm' -Confirm:$false)
+        Assert-True (Remove-YurunaVM -VMName 'wired-vm' -Confirm:$false)
         Assert-Equal 'stop-capture wired-vm|remove wired-vm' ((Invoke-InDriver { $script:WiringCall }) -join '|')
     }
 
@@ -1209,7 +1209,7 @@ Describe 'Start-VM, Remove-VM and Rename-VM manage the reader' {
         Enter-MacUtmFakeHost -FakeHost $script:Fake
         try {
             # No bundle on disk, so the rename stops right after the reader does.
-            $null = Rename-VM -VMName 'old-vm' -NewName 'new-vm' -Confirm:$false -WarningAction SilentlyContinue
+            $null = Rename-YurunaVM -VMName 'old-vm' -NewName 'new-vm' -Confirm:$false -WarningAction SilentlyContinue
             Assert-Equal 'stop-capture old-vm' ((Invoke-InDriver { $script:WiringCall }) -join '|')
         } finally { Exit-MacUtmFakeHost -FakeHost $script:Fake }
     }

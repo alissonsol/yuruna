@@ -79,13 +79,13 @@ def receive_bundles(stream, directory):
 
 
 def restore(request):
-    directory = STATE / request['runId']
-    origin_root = BASE / request['runId']
-    dropin = DROPINS / ('zz-qualification-origins-' + request['runId'] + '.conf')
+    directory = STATE / request['runID']
+    origin_root = BASE / request['runID']
+    dropin = DROPINS / ('zz-qualification-origins-' + request['runID'] + '.conf')
     dropin.unlink(missing_ok=True)
     command('systemctl', 'daemon-reload')
     command('systemctl', 'restart', UNIT)
-    command('systemctl', 'stop', 'yuruna-mirror-origins-restore-' + request['runId'] + '.timer', check=False)
+    command('systemctl', 'stop', 'yuruna-mirror-origins-restore-' + request['runID'] + '.timer', check=False)
     # Restart has canceled every reader of the temporary upstreams first.
     if origin_root.exists():
         shutil.rmtree(origin_root)
@@ -95,8 +95,8 @@ def restore(request):
 
 
 def prepare(request, stream):
-    directory = STATE / request['runId']
-    origin_root = BASE / request['runId']
+    directory = STATE / request['runID']
+    origin_root = BASE / request['runID']
     if directory.exists() or origin_root.exists():
         raise RuntimeError('this native origin run already exists')
     repositories = request['repositories']
@@ -118,7 +118,7 @@ def prepare(request, stream):
     helper.write_text(globals().get('_PROGRAM') or Path(__file__).read_text())
     cleanup = base64.b64encode(json.dumps(dict(request, action='Restore')).encode()).decode()
     try:
-        command('systemd-run', '--quiet', '--unit=yuruna-mirror-origins-restore-' + request['runId'],
+        command('systemd-run', '--quiet', '--unit=yuruna-mirror-origins-restore-' + request['runID'],
                 '--on-active=3h', '/usr/bin/python3', str(helper), cleanup)
         receive_bundles(stream, directory)
         for entry in repositories:
@@ -140,7 +140,7 @@ def prepare(request, stream):
         env_path = directory / 'origins.env'
         env_path.write_text(environment_file(values))
         DROPINS.mkdir(parents=True, exist_ok=True)
-        dropin = DROPINS / ('zz-qualification-origins-' + request['runId'] + '.conf')
+        dropin = DROPINS / ('zz-qualification-origins-' + request['runID'] + '.conf')
         with dropin.open('x') as file:
             file.write('[Service]\nEnvironmentFile=' + str(env_path) + '\n')
         command('systemctl', 'daemon-reload')
@@ -158,7 +158,7 @@ def prepare(request, stream):
 def main():
     os.umask(0o077)
     request = json.loads(base64.b64decode(sys.argv[1], validate=True))
-    if os.geteuid() != 0 or not re.fullmatch('[0-9a-f]{32}', request.get('runId', '')):
+    if os.geteuid() != 0 or not re.fullmatch('[0-9a-f]{32}', request.get('runID', '')):
         raise ValueError('native origins require root and a valid disposable run identity')
     STATE.mkdir(mode=0o700, exist_ok=True)
     if STATE.is_symlink() or STATE.stat().st_uid != 0 or (STATE.stat().st_mode & 0o777) != 0o700:

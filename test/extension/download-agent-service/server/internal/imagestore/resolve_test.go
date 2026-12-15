@@ -143,7 +143,7 @@ func TestResolveUbuntuISOStableUsesReleasesForAmd64(t *testing.T) {
 		_, _ = w.Write([]byte(ubuntuReleaseIndexFixture))
 	})
 	got, err := r.Resolve(context.Background(), ImageID{
-		HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable})
+		HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -166,7 +166,7 @@ func TestResolveUbuntuISOStableUsesCdimageForArm64(t *testing.T) {
 		_, _ = w.Write([]byte(ubuntuReleaseIndexFixture))
 	})
 	got, err := r.Resolve(context.Background(), ImageID{
-		HostType: HostTypeUTM, ImageKey: KeyUbuntuServer24, Arch: ArchARM64, Variant: VariantStable})
+		HostPlatform: HostPlatformUTM, ImageKey: KeyUbuntuServer24, Arch: ArchARM64, Variant: VariantStable})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -187,7 +187,7 @@ func TestResolveUbuntuISODailyHeadProbesTheCodenamePinnedPath(t *testing.T) {
 		_, _ = w.Write([]byte(ubuntuReleaseIndexFixture))
 	})
 	got, err := r.Resolve(context.Background(), ImageID{
-		HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily})
+		HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -209,7 +209,7 @@ func TestResolveUbuntuISOFallsBackWhenThePreferenceFails(t *testing.T) {
 		_, _ = w.Write([]byte(ubuntuReleaseIndexFixture))
 	})
 	got, err := r.Resolve(context.Background(), ImageID{
-		HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily})
+		HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -221,7 +221,7 @@ func TestResolveUbuntuISOFallsBackWhenThePreferenceFails(t *testing.T) {
 func TestResolveExtensionCloudImageIsAFixedURL(t *testing.T) {
 	r, _ := newFixtureResolver(t, func(w http.ResponseWriter, req *http.Request) { w.WriteHeader(http.StatusOK) })
 	got, err := r.Resolve(context.Background(), ImageID{
-		HostType: HostTypeHyperV, ImageKey: KeyUbuntuExtension, Arch: ArchAMD64, Variant: VariantStable})
+		HostPlatform: HostPlatformHyperV, ImageKey: KeyUbuntuExtension, Arch: ArchAMD64, Variant: VariantStable})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -241,19 +241,19 @@ func TestResolveAmazonLinuxPicksArtifactAndSidecarPerPlatform(t *testing.T) {
 		wantFile string
 	}{
 		{
-			id:       ImageID{HostType: HostTypeKVM, ImageKey: KeyAmazonLinux2023, Arch: ArchAMD64, Variant: VariantStable},
+			id:       ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyAmazonLinux2023, Arch: ArchAMD64, Variant: VariantStable},
 			listing:  al2023ListingFixture,
 			wantPath: "https://cdn.amazonlinux.com/al2023/os-images/latest/kvm/",
 			wantFile: "al2023-kvm-2023.10.20260715.0-kernel-6.12-x86_64.xfs.gpt.qcow2",
 		},
 		{
-			id:       ImageID{HostType: HostTypeUTM, ImageKey: KeyAmazonLinux2023, Arch: ArchARM64, Variant: VariantStable},
+			id:       ImageID{HostPlatform: HostPlatformUTM, ImageKey: KeyAmazonLinux2023, Arch: ArchARM64, Variant: VariantStable},
 			listing:  al2023ListingFixture,
 			wantPath: "https://cdn.amazonlinux.com/al2023/os-images/latest/kvm-arm64/",
 			wantFile: "al2023-kvm-2023.10.20260715.0-kernel-6.12-x86_64.xfs.gpt.qcow2",
 		},
 		{
-			id:       ImageID{HostType: HostTypeHyperV, ImageKey: KeyAmazonLinux2023, Arch: ArchAMD64, Variant: VariantStable},
+			id:       ImageID{HostPlatform: HostPlatformHyperV, ImageKey: KeyAmazonLinux2023, Arch: ArchAMD64, Variant: VariantStable},
 			listing:  al2023HypervListingFixture,
 			wantPath: "https://cdn.amazonlinux.com/al2023/os-images/latest/hyperv/",
 			wantFile: "al2023-hyperv-2023.10.20260715.0-kernel-6.12-x86_64.xfs.gpt.vhdx.zip",
@@ -263,7 +263,7 @@ func TestResolveAmazonLinuxPicksArtifactAndSidecarPerPlatform(t *testing.T) {
 			// be sent to the ARM64 qcow2 it converts itself. Serving it the zip
 			// would be an artifact of the wrong architecture in a container its
 			// converter cannot open.
-			id:       ImageID{HostType: HostTypeHyperV, ImageKey: KeyAmazonLinux2023, Arch: ArchARM64, Variant: VariantStable},
+			id:       ImageID{HostPlatform: HostPlatformHyperV, ImageKey: KeyAmazonLinux2023, Arch: ArchARM64, Variant: VariantStable},
 			listing:  al2023ListingFixture,
 			wantPath: "https://cdn.amazonlinux.com/al2023/os-images/latest/kvm-arm64/",
 			wantFile: "al2023-kvm-2023.10.20260715.0-kernel-6.12-x86_64.xfs.gpt.qcow2",
@@ -291,13 +291,13 @@ func TestResolveAmazonLinuxPicksArtifactAndSidecarPerPlatform(t *testing.T) {
 }
 
 func TestSupportedRejectsUnknownKeysAndDailyForNonISOFamilies(t *testing.T) {
-	if Supported(ImageID{HostType: HostTypeKVM, ImageKey: "guest.no.such.family", Arch: ArchAMD64, Variant: VariantStable}) {
+	if Supported(ImageID{HostPlatform: HostPlatformKVM, ImageKey: "guest.no.such.family", Arch: ArchAMD64, Variant: VariantStable}) {
 		t.Error("a family with no resolver must not be reported as supported")
 	}
-	if Supported(ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuExtension, Arch: ArchAMD64, Variant: VariantDaily}) {
+	if Supported(ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuExtension, Arch: ArchAMD64, Variant: VariantDaily}) {
 		t.Error("only the Ubuntu ISO family has a daily preference")
 	}
-	if !Supported(ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily}) {
+	if !Supported(ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily}) {
 		t.Error("the Ubuntu ISO family must accept the daily preference")
 	}
 }

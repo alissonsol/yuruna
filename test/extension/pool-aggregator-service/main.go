@@ -47,7 +47,7 @@ const (
 	defaultPool            = "default"
 	defaultHostServicePort = 8080
 	defaultInterval        = 30 * time.Second
-	defaultHostTtl         = 24 * time.Hour     // keep a hostId in the view this long after last contact
+	defaultHostTtl         = 24 * time.Hour     // keep a hostID in the view this long after last contact
 	defaultRehydrate       = 7 * 24 * time.Hour // restore cycle counts from Loki on startup over this trailing window
 	probeTimeout           = hostpoll.ProbeTimeout
 	pushTimeout            = loki.RequestTimeout
@@ -63,7 +63,7 @@ const (
 	// together collapse onto one query, and terminal cycle counts move far more
 	// slowly than this anyway.
 	poolStatsCacheTTL = 30 * time.Second
-	// How long the per-cycle dedup set (seen/seenAt/counted, keyed hostId|cycleStartTimeUtc)
+	// How long the per-cycle dedup set (seen/seenAt/counted, keyed hostID|cycleStartTimeUtc)
 	// is kept past the host row it belongs to. A host that is reaped and then
 	// re-appears -- a reboot, a flapping probe -- would otherwise re-report a
 	// terminal cycle it was already counted for. Derived from the configured host
@@ -89,7 +89,7 @@ const (
 	// See https://yuruna.link/42c29d04-0010.
 	defaultAnnounceTtl = 45 * time.Minute
 	// Routes the PowerShell side of this area calls by name. Its client
-	// (default.psm1, Get-PoolAggregatorServiceManifest's Endpoints map) carries
+	// (default.psm1, Get-PoolAggregatorManifest's Endpoints map) carries
 	// the same five literals, and the two sides are wired independently: a
 	// rename here answers 404 to a host that is asking the right question, and
 	// nothing fails until a cycle cannot find the service it needs. Named
@@ -104,7 +104,7 @@ const (
 	routePoolCycleLinks = "/api/v1/cycle-links"
 	routeExtensionHosts = "/api/v1/extension-hosts"
 	routeLabToken       = "/api/v1/lab-token"
-	routeFrameworkRing  = "/api/v1/framework-ring"
+	routeCanaryRing     = "/api/v1/framework-ring"
 	// The Prometheus scrape document for the pool's machine-metrics exporters.
 	// Deliberately absent from default.psm1's Endpoints map: no PowerShell
 	// caller asks for it, and the cross-language route test pins that map
@@ -120,13 +120,13 @@ const (
 	// path exactly is what licenses the legacy fallback: an operator who named some
 	// other path meant that path, and quietly reading a different file would hand
 	// this proxy a token they never pointed it at.
-	defaultAuthTokenFile = "/etc/yuruna/internal-auth.key"
+	defaultInternalAuthenticationKeyFile = "/etc/yuruna/internal-auth.key"
 	// The key file path a proxy built under the older layout still carries. Read
 	// only when the default path is absent, so such a VM keeps minting control
 	// proofs, serving /ingest and displaying a Lab token until it is rebuilt --
 	// the same fallback the download agent and pool control services apply.
-	legacyAuthTokenFile = "/etc/yuruna/lab-auth.token"
-	// Lab token: the 6-char enrollment code the dashboard's "Lab
+	legacyInternalAuthenticationKeyFile = "/etc/yuruna/lab-auth.token"
+	// Lab token: the 6-character token the dashboard's "Lab
 	// token" tile displays and POST /api/v1/lab-token exchanges for the shared
 	// internal authentication key (so enrolling a host never needs SSH into the proxy).
 	defaultLabRotate       = 60 * time.Second
@@ -185,7 +185,7 @@ var (
 // the poll goroutine touches.
 type poolState struct {
 	// st owns the pool view and its lock: hosts, cycle counters, incidents,
-	// announces, lab codes, address counts, aliases and the canary ring.
+	// announces, lab tokens, address counts, aliases and the canary ring.
 	st              *poolstate.State
 	pool            string
 	hostServicePort int
@@ -194,21 +194,21 @@ type poolState struct {
 	crossN          int           // distinct hosts failing within crossWin to open a pool-wide incident
 	crossWin        time.Duration // window for cross-host "failing together"
 	announceTtl     time.Duration // reap an announce entry not refreshed within this window (0 disables /announce)
-	hostTtl         time.Duration // drop a hostId from the view this long after last contact
+	hostTtl         time.Duration // drop a hostID from the view this long after last contact
 	repairTTL       time.Duration // how long a repair capability reading stays current (RepairView)
 	// Push-ingest: the shared bearer token gating POST /ingest (empty ->
 	// ingest disabled, never an unauthenticated write route), plus the Loki push URL
 	// + client the handler needs.
-	authToken  string
-	lokiURL    string
-	httpClient *http.Client
+	internalAuthenticationKey string
+	lokiURL                   string
+	httpClient                *http.Client
 	// labRotate is the lab token's rotation period; 0 keeps the tile
 	// and POST /api/v1/lab-token disabled.
 	labRotate time.Duration
 	// eventCur is touched ONLY by the single poll goroutine (in Poller.TailEvents
 	// and the post-unlock prune in Poller.Once), never by the HTTP handlers, so it
 	// needs no lock -- unlike the pool view, which st guards against handler reads.
-	eventCur map[string]*poll.EventCursor // keyed by hostId
+	eventCur map[string]*poll.EventCursor // keyed by hostID
 	// outbox holds the best-effort Loki lines until Loki accepts them (nil sends
 	// each line directly, as a poolState built by a test does).
 	outbox *loki.Outbox
@@ -294,7 +294,7 @@ func (s *poolState) poller() *poll.Poller {
 		State: s.st, Pool: s.pool, HostServicePort: s.hostServicePort, SyzygyHostEnv: s.syzygyHostEnv, HostTTL: s.hostTtl, SeenTTL: s.seenTtl(),
 		AnnounceTTL: s.announceTtl, IncidentN: s.incidentN, IncidentWindow: s.incidentWin,
 		CrossN: s.crossN, CrossWindow: s.crossWin, EventCursors: s.eventCur,
-		ProxyTag: controlTagFor(s.authToken), Outbox: s.outbox,
+		ProxyTag: controlTagFor(s.internalAuthenticationKey), Outbox: s.outbox,
 		Ring: poll.Ring{
 			ReadRows: func(hostID string, body []byte) poll.RingRows {
 				rows := parseRingRows(body)
@@ -316,7 +316,7 @@ func (s *poolState) rehydrator() *rehydrate.Reader {
 // each request builds its own, so a handler never reads a stale setting.
 func (s *poolState) routeServer() *routes.Server {
 	return routes.New(routes.Config{
-		State: s.st, Pool: s.pool, AuthToken: s.authToken, LokiURL: s.lokiURL, HTTPClient: s.httpClient,
+		State: s.st, Pool: s.pool, InternalAuthenticationKey: s.internalAuthenticationKey, LokiURL: s.lokiURL, HTTPClient: s.httpClient,
 		LabRotate: s.labRotate, Outbox: s.outbox, RepairTTL: s.repairTTL, AnnounceTTL: s.announceTtl,
 		IncidentN: s.incidentN, IncidentWindow: s.incidentWin, CrossWindow: s.crossWin,
 		ArchiveRoot: s.archiveRoot, HostMetricsPort: s.hostMetricsPort, DeepLinkLookback: s.deepLinkLookback(),
@@ -507,7 +507,7 @@ func newLokiOutbox(dir, lokiURL string) *loki.Outbox {
 
 // controlProofFor mints the retired unbound control proof "<expiry>.<base64 HMAC>",
 // HMAC = HMAC-SHA256(internal authentication key, "yuruna-control|proof|<expiry>"),
-// byte-for-byte what Test.ConfigServiceSync\Get-YurunaControlProof mints without
+// byte-for-byte what Test.HostConfigSync\Get-YurunaControlProof mints without
 // -Audience. No verifier accepts it: it names no target, so it would open every host
 // that shares the key. TestMintControlProofGolden keeps it pinned to the shared golden
 // vector.
@@ -515,7 +515,7 @@ func controlProofFor(token string, expiry int64) string {
 	return controlproof.Proof(token, expiry)
 }
 
-// controlTagFor is the Go twin of Test.ConfigServiceSync\Get-YurunaControlTag: a
+// controlTagFor is the Go twin of Test.HostConfigSync\Get-YurunaControlTag: a
 // non-secret name for an internal authentication key, base64(HMAC-SHA256(token,
 // "yuruna-control|tag|v1")). Comparing this host's tag with the proxy's answers
 // "would a proof minted here verify there?" without either end disclosing the
@@ -540,14 +540,14 @@ func fileReadable(path string) bool {
 	return err == nil && fi.Mode().IsRegular() && fi.Size() > 0
 }
 
-// readAuthTokenFile loads the internal authentication key this proxy mints control
+// readInternalAuthenticationKeyFile loads the internal authentication key this proxy mints control
 // proofs with, gates /ingest on, and hands out through the lab-token exchange. An
 // empty return leaves every one of those disabled rather than open. Surrounding
 // whitespace is trimmed; defaultPath and legacyPath are parameters so a test can
 // exercise the fallback.
 // See https://yuruna.link/42c29d04-0023.
-func readAuthTokenFile(path, defaultPath, legacyPath string) string {
-	token, source, err := servicecfg.ReadAuthToken(path, defaultPath, legacyPath)
+func readInternalAuthenticationKeyFile(path, defaultPath, legacyPath string) string {
+	token, source, err := servicecfg.ReadInternalAuthenticationKey(path, defaultPath, legacyPath)
 	if err != nil {
 		log.Print(operatorMessage("aggregator.log_auth_token_file_value1_unreadable_value2_ingest_contro_d458a79c", map[string]any{"value1": fmt.Sprintf("%q", path), "value2": fmt.Sprintf("%v", err)}))
 	}
@@ -590,10 +590,10 @@ func main() {
 	syzygyHostEnv := flag.String("syzygy-host-env", defaultSyzygyHostEnv, "")
 	backfillStateDir := flag.String("backfill-state-dir", defaultBackfillStateDir, "")
 	lokiOutboxDir := flag.String("loki-outbox-dir", defaultLokiOutboxDir, operatorMessage("aggregator.help_loki_outbox_dir", nil))
-	frameworkRingStateFile := flag.String("framework-ring-state-file", defaultFrameworkRingStateFile, operatorMessage("aggregator.help_framework_ring_state_file", nil))
+	canaryRingStateFile := flag.String("framework-ring-state-file", defaultCanaryRingStateFile, operatorMessage("aggregator.help_framework_ring_state_file", nil))
 	tlsCert := flag.String("tls-cert", "", operatorMessage("aggregator.help_tls_certificate_file_pem_when_both_tls_cert_and_tls_ke_643d7a8e", nil))
 	tlsKey := flag.String("tls-key", "", operatorMessage("aggregator.help_tls_private_key_file_pem_see_tls_cert_28be9018", nil))
-	authTokenFile := flag.String("auth-token-file", "", operatorMessage("aggregator.help_file_holding_the_shared_bearer_token_that_gates_post_i_bd4b1952", nil))
+	internalAuthenticationKeyFile := flag.String("auth-token-file", "", operatorMessage("aggregator.help_file_holding_the_shared_bearer_token_that_gates_post_i_bd4b1952", nil))
 	labRotate := flag.Duration("lab-token-rotate", defaultLabRotate, operatorMessage("aggregator.help_rotate_the_dashboard_lab_connection_token_this_often_0_f9f6d959", nil))
 	flag.Parse()
 
@@ -607,7 +607,7 @@ func main() {
 	if err := state.loadHandovers(); err != nil {
 		log.Fatal(err)
 	}
-	state.ringStateFile = strings.TrimSpace(*frameworkRingStateFile)
+	state.ringStateFile = strings.TrimSpace(*canaryRingStateFile)
 	state.syzygyHostEnv = strings.TrimSpace(*syzygyHostEnv)
 	state.loadRingState()
 	// A port outside the valid range would publish a document Prometheus rejects
@@ -638,7 +638,7 @@ func main() {
 	state.httpClient = client
 	// Load the shared bearer token that GATES /ingest. Absent / empty file -> token
 	// stays "" -> the route is disabled (503), so it is never exposed unauthenticated.
-	state.authToken = readAuthTokenFile(*authTokenFile, defaultAuthTokenFile, legacyAuthTokenFile)
+	state.internalAuthenticationKey = readInternalAuthenticationKeyFile(*internalAuthenticationKeyFile, defaultInternalAuthenticationKeyFile, legacyInternalAuthenticationKeyFile)
 	// Archive root: the pool share's hosts/ directory as this machine sees it. Only
 	// the path is captured here; the directory itself is opened per request, because
 	// the CIFS mount arrives asynchronously after boot and may also go away and come
@@ -651,7 +651,7 @@ func main() {
 	// Lab token rotation: seeded before the server starts so the
 	// first /metrics scrape already carries a redeemable code. Requires the
 	// shared token -- with none there is nothing the exchange could hand out.
-	if *labRotate > 0 && state.authToken != "" {
+	if *labRotate > 0 && state.internalAuthenticationKey != "" {
 		state.labRotate = *labRotate
 		state.rotateLabToken(time.Now().UTC())
 		go func() {
@@ -740,7 +740,7 @@ func main() {
 	mux.HandleFunc(routePoolIncidents, state.handlePoolIncidents)
 	mux.HandleFunc(routePoolCycleLinks, state.handleCycleLinks)
 	mux.HandleFunc(routePoolHealth, state.handlePoolHealth)
-	mux.HandleFunc(routeFrameworkRing, state.handleFrameworkRing)
+	mux.HandleFunc(routeCanaryRing, state.handleCanaryRing)
 	// /archive/: archived cycle results served straight off the pool share. Registered
 	// only when a root is configured -- a proxy with no pool storage has nothing to
 	// serve, and an unregistered route is a cleaner 404 than a handler that always
@@ -773,7 +773,7 @@ func main() {
 	// parseable so Prometheus, the host-side pool notifier, and the hostname-free
 	// dashboard keep working without credentials.
 	mux.HandleFunc("/ingest", state.handleIngest)
-	// /api/v1/forget-host: operator-driven manual eviction of a hostId from the view
+	// /api/v1/forget-host: operator-driven manual eviction of a hostID from the view
 	// (POST, bearer-gated like /ingest, 503 when no token) -- drops it from /metrics
 	// + the dashboard NOW instead of after the host TTL. Called by
 	// test/pool/Remove-PoolHost.ps1.
@@ -796,11 +796,10 @@ func main() {
 	// resolver. Read-only and proof-free, unlike /go/host -- see
 	// handleHostAddress.
 	mux.HandleFunc("/api/v1/host-address", state.handleHostAddress)
-	// /api/v1/lab-token: exchanges the dashboard-displayed 6-char lab
-	// connection token for the internal authentication key (the Set-LabToken.ps1
-	// enrollment call). Open with knowledge-of-the-code as the credential,
-	// per-IP throttled + audited -- see handleLabToken; self-gates on
-	// -lab-token-rotate and on a configured token (503 otherwise).
+	// /api/v1/lab-token: Register-LabHost.ps1 exchanges the lab token shown on
+	// the dashboard for the internal authentication key. The token is the
+	// credential. handleLabToken throttles and audits requests per IP and
+	// returns 503 when rotation is off or the key is absent.
 	// MCP over the read surface above. Not gated: every tool it serves is
 	// read-only and carries exactly the exposure of the open route it wraps.
 	mux.HandleFunc("POST /mcp", state.mcpServer(version).Handler())
@@ -829,7 +828,7 @@ func main() {
 		log.Print(operatorMessage("aggregator.log_tls_cert_tls_key_set_but_not_both_readable_non_empty_s_f5dfa9e3", nil))
 	}
 	authState := operatorMessage("aggregator.log_ingest_disabled_no_token_3a819fb4", nil)
-	if state.authToken != "" {
+	if state.internalAuthenticationKey != "" {
 		authState = operatorMessage("aggregator.log_ingest_enabled_bearer_89578b00", nil)
 	}
 	if state.labRotate > 0 {
@@ -846,7 +845,7 @@ func main() {
 	var serveErr error
 	if useTLS {
 		// With the leaf present, :9400 answers both protocols on one port: TLS for the
-		// token-bearing clients (the ingest forwarder, Set-LabToken's exchange, the
+		// token-bearing clients (the ingest forwarder, Register-LabHost's exchange, the
 		// Prometheus scrape) and plain HTTP for the browser-facing /go/* deep links.
 		// See https://yuruna.link/42c29d04-0024.
 		cert, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)

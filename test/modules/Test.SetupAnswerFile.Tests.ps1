@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 427bf883-f57a-449e-98af-a9cec3b9704c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,17 +30,17 @@ if (-not (Get-Command -Name Describe -ErrorAction SilentlyContinue)) {
 
 <#
 .SYNOPSIS
-    Pester coverage for install/setup.ps1's answer-file round trip: the document
+    Pester coverage for install/Invoke-YurunaSetup.ps1's answer-file round trip: the document
     the writer emits has to be a document the reader accepts, and the key set the
     writer emits has to be the key set the reader reads.
 .DESCRIPTION
-    An answer file is the only artifact setup.ps1 produces for another machine,
+    An answer file is the only artifact Invoke-YurunaSetup.ps1 produces for another machine,
     and it advertises itself as such in the closing output. Nothing held the
     writer and the reader to one schema, and the file the writer emitted for a
     local-storage run carried the exact value the reader refuses.
 
     The two functions are lifted out of the script by AST rather than by running
-    it: setup.ps1 is an orchestrator that changes the machine, and none of that
+    it: Invoke-YurunaSetup.ps1 is an orchestrator that changes the machine, and none of that
     is needed to check a schema.
 
     Throw-based assertions for Pester 5+.
@@ -49,20 +49,20 @@ if (-not (Get-Command -Name Describe -ErrorAction SilentlyContinue)) {
 
 $here     = Split-Path -Parent $PSCommandPath
 $repoRoot = Split-Path -Parent (Split-Path -Parent $here)
-$setupPs1 = Join-Path $repoRoot 'install/setup.ps1'
+$setupPs1 = Join-Path $repoRoot 'install/Invoke-YurunaSetup.ps1'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 # The lifted writer takes the same configuration lock and records the same
 # previous version as the setup entry point.
-Import-Module (Join-Path $here 'Test.ConfigSync.psm1') -Force -Global -DisableNameChecking
+Import-Module (Join-Path $here 'Test.TemplateReconciliation.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $repoRoot 'automation/Yuruna.Configuration.psm1') -Global -DisableNameChecking
 
 # The script's own definitions, dot-sourced into this session. Anything that
-# drifts in setup.ps1 drifts here on the next run, which is the point.
+# drifts in Invoke-YurunaSetup.ps1 drifts here on the next run, which is the point.
 $parseErrors = $null
 $setupAst = [System.Management.Automation.Language.Parser]::ParseFile($setupPs1, [ref]$null, [ref]$parseErrors)
 if ($parseErrors) { throw "Parse errors in ${setupPs1}: $($parseErrors[0].Message)" }
-foreach ($wanted in @('New-SetupAnswerDocument', 'Test-SetupAnswerSet', 'Set-SetupProjectUrl')) {
+foreach ($wanted in @('New-SetupAnswerDocument', 'Get-SetupAnswerError', 'Set-SetupProjectUrl')) {
     $definition = @($setupAst.FindAll({ param($n)
         $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $wanted
     }, $true)) | Select-Object -First 1
@@ -70,7 +70,7 @@ foreach ($wanted in @('New-SetupAnswerDocument', 'Test-SetupAnswerSet', 'Set-Set
     . ([scriptblock]::Create($definition.Extent.Text))
 }
 
-# setup.ps1's console and log writers, replaced so the lifted function's report
+# Invoke-YurunaSetup.ps1's console and log writers, replaced so the lifted function's report
 # can be read back from the information stream: the console line is what the
 # operator sees during the run, the log line is what a failure is diagnosed from.
 function Write-SetupMessage { param([Parameter(Position = 0)][AllowEmptyString()][string]$Message = '') Write-Information "console: $Message" }
@@ -112,7 +112,7 @@ function Get-DocumentKeyPath {
     return $paths.ToArray()
 }
 
-# Every literal path setup.ps1 asks the answer file for.
+# Every literal path Invoke-YurunaSetup.ps1 asks the answer file for.
 function Get-ReaderKeyPath {
     [CmdletBinding()]
     [OutputType([string[]])]
@@ -188,11 +188,11 @@ Describe 'the answer document the writer emits' {
         Assert-StringEqual 'http://192.0.2.42/' $doc.syzygy.address
         Assert-Equal $false $doc.syzygy.retireLocalServices
         Assert-True (-not $doc.Contains('storage'))
-        Assert-Equal 0 @(Test-SetupAnswerSet -SetupType 'worker' -SyzygyAddress $doc.syzygy.address -RetireLocalServices $doc.syzygy.retireLocalServices).Count
+        Assert-Equal 0 @(Get-SetupAnswerError -SetupType 'worker' -SyzygyAddress $doc.syzygy.address -RetireLocalServices $doc.syzygy.retireLocalServices).Count
     }
     It 'requires the worker address and a real boolean for unattended retirement' {
-        Assert-Match 'syzygy.address' ((Test-SetupAnswerSet -SetupType 'worker') -join '; ')
-        Assert-Match 'syzygy.retireLocalServices' ((Test-SetupAnswerSet -SetupType 'worker' -SyzygyAddress 'http://192.0.2.42/' -RetireLocalServices 'false') -join '; ')
+        Assert-Match 'syzygy.address' ((Get-SetupAnswerError -SetupType 'worker') -join '; ')
+        Assert-Match 'syzygy.retireLocalServices' ((Get-SetupAnswerError -SetupType 'worker' -SyzygyAddress 'http://192.0.2.42/' -RetireLocalServices 'false') -join '; ')
     }
     It 'omits the lab section for a standalone setup' {
         $doc = New-SetupAnswerDocument -SetupType 'standalone' -RunTests $false -StorageKind 'local' `
@@ -229,7 +229,7 @@ Describe 'a document the writer emits is one the validator accepts' {
                 -StorageKind $case.Kind -LocalRoot $case.Root -NetworkPath $case.Path `
                 -NetworkUser $case.User -StashNetworkPath $(if ($case.Kind -eq 'nas') { '//ystash-nas/work/yuruna.stash' } else { '' }) `
                 -StashNetworkUser $(if ($case.Kind -eq 'nas') { 'yuruna-stash' } else { '' }) -OnFailure $case.OnFailure -LabName $case.Lab
-            $problems = @(Test-SetupAnswerSet -SetupType $doc.setup.type -StorageKind $doc.storage.kind `
+            $problems = @(Get-SetupAnswerError -SetupType $doc.setup.type -StorageKind $doc.storage.kind `
                 -LocalRoot $doc.storage.localRoot -NetworkPath $doc.storage.networkPath `
                 -NetworkUser $doc.storage.networkUser -OnFailure $doc.storage.onFailure `
                 -StashNetworkPath $doc.storage.stashStorageNetworkPath -StashNetworkUser $doc.storage.stashStorageSmbAccount `
@@ -249,27 +249,27 @@ Describe 'the validator refuses what an unattended run cannot finish' {
         # that machine stops at the storage step.
         $doc = New-SetupAnswerDocument -SetupType 'standalone' -RunTests $true -StorageKind 'local' `
             -LocalRoot '' -OnFailure 'stop'
-        $problems = @(Test-SetupAnswerSet -SetupType $doc.setup.type -StorageKind $doc.storage.kind `
+        $problems = @(Get-SetupAnswerError -SetupType $doc.setup.type -StorageKind $doc.storage.kind `
             -LocalRoot $doc.storage.localRoot -OnFailure $doc.storage.onFailure)
         Assert-Equal -Expected 1 -Actual $problems.Count -Because 'exactly one problem, naming storage.localRoot'
         Assert-True ($problems[0] -like '*storage.localRoot*') "the message must name the key: $($problems[0])"
     }
     It 'rejects a lab with no storage' {
-        $problems = @(Test-SetupAnswerSet -SetupType 'lab' -StorageKind 'none' -OnFailure 'stop' -LabName 'workshop')
+        $problems = @(Get-SetupAnswerError -SetupType 'lab' -StorageKind 'none' -OnFailure 'stop' -LabName 'workshop')
         Assert-True (@($problems | Where-Object { $_ -like "*'none' is not valid for a lab*" }).Count -eq 1) 'a lab needs shared storage'
     }
     It 'rejects a lab with no name' {
-        $problems = @(Test-SetupAnswerSet -SetupType 'lab' -StorageKind 'local' -LocalRoot '/srv/yuruna' -OnFailure 'stop')
+        $problems = @(Get-SetupAnswerError -SetupType 'lab' -StorageKind 'local' -LocalRoot '/srv/yuruna' -OnFailure 'stop')
         Assert-True (@($problems | Where-Object { $_ -like '*lab.name*' }).Count -eq 1) 'a lab needs a name'
     }
     It 'rejects nas with a missing account' {
-        $problems = @(Test-SetupAnswerSet -SetupType 'standalone' -StorageKind 'nas' `
+        $problems = @(Get-SetupAnswerError -SetupType 'standalone' -StorageKind 'nas' `
             -NetworkPath '//ypool-nas/work/yuruna.pool' -NetworkUser '' `
             -StashNetworkPath '//ystash-nas/work/yuruna.stash' -StashNetworkUser 'yuruna-stash' -OnFailure 'stop')
         Assert-True (@($problems | Where-Object { $_ -like '*networkUser*' }).Count -eq 1) 'a NAS needs both keys'
     }
     It 'rejects unknown kind and onFailure values, naming each key' {
-        $problems = @(Test-SetupAnswerSet -SetupType 'standalone' -StorageKind 'cloud' -OnFailure 'maybe')
+        $problems = @(Get-SetupAnswerError -SetupType 'standalone' -StorageKind 'cloud' -OnFailure 'maybe')
         Assert-Equal -Expected 2 -Actual $problems.Count -Because 'one problem per bad key'
         Assert-True (@($problems | Where-Object { $_ -like '*storage.kind*' }).Count -eq 1) 'names storage.kind'
         Assert-True (@($problems | Where-Object { $_ -like '*storage.onFailure*' }).Count -eq 1) 'names storage.onFailure'
@@ -277,13 +277,13 @@ Describe 'the validator refuses what an unattended run cannot finish' {
     It 'accepts a NAS run with no localRoot' {
         # A NAS that mounts never needs the key, so requiring it up front would
         # refuse a run that was going to be fine.
-        $problems = @(Test-SetupAnswerSet -SetupType 'standalone' -StorageKind 'nas' `
+        $problems = @(Get-SetupAnswerError -SetupType 'standalone' -StorageKind 'nas' `
             -NetworkPath '//ypool-nas/work/yuruna.pool' -NetworkUser 'yuruna-pool' `
             -StashNetworkPath '//ystash-nas/work/yuruna.stash' -StashNetworkUser 'yuruna-stash' -OnFailure 'local')
         Assert-Equal -Expected 0 -Actual $problems.Count -Because 'the fallback carries its own check at the point it is reached'
     }
     It 'rejects incomplete resolved stash coordinates before a NAS run changes the machine' {
-        $problems = @(Test-SetupAnswerSet -SetupType 'standalone' -StorageKind 'nas' `
+        $problems = @(Get-SetupAnswerError -SetupType 'standalone' -StorageKind 'nas' `
             -NetworkPath '//ypool-nas/work/yuruna.pool' -NetworkUser 'yuruna-pool' `
             -StashNetworkPath '//ystash-nas/work/yuruna.stash' -StashNetworkUser '' -OnFailure 'stop')
         Assert-Equal 1 $problems.Count 'the unresolved stash account is the only problem'
@@ -403,7 +403,7 @@ Describe 'projectUrl in test.config.yml across setup runs' {
     }
 }
 
-# The worker step of setup.ps1, run from its region with its helpers as
+# The worker step of Invoke-YurunaSetup.ps1, run from its region with its helpers as
 # stand-ins: the join is answered, and the console, the warnings and the exit
 # code are collected instead of reaching the host.
 Describe 'the answer file a Syzygy worker run writes' {
@@ -411,7 +411,7 @@ Describe 'the answer file a Syzygy worker run writes' {
         $source = [IO.File]::ReadAllText($setupPs1)
         $start = $source.IndexOf("# --- REGION: 4b. Join an existing Syzygy lab -- worker`n", [StringComparison]::Ordinal)
         $end = if ($start -ge 0) { $source.IndexOf('# --- REGION: 5. Storage', $start, [StringComparison]::Ordinal) } else { -1 }
-        if ($start -lt 0 -or $end -le $start) { throw 'setup.ps1 no longer frames the worker step between two region markers' }
+        if ($start -lt 0 -or $end -le $start) { throw 'Invoke-YurunaSetup.ps1 no longer frames the worker step between two region markers' }
         $script:WorkerRegion = $source.Substring($start, $end - $start)
 
         function Invoke-WorkerRegion {
@@ -427,7 +427,7 @@ Describe 'the answer file a Syzygy worker run writes' {
             function Invoke-SetupStep { param([string]$Name, [switch]$Critical, [scriptblock]$Action) $null = $Name, $Critical; & $Action }
             function Join-YurunaSyzygy {
                 $out.Add('join')
-                [pscustomobject]@{ PoolId = 'default'; Added = $false }
+                [pscustomobject]@{ PoolID = 'default'; Added = $false }
             }
             function Invoke-SetupFinalCheck {
                 param([bool]$RunTests, [bool]$ExpectStorageConfigured)
@@ -463,7 +463,7 @@ Describe 'the answer file a Syzygy worker run writes' {
             Assert-StringEqual -Expected 'http://192.0.2.42/' -Actual $written.syzygy.address -Because 'the file holds this run''s address, not the earlier one'
             Assert-True ($out -contains "console|MSG|automation.operator_a0ec8f6ea6d810ce|answerOut=$answerOut") ($out -join "`n")
             Assert-Equal `
-                -Expected "join,final-checks|True|True,console|MSG|automation.operator_a0ec8f6ea6d810ce|answerOut=$answerOut,report,console|MSG|automation.setup_worker_complete|poolId=default,handoff|True,exit|0" `
+                -Expected "join,final-checks|True|True,console|MSG|automation.operator_a0ec8f6ea6d810ce|answerOut=$answerOut,report,console|MSG|automation.setup_worker_complete|poolID=default,handoff|True,exit|0" `
                 -Actual ($out -join ',')
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
@@ -509,7 +509,7 @@ Describe 'setup reports Syzygy discovery to the operator' {
         function Import-SetupModule { param([string]$Path) $null = $Path }
         function Get-YurunaSyzygyLab { param([string]$Address) $events.Add("discover|$Address") }
         function Initialize-SetupElevation { param([string[]]$Reason, [switch]$QuestionsFollow) $null = $Reason, $QuestionsFollow; $false }
-        function Get-YurunaSyzygyConversionState { param([string]$RepoRoot, [string]$HostType) $null = $RepoRoot, $HostType }
+        function Get-YurunaSyzygyConversionState { param([string]$RepoRoot, [string]$HostPlatform) $null = $RepoRoot, $HostPlatform }
 
         $probe = [scriptblock]::Create('param($TestRoot, $syzygyAddress)' + "`n" + $discovery.Extent.Text)
         & $probe (Join-Path $repoRoot 'test') 'http://192.0.2.42/'
@@ -597,7 +597,7 @@ Describe 'the Syzygy worker completion flow' {
                 $events.Add("child|$([IO.Path]::GetFileName($Path))|$($Arguments -contains '-SkipPoolStorage')|$env:YURUNA_NONINTERACTIVE")
                 return $fixtureHostSettingsExit
             }
-            function Invoke-ConfigGate {
+            function Invoke-PreCycleConfigCheck {
                 param([string]$TestRoot, [string]$ConfigPath, [string]$CallerName, [switch]$ExpectStorageConfigured)
                 $null = $TestRoot, $ConfigPath, $CallerName
                 $events.Add("validate|$([bool]$ExpectStorageConfigured)|$env:YURUNA_NONINTERACTIVE")
@@ -629,7 +629,7 @@ Describe 'the Syzygy worker completion flow' {
         Assert-Equal -Expected 'prompt,console|Enabling test automation...,child|Enable-TestAutomation.ps1|True|1,validate|True|1' `
             -Actual (($run.Events | Select-Object -First 4) -join ',')
         Assert-Equal -Expected $run.TestRoot -Actual $run.Location
-        Assert-True (($run.Events -join "`n") -match '(?m)^console\|.*pwsh -NoProfile -File \./Start-Runner\.ps1$') ($run.Events -join "`n")
+        Assert-True (($run.Events -join "`n") -match '(?m)^console\|.*pwsh -NoProfile -File \./Start-RunnerConsole\.ps1$') ($run.Events -join "`n")
     }
 
     It 'validates even when the operator declines and omits the runner handoff' {
@@ -637,7 +637,7 @@ Describe 'the Syzygy worker completion flow' {
         Assert-Equal -Expected $false -Actual $run.Enabled
         Assert-Equal -Expected 'prompt,skipped|Configure host settings (automation declined or disabled),validate|True|1' -Actual (($run.Events | Where-Object { $_ -notlike 'console|*' }) -join ',')
         Assert-Equal -Expected $run.InitialLocation -Actual $run.Location
-        Assert-True (($run.Events -join "`n") -notmatch 'Start-Runner\.ps1') 'the run must not advertise the runner'
+        Assert-True (($run.Events -join "`n") -notmatch 'Start-RunnerConsole\.ps1') 'the run must not advertise the runner'
     }
 
     It 'shows the missing transports warning once even when validation passes' {
@@ -650,9 +650,9 @@ Describe 'the Syzygy worker completion flow' {
     It 'leaves the operator in the original folder if validation fails' {
         $run = Invoke-SetupCompletionFixture -FailedValidation
         Assert-Equal -Expected 1 -Actual $run.Failures.Count
-        Assert-True ($run.Failures[0] -match 'Test-Config.*exit 1') $run.Failures[0]
+        Assert-True ($run.Failures[0] -match 'Test-RunnerConfig.*exit 1') $run.Failures[0]
         Assert-Equal -Expected $run.InitialLocation -Actual $run.Location
-        Assert-True (($run.Events -join "`n") -notmatch 'Start-Runner\.ps1') 'the run must not advertise the runner'
+        Assert-True (($run.Events -join "`n") -notmatch 'Start-RunnerConsole\.ps1') 'the run must not advertise the runner'
     }
 
     It 'withholds the handoff when automation reports an unmet host condition' {

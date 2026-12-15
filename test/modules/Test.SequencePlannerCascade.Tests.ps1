@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4218f53d-2ce9-4dd2-9793-e239cc92136d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@
     subtle chain variable-cascade merge rules live in ONE helper
     (Merge-SequenceVariableCascade), not copy-pasted between the two planners.
 .DESCRIPTION
-    Add-CyclePlanEntriesForTopLevel and Resolve-NamedSequenceChain both merged
+    Add-CyclePlanEntriesForTopLevel and Resolve-SequenceDependencyChain both merged
     each chain member's variables into an ordered map with the same 'skip a key
     already set, skip null, skip a whitespace-only string' rules. That subtle
     inner loop was byte-identical in both (only the outer path-resolution and its

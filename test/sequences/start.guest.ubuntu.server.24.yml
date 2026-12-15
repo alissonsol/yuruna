@@ -39,10 +39,10 @@ component:
 
   - action: retry
     maxAttempts: 3
-    restartVmBeforeRetry: coldPowerCycle
+    restartVMBeforeRetry: coldPowerCycle
     # An incomplete install restarts from the live ISO, so restore the one
     # piece of boot state needed before another login wait can be meaningful.
-    stepsAfterVmRestart:
+    stepsAfterVMRestart:
       - action: waitForAndEnter
         pattern: ["Continue with autoinstall?", "${hostLabel} login:", "subiquity/Install/install/configure_apt", "subiquity/Install/install/curtin_install"]
         noSegmentMatch: true
@@ -187,8 +187,8 @@ workload:
   # Password mutation and provisioning are outside this retry and never replay.
   - action: retry
     maxAttempts: 3
-    restartVmBeforeRetry: coldPowerCycle
-    stepsAfterVmRestart:
+    restartVMBeforeRetry: coldPowerCycle
+    stepsAfterVMRestart:
       - action: waitForSeconds
         seconds: 15
         description: "Let the cold-restarted guest take the console"

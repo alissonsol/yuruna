@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4254370d-577a-4b3f-a8a8-77e38fafee0e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -72,7 +72,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $Runner = Join-Path $PSScriptRoot 'Invoke-TestSuite.ps1'
-$DevOnlyRunner = Join-Path $RepoRoot 'dev-only/tools/Invoke-DevOnlyTests.ps1'
+$DevOnlyRunner = Join-Path $RepoRoot 'dev-only/tools/Invoke-PrivateTestSuite.ps1'
 $commonDirectory = git -C $RepoRoot rev-parse --path-format=absolute --git-common-dir 2>$null
 $foregroundDirectory = if ($LASTEXITCODE -eq 0 -and $commonDirectory) { Join-Path ([string]$commonDirectory) 'yuruna/test-impact/foreground' } else { $null }
 

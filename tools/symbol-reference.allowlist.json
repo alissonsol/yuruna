@@ -82,7 +82,7 @@
   },
   "illustrative": {
     "Invoke-WhateverOcr": "docs/ocr.md: the placeholder engine an OCR provider example calls",
-    "Send-KeyYourNewHost": "docs/host-io.md: the placeholder key sender of a new host type",
+    "Send-KeyYourNewHost": "docs/host-io.md: the placeholder key sender of a new host platform",
     "Send-Scroll": "docs/host-io.md: an example name for a new input verb",
     "Send-Drag": "docs/host-io.md: an example name for a new input verb",
     "Start-GuestRepair": "docs/framework-implementation-notes.md: an example name for a new sibling dispatcher",

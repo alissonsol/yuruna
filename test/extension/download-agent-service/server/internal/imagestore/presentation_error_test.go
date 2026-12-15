@@ -13,7 +13,7 @@ import (
 func TestRecordedRefreshFailureCarriesStablePresentationAndKeepsCompatibilityText(t *testing.T) {
 	body := []byte("truncated test-only artifact")
 	agent := newTestAgent(t, Options{PoolDir: t.TempDir(), Transport: ubuntuFixture(t, body, false, len(body)+4096)})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	flight, started := agent.startRefresh(id, false)
 	if !started {
 		t.Fatal("fixture refresh was not started")

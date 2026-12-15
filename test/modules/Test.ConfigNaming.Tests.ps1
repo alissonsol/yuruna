@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42acc4f5-2748-4b33-95f6-25b431645860
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,8 +20,8 @@
 .SYNOPSIS
     Retired-key detection and the test.config.yml conversion it drives.
 .DESCRIPTION
-    Test.ConfigNaming is the single table behind two consumers -- Test-Config.ps1's
-    rejection and tools/Update-TestConfigNaming.ps1's rewrite -- so a gap here means
+    Test.ConfigNaming is the single table behind two consumers -- Test-RunnerConfig.ps1's
+    rejection and tools/Convert-RunnerConfig.ps1's rewrite -- so a gap here means
     an operator either meets a rejection with no migration behind it, or a migration
     the validator still rejects.
 
@@ -49,7 +49,7 @@ BeforeAll {
 $here       = Split-Path -Parent $PSCommandPath
 $repoRoot   = Split-Path -Parent (Split-Path -Parent $here)
 $modulePath = Join-Path $here 'Test.ConfigNaming.psm1'
-$script:MigrateTool = Join-Path $repoRoot 'tools/Update-TestConfigNaming.ps1'
+$script:MigrateTool = Join-Path $repoRoot 'tools/Convert-RunnerConfig.ps1'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
@@ -190,7 +190,7 @@ Describe 'Get-RetiredConfigKeyPresent' {
     }
 }
 
-Describe 'Update-TestConfigNaming.ps1 (converts, then no-ops)' {
+Describe 'Convert-RunnerConfig.ps1 (converts, then no-ops)' {
     BeforeAll {
         $script:Cfg = New-TempConfig $script:OldConfig
         $script:Run1 = Invoke-MigrateTool -ConfigPath $script:Cfg
@@ -209,7 +209,7 @@ Describe 'Update-TestConfigNaming.ps1 (converts, then no-ops)' {
         Assert-True ($script:Doc -match '(?m)^\s+stepTimeoutSeconds:\s*2700\s*$') "45 minutes -> 2700 seconds; got: $script:Doc"
         Assert-True ($script:Doc -match '(?m)^\s+refreshIntervalSeconds:\s*604800\s*$')   '168 hours -> 604800 seconds'
     }
-    It 'moves the flat auto-remediation keys into the nested block' {
+    It 'moves the flat automatic repair keys into the nested block' {
         Assert-True (Test-RetiredConfigKeyLine -Text $script:Doc -DottedPath 'cycle.automaticRepair.enabled') 'nested enabled'
         Assert-True (Test-RetiredConfigKeyLine -Text $script:Doc -DottedPath 'cycle.automaticRepair.repairAttemptLimit') 'nested cap'
         Assert-True ($script:Doc -match '(?m)^\s+repairAttemptLimit:\s*4\s*$') 'operator value carried'
@@ -233,7 +233,7 @@ Describe 'Update-TestConfigNaming.ps1 (converts, then no-ops)' {
     }
 }
 
-Describe 'Update-TestConfigNaming.ps1 (refuses to guess)' {
+Describe 'Convert-RunnerConfig.ps1 (refuses to guess)' {
     It 'renames the pool URL key without rewriting an operator supplied URL' {
         $cfg = New-TempConfig "pool:`n  intentGitUrl: https://example.invalid/custom/pool-intent.git`n"
         try {
@@ -265,7 +265,7 @@ Describe 'Update-TestConfigNaming.ps1 (refuses to guess)' {
     }
 }
 
-Describe 'Update-TestConfigNaming.ps1 (under the config lock)' {
+Describe 'Convert-RunnerConfig.ps1 (under the config lock)' {
     It 'converts the file as another process left it while waiting for the config lock, and journals what it replaces' {
         $cfg = New-TempConfig $script:OldConfig
         $ready = Join-Path $script:NamingRoot ('holder-' + [guid]::NewGuid().ToString('N') + '.ready')
@@ -408,7 +408,7 @@ Describe 'cycle.autoRefreshAfterStalls -> cycle.automaticHostRepairStallThreshol
     # fills the default fails here.
     BeforeAll {
         Import-Module powershell-yaml -ErrorAction Stop
-        Import-Module (Join-Path $here 'Test.ConfigSync.psm1') -DisableNameChecking
+        Import-Module (Join-Path $here 'Test.TemplateReconciliation.psm1') -DisableNameChecking
         $script:KnobTemplate = Get-YurunaConfigPath -ID test-config -RepoRoot $repoRoot -Template
         $templateText = [IO.File]::ReadAllText($script:KnobTemplate)
         if ($templateText -notmatch '(?m)^  automaticHostRepairStallThreshold: 0\s*$') { throw 'The template no longer carries cycle.automaticHostRepairStallThreshold with its default 0.' }
@@ -456,7 +456,7 @@ Describe 'cycle.autoRefreshAfterStalls -> cycle.automaticHostRepairStallThreshol
         $report[0].Message | Should -Match ([regex]::Escape($result.PreviousPath)) -Because 'the report identifies the previous version'
     }
 
-    It 'survives tools/Update-TestConfigNaming.ps1, which reports the rename and the backup' {
+    It 'survives tools/Convert-RunnerConfig.ps1, which reports the rename and the backup' {
         $cfg = New-TempConfig ''
         [IO.File]::WriteAllText($cfg, $script:KnobSeed)
         try {
@@ -477,7 +477,7 @@ Describe 'cycle.autoRefreshAfterStalls -> cycle.automaticHostRepairStallThreshol
 
 Describe 'validator reconciliation before retired-key validation' {
     BeforeAll {
-        Import-Module (Join-Path $here 'Test.ConfigSync.psm1') -DisableNameChecking
+        Import-Module (Join-Path $here 'Test.TemplateReconciliation.psm1') -DisableNameChecking
         $script:ValidatorNamingRoot = New-YurunaTestTempDir -Prefix 'yrn-validator-naming'
         $script:ValidatorNamingHarness = Join-Path $script:ValidatorNamingRoot 'gate-sections.ps1'
         $script:ValidatorNamingModules = $here
@@ -485,7 +485,7 @@ Describe 'validator reconciliation before retired-key validation' {
         $script:ValidatorNamingTemplate = Get-YurunaConfigPath -ID test-config -RepoRoot $script:ValidatorNamingRoot -Template
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $script:ValidatorNamingTemplate))
         [IO.File]::Copy($realTemplate, $script:ValidatorNamingTemplate)
-        $production = [IO.File]::ReadAllText((Join-Path $repoRoot 'test/Test-Config.ps1'))
+        $production = [IO.File]::ReadAllText((Join-Path $repoRoot 'test/Test-RunnerConfig.ps1'))
         $start = $production.IndexOf('# --- REGION: Section 2a:')
         $end = $production.IndexOf('# --- REGION: Section 3:')
         if ($start -lt 0 -or $end -le $start) { throw 'Validator configuration section boundaries are missing.' }

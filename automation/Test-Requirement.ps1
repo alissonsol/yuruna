@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 421cce10-e006-4347-9b80-8e0984aa3c10
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@
     .DESCRIPTION
     Check if machine has all requirements.
 
-    .PARAMETER logLevel
+    .PARAMETER LogLevel
     One of Error|Warning|Information|Verbose|Debug. Each level shows
     itself + all higher-priority streams (Error highest). Default 'Error'.
 
@@ -43,7 +43,7 @@
 
 param (
     [ValidateSet('Error','Warning','Information','Verbose','Debug', IgnoreCase = $true)]
-    [string]$logLevel='Error',
+    [string]$LogLevel='Error',
     # Report only these tools. An installer passes the set it manages, so a
     # missing cloud CLI it never installs does not bury a real problem.
     [Parameter()][string[]]$Tool,
@@ -56,19 +56,19 @@ param (
 # --- REGION: Log level
 # See https://yuruna.link/42e220c4-0019
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.LogLevel.psm1') -Global -Force
-Set-YurunaLogLevel -LogLevel $logLevel
+Set-YurunaLogLevel -LogLevel $LogLevel
 
 # --- REGION: Resolve roots
 # See https://yuruna.link/42e220c4-0019
-$yuruna_root = Resolve-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath "..")
-Set-Item -Path Env:yuruna_root -Value ${yuruna_root}
-Write-Debug "yuruna_root is $yuruna_root"
+$yurunaRoot = Resolve-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath "..")
+Set-Item -Path Env:yuruna_root -Value $yurunaRoot
+Write-Debug "yuruna_root is $yurunaRoot"
 # --- REGION: Transcript path
 # See https://yuruna.link/42e220c4-0019
 $transcriptFileName = Resolve-YurunaTranscriptPath
 # --- REGION: Import operation modules
 Get-Module Yuruna.* | Remove-Module *>&1 | Write-Verbose
-$requirementsModulePath = Join-Path -Path $yuruna_root -ChildPath "automation/Yuruna.Requirement.psm1"
+$requirementsModulePath = Join-Path -Path $yurunaRoot -ChildPath "automation/Yuruna.Requirement.psm1"
 Import-Module -Name $requirementsModulePath -Force
 
 # --- REGION: Run operation
@@ -82,7 +82,7 @@ $confirmArgs = @{}
 if ($toolFilter.Count) { $confirmArgs['Tool'] = $toolFilter }
 # The harness starts and stops the transcript, so a throw still ends it and
 # still reports a failure.
-$result = Invoke-YurunaEntrypoint -TranscriptFile $transcriptFileName -BooleanResult -Operation { Confirm-RequirementList @confirmArgs }
+$result = Invoke-YurunaEntryPoint -TranscriptFile $transcriptFileName -BooleanResult -Operation { Confirm-RequirementList @confirmArgs }
 
 # --- REGION: Completion
 if ($WarnOnly) {

@@ -18,7 +18,7 @@ Related topic: https://yuruna.link/42e5cdfd-0006
 
 Only a positive 'stopped' reading reaches here.
 The watchdog is started HERE rather than left to the caller. The path
-that leads to a resume quits UTM, and the Stop-VM on the way in reaps
+that leads to a resume quits UTM, and the Stop-YurunaVM on the way in reaps
 any watchdog with it -- so this is the one place a service VM is
 launched with nothing to dismiss the launch-time custom-QEMU-args
 confirmation that service VMs carry, and a start waiting on a
@@ -26,7 +26,9 @@ modal nobody answers looks exactly like a start that was refused.
 
 <a id="42f52e37-0003"></a>
 
-## host/macos.utm/modules/Yuruna.Host.psm1: Rename-VM
+<a id="hostmacosutmmodulesyurunahostpsm1-rename-vm"></a>
+
+## host/macos.utm/modules/Yuruna.Host.psm1: Rename-YurunaVM
 
 Related topic: https://yuruna.link/42e5cdfd-0007
 
@@ -85,11 +87,13 @@ makes the collateral damage say so at the point it happened.
 
 <a id="42f52e37-001d"></a>
 
-## host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1: Validate the resolved libvirt network
+<a id="hostubuntukvmguestcaching-proxy-servicenew-vmps1-validate-the-resolved-libvirt-network"></a>
+
+## host/ubuntu.kvm/guest.caching-proxy-service/New-GuestVM.ps1: Validate the resolved libvirt network
 
 Related topic: https://yuruna.link/42e220c4-0004
 
-**`host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1`.**
+**`host/ubuntu.kvm/guest.caching-proxy-service/New-GuestVM.ps1`.**
 
 The Linux cloud-init builders -- Amazon Linux and the four service guests on
 all three hosts -- resolve the harness SSH key, vault password, guest network
@@ -121,7 +125,9 @@ network is resolved.
 
 <a id="42f52e37-0004"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Remove-VM
+<a id="hostubuntukvmmodulesyurunahostpsm1-remove-vm"></a>
+
+## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Remove-YurunaVM
 
 Related topic: https://yuruna.link/42e5cdfd-0012
 
@@ -142,7 +148,7 @@ the baseline later cycles restore from -- with its disks under the vacated
 name, where deleting that name's directory would destroy them. Any domain
 whose disks still sit under another name's directory is repaired first
 (`Repair-KvmVMStorageLocation`): the state to resume is read from libvirt,
-and `Complete-KvmDomainRename`, the step `Rename-VM` itself runs after
+and `Complete-KvmDomainRename`, the step `Rename-YurunaVM` itself runs after
 `virsh domrename`, finishes the move, renames the files and redefines the
 disk paths and NIC address. Each of its steps can run twice without
 changing what the first run did. A directory still referenced afterwards,
@@ -162,7 +168,7 @@ tries again. The builders are covered too: `Remove-KvmDomainDefinition` and
 `Remove-HyperVGuestDefinition`, which every builder calls before it replaces
 the files in its VM directory, finish such a rename and refuse the build
 while another VM still uses that directory or its use cannot be read.
-Hyper-V's `Rename-VM` also refuses a destination directory that already holds
+Hyper-V's `Rename-YurunaVM` also refuses a destination directory that already holds
 files before it renames the registration, because the storage move would fail
 on them afterwards and leave exactly the half-done rename this repairs.
 
@@ -222,9 +228,9 @@ clear.
 
 The full brief-network-outage warning + rollback recipe is
 surfaced UP FRONT by the caller via Get-YurunaExternalNetworkPlan
-(Start-CachingProxyServiceVM.ps1's plan phase), so it isn't repeated here.
+(Start-CacheVM.ps1's plan phase), so it isn't repeated here.
 ShouldProcess is kept so a standalone or -Confirm caller still
-gets a gate; Start-CachingProxyServiceVM passes -Confirm:$false because it
+gets a gate; Start-CacheVM passes -Confirm:$false because it
 already explained the impact and planned the run.
 
 Sweep the residue of any previous half-built attempt FIRST --
@@ -290,11 +296,13 @@ caller advertises.
 
 <a id="42f52e37-000b"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.Capture.ps1: DHCP evidence capture
+<a id="hostubuntukvmmodulesyurunahostcaptureps1-dhcp-evidence-capture"></a>
+
+## host/ubuntu.kvm/modules/Import-CaptureHelper.ps1: DHCP evidence capture
 
 Related topic: https://yuruna.link/42e5cdfd-001f
 
-**`host/ubuntu.kvm/modules/Yuruna.Host.Capture.ps1`.**
+**`host/ubuntu.kvm/modules/Import-CaptureHelper.ps1`.**
 
 The packet capture outlives its launching call. All three standard streams are
 private pipes: inherited stdout can hold the caller's pipeline open until the
@@ -315,7 +323,7 @@ transition so the gap can name which one it was instead of leaving the
 reader to reconstruct it from a cycle transcript that does not log the
 arm at all.
 
-One window at a time: a later Start-VM for another guest replaces
+One window at a time: a later Start-YurunaVM for another guest replaces
 it, and the already-running path never arms one at all. Either way
 the guest that failed has no evidence, and that is worth a line.
 The trail belongs to the empty-slot case only. A slot held by
@@ -324,19 +332,21 @@ history behind that reads as a second, competing explanation.
 
 <a id="42f52e37-001a"></a>
 
-## host/ubuntu.kvm/Remove-OrphanedVMFiles.ps1: Scan for VM artifacts
+<a id="hostubuntukvmremove-orphanedvmfilesps1-scan-for-vm-artifacts"></a>
+
+## host/ubuntu.kvm/Remove-OrphanedVMArtifact.ps1: Scan for VM artifacts
 
 Related topic: https://yuruna.link/42e5cdfd-0024
 
-**`host/ubuntu.kvm/Remove-OrphanedVMFiles.ps1`.**
+**`host/ubuntu.kvm/Remove-OrphanedVMArtifact.ps1`.**
 
-The three Remove-OrphanedVMFiles.ps1 scripts share one phase vocabulary, but
+The three Remove-OrphanedVMArtifact.ps1 scripts share one phase vocabulary, but
 this one scans for VM artifacts before it checks its prerequisites, while the
 Hyper-V and UTM scripts check first. The order stays because the two blocks
 exit differently: the scan exits 0 when ~/git/yuruna/host-data/vms does not exist, and the
 prerequisite check exits 1 when virsh is missing. On a host with neither, the
 scan-first order reports a clean sweep, and checking virsh first would report
-a failure. test/Remove-TestVMFiles.ps1 turns a non-zero exit from this script
+a failure. test/Remove-TestVM.ps1 turns a non-zero exit from this script
 into a failed cycle-start cleanup, so swapping the blocks would change the
 outcome on such a host. A missing VM directory is a complete answer here:
 everything this script can delete lives under it.
@@ -363,7 +373,7 @@ Related topic: https://yuruna.link/42e5cdfd-0028
 **`host/windows.hyper-v/modules/Yuruna.Host.psm1`.**
 
 Single source of truth for KVP+ARP discovery shared by guest.caching-proxy-service/
-New-VM.ps1, ../guest.ubuntu.server.24/New-VM.ps1, and test/service/Start-CachingProxyServiceVM.ps1.
+New-GuestVM.ps1, ../guest.ubuntu.server.24/New-GuestVM.ps1, and test/service/Start-CacheVM.ps1.
 Guards against the regression class where a KVP-only summary reports
 "(discovery failed)" even though the ARP fallback has already found the
 cache and it is serving -- by routing all three callers through the same
@@ -405,8 +415,8 @@ whichever unrelated NAT adapter happened to sort first.
 
 Related topic: https://yuruna.link/42dc5bb9-0004
 
-Both `host/windows.hyper-v/modules/Yuruna.Host.Capture.ps1` and
-`host/macos.utm/modules/Yuruna.Host.Capture.ps1` run the reader as a job.
+Both `host/windows.hyper-v/modules/Import-CaptureHelper.ps1` and
+`host/macos.utm/modules/Import-CaptureHelper.ps1` run the reader as a job.
 
 On Hyper-V, `Start-VMSerialCapture` reads the COM1 pipe in a separate process
 so a blocked `Connect` or `Read` cannot stall the cycle. The pipe server is created by the VM worker when the VM is on
@@ -473,11 +483,13 @@ announcement would describe a prompt that never comes.
 
 <a id="42f52e37-001c"></a>
 
-## test/lab/Remove-OrphanedVMFiles.ps1: Shared bootstrap
+<a id="testlabremove-orphanedvmfilesps1-shared-bootstrap"></a>
+
+## test/lab/Remove-OrphanedVMArtifact.ps1: Shared bootstrap
 
 Related topic: https://yuruna.link/42010605-006d
 
-**`test/lab/Remove-OrphanedVMFiles.ps1`.**
+**`test/lab/Remove-OrphanedVMArtifact.ps1`.**
 
 The test/lab redirectors share one region order: Log level from environment,
 Shared bootstrap, Elevation check, Common-parameter relay, Internal
@@ -505,11 +517,13 @@ requires Administrator.
 
 <a id="42f52e37-000f"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Remove existing VM
+<a id="testservicestart-cachingproxyservicevmps1-remove-existing-vm"></a>
+
+## test/service/Start-CacheVM.ps1: Remove existing VM
 
 Related topic: https://yuruna.link/42e5cdfd-0033
 
-**`test/service/Start-CachingProxyServiceVM.ps1`.**
+**`test/service/Start-CacheVM.ps1`.**
 
 Wipe any leftover host-proxy state BEFORE provisioning. Remove-HostProxy
 (not Clear-HostProxy) is the right model: a previous cycle's WinINet
@@ -517,17 +531,19 @@ ProxyServer or HTTP_PROXY env var pointing at an IP that no longer hosts
 squid is junk we want gone, not state we want to preserve. The snapshot/restore
 alternative (Clear-HostProxy) captures whatever is on disk at first promotion
 and faithfully reinstates it on each Stop, leaking stale IPs into every
-subsequent Test-CachingProxyService probe. Symmetric with Stop-CachingProxyServiceVM.ps1.
+subsequent Test-CachingProxy probe. Symmetric with Stop-CacheVM.ps1.
 
 <a id="42f52e37-0010"></a>
 
 <a id="testservicestart-cachingproxyservicevmps1-start-the-host-config-service"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Start the configuration service
+<a id="testservicestart-cachingproxyservicevmps1-start-the-configuration-service"></a>
+
+## test/service/Start-CacheVM.ps1: Start the configuration service
 
 Related topic: https://yuruna.link/42e5cdfd-0036
 
-**`test/service/Start-CachingProxyServiceVM.ps1`.**
+**`test/service/Start-CacheVM.ps1`.**
 
 When the configuration service is enabled, the builder checks the same mTLS
 handshake the guest uses. A listener left over from another CA can accept
@@ -540,11 +556,13 @@ without access to that credential while the service is unavailable.
 
 <a id="42f52e37-0011"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Register and start the UTM VM
+<a id="testservicestart-cachingproxyservicevmps1-register-and-start-the-utm-vm"></a>
+
+## test/service/Start-CacheVM.ps1: Register and start the UTM VM
 
 Related topic: https://yuruna.link/42e5cdfd-0037
 
-**`test/service/Start-CachingProxyServiceVM.ps1`.**
+**`test/service/Start-CacheVM.ps1`.**
 
 Every utmctl call below is bounded: utmctl reaches UTM over Apple Events,
 and a call that raised an Automation consent dialog nobody answers does not
@@ -555,23 +573,25 @@ missing); otherwise the shared bounded runner calls utmctl by name.
 
 <a id="42f52e37-0012"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Step 6: macOS bridged -- tear down legacy host-side forwarders
+<a id="testservicestart-cachingproxyservicevmps1-step-6-macos-bridged----tear-down-legacy-host-side-forwarders"></a>
+
+## test/service/Start-CacheVM.ps1: Step 6: macOS bridged -- tear down legacy host-side forwarders
 
 Related topic: https://yuruna.link/42e5cdfd-0039
 
-**`test/service/Start-CachingProxyServiceVM.ps1`.**
+**`test/service/Start-CacheVM.ps1`.**
 
 With bridged networking the cache VM is reachable directly at its
 LAN IP -- no host:port forwarder layer needed. Any leftover pwsh
 forwarders from a prior shared-NAT cycle would now bind ports that
 the operator expects to be free, and would tunnel to a stale IP.
-Remove-PortMap -Owner caching proxy clears every forwarder the
-cache owns, symmetrically with Stop-CachingProxyServiceVM.ps1, and leaves
+Remove-PortForwarding -Owner caching proxy clears every forwarder the
+cache owns, symmetrically with Stop-CacheVM.ps1, and leaves
 the forwarders other services own; on a fresh install this is a no-op.
 
-KVM/libvirt: guest.caching-proxy-service/New-VM.ps1 already calls virt-install
+KVM/libvirt: guest.caching-proxy-service/New-GuestVM.ps1 already calls virt-install
 with --import and blocks until the VM has an IP AND squid is
-listening on :3128 (see host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1
+listening on :3128 (see host/ubuntu.kvm/guest.caching-proxy-service/New-GuestVM.ps1
 for the wait loop). No separate "register + start" phase like UTM,
 and no host-side discovery loop like Hyper-V. At this point the cache is
 reachable. Re-query its IP for the summary and persist it for downstream
@@ -579,20 +599,22 @@ consumers.
 
 <a id="42f52e37-0013"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Windows -- discover the cache VM and expose its ports to the LAN
+<a id="testservicestart-cachingproxyservicevmps1-windows----discover-the-cache-vm-and-expose-its-ports-to-the-lan"></a>
+
+## test/service/Start-CacheVM.ps1: Windows -- discover the cache VM and expose its ports to the LAN
 
 Related topic: https://yuruna.link/42e5cdfd-003b
 
-**`test/service/Start-CachingProxyServiceVM.ps1`.**
+**`test/service/Start-CacheVM.ps1`.**
 
 Use the same KVP+ARP+:3128-probe discovery the guest consumers
-(guest.ubuntu.server.24/New-VM.ps1) use, so the summary line
+(guest.ubuntu.server.24/New-GuestVM.ps1) use, so the summary line
 below matches what a subsequent guest install will actually see.
 KVP-only discovery would print "(discovery failed)" whenever
-hv_kvp_daemon wasn't warm, even though the inner New-VM.ps1's ARP
+hv_kvp_daemon wasn't warm, even though the inner New-GuestVM.ps1's ARP
 path had already found the cache and the cache was serving :3128.
 
-Get-WorkingCachingProxyServiceUrl builds its host through
+Get-WorkingCachingProxyUrl builds its host through
 Format-IPUrlHost, which brackets IPv6, while the pattern above
 reads IPv4 only -- so a cache reachable only at an IPv6 address
 answers the probe and still leaves no address to record. Naming
@@ -601,15 +623,17 @@ silent stop.
 
 <a id="42f52e37-0014"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Report the service state
+<a id="testservicestart-cachingproxyservicevmps1-report-the-service-state"></a>
+
+## test/service/Start-CacheVM.ps1: Report the service state
 
 Related topic: https://yuruna.link/42e5cdfd-003c
 
-**`test/service/Start-CachingProxyServiceVM.ps1`.**
+**`test/service/Start-CacheVM.ps1`.**
 
 The caching-proxy-service-admin user's password is NOT printed in the banner -- the value
 already lives in <runtime>/yuruna-caching-proxy-service.yml (written by the
-cache VM's New-VM.ps1) and the vault. Reading it again here just to echo
+cache VM's New-GuestVM.ps1) and the vault. Reading it again here just to echo
 to the terminal leaks the secret into operator transcripts / scrollback
 for no real gain. Operators who need it run:
     yq .password $PasswordFile        (or: Get-Content $PasswordFile)
@@ -626,7 +650,7 @@ $env:YURUNA_RUNTIME_DIR (runtime state) + $env:YURUNA_LOG_DIR (transcripts/
 debug artifacts). Default to status/ subdirs mapped at /runtime/* and /log/*.
 Runtime files pass an allowlist. The status root serves top-level
 page files, perf/ and captures/; extension/, ssh/ and other folders are refused.
-HostService kind imports Test.YurunaDir, Test.VMUtility, Test.CachingProxyService,
+HostService kind imports Test.YurunaDirectory, Test.VMUtility, Test.CachingProxy,
 Test.PortOwner, and Test.HostContract -- one call replaces five inline imports
 spread across the bootstrap section of this script.
 
@@ -785,7 +809,7 @@ the folder was local -- so rather than rewriting recorded URLs after the fact,
 across processes and under the status lock, the server resolves those same URLs
 against the mounted share when the local copy is gone.
 
-Only this host's OWN hostId is ever used, so a host can never serve another
+Only this host's OWN hostID is ever used, so a host can never serve another
 host's archives; the caller applies the same containment and denylist checks to
 the returned path that it applies to a local one.
 
@@ -841,7 +865,7 @@ form a dual-stack listener can surface.
 'lab-auth-token' and 'pool-auth-token' names -- a
 host whose vault was provisioned under an older
 name keeps verifying proofs without re-enrollment
-(same fallback order as Get-InternalAuthKeyValue,
+(same fallback order as Get-InternalAuthenticationKey,
 inlined because the module may not be loaded here).
 
 Which precondition failed is invisible from the status line alone:
@@ -883,7 +907,7 @@ trade accepted for making the redacted round trip safe.
 
 The legacy status save preserves the JSON body's key and element order.
 Reconciliation through Update-YurunaConfigDocument applies the template's
-key order at the next Test-Config run or cycle start. YAML readers do not
+key order at the next Test-RunnerConfig run or cycle start. YAML readers do not
 depend on mapping order.
 
 Read-only GET/HEAD endpoint. Emits YURUNA_CACHING_PROXY_SERVICE_IP and
@@ -968,7 +992,7 @@ sidecars without IDs. Guest clock adjustments cannot alter that join.
 The sidecar filename is minted here, never taken
 from the body, so nothing in the payload can traverse the path.
 
-Wraps Invoke-CachingProxyServiceProbe (Test.CachingProxyService.psm1, same
+Wraps Invoke-CachingProxyServiceProbe (Test.CachingProxy.psm1, same
 function the startup probe uses) so the test-config UI can
 show a live connectivity verdict next to cachingProxyIPAddress and
 the `$env:YURUNA_CACHING_PROXY_SERVICE_IP` mirror. UI debounces input;
@@ -983,7 +1007,7 @@ operator picks from real folders instead of free-typing a name
 no folder on this host matches. That list is only the fallback
 guest set: a cycle takes its guests from test/test.runner.yml in
 the project repository whenever a plan resolves. Host folder is
-derived from the host type captured at server startup
+derived from the host platform captured at server startup
 (host.windows.hyper-v -> host/windows.hyper-v); empty array
 is returned when the host is unknown or has no guests.
 
@@ -1092,14 +1116,14 @@ POST or PUT. Writes control.break-continue under runtimeDir;
 the break action in Test.SequenceHandler.psm1 polls for this
 file inside its wait loop, removes the marker, and resumes in place.
 Only restoreOnContinue: true with an id naming an existing snapshot
-invokes Restore-VMDiskSnapshot + Start-VM before resuming.
+invokes Restore-VMDiskSnapshot + Start-YurunaVM before resuming.
 Refuses the call when no break is active (no break-active.json
 sidecar) so a stray click doesn't arm the flag for the
 NEXT break -- which would silently auto-resume it on the
 first poll tick.
 
 POST or PUT, no body. The listener changes nothing itself.
-Invoke-StartCycleRequest records a start-cycle reservation under
+Submit-CycleRequest records a start-cycle reservation under
 the short admission lock -- answered busy while a host operation is
 active, so a runner a host operation holds parked is never
 un-paused from here -- then launches the detached worker and
@@ -1108,7 +1132,7 @@ takes the host's lifetime host-operation lock, confirms the reservation,
 and only then clears the pause and lab-hold controls, rewrites
 status.json, signals the restart, runs the bounded VM cleanup,
 re-reads the runner's state and starts or wakes it
-(test/modules/Invoke-StartCycleWorker.ps1). Its progress is
+(test/modules/Invoke-CycleRequestWorker.ps1). Its progress is
 runtime/start-cycle.state.json. A launch that fails removes the
 reservation, since nothing was changed.
 Save the test.config.yml separately via /control/test-config
@@ -1123,7 +1147,7 @@ non-loopback caller's repair proof, takes the short admission
 lock and launches the detached worker. The listener never waits
 for a repair and never takes the host-operation lock.
 
-Test-YurunaHost.ps1 (and fetch-and-execute's host probe) GET
+Test-HostServiceEndpoint.ps1 (and fetch-and-execute's host probe) GET
 this; success means "host server is reachable from this
 guest, prefer it over GitHub." JSON body is {ok, service,
 time} -- `service` lets a misdirected probe (e.g. someone
@@ -1363,7 +1387,7 @@ a healthy one in the cycle log.
 
 Persist the framework HEAD SHA the new server was launched against so a
 subsequent Start-HostService invocation (the per-cycle call from
-Invoke-TestRunnerInnerLoop.ps1) can short-circuit the kill+relaunch when the
+Invoke-InnerRunner.ps1) can short-circuit the kill+relaunch when the
 code the running server already loaded is still current. Written AFTER
 the readiness probe so a server that never came up does not advertise
 itself as "already running on SHA X" -- the missing SHA file forces the
@@ -1371,7 +1395,9 @@ next call to restart.
 
 <a id="42f52e37-0021"></a>
 
-## host/windows.hyper-v/modules/Yuruna.Host.psm1: Rename-VM destination check
+<a id="hostwindowshyper-vmodulesyurunahostpsm1-rename-vm-destination-check"></a>
+
+## host/windows.hyper-v/modules/Yuruna.Host.psm1: Rename-YurunaVM destination check
 
 Related topic: https://yuruna.link/42e5cdfd-002c
 
@@ -1396,15 +1422,15 @@ either, and refusing there leaves the registration untouched.
 
 Related topic: https://yuruna.link/42e220c4-0008
 
-**`test/service/Start-CachingProxyServiceVM.ps1`, `Start-ExtensionService.ps1`,
-`Start-ExtensionService.stash.ps1` and `Start-PoolControlServiceVM.ps1`.**
+**`test/service/Start-CacheVM.ps1`, `Start-ExtensionService.ps1`,
+`Invoke-StashService.ps1` and `Start-PoolControlVM.ps1`.**
 
 The three guest-service starts (download agent, pool control service and stash) run
 one pipeline, `Start-ExtensionService.ps1`, in one pinned order: Confirm the
 service operation, Initialize service runtime, Storage preflight, Resolve the
 VM builder, Start the Syzygy service, Verify the framework source, Adopt
 a running VM, Create the VM. Each service's part,
-`Start-ExtensionService.<key>.ps1`, continues it: Resolve the VM address,
+`Invoke-*Service.ps1`, continues it: Resolve the VM address,
 Configure Shared NAT forwarding, Probe service readiness, Recover the VM
 address, Evaluate service readiness, Report the deployed source, Decide the
 start outcome, Publish service readiness, Collect failure diagnostics. The
@@ -1452,6 +1478,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

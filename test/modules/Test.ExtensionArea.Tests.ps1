@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42fa8d36-e7cb-4b28-93b8-d483c23cdcb4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -61,7 +61,7 @@ Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1'
 $script:HostProbeArea = [ordered]@{
     'stash-service'          = 'Test-StashServiceHost'
     'pool-control-service'   = 'Test-PoolControlServiceHost'
-    'download-agent-service' = 'Test-DownloadAgentServiceHost'
+    'download-agent-service' = 'Test-DownloadAgentHost'
 }
 
 # Authority forms a caller can hand a preflight, and the URL each must
@@ -170,7 +170,7 @@ Describe 'the caching-proxy host pre-flight' {
         }
         foreach ($address in $expected.Keys) {
             $url = Get-AreaProbeUrl -Area 'caching-proxy-service' `
-                -Function 'Test-CachingProxyServiceHost' -Address $address
+                -Function 'Test-CachingProxyHost' -Address $address
             Assert-Equal $expected[$address] $url "caching-proxy-service probing '$address'"
         }
     }
@@ -222,13 +222,13 @@ Describe 'the pool-aggregator route names' {
             Status         = '/api/v1/pool-status'
             ExtensionHosts = '/api/v1/extension-hosts'
             LabToken       = '/api/v1/lab-token'
-            FrameworkRing  = '/api/v1/framework-ring'
+            CanaryRing  = '/api/v1/framework-ring'
         }
         $psm1 = Join-Path (Join-Path (Join-Path $script:RepoRoot 'test') 'extension') 'pool-aggregator-service' |
             Join-Path -ChildPath 'default.psm1'
         $module = Import-Module -Name $psm1 -Force -PassThru -DisableNameChecking
         try {
-            $endpoints = (& $module.ExportedCommands['Get-PoolAggregatorServiceManifest']).Endpoints
+            $endpoints = (& $module.ExportedCommands['Get-PoolAggregatorManifest']).Endpoints
             Assert-Equal $expected.Count $endpoints.Count 'the client pins every vectored route and no others'
             foreach ($name in $expected.Keys) {
                 Assert-Equal $expected[$name] $endpoints[$name] "endpoint '$name'"
@@ -245,7 +245,7 @@ Describe 'the pool-aggregator route names' {
         $source = Get-Content -Raw -LiteralPath $mainGo
         $goConstant = [ordered]@{
             Health = 'routeHealth'; Metrics = 'routeMetrics'; Status = 'routePoolStatus'
-            ExtensionHosts = 'routeExtensionHosts'; LabToken = 'routeLabToken'; FrameworkRing = 'routeFrameworkRing'
+            ExtensionHosts = 'routeExtensionHosts'; LabToken = 'routeLabToken'; CanaryRing = 'routeCanaryRing'
         }
         foreach ($name in $expected.Keys) {
             $pattern = '(?m)^\s*' + [regex]::Escape($goConstant[$name]) + '\s*=\s*"' +

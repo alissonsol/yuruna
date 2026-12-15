@@ -74,22 +74,22 @@ const ROUTES = [
   ['/api/login', { ok: true }],
   ['/api/state', {
     ok: true,
-    pools: [{ poolId: 'default', poolGuid: HOST, displayName: 'Default', members: [HOST], configuredState: 'run', repositories: { frameworkUrl: 'https://f.test', projectUrl: 'https://p.test' } }]
+    pools: [{ poolID: 'default', poolGuid: HOST, displayName: 'Default', members: [HOST], configuredState: 'run', repositories: { frameworkUrl: 'https://f.test', projectUrl: 'https://p.test' } }]
   }],
   ['/api/board', {
     ok: true,
-    cards: [{ poolId: 'default', displayName: 'Default', hostsTotal: 2, hostsReporting: 2, successPct: 100, total: 9, failed: 0, frameworkUrl: 'https://f.test', projectUrl: 'https://p.test', blocked: [] }]
+    cards: [{ poolID: 'default', displayName: 'Default', hostsTotal: 2, hostsReporting: 2, successPct: 100, total: 9, failed: 0, degraded: 2, quarantinedGuestCount: 3, frameworkUrl: 'https://f.test', projectUrl: 'https://p.test', blocked: [] }]
   }],
-  ['/api/pool/host-control', { ok: true, pools: { default: { state: 'ready', hosts: [{ hostId: HOST, ok: true, state: 'ready' }] } } }],
+  ['/api/pool/host-control', { ok: true, pools: { default: { state: 'ready', hosts: [{ hostID: HOST, ok: true, state: 'ready' }] } } }],
   ['/api/hosts/facts', { ok: true, hosts: {} }],
   ['/api/hosts', {
-    ok: true, pools: ['default'], targetPoolId: 'default', hostnamesVisible: true,
-    hosts: [{ hostId: HOST, hostname: 'box', type: 'kvm', pool: 'default', control: 'ready', access: 'ok' }]
+    ok: true, pools: ['default'], targetPoolID: 'default', hostnamesVisible: true,
+    hosts: [{ hostID: HOST, hostname: 'box', type: 'kvm', pool: 'default', control: 'ready', access: 'ok' }]
   }],
   ['/api/scan', {
     ok: true, defaultCidr: '192.168.7.0/24', maxAddresses: 1024, port: 8080, sweepSeconds: 300,
     scan: { running: false, cidr: '192.168.7.0/24', done: 254, total: 254, found: [], alreadyMonitored: 1, startedUtc: '2026-08-22T00:00:00Z', finishedUtc: '2026-08-22T00:01:00Z' },
-    hosts: [{ address: '192.168.7.5', hostId: HOST, hostname: 'box', hostType: 'kvm', baseUrl: 'http://192.168.7.5:8080', firstSeenUtc: '2026-08-22T00:00:00Z', lastSeenUtc: '2026-08-22T00:01:00Z' }]
+    hosts: [{ address: '192.168.7.5', hostID: HOST, hostname: 'box', hostPlatform: 'kvm', baseUrl: 'http://192.168.7.5:8080', firstSeenUtc: '2026-08-22T00:00:00Z', lastSeenUtc: '2026-08-22T00:01:00Z' }]
   }],
   ['/api/diagnostics', {
     ok: true, version: '1.2.3', go: 'go1.25', collectedAt: '2026-08-22T00:00:00Z',
@@ -101,13 +101,14 @@ const ROUTES = [
   ['/api/v1/images', {
     ok: true, asOfUtc: '2026-08-22T00:00:00Z', poolAvailable: true,
     totals: { images: 1, bytes: 1024, currentBytes: 1024, previousBytes: 0, byHostType: { kvm: 1024 } },
-    images: [{ imageKey: 'guest.ubuntu.server.26', hostType: 'kvm', arch: 'amd64', variant: 'server', state: 'fresh', supported: true, generation: 'g1', upstreamFilename: 'x.img', currentBytes: 1024, previousBytes: 0, checksumVerdict: 'match', sourceUrl: 'https://s.test/x.img', lastVerifiedAt: '2026-08-22T00:00:00Z', secondsToExpiry: 3600 }]
+    images: [{ imageKey: 'guest.ubuntu.server.26', hostPlatform: 'kvm', arch: 'amd64', variant: 'server', state: 'fresh', supported: true, generation: 'g1', upstreamFilename: 'x.img', currentBytes: 1024, previousBytes: 0, checksumVerdict: 'match', sourceUrl: 'https://s.test/x.img', lastVerifiedAt: '2026-08-22T00:00:00Z', secondsToExpiry: 3600 }]
   }],
   ['/api/v1/diagnostics', {
     ok: true,
     diagnostics: {
       asOfUtc: '2026-08-22T00:00:00Z', os: 'linux', goos: 'linux', goarch: 'amd64', poolAvailable: true,
       bestEffort: [{ imageKey: 'guest.windows.11', available: true }],
+      rememberedFailures: [{ arch: 'arm64', error: 'Sentinel refused', expiresUtc: '2026-08-22T01:00:00Z' }],
       interpreter: { version: '7.4', resolvedPath: '/usr/bin/pwsh' },
       script: { sha256: 'abc123def456', path: '/opt/fido.ps1', sizeBytes: 10 },
       recentErrors: [{ key: 'k', error: 'e', atUtc: '2026-08-22T00:00:00Z' }],
@@ -116,7 +117,7 @@ const ROUTES = [
   }],
   ['/api/stashes', {
     ok: true, total: 1,
-    stashes: [{ id: 'aaa', local: true, hostId: HOST, permalink: '/s/' + HOST + '/2026/08/22/aaa', originalFilename: 'a.txt', username: 'u', sizeBytes: 10, createdAt: '2026-08-22T00:00:00Z', status: 'complete', contentClass: 'text' }]
+    stashes: [{ id: 'aaa', local: true, hostID: HOST, permalink: '/s/' + HOST + '/2026/08/22/aaa', originalFilename: 'a.txt', username: 'u', sizeBytes: 10, createdAt: '2026-08-22T00:00:00Z', status: 'complete', contentClass: 'text' }]
   }],
 ];
 
@@ -125,7 +126,7 @@ const ROUTES = [
 const STASH_DETAIL = {
   ok: true, inlineTextCap: 1024,
   stash: {
-    id: 'aaa', local: true, hostId: HOST, permalink: '/s/' + HOST + '/2026/08/22/aaa',
+    id: 'aaa', local: true, hostID: HOST, permalink: '/s/' + HOST + '/2026/08/22/aaa',
     originalFilename: 'a.txt', username: 'u', sizeBytes: 10, createdAt: '2026-08-22T00:00:00Z',
     status: 'complete', contentClass: 'other', mimeType: 'application/octet-stream', source: 'web'
   }
@@ -499,6 +500,16 @@ async function runMatrix() {
     await settle();
     problems.push(...failures);
 
+    if (page.service === 'download-agent-service' && page.file === 'diagnostics.html' && state === 'data') {
+      const t = box.YurunaI18n.t;
+      const failure = bodyFor('/api/v1/diagnostics', state).diagnostics.rememberedFailures[0];
+      const detail = byId['dg-family-sub'].textContent;
+      assert.strictEqual(byId['dg-family'].textContent, t('download.value1_of_value2_available', {value1: 1, value2: 2}), where);
+      assert.ok(detail.includes('ARM64') && detail.includes(failure.error), where);
+      assert.ok(detail.includes(t('download.retries_after', {time: box.Y.stamp(failure.expiresUtc)})), where);
+      assert.ok(detail.includes('AMD64') && detail.includes(t('download.available')), where);
+    }
+
     if (page.service === 'download-agent-service' && page.file === 'index.html' && state === 'hostile') {
       const failure = bodyFor('/api/v1/images', state).images[0];
       const expected = box.YurunaI18n.t(failure.lastErrorCode, failure.lastErrorArguments);
@@ -521,7 +532,15 @@ async function runMatrix() {
       const host = byId[page.fills];
       if (!host) { problems.push(`${where}: has no #${page.fills}`); }
       else if (host.children.length === 0) { problems.push(`${where}: #${page.fills} is still empty after its data arrived`); }
-      else { regionsFilled++; }
+      else {
+        regionsFilled++;
+        if (page.file === 'board.html' && state === 'data') {
+          const children = host.children[0].children;
+          assert.ok(children.some(el => el.className === 'hero warn'), 'partial coverage cannot read as all green');
+          assert.ok(children.some(el => el.textContent === box.YurunaI18n.t('pool.partial_coverage', {count: 2})));
+          assert.ok(children.some(el => el.textContent === box.YurunaI18n.t('pool.quarantine_skips', {count: 3})));
+        }
+      }
     }
     if (page.reveals && (state === 'data' || state === 'hostile')) {
       const main = byId[page.reveals];

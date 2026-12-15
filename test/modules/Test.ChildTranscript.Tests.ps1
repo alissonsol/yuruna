@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 427f1267-e087-42e4-ad77-aab3e3216101
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,7 +30,7 @@ BeforeAll {
     Pester guard on Test.LogLevel.psm1: one transcript writer per process, and
     the state the log-level cascade holds survives a forced re-import.
 .DESCRIPTION
-    A service bring-up runs its per-guest Get-Image.ps1 / New-VM.ps1 with the
+    A service bring-up runs its per-guest Initialize-GuestImage.ps1 / New-GuestVM.ps1 with the
     in-process call operator, and a nested script is free to re-import the
     log-level module. `Import-Module -Force` builds a fresh module instance, so
     anything the module kept in its own scope is gone by the time that script
@@ -149,8 +149,8 @@ function Measure-Occurrence {
 }
 
 # Three imports and three Start-YurunaChildTranscript calls in one process: the
-# shape a caching proxy bring-up produces when it runs Get-Image.ps1 and
-# New-VM.ps1 in-process and each of them re-imports the module.
+# shape a caching proxy bring-up produces when it runs Initialize-GuestImage.ps1 and
+# New-GuestVM.ps1 in-process and each of them re-imports the module.
 $script:ForcedReimportBody = @'
 param([Parameter(Mandatory)][string]$ModulePath, [Parameter(Mandatory)][string]$ResultPath)
 $paths = [System.Collections.Generic.List[string]]::new()
@@ -284,7 +284,7 @@ Describe 'Service builder logging supports an already-loaded legacy helper' {
             foreach ($service in 'caching-proxy-service', 'stash-service', 'pool-control-service', 'download-agent-service') {
                 foreach ($kind in 'legacy unbound', 'legacy advanced', 'modern') {
                     foreach ($preview in $true, $false) {
-                        @{ Builder = "host/$platform/guest.$service/New-VM.ps1"; Kind = $kind; Preview = $preview }
+                        @{ Builder = "host/$platform/guest.$service/New-GuestVM.ps1"; Kind = $kind; Preview = $preview }
                     }
                 }
             }

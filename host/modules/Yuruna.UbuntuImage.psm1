@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42418995-a462-47f5-816a-8709623807f8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -7,7 +7,7 @@
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .RELEASENOTES
-    Shared helpers used by every host's guest.ubuntu.server.*/Get-Image.ps1.
+    Shared helpers used by every host's guest.ubuntu.server.*/Initialize-GuestImage.ps1.
     Resolves stable/daily live-server ISO URLs, verifies SHA256, and
     swaps the new file into place with a previous-generation backup.
 #>
@@ -20,7 +20,7 @@
 
 .DESCRIPTION
     Centralizes the resolve / download / verify / swap workflow used by
-    host/<platform>/guest.ubuntu.server.<release>/Get-Image.ps1. Each
+    host/<platform>/guest.ubuntu.server.<release>/Initialize-GuestImage.ps1. Each
     host script supplies codename (noble, resolute, ...), CPU
     architecture (amd64 / arm64), and a target folder; this module
     figures out the canonical URLs and performs the download.
@@ -278,12 +278,12 @@ function Test-UbuntuServerImageChecksum {
         }
         # Authenticate the same saved checksum list used for hash parsing.
         # See https://yuruna.link/42e220c4-0003
-        $sigVerifier = Get-Command Test-PublishedChecksumSignature -ErrorAction SilentlyContinue
+        $sigVerifier = Get-Command Get-PublishedChecksumSignatureStatus -ErrorAction SilentlyContinue
         if (-not $sigVerifier) {
             $imgMod = Join-Path $PSScriptRoot 'Yuruna.Image.psm1'
             if (Test-Path -LiteralPath $imgMod) {
                 Import-Module $imgMod -ErrorAction SilentlyContinue
-                $sigVerifier = Get-Command Test-PublishedChecksumSignature -ErrorAction SilentlyContinue
+                $sigVerifier = Get-Command Get-PublishedChecksumSignatureStatus -ErrorAction SilentlyContinue
             }
         }
         if ($sigVerifier) {
@@ -446,10 +446,10 @@ function Save-UbuntuServerImage {
         default    { '' }
     }
     # The pool keys images by the host/ directory name; every caller's
-    # BaseImageName already carries it as the "host.<host type>." prefix.
-    $agentHostType = ''
-    if ($BaseImageName -match '^host\.(windows\.hyper-v|ubuntu\.kvm|macos\.utm)\.') { $agentHostType = $Matches[1] }
-    $agentProbe = Invoke-DownloadAgentFirst -HostType $agentHostType -ImageKey $agentImageKey -Arch $Arch -Variant $(if ($PreferDaily) { 'daily' } else { 'stable' }) -StagingPath $downloadFile -BaseImageFile $baseImageFile -OriginFile $baseImageOrigin
+    # BaseImageName already carries it as the "host.<host platform>." prefix.
+    $agentHostPlatform = ''
+    if ($BaseImageName -match '^host\.(windows\.hyper-v|ubuntu\.kvm|macos\.utm)\.') { $agentHostPlatform = $Matches[1] }
+    $agentProbe = Invoke-DownloadAgentFirst -HostPlatform $agentHostPlatform -ImageKey $agentImageKey -Arch $Arch -Variant $(if ($PreferDaily) { 'daily' } else { 'stable' }) -StagingPath $downloadFile -BaseImageFile $baseImageFile -OriginFile $baseImageOrigin
     $agentBaseUrl = $agentProbe.BaseUrl
     $agentResult = $agentProbe.Result
     if ($agentResult -and $agentResult.outcome -eq 'skipped') {

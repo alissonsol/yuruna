@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42537e6e-eae7-4348-92a0-0f4b4ed492a0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
     Part of the sequence engine suites: Test.SequenceEngine.Tests.ps1 holds
     their setup and says what they protect.
 
-    Run through tools/_InvokeOneSuite.ps1 and inspect its NUnit result file.
+    Run through tools/Invoke-SingleTestSuite.ps1 and inspect its NUnit result file.
 #>
 
 BeforeAll {
@@ -62,7 +62,7 @@ Describe 'Wait-ForText records the hypervisor verdict and a blank console' {
             function Get-VMScreenshot {
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
                     Justification = 'Stub: the signature has to match the real helper so the caller binds.')]
-                param($VMName, $OutFile, $HostType)
+                param($VMName, $OutFile, $HostPlatform)
                 Set-Content -LiteralPath $OutFile -Value ('png{0}' -f $script:TextProbe.Poll) -NoNewline
                 return $true
             }
@@ -277,7 +277,7 @@ Describe 'Wait-ForText records the hypervisor verdict and a blank console' {
                 # A Kubernetes workload's console when its guest went silent, and
                 # the hung-task reports its kernel printed while both processors
                 # kept servicing interrupts.
-                $script:lastWords = "== [push (website)] phase end exit=0 outcome=completed ==`n=== Set-Workload ==="
+                $script:lastWords = "== [push (website)] phase end exit=0 outcome=completed ==`n=== Deploy-Workload ==="
                 $script:hungTask = @(
                     '[ 1230.187000] INFO: task kworker/u8:0:12 blocked for more than 121 seconds.'
                     '[ 1230.194000] INFO: task kube-controller:33152 blocked for more than 121 seconds.'

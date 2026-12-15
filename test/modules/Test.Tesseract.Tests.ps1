@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f2943e-7155-4ed8-aedb-db7d6166f795
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -145,7 +145,7 @@ Describe 'Find-Tesseract has a real Linux filesystem-fallback branch' {
 
     It 'branches on $IsLinux (a real if-branch, not a comment mention)' {
         Assert-True ($null -ne (Get-IfBranchBodyOnVar -FuncAst $script:findAst -VarName 'IsLinux')) -Because `
-            'Linux needs a filesystem fallback for parity with the Windows/macOS branches.'
+            'Linux needs a file system fallback for parity with the Windows/macOS branches.'
     }
     It 'probes /usr/bin/tesseract inside the $IsLinux branch' {
         $body = Get-IfBranchBodyOnVar -FuncAst $script:findAst -VarName 'IsLinux'

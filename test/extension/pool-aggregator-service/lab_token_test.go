@@ -21,19 +21,19 @@ import (
 
 // The lab-token exchange (POST /api/v1/lab-token): the dashboard shows a
 // rotating 6-char lab token; a joining host redeems it here for the
-// internal authentication key (Set-LabToken.ps1). These cover the code generator's
+// internal authentication key (Register-LabHost.ps1). These cover the token generator's
 // alphabet, the rotation's retention window, the handler's verify /
 // grace-window / throttle / self-disable behavior, and the /metrics exposition
 // the dashboard tile reads.
 
-// newLabState returns a poolState with the exchange live: a configured shared
-// token, rotation on, and a seeded current code.
-func newLabState(codes ...string) *poolState {
+// newLabState returns a poolState with an internal authentication key,
+// rotation enabled, and a seeded lab token.
+func newLabState(tokens ...string) *poolState {
 	s := newPoolState("default", 8080)
-	s.authToken = "sekret-internal-auth-key"
+	s.internalAuthenticationKey = "sekret-internal-auth-key"
 	s.labRotate = time.Minute
-	for i := len(codes) - 1; i >= 0; i-- {
-		s.view().RotateLabCode(codes[i], len(codes), time.Time{})
+	for i := len(tokens) - 1; i >= 0; i-- {
+		s.view().StoreLabToken(tokens[i], len(tokens), time.Time{})
 	}
 	return s
 }
@@ -72,14 +72,14 @@ func TestMetricsRefusesARemoteCaller(t *testing.T) {
 	}
 }
 
-func TestNewLabCodeShape(t *testing.T) {
+func TestNewLabTokenShape(t *testing.T) {
 	for i := 0; i < 32; i++ {
-		code, err := newLabCode()
+		token, err := newLabToken()
 		if err != nil {
-			t.Fatalf("newLabCode: %v", err)
+			t.Fatalf("newLabToken: %v", err)
 		}
-		if !labTokenRE.MatchString(code) {
-			t.Fatalf("code %q does not match ^[a-z0-9]{6}$", code)
+		if !labTokenRE.MatchString(token) {
+			t.Fatalf("token %q does not match ^[a-z0-9]{6}$", token)
 		}
 	}
 }
@@ -88,21 +88,21 @@ func TestRotateLabTokenRetainsGraceWindow(t *testing.T) {
 	s := newLabState()
 	now := time.Now().UTC()
 	var minted []string
-	for i := 0; i < labKeepCodes+2; i++ {
+	for i := 0; i < labTokenHistoryLimit+2; i++ {
 		s.rotateLabToken(now)
-		minted = append(minted, s.view().LabCodes()[0])
+		minted = append(minted, s.view().LabTokens()[0])
 	}
-	codes := s.view().LabCodes()
-	if len(codes) != labKeepCodes {
-		t.Fatalf("retained %d codes, want %d", len(codes), labKeepCodes)
+	tokens := s.view().LabTokens()
+	if len(tokens) != labTokenHistoryLimit {
+		t.Fatalf("retained %d tokens, want %d", len(tokens), labTokenHistoryLimit)
 	}
-	if codes[0] != minted[len(minted)-1] {
-		t.Errorf("LabCodes()[0] = %q, want the most recently minted %q", codes[0], minted[len(minted)-1])
+	if tokens[0] != minted[len(minted)-1] {
+		t.Errorf("LabTokens()[0] = %q, want the most recently minted %q", tokens[0], minted[len(minted)-1])
 	}
 }
 
 // labEnvelope is the sealed exchange response; openLabEnvelope is the Go-side
-// twin of Test.ConfigServiceSync\Unprotect-LabTokenEnvelope, so these tests
+// twin of Test.HostConfigSync\Unprotect-LabTokenEnvelope, so these tests
 // exercise the same seal/open contract the PowerShell client depends on.
 type labEnvelope struct {
 	Ok         bool   `json:"ok"`
@@ -113,7 +113,7 @@ type labEnvelope struct {
 	Tag        string `json:"tag"`
 }
 
-func openLabEnvelope(t *testing.T, code string, env labEnvelope) (string, error) {
+func openLabEnvelope(t *testing.T, token string, env labEnvelope) (string, error) {
 	t.Helper()
 	salt, err := base64.StdEncoding.DecodeString(env.Salt)
 	if err != nil {
@@ -131,7 +131,7 @@ func openLabEnvelope(t *testing.T, code string, env labEnvelope) (string, error)
 	if err != nil {
 		return "", err
 	}
-	key, err := pbkdf2.Key(sha256.New, code, salt, labEnvelopeIters, 32)
+	key, err := pbkdf2.Key(sha256.New, token, salt, labEnvelopeIters, 32)
 	if err != nil {
 		return "", err
 	}
@@ -152,32 +152,32 @@ func openLabEnvelope(t *testing.T, code string, env labEnvelope) (string, error)
 
 func TestLabTokenExchangeCurrentAndPrevious(t *testing.T) {
 	s := newLabState("abc123", "old456", "old789")
-	for _, code := range []string{"abc123", "old456", "old789"} {
-		rec := postLabToken(s, "10.0.0.7:5555", fmt.Sprintf(`{"labToken":%q}`, code))
+	for _, token := range []string{"abc123", "old456", "old789"} {
+		rec := postLabToken(s, "10.0.0.7:5555", fmt.Sprintf(`{"labToken":%q}`, token))
 		if rec.Code != 200 {
-			t.Fatalf("code %q: status = %d, want 200", code, rec.Code)
+			t.Fatalf("token %q: status = %d, want 200", token, rec.Code)
 		}
 		var env labEnvelope
 		if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
-			t.Fatalf("code %q: unmarshal: %v", code, err)
+			t.Fatalf("token %q: unmarshal: %v", token, err)
 		}
 		if !env.Ok || env.V != 1 {
-			t.Errorf("code %q: response %+v, want ok with v=1", code, env)
+			t.Errorf("token %q: response %+v, want ok with v=1", token, env)
 		}
-		got, err := openLabEnvelope(t, code, env)
+		got, err := openLabEnvelope(t, token, env)
 		if err != nil {
-			t.Fatalf("code %q: envelope did not open: %v", code, err)
+			t.Fatalf("token %q: envelope did not open: %v", token, err)
 		}
-		if got != s.authToken {
-			t.Errorf("code %q: opened %q, want the shared token %q", code, got, s.authToken)
+		if got != s.internalAuthenticationKey {
+			t.Errorf("token %q: opened %q, want the internal authentication key %q", token, got, s.internalAuthenticationKey)
 		}
 	}
 }
 
 // The seal is what authenticates the ANSWER to an enrolling host that cannot
-// verify the aggregator's TLS leaf: an envelope must not open under any code
-// other than the one redeemed, or an on-path responder could plant a token.
-func TestLabTokenEnvelopeOnlyOpensWithRedeemedCode(t *testing.T) {
+// verify the aggregator's TLS leaf: an envelope must not open under any token
+// other than the one redeemed, or an on-path responder could plant a key.
+func TestLabTokenEnvelopeOnlyOpensWithRedeemedToken(t *testing.T) {
 	s := newLabState("abc123", "old456")
 	rec := postLabToken(s, "10.0.0.7:5555", `{"labToken":"abc123"}`)
 	var env labEnvelope
@@ -185,41 +185,41 @@ func TestLabTokenEnvelopeOnlyOpensWithRedeemedCode(t *testing.T) {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if _, err := openLabEnvelope(t, "old456", env); err == nil {
-		t.Error("envelope opened under a different retained code")
+		t.Error("envelope opened under a different retained token")
 	}
 	if _, err := openLabEnvelope(t, "zzz999", env); err == nil {
-		t.Error("envelope opened under an unrelated code")
+		t.Error("envelope opened under an unrelated token")
 	}
 }
 
-// The shared token must never appear in the clear on the wire: the listener is
-// plain HTTP whenever the proxy has no TLS leaf.
-func TestLabTokenExchangeBodyNeverCarriesRawToken(t *testing.T) {
+// The response must never expose the internal authentication key. The
+// listener uses plain HTTP whenever the proxy has no TLS leaf.
+func TestLabTokenExchangeBodyNeverCarriesRawKey(t *testing.T) {
 	s := newLabState("abc123")
 	rec := postLabToken(s, "10.0.0.7:5555", `{"labToken":"abc123"}`)
-	if strings.Contains(rec.Body.String(), s.authToken) {
-		t.Errorf("exchange body carries the raw shared token:\n%s", rec.Body.String())
+	if strings.Contains(rec.Body.String(), s.internalAuthenticationKey) {
+		t.Errorf("exchange body carries the raw internal authentication key:\n%s", rec.Body.String())
 	}
 }
 
-// A pasted code arrives however the operator typed it; surrounding space and
+// A pasted token arrives however the operator typed it; surrounding space and
 // upper case are normalized rather than refused.
 func TestLabTokenExchangeNormalizesInput(t *testing.T) {
 	s := newLabState("abc123")
 	rec := postLabToken(s, "10.0.0.7:5555", `{"labToken":" ABC123 "}`)
 	if rec.Code != 200 {
-		t.Errorf("normalized code: status = %d, want 200", rec.Code)
+		t.Errorf("normalized token: status = %d, want 200", rec.Code)
 	}
 }
 
-func TestLabTokenExchangeRefusesUnknownCode(t *testing.T) {
+func TestLabTokenExchangeRefusesUnknownToken(t *testing.T) {
 	s := newLabState("abc123")
 	rec := postLabToken(s, "10.0.0.7:5555", `{"labToken":"zzz999"}`)
 	if rec.Code != 403 {
-		t.Fatalf("wrong code: status = %d, want 403", rec.Code)
+		t.Fatalf("wrong token: status = %d, want 403", rec.Code)
 	}
-	if strings.Contains(rec.Body.String(), s.authToken) {
-		t.Error("refusal body leaks the shared token")
+	if strings.Contains(rec.Body.String(), s.internalAuthenticationKey) {
+		t.Error("refusal body leaks the internal authentication key")
 	}
 }
 
@@ -247,9 +247,9 @@ func TestLabTokenExchangeSelfDisables(t *testing.T) {
 		t.Errorf("rotation off: status = %d, want 503", rec.Code)
 	}
 	noToken := newLabState("abc123")
-	noToken.authToken = ""
+	noToken.internalAuthenticationKey = ""
 	if rec := postLabToken(noToken, "10.0.0.7:1", `{"labToken":"abc123"}`); rec.Code != 503 {
-		t.Errorf("no shared token: status = %d, want 503", rec.Code)
+		t.Errorf("no internal authentication key: status = %d, want 503", rec.Code)
 	}
 }
 
@@ -264,7 +264,7 @@ func TestLabTokenExchangeMethodNotAllowed(t *testing.T) {
 	}
 }
 
-// Once an IP burns its failed-attempt budget, even the CORRECT code answers
+// Once an IP burns its failed-attempt budget, even the CORRECT token answers
 // 429 until the window drains -- the throttle decision precedes verification
 // so a guesser gets no oracle after tripping it.
 func TestLabTokenExchangeThrottlesPerIP(t *testing.T) {
@@ -275,7 +275,7 @@ func TestLabTokenExchangeThrottlesPerIP(t *testing.T) {
 		}
 	}
 	if rec := postLabToken(s, "10.0.0.7:5555", `{"labToken":"abc123"}`); rec.Code != 429 {
-		t.Errorf("throttled correct code: status = %d, want 429", rec.Code)
+		t.Errorf("throttled correct token: status = %d, want 429", rec.Code)
 	}
 	// Another address is unaffected: the throttle is per source IP.
 	if rec := postLabToken(s, "10.0.0.8:5555", `{"labToken":"abc123"}`); rec.Code != 200 {
@@ -289,7 +289,7 @@ func TestRotateLabTokenPrunesExpiredFails(t *testing.T) {
 	s := newLabState("abc123")
 	old := time.Now().UTC().Add(-labFailWindow - time.Minute)
 	for range 2 {
-		s.view().RedeemLabCode("10.0.0.7", "zzz999", old, old.Add(-labFailWindow), labFailLimit, maxLabFailKeys)
+		s.view().RedeemLabToken("10.0.0.7", "zzz999", old, old.Add(-labFailWindow), labFailLimit, maxLabFailKeys)
 	}
 	if len(s.view().LabFailures("10.0.0.7")) != 2 {
 		t.Fatal("the two failed attempts were not recorded")
@@ -327,9 +327,9 @@ func TestLabFailsMapIsBounded(t *testing.T) {
 	if n := s.view().LabFailureBuckets(); n > maxLabFailKeys {
 		t.Errorf("throttle map holds %d keys, want <= %d", n, maxLabFailKeys)
 	}
-	// Overflow must fail SAFE: a correct code still redeems.
+	// Overflow must fail SAFE: a correct token still redeems.
 	if rec := postLabToken(s, "10.99.99.99:5555", `{"labToken":"abc123"}`); rec.Code != 200 {
-		t.Errorf("correct code at map capacity: status = %d, want 200", rec.Code)
+		t.Errorf("correct token at map capacity: status = %d, want 200", rec.Code)
 	}
 }
 
@@ -344,7 +344,7 @@ func TestMetricsExposeLabToken(t *testing.T) {
 }
 
 // A disabled exchange exports NO lab-token series: the tile shows "No data"
-// instead of a code nobody can redeem.
+// instead of a token nobody can redeem.
 func TestMetricsOmitLabTokenWhenDisabled(t *testing.T) {
 	s := newLabState("abc123")
 	s.labRotate = 0

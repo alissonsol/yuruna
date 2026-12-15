@@ -45,8 +45,8 @@
       "message": "Chaves do esquema desta máquina definem que o {referenceHost} NÃO tem ({count}) -- eles vão tomar padrões de modelo:"
     },
     "configsync.operator_0bda1d154849ebae": {
-      "sourceHash": "899e430075ca166b4a7541c8723d2fe3d3f6d5d57496e0b78053f9df10a4d564",
-      "message": "Set-InternalAuthKey requer a extensão de autenticação: '{fn}' não está disponível. Importar primeiro o test/extension/authentication/default.psm1."
+      "sourceHash": "11bc35bcc7c8008afe2b60d4409d1f073cab0f7d1e327ff403835fb6daeb86b0",
+      "message": "Set-InternalAuthenticationKey requer a extensão de autenticação: '{fn}' não está disponível. Importar primeiro o test/extension/authentication/default.psm1."
     },
     "configsync.operator_0c6e2106f0eb6822": {
       "sourceHash": "f5426d9ea79caf3cbb1a3d8d83c58963948313473e02285aa2475009aa1e1669",
@@ -69,17 +69,17 @@
       "message": "Falha na solicitação da credencial do cofre: {message}"
     },
     "configsync.operator_202dc5f92e411bb6": {
-      "sourceHash": "8f09e9538056749b2c4c41eac23afd60bac2ea697f747d6ec2039fb146ae1fc5",
-      "message": "O host de referência {referenceHost} NÃO está atualizado com o test.config.yml.template deste host:\n{detail}\nCorrigir na fonte: execute 'pwsh tools/Update-TestConfigNaming.ps1' e então 'pwsh test/Test-Config.ps1' no {referenceHost}, então execute novamente esta sincronização."
+      "sourceHash": "e500ee95d59a3242b9043abce54e366ef622acd925199bd729c1af7f62dc97e3",
+      "message": "O host de referência {referenceHost} NÃO está atualizado com o test.config.yml.template deste host:\n{detail}\nCorrigir na fonte: execute 'pwsh tools/Convert-RunnerConfig.ps1' e então 'pwsh test/Test-RunnerConfig.ps1' no {referenceHost}, então execute novamente esta sincronização."
     },
     "configsync.operator_21a32e8df2354bc6": {
-      "sourceHash": "4eb3863a4756c8b8f60bd869de7ac6c18525d46888b7599b3fa10aa63d73505a",
+      "sourceHash": "5e9674657b8e2fe8ae00befd8a7e78cf3ab4841add06b538e2ee0d7f2c6f041b",
       "origin": "machine",
-      "message": "Um token do laboratório foi informado, mas nenhum serviço de caching-proxy configurado neste host respondeu na porta :9400; por isso, o token não pode ser resgatado aqui. Cadastre este host separadamente e execute novamente a sincronização: pwsh test/lab/Set-LabToken.ps1 -LabToken {code} -CachingProxyService <proxy-address> -BounceHostService"
+      "message": "Um token do laboratório foi informado, mas nenhum serviço de caching-proxy configurado neste host respondeu na porta :9400; por isso, o token não pode ser resgatado aqui. Cadastre este host separadamente e execute novamente a sincronização: pwsh test/lab/Register-LabHost.ps1 -LabToken {code} -CachingProxyAddress <proxy-address> -RestartHostService"
     },
     "configsync.operator_21d662e284475037": {
-      "sourceHash": "deb792ee47a182ea9cfc45029bcb4747256a053c89ed82068c6c607eda51ba10",
-      "message": "Sudo Set-HostAlias para '{name}' terminou {lASTEXITCODE}; adicione '{iPAddress} {name}' para /etc/hosts manualmente."
+      "sourceHash": "b86d91b264596cb78434fe74a69ee67a114c66063f8892fa4ceb949cb45e094d",
+      "message": "Sudo Set-HostAlias para '{name}' terminou {lastExitCode}; adicione '{ipAddress} {name}' para /etc/hosts manualmente."
     },
     "configsync.operator_2273c132a7fe499b": {
       "sourceHash": "d5db0d753b0c1c03048414ed1d6f51392b2b014c1a933476e862ab9a9aee5e73",
@@ -115,13 +115,13 @@
       "message": "manteve o valor local '{localProj}'"
     },
     "configsync.operator_562b56f7b48a5230": {
-      "sourceHash": "b18cdd16ee6dc12460abce6392424530e422f0d805f7c2825477a925bce4be45",
-      "message": "Test-Config.ps1 relatou falhas (exit {validationExit}); reveja sua saída acima."
+      "sourceHash": "14e4db717340fa2e3c51f1e6bb1995adcd873a24d4d5be41ecbe7e5585818766",
+      "message": "Test-RunnerConfig.ps1 relatou falhas (exit {validationExit}); reveja sua saída acima."
     },
     "configsync.operator_67b60623c8140b5b": {
-      "sourceHash": "f279e9de27eac1c6296e52a3de1cc4153f7fe4dda4843456adc0354b0f4f632e",
+      "sourceHash": "496e1f63a84f7b775aa7aaf98792ca554754b97cd1749c846fc158a31f3e5b1d",
       "origin": "machine",
-      "message": "O {referenceHost} não tem nenhuma chave de autenticação interna configurada, por isso não pode servir credenciais a um par. Inscreva-se Ambas as máquinas com o token do laboratório mostrado no painel de máquinas Yuruna (no {referenceHost2}: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceHostService), em seguida, executar novamente esta sincronização."
+      "message": "O {referenceHost} não tem nenhuma chave de autenticação interna configurada, por isso não pode servir credenciais a um par. Inscreva-se Ambas as máquinas com o token do laboratório mostrado no painel de máquinas Yuruna (no {referenceHost2}: pwsh test/lab/Register-LabHost.ps1 -LabToken <dashboard-code> -RestartHostService), em seguida, executar novamente esta sincronização."
     },
     "configsync.operator_69ca94406cbb5c1f": {
       "sourceHash": "0cb4cd9cc816ef2cacd2048d4c05096cb0b242fc84c8da6e836acf3629af5215",
@@ -144,8 +144,8 @@
       "message": "AesGcm.IsSuportado não é exposto por este tempo de execução ({message}); assumindo que o algoritmo está presente."
     },
     "configsync.operator_7e06c62add5ec176": {
-      "sourceHash": "8fdf9b5511ad092d548554abca07b8c4e18566b76827654402ce17ae0f00eed6",
-      "message": "Set-HostAlias.ps1 não foi encontrado no {aliasScript}; adicione '{iPAddress} {name}' ao arquivo de máquinas manualmente."
+      "sourceHash": "51fe9e8d5ad3d92cc0f4ebb29715018db265bd78cd378b6387d87759f95e3954",
+      "message": "Set-HostAlias.ps1 não foi encontrado no {aliasScript}; adicione '{ipAddress} {name}' ao arquivo de máquinas manualmente."
     },
     "configsync.operator_88e60532873f2e23": {
       "sourceHash": "281da64e506ad5faca7a4464ac9de53a381862860bfc18fe32e387dd02d4234f",
@@ -180,8 +180,8 @@
       "message": "gaultKey atualizado"
     },
     "configsync.operator_9d03f7dc75755f81": {
-      "sourceHash": "434ee94eff2d44ce1db3e688c5b41d945fd2708fd9bf7930398a80ae7e689438",
-      "message": "O tempo de execução desta máquina não tem AES-GCM (PowerShell {pSVersion} no {trim}), por isso não pode abrir um envelope de credencial nem selar um. Cada registro de token do Lab e cada troca de credencial de sincronização de configuração falha aqui até PowerShell ser atualizado. Nada sobre o código, o proxy ou o cofre está em falta. Confirme com test/lab/Lab-Diag.ps1, cuja linha AesGcm relata a mesma coisa."
+      "sourceHash": "d0cd514ccd556f50970ffbd56738a9362aff3cc47a7148e22efbda1f46ccdea9",
+      "message": "O tempo de execução desta máquina não tem AES-GCM (PowerShell {psVersion} no {trim}), por isso não pode abrir um envelope de credencial nem selar um. Cada registro de token do Lab e cada troca de credencial de sincronização de configuração falha aqui até PowerShell ser atualizado. Nada sobre o código, o proxy ou o cofre está em falta. Confirme com test/lab/Trace-LabTokenExchange.ps1, cuja linha AesGcm relata a mesma coisa."
     },
     "configsync.operator_9d1be9a1af0107c6": {
       "sourceHash": "6d1c4675a224436a5101fad956506271b6f025ec0f73731cc62f2ab89dcfb6c6",

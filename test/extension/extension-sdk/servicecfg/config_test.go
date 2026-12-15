@@ -24,17 +24,17 @@ func TestPortAndExplicitKeySelection(t *testing.T) {
 	if err := os.WriteFile(legacy, []byte(" old-key\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	token, source, err := ReadAuthToken(current, current, legacy)
+	token, source, err := ReadInternalAuthenticationKey(current, current, legacy)
 	if err != nil || token != "old-key" || source != legacy {
 		t.Fatal(token, source, err)
 	}
-	if token, _, err = ReadAuthToken(filepath.Join(dir, "explicit"), current, legacy); err == nil || token != "" {
+	if token, _, err = ReadInternalAuthenticationKey(filepath.Join(dir, "explicit"), current, legacy); err == nil || token != "" {
 		t.Fatal("explicit path fell back")
 	}
 	if err := os.WriteFile(current, []byte(" new-key\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if token, source, err = ReadAuthToken(current, current, legacy); err != nil || token != "new-key" || source != current {
+	if token, source, err = ReadInternalAuthenticationKey(current, current, legacy); err != nil || token != "new-key" || source != current {
 		t.Fatal(token, source, err)
 	}
 }

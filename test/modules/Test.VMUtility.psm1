@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42cfa437-bd81-47fb-8d48-e2ca1335fa07
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,13 +30,13 @@
 
 # See https://yuruna.link/4213a0b3-0189
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
-Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDir.psm1') -Force -Global
+Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDirectory.psm1') -Force -Global
 
 # The cross-host pure helpers (IP validation, proxy/port parsing, crypt hash,
 # state-file paths, admin check) are defined once in automation/Yuruna.Common.psm1.
 # Import it -Global so they stay visible to Test.VMUtility's own callers AND to
 # Get-CachingProxyServiceExposedPort below, which calls Get-CachingProxyServicePort. -Global
-# mirrors the Test.YurunaDir import above so a re-import does not evict the
+# mirrors the Test.YurunaDirectory import above so a re-import does not evict the
 # caller's binding into a private scope.
 Import-Module (Join-Path -Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) -ChildPath 'automation' -AdditionalChildPath 'Yuruna.Common.psm1') -Global -Force
 
@@ -51,7 +51,7 @@ function Wait-VMRunning {
     state probe differs, and that difference lives behind Get-VMState
     in host/<host-tag>/modules/Yuruna.Host.psm1.
 .PARAMETER VMName
-    Guest VM name as registered with the host hypervisor.
+    Guest name as registered with the host hypervisor.
 .PARAMETER TimeoutSeconds
     Total time budget. Default 120; the runner overrides this from
     test.config.yml's vmStart.startTimeoutSeconds.
@@ -90,7 +90,7 @@ function Wait-VMRunning {
         }
         Start-Sleep -Seconds $PollSeconds
     }
-    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_633d4d21c32631f7' -Arguments @{ vMName = "$VMName"; timeoutSeconds = "${TimeoutSeconds}" })
+    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_633d4d21c32631f7' -Arguments @{ vmName = "$VMName"; timeoutSeconds = "${TimeoutSeconds}" })
     return $false
 }
 
@@ -274,13 +274,13 @@ function Get-CachingProxyServiceExposedPort {
 .SYNOPSIS
     The TCP ports the caching proxy exposes to the LAN, resolved in one place so
     the parent host-service port-map setup, the inner cycle-start gate, and
-    Start-CachingProxyServiceVM's install list cannot drift apart on the shared set.
+    Start-CacheVM's install list cannot drift apart on the shared set.
 .DESCRIPTION
     Returns the fixed service ports -- 80 (Apache CA cert), 3000 (Grafana),
     9302 (caching-proxy-parser-service live tail), 9400 (pool-aggregator-service: /metrics,
     /api/v1/pool-status, the /go/* dashboard redirects, and the bearer-gated
     /ingest) -- plus the client-facing squid HTTP/HTTPS ports (each defaulting
-    to Get-CachingProxyServicePort). On Windows, Add-PortMap replaces the
+    to Get-CachingProxyServicePort). On Windows, Add-PortForwarding replaces the
     cache's forwarders, so all callers need the same set. On macOS the
     host service and runner refresh ports 80 and 3000 plus the SSH and
     proxy remaps. That refresh leaves other mappings in place.
@@ -329,7 +329,7 @@ function Invoke-GuestDhcpRelease {
         The release itself is NOT reimplemented here. The guest already carries a
         tested one -- network_release() in yuruna-network.sh, deployed to
         /usr/local/lib/yuruna/ at install time and also reachable as the
-        `networkRelease` sequence action -- which knows the systemd-networkd,
+        `networkRelease` action -- which knows the systemd-networkd,
         dhclient and dhcpcd paths and skips virtual interfaces. Calling it by path
         keeps one implementation of "how a guest gives a lease back", so a stack
         added there is picked up here for free.
@@ -584,12 +584,12 @@ function Reset-GuestAddressFootprintTally {
 function Remove-GuestVMQuietly {
     <#
     .SYNOPSIS
-        Tear down a guest VM with the Hyper-V progress bar suppressed.
+        Tear down a guest with the Hyper-V progress bar suppressed.
     .DESCRIPTION
         Wraps the ProgressPreference save/restore around the Yuruna.Host
-        contract Stop-VM + Remove-VM so the ~dozen teardown sites in the inner
+        contract Stop-YurunaVM + Remove-YurunaVM so the ~dozen teardown sites in the inner
         runner share one implementation -- one place to evolve VM teardown, the
-        path that matters most when a cycle is failing. Stop-VM / Remove-VM are
+        path that matters most when a cycle is failing. Stop-YurunaVM / Remove-YurunaVM are
         the -Global contract exports (resolved at call time after
         Initialize-YurunaHost); this helper never re-imports the host driver.
     .PARAMETER SkipStop
@@ -600,7 +600,7 @@ function Remove-GuestVMQuietly {
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions',
-        '', Justification = 'Thin wrapper over the host contract Stop-VM/Remove-VM, which own the -Confirm:$false teardown semantics.')]
+        '', Justification = 'Thin wrapper over the host contract Stop-YurunaVM/Remove-YurunaVM, which own the -Confirm:$false teardown semantics.')]
     param(
         [Parameter(Mandatory)][string]$VMName,
         [switch]$SkipStop,
@@ -630,24 +630,24 @@ function Remove-GuestVMQuietly {
     # next line, so there is nothing to flush and nothing a clean shutdown could
     # protect -- while waiting one out costs the full guest-shutdown time (tens of
     # seconds on a k8s guest, which must stop kubelet/containerd) on every cycle.
-    # The graceful Stop-VM is for the paths that KEEP the disk: snapshotting it, or
+    # The graceful Stop-YurunaVM is for the paths that KEEP the disk: snapshotting it, or
     # leaving it behind for inspection.
     try {
         if ($BestEffort) {
-            if (-not $SkipStop) { Stop-VM -VMName $VMName -Force -Confirm:$false -ErrorAction SilentlyContinue | Out-Null }
-            Remove-VM -VMName $VMName -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
+            if (-not $SkipStop) { Stop-YurunaVM -VMName $VMName -Force -Confirm:$false -ErrorAction SilentlyContinue | Out-Null }
+            Remove-YurunaVM -VMName $VMName -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
         } else {
-            if (-not $SkipStop) { Stop-VM -VMName $VMName -Force -Confirm:$false | Out-Null }
-            Remove-VM -VMName $VMName -Confirm:$false | Out-Null
+            if (-not $SkipStop) { Stop-YurunaVM -VMName $VMName -Force -Confirm:$false | Out-Null }
+            Remove-YurunaVM -VMName $VMName -Confirm:$false | Out-Null
             # Don't silently trust the teardown. On a real removal path (not the
             # pre-spawn same-name sweep, which runs against an absent VM), a VM
             # still 'running' here means the next guest could start concurrently.
             # Surface it -- the caller's next-guest step and the cycle-start
             # concurrency guard are the backstops. Get-VMState is the probe, not
-            # Remove-VM's return, whose [bool] cast is corrupted by the host
+            # Remove-YurunaVM's return, whose [bool] cast is corrupted by the host
             # driver's status Write-Output lines.
             if (-not $SkipStop -and (Get-VMState -VMName $VMName) -eq 'running') {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_fef93ef33a3fbad6' -Arguments @{ vMName = "$VMName" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_fef93ef33a3fbad6' -Arguments @{ vmName = "$VMName" })
             }
         }
     } catch {
@@ -659,7 +659,7 @@ function Remove-GuestVMQuietly {
         # already-gone VM would still take a teardown fault all the way out to the
         # caller. Reported as a warning so the fault is visible and skippable.
         if (-not $BestEffort) { throw }
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_82753e898e78dd3f' -Arguments @{ vMName = "$VMName"; message = "$($_.Exception.Message)" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_82753e898e78dd3f' -Arguments @{ vmName = "$VMName"; message = "$($_.Exception.Message)" })
     } finally {
         $global:ProgressPreference = $savedProgress
     }
@@ -711,7 +711,7 @@ function Update-StashServiceMarkerAddress {
         Best-effort and never throws -- telemetry must not fail a bring-up or a
         cycle. The stash-service VM's guest address is not known until the host's
         virtualization stack reports it (KVP / dhcpd_leases / utmctl), which can
-        lag minutes after boot on a Hyper-V External vSwitch. A caller with an
+        lag minutes after boot on a Hyper-V external switch. A caller with an
         address from its readiness check can supply it directly for an HTTP probe.
         Otherwise resolution goes through the host contract Get-VMIP after
         Initialize-YurunaHost. A host without that contract loaded is a no-op.
@@ -815,7 +815,7 @@ function Update-StashServiceMarkerAddress {
 
         # See https://yuruna.link/4213a0b3-018d
         $segment = if ($PSBoundParameters.ContainsKey('PoolSegment')) { $PoolSegment } else { Get-PoolFacingIpv4Segment }
-        $poolVerdict = Get-Ipv4PoolSegmentVerdict -Address $ip -Segment $segment
+        $poolVerdict = Get-IPv4PoolSegmentVerdict -Address $ip -Segment $segment
         if ($poolVerdict -eq 'offsegment') {
             # Retract an address published before the VM moved onto (or was
             # rebuilt on) the private network: leaving it in place would keep
@@ -939,7 +939,7 @@ function Wait-YurunaServiceVMEndpoint {
 .PARAMETER TestPortOpen
 .PARAMETER InvokeInGuest
     The three outside effects -- resolve, probe, ask the guest -- as injectable
-    script blocks, defaulting to the real ones. Same reason Invoke-WaitVMIP takes
+    script blocks, defaulting to the real ones. Same reason Wait-StableVMIP takes
     -ResolveVMIP: they are the only parts of this function that need a running
     VM, so injecting them is what lets the ordering and the verdict logic (which
     is where the faults have been) be tested without one.
@@ -978,7 +978,7 @@ function Wait-YurunaServiceVMEndpoint {
         }
     }
     if (-not $TestPortOpen) {
-        $TestPortOpen = { param($addr, $p) Test-TcpEndpointOpen -Address $addr -Port $p -TimeoutMilliseconds 1000 }
+        $TestPortOpen = { param($addr, $p) Test-TcpEndpointOpen -Address $addr -Port $p -TimeoutMs 1000 }
     }
     if (-not $InvokeInGuest) {
         $InvokeInGuest = {
@@ -1026,7 +1026,7 @@ function Wait-YurunaServiceVMEndpoint {
         if ($resolved -eq $VMName) { $resolved = '' }
         if ($resolved -and $resolved -ne $current) {
             if ($current) {
-                & $narrate (Format-YurunaOperatorMessage -Key 'runner.operator_541e28e3451a6069' -Arguments @{ vMName = "$VMName"; current = "$current"; resolved = "$resolved" })
+                & $narrate (Format-YurunaOperatorMessage -Key 'runner.operator_541e28e3451a6069' -Arguments @{ vmName = "$VMName"; current = "$current"; resolved = "$resolved" })
                 $addressChanges++
                 # A new address deserves a fresh verdict now, not at the next
                 # interval: a listener check made against the old one proves
@@ -1121,7 +1121,7 @@ function Wait-YurunaServiceVMEndpoint {
                     $sshAddress = ''
                     try { $sshAddress = [string](& $ResolveAddress $VMName) } catch { & $note "Wait-YurunaServiceVMEndpoint: post-SSH resolve: $($_.Exception.Message)" }
                     if ($sshAddress -and $sshAddress -ne $VMName -and $sshAddress -ne $current) {
-                        & $narrate (Format-YurunaOperatorMessage -Key 'runner.operator_fca25ad3ba618f96' -Arguments @{ vMName = "$VMName"; sshAddress = "$sshAddress"; port = "$Port"; current = "$current" })
+                        & $narrate (Format-YurunaOperatorMessage -Key 'runner.operator_fca25ad3ba618f96' -Arguments @{ vmName = "$VMName"; sshAddress = "$sshAddress"; port = "$Port"; current = "$current" })
                         $current = $sshAddress
                         $addressChanges++
                         $nextInGuestCheck = $elapsed
@@ -1138,7 +1138,7 @@ function Wait-YurunaServiceVMEndpoint {
                 # See https://yuruna.link/4213a0b3-0190
                 if ($cloudInitStatus -match '^error$') {
                     Close-YurunaWaitProgress
-                    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_82804c66bfb3bd9a' -Arguments @{ vMName = "$VMName"; port = "$Port" }) -InformationAction Continue
+                    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_82804c66bfb3bd9a' -Arguments @{ vmName = "$VMName"; port = "$Port" }) -InformationAction Continue
                     $cloudInitErrored = $true
                     break
                 }
@@ -1397,12 +1397,12 @@ function Test-TcpEndpointOpen {
     param(
         [Parameter(Mandatory)][string]$Address,
         [Parameter(Mandatory)][int]$Port,
-        [int]$TimeoutMilliseconds = 1000
+        [int]$TimeoutMs = 1000
     )
     $tcp = [System.Net.Sockets.TcpClient]::new()
     try {
         $async = $tcp.BeginConnect($Address, $Port, $null, $null)
-        return ($async.AsyncWaitHandle.WaitOne($TimeoutMilliseconds) -and $tcp.Connected)
+        return ($async.AsyncWaitHandle.WaitOne($TimeoutMs) -and $tcp.Connected)
     } catch {
         Write-Verbose "Test-TcpEndpointOpen ${Address}:${Port}: $($_.Exception.Message)"
         return $false

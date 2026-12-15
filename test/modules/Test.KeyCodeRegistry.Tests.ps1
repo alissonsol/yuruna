@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42821010-17c8-4b94-8563-02ee4198d0ea
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,7 +20,7 @@
 .SYNOPSIS
     Pester coverage for Test.KeyCodeRegistry.psm1: the Get-KeyCodeMap /
     Get-KeyCodeMapKind accessors and the cross-transport invariants the
-    twelve key-code tables have to hold for Send-Key / Send-Text to type the
+    twelve key-code tables have to hold for Send-VMKey / Send-VMText to type the
     same string on every backend.
 .DESCRIPTION
     The tables are data, so the tests assert the properties a typo would
@@ -237,7 +237,7 @@ Describe 'Per-transport code invariants' {
 
 Describe 'Cross-transport coverage' {
     It 'covers an identical character set on UTM, PS2 and X11' {
-        # Send-Text warns and SKIPS a character with no entry, so a string that
+        # Send-VMText warns and SKIPS a character with no entry, so a string that
         # types on Hyper-V but is missing a glyph in the UTM table silently
         # types the wrong text on macOS -- and the step fails somewhere far
         # away from the cause.
@@ -291,7 +291,7 @@ Describe 'Cross-transport coverage' {
         }
     }
     It 'keeps chords out of the scalar named maps' {
-        # Every Send-Key* backend dereferences a -Named entry as a single
+        # Every Send-VMKey* backend dereferences a -Named entry as a single
         # code. A chord parked there would be read as a truthy object and
         # sent as one nonsense keycode, so the two families must stay
         # disjoint.

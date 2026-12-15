@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b7a403-f88e-4a99-bea6-e01180846f3b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,8 +21,8 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.ps
 
 # Yuruna.Host bootstrap: imports the matching host driver
 # (host/<host>/modules/Yuruna.Host.psm1) into the runner's session so
-# every test/ caller resolves the New-VM / Start-VM / Stop-VM / Get-VM /
-# Remove-VM contract without a HostType branch. Also pulls in the
+# every test/ caller resolves the New-YurunaVM / Start-YurunaVM / Stop-YurunaVM / Get-VM /
+# Remove-YurunaVM contract without a HostPlatform branch. Also pulls in the
 # Test.Host{Detection,Condition,Git} siblings with -Global so importing
 # THIS module alone gives a caller the full Test.Host* surface area.
 
@@ -38,15 +38,15 @@ function Initialize-YurunaHost {
     <#
     .SYNOPSIS
     Imports the matching host driver (host/<host>/modules/Yuruna.Host.psm1)
-    so test/ orchestration can call interface functions without HostType
+    so test/ orchestration can call interface functions without HostPlatform
     branches.
     .DESCRIPTION
-    Determines the current host via Get-HostType, builds the absolute
+    Determines the current host via Get-HostPlatform, builds the absolute
     path to its Yuruna.Host.psm1, and imports it with -Global so every
     test/ caller (Start-TestRunner.ps1, Debug-TestSequence.ps1,
     sequence extensions, etc.) resolves the interface names directly.
 
-    The driver's New-VM/Start-VM/Stop-VM/Get-VM/Remove-VM exports shadow
+    The driver's New-YurunaVM/Start-YurunaVM/Stop-YurunaVM/Get-VM/Remove-YurunaVM exports shadow
     Hyper-V's same-named cmdlets in the runner's session -- intentional;
     callers want the harness contract, and the driver's body uses
     module-qualified Hyper-V\... calls when it needs to talk to the
@@ -57,8 +57,8 @@ function Initialize-YurunaHost {
     .PARAMETER RepoRoot
     Absolute path to the repo root (parent of host/ and test/). The
     runner already resolves this; pass it in to avoid re-deriving.
-    .PARAMETER HostType
-    Optional override for the host identifier; default is Get-HostType.
+    .PARAMETER HostPlatform
+    Optional override for the host identifier; default is Get-HostPlatform.
     Used by tests that simulate other hosts.
     .OUTPUTS
     [string] -- absolute path to the imported Yuruna.Host.psm1, or
@@ -69,17 +69,17 @@ function Initialize-YurunaHost {
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][string]$RepoRoot,
-        [string]$HostType
+        [string]$HostPlatform
     )
-    if (-not $HostType) { $HostType = Get-HostType }
-    $hostFolderRel = Get-HostFolder -HostType $HostType
+    if (-not $HostPlatform) { $HostPlatform = Get-HostPlatform }
+    $hostFolderRel = Get-HostDriverPath -HostPlatform $HostPlatform
     $modulePath    = Join-Path $RepoRoot (Join-Path $hostFolderRel 'modules/Yuruna.Host.psm1')
     if (-not (Test-Path $modulePath)) {
-        throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_62eaa799b46f377c' -Arguments @{ hostType = "$HostType"; modulePath = "$modulePath" })
+        throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_62eaa799b46f377c' -Arguments @{ hostPlatform = "$HostPlatform"; modulePath = "$modulePath" })
     }
     # A driver that throws while it loads, such as one missing a contract
     # verb, fails Import-Module with an error that ends only the statement:
-    # a caller with no try on its call stack, such as the inner loop, would
+    # a caller with no try on its call stack, such as the inner runner, would
     # print it and carry on with no driver at all. Thrown again from here, it
     # stops that caller too.
     try { Import-Module $modulePath -Force -DisableNameChecking -Global -ErrorAction Stop }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c5c7b3-f42f-44df-81b8-ce01b38b4d9d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@
     Test.HostIdentity.psm1 -- fingerprint normalization, the weighted match
     score, the reclaim decision policy, the info-record YAML round-trip, and
     the file-touching registry helpers (Write-HostInfoRecord /
-    Find-PriorHostIdentity / Set-ReclaimedHostUuid) exercised against a temp
+    Find-PriorHostIdentity / Set-ReclaimedHostID) exercised against a temp
     directory. The OS fingerprint GATHER + the live mount path are
     integration-verified on a real host.
 #>
@@ -53,7 +53,7 @@ function Get-TestFingerprint {
     return @{
         smbiosUuid = $Smbios; baseboardSerial = $Serial; cpuModel = 'Test CPU @ 3.0GHz'
         cpuCount = $Cpu; ramBytes = $Ram; macAddresses = [string[]]$Mac
-        platform = 'linux'; hostType = 'ubuntu.kvm'; hostname = 'box-a'
+        platform = 'linux'; hostPlatform = 'ubuntu.kvm'; hostname = 'box-a'
     }
 }
 
@@ -130,12 +130,12 @@ Describe 'Get-HostIdentityMatchScore' {
         Assert-False $m.strong 'mac overlap is not strong'
     }
     It 'ignores zero/blank numeric fields' {
-        $me   = @{ smbiosUuid=''; baseboardSerial=''; cpuModel=''; cpuCount=0; ramBytes=0; macAddresses=@(); platform='linux'; hostType='ubuntu.kvm' }
-        $cand = @{ smbiosUuid=''; baseboardSerial=''; cpuModel=''; cpuCount=0; ramBytes=0; macAddresses=@(); platform='linux'; hostType='ubuntu.kvm' }
+        $me   = @{ smbiosUuid=''; baseboardSerial=''; cpuModel=''; cpuCount=0; ramBytes=0; macAddresses=@(); platform='linux'; hostPlatform='ubuntu.kvm' }
+        $cand = @{ smbiosUuid=''; baseboardSerial=''; cpuModel=''; cpuCount=0; ramBytes=0; macAddresses=@(); platform='linux'; hostPlatform='ubuntu.kvm' }
         $m = Get-HostIdentityMatchScore -Mine $me -Candidate $cand
         Assert-False ($m.matchedFields -contains 'cpuCount') 'zero cpuCount not matched'
         Assert-False ($m.matchedFields -contains 'ramBytes') 'zero ramBytes not matched'
-        Assert-Equal -Expected 4 -Actual $m.score -Because 'only platform(2)+hostType(2) corroborate'
+        Assert-Equal -Expected 4 -Actual $m.score -Because 'only platform(2)+hostPlatform(2) corroborate'
     }
 }
 
@@ -198,7 +198,7 @@ Describe 'Write-HostInfoRecord + Find-PriorHostIdentity (temp share)' {
             Assert-True (Test-Path -LiteralPath (Join-Path -Path $root -ChildPath 'hosts' -AdditionalChildPath "info.$myUuid.yml")) 'record file exists'
 
             # A second, unrelated host record (no shared keys) must NOT rank.
-            $other = @{ smbiosUuid='11111111-1111-1111-1111-111111111111'; baseboardSerial='ZZZ'; cpuModel='Other'; cpuCount=4; ramBytes=8589934592; macAddresses=@('99:99:99:99:99:99'); platform='windows'; hostType='windows.hyper-v'; hostname='box-b' }
+            $other = @{ smbiosUuid='11111111-1111-1111-1111-111111111111'; baseboardSerial='ZZZ'; cpuModel='Other'; cpuCount=4; ramBytes=8589934592; macAddresses=@('99:99:99:99:99:99'); platform='windows'; hostPlatform='windows.hyper-v'; hostname='box-b' }
             $null = Write-HostInfoRecord -MountRoot $root -HostID '42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' -Fingerprint $other -Confirm:$false
 
             # Search with MY fingerprint, excluding nothing: the strong self-match wins.
@@ -223,12 +223,12 @@ Describe 'Write-HostInfoRecord + Find-PriorHostIdentity (temp share)' {
     }
 }
 
-Describe 'Set-ReclaimedHostUuid (uuid shape gate)' {
+Describe 'Set-ReclaimedHostID (uuid shape gate)' {
     It 'rejects a malformed uuid and writes nothing' {
         $root = New-TempDir
         try {
             $f = Join-Path $root 'host.uuid'
-            Assert-False (Set-ReclaimedHostUuid -UuidFile $f -Uuid 'not-a-uuid' -Confirm:$false) 'bad shape rejected'
+            Assert-False (Set-ReclaimedHostID -UuidFile $f -Uuid 'not-a-uuid' -Confirm:$false) 'bad shape rejected'
             Assert-False (Test-Path -LiteralPath $f) 'nothing written'
         } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
     }
@@ -237,7 +237,7 @@ Describe 'Set-ReclaimedHostUuid (uuid shape gate)' {
         try {
             $f = Join-Path $root 'host.uuid'
             $u = '42abcdef0123456789abcdef01234567'
-            Assert-True (Set-ReclaimedHostUuid -UuidFile $f -Uuid $u -Confirm:$false) 'good shape accepted'
+            Assert-True (Set-ReclaimedHostID -UuidFile $f -Uuid $u -Confirm:$false) 'good shape accepted'
             Assert-Equal -Expected $u -Actual ([System.IO.File]::ReadAllText($f)).Trim() -Because 'uuid persisted verbatim'
         } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
     }
@@ -248,28 +248,28 @@ Describe 'Set-ReclaimedHostUuid (uuid shape gate)' {
         $root = New-TempDir
         try {
             $f = Join-Path $root 'host.uuid'
-            Assert-True (Set-ReclaimedHostUuid -UuidFile $f -Uuid '42ABCDEF-0123-4567-89AB-CDEF01234567' -Confirm:$false) 'dashed shape accepted'
+            Assert-True (Set-ReclaimedHostID -UuidFile $f -Uuid '42ABCDEF-0123-4567-89AB-CDEF01234567' -Confirm:$false) 'dashed shape accepted'
             Assert-Equal -Expected '42abcdef0123456789abcdef01234567' -Actual ([System.IO.File]::ReadAllText($f)).Trim() -Because 'stored undashed and lowercased'
         } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
 
-Describe 'ConvertTo-SeededHostUuid (the shape and the secrecy of a derived id)' {
+Describe 'ConvertTo-SeededHostID (the shape and the secrecy of a derived id)' {
 
     It 'produces the 42-prefixed 32-hex shape every consumer already accepts' {
-        $id = ConvertTo-SeededHostUuid -Kind 'smbiosUuid' -Value '550e8400-e29b-41d4-a716-446655440000'
+        $id = ConvertTo-SeededHostID -Kind 'smbiosUuid' -Value '550e8400-e29b-41d4-a716-446655440000'
         Assert-True ($id -match '^42[0-9a-f]{30}$') "derived id shape: $id"
     }
 
     It 'is deterministic, so the same machine derives the same id after a reimage' {
-        $a = ConvertTo-SeededHostUuid -Kind 'smbiosUuid' -Value '550e8400-e29b-41d4-a716-446655440000'
-        $b = ConvertTo-SeededHostUuid -Kind 'smbiosUuid' -Value '550e8400-e29b-41d4-a716-446655440000'
+        $a = ConvertTo-SeededHostID -Kind 'smbiosUuid' -Value '550e8400-e29b-41d4-a716-446655440000'
+        $b = ConvertTo-SeededHostID -Kind 'smbiosUuid' -Value '550e8400-e29b-41d4-a716-446655440000'
         Assert-True ($a -ceq $b) "two derivations of one key disagreed: $a vs $b"
     }
 
     It 'separates the keys, so one value read from two fields cannot collide' {
-        $fromUuid   = ConvertTo-SeededHostUuid -Kind 'smbiosUuid'      -Value 'ABC-123'
-        $fromSerial = ConvertTo-SeededHostUuid -Kind 'baseboardSerial' -Value 'ABC-123'
+        $fromUuid   = ConvertTo-SeededHostID -Kind 'smbiosUuid'      -Value 'ABC-123'
+        $fromSerial = ConvertTo-SeededHostID -Kind 'baseboardSerial' -Value 'ABC-123'
         Assert-True ($fromUuid -cne $fromSerial) 'two different fields holding one value derived the same id'
     }
 
@@ -278,18 +278,18 @@ Describe 'ConvertTo-SeededHostUuid (the shape and the secrecy of a derived id)' 
         # names. A firmware UUID or board serial is hardware provenance that has
         # no business in any of them, which is why the id is a hash of the key.
         $serial = 'D8Q3XR2'
-        $id = ConvertTo-SeededHostUuid -Kind 'baseboardSerial' -Value $serial
+        $id = ConvertTo-SeededHostID -Kind 'baseboardSerial' -Value $serial
         Assert-True ($id -notmatch [regex]::Escape($serial.ToLowerInvariant())) "the key leaked into $id"
     }
 
     It 'gives two different machines two different ids' {
-        $one = ConvertTo-SeededHostUuid -Kind 'smbiosUuid' -Value '550e8400-e29b-41d4-a716-446655440000'
-        $two = ConvertTo-SeededHostUuid -Kind 'smbiosUuid' -Value '550e8400-e29b-41d4-a716-446655440001'
+        $one = ConvertTo-SeededHostID -Kind 'smbiosUuid' -Value '550e8400-e29b-41d4-a716-446655440000'
+        $two = ConvertTo-SeededHostID -Kind 'smbiosUuid' -Value '550e8400-e29b-41d4-a716-446655440001'
         Assert-True ($one -cne $two) 'two firmware UUIDs derived one id'
     }
 }
 
-Describe 'Get-HostIdentitySeedUuid (which hardware key a host is keyed on)' {
+Describe 'Get-SeededHostID (which hardware key a host is keyed on)' {
 
     It 'derives from this host and repeats the answer' {
         # The gather is platform code and its keys differ by OS and privilege --
@@ -297,9 +297,9 @@ Describe 'Get-HostIdentitySeedUuid (which hardware key a host is keyed on)' {
         # asserted is the contract every caller depends on: either a usable id
         # of the right shape, or '' meaning "generate one". A value that changed
         # between two calls on one machine would be the fork this prevents.
-        $first = Get-HostIdentitySeedUuid
+        $first = Get-SeededHostID
         Assert-True (($first -eq '') -or ($first -match '^42[0-9a-f]{30}$')) "seed shape: '$first'"
-        Assert-Equal $first (Get-HostIdentitySeedUuid) 'the same host derived two different ids'
+        Assert-Equal $first (Get-SeededHostID) 'the same host derived two different ids'
     }
 
     It 'falls through a placeholder firmware value instead of keying a whole fleet on it' {
@@ -310,8 +310,8 @@ Describe 'Get-HostIdentitySeedUuid (which hardware key a host is keyed on)' {
         # next key rather than deriving from the placeholder.
         InModuleScope Test.HostIdentity {
             Mock Get-HostHardwareFingerprint { @{ smbiosUuid = '00000000-0000-0000-0000-000000000000'; baseboardSerial = 'review-real-board-serial' } }
-            $expected = ConvertTo-SeededHostUuid -Kind 'baseboardSerial' -Value 'review-real-board-serial'
-            Get-HostIdentitySeedUuid | Should -BeExactly $expected
+            $expected = ConvertTo-SeededHostID -Kind 'baseboardSerial' -Value 'review-real-board-serial'
+            Get-SeededHostID | Should -BeExactly $expected
             Should -Invoke Get-HostHardwareFingerprint -Times 1 -Exactly
         }
     }

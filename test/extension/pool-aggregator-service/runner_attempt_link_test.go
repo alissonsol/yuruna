@@ -40,7 +40,7 @@ func TestHostEventLinksRetainedPreflightAfterRecovery(t *testing.T) {
 	defer host.Close()
 	s := newPoolState("default", 8080)
 	s.httpClient = host.Client()
-	s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: host.URL,
+	s.view().Hosts[hid] = &hostView{HostID: hid, BaseURL: host.URL,
 		Status: &hostStatus{OverallStatus: "pass", StartedAt: "2026-10-18T01:22:23Z", CycleFolderUrl: folder}}
 	for _, tc := range []struct {
 		name, at, status, suffix string
@@ -128,7 +128,7 @@ func TestHostEventLinksOlderFailuresOutsideTheWindow(t *testing.T) {
 	defer host.Close()
 	s := newPoolState("default", 8080)
 	s.httpClient = host.Client()
-	s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: host.URL,
+	s.view().Hosts[hid] = &hostView{HostID: hid, BaseURL: host.URL,
 		Status: &hostStatus{OverallStatus: "pass", StartedAt: "2026-10-20T19:01:00Z", CycleFolderUrl: "log/000140.2026-10-20.19-01-00." + hid + "/"}}
 	for _, tc := range []struct{ name, at, status, suffix string }{
 		{"red runner-fault block opens its own record", "2026-10-18T10:00:00Z", "3", "/runtime/" + fault},
@@ -176,7 +176,7 @@ func TestHostEventOpensOlderFailureWhenNoSourcePlacesTheCycle(t *testing.T) {
 			defer host.Close()
 			s := newPoolState("default", 8080)
 			s.httpClient = host.Client()
-			s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: host.URL,
+			s.view().Hosts[hid] = &hostView{HostID: hid, BaseURL: host.URL,
 				Status: &hostStatus{OverallStatus: "pass", StartedAt: "2026-10-20T19:01:00Z", CycleFolderUrl: "log/000140.2026-10-20.19-01-00." + hid + "/"}}
 			at := time.Date(2026, 10, 18, 10, 0, 0, 0, time.UTC)
 			w := httptest.NewRecorder()
@@ -213,7 +213,7 @@ func TestHostEventReadsAtMostThirtyOlderFailures(t *testing.T) {
 	defer host.Close()
 	s := newPoolState("default", 8080)
 	s.httpClient = host.Client()
-	s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: host.URL, Status: &hostStatus{CycleFolderUrl: "log/previous-pass/"}}
+	s.view().Hosts[hid] = &hostView{HostID: hid, BaseURL: host.URL, Status: &hostStatus{CycleFolderUrl: "log/previous-pass/"}}
 	at := time.Date(2026, 10, 16, 2, 0, 0, 0, time.UTC)
 	w := httptest.NewRecorder()
 	s.handleGoHostEvent(w, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/go/host-event?host=%s&t=%d&status=9", hid, at.UnixMilli()), nil))
@@ -247,7 +247,7 @@ func TestHostEventKeepsWindowLinksWhenOlderFailuresIsMalformed(t *testing.T) {
 			defer host.Close()
 			s := newPoolState("default", 8080)
 			s.httpClient = host.Client()
-			s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: host.URL, Status: &hostStatus{CycleFolderUrl: "log/previous-pass/"}}
+			s.view().Hosts[hid] = &hostView{HostID: hid, BaseURL: host.URL, Status: &hostStatus{CycleFolderUrl: "log/previous-pass/"}}
 			at := time.Date(2026, 10, 18, 1, 40, 0, 0, time.UTC)
 			w := httptest.NewRecorder()
 			s.handleGoHostEvent(w, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/go/host-event?host=%s&t=%d&status=9", hid, at.UnixMilli()), nil))
@@ -293,7 +293,7 @@ func TestPreflightLinkFallbackAndPathContainment(t *testing.T) {
 }
 
 func TestDashboardPreflightStateAndDiagnosticLink(t *testing.T) {
-	data, err := os.ReadFile("grafana-pool-dashboard.json")
+	data, err := os.ReadFile("grafana-yuruna-hosts-dashboard.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e323d2-d7e2-475d-9165-2a5fd9fd9379
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -53,8 +53,8 @@ try {
         exit $(if ($space.ok) { 0 } else { 1 })
     }
     Initialize-YurunaEntryPointModuleSet -For Inner -ModulesDir $paths.ModulesDir
-    $hostType = Get-HostType
-    [void](Initialize-YurunaHost -RepoRoot $paths.RepoRoot -HostType $hostType)
+    $hostPlatform = Get-HostPlatform
+    [void](Initialize-YurunaHost -RepoRoot $paths.RepoRoot -HostPlatform $hostPlatform)
     if ($FailureClass -eq 'host_network_degraded') {
         $degraded = Test-CycleHostNetworkDegraded
         Write-Output "host network: $(if ($degraded) { 'no usable bridged switch' } else { 'a bridged switch forwards' })"
@@ -62,16 +62,16 @@ try {
     }
     # The cycle's control gate where the driver has a lifecycle probe, and the
     # driver's plain responsiveness check everywhere else.
-    $gate = Test-RunnerHypervisorControlGate -HostType $hostType -Config (Get-YurunaConfigContent -ID test-config -Path $paths.ConfigPath)
+    $gate = Test-RunnerHypervisorControlGate -HostPlatform $hostPlatform -Config (Get-YurunaConfigContent -ID test-config -Path $paths.ConfigPath)
     if ($gate.Probed) {
         Write-Output "hypervisor: $($gate.Reason)"
         exit $(if ($gate.Ok) { 0 } else { 1 })
     }
-    if (-not (Get-Command -Name Test-VirtualizationResponsive -ErrorAction SilentlyContinue)) {
-        Write-Output "hypervisor: no responsiveness check on $hostType"
+    if (-not (Get-Command -Name Invoke-VirtualizationProbe -ErrorAction SilentlyContinue)) {
+        Write-Output "hypervisor: no responsiveness check on $hostPlatform"
         exit 2
     }
-    $answer = Test-VirtualizationResponsive -TimeoutSeconds 30
+    $answer = Invoke-VirtualizationProbe -TimeoutSeconds 30
     Write-Output "hypervisor: $($answer.state) ($($answer.reason))"
     exit $(switch ([string]$answer.state) { 'Responsive' { 0 } 'Unresponsive' { 1 } default { 2 } })
 } catch {

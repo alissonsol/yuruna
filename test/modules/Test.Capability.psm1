@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a4a080-e1cd-4a2a-98ba-ffdbe804c002
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,9 +25,9 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.ps
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.HostIO.psm1')         -Global -Force
 Import-Module (Join-Path $PSScriptRoot 'Test.OcrEngine.psm1')       -Global -Force
-Import-Module (Join-Path $PSScriptRoot 'Test.SequenceAction.psm1')  -Global -Force
+Import-Module (Join-Path $PSScriptRoot 'Test.Action.psm1')  -Global -Force
 
-# Per-action capability requirements live in Test.SequenceAction's
+# Per-action capability requirements live in Test.Action's
 # registry. Get-CapabilityActionRequirement below is a thin facade
 # over Get-SequenceActionRequirementMap so existing callers don't
 # have to migrate immediately. The registry is populated at
@@ -38,13 +38,13 @@ function Get-CapabilityActionRequirement {
     <#
     .SYNOPSIS
         Return the action -> required-capability map. Sources from
-        Test.SequenceAction's registry, which is the single source
+        Test.Action's registry, which is the single source
         of truth for the verb -> required-capability mapping.
     #>
     if (Get-Command Get-SequenceActionRequirementMap -ErrorAction SilentlyContinue) {
         return Get-SequenceActionRequirementMap
     }
-    Write-Verbose 'Get-CapabilityActionRequirement: Test.SequenceAction not loaded; returning empty map.'
+    Write-Verbose 'Get-CapabilityActionRequirement: Test.Action not loaded; returning empty map.'
     return [ordered]@{}
 }
 
@@ -85,28 +85,28 @@ function Get-HostCapabilityMatrix {
         Snapshot the harness's capabilities on the current host. Pure data,
         no side effects. Consumed by Write-HostCapabilityBanner and
         Test-CyclePlanCapability.
-    .PARAMETER HostType
+    .PARAMETER HostPlatform
         Target host identifier ('host.windows.hyper-v', 'host.macos.utm',
-        'host.ubuntu.kvm'). Defaults to the value of Get-HostType -- the
+        'host.ubuntu.kvm'). Defaults to the value of Get-HostPlatform -- the
         live local host.
     .PARAMETER RepoRoot
         Repo root used to find test/extension/. Defaults to two levels
         above this module.
     .OUTPUTS
-        @{ hostType; hostIO=@(actions); ocr=@(providers); extensions={ area=>active[] } }
+        @{ hostPlatform; hostIO=@(actions); ocr=@(providers); extensions={ area=>active[] } }
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
-        [string]$HostType,
+        [string]$HostPlatform,
         [string]$RepoRoot
     )
-    if (-not $HostType) {
-        if (Get-Command Get-HostType -ErrorAction SilentlyContinue) { $HostType = Get-HostType }
+    if (-not $HostPlatform) {
+        if (Get-Command Get-HostPlatform -ErrorAction SilentlyContinue) { $HostPlatform = Get-HostPlatform }
     }
     $matrix = Get-HostIOProviderMatrix
     $hostIO = @()
-    if ($HostType -and $matrix.Contains($HostType)) { $hostIO = @($matrix[$HostType]) }
+    if ($HostPlatform -and $matrix.Contains($HostPlatform)) { $hostIO = @($matrix[$HostPlatform]) }
     $ocr = @()
     if (Get-Command Get-EnabledOcrProvider -ErrorAction SilentlyContinue) {
         $ocr = @(Get-EnabledOcrProvider)
@@ -117,16 +117,16 @@ function Get-HostCapabilityMatrix {
     # this surfaces the optional per-host layer, and makes the recovery wiring
     # visible at cycle start instead of silently re-rotting into a no-op.
     $vncReconnect = $false
-    if ($HostType -and (Get-Command Test-VncProviderAvailable -ErrorAction SilentlyContinue)) {
-        $vncReconnect = [bool](Test-VncProviderAvailable -HostType $HostType)
+    if ($HostPlatform -and (Get-Command Test-VncProviderAvailable -ErrorAction SilentlyContinue)) {
+        $vncReconnect = [bool](Test-VncProviderAvailable -HostPlatform $HostPlatform)
     }
     $screenshotProvider = $false
-    if ($HostType -and (Get-Command Test-ScreenshotProviderAvailable -ErrorAction SilentlyContinue)) {
-        $screenshotProvider = [bool](Test-ScreenshotProviderAvailable -HostType $HostType)
+    if ($HostPlatform -and (Get-Command Test-ScreenshotProviderAvailable -ErrorAction SilentlyContinue)) {
+        $screenshotProvider = [bool](Test-ScreenshotProviderAvailable -HostPlatform $HostPlatform)
     }
     $extensions = Get-CapabilityExtensionArea -RepoRoot $RepoRoot
     return @{
-        hostType           = $HostType
+        hostPlatform           = $HostPlatform
         hostIO             = $hostIO
         ocr                = $ocr
         vncReconnect       = $vncReconnect
@@ -151,7 +151,7 @@ function Write-HostCapabilityBanner {
     $sep = '---------------------------------------------------------'
     Write-Information ''
     Write-Information $sep
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_d99ef639ed95d834' -Arguments @{ hostType = "$($Matrix.hostType)" })
+    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_d99ef639ed95d834' -Arguments @{ hostPlatform = "$($Matrix.hostPlatform)" })
     Write-Information $sep
     $hostIO = if ($Matrix.hostIO.Count) { ($Matrix.hostIO | Sort-Object) -join ', ' } else { '(none registered)' }
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_a5c025fc8856bead' -Arguments @{ hostIO = "$hostIO" })
@@ -249,7 +249,7 @@ function Add-SequenceActionFromStep {
             if ($null -ne $StepList) {
                 $StepList.Add([ordered]@{ sequence = $Sequence; step = $stepNumber; action = [string]$step.action })
             }
-            foreach ($nestedStepKey in 'steps', 'stepsAfterVmRestart') {
+            foreach ($nestedStepKey in 'steps', 'stepsAfterVMRestart') {
                 if ($step.Contains($nestedStepKey) -and $step[$nestedStepKey]) {
                     Add-SequenceActionFromStep -Steps $step[$nestedStepKey] -Verbs $Verbs -StepList $StepList `
                         -Sequence $Sequence -OuterStep $stepNumber
@@ -268,12 +268,12 @@ function Test-CyclePlanCapability {
     .PARAMETER SequencePath
         Flat list of YAML sequence files in the plan. The runner gets
         this from the cycle plan's chainPaths entries.
-    .PARAMETER HostType
-        Defaults to Get-HostType.
+    .PARAMETER HostPlatform
+        Defaults to Get-HostPlatform.
     .OUTPUTS
         @{
           supported    = $true | $false
-          hostType     = '...'
+          hostPlatform     = '...'
           actionsUsed  = @(...)        # all verbs found in the plan
           unknownActions = @(...)      # not in the requirement table (likely typo or new verb)
           missingHostIO  = @(...)      # required by some action, not registered on this host
@@ -290,10 +290,10 @@ function Test-CyclePlanCapability {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string[]]$SequencePath,
-        [string]$HostType
+        [string]$HostPlatform
     )
-    if (-not $HostType) {
-        if (Get-Command Get-HostType -ErrorAction SilentlyContinue) { $HostType = Get-HostType }
+    if (-not $HostPlatform) {
+        if (Get-Command Get-HostPlatform -ErrorAction SilentlyContinue) { $HostPlatform = Get-HostPlatform }
     }
     $steps = [System.Collections.Generic.List[object]]::new()
     $verbs = Get-SequenceActionsUsed -SequencePath $SequencePath -StepList $steps
@@ -325,7 +325,7 @@ function Test-CyclePlanCapability {
     }
     $missingHostIO = @()
     foreach ($action in $hostIOReq) {
-        if (-not (Test-HostIOActionAvailable -HostType $HostType -Action $action)) {
+        if (-not (Test-HostIOActionAvailable -HostPlatform $HostPlatform -Action $action)) {
             $missingHostIO += $action
         }
     }
@@ -361,7 +361,7 @@ function Test-CyclePlanCapability {
         (-not ($ocrReq -and -not $ocrAvailable))
     return @{
         supported      = $supported
-        hostType       = $HostType
+        hostPlatform       = $HostPlatform
         actionsUsed    = $verbs
         unknownActions = @($unknown | Sort-Object)
         missingHostIO  = @($missingHostIO | Sort-Object)
@@ -391,7 +391,7 @@ function Get-CyclePlanSequencePath {
         [Parameter(Mandatory)]$Plan,
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][string]$SequencesDir,
-        [Parameter(Mandatory)][string]$HostType
+        [Parameter(Mandatory)][string]$HostPlatform
     )
     if (-not (Get-Command Resolve-SequencePath -ErrorAction SilentlyContinue)) {
         throw "Get-CyclePlanSequencePath: Test.SequenceEngine.psm1 must be imported (Resolve-SequencePath not found)."
@@ -400,7 +400,7 @@ function Get-CyclePlanSequencePath {
     $paths = New-Object System.Collections.Generic.List[string]
     foreach ($entry in $Plan) {
         foreach ($name in $entry.fullChain) {
-            $p = Resolve-SequencePath -SequencesDir $SequencesDir -Name $name -HostType $HostType -RepoRoot $RepoRoot
+            $p = Resolve-SequencePath -SequencesDir $SequencesDir -Name $name -HostPlatform $HostPlatform -RepoRoot $RepoRoot
             if (-not $p) { Write-Verbose "Get-CyclePlanSequencePath: $name not resolved (skipping)."; continue }
             if ($seen.Add($p)) { [void]$paths.Add($p) }
         }
@@ -412,7 +412,7 @@ function Test-CyclePlanCapabilityFromPlan {
     <#
     .SYNOPSIS
         Convenience wrapper: resolve plan -> paths, then run
-        Test-CyclePlanCapability. Used by Invoke-TestRunnerInnerLoop.
+        Test-CyclePlanCapability. Used by Invoke-InnerRunner.
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -420,18 +420,18 @@ function Test-CyclePlanCapabilityFromPlan {
         [Parameter(Mandatory)]$Plan,
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][string]$SequencesDir,
-        [string]$HostType
+        [string]$HostPlatform
     )
-    if (-not $HostType) {
-        if (Get-Command Get-HostType -ErrorAction SilentlyContinue) { $HostType = Get-HostType }
+    if (-not $HostPlatform) {
+        if (Get-Command Get-HostPlatform -ErrorAction SilentlyContinue) { $HostPlatform = Get-HostPlatform }
     }
-    $paths = Get-CyclePlanSequencePath -Plan $Plan -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostType $HostType
+    $paths = Get-CyclePlanSequencePath -Plan $Plan -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostPlatform $HostPlatform
     if (-not $paths -or $paths.Count -eq 0) {
         # No paths means an empty plan; treat as supported so the cycle
         # falls through to whatever Get-GuestList-based legacy path exists.
-        return @{ supported = $true; hostType = $HostType; actionsUsed = @(); unknownActions = @(); missingHostIO = @(); missingHostCommand = @(); missingOcrEngine = @(); ocrRequired = $false; ocrAvailable = $false }
+        return @{ supported = $true; hostPlatform = $HostPlatform; actionsUsed = @(); unknownActions = @(); missingHostIO = @(); missingHostCommand = @(); missingOcrEngine = @(); ocrRequired = $false; ocrAvailable = $false }
     }
-    return (Test-CyclePlanCapability -SequencePath $paths -HostType $HostType)
+    return (Test-CyclePlanCapability -SequencePath $paths -HostPlatform $HostPlatform)
 }
 
 function Write-HostRegistrationRecord {
@@ -443,7 +443,7 @@ function Write-HostRegistrationRecord {
         pool-planner. Best-effort; never throws -- telemetry must not fail a cycle.
     .DESCRIPTION
         Built from Get-HostCapabilityMatrix + the process host identity so a pool
-        consumer learns each host's hostId / platform / hostIO / OCR / extensions
+        consumer learns each host's hostID / platform / hostIO / OCR / extensions
         without SSHing in. Identity + capability only (mostly static); LIVE runner
         state is NOT mirrored here -- status.json + the heartbeat already carry it.
         The one exception is `network`, which reports a degraded-but-running guest
@@ -451,9 +451,9 @@ function Write-HostRegistrationRecord {
         pool consumer can read ever names it.
         Written once per cycle at runner startup on the MAIN runspace, never from
         the heartbeat thread pool timer (the scriptblock-as-TimerCallback trap).
-        Resolves the runtime dir + hostId from $env:YURUNA_RUNTIME_DIR +
+        Resolves the runtime dir + hostID from $env:YURUNA_RUNTIME_DIR +
         $global:__YurunaHostID (set by the entry point) rather than calling into
-        Test.YurunaDir, to avoid foreign-module command-resolution surprises.
+        Test.YurunaDirectory, to avoid foreign-module command-resolution surprises.
         capacity/ipPool/disk/supportedGuests are reserved (null) for Horizon B
         + the pool-planner, so those become a data-population step
         rather than a re-architecture. Atomic temp+rename so a polling consumer
@@ -468,15 +468,15 @@ function Write-HostRegistrationRecord {
         Justification = 'Reads the $global:__YurunaHostID / __YurunaRunId cross-host identity channels set by the entry point.')]
     [OutputType([string])]
     param(
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [string]$RepoRoot
     )
     try {
         $runtimeDir = $env:YURUNA_RUNTIME_DIR
         if (-not $runtimeDir -or -not (Test-Path -LiteralPath $runtimeDir)) { return $null }
-        $cap = Get-HostCapabilityMatrix -HostType $HostType -RepoRoot $RepoRoot
+        $cap = Get-HostCapabilityMatrix -HostPlatform $HostPlatform -RepoRoot $RepoRoot
         # host.windows.hyper-v -> hyper-v ; host.ubuntu.kvm -> kvm ; host.macos.utm -> utm
-        $hypervisor = ($HostType -replace '^host\.[^.]+\.', '')
+        $hypervisor = ($HostPlatform -replace '^host\.[^.]+\.', '')
         # See https://yuruna.link/4213a0b3-002d
         $poolID   = $null
         $poolGuid = $null
@@ -485,7 +485,7 @@ function Write-HostRegistrationRecord {
             $poolStatePath = Join-Path $runtimeDir 'pool.state.json'
             if (Test-Path -LiteralPath $poolStatePath) {
                 $ps = Get-Content -Raw -LiteralPath $poolStatePath | ConvertFrom-Json -ErrorAction Stop
-                if ($ps -and -not [string]::IsNullOrWhiteSpace([string]$ps.poolId))   { $poolID   = [string]$ps.poolId }
+                if ($ps -and -not [string]::IsNullOrWhiteSpace([string]$ps.poolID))   { $poolID   = [string]$ps.poolID }
                 if ($ps -and -not [string]::IsNullOrWhiteSpace([string]$ps.poolGuid)) { $poolGuid = [string]$ps.poolGuid }
                 if ($ps -and ($null -ne $ps.gating)) { $gating = $ps.gating }
             }
@@ -532,7 +532,7 @@ function Write-HostRegistrationRecord {
             }
         } catch { Write-Verbose "project facts: $($_.Exception.Message)" }
         # projectAccess: the result of this host's last probe of a POOL-ASSIGNED
-        # projectUrl (Test.RunnerInnerLoop writes the marker). Absent on an
+        # projectUrl (Test.InnerRunner writes the marker). Absent on an
         # unpooled host, or on a pooled host whose pool assigned nothing.
         $projectAccess = $null
         try {
@@ -568,11 +568,11 @@ function Write-HostRegistrationRecord {
         } catch { Write-Verbose "host-network marker: $($_.Exception.Message)" }
         $record = [ordered]@{
             schemaVersion    = 1
-            hostId           = [string]$global:__YurunaHostID
+            hostID           = [string]$global:__YurunaHostID
             hostname         = [string]([System.Net.Dns]::GetHostName())
-            hostType         = $HostType
+            hostPlatform         = $HostPlatform
             hypervisor       = $hypervisor
-            poolId           = $poolID
+            poolID           = $poolID
             poolGuid         = $poolGuid
             gating           = $gating
             capabilities     = $cap
@@ -582,7 +582,7 @@ function Write-HostRegistrationRecord {
             projectCommit    = $projectCommit
             projectAccess    = $projectAccess
             network          = $network
-            runId           = [string]$global:__YurunaRunID
+            runID           = [string]$global:__YurunaRunID
             pid             = $PID
             hostServicePort = $hostServicePort
             writtenAtUtc    = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)

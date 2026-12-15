@@ -33,7 +33,7 @@
   // the operator is reading rather than a field they cannot see.
   function displayText(img, col) {
     switch (col) {
-      case 'image': return [img.imageKey, img.hostType, img.arch, img.variant].map(str).join(' ');
+      case 'image': return [img.imageKey, img.hostPlatform, img.arch, img.variant].map(str).join(' ');
       case 'artifact': return [img.upstreamFilename, img.generation].map(str).join(' ');
       case 'checksum': return str(img.checksumVerdict);
       case 'source': return str(img.sourceUrl);
@@ -77,7 +77,7 @@
   // column full of equal values still yields one fixed order -- without it rows
   // would swap places under the cursor on every poll.
   S.identity = function (img) {
-    return [img.hostType, img.imageKey, img.arch, img.variant].map(str).join('\u0000');
+    return [img.hostPlatform, img.imageKey, img.arch, img.variant].map(str).join('\u0000');
   };
 
   function cmpNum(a, b) { return a < b ? -1 : a > b ? 1 : 0; }

@@ -38,7 +38,7 @@ func waitForIdle(t *testing.T, s *Server) {
 // addresses) so the test scans real closed ports quickly instead of standing up
 // a network.
 func TestScanStartAndStatus(t *testing.T) {
-	srv := httptest.NewServer(New(&fakeConfiguration{}, Options{Version: "test", AuthToken: testBearer}).Handler())
+	srv := httptest.NewServer(New(&fakeConfiguration{}, Options{Version: "test", InternalAuthenticationKey: testBearer}).Handler())
 	defer srv.Close()
 
 	resp, m := do(t, "POST", srv.URL+"/api/scan", `{"cidr":"127.0.0.0/30"}`)
@@ -76,7 +76,7 @@ func TestScanStartAndStatus(t *testing.T) {
 // Scanning changes what this daemon monitors and aims connection attempts at a
 // network the caller names, so it is gated with the writes, not the reads.
 func TestScanRequiresUnlock(t *testing.T) {
-	srv := httptest.NewServer(New(&fakeConfiguration{}, Options{Version: "test", AuthToken: testBearer}).Handler())
+	srv := httptest.NewServer(New(&fakeConfiguration{}, Options{Version: "test", InternalAuthenticationKey: testBearer}).Handler())
 	defer srv.Close()
 
 	for _, path := range []string{"/api/scan", "/api/scan/forget"} {
@@ -94,7 +94,7 @@ func TestScanRequiresUnlock(t *testing.T) {
 // A range the daemon will not walk is refused before anything is probed, and
 // the refusal says what would be accepted instead.
 func TestScanRejectsOversizeRange(t *testing.T) {
-	srv := httptest.NewServer(New(&fakeConfiguration{}, Options{Version: "test", AuthToken: testBearer}).Handler())
+	srv := httptest.NewServer(New(&fakeConfiguration{}, Options{Version: "test", InternalAuthenticationKey: testBearer}).Handler())
 	defer srv.Close()
 
 	resp, m := do(t, "POST", srv.URL+"/api/scan", `{"cidr":"10.0.0.0/8"}`)
@@ -109,7 +109,7 @@ func TestScanRejectsOversizeRange(t *testing.T) {
 // An empty range means "the one you would sweep", which is what the page sends
 // when the operator has not typed anything of their own.
 func TestScanEmptyCIDRUsesConfigured(t *testing.T) {
-	s := New(&fakeConfiguration{}, Options{Version: "test", AuthToken: testBearer, ScanCIDR: "127.0.0.0/30"})
+	s := New(&fakeConfiguration{}, Options{Version: "test", InternalAuthenticationKey: testBearer, ScanCIDR: "127.0.0.0/30"})
 	srv := httptest.NewServer(s.Handler())
 	defer srv.Close()
 
@@ -130,11 +130,11 @@ func TestScanEmptyCIDRUsesConfigured(t *testing.T) {
 func TestHostsIncludesDiscovered(t *testing.T) {
 	dir := t.TempDir()
 	agg := hostsAggStub(t)
-	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AggregatorURL: agg.URL, AuthToken: testBearer, StateDir: dir})
+	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AggregatorURL: agg.URL, InternalAuthenticationKey: testBearer, StateDir: dir})
 
 	s.discovered.Add(discovery.Host{
 		Address: "192.168.7.9", BaseURL: "http://192.168.7.9:8080",
-		HostID: "9999", Hostname: "lab-9", HostType: "ubuntu.kvm",
+		HostID: "9999", Hostname: "lab-9", HostPlatform: "ubuntu.kvm",
 	}, time.Now())
 	// One that never named itself: it must still reach the page, keyed by the
 	// address it answered at.
@@ -151,7 +151,7 @@ func TestHostsIncludesDiscovered(t *testing.T) {
 		if row["discovered"] == true {
 			found[row["address"].(string)] = row
 		}
-		if row["hostId"] == "42aa" {
+		if row["hostID"] == "42aa" {
 			dupes++
 		}
 	}
@@ -161,7 +161,7 @@ func TestHostsIncludesDiscovered(t *testing.T) {
 	if dupes != 1 {
 		t.Fatalf("a host that is both discovered and registered must render once; got %d rows", dupes)
 	}
-	if found["192.168.7.9"]["hostId"] != "9999" || found["192.168.7.9"]["hostname"] != "lab-9" {
+	if found["192.168.7.9"]["hostID"] != "9999" || found["192.168.7.9"]["hostname"] != "lab-9" {
 		t.Fatalf("a discovered host must carry what it reported about itself: %v", found["192.168.7.9"])
 	}
 	if found["192.168.7.9"]["type"] != "ubuntu.kvm" {
@@ -178,7 +178,7 @@ func TestHostsIncludesDiscovered(t *testing.T) {
 		t.Fatalf("a discovered host must belong to no pool: %v", found["192.168.7.9"])
 	}
 	// The id-less one is identified by its address and nothing else.
-	if got := found["192.168.7.10"]["hostId"]; got != "" {
+	if got := found["192.168.7.10"]["hostID"]; got != "" {
 		t.Fatalf("an id-less host must not be given one: %v", got)
 	}
 
@@ -192,7 +192,7 @@ func TestHostsIncludesDiscovered(t *testing.T) {
 // Forget is the way out for a retired machine, and it is gated like the scan
 // that put the host there.
 func TestScanForget(t *testing.T) {
-	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{Version: "test", AuthToken: testBearer})
+	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{Version: "test", InternalAuthenticationKey: testBearer})
 	srv := httptest.NewServer(s.Handler())
 	defer srv.Close()
 	s.discovered.Add(discovery.Host{Address: "192.168.7.9", HostID: "9999"}, time.Now())
@@ -265,18 +265,18 @@ func rekeyAggStub(t *testing.T) (*httptest.Server, *int32) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/pool-status"):
 			if atomic.LoadInt32(&handed) != 0 {
-				_, _ = w.Write([]byte(`{"hosts":[{"hostId":"42live","control":"ready","reachable":true,"lastSeenUnixMs":2000,"currentIp":"192.168.7.110","baseUrl":"` + base + `/host","status":{"host":"host.windows.hyper-v"}}]}`))
+				_, _ = w.Write([]byte(`{"hosts":[{"hostID":"42live","control":"ready","reachable":true,"lastSeenUnixMs":2000,"currentIp":"192.168.7.110","baseUrl":"` + base + `/host","status":{"host":"host.windows.hyper-v"}}]}`))
 				return
 			}
 			// The dead id is listed FIRST and both are named "42..." so neither
 			// map order nor id order can be what decides the answer.
 			_, _ = w.Write([]byte(`{"hosts":[
-                {"hostId":"42dead","control":"ready","reachable":false,"lastSeenUnixMs":1000,
+                {"hostID":"42dead","control":"ready","reachable":false,"lastSeenUnixMs":1000,
                  "currentIp":"192.168.7.110","baseUrl":"` + base + `/host","status":{"host":"host.windows.hyper-v"}},
-                {"hostId":"42live","control":"ready","reachable":true,"lastSeenUnixMs":2000,
+                {"hostID":"42live","control":"ready","reachable":true,"lastSeenUnixMs":2000,
                  "currentIp":"192.168.7.110","baseUrl":"` + base + `/host","status":{"host":"host.windows.hyper-v"}}]}`))
 		case r.URL.Path == "/host/runtime/host.registration.json":
-			_, _ = w.Write([]byte(`{"hostname":"syzor202607b","hostType":"host.windows.hyper-v"}`))
+			_, _ = w.Write([]byte(`{"hostname":"syzor202607b","hostPlatform":"host.windows.hyper-v"}`))
 		case r.URL.Path == "/host/control/host-facts":
 			atomic.AddInt32(&factCalls, 1)
 			_, _ = w.Write([]byte(`{"ok":true,"memoryBytes":66342330368,"cores":8,"frameworkAccess":"yurunadev"}`))
@@ -358,7 +358,7 @@ func TestHostFactsAskARekeyedMachineOnce(t *testing.T) {
 // it in the window before that happens.
 func TestHostsRendersOneRowPerDiscoveredAddress(t *testing.T) {
 	agg := hostsAggStub(t)
-	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AggregatorURL: agg.URL, AuthToken: testBearer})
+	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AggregatorURL: agg.URL, InternalAuthenticationKey: testBearer})
 
 	// Written straight into the store under two keys, which is the state a
 	// re-key leaves behind, and with the older sighting added last so insertion
@@ -366,11 +366,11 @@ func TestHostsRendersOneRowPerDiscoveredAddress(t *testing.T) {
 	now := time.Now()
 	s.discovered.Add(discovery.Host{
 		Address: "192.168.7.49", BaseURL: "http://192.168.7.49:8080",
-		HostID: "42new", Hostname: "lab-9", HostType: "windows.hyper-v",
+		HostID: "42new", Hostname: "lab-9", HostPlatform: "windows.hyper-v",
 	}, now)
 	s.discovered.Add(discovery.Host{
 		Address: "192.168.7.49", BaseURL: "http://192.168.7.49:8080",
-		HostID: "42old", Hostname: "lab-9", HostType: "windows.hyper-v",
+		HostID: "42old", Hostname: "lab-9", HostPlatform: "windows.hyper-v",
 	}, now.Add(-48*time.Hour))
 
 	_, rows := hostsPayload(t, s, testBearer)
@@ -406,10 +406,10 @@ func TestAdoptRekeyMovesMembershipToTheLiveId(t *testing.T) {
 	agg, _ := rekeyAggStub(t)
 	// The dead id holds the membership; the live one is in no pool, which is
 	// exactly the state that costs the pool a member.
-	const doc = `{"ok":true,"autoEnrollment":{"targetPoolId":""},
-      "pools":[{"poolId":"lab","poolGuid":"42l","members":["42dead"]}]}`
+	const doc = `{"ok":true,"autoEnrollment":{"targetPoolID":""},
+      "pools":[{"poolID":"lab","poolGuid":"42l","members":["42dead"]}]}`
 	fake := &boardConfiguration{doc: doc}
-	s := New(fake, Options{AggregatorURL: agg.URL, AuthToken: testBearer})
+	s := New(fake, Options{AggregatorURL: agg.URL, InternalAuthenticationKey: testBearer})
 	srv := httptest.NewServer(s.Handler())
 	defer srv.Close()
 	s.discovered.Add(discovery.Host{Address: "192.168.7.110", HostID: "42dead"}, time.Now())
@@ -457,7 +457,7 @@ func TestAdoptRekeyMovesMembershipToTheLiveId(t *testing.T) {
 // the request.
 func TestAdoptRekeyRefusesAPairItCannotConfirm(t *testing.T) {
 	agg, _ := rekeyAggStub(t)
-	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AggregatorURL: agg.URL, AuthToken: testBearer})
+	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AggregatorURL: agg.URL, InternalAuthenticationKey: testBearer})
 	srv := httptest.NewServer(s.Handler())
 	defer srv.Close()
 
@@ -485,7 +485,7 @@ func TestAdoptRekeyRefusesAPairItCannotConfirm(t *testing.T) {
 // merging them would take one out of its pool for good.
 func TestAdoptRekeyRefusesTwoDistinctMachines(t *testing.T) {
 	agg := hostsAggStub(t)
-	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AggregatorURL: agg.URL, AuthToken: testBearer})
+	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AggregatorURL: agg.URL, InternalAuthenticationKey: testBearer})
 	srv := httptest.NewServer(s.Handler())
 	defer srv.Close()
 
@@ -503,16 +503,16 @@ func TestHostHistoryRequiresUnlockAndForwardsInternalBearer(t *testing.T) {
 			return
 		}
 		atomic.AddInt32(&reads, 1)
-		if r.Header.Get("Authorization") != "Bearer "+testBearer || r.URL.Query().Get("hostId") != "42live" {
+		if r.Header.Get("Authorization") != "Bearer "+testBearer || r.URL.Query().Get("hostID") != "42live" {
 			t.Errorf("history proxy forwarded the wrong request")
 		}
 		_, _ = w.Write([]byte(`{"canonicalHostId":"42live","hostIds":["42dead","42live"],"entries":[]}`))
 	}))
 	defer agg.Close()
-	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AggregatorURL: agg.URL, AuthToken: testBearer})
+	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AggregatorURL: agg.URL, InternalAuthenticationKey: testBearer})
 	srv := httptest.NewServer(s.Handler())
 	defer srv.Close()
-	response, err := http.Get(srv.URL + "/api/hosts/history?hostId=42live")
+	response, err := http.Get(srv.URL + "/api/hosts/history?hostID=42live")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -520,7 +520,7 @@ func TestHostHistoryRequiresUnlockAndForwardsInternalBearer(t *testing.T) {
 	if response.StatusCode != http.StatusUnauthorized || atomic.LoadInt32(&reads) != 0 {
 		t.Fatalf("anonymous history: status %d, aggregator reads %d", response.StatusCode, atomic.LoadInt32(&reads))
 	}
-	response, body := do(t, http.MethodGet, srv.URL+"/api/hosts/history?hostId=42live", "")
+	response, body := do(t, http.MethodGet, srv.URL+"/api/hosts/history?hostID=42live", "")
 	if response.StatusCode != http.StatusOK || body["canonicalHostId"] != "42live" || atomic.LoadInt32(&reads) != 1 {
 		t.Fatalf("authenticated history: status %d, body %v, reads %d", response.StatusCode, body, atomic.LoadInt32(&reads))
 	}
@@ -534,7 +534,7 @@ func TestAdoptRekeyReportsAggregatorFailureWithoutForgettingOldRow(t *testing.T)
 			return
 		}
 		if r.URL.Path == "/api/v1/pool-status" {
-			_, _ = w.Write([]byte(`{"hosts":[{"hostId":"42dead","reachable":false,"baseUrl":"` + base + `/host"},{"hostId":"42live","reachable":true,"baseUrl":"` + base + `/host"}]}`))
+			_, _ = w.Write([]byte(`{"hosts":[{"hostID":"42dead","reachable":false,"baseUrl":"` + base + `/host"},{"hostID":"42live","reachable":true,"baseUrl":"` + base + `/host"}]}`))
 			return
 		}
 		http.NotFound(w, r)
@@ -542,8 +542,8 @@ func TestAdoptRekeyReportsAggregatorFailureWithoutForgettingOldRow(t *testing.T)
 	base = "http://" + agg.Listener.Addr().String()
 	agg.Start()
 	defer agg.Close()
-	fake := &boardConfiguration{doc: `{"ok":true,"pools":[{"poolId":"lab","members":["42dead"]}]}`}
-	s := New(fake, Options{AggregatorURL: agg.URL, AuthToken: testBearer})
+	fake := &boardConfiguration{doc: `{"ok":true,"pools":[{"poolID":"lab","members":["42dead"]}]}`}
+	s := New(fake, Options{AggregatorURL: agg.URL, InternalAuthenticationKey: testBearer})
 	s.discovered.Add(discovery.Host{Address: "192.168.7.110", HostID: "42dead"}, time.Now())
 	srv := httptest.NewServer(s.Handler())
 	defer srv.Close()
@@ -560,7 +560,7 @@ func TestAdoptRekeyReportsAggregatorFailureWithoutForgettingOldRow(t *testing.T)
 }
 
 func TestDiscoveredHostnamesRequireUnlockedReads(t *testing.T) {
-	s := New(&boardConfiguration{doc: `{"ok":true,"pools":[]}`}, Options{Version: "test", AuthToken: testBearer, StateDir: t.TempDir()})
+	s := New(&boardConfiguration{doc: `{"ok":true,"pools":[]}`}, Options{Version: "test", InternalAuthenticationKey: testBearer, StateDir: t.TempDir()})
 	s.discovered.Add(discovery.Host{Address: "192.168.7.9", BaseURL: "http://192.168.7.9:8080", HostID: "example", Hostname: "private-machine-name"}, time.Now())
 	srv := httptest.NewServer(s.Handler())
 	defer srv.Close()

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 425737dc-81c1-4d1d-8e15-006de1ba8931
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -222,7 +222,7 @@ if ($mode -in @('console-timeout', 'console-after-ssh', 'console-late')) {
         $definitions = @{}
         foreach ($group in @(
                 @{ Path = '../../automation/Yuruna.Common.psm1'; Names = @('Get-YurunaSaturatedTick', 'New-YurunaDeadline', 'New-YurunaDeadlineFromExpiry', 'Get-YurunaDeadlineRemainingMs') }
-                @{ Path = 'Test.Diagnostic.psm1'; Names = @('Select-MoreInformativeDiagResult', 'Get-GuestDiagnosticOutcome', 'Get-DiagnosticsFileName',
+                @{ Path = 'Test.Diagnostic.psm1'; Names = @('Select-LongestDiagnosticOutput', 'Get-GuestDiagnosticOutcome', 'Get-DiagnosticsFileName',
                         'Update-GuestDiagnosticCheckpoint', 'Get-GuestDiagnosticRungEvidencePath', 'Save-GuestDiagnosticRungEvidence',
                         'Save-GuestDiagnosticCore', 'Invoke-GuestDiagnosticCapture') }
                 @{ Path = 'Test.Ssh.psm1'; Names = @('Get-GuestSshUser', 'Wait-SshReady', 'Get-GuestAddress') }

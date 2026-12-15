@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42bd6583-4d45-42df-b3b7-3411df4c5af9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
     registered for that class.
 
 .DESCRIPTION
-    The FailureClass enum (Test.SequenceAction.psm1) classifies every
+    The FailureClass enum (Test.Action.psm1) classifies every
     handler's failure mode. Without this dispatcher nothing consumes
     the enum -- an operator (or a future autonomous loop) has to grep
     the free-text error and guess what to do. This dispatcher closes
@@ -34,7 +34,7 @@
          (or an explicit path).
       2. Looks up a registered handler for the failure's `failureClass`.
       3. Calls the handler with the failure payload + a small context
-         (vmName, guestKey, hostType pulled from the payload).
+         (vmName, guestKey, hostPlatform pulled from the payload).
       4. Returns the handler's recommendation hashtable so the caller
          can act on it.
 
@@ -85,7 +85,7 @@ $script:RecommendationEnum = @(
     'escalate'
 )
 
-# --- REGION: Auto-remediation policy
+# --- REGION: Automatic repair policy
 # See https://yuruna.link/4213a0b3-00da
 # Which classes qualify is the taxonomy's UnattendedRetry attribute; this map
 # holds only the reason each one qualifies, for the operator.
@@ -103,7 +103,7 @@ foreach ($routedClass in (Get-FailureClassByRoute -Route UnattendedRetry)) {
     $script:AutoRemediationAllowList[$routedClass] = [string]$script:AutoRemediationReason[$routedClass]
 }
 
-function Get-AutoRemediationAllowList {
+function Get-AutomaticRepairAllowList {
     <#
     .SYNOPSIS
         The failure classes the runner may retry unattended, each with the
@@ -115,12 +115,12 @@ function Get-AutoRemediationAllowList {
     return $script:AutoRemediationAllowList
 }
 
-function Test-AutoRemediationAllowed {
+function Test-AutomaticRepairAllowed {
     <#
     .SYNOPSIS
         Whether this failure class may be retried without an operator.
     .DESCRIPTION
-        The single question the outer loop asks before ending a failure pause
+        The single question the outer runner asks before ending a failure pause
         early. An unknown or unregistered class answers $false: a class nobody
         has classified is exactly the one that should stop and be looked at.
     #>
@@ -139,7 +139,7 @@ function Register-RecoveryHandler {
         The handler receives a single hashtable argument with two keys:
           Failure  - the parsed last_failure.json payload
           Context  - shorthand pulled from the payload:
-                       vmName, guestKey, hostType, stepNumber,
+                       vmName, guestKey, hostPlatform, stepNumber,
                        actionVerb, severity, suggestedRecoveries
         and MUST return a hashtable with at minimum:
           Recommendation  one of the values in $script:RecommendationEnum
@@ -152,7 +152,7 @@ function Register-RecoveryHandler {
                           from advisory to active mode)
     .PARAMETER FailureClass
         Value from the canonical FailureClass enum (see
-        Test.SequenceAction.psm1 ValidateSet). Registering for a
+        Test.Action.psm1 ValidateSet). Registering for a
         value outside the enum is allowed -- the enum is enforced at
         emit, not at registration -- but a streaming consumer that
         doesn't know about the new class will fall back to 'unknown'.
@@ -375,7 +375,7 @@ function Invoke-Remediation {
         Context = @{
             vmName               = if ($FailureRecord.Contains('vmName'))         { [string]$FailureRecord['vmName'] }       else { $null }
             guestKey             = if ($FailureRecord.Contains('guestKey'))       { [string]$FailureRecord['guestKey'] }     else { $null }
-            hostType             = if ($FailureRecord.Contains('hostType'))       { [string]$FailureRecord['hostType'] }     else { $null }
+            hostPlatform             = if ($FailureRecord.Contains('hostPlatform'))       { [string]$FailureRecord['hostPlatform'] }     else { $null }
             stepNumber           = if ($FailureRecord.Contains('stepNumber'))     { [int]$FailureRecord['stepNumber'] }      else { 0 }
             actionVerb           = if ($FailureRecord.Contains('actionVerb'))     { [string]$FailureRecord['actionVerb'] }   else { $null }
             severity             = $severity
@@ -474,7 +474,7 @@ function Invoke-Remediation {
     if ($routedFromClass) { $result['RoutedFromFailureClass'] = $routedFromClass }
     # Emit an NDJSON breadcrumb so a stream consumer follows the
     # dispatcher's decision. Schema-validated through Send-CycleEventSafely.
-    # Optional context fields (vmName / guestKey / hostType / actionVerb)
+    # Optional context fields (vmName / guestKey / hostPlatform / actionVerb)
     # are only attached when the originating failure carried them; null
     # values are dropped so the typed-string schema check passes cleanly.
     if (Get-Command Send-CycleEventSafely -ErrorAction SilentlyContinue) {
@@ -489,7 +489,7 @@ function Invoke-Remediation {
             source         = [string]$source
         }
         if ($routedFromClass) { $emit['outerFailureClass'] = [string]$routedFromClass }
-        foreach ($key in @('vmName', 'guestKey', 'hostType', 'actionVerb', 'sequenceName')) {
+        foreach ($key in @('vmName', 'guestKey', 'hostPlatform', 'actionVerb', 'sequenceName')) {
             $val = $ctx.Context[$key]
             if ($val) { $emit[$key] = [string]$val }
         }
@@ -523,7 +523,7 @@ function Invoke-Remediation {
                 # behind -- and presence alone reads as "this cycle was
                 # diagnosed". Stamp the producing run so the archive matches on
                 # identity; a record with no stamp is treated as inherited.
-                runId          = if ($global:__YurunaRunID) { [string]$global:__YurunaRunID } else { '' }
+                runID          = if ($global:__YurunaRunID) { [string]$global:__YurunaRunID } else { '' }
                 failureClass   = $failureClass
                 severity       = $severity
                 recommendation = [string]$result['Recommendation']
@@ -536,7 +536,7 @@ function Invoke-Remediation {
             if ($routedFromClass) { $record['outerFailureClass'] = [string]$routedFromClass }
             # Correlation fields, attached only when the failure carried them so
             # the typed-string consumer never sees a null.
-            foreach ($key in @('vmName', 'guestKey', 'hostType', 'stepNumber', 'actionVerb', 'sequenceName')) {
+            foreach ($key in @('vmName', 'guestKey', 'hostPlatform', 'stepNumber', 'actionVerb', 'sequenceName')) {
                 $val = $ctx.Context[$key]
                 if ($null -ne $val -and "$val" -ne '') { $record[$key] = $val }
             }
@@ -973,6 +973,17 @@ function Register-BuiltinRecoveryHandler {
         }
     }
 
+    Register-RecoveryHandler -FailureClass 'image_media_required' -Handler {
+        param([hashtable]$c)
+        return @{
+            Recommendation = 'operator_intervention_required'
+            Rationale = [string]$c.Failure.description
+            Actions = @(
+                (Format-YurunaOperatorMessage -Key 'remediation.image_media_required_action')
+            )
+        }
+    }
+
     Register-RecoveryHandler -FailureClass 'source_integrity' -Handler {
         param([hashtable]$c)
         return @{
@@ -1142,4 +1153,4 @@ function Register-BuiltinRecoveryHandler {
 # registry primitive's Register being a last-writer-wins map.
 Register-BuiltinRecoveryHandler -Confirm:$false
 
-Export-ModuleMember -Function Get-AutoRemediationAllowList, Test-AutoRemediationAllowed, Register-RecoveryHandler, Get-RecoveryHandler, Get-RegisteredFailureClass, Clear-RecoveryHandler, Invoke-Remediation, Register-BuiltinRecoveryHandler, Get-RecoveryRecommendationName
+Export-ModuleMember -Function Get-AutomaticRepairAllowList, Test-AutomaticRepairAllowed, Register-RecoveryHandler, Get-RecoveryHandler, Get-RegisteredFailureClass, Clear-RecoveryHandler, Invoke-Remediation, Register-BuiltinRecoveryHandler, Get-RecoveryRecommendationName

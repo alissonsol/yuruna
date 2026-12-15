@@ -167,7 +167,7 @@
       // list is readable and no stash can be opened.
       Y.el('td', { class: 'mono' }, Y.el('a', { href: v.permalink, text: v.id, onclick: stop })),
       Y.el('td', { text: v.originalFilename || window.YurunaI18n.t("stash.unnamed") }),
-      Y.el('td', {}, Y.el('span', { class: 'badge ' + (v.local ? 'local' : 'host'), title: Y.guid(v.hostId), text: v.local ? window.YurunaI18n.t("stash.this_host") : Y.shortHost(v.hostId) })),
+      Y.el('td', {}, Y.el('span', { class: 'badge ' + (v.local ? 'local' : 'host'), title: Y.guid(v.hostID), text: v.local ? window.YurunaI18n.t("stash.this_host") : Y.shortHost(v.hostID) })),
       Y.el('td', { text: v.username }),
       Y.el('td', { class: 'num', text: Y.humanSize(v.sizeBytes) }),
       Y.el('td', { text: Y.fmtDate(v.createdAt) }),
@@ -320,9 +320,9 @@
             var entry = row(v);
             rendered.push(entry);
             $('rows').appendChild(entry.tr);
-            if (v.hostId && !seenHosts[v.hostId]) {
-              seenHosts[v.hostId] = true;
-              if (!v.local) { $('host').appendChild(Y.el('option', { value: v.hostId, text: Y.shortHost(v.hostId) })); }
+            if (v.hostID && !seenHosts[v.hostID]) {
+              seenHosts[v.hostID] = true;
+              if (!v.local) { $('host').appendChild(Y.el('option', { value: v.hostID, text: Y.shortHost(v.hostID) })); }
             }
           }
           offset += list.length;

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 426638a9-3c83-4796-8371-fa8298592238
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    The macOS driver's Test-VirtualizationResponsive probe, its utmctl
+    The macOS driver's Invoke-VirtualizationProbe probe, its utmctl
     resolver, the Apple Event wording table, the GUI-session classifier, the
     start-if-stopped verb, and the driver's contract coverage.
 .DESCRIPTION
@@ -68,10 +68,10 @@ Describe 'macOS driver contract coverage' {
         $text = Get-YurunaTestSourceText -Path $script:DriverPath
         $ast = [Management.Automation.Language.Parser]::ParseInput($text, [ref]$null, [ref]$null)
         $exportText = [regex]::Match($text, '(?ms)^Export-ModuleMember -Function.*?(?=^\s*$)').Value
-        $declared = [regex]::Match($text, '(?ms)Assert-YurunaHostContractCoverage -HostType ''macos\.utm''.*?^\)').Value
+        $declared = [regex]::Match($text, '(?ms)Assert-YurunaHostContractCoverage -HostPlatform ''macos\.utm''.*?^\)').Value
         # The accessor returns its array comma-wrapped; assigning it (rather
         # than wrapping the call in @()) yields the verbs themselves.
-        $verbs = Get-YurunaHostContractVerb
+        $verbs = Get-YurunaHostContractCommand
         Assert-True ($verbs.Count -ge 40) 'the contract lists its verbs'
         foreach ($verb in $verbs) {
             $defs = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $verb }, $true))
@@ -113,7 +113,7 @@ Describe 'macOS driver contract coverage' {
     }
 }
 
-Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
+Describe 'Invoke-VirtualizationProbe (host.macos.utm)' {
     BeforeEach {
         if ($script:CanShim) { Reset-MacUtmFakeHost -FakeHost $script:Fake; Enter-MacUtmFakeHost -FakeHost $script:Fake }
     }
@@ -124,10 +124,10 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
     It 'returns the v1 record with every field typed' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
-        $r = Test-VirtualizationResponsive
+        $r = Invoke-VirtualizationProbe
         Assert-StringEqual 'Yuruna.VirtualizationProbe' $r.PSObject.TypeNames[0]
         Assert-Equal 1 $r.schemaVersion
-        Assert-StringEqual 'host.macos.utm' $r.hostType
+        Assert-StringEqual 'host.macos.utm' $r.hostPlatform
         Assert-StringEqual 'Responsive' $r.state
         Assert-StringEqual 'responsive' $r.reason
         Assert-True ($r.started -is [bool] -and $r.started) 'started is a bool and true'
@@ -151,16 +151,16 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
     It 'attaches a typed inventory for zero, one and many VMs' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
-        $zero = Test-VirtualizationResponsive -IncludeInventory
+        $zero = Invoke-VirtualizationProbe -IncludeInventory
         Assert-True $zero.inventory.Listed 'an empty listing with a header is a listing'
         Assert-True ($zero.inventory.Row -is [object[]] -and $zero.inventory.Row.Count -eq 0) 'zero rows stay an array'
         Assert-True ($zero.inventory.Name -is [string[]] -and $zero.inventory.Name.Count -eq 0) 'zero names stay an array'
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'yuruna-stash-service' -Status 'started'
-        $one = Test-VirtualizationResponsive -IncludeInventory
+        $one = Invoke-VirtualizationProbe -IncludeInventory
         Assert-True ($one.inventory.Name -is [string[]] -and $one.inventory.Name.Count -eq 1) 'one name stays an array'
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'test vm with spaces' -Status 'started'
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'stopped-vm' -Status 'stopped'
-        $many = Test-VirtualizationResponsive -IncludeInventory
+        $many = Invoke-VirtualizationProbe -IncludeInventory
         Assert-Equal 3 $many.inventory.Row.Count
         Assert-Equal 2 $many.inventory.Name.Count
         Assert-True ($many.inventory.Name -contains 'test vm with spaces') 'a name with spaces is kept whole'
@@ -174,7 +174,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         Assert-StringEqual 'bundle' $resolved.Source
         Assert-False $resolved.LinkOnPath 'the link is reported missing'
         Assert-True $resolved.BundlePresent 'the bundle copy is found'
-        $r = Test-VirtualizationResponsive
+        $r = Invoke-VirtualizationProbe
         Assert-StringEqual 'Responsive' $r.state
         Assert-StringEqual 'bundle' $r.evidence.utmctlSource
         Assert-Equal 0 (Get-Call 'sudo').Count -Because 'resolving never repairs the link'
@@ -183,7 +183,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
     It 'reports missing-client without launching anything when utmctl is nowhere' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Use-FakeHost -Utmctl 'missing'
-        $r = Test-VirtualizationResponsive
+        $r = Invoke-VirtualizationProbe
         Assert-StringEqual 'Undetermined' $r.state
         Assert-StringEqual 'missing-client' $r.reason
         Assert-False $r.started
@@ -195,7 +195,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Use-FakeHost -SessionKind $Kind
         Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
-        $r = Test-VirtualizationResponsive
+        $r = Invoke-VirtualizationProbe
         Assert-StringEqual 'Undetermined' $r.state
         Assert-StringEqual 'no-session' $r.reason
         Assert-Equal 0 (Get-Call 'utmctl').Count -Because 'no Apple Event from a session that cannot answer a dialog'
@@ -205,7 +205,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         # Another user's UTM is not this user's.
         Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 700 -Name 'UTM' -Uid '502'
-        $r = Test-VirtualizationResponsive
+        $r = Invoke-VirtualizationProbe
         Assert-StringEqual 'Unresponsive' $r.state
         Assert-StringEqual 'app-stopped' $r.reason
         Assert-StringEqual 'absent' $r.evidence.appState
@@ -218,7 +218,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
     It 'still probes when the census cannot be read' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'pgrep.mode' -Value 'fail'
-        $r = Test-VirtualizationResponsive
+        $r = Invoke-VirtualizationProbe
         Assert-StringEqual 'unknown' $r.evidence.appState
         Assert-StringEqual 'Responsive' $r.state -Because 'an unknown census is not absence'
         Assert-Equal 1 (Get-Call 'utmctl').Count
@@ -240,7 +240,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'list.mode' -Value $Mode
-        $r = Test-VirtualizationResponsive
+        $r = Invoke-VirtualizationProbe
         Assert-StringEqual $State $r.state "mode $Mode"
         Assert-StringEqual $Reason $r.reason "mode $Mode"
         if ($Mode -eq 'big') { Assert-True $r.evidence.outputTruncated 'the cut output is reported' }
@@ -252,7 +252,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'list.mode' -Value 'hang'
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        $r = Test-VirtualizationResponsive -TimeoutSeconds 2
+        $r = Invoke-VirtualizationProbe -TimeoutSeconds 2
         Assert-True ($sw.Elapsed.TotalSeconds -lt 6) "bounded ($($sw.Elapsed.TotalSeconds) s)"
         Assert-StringEqual 'Undetermined' $r.state
         Assert-StringEqual 'timeout' $r.reason
@@ -264,13 +264,13 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'list.mode' -Value 'hang'
-        $unrecorded = Test-VirtualizationResponsive -TimeoutSeconds 1 -Corroborate -DialogWindowSeconds 0
+        $unrecorded = Invoke-VirtualizationProbe -TimeoutSeconds 1 -Corroborate -DialogWindowSeconds 0
         Assert-StringEqual 'Undetermined' $unrecorded.state
         Assert-StringEqual 'timeout' $unrecorded.reason
         Assert-StringEqual 'unknown' $unrecorded.evidence.automationGrant
         Assert-Equal 2 (Get-Call 'utmctl').Count -Because 'a second probe was issued after the window'
         $subject = Invoke-InDriver { Get-UtmAutomationSubject }
-        $recorded = Test-VirtualizationResponsive -TimeoutSeconds 1 -Corroborate -DialogWindowSeconds 0 -RecordedAutomationSubject @('other', $subject)
+        $recorded = Invoke-VirtualizationProbe -TimeoutSeconds 1 -Corroborate -DialogWindowSeconds 0 -RecordedAutomationSubject @('other', $subject)
         Assert-StringEqual 'Unresponsive' $recorded.state
         Assert-StringEqual 'timeout' $recorded.reason
         Assert-True $recorded.corroborated
@@ -284,7 +284,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         # The uid read behind the subject fails; the census reads after it answer.
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'id.queue' -Value 'fail'
         $unknownSubject = "uid=unknown;bundle=$($env:__CFBundleIdentifier);term=$($env:TERM_PROGRAM)"
-        $r = Test-VirtualizationResponsive -TimeoutSeconds 1 -Corroborate -DialogWindowSeconds 0 -RecordedAutomationSubject @($unknownSubject)
+        $r = Invoke-VirtualizationProbe -TimeoutSeconds 1 -Corroborate -DialogWindowSeconds 0 -RecordedAutomationSubject @($unknownSubject)
         Assert-StringEqual $unknownSubject $r.automationSubject
         Assert-StringEqual 'running' $r.evidence.appState -Because 'the census itself had a uid'
         Assert-StringEqual 'unknown' $r.evidence.automationGrant
@@ -318,7 +318,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'list.queue' -Value "timeout-text`n$Second"
         $subject = Invoke-InDriver { Get-UtmAutomationSubject }
-        $r = Test-VirtualizationResponsive -Corroborate -DialogWindowSeconds 0 -RecordedAutomationSubject $subject
+        $r = Invoke-VirtualizationProbe -Corroborate -DialogWindowSeconds 0 -RecordedAutomationSubject $subject
         Assert-StringEqual $State $r.state
         Assert-StringEqual $Reason $r.reason
         Assert-Equal ($State -eq 'Unresponsive') $r.corroborated
@@ -330,7 +330,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'list.mode' -Value 'hang'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'pgrep.queue' -Value "normal`nnormal`nnone`nnone"
         $subject = Invoke-InDriver { Get-UtmAutomationSubject }
-        $r = Test-VirtualizationResponsive -TimeoutSeconds 1 -Corroborate -DialogWindowSeconds 0 -RecordedAutomationSubject $subject
+        $r = Invoke-VirtualizationProbe -TimeoutSeconds 1 -Corroborate -DialogWindowSeconds 0 -RecordedAutomationSubject $subject
         Assert-StringEqual 'Unresponsive' $r.state
         Assert-StringEqual 'app-stopped' $r.reason
         Assert-Equal 1 (Get-Call 'utmctl').Count -Because 'no second Apple Event once UTM is gone'
@@ -340,10 +340,10 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'list.mode' -Value 'hang'
-        $deadline = New-YurunaDeadline -TotalMilliseconds 6000
+        $deadline = New-YurunaDeadline -TotalMs 6000
         $subject = Invoke-InDriver { Get-UtmAutomationSubject }
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        $r = Test-VirtualizationResponsive -TimeoutSeconds 1 -Deadline $deadline -Corroborate -DialogWindowSeconds 30 -RecordedAutomationSubject $subject
+        $r = Invoke-VirtualizationProbe -TimeoutSeconds 1 -Deadline $deadline -Corroborate -DialogWindowSeconds 30 -RecordedAutomationSubject $subject
         Assert-True ($sw.Elapsed.TotalSeconds -lt 8) 'the window is not waited out past the deadline'
         Assert-StringEqual 'Undetermined' $r.state
         Assert-StringEqual 'timeout' $r.reason
@@ -354,7 +354,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 600 -Name 'UTM'
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'test-guest-01' -Status 'stopped'
-        $r = Test-VirtualizationResponsive
+        $r = Invoke-VirtualizationProbe
         Assert-StringEqual 'Responsive' $r.state
         Assert-False $r.evidence.lifecycle.attempted 'no verb was sent'
         Assert-StringEqual 'not-attempted' $r.evidence.lifecycle.outcome
@@ -363,7 +363,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
 
     It 'launches nothing with under one second left' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
-        $r = Test-VirtualizationResponsive -Deadline (New-YurunaDeadline -TotalMilliseconds 500)
+        $r = Invoke-VirtualizationProbe -Deadline (New-YurunaDeadline -TotalMs 500)
         Assert-StringEqual 'Undetermined' $r.state
         Assert-StringEqual 'deadline-exhausted' $r.reason
         Assert-True $r.deadlineExhausted
@@ -371,7 +371,7 @@ Describe 'Test-VirtualizationResponsive (host.macos.utm)' {
     }
 }
 
-Describe 'Test-VirtualizationResponsive -LifecycleProbe (host.macos.utm)' -Tag 'Host:linux,macos' {
+Describe 'Invoke-VirtualizationProbe -LifecycleProbe (host.macos.utm)' -Tag 'Host:linux,macos' {
     BeforeEach {
         if ($script:CanShim) {
             Reset-MacUtmFakeHost -FakeHost $script:Fake
@@ -386,7 +386,7 @@ Describe 'Test-VirtualizationResponsive -LifecycleProbe (host.macos.utm)' -Tag '
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'test-guest-01' -Status 'stopped'
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'yuruna-stash-service' -Status 'started'
-        $r = Test-VirtualizationResponsive -LifecycleProbe -LifecycleProbePrefix @('test-')
+        $r = Invoke-VirtualizationProbe -LifecycleProbe -LifecycleProbePrefix @('test-')
         Assert-StringEqual 'Responsive' $r.state
         Assert-StringEqual 'responsive' $r.reason
         Assert-True $r.evidence.lifecycle.attempted 'the verb was sent'
@@ -403,7 +403,7 @@ Describe 'Test-VirtualizationResponsive -LifecycleProbe (host.macos.utm)' -Tag '
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'test-guest-01' -Status 'stopped'
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'amisad-build' -Status 'stopped'
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'amisad-core' -Status 'started'
-        $r = Test-VirtualizationResponsive -LifecycleProbe -LifecycleProbePrefix @('AMISAD-')
+        $r = Invoke-VirtualizationProbe -LifecycleProbe -LifecycleProbePrefix @('AMISAD-')
         Assert-StringEqual 'amisad-build' $r.evidence.lifecycle.vmName 'the prefix match wins, case-insensitively'
         $stops = @(Get-StopCall)
         Assert-Equal 1 $stops.Count
@@ -414,7 +414,7 @@ Describe 'Test-VirtualizationResponsive -LifecycleProbe (host.macos.utm)' -Tag '
     It 'skips the verb, says so, and lets the listing stand when nothing is stopped' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'yuruna-stash-service' -Status 'started'
-        $r = Test-VirtualizationResponsive -LifecycleProbe
+        $r = Invoke-VirtualizationProbe -LifecycleProbe
         Assert-StringEqual 'Responsive' $r.state
         Assert-False $r.evidence.lifecycle.attempted
         Assert-StringEqual 'skipped-no-stopped-vm' $r.evidence.lifecycle.outcome
@@ -425,7 +425,7 @@ Describe 'Test-VirtualizationResponsive -LifecycleProbe (host.macos.utm)' -Tag '
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'test-guest-01' -Status 'stopped'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'stop.mode' -Value 'refuse'
-        $r = Test-VirtualizationResponsive -LifecycleProbe
+        $r = Invoke-VirtualizationProbe -LifecycleProbe
         Assert-StringEqual 'Responsive' $r.state
         Assert-StringEqual 'responsive' $r.evidence.lifecycle.outcome
         Assert-Equal 1 $r.evidence.lifecycle.exitCode -Because 'the refusal exit code is on record'
@@ -441,7 +441,7 @@ Describe 'Test-VirtualizationResponsive -LifecycleProbe (host.macos.utm)' -Tag '
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'test-guest-01' -Status 'stopped'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'stop.mode' -Value $Mode
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        $r = Test-VirtualizationResponsive -LifecycleProbe -TimeoutSeconds 1
+        $r = Invoke-VirtualizationProbe -LifecycleProbe -TimeoutSeconds 1
         Assert-True ($sw.Elapsed.TotalSeconds -lt 6) "bounded ($($sw.Elapsed.TotalSeconds) s)"
         Assert-StringEqual 'Undetermined' $r.state
         Assert-StringEqual 'timeout' $r.reason
@@ -457,7 +457,7 @@ Describe 'Test-VirtualizationResponsive -LifecycleProbe (host.macos.utm)' -Tag '
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'test-guest-01' -Status 'stopped'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'stop.mode' -Value 'timeout-text'
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        $r = Test-VirtualizationResponsive -LifecycleProbe -TimeoutSeconds 1 -Corroborate -DialogWindowSeconds 120 -LifecycleRetryWindowSeconds 0
+        $r = Invoke-VirtualizationProbe -LifecycleProbe -TimeoutSeconds 1 -Corroborate -DialogWindowSeconds 120 -LifecycleRetryWindowSeconds 0
         Assert-True ($sw.Elapsed.TotalSeconds -lt 10) "the lifecycle retry window, not the dialog window, paced it ($($sw.Elapsed.TotalSeconds) s)"
         Assert-StringEqual 'Unresponsive' $r.state
         Assert-StringEqual 'timeout' $r.reason
@@ -472,7 +472,7 @@ Describe 'Test-VirtualizationResponsive -LifecycleProbe (host.macos.utm)' -Tag '
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'test-guest-01' -Status 'stopped'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'stop.queue' -Value 'timeout-text'
-        $r = Test-VirtualizationResponsive -LifecycleProbe -TimeoutSeconds 1 -Corroborate -LifecycleRetryWindowSeconds 0
+        $r = Invoke-VirtualizationProbe -LifecycleProbe -TimeoutSeconds 1 -Corroborate -LifecycleRetryWindowSeconds 0
         Assert-StringEqual 'Responsive' $r.state
         Assert-False $r.corroborated
         Assert-StringEqual 'responsive' $r.evidence.lifecycle.outcome
@@ -483,7 +483,7 @@ Describe 'Test-VirtualizationResponsive -LifecycleProbe (host.macos.utm)' -Tag '
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'test-guest-01' -Status 'stopped'
         Set-MacUtmFakeState -FakeHost $script:Fake -Key 'list.mode' -Value 'hang'
-        $r = Test-VirtualizationResponsive -LifecycleProbe -TimeoutSeconds 1 -Corroborate -DialogWindowSeconds 0
+        $r = Invoke-VirtualizationProbe -LifecycleProbe -TimeoutSeconds 1 -Corroborate -DialogWindowSeconds 0
         Assert-StringEqual 'Undetermined' $r.state
         Assert-StringEqual 'timeout' $r.reason
         Assert-StringEqual 'not-attempted' $r.evidence.lifecycle.outcome 'no listing, no verb'
@@ -671,7 +671,7 @@ Describe 'Start-VirtualizationServiceIfStopped (host.macos.utm)' -Tag 'Host:linu
 
     It 'refuses with no time left or no client' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because 'the stand-in tools are POSIX shell scripts'; return }
-        $late = Start-VirtualizationServiceIfStopped -Deadline (New-YurunaDeadline -TotalMilliseconds 300) -Confirm:$false
+        $late = Start-VirtualizationServiceIfStopped -Deadline (New-YurunaDeadline -TotalMs 300) -Confirm:$false
         Assert-StringEqual 'refused' $late.outcome
         Assert-StringEqual 'deadline-exhausted' $late.reason
         Assert-Equal 0 (Get-MacUtmFakeCall -FakeHost $script:Fake).Count

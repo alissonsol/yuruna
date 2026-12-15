@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c9925e-2253-438b-b583-954a89683f39
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@
     all-rungs-failed fallback manifest, not merely the first rung that produced
     output.
 .DESCRIPTION
-    Behavioral tests exercise the module-private Select-MoreInformativeDiagResult
+    Behavioral tests exercise the module-private Select-LongestDiagnosticOutput
     picker in module scope (so a private helper stays private). In the running
     function only the two SSH rungs carry .output; the console rung POSTs its
     capture to disk and returns output='', so it is never a picker candidate. AST
@@ -41,7 +41,7 @@ function Invoke-DiagPicker {
     param($Current, $Candidate)
     & (Get-Module Test.Diagnostic) {
         param($c, $cand)
-        Select-MoreInformativeDiagResult -Current $c -Candidate $cand
+        Select-LongestDiagnosticOutput -Current $c -Candidate $cand
     } $Current $Candidate
 }
 
@@ -64,19 +64,19 @@ function Get-LastResultOutputReadCount {
 function Get-PickerInvokeCount {
     @((Get-DiagModuleAst).FindAll({ param($n)
         $n -is [System.Management.Automation.Language.CommandAst] -and
-        $n.GetCommandName() -eq 'Select-MoreInformativeDiagResult'
+        $n.GetCommandName() -eq 'Select-LongestDiagnosticOutput'
     }, $true)).Count
 }
 function Get-PickerDefCount {
     @((Get-DiagModuleAst).FindAll({ param($n)
         $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
-        $n.Name -eq 'Select-MoreInformativeDiagResult'
+        $n.Name -eq 'Select-LongestDiagnosticOutput'
     }, $true)).Count
 }
 
 }
 
-Describe 'Select-MoreInformativeDiagResult keeps the fuller failed-rung capture' {
+Describe 'Select-LongestDiagnosticOutput keeps the fuller failed-rung capture' {
     It 'keeps the rung that captured more error text' {
         # Only the two SSH rungs (key-ssh, password-ssh) ever reach the picker
         # with real output; they are ranked by captured length.

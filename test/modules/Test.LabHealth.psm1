@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 420e9e53-94d9-42df-aca1-6b21310676a8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@ $script:LabHoldSidecarFileName  = 'lab-hold.json'
 $script:LabHoldReleaseFileName  = 'control.lab-hold-release'
 
 # Ceiling on hold re-probes, deliberately compiled in rather than only
-# configurable. At up to 59 s per attempt (Get-PollDelay's cap) 999 attempts is
+# configurable. At up to 59 s per attempt (Get-PollDelayMs's cap) 999 attempts is
 # about sixteen hours: longer than any plausible service rebuild, host reboot or
 # overnight network repair, and short enough that a lab abandoned on a Friday
 # has produced a failure record by Saturday instead of a host that looks alive
@@ -824,7 +824,7 @@ function Wait-LabHealthy {
         if (Test-LabHoldReleaseRequested) { $outcome = 'released'; break }
 
         $attempt++
-        if (-not $NoSleep) { Start-Sleep -Milliseconds (Get-LabHoldPollDelay -Attempt $attempt) }
+        if (-not $NoSleep) { Start-Sleep -Milliseconds (Get-LabHoldPollDelayMs -Attempt $attempt) }
 
         Clear-LabHealthVerdictCache -Confirm:$false
         $verdict = Test-LabHealth -Config $Config -Force
@@ -873,12 +873,12 @@ function Wait-LabHealthy {
     }
 }
 
-function Get-LabHoldPollDelay {
+function Get-LabHoldPollDelayMs {
     <#
     .SYNOPSIS
         Milliseconds to wait before the next hold re-probe.
     .DESCRIPTION
-        Get-PollDelay when it is loaded -- the same 59 s-capped exponential with
+        Get-PollDelayMs when it is loaded -- the same 59 s-capped exponential with
         proportional jitter the step-pause loop already polls with, so a hold
         wakes to see a recovered service within a minute however long it has
         been waiting. Falls back to a flat 5 s only where that module is absent,
@@ -888,10 +888,12 @@ function Get-LabHoldPollDelay {
     .OUTPUTS
         [int] milliseconds.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
+        Justification = 'Ms specifies the unit of one duration.')]
     [CmdletBinding()]
     [OutputType([int])]
     param([int]$Attempt = 1)
-    if (Get-Command Get-PollDelay -ErrorAction SilentlyContinue) { return [int](Get-PollDelay -Attempt $Attempt) }
+    if (Get-Command Get-PollDelayMs -ErrorAction SilentlyContinue) { return [int](Get-PollDelayMs -Attempt $Attempt) }
     return 5000
 }
 
@@ -917,8 +919,8 @@ function Invoke-LabHealthGate {
         Step label.
     .PARAMETER Config
         Parsed test.config.yml.
-    .PARAMETER HostType
-        Host type, for the failure record.
+    .PARAMETER HostPlatform
+        Host platform, for the failure record.
     .PARAMETER Stage
         Stage name recorded on the failure.
     .PARAMETER WriteAction
@@ -935,7 +937,7 @@ function Invoke-LabHealthGate {
     param(
         [Parameter(Mandatory)][string]$Label,
         [AllowNull()]$Config,
-        [string]$HostType = '',
+        [string]$HostPlatform = '',
         [string]$Stage = 'lab-health',
         [scriptblock]$WriteAction,
         [scriptblock]$CheckAbort,
@@ -963,7 +965,7 @@ function Invoke-LabHealthGate {
         if (Get-Command Write-CycleInfraFailure -ErrorAction SilentlyContinue) {
             try {
                 Write-CycleInfraFailure -Stage $Stage -FailureClass 'lab_dependency_down' -Severity 'hard' `
-                    -GuestKey '(orchestration)' -VMName '' -ErrorMessage $message -HostType $HostType `
+                    -GuestKey '(orchestration)' -VMName '' -ErrorMessage $message -HostPlatform $HostPlatform `
                     -DependencyFailures $result.Down
             } catch {
                 Write-Verbose "Invoke-LabHealthGate: no failure record written -- $($_.Exception.Message)"
@@ -989,4 +991,4 @@ Export-ModuleMember -Function `
     Get-LabHealthProbeSet, Test-LabHealth, Clear-LabHealthVerdictCache, `
     Get-LabHoldPath, Set-LabHold, Clear-LabHold, Test-LabHoldReleaseRequested, `
     New-LabHealthEvent, Format-LabHoldSummary, Wait-LabHealthy, `
-    Get-LabHoldPollDelay, Invoke-LabHealthGate
+    Get-LabHoldPollDelayMs, Invoke-LabHealthGate

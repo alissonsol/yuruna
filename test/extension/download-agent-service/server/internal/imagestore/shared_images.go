@@ -51,7 +51,7 @@ func acquisitionKey(id ImageID, variant string) string {
 		codename, _ := CodenameFor(id.ImageKey)
 		recipe = "https://cloud-images.ubuntu.com/" + codename + "/current/SHA256SUMS"
 	case FamilyAmazonLinux:
-		dir, suffix, _ := al2023PlatformDir(id.HostType, id.Arch)
+		dir, suffix, _ := al2023PlatformDir(id.HostPlatform, id.Arch)
 		recipe = "https://cdn.amazonlinux.com/al2023/os-images/latest/" + dir + "/" + suffix + ".sha256"
 	case FamilyWindows11:
 		recipe = windows11Page(id.Arch) + "/" + strings.Join(windows11Selections(id.Arch), "/")
@@ -262,7 +262,7 @@ func readResults(group, key string, files []os.DirEntry) ([]sharedResult, error)
 		if len(results) > 0 {
 			previous = filepath.Base(results[len(results)-1].record)
 		}
-		id := ImageID{HostType: r.Sidecar.HostType, ImageKey: r.Sidecar.ImageKey, Arch: r.Sidecar.Arch, Variant: r.Sidecar.Variant}
+		id := ImageID{HostPlatform: r.Sidecar.HostPlatform, ImageKey: r.Sidecar.ImageKey, Arch: r.Sidecar.Arch, Variant: r.Sidecar.Variant}
 		if i != uint64(len(results)+1) || r.Key != key || r.Replaces != previous || !attemptPattern.MatchString(r.Attempt) ||
 			!ValidGenerationName(r.Generation) || !ValidGenerationName(r.Sidecar.UpstreamFilename) ||
 			!isHex64(r.Sidecar.SHA256) || r.Sidecar.ByteCount <= 0 ||
@@ -671,7 +671,7 @@ func (s *sharedStore) revalidate(ctx context.Context, r sharedResult) error {
 	})
 }
 
-// A recipe can serve several host types. Keep the on-share facts separate
+// A recipe can serve several host platforms. Keep the on-share facts separate
 // from the requesting host's identity, file URL and live refresh progress.
 type sharedKeyView struct {
 	entry   Entry
@@ -787,7 +787,7 @@ func (s *sharedStore) open(id ImageID, generation string) (*os.File, os.FileInfo
 	if !ValidGenerationName(generation) {
 		return nil, nil, os.ErrNotExist
 	}
-	for _, arch := range ArchesForHostType(id.HostType) {
+	for _, arch := range ArchitecturesForHostPlatform(id.HostPlatform) {
 		id.Arch, id.Variant = arch, VariantStable
 		if !Supported(id) {
 			continue

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ea8af8-5cff-4141-a7b1-74224e2ce4d0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -14,7 +14,7 @@ BeforeAll {
     $script:hostID = '42abcdef0123456789abcdef01234567'
     $script:peerID = '42bbbbbb0123456789abcdef01234567'
     $repoRoot = Split-Path (Split-Path $PSScriptRoot)
-    $source = Get-Content -Raw (Join-Path $repoRoot 'test/pool/Remove-HostFromPool.ps1')
+    $source = Get-Content -Raw (Join-Path $repoRoot 'test/pool/Remove-PoolMembership.ps1')
     $ast = [Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
     # Run the actual parameter contract and all validation/mutation/save code in
     # a child. Only git transport and entrypoint discovery are fixture stubs.
@@ -51,8 +51,8 @@ function Publish-YurunaPoolDocChange {
         $null = New-Item -ItemType Directory -Path $dir
         $members = @($script:peerID)
         if ($Member) { $members += $script:hostID }
-        $doc = [ordered]@{ schemaVersion = 2; pools = @([ordered]@{ poolId = 'lab'; poolGuid = '42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; members = $members }) }
-        if ($Policy) { $doc['autoEnrollment'] = [ordered]@{ enabled = $true; targetPoolId = 'lab'; excluded = @($script:peerID) } }
+        $doc = [ordered]@{ schemaVersion = 2; pools = @([ordered]@{ poolID = 'lab'; poolGuid = '42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; members = $members }) }
+        if ($Policy) { $doc['autoEnrollment'] = [ordered]@{ enabled = $true; targetPoolID = 'lab'; excluded = @($script:peerID) } }
         Set-Content -LiteralPath (Join-Path $dir 'pools.yml') -Value (ConvertTo-Yaml $doc)
         return $dir
     }

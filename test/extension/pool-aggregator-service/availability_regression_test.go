@@ -27,7 +27,7 @@ func TestPoolStatsRejectsEitherFailedLegWithoutCaching(t *testing.T) {
 					http.Error(w, "rate limited", http.StatusTooManyRequests)
 					return
 				}
-				fmt.Fprint(w, `{"data":{"result":[{"metric":{"hostId":"h1"},"value":[1,"7"]}]}}`)
+				fmt.Fprint(w, `{"data":{"result":[{"metric":{"hostID":"h1"},"value":[1,"7"]}]}}`)
 			}))
 			defer stub.Close()
 			s := newStatsState(stub.URL)
@@ -74,7 +74,7 @@ func TestReapedAndForgottenHostsLoseFootprint(t *testing.T) {
 	s := newPoolState("default", 8080)
 	now := time.Now()
 	s.hostTtl = time.Hour
-	s.view().Hosts["old"] = &hostView{HostId: "old", LastSeenUnixMs: now.Add(-2 * time.Hour).UnixMilli()}
+	s.view().Hosts["old"] = &hostView{HostID: "old", LastSeenUnixMs: now.Add(-2 * time.Hour).UnixMilli()}
 	s.view().SetFootprint("old", addressFootprintView{Distinct: 4})
 	s.countCycles("old", 3, 0)
 	s.pollOnce(nil, "missing-squid-log", "", now)
@@ -90,7 +90,7 @@ func TestReapedAndForgottenHostsLoseFootprint(t *testing.T) {
 		t.Fatal(body)
 	}
 	for _, line := range strings.Split(body, "\n") {
-		if strings.HasPrefix(line, "yuruna_pool_host_address_") && strings.Contains(line, `hostId="old"`) {
+		if strings.HasPrefix(line, "yuruna_pool_host_address_") && strings.Contains(line, `hostID="old"`) {
 			t.Fatalf("reaped metric: %s", line)
 		}
 	}

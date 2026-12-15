@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42311ad0-61e0-4919-8d94-c9e0e25c84a4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -230,7 +230,7 @@ function Write-NotificationDelivery {
 #>
 function Format-FailureMessage {
     param(
-        [string]$HostType,
+        [string]$HostPlatform,
         [string]$Hostname,
         [string]$GuestKey,
         [string]$StepName,
@@ -240,7 +240,7 @@ function Format-FailureMessage {
         [hashtable]$EventData = $null
     )
     $body = Format-YurunaOperatorMessage -Key 'notification.failure_body' -Arguments @{
-        host = $HostType; machine = $Hostname; guest = $GuestKey; step = $StepName
+        host = $HostPlatform; machine = $Hostname; guest = $GuestKey; step = $StepName
         error = $ErrorMessage; cycleStart = $CycleStartTimeUtc; commit = $GitCommit; time = [datetime]::UtcNow
     }
 
@@ -326,13 +326,13 @@ function Get-FailureEventData {
     [OutputType([hashtable])]
     param(
         [string]$CycleFolder,
-        [string]$HostType,
+        [string]$HostPlatform,
         [string]$Hostname,
         [string]$GuestKey,
         # The failing guest's VM name -- the folder its own copy of the record is
         # mirrored into. Selects which record to read; it is never written into
         # the payload, so a caller that supplies it still gets the record's own
-        # fields, overridden only by what it passes for -GuestKey / -HostType.
+        # fields, overridden only by what it passes for -GuestKey / -HostPlatform.
         [string]$VMName,
         [string]$StepName,
         [string]$ErrorMessage,
@@ -399,7 +399,7 @@ function Get-FailureEventData {
     # Cycle-level context the failure file does not record. Set even
     # when fields are empty so consumers see a consistent shape.
     $payload['cycleStartTimeUtc']       = $CycleStartTimeUtc
-    $payload['hostType']      = if ($HostType) { $HostType } else { $payload['hostType'] }
+    $payload['hostPlatform']      = if ($HostPlatform) { $HostPlatform } else { $payload['hostPlatform'] }
     $payload['hostname']      = $Hostname
     $payload['guestKey']      = if ($GuestKey) { $GuestKey } else { $payload['guestKey'] }
     $payload['stepName']      = if ($StepName) { $StepName } else { $payload['actionVerb'] }
@@ -442,9 +442,9 @@ function Get-FailureEventData {
     Builds the failure-notification body and dispatches it for a cycle failure.
 .DESCRIPTION
     Collapses the duplicated "format the body, then Send-Notification" unit
-    shared by the cycle-failure sites in Invoke-TestRunnerInnerLoop.ps1 into one
+    shared by the cycle-failure sites in Invoke-InnerRunner.ps1 into one
     place. Owns ONLY that build-body-and-send step: the fixed EventCode
-    'cycle.failure', the fixed subject prefix "Yuruna Test: FAIL on <HostType>
+    'cycle.failure', the fixed subject prefix "Yuruna Test: FAIL on <HostPlatform>
     / " with the caller-supplied -SubjectSuffix appended, Format-FailureMessage
     (the human body plus its JSON trailer), and Send-Notification.
 
@@ -488,8 +488,8 @@ function Get-FailureEventData {
 function Send-CycleFailureNotification {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][string]$HostType,
-        # Subject tail after "Yuruna Test: FAIL on <HostType> / ".
+        [Parameter(Mandatory)][string]$HostPlatform,
+        # Subject tail after "Yuruna Test: FAIL on <HostPlatform> / ".
         # GitPull | ProjectClone | "<FailedGuest> / <FailedStep>".
         [Parameter(Mandatory)][string]$SubjectSuffix,
         [string]$GuestKey,
@@ -512,7 +512,7 @@ function Send-CycleFailureNotification {
     $payload = $EventData
     if (-not $payload) {
         $payload = Get-FailureEventData `
-            -HostType            $HostType `
+            -HostPlatform            $HostPlatform `
             -Hostname            $machineName `
             -GuestKey            $GuestKey `
             -StepName            $StepName `
@@ -524,7 +524,7 @@ function Send-CycleFailureNotification {
             -DefaultSeverity     $DefaultSeverity
     }
     $body = Format-FailureMessage `
-        -HostType     $HostType `
+        -HostPlatform     $HostPlatform `
         -Hostname     $machineName `
         -GuestKey     $GuestKey `
         -StepName     $StepName `
@@ -539,7 +539,7 @@ function Send-CycleFailureNotification {
     # is bounded (the Resend extension POSTs with -TimeoutSec 30, per subscriber),
     # so a synchronous send adds a bounded delay, never an unbounded stall.
     Send-YurunaNotification -EventCode    'cycle.failure' `
-                      -EventMessage (Format-YurunaOperatorMessage -Key 'notification.failure_subject' -Arguments @{ host = $HostType; subject = $SubjectSuffix }) `
+                      -EventMessage (Format-YurunaOperatorMessage -Key 'notification.failure_subject' -Arguments @{ host = $HostPlatform; subject = $SubjectSuffix }) `
                       -EventNote    $body `
                       -EventData    $payload `
                       -Synchronous

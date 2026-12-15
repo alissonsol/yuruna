@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e93b58-71a4-4c60-b3d7-2f8a1e604c93
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -155,7 +155,7 @@ Describe 'every caller' {
                 }, $true)
             foreach ($c in $commands) {
                 # The command's OWN tokens. A CommandAst's extent swallows any
-                # script block passed to it, so `Restore-Knob -Apply { ... }`
+                # script block passed to it, so `Restore-CapturedSetting -Apply { ... }`
                 # matches on whatever its body happens to mention -- prose about
                 # this very trap included. String constants inside the elements
                 # are collected too, or the argument-array spelling

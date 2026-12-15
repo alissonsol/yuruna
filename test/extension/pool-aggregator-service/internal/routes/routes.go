@@ -58,66 +58,66 @@ const (
 	// the coordinate lookup a host uses to find a service it does not run
 	// itself.
 	PoolControlServiceArea = "pool-control-service"
-	// Host types that run the Windows exporter. Every other type is simply absent from
+	// Host platforms that run the Windows exporter. Every other type is simply absent from
 	// the scrape document: listing a host nothing answers on would mark a target
 	// down for as long as the host exists.
-	windowsHostTypePrefix = "host.windows."
+	windowsHostPlatformPrefix = "host.windows."
 )
 
 // Config is what the routes read from the collector's settings, plus the
 // collector's own hooks: the history backfill's cycle index and listing parser,
 // and the pool-stats cache that the identity handover invalidates.
 type Config struct {
-	State            *poolstate.State
-	Pool             string
-	AuthToken        string // the internal authentication key; empty disables every route it gates
-	LokiURL          string
-	HTTPClient       *http.Client
-	LabRotate        time.Duration
-	Outbox           *loki.Outbox
-	RepairTTL        time.Duration
-	AnnounceTTL      time.Duration
-	IncidentN        int
-	IncidentWindow   time.Duration
-	CrossWindow      time.Duration
-	ArchiveRoot      string
-	HostMetricsPort  int
-	DeepLinkLookback time.Duration
-	FolderByIndex    func(hostID string, t time.Time) string
-	ParseListing     func(body string) (leaves, buckets []string)
-	CachedPoolStats  func(window string) (epoch uint64, payload []byte, hit bool)
-	CachePoolStats   func(window string, epoch uint64, payload []byte)
+	State                     *poolstate.State
+	Pool                      string
+	InternalAuthenticationKey string // the internal authentication key; empty disables every route it gates
+	LokiURL                   string
+	HTTPClient                *http.Client
+	LabRotate                 time.Duration
+	Outbox                    *loki.Outbox
+	RepairTTL                 time.Duration
+	AnnounceTTL               time.Duration
+	IncidentN                 int
+	IncidentWindow            time.Duration
+	CrossWindow               time.Duration
+	ArchiveRoot               string
+	HostMetricsPort           int
+	DeepLinkLookback          time.Duration
+	FolderByIndex             func(hostID string, t time.Time) string
+	ParseListing              func(body string) (leaves, buckets []string)
+	CachedPoolStats           func(window string) (epoch uint64, payload []byte, hit bool)
+	CachePoolStats            func(window string, epoch uint64, payload []byte)
 }
 
 // Server answers the routes for one Config.
 type Server struct {
 	feed.Sender
-	st                   *poolstate.State
-	pool                 string
-	authToken            string
-	lokiURL              string
-	httpClient           *http.Client
-	labRotate            time.Duration
-	outbox               *loki.Outbox
-	repairTTL            time.Duration
-	announceTtl          time.Duration
-	incidentN            int
-	incidentWin          time.Duration
-	crossWin             time.Duration
-	archiveRoot          string
-	hostMetricsPort      int
-	deepLinkLookback     time.Duration
-	resolveFolderByIndex func(hostID string, t time.Time) string
-	parseListing         func(body string) (leaves, buckets []string)
-	cachedPoolStats      func(window string) (epoch uint64, payload []byte, hit bool)
-	cachePoolStats       func(window string, epoch uint64, payload []byte)
+	st                        *poolstate.State
+	pool                      string
+	internalAuthenticationKey string
+	lokiURL                   string
+	httpClient                *http.Client
+	labRotate                 time.Duration
+	outbox                    *loki.Outbox
+	repairTTL                 time.Duration
+	announceTtl               time.Duration
+	incidentN                 int
+	incidentWin               time.Duration
+	crossWin                  time.Duration
+	archiveRoot               string
+	hostMetricsPort           int
+	deepLinkLookback          time.Duration
+	resolveFolderByIndex      func(hostID string, t time.Time) string
+	parseListing              func(body string) (leaves, buckets []string)
+	cachedPoolStats           func(window string) (epoch uint64, payload []byte, hit bool)
+	cachePoolStats            func(window string, epoch uint64, payload []byte)
 }
 
 // New returns a Server over cfg.
 func New(cfg Config) *Server {
 	return &Server{
 		Sender: feed.Sender{Outbox: cfg.Outbox},
-		st:     cfg.State, pool: cfg.Pool, authToken: cfg.AuthToken, lokiURL: cfg.LokiURL, httpClient: cfg.HTTPClient,
+		st:     cfg.State, pool: cfg.Pool, internalAuthenticationKey: cfg.InternalAuthenticationKey, lokiURL: cfg.LokiURL, httpClient: cfg.HTTPClient,
 		labRotate: cfg.LabRotate, outbox: cfg.Outbox, repairTTL: cfg.RepairTTL, announceTtl: cfg.AnnounceTTL,
 		incidentN: cfg.IncidentN, incidentWin: cfg.IncidentWindow, crossWin: cfg.CrossWindow,
 		archiveRoot: cfg.ArchiveRoot, hostMetricsPort: cfg.HostMetricsPort, deepLinkLookback: cfg.DeepLinkLookback,
@@ -126,7 +126,7 @@ func New(cfg Config) *Server {
 	}
 }
 
-// poolFor returns the host's advertised poolId when known, else the
+// poolFor returns the host's advertised poolID when known, else the
 // collector's default pool. view is the locked pool view.
 func (s *Server) poolFor(view *poolstate.View, hostID string) string {
 	return view.PoolLabel(hostID, s.pool)
@@ -134,7 +134,7 @@ func (s *Server) poolFor(view *poolstate.View, hostID string) string {
 
 // poolStatusEntry is one host in the /api/v1/pool-status snapshot: the
 // hostView plus stashBaseUrl, the resolved stash-UI base the stash UI's
-// hostId->URL lookup reads. Resolved at serialization time through
+// hostID->URL lookup reads. Resolved at serialization time through
 // extensions.Candidates -- the same merge the dashboard cell and /go/stash
 // read, so the three cannot disagree -- which prefers the service's own live
 // announce and falls back to the host's registration.
@@ -160,7 +160,7 @@ func (s *Server) HandlePoolStatus(w http.ResponseWriter, r *http.Request) {
 			LastPollUTC string            `json:"lastPollUtc"`
 			Hosts       []poolStatusEntry `json:"hosts"`
 			// AnnouncedExtensions lists every live self-announce (POST /announce),
-			// including ones whose hostId is not in the host view at all -- the
+			// including ones whose hostID is not in the host view at all -- the
 			// observable a service-only signal leaves when its host is dark.
 			AnnouncedExtensions []*announceView `json:"announcedExtensions,omitempty"`
 		}{Pool: s.pool}
@@ -181,7 +181,7 @@ func (s *Server) HandlePoolStatus(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			hv := view.Hosts[id]
-			// stashBaseUrl: the stash UI's hostId->URL lookup key, resolved through
+			// stashBaseUrl: the stash UI's hostID->URL lookup key, resolved through
 			// the same merge the dashboard cell and /go/stash use so the three
 			// cannot disagree.
 			stash := cands[announceKey(id, StashArea)].Target
@@ -220,7 +220,7 @@ type PromTargetGroup struct {
 
 // HandlePrometheusTargets serves the pool's reachable supported hosts as a
 // Prometheus HTTP service-discovery document, labeled like the pool exposition
-// so machine series join pool series on hostId. Open, like
+// so machine series join pool series on hostID. Open, like
 // /api/v1/pool-status. See https://yuruna.link/42c29d04-0009.
 func (s *Server) HandlePrometheusTargets(w http.ResponseWriter, r *http.Request) {
 	var groups []PromTargetGroup
@@ -240,7 +240,7 @@ func (s *Server) HandlePrometheusTargets(w http.ResponseWriter, r *http.Request)
 			}
 			var target string
 			switch {
-			case strings.HasPrefix(hv.Status.Host, windowsHostTypePrefix):
+			case strings.HasPrefix(hv.Status.Host, windowsHostPlatformPrefix):
 				target = net.JoinHostPort(hv.CurrentIP, strconv.Itoa(s.hostMetricsPort))
 			case strings.HasPrefix(hv.Status.Host, "host.ubuntu."), strings.HasPrefix(hv.Status.Host, "host.macos."):
 				// Unix memory metrics share the confirmed status listener. Its
@@ -257,9 +257,9 @@ func (s *Server) HandlePrometheusTargets(w http.ResponseWriter, r *http.Request)
 				Targets: []string{target},
 				Labels: map[string]string{
 					"pool":         s.poolFor(view, id),
-					"hostId":       id,
+					"hostID":       id,
 					"hostIdDashed": dashedHostID(id),
-					"hostType":     hv.Status.Host,
+					"hostPlatform": hv.Status.Host,
 				},
 			})
 		}
@@ -300,11 +300,11 @@ func (s *Server) HandleExtensionHosts(w http.ResponseWriter, r *http.Request) {
 		}
 		payload = entry
 	} else {
-		// services lists EVERY (hostId, area) the pool knows, including the
+		// services lists EVERY (hostID, area) the pool knows, including the
 		// suppressed ones areas cannot show -- one area has one answer, and a
 		// second host advertising the same area at an address nobody can reach
 		// would otherwise be invisible right up until a cycle needs it. This is
-		// what Test-Config reads to report "two stash services registered, one
+		// what Test-RunnerConfig reads to report "two stash services registered, one
 		// unreachable" before a cycle starts rather than after it fails.
 		keys := make([]string, 0, len(cands))
 		for k := range cands {
@@ -335,12 +335,12 @@ func (s *Server) HandleExtensionHosts(w http.ResponseWriter, r *http.Request) {
 // poll read it. Only nas is optional, for builders that do not report it or
 // did not answer. The open view identifies the builder by its opaque host ID.
 type SyzygyStatus struct {
-	Configured bool   `json:"configured"`
-	Reachable  bool   `json:"reachable"`
-	HostId     string `json:"hostId"`
-	HostType   string `json:"hostType"`
-	Version    string `json:"version"`
-	BaseURL    string `json:"baseUrl"`
+	Configured   bool   `json:"configured"`
+	Reachable    bool   `json:"reachable"`
+	HostID       string `json:"hostID"`
+	HostPlatform string `json:"hostPlatform"`
+	Version      string `json:"version"`
+	BaseURL      string `json:"baseUrl"`
 	// ConfiguredBaseURL is the address host.env names; it differs from
 	// BaseURL when the poll found the Syzygy at another address.
 	ConfiguredBaseURL string             `json:"configuredBaseUrl"`
@@ -360,7 +360,7 @@ func (s *Server) HandleSyzygy(w http.ResponseWriter, r *http.Request) {
 	s.st.Do(func(view *poolstate.View) {
 		sv := view.Syzygy
 		out = SyzygyStatus{
-			Configured: sv.Configured, Reachable: sv.Reachable, HostId: sv.HostId, HostType: sv.HostType,
+			Configured: sv.Configured, Reachable: sv.Reachable, HostID: sv.HostID, HostPlatform: sv.HostPlatform,
 			Version: sv.Version, BaseURL: sv.BaseURL, ConfiguredBaseURL: sv.ConfiguredBaseURL, LastError: sv.LastError,
 			NAS:              sv.NAS,
 			ActiveExtensions: append([]string{}, sv.ActiveExtensions...),
@@ -384,7 +384,7 @@ func (s *Server) HandleSyzygy(w http.ResponseWriter, r *http.Request) {
 }
 
 // ValidForgetHostID mirrors the runner-side 42-prefixed 32-hex host.uuid shape
-// (test/pool/Remove-PoolHost.ps1, Remove-HostFromPool.ps1) so the forget endpoint
+// (test/pool/Remove-PoolHost.ps1, Remove-PoolMembership.ps1) so the forget endpoint
 // rejects a typo instead of scanning the maps for a key that cannot exist.
 func ValidForgetHostID(id string) bool {
 	if len(id) != 32 || id[0] != '4' || id[1] != '2' {
@@ -399,18 +399,18 @@ func ValidForgetHostID(id string) bool {
 	return true
 }
 
-// ForgetHost removes every trace of one hostId from the view, so a forgotten
+// ForgetHost removes every trace of one hostID from the view, so a forgotten
 // host stops appearing on the very next /metrics scrape, and returns whether
 // the host was present. eventCur is left alone: it is owned by the single poll
 // goroutine, and a leftover cursor only ever resumes event tailing if the same
-// hostId re-appears. Callers hold no lock; this takes the view's lock itself.
+// hostID re-appears. Callers hold no lock; this takes the view's lock itself.
 func (s *Server) ForgetHost(hid string) bool {
 	present := false
 	s.st.Do(func(view *poolstate.View) { present = view.ForgetHost(hid) })
 	return present
 }
 
-// HandleForgetHost (POST /api/v1/forget-host?hostId=<42-hex>) manually evicts a
+// HandleForgetHost (POST /api/v1/forget-host?hostID=<42-hex>) manually evicts a
 // host from the aggregator's view NOW, instead of waiting out the host TTL --
 // e.g. a disposable nested-host cycle or a decommissioned box whose row lingers as
 // "unreachable". Bearer-gated with the SAME token as /ingest (a mutating control
@@ -419,7 +419,7 @@ func (s *Server) ForgetHost(hid string) bool {
 // re-discovered on the next poll, so stop/drain it first -- forget is for a host
 // that is genuinely gone.
 func (s *Server) HandleForgetHost(w http.ResponseWriter, r *http.Request) {
-	if s.authToken == "" {
+	if s.internalAuthenticationKey == "" {
 		localizedHTTPError(w, r, "aggregator.forget_host_disabled_no_auth_token_configured", http.StatusServiceUnavailable)
 		return
 	}
@@ -431,7 +431,7 @@ func (s *Server) HandleForgetHost(w http.ResponseWriter, r *http.Request) {
 	if !s.RequireInternalBearer(w, r) {
 		return
 	}
-	hid := strings.TrimSpace(r.URL.Query().Get("hostId"))
+	hid := strings.TrimSpace(r.URL.Query().Get("hostID"))
 	if !ValidForgetHostID(hid) {
 		localizedHTTPError(w, r, "aggregator.hostid_must_be_a_42_prefixed_32_hex_id", http.StatusBadRequest)
 		return
@@ -439,9 +439,9 @@ func (s *Server) HandleForgetHost(w http.ResponseWriter, r *http.Request) {
 	present := s.ForgetHost(hid)
 	body, err := json.Marshal(struct {
 		Forgotten  bool   `json:"forgotten"`
-		HostId     string `json:"hostId"`
+		HostID     string `json:"hostID"`
 		WasPresent bool   `json:"wasPresent"`
-	}{Forgotten: true, HostId: hid, WasPresent: present})
+	}{Forgotten: true, HostID: hid, WasPresent: present})
 	if err != nil {
 		localizedHTTPError(w, r, "aggregator.failed_to_encode_result", http.StatusInternalServerError)
 		return
@@ -455,7 +455,7 @@ func (s *Server) HandleForgetHost(w http.ResponseWriter, r *http.Request) {
 func (s *Server) RequireInternalBearer(w http.ResponseWriter, r *http.Request) bool {
 	const prefix = "Bearer "
 	auth := r.Header.Get("Authorization")
-	if s.authToken == "" || !strings.HasPrefix(auth, prefix) || subtle.ConstantTimeCompare([]byte(auth[len(prefix):]), []byte(s.authToken)) != 1 {
+	if s.internalAuthenticationKey == "" || !strings.HasPrefix(auth, prefix) || subtle.ConstantTimeCompare([]byte(auth[len(prefix):]), []byte(s.internalAuthenticationKey)) != 1 {
 		localizedHTTPError(w, r, "aggregator.unauthorized", http.StatusUnauthorized)
 		return false
 	}
@@ -492,7 +492,7 @@ func (s *Server) MetricsWithArchiveProbe(w http.ResponseWriter, readable func(st
 	in := metrics.Inputs{
 		Pool: s.pool, Now: time.Now(), RepairTTL: s.repairTTL, CrossWindow: s.crossWin,
 		ArchiveConfigured: s.archiveRoot != "",
-		LabTokenLive:      s.labRotate > 0 && s.authToken != "",
+		LabTokenLive:      s.labRotate > 0 && s.internalAuthenticationKey != "",
 	}
 	in.ArchiveAvailable = in.ArchiveConfigured && readable(s.archiveRoot)
 	if s.outbox != nil {
@@ -511,7 +511,7 @@ func (s *Server) MetricsWithArchiveProbe(w http.ResponseWriter, readable func(st
 }
 
 // extensionRows is the exposition's reading of the extension merge, sorted by
-// (hostId, area) so a scrape is byte-stable across polls holding the same facts.
+// (hostID, area) so a scrape is byte-stable across polls holding the same facts.
 func extensionRows(cands map[string]extensionHostEntry) []metrics.ExtensionRow {
 	keys := make([]string, 0, len(cands))
 	for k := range cands {
@@ -522,7 +522,7 @@ func extensionRows(cands map[string]extensionHostEntry) []metrics.ExtensionRow {
 	for _, k := range keys {
 		c := cands[k]
 		rows = append(rows, metrics.ExtensionRow{
-			HostID: c.HostId, Area: c.Area, Target: c.Target, LastSeenUnixMs: c.LastSeenUnixMs,
+			HostID: c.HostID, Area: c.Area, Target: c.Target, LastSeenUnixMs: c.LastSeenUnixMs,
 			SupersededTarget: c.SupersededTarget,
 			Suppressed:       c.Suppressed, SuppressedTarget: c.SuppressedTarget, SuppressReason: c.SuppressReason,
 		})
@@ -561,7 +561,7 @@ func (s *Server) HandlePoolIncidents(w http.ResponseWriter, _ *http.Request) {
 				}
 			}
 			hosts = append(hosts, map[string]any{
-				"hostId":          hostID,
+				"hostID":          hostID,
 				"incidentId":      inc.ID,
 				"startedUtc":      inc.StartedAt.UTC().Format(time.RFC3339),
 				"dominantClass":   inc.DominantClass,
@@ -583,7 +583,7 @@ func (s *Server) HandlePoolIncidents(w http.ResponseWriter, _ *http.Request) {
 	})
 
 	sort.Slice(hosts, func(i, j int) bool {
-		return hosts[i]["hostId"].(string) < hosts[j]["hostId"].(string)
+		return hosts[i]["hostID"].(string) < hosts[j]["hostID"].(string)
 	})
 	httpserve.WriteJSON(w, map[string]any{
 		"ok":              true,

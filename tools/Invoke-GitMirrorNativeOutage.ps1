@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 422479fd-5b54-4d62-b01f-3b7e571dd9dc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -156,7 +156,7 @@ try {
     $endpoint = $ready.Result | ConvertFrom-Json -AsHashtable
     $start = [Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
     foreach ($argument in @('-NoProfile', '-NonInteractive', '-File', (Join-Path $target 'test/Start-TestRunner.ps1'),
-            '-ConfigPath', [IO.Path]::GetFullPath($ConfigPath), '-NoHostService', '-NoGitPull', '-logLevel', 'Verbose', '-Verbose')) { $start.ArgumentList.Add($argument) }
+            '-ConfigPath', [IO.Path]::GetFullPath($ConfigPath), '-NoHostService', '-NoGitPull', '-LogLevel', 'Verbose', '-Verbose')) { $start.ArgumentList.Add($argument) }
     $start.WorkingDirectory = $target
     $start.UseShellExecute = $false
     $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true; $start.RedirectStandardInput = $true

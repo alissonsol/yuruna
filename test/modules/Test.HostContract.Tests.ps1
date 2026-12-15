@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 423dd1b8-e8b5-4131-80dc-f7bed94cafae
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -87,7 +87,7 @@ Describe 'Test.HostContract facade' {
         It 'parses a non-trivial export list out of the facade source' -TestCases @(@{ declaredExport = [string[]]@($script:exportCase.name) }) {
             param($declaredExport)
             Assert-True ($declaredExport.Count -ge 10) "expected the facade to declare a real surface; parsed $($declaredExport.Count) name(s)"
-            Assert-True ($declaredExport -contains 'Get-HostType')          'the parse must find the detection entry point'
+            Assert-True ($declaredExport -contains 'Get-HostPlatform')          'the parse must find the detection entry point'
             Assert-True ($declaredExport -contains 'Initialize-YurunaHost') 'the parse must find the bootstrap entry point'
         }
 
@@ -119,7 +119,7 @@ Describe 'Test.HostContract facade' {
             foreach ($m in $siblingModule) {
                 Assert-True ([bool](Get-Module -Name $m)) "'$m' must survive a facade reload"
             }
-            Assert-True ([bool](Get-Command -Name 'Get-HostType'          -ErrorAction SilentlyContinue)) 'Get-HostType must survive a facade reload'
+            Assert-True ([bool](Get-Command -Name 'Get-HostPlatform'          -ErrorAction SilentlyContinue)) 'Get-HostPlatform must survive a facade reload'
             Assert-True ([bool](Get-Command -Name 'Initialize-YurunaHost' -ErrorAction SilentlyContinue)) 'Initialize-YurunaHost must survive a facade reload'
         }
     }
@@ -127,12 +127,12 @@ Describe 'Test.HostContract facade' {
     Context 'behavior through the facade' {
 
         It 'runs a sibling function reached only through the facade' -TestCases @(
-            @{ hostType = 'host.windows.hyper-v'; folder = 'host/windows.hyper-v' }
-            @{ hostType = 'host.ubuntu.kvm';      folder = 'host/ubuntu.kvm' }
-            @{ hostType = 'host.macos.utm';       folder = 'host/macos.utm' }
+            @{ hostPlatform = 'host.windows.hyper-v'; folder = 'host/windows.hyper-v' }
+            @{ hostPlatform = 'host.ubuntu.kvm';      folder = 'host/ubuntu.kvm' }
+            @{ hostPlatform = 'host.macos.utm';       folder = 'host/macos.utm' }
         ) {
-            param($hostType, $folder)
-            Assert-Equal -Expected $folder -Actual (Get-HostFolder -HostType $hostType) `
+            param($hostPlatform, $folder)
+            Assert-Equal -Expected $folder -Actual (Get-HostDriverPath -HostPlatform $hostPlatform) `
                 -Because 'the facade must hand back a working function, not just a resolvable name'
         }
 
@@ -142,7 +142,7 @@ Describe 'Test.HostContract facade' {
             Assert-Equal -Expected 'Test.HostBootstrap' -Actual "$($cmd.ModuleName)" `
                 -Because 'the host-driver import is the one piece of the contract that is not detection/condition/git'
             Assert-True ($cmd.Parameters.ContainsKey('RepoRoot')) 'the runner passes the already-resolved repo root'
-            Assert-True ($cmd.Parameters.ContainsKey('HostType')) 'tests simulating another host override the detected type'
+            Assert-True ($cmd.Parameters.ContainsKey('HostPlatform')) 'tests simulating another host override the detected type'
         }
     }
 }

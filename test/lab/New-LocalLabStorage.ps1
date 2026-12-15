@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 425548c6-683c-4519-9712-2f32b36e15e8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -40,7 +40,7 @@
 
 .PARAMETER LabName
     Lab name passed to New-Lab.ps1 (lowercase letters, digits, hyphens).
-    Defaults to this machine's host name, normalized to that charset.
+    Defaults to this machine's hostname, normalized to that charset.
 
 .PARAMETER MoveLogs
     Select MOVE mode for the pool tier: each finished cycle is copied to the
@@ -168,7 +168,7 @@ try {
     $WhatIfPreference = $PreviousWhatIf
 }
 
-$Platform = Get-LocalLabStoragePlatform
+$Platform = Get-LocalLabStorageOS
 if ($ImagesOnly -and (-not $Root -or -not $LabFolder -or $Redefine)) {
     throw '-ImagesOnly requires the saved Root and LabFolder of a local lab.'
 }
@@ -182,7 +182,7 @@ function Confirm-Step {
     )
     if ($SkipPrompt) { return $true }
     # A consent gate must never answer itself. This script runs as a child of
-    # install/setup.ps1 with stdin closed, where Read-Host returns EOF -- an
+    # install/Invoke-YurunaSetup.ps1 with stdin closed, where Read-Host returns EOF -- an
     # empty answer, which falls through to $DefaultYes and reads as a decision
     # somebody made. Nobody made it, and the cancel path exits 0, so the caller
     # would record a clean PASS over a step that created nothing.
@@ -219,8 +219,8 @@ function Write-LabStorageStep {
     $Script:StepTimer.Restart()
 }
 
-# --- REGION: Test-IsElevated
-function Test-IsElevated {
+# --- REGION: Test-ProcessElevation
+function Test-ProcessElevation {
     if ($IsWindows) {
         $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
         return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -233,7 +233,7 @@ function Test-IsElevated {
 # nothing: a session that cannot do the work should not be asked to confirm it
 # or to name a storage root. Sudo is primed further down, after the local-only
 # consent, because priming spends a real password. -WhatIf skips both.
-if (-not $WhatIfPreference -and $IsWindows -and -not (Test-IsElevated)) {
+if (-not $WhatIfPreference -and $IsWindows -and -not (Test-ProcessElevation)) {
     throw "Creating local accounts, SMB shares, and hosts-file entries requires an elevated session. Re-run this script from an Administrator PowerShell."
 }
 
@@ -295,7 +295,7 @@ if ($WhatIfPreference) {
         # where it is invisible and waits forever. Fail with the remedy instead.
         if (-not (Test-YurunaCanPrompt)) {
             throw ("Creating accounts, shares and hosts entries needs root, and this run cannot ask for a password. " +
-                   "Run 'sudo -v' in the same terminal first, or start this through install/setup.ps1, which takes the run's one authorization up front.")
+                   "Run 'sudo -v' in the same terminal first, or start this through install/Invoke-YurunaSetup.ps1, which takes the run's one authorization up front.")
         }
         $notice = @(
             ''
@@ -323,7 +323,7 @@ if ($PSBoundParameters.ContainsKey('LabFolder')) {
             $config = switch ($kind) {
                 'pool' { Get-YurunaPoolStorageConfig -Config $previousConfig }
                 'stash' { Get-YurunaStashStorageConfig -Config $previousConfig }
-                'images' { Get-YurunaImagesStorageConfig -Config $previousConfig }
+                'images' { Get-ImageStorageConfig -Config $previousConfig }
             }
             if (-not $config) { continue }
             $servedPath = if (Test-PoolStorageServerIsLocal -NetworkPath $config.NetworkPath) {
@@ -366,7 +366,7 @@ $grantParentSearch = [string]::Equals([IO.Path]::TrimEndingDirectorySeparator($R
 
 if ([string]::IsNullOrWhiteSpace($LabName)) {
     # New-Lab constrains the name to the pool-id charset so a lab and a pool can
-    # never disagree; a host name can carry characters outside it.
+    # never disagree; a hostname can carry characters outside it.
     $LabName = ([System.Net.Dns]::GetHostName()).ToLowerInvariant() -replace '[^a-z0-9-]', '-'
     $LabName = $LabName.Trim('-')
     if ([string]::IsNullOrWhiteSpace($LabName)) { $LabName = 'lab' }
@@ -381,7 +381,7 @@ $tiers = @(
     (New-LocalLabStorageTier -Kind 'images' -Root $Root -Account $ImagesAccount -Server $ImagesServer `
         -FolderName $ImagesFolder -ShareName $ImagesShare -Platform $Platform -DriveLetter $ImagesDrive -LabFolder $LabFolder)
 )
-if ($IsWindows -and -not $WhatIfPreference -and -not $previousConfig.networkStorage.imagesStorageLocalPath) {
+if ($IsWindows -and -not $WhatIfPreference -and -not $previousConfig.networkStorage.imageStorageMountPoint) {
     $reserved = @($PoolDrive, $StashDrive, $previousConfig.networkStorage.poolStorageMountPoint, $previousConfig.networkStorage.stashStorageMountPoint)
     ($tiers | Where-Object Kind -eq 'images').LocalPath = Get-PoolStorageLabMountPoint -Exclude $reserved
 }
@@ -395,7 +395,7 @@ if (-not $WhatIfPreference) {
     $samePath = if ($Platform -eq 'windows') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
     foreach ($t in $tiers) {
         if (-not $LabFolder -and $t.Kind -ne 'images') { continue }
-        $mountKey = if ($t.Kind -eq 'images') { 'imagesStorageLocalPath' } else { "$($t.ConfigPrefix)MountPoint" }
+        $mountKey = "$($t.ConfigPrefix)MountPoint"
         $oldMount = if ($previousConfig.networkStorage) { [string]$previousConfig.networkStorage[$mountKey] }
         if (-not [string]::IsNullOrWhiteSpace($oldMount)) { $t.LocalPath = $oldMount }
         $old = $previousStorage[$t.Kind]
@@ -566,7 +566,7 @@ foreach ($t in $tiers) {
 if ($Platform -eq 'macos' -and -not $WhatIfPreference) {
     foreach ($t in $tiers) {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_50a159114961f9a1' -Arguments @{ account = "$($t.Account)" })
-        $verdict = Test-LocalLabStorageSmbAuth -Account $t.Account -Password ([string]$labPassword[$t.Account])
+        $verdict = Invoke-LocalSmbLoginProbe -Account $t.Account -Password ([string]$labPassword[$t.Account])
         if ($verdict -eq 'auth') {
             # A refusal HERE is the real thing: the account exists, the password is
             # the vault's, and the sharepoint it authenticates against was
@@ -577,7 +577,7 @@ if ($Platform -eq 'macos' -and -not $WhatIfPreference) {
                     -Description "Yuruna $($t.Kind) storage" -Confirm:$false) {
                 # The folder grant is per-account and the account is a new one.
                 $null = Set-LocalLabStorageFolderAccess -Tier $t -GrantParentSearch:$grantParentSearch
-                $verdict = Test-LocalLabStorageSmbAuth -Account $t.Account -Password ([string]$labPassword[$t.Account])
+                $verdict = Invoke-LocalSmbLoginProbe -Account $t.Account -Password ([string]$labPassword[$t.Account])
             }
         }
         switch ($verdict) {
@@ -653,7 +653,7 @@ if ($wrote) {
     $writtenStorage = (Get-YurunaConfigContent -ID test-config -Path $configPath -RepoRoot $paths.RepoRoot -NoCache).networkStorage
     $effectiveMoveLogs = ConvertTo-PoolStorageBool -Value $writtenStorage.moveLogsToPoolStorage
     foreach ($t in $tiers) {
-        foreach ($field in 'NetworkPath', 'NetworkUser', 'LocalPath') {
+        foreach ($field in 'NetworkPath', 'SmbAccount', 'MountPoint') {
             $key = "$($t.ConfigPrefix)$field"
             Write-Information "      ${key}: $($writtenStorage[$key])"
         }
@@ -680,7 +680,7 @@ if ($WhatIfPreference -or -not $wrote) {
     $mountConfig = @{
         pool  = Get-YurunaPoolStorageConfig  -Config $configDoc
         stash = Get-YurunaStashStorageConfig -Config $configDoc
-        images = Get-YurunaImagesStorageConfig -Config $configDoc
+        images = Get-ImageStorageConfig -Config $configDoc
     }
     foreach ($t in $tiers) {
         $cfg = $mountConfig[$t.Kind]

@@ -89,14 +89,14 @@ func (s *Server) mcpRegistry() *mcp.Registry {
 			desc: "Pause or continue every host in a pool. `action` is continue, pause-after-cycle or pause-after-step. " +
 				"Returns the per-member result: which hosts took the change and which refused, with the reason -- that list is the answer, not the overall ok.",
 			method: http.MethodPost, target: "/api/pool/host-control", idempotent: true,
-			schema: `{"type":"object","properties":{"poolId":{"type":"string","description":"pool id as listed by pool_control_state"},"action":{"type":"string","enum":["continue","pause-after-cycle","pause-after-step"],"description":"where the pool is allowed to stop; continue clears a pending pause"}},"required":["poolId","action"],"additionalProperties":false}`,
+			schema: `{"type":"object","properties":{"poolID":{"type":"string","description":"pool id as listed by pool_control_state"},"action":{"type":"string","enum":["continue","pause-after-cycle","pause-after-step"],"description":"where the pool is allowed to stop; continue clears a pending pause"}},"required":["poolID","action"],"additionalProperties":false}`,
 			h:      s.handleHostControlApply,
 			build: func(a json.RawMessage) (string, []byte, error) {
-				in, err := str(a, "poolId", "action")
+				in, err := str(a, "poolID", "action")
 				if err != nil {
 					return "", nil, err
 				}
-				b, err := obj(map[string]any{"poolId": in["poolId"], "action": in["action"]})
+				b, err := obj(map[string]any{"poolID": in["poolID"], "action": in["action"]})
 				return "", b, err
 			},
 		},
@@ -106,16 +106,16 @@ func (s *Server) mcpRegistry() *mcp.Registry {
 				"Pass both URLs to set them, or pass both empty (or omit both) to clear them so each host goes back to its own configured repositories. " +
 				"The auto-enrollment target pool cannot carry repositories.",
 			method: http.MethodPost, target: "/api/pool/repositories", idempotent: true,
-			schema: `{"type":"object","properties":{"poolId":{"type":"string","description":"pool id as listed by pool_control_state"},"frameworkUrl":{"type":"string","description":"git URL the hosts clone the framework from; empty together with projectUrl clears both"},"projectUrl":{"type":"string","description":"git URL the hosts clone the project from; empty together with frameworkUrl clears both"}},"required":["poolId"],"additionalProperties":false}`,
+			schema: `{"type":"object","properties":{"poolID":{"type":"string","description":"pool id as listed by pool_control_state"},"frameworkUrl":{"type":"string","description":"git URL the hosts clone the framework from; empty together with projectUrl clears both"},"projectUrl":{"type":"string","description":"git URL the hosts clone the project from; empty together with frameworkUrl clears both"}},"required":["poolID"],"additionalProperties":false}`,
 			h:      s.handleSetPoolRepositories,
 			build: func(a json.RawMessage) (string, []byte, error) {
 				// strictStringArgs rather than str: str refuses an empty required
 				// value, and both URLs empty is how this tool clears a pool.
-				in, err := strictStringArgs(a, []string{"poolId"}, []string{"frameworkUrl", "projectUrl"})
+				in, err := strictStringArgs(a, []string{"poolID"}, []string{"frameworkUrl", "projectUrl"})
 				if err != nil {
 					return "", nil, err
 				}
-				b, err := obj(map[string]any{"poolId": in["poolId"], "frameworkUrl": in["frameworkUrl"], "projectUrl": in["projectUrl"]})
+				b, err := obj(map[string]any{"poolID": in["poolID"], "frameworkUrl": in["frameworkUrl"], "projectUrl": in["projectUrl"]})
 				return "", b, err
 			},
 		},
@@ -124,14 +124,14 @@ func (s *Server) mcpRegistry() *mcp.Registry {
 			desc: "Move one host into a pool. An empty toPoolId removes it from every pool AND records an exclusion, " +
 				"so the auto-enrollment sweep does not put it back within the minute.",
 			method: http.MethodPost, target: "/api/pool/move-host", idempotent: true,
-			schema: `{"type":"object","properties":{"hostId":{"type":"string","description":"host id as listed by pool_control_hosts"},"toPoolId":{"type":"string","description":"target pool; empty means remove and exclude"}},"required":["hostId"],"additionalProperties":false}`,
+			schema: `{"type":"object","properties":{"hostID":{"type":"string","description":"host id as listed by pool_control_hosts"},"toPoolId":{"type":"string","description":"target pool; empty means remove and exclude"}},"required":["hostID"],"additionalProperties":false}`,
 			h:      s.handleMoveHost,
 			build: func(a json.RawMessage) (string, []byte, error) {
-				in, err := str(a, "hostId")
+				in, err := str(a, "hostID")
 				if err != nil {
 					return "", nil, err
 				}
-				b, err := obj(map[string]any{"hostId": in["hostId"], "poolId": in["toPoolId"]})
+				b, err := obj(map[string]any{"hostID": in["hostID"], "poolID": in["toPoolId"]})
 				return "", b, err
 			},
 		},
@@ -139,14 +139,14 @@ func (s *Server) mcpRegistry() *mcp.Registry {
 			name:   "pool_control_add_host",
 			desc:   "Add one host to a pool. Membership is re-addable, so this is safe to repeat.",
 			method: http.MethodPost, target: "/api/pool/host", idempotent: true,
-			schema: `{"type":"object","properties":{"poolId":{"type":"string","description":"pool id as listed by pool_control_state"},"hostId":{"type":"string","description":"host id as listed by pool_control_hosts"}},"required":["poolId","hostId"],"additionalProperties":false}`,
+			schema: `{"type":"object","properties":{"poolID":{"type":"string","description":"pool id as listed by pool_control_state"},"hostID":{"type":"string","description":"host id as listed by pool_control_hosts"}},"required":["poolID","hostID"],"additionalProperties":false}`,
 			h:      s.handleAddHost,
 			build: func(a json.RawMessage) (string, []byte, error) {
-				in, err := str(a, "poolId", "hostId")
+				in, err := str(a, "poolID", "hostID")
 				if err != nil {
 					return "", nil, err
 				}
-				b, err := obj(map[string]any{"poolId": in["poolId"], "hostId": in["hostId"]})
+				b, err := obj(map[string]any{"poolID": in["poolID"], "hostID": in["hostID"]})
 				return "", b, err
 			},
 		},
@@ -155,14 +155,14 @@ func (s *Server) mcpRegistry() *mcp.Registry {
 			desc: "Remove one host from a pool. Not destructive in the undo sense -- the host can be added back with " +
 				"pool_control_add_host -- but the auto-enrollment sweep may re-add it on its own; use pool_control_move_host with an empty toPoolId to exclude it instead.",
 			method: http.MethodDelete, target: "/api/pool/host", idempotent: true,
-			schema: `{"type":"object","properties":{"poolId":{"type":"string","description":"pool id as listed by pool_control_state"},"hostId":{"type":"string","description":"host id as listed by pool_control_hosts"}},"required":["poolId","hostId"],"additionalProperties":false}`,
+			schema: `{"type":"object","properties":{"poolID":{"type":"string","description":"pool id as listed by pool_control_state"},"hostID":{"type":"string","description":"host id as listed by pool_control_hosts"}},"required":["poolID","hostID"],"additionalProperties":false}`,
 			h:      s.handleRemoveHost,
 			build: func(a json.RawMessage) (string, []byte, error) {
-				in, err := str(a, "poolId", "hostId")
+				in, err := str(a, "poolID", "hostID")
 				if err != nil {
 					return "", nil, err
 				}
-				return "/api/pool/host?poolId=" + url.QueryEscape(in["poolId"]) + "&hostId=" + url.QueryEscape(in["hostId"]), nil, nil
+				return "/api/pool/host?poolID=" + url.QueryEscape(in["poolID"]) + "&hostID=" + url.QueryEscape(in["hostID"]), nil, nil
 			},
 		},
 	} {
@@ -191,17 +191,17 @@ func (s *Server) mcpRegistry() *mcp.Registry {
 				"acceptance and a stateUrl to poll; a busy host names the request it is currently handling. Requires the repair " +
 				"credential header in addition to the ordinary write credential.",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{` +
-				`"hostId":{"type":"string","description":"host id as listed by pool_control_hosts"},` +
+				`"hostID":{"type":"string","description":"host id as listed by pool_control_hosts"},` +
 				`"requestId":{"type":"string","description":"lowercase 8-4-4-4-12 UUID the caller generates once and reuses on retry"},` +
 				`"tier":{"type":"string","enum":["restart"],"description":"only the restart tier is accepted remotely"},` +
 				`"maxRung":{"type":"string","enum":["probe","reclaim","start-if-stopped","restart-if-hung","restart-broker"],"description":"highest repair rung allowed; defaults to restart-broker, and the host lowers it to what it supports"}},` +
-				`"required":["hostId","requestId","tier"],"additionalProperties":false}`),
+				`"required":["hostID","requestId","tier"],"additionalProperties":false}`),
 			ReadOnly:    false,
 			Destructive: true,
 			Idempotent:  true,
 			Gate:        s.operatorGate,
 			Handler: mcp.FromRouteWithBody(s.handleHostRepair, http.MethodPost, "/api/host/repair", func(a json.RawMessage) (string, []byte, error) {
-				in, err := strictStringArgs(a, []string{"hostId", "requestId", "tier"}, []string{"maxRung"})
+				in, err := strictStringArgs(a, []string{"hostID", "requestId", "tier"}, []string{"maxRung"})
 				if err != nil {
 					return "", nil, err
 				}
@@ -224,12 +224,12 @@ func (s *Server) mcpRegistry() *mcp.Registry {
 				"host's acceptance, a stateUrl to poll and the host's diagnosticsUrl. Requires the operator credential header in " +
 				"addition to the ordinary write credential.",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{` +
-				`"hostId":{"type":"string","description":"host id as listed by pool_control_hosts"},` +
+				`"hostID":{"type":"string","description":"host id as listed by pool_control_hosts"},` +
 				`"requestId":{"type":"string","description":"lowercase 8-4-4-4-12 UUID the caller generates once and reuses on retry"},` +
 				`"scope":{"type":"string","enum":["restart","full"],"description":"restart (the default) or full; the host must list the scope"},` +
 				`"drainSeconds":{"type":"integer","minimum":60,"maximum":21600,"description":"how long to wait for the running cycle before giving up with nothing changed; default 7200"},` +
 				`"expectCommit":{"type":"string","pattern":"^[0-9a-f]{7,40}$","description":"optional commit the checkout must reach; a check, never an instruction"}},` +
-				`"required":["hostId","requestId"],"additionalProperties":false}`),
+				`"required":["hostID","requestId"],"additionalProperties":false}`),
 			ReadOnly:    false,
 			Destructive: true,
 			Idempotent:  true,

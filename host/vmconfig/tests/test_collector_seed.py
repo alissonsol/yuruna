@@ -64,7 +64,7 @@ def run_zot_install(root, fail='', digest=ZOT_SHA256_AMD64, override=('', '')):
     for path in commands.iterdir(): path.chmod(0o755)
     shell_root = subprocess.run(['bash', '-c', 'pwd -P'], cwd=root, text=True,
                                 capture_output=True, check=True).stdout.strip()
-    # Rendered as New-VM.ps1 renders it, then owned absolute install paths are
+    # Rendered as New-GuestVM.ps1 renders it, then owned absolute install paths are
     # rewritten; no actual service or account is touched. cloud-init's
     # write_files has already created /etc/zot when this block runs.
     block = ZOT_INSTALL.replace('YURUNA_ZOT_OVERRIDE_VERSION_PLACEHOLDER', override[0]) \

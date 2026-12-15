@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4205b74c-99c2-4813-9bcc-4e26d11c1f8b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,14 +19,14 @@
 <#
 .SYNOPSIS
     Guards two functional fixes: the host service never writes a body on a HEAD
-    response, and Check-DependencyVersion signals dependency drift via its exit code.
+    response, and Compare-DependencyVersion signals dependency drift via its exit code.
 .DESCRIPTION
     An HTTP HEAD response must carry GET's headers (including Content-Length)
     but zero body bytes; writing the body resets the client connection. The static-
     file route was the one path that wrote the body unconditionally. This test locks
     every file-bytes write behind a non-HEAD guard.
 
-    Check-DependencyVersion.ps1 must exit 1 when a pin has a newer stable
+    Compare-DependencyVersion.ps1 must exit 1 when a pin has a newer stable
     release -- a structured drift report alone cannot gate CI -- while a
     transient check failure alone does not fail the gate. This test locks
     that exit contract without running the (networked) script.
@@ -40,8 +40,8 @@
 BeforeAll {
 $here    = Split-Path -Parent $PSCommandPath
 $repo    = Split-Path -Parent (Split-Path -Parent $here)
-$script:sssPath = Join-Path $repo 'test/service/Invoke-HostServiceRuntime.ps1'
-$chkPath = Join-Path $repo 'automation/Check-DependencyVersion.ps1'
+$script:sssPath = Join-Path $repo 'test/service/Start-HostServiceListener.ps1'
+$chkPath = Join-Path $repo 'automation/Compare-DependencyVersion.ps1'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
@@ -92,7 +92,7 @@ Describe 'static-file responses keep an empty file a byte array' {
     }
 }
 
-Describe 'Check-DependencyVersion signals drift via exit code' {
+Describe 'Compare-DependencyVersion signals drift via exit code' {
     It 'exits non-zero when a pinned dependency has drifted' {
         Assert-True ($script:chkText.Contains('if ($updateCount -gt 0) { exit 1 }')) 'must exit 1 on drift'
     }

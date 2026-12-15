@@ -117,9 +117,9 @@
       var h = found[i];
       body.appendChild(Y.el('tr', {}, [
         Y.el('td', { class: 'mono', text: h.address }),
-        Y.el('td', {}, [idCell(h.hostId)]),
+        Y.el('td', {}, [idCell(h.hostID)]),
         Y.el('td', { text: h.hostname || '--' }),
-        Y.el('td', { text: h.hostType || '--' }),
+        Y.el('td', { text: h.hostPlatform || '--' }),
         Y.el('td', { text: fmtTime(h.firstSeenUtc) })
       ]));
     }
@@ -128,9 +128,9 @@
   // A host that answered but would not name itself is still a host worth
   // watching; it is identified by address until it says otherwise, and the
   // blank says which case this is rather than pretending to an id.
-  function idCell(hostId) {
-    if (!hostId) { return Y.el('span', { class: 'muted', text: window.YurunaI18n.t("pool.no_id_reported"), title: window.YurunaI18n.t("pool.this_host_answered_but_its_registration_record_could_not_be_read") }); }
-    return Y.idCell(hostId);
+  function idCell(hostID) {
+    if (!hostID) { return Y.el('span', { class: 'muted', text: window.YurunaI18n.t("pool.no_id_reported"), title: window.YurunaI18n.t("pool.this_host_answered_but_its_registration_record_could_not_be_read") }); }
+    return Y.idCell(hostID);
   }
 
   function renderHosts(hosts) {
@@ -160,7 +160,7 @@
       if (!window.confirm(window.YurunaI18n.t("pool.stop_monitoring_value1_the_next_scan_of_that_network_will_find_it", {value1: (h.address)}))) { return; }
       forget.disabled = true;
       Y.clearNotice();
-      Y.mutate('/api/scan/forget', { method: 'POST', body: { key: h.hostId || h.address } }).then(function () {
+      Y.mutate('/api/scan/forget', { method: 'POST', body: { key: h.hostID || h.address } }).then(function () {
         return load();
       }, function (e) {
         forget.disabled = false;
@@ -176,9 +176,9 @@
       : Y.el('span', { text: h.address });
     return Y.el('tr', {}, [
       Y.el('td', { class: 'mono' }, [where]),
-      Y.el('td', {}, [idCell(h.hostId)]),
+      Y.el('td', {}, [idCell(h.hostID)]),
       Y.el('td', { text: h.hostname || '--' }),
-      Y.el('td', { text: h.hostType || '--' }),
+      Y.el('td', { text: h.hostPlatform || '--' }),
       Y.el('td', { text: fmtTime(h.firstSeenUtc) }),
       Y.el('td', { text: fmtTime(h.lastSeenUtc) }),
       Y.el('td', {}, [forget])

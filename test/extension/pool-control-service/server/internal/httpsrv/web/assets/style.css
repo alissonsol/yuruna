@@ -77,7 +77,7 @@ body { font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Hel
    the status pages' yuruna.common.css and the three services' style.css. Each
    daemon embeds its own copy because //go:embed cannot reach outside its own
    module -- the duplication is forced, so drift is the thing to watch for, and
-   Test.ExtensionUiChrome.Tests.ps1 fails when the copies stop matching. */
+   Test.ExtensionUIChrome.Tests.ps1 fails when the copies stop matching. */
 header.app {
   background: var(--chrome-bg); color: var(--chrome-fg);
   display: flex; align-items: center; flex-wrap: nowrap;
@@ -308,7 +308,7 @@ th { color: var(--muted); font-weight: 600; font-size: .82rem; }
    over its tr's. */
 tbody tr:nth-child(odd) { background: var(--band-odd); }
 tbody tr:nth-child(even) { background: var(--band-even); }
-/* A host type is ONE name that happens to contain dots and a hyphen
+/* A host platform is ONE name that happens to contain dots and a hyphen
    ("windows.hyper-v"), and auto table layout treats both as break points --
    it hands the width to the columns beside it and leaves a lone "v" on a
    second line while the row still has room. The value is only readable as a

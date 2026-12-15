@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42cd0b83-20cb-4b99-b723-7848da5d9f53
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,7 +16,7 @@ BeforeAll {
         $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Save-HostServiceErrorLog'
     }, $true)
     . ([scriptblock]::Create($definition.Extent.Text))
-    $runtimeAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '../service/Invoke-HostServiceRuntime.ps1'), [ref]$null, [ref]$null)
+    $runtimeAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '../service/Start-HostServiceListener.ps1'), [ref]$null, [ref]$null)
     $writer = $runtimeAst.Find({ param($node)
         $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Write-ServerErr'
     }, $true)

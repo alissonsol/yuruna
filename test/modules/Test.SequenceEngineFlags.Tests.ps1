@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 422650f8-dbc0-42cf-8dcf-e365f9c7de11
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -51,7 +51,7 @@ $handlerPsm = Join-Path $here 'Test.SequenceHandler.psm1'
 $enginePsm  = Join-Path $here 'Test.SequenceEngine.psm1'
 
 # Loading the handler module registers every built-in verb (it imports
-# Test.SequenceAction and calls Register-SequenceAction at load), so
+# Test.Action and calls Register-SequenceAction at load), so
 # Get-SequenceAction below reads the live registry the engine reads.
 Import-Module $handlerPsm -Force -DisableNameChecking -Global -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 # Warm-resume owns the transient-class allowlist. A verb's registered failure
@@ -228,12 +228,12 @@ Describe 'CapturesOwnFailureScreenshot flag matches the former screenshot-skip v
 }
 
 Describe 'waitForTextWithNudge declares its additional host capability' {
-    It 'requires both OCR and Send-Key without changing plain waitForText' {
+    It 'requires both OCR and Send-VMKey without changing plain waitForText' {
         $nudged = Get-SequenceAction -Name 'waitForTextWithNudge'
         $plain  = Get-SequenceAction -Name 'waitForText'
         Assert-True ($null -ne $nudged) 'waitForTextWithNudge must be registered'
         Assert-True ([bool]$nudged.OcrRequired) 'the action still consumes OCR'
-        Assert-True (@($nudged.HostIORequirement) -contains 'Send-Key') 'periodic redraw requires Send-Key preflight'
+        Assert-True (@($nudged.HostIORequirement) -contains 'Send-VMKey') 'periodic redraw requires Send-VMKey preflight'
         Assert-Equal -Expected 0 -Actual @($plain.HostIORequirement).Count -Because 'plain waitForText remains screen-read-only'
     }
 }

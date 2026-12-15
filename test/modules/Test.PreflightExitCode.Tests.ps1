@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 426af937-d4d4-455e-a8ad-f831548a296b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,7 +28,7 @@
     endpoint, a `kubectl wait` timeout) with none of the original diagnosis.
 
     Two guards can refuse before any work happens: the runtime preflight
-    (Set-Workload) and the root resolution (all three). Both must exit 1.
+    (Deploy-Workload) and the root resolution (all three). Both must exit 1.
 
     Behavioral: run each entrypoint against a project root that cannot resolve
     and assert the process exit code is non-zero and the refusal reason is
@@ -47,21 +47,21 @@ Import-Module (Join-Path $script:autoDir 'Yuruna.Globalization.psm1') -Force -Di
 }
 
 Describe 'preflight-exit-code' {
-    It 'a refused deploy exits non-zero (Set-Resource, Set-Component, Set-Workload)' {
+    It 'a refused deploy exits non-zero (Deploy-Resource, Publish-Component, Deploy-Workload)' {
         # A project root that cannot resolve: every entrypoint must refuse here,
         # and refusing is only visible to `set -e` as a non-zero exit code. The
         # default logLevel 'Error' silences warnings, so a guard that does not
-        # force its warning through refuses with no reason printed. Set-Workload
+        # force its warning through refuses with no reason printed. Deploy-Workload
         # refuses at its runtime preflight first where the runtime is not ready.
         $refusalKeys = @{
-            'Set-Resource'  = @('automation.operator_36db573bfe1ac885')
-            'Set-Component' = @('automation.operator_d040472089a90429')
-            'Set-Workload'  = @('automation.operator_acfdc6c69e5739b9', 'automation.operator_19fa10611ea08e8b')
+            'Deploy-Resource'  = @('automation.operator_36db573bfe1ac885')
+            'Publish-Component' = @('automation.operator_d040472089a90429')
+            'Deploy-Workload'  = @('automation.operator_acfdc6c69e5739b9', 'automation.operator_19fa10611ea08e8b')
         }
         $base = New-YurunaTestTempDir -Prefix 'yuruna-no-such-root'
         try {
             $missingRoot = Join-Path $base 'project'
-            foreach ($e in 'Set-Resource', 'Set-Component', 'Set-Workload') {
+            foreach ($e in 'Deploy-Resource', 'Publish-Component', 'Deploy-Workload') {
                 $script = Join-Path $script:autoDir "$e.ps1"
                 $reasons = @($refusalKeys[$e] | ForEach-Object { Format-YurunaOperatorMessage -Key $_ })
                 $out = & pwsh -NoProfile -File $script $missingRoot 'localhost' 2>&1 | Out-String
@@ -74,7 +74,7 @@ Describe 'preflight-exit-code' {
     }
     It 'the refusal guards exit 1 rather than returning $false' {
         # `return $false` at script scope does NOT set the process exit code.
-        foreach ($e in 'Set-Resource', 'Set-Component', 'Set-Workload') {
+        foreach ($e in 'Deploy-Resource', 'Publish-Component', 'Deploy-Workload') {
             $src = Get-Content -LiteralPath (Join-Path $script:autoDir "$e.ps1") -Raw
             Assert-True (-not ($src -match '(?m)^\s*if \(-not \$roots\) \{ return \$false \}')) `
                 "$e must not return `$false from the root guard -- that exits the process 0"
@@ -82,16 +82,16 @@ Describe 'preflight-exit-code' {
                 "$e root guard must exit 1"
         }
     }
-    It 'Set-Workload exits 1 when the runtime pre-flight refuses' {
-        $src = Get-Content -LiteralPath (Join-Path $script:autoDir 'Set-Workload.ps1') -Raw
+    It 'Deploy-Workload exits 1 when the runtime pre-flight refuses' {
+        $src = Get-Content -LiteralPath (Join-Path $script:autoDir 'Deploy-Workload.ps1') -Raw
         Assert-True ($src -match '(?s)if \(-not \$runtimeOk\) \{[^}]*\bexit 1\b') `
             'the runtime pre-flight guard must exit 1, not return $false'
     }
-    It 'Set-Workload reads the pre-flight verdict as the LAST object, not the whole capture' {
+    It 'Deploy-Workload reads the pre-flight verdict as the LAST object, not the whole capture' {
         # Test-Runtime streams its docker images/containers tables to stdout on the
         # healthy path, so `& Test-Runtime.ps1` yields a collection. Testing the
         # collection for truthiness reads any nonempty table as a pass.
-        $src = Get-Content -LiteralPath (Join-Path $script:autoDir 'Set-Workload.ps1') -Raw
+        $src = Get-Content -LiteralPath (Join-Path $script:autoDir 'Deploy-Workload.ps1') -Raw
         Assert-True ($src -match '\$runtimeOutput\[-1\]') `
             'the verdict must be taken from the last emitted object'
     }

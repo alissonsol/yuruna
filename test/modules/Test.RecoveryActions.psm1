@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 424332a3-0599-4bf6-b2b3-ef2842f9fe93
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -52,7 +52,7 @@
       GitProcessProbe         no arguments, returns $true when git is running
 
     Without an override the real command is used: Update-ProjectClone,
-    Test-ProjectCloneHealth and Restore-ProjectCloneSwap from Test.HostGit, loaded
+    Get-ProjectCloneHealth and Restore-ProjectCloneSwap from Test.HostGit, loaded
     on first use, and a bounded git status for the probe.
 #>
 
@@ -259,7 +259,7 @@ function Invoke-RecoveryGitStatus {
     .SYNOPSIS
         git status --porcelain on one repository under a wall-clock bound.
     .DESCRIPTION
-        A status that hangs would stop the outer loop for good, and nothing else
+        A status that hangs would stop the outer runner for good, and nothing else
         guards that process, so the bound has to hold whatever the host has loaded.
         Invoke-GitNetworkCommand is bounded only when the pool-sync runner happens
         to be loaded, and it adds credential plumbing a local command does not
@@ -347,7 +347,7 @@ function Resolve-RecoveryHostGitCommand {
         A command of Test.HostGit, loading the module on first use; $null when it
         cannot be found.
     .DESCRIPTION
-        The outer loop's module set does not carry Test.HostGit, and a repair that
+        The outer runner's module set does not carry Test.HostGit, and a repair that
         needs it must not depend on whoever called it having imported it. The
         command is returned as a CommandInfo so it runs the same way whichever
         scope the module landed in.
@@ -419,7 +419,7 @@ function Invoke-RecoveryProjectHealth {
     <#
     .SYNOPSIS
         Whether a checkout is a complete clone, by the context's override or by
-        Test-ProjectCloneHealth.
+        Get-ProjectCloneHealth.
     .OUTPUTS
         Hashtable: Available (the check could run), Healthy, Reason.
     #>
@@ -433,7 +433,7 @@ function Invoke-RecoveryProjectHealth {
     if ($override -is [scriptblock]) {
         $raw = @(& $override -Path $Path)
     } else {
-        $command = Resolve-RecoveryHostGitCommand -Name 'Test-ProjectCloneHealth'
+        $command = Resolve-RecoveryHostGitCommand -Name 'Get-ProjectCloneHealth'
         if ($null -eq $command) { return @{ Available = $false; Healthy = $false; Reason = 'health-check-unavailable' } }
         $raw = @(& $command -Path $Path)
     }
@@ -486,7 +486,7 @@ function Get-RecoveryClassBudget {
     }
 }
 
-function Test-RecoveryAutoRemediationAllowed {
+function Test-RecoveryAutomaticRepairAllowed {
     <#
     .SYNOPSIS
         Whether the remediation dispatcher lists a failure class as safe to retry
@@ -500,11 +500,11 @@ function Test-RecoveryAutoRemediationAllowed {
     [OutputType([bool])]
     param([AllowEmptyString()][string]$FailureClass)
     if ([string]::IsNullOrWhiteSpace($FailureClass)) { return $false }
-    if (-not (Get-Command -Name Test-AutoRemediationAllowed -ErrorAction SilentlyContinue)) {
+    if (-not (Get-Command -Name Test-AutomaticRepairAllowed -ErrorAction SilentlyContinue)) {
         $module = Join-Path $PSScriptRoot 'Test.Remediation.psm1'
         if (Test-Path -LiteralPath $module) { Import-Module $module -Global -DisableNameChecking -ErrorAction SilentlyContinue }
     }
-    $command = Get-Command -Name Test-AutoRemediationAllowed -ErrorAction SilentlyContinue
+    $command = Get-Command -Name Test-AutomaticRepairAllowed -ErrorAction SilentlyContinue
     if ($null -eq $command) { return $false }
     return [bool](& $command -FailureClass $FailureClass)
 }
@@ -701,13 +701,13 @@ function Register-BuiltinRecoveryAction {
         Description = 'End the failure pause early for a failure class the remediation dispatcher lists as safe to retry.'
         Applies     = {
             param($Result)
-            Test-RecoveryAutoRemediationAllowed -FailureClass (Get-RecoveryValueText -Source $Result -Key 'failureClass')
+            Test-RecoveryAutomaticRepairAllowed -FailureClass (Get-RecoveryValueText -Source $Result -Key 'failureClass')
         }
         Precondition = {
             param($Context)
             $result = if ($Context.Contains('Result')) { $Context['Result'] } else { $null }
             $failureClass = Get-RecoveryValueText -Source $result -Key 'failureClass'
-            if (-not (Test-RecoveryAutoRemediationAllowed -FailureClass $failureClass)) { return @{ Ok = $false; Reason = 'class-not-allowed'; Evidence = @() } }
+            if (-not (Test-RecoveryAutomaticRepairAllowed -FailureClass $failureClass)) { return @{ Ok = $false; Reason = 'class-not-allowed'; Evidence = @() } }
             $spend = Get-RecoveryClassBudget -Context $Context -FailureClass $failureClass
             if ($spend.Spent) { return @{ Ok = $false; Reason = $spend.Reason; Evidence = @() } }
             return @{ Ok = $true; Reason = 'class-allowed'; Evidence = @() }

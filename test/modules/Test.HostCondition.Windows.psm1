@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42475b3f-e79e-40ac-8114-ff6104d9b316
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -198,7 +198,7 @@ function Get-YurunaVirtualDisplayToolkitLayout {
     $layout = @{ InstallerExe = $name; CacheRoot = $cache; ZipPath = (Join-Path $cache 'usbmmidd_v2.zip'); ToolDir = $tool; Installer = (Join-Path $tool $name) }
     if ($LogFiles) {
         if (-not (Get-Command Initialize-YurunaLogDir -ErrorAction SilentlyContinue)) {
-            Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDir.psm1') -ErrorAction Stop -Verbose:$false
+            Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDirectory.psm1') -ErrorAction Stop -Verbose:$false
         }
         $debug = Join-Path (Initialize-YurunaLogDir) 'VirtualDisplay'
         New-Item -ItemType Directory -Force -Path $debug | Out-Null
@@ -1280,7 +1280,7 @@ function Get-WindowsDisplayScaleIssue {
     a HiDPI display.
 
     The three knobs, their signed-offset arithmetic and the percentage
-    formula match install/windows.hyper-v.ps1's preflight and
+    formula match install/Install-YurunaHyperVHost.ps1's preflight and
     Set-YurunaDisplayScale100. That installer runs before the repo exists
     and so cannot import this module; keeping the arithmetic identical is
     what stops the two from describing one host differently.
@@ -1567,7 +1567,7 @@ function Set-WindowsHostConditionSet {
             Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_c36d98127664db55' -Arguments @{ icmpRuleName = "$icmpRuleName" })
             $null = New-NetFirewallRule `
                 -DisplayName $icmpRuleName `
-                -Description 'Allow inbound ICMPv4 Echo Request on all profiles so guest VMs and LAN peers can ping the host. Created by Yuruna Enable-TestAutomation (host\windows.hyper-v).' `
+                -Description 'Allow inbound ICMPv4 Echo Request on all profiles so guests and LAN peers can ping the host. Created by Yuruna Enable-TestAutomation (host\windows.hyper-v).' `
                 -Direction Inbound `
                 -Action Allow `
                 -Protocol ICMPv4 `
@@ -1614,7 +1614,7 @@ function Set-WindowsHostConditionSet {
     # on a stale port or profile). The Windows branch needs admin, already gated
     # at the top of this function; -WhatIf flows in through $WhatIfPreference.
     # $changed folds in whatever it applied.
-    Import-Module (Join-Path $PSScriptRoot 'Test.StatusFirewall.psm1') -Force
+    Import-Module (Join-Path $PSScriptRoot 'Test.HostServiceFirewall.psm1') -Force
     if ((Set-YurunaStatusFirewallRule -Port $hostServicePort).Changed) { $changed = $true }
 
     # 6b. Diagnostic: any enabled TCP Block rule covering this port
@@ -1687,13 +1687,13 @@ function Set-WindowsHostConditionSet {
     # drop the physical monitor mid-run, so the monitor census must be
     # re-evaluated every cycle, not once at enable time): Initialize-HostDisplay
     # invokes Install-YurunaVirtualDisplay at the start of each cycle, and
-    # Remove-HostDisplay tears it down during Remove-TestVMFiles. See
+    # Remove-HostDisplay tears it down during Remove-TestVM. See
     # docs/host-hyperv.md.
 
     if ($changed) {
         Write-Information ""
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_d20e469ddee7bf32')
-        Write-Information "  Assert-HostConditionSet -HostType 'host.windows.hyper-v'"
+        Write-Information "  Assert-HostConditionSet -HostPlatform 'host.windows.hyper-v'"
     }
 
     # A preview changed nothing, so it has nothing to report as unmet: the
@@ -1777,12 +1777,12 @@ function Assert-WindowsHostConditionSet {
     or when all pass; $false with diagnostics on failure. Also reports
     the host clock -- warn-only, never a reason to refuse.
     #>
-    param([string]$HostType)
+    param([string]$HostPlatform)
     $script:HostConditionFailure = $null
-    if ($HostType -ne "host.windows.hyper-v") { return $true }
+    if ($HostPlatform -ne "host.windows.hyper-v") { return $true }
 
     # --- REGION: Elevation check
-    if (-not (Assert-Elevation -HostType $HostType)) {
+    if (-not (Assert-Elevation -HostPlatform $HostPlatform)) {
         $script:HostConditionFailure = [pscustomobject]@{ Condition = 'elevation'; Detail = '' }
         return $false
     }
@@ -1862,7 +1862,7 @@ function Assert-WindowsHostConditionSet {
     # Warn-only and once per cycle: the repair needs a privilege this process
     # cannot ask for, so a drifted host runs and says so rather than refusing
     # every cycle until an operator notices.
-    Write-HostClockDriftWarning -HostType $HostType
+    Write-HostClockDriftWarning -HostPlatform $HostPlatform
 
     return $true
 }
@@ -1935,7 +1935,7 @@ function Test-WindowsGuestNetworkHealth {
     question no other host check asks (can a guest created right now
     reach anything) once, at cycle start.
 
-    Reports; it does not refuse. A host with a usable External vSwitch OR
+    Reports; it does not refuse. A host with a usable Hyper-V external switch OR
     a Default Switch address has a working topology -- the Default Switch
     is NAT + DHCP, the permanent steady state of every Wi-Fi host here --
     so the cycle runs on whichever it has and says which one it got.
@@ -1948,7 +1948,7 @@ function Test-WindowsGuestNetworkHealth {
     throw -- reports healthy with path 'unknown'. An unevaluable host is
     not a broken one, and darkening an unattended machine needs proof.
 
-    .PARAMETER HostType
+    .PARAMETER HostPlatform
     Host identifier supplied by the registry dispatch. Anything other
     than host.windows.hyper-v returns the unevaluated healthy record.
 
@@ -1959,7 +1959,7 @@ function Test-WindowsGuestNetworkHealth {
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param([string]$HostType = 'host.windows.hyper-v')
+    param([string]$HostPlatform = 'host.windows.hyper-v')
 
     $record = @{
         Healthy  = $true
@@ -1969,8 +1969,8 @@ function Test-WindowsGuestNetworkHealth {
         Reason   = ''
     }
 
-    if ($HostType -and $HostType -ne 'host.windows.hyper-v') {
-        $record.Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_fec95ecce649b320' -Arguments @{ hostType = "$HostType" })
+    if ($HostPlatform -and $HostPlatform -ne 'host.windows.hyper-v') {
+        $record.Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_fec95ecce649b320' -Arguments @{ hostPlatform = "$HostPlatform" })
         return $record
     }
     if (-not $IsWindows) {
@@ -2038,9 +2038,9 @@ function Test-WindowsGuestNetworkHealth {
         } elseif ($defaultSwitchIP) {
             $record.Path = 'default-switch'
             $record.Reason = if ($notBridgeable) {
-                (Format-YurunaOperatorMessage -Key 'runner.operator_3ab94b401b1ddd7f' -Arguments @{ iPAddress = "$($defaultSwitchIP.IPAddress)" })
+                (Format-YurunaOperatorMessage -Key 'runner.operator_3ab94b401b1ddd7f' -Arguments @{ ipAddress = "$($defaultSwitchIP.IPAddress)" })
             } else {
-                (Format-YurunaOperatorMessage -Key 'runner.operator_12b817c88dcdf727' -Arguments @{ iPAddress = "$($defaultSwitchIP.IPAddress)" })
+                (Format-YurunaOperatorMessage -Key 'runner.operator_12b817c88dcdf727' -Arguments @{ ipAddress = "$($defaultSwitchIP.IPAddress)" })
             }
         } else {
             $record.Path     = 'none'
@@ -2068,7 +2068,7 @@ function Test-WindowsHostMinimum {
     .DESCRIPTION
         Lighter than Assert-WindowsHostConditionSet (which also gates
         on display timeout / lock screen) -- this exists for one-off
-        operator helpers (Remove-TestVMFiles.ps1 etc.) where the
+        operator helpers (Remove-TestVM.ps1 etc.) where the
         screen-lock check would be a false positive during interactive
         maintenance.
     #>
@@ -2295,7 +2295,7 @@ function Initialize-WindowsHostMetricsExporter {
         repair that has to ASK for its privilege: a loop that stops on a
         credential prompt nobody is present to answer is a hang, and that is
         the shape of every host-clock fix (a sudo password on two of the three
-        host types). This repair never asks. On host.windows.hyper-v the
+        host platforms). This repair never asks. On host.windows.hyper-v the
         condition gate's first act is Assert-Elevation and it refuses the cycle
         outright when that fails, so anything reached after the gate already
         holds Administrator; the install is driven with interactivity disabled
@@ -2365,7 +2365,7 @@ function Initialize-WindowsHostMetricsExporter {
                 Write-Verbose "test.config.yml parse failed: $($_.Exception.Message)"
             }
         }
-        $converged = Set-YurunaHostMetricsExporter -ConfigIP $scrapeIP -EnvIP $env:YURUNA_CACHING_PROXY_SERVICE_IP -SkipInstall -TimeoutSec 60 -Confirm:$false
+        $converged = Set-YurunaHostMetricsExporter -ConfigIP $scrapeIP -EnvIP $env:YURUNA_CACHING_PROXY_SERVICE_IP -SkipInstall -TimeoutSeconds 60 -Confirm:$false
         if (-not $converged.Ensured) { return [pscustomobject]@{ Status = 'Failed'; Reason = [string]$converged.Message } }
         $status = if ($install.Outcome -eq 'already-present') { 'Present' } else { 'Installed' }
         return [pscustomobject]@{ Status = $status; Reason = $reason }

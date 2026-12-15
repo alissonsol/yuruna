@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4295c2e6-31ed-4bb7-902e-162727b73349
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -56,7 +56,7 @@ yuruna_pool_members_healthy{pool="lab"} 1
 yuruna_pool_members_total{pool="lab"} 4
 yuruna_pool_degraded{pool="wild"} 1
 yuruna_pool_healthy_fraction{pool="wild"} 0
-yuruna_pool_host_status{pool="lab",hostId="42aa"} 3
+yuruna_pool_host_status{pool="lab",hostID="42aa"} 3
 '@
 $script:GaugePools = ConvertFrom-PrometheusPoolGauge -MetricsText $GaugeText
 
@@ -493,7 +493,7 @@ Describe 'Disabled automatic recovery reaches the pool spool' {
         Assert-Equal 'pool.alert' $message['eventCode']
         Assert-Equal 'recovery_disabled' $message['event']
         Assert-Equal 'ledger-unwritable' $message['state']
-        Assert-Equal '42abc' $message['hostId']
+        Assert-Equal '42abc' $message['hostID']
         Assert-True ([string]$message['id']).StartsWith('recovery-42abc-') 'the id names the host'
         Assert-True ([string]$message['subject']).Contains('ledger-unwritable') 'the subject names the state'
         Remove-Item -LiteralPath (Join-Path $runtime 'recovery.health.json')

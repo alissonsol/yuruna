@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42dbe8fd-155c-4f36-ac80-9131843b5460
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -91,8 +91,8 @@ Describe 'translation files carry only wording reviewed against one source messa
             'the release set does not identify the translation input file'
     }
 
-    It 'records a machine draft in the set manifest and not in the artifact' {
-        # Provenance travels in the set manifest only: a machine draft and the
+    It 'records a machine translation in the set manifest and not in the artifact' {
+        # Provenance travels in the set manifest only: a machine translation and the
         # same text accepted must ship the same bytes in every runtime.
         $roots = @{}
         foreach ($variant in 'plain', 'machine') {

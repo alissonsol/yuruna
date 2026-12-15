@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 424882ac-09a5-499f-af1e-64e5b6e9bf94
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -12,7 +12,7 @@
 BeforeAll {
     $script:TestRoot = Split-Path -Parent $PSScriptRoot
     Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -Global -DisableNameChecking
-    foreach ($name in @('Test.HostAutomationState','Test.SingleInstance','Test.ServiceVm','Test.InnerSpawn','Test.HostMetricsExporter')) {
+    foreach ($name in @('Test.HostAutomationState','Test.SingleInstance','Test.ServiceGuest','Test.InnerSpawn','Test.HostMetricsExporter')) {
         Import-Module (Join-Path $PSScriptRoot ($name + '.psm1')) -Force -Global -DisableNameChecking
     }
     Import-Module (Join-Path $PSScriptRoot 'Test.ServiceStartSource.psm1') -Force -DisableNameChecking
@@ -47,7 +47,7 @@ Describe 'account bootstrap protects existing identities' {
     }
     It 'places every password and declaration refusal before account deletion' {
         $ast = Get-RuntimeSafetyAst "$script:TestRoot/New-LocalTestUser.ps1"
-        $remove = $ast.Find({ param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Remove-OsUser' }, $true)
+        $remove = $ast.Find({ param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Remove-OSUser' }, $true)
         $read = $ast.Find({ param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$DeclaredIn' }, $true)
         $password = $ast.Find({ param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Read-NewPassword' }, $true)
         $macRefusal = $ast.Find({ param($node) $node -is [Management.Automation.Language.IfStatementAst] -and $node.Clauses[0].Item1.Extent.Text -like '*$IsMacOS -and $HasPassword*' }, $true)
@@ -106,7 +106,7 @@ Describe 'runner reclamation follows process generations' {
         Set-Content "$runtime/inner.pid" 12345
         Stop-StaleRunner -ProcessID 12344 -RuntimeDir $runtime -TestRoot $TestDrive -WaitForExitMs 0 -Confirm:$false
         Should -Invoke Stop-YurunaProcessTree -ModuleName Test.SingleInstance -Times 0 -Exactly -ParameterFilter { $ProcessID -eq 12345 }
-        Should -Invoke Get-YurunaRunnerRecordState -ModuleName Test.SingleInstance -Times 1 -Exactly -ParameterFilter { $StartFile -like '*[/\]inner.start' -and $ExpectedScriptPath -like '*[/\]Invoke-TestRunnerInnerLoop.ps1' }
+        Should -Invoke Get-YurunaRunnerRecordState -ModuleName Test.SingleInstance -Times 1 -Exactly -ParameterFilter { $StartFile -like '*[/\]inner.start' -and $ExpectedScriptPath -like '*[/\]Invoke-InnerRunner.ps1' }
     }
 }
 
@@ -129,12 +129,12 @@ Describe 'native service invocation preserves failure and argument boundaries' {
             $process | Add-Member ScriptMethod WaitForExit { param($milliseconds) return $milliseconds -gt 0 }
             return $process
         }
-        & (Get-Module Test.HostMetricsExporter) { Invoke-YurunaWingetInstall -WingetPath 'C:\Program Files\winget.exe' -PackageID fixture -TimeoutSec 10 -LogPath 'C:\Users\Test User\install log.txt' -Confirm:$false } | Out-Null
+        & (Get-Module Test.HostMetricsExporter) { Invoke-YurunaWingetInstall -WingetPath 'C:\Program Files\winget.exe' -PackageID fixture -TimeoutSeconds 10 -LogPath 'C:\Users\Test User\install log.txt' -Confirm:$false } | Out-Null
         Should -Invoke Start-Process -ModuleName Test.HostMetricsExporter -Times 1 -Exactly -ParameterFilter { $ArgumentList -match '"C:\\Users\\Test User\\install log.txt"' }
     }
     It 'waits for a VM address before configuring the shared NAT forwarder in <Name>' -ForEach @(
-        @{ Name = 'Start-PoolControlServiceVM.ps1' }
-        @{ Name = 'Start-DownloadAgentServiceVM.ps1' }
+        @{ Name = 'Start-PoolControlVM.ps1' }
+        @{ Name = 'Start-DownloadAgentVM.ps1' }
     ) {
         # What the start runs: the shared pipeline, whose address step holds the
         # wait, with the service's part, which runs that step, in place.
@@ -145,7 +145,7 @@ Describe 'native service invocation preserves failure and argument boundaries' {
         $wait | Should -Not -BeNullOrEmpty
         $run = $ast.Find({ param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.InvocationOperator -eq 'Dot' -and $node.CommandElements[0].Extent.Text -eq '$resolveServiceVMAddress' }, $true)
         $run | Should -Not -BeNullOrEmpty
-        $forward = $ast.Find({ param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Add-PortMap' }, $true)
+        $forward = $ast.Find({ param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Add-PortForwarding' }, $true)
         $forward | Should -Not -BeNullOrEmpty
         $run.Extent.EndOffset | Should -BeLessThan $forward.Extent.StartOffset
     }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d64c35-2931-4e2a-aa8a-75a10025ea5a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -49,38 +49,38 @@ Describe 'Get-HostConditionVerdict names the refused condition' {
     BeforeAll {
         $script:Fixture = @()
         function script:Register-VerdictFixture {
-            param([string]$HostType, [bool]$Passes, [scriptblock]$Failure)
-            $script:Fixture += $HostType
-            $assert = if ($Passes) { { param([string]$HostType) $null = $HostType; $true } } else { { param([string]$HostType) $null = $HostType; $false } }
-            Register-HostConditionProvider -HostType $HostType -Assert $assert -AssertMinimum { $true } -Failure $Failure
+            param([string]$HostPlatform, [bool]$Passes, [scriptblock]$Failure)
+            $script:Fixture += $HostPlatform
+            $assert = if ($Passes) { { param([string]$HostPlatform) $null = $HostPlatform; $true } } else { { param([string]$HostPlatform) $null = $HostPlatform; $false } }
+            Register-HostConditionProvider -HostPlatform $HostPlatform -Assert $assert -AssertMinimum { $true } -Failure $Failure
         }
     }
     AfterAll {
         $store = (Get-YurunaRegistryDirectory)['HostCondition'].Store[0]
-        foreach ($hostType in $script:Fixture) { $store.Remove($hostType) }
+        foreach ($hostPlatform in $script:Fixture) { $store.Remove($hostPlatform) }
     }
 
     It 'passes with no condition when the provider passes' {
-        Register-VerdictFixture -HostType 'host.fixture.verdict-pass' -Passes $true -Failure { [pscustomobject]@{ Condition = 'stale'; Detail = 'x' } }
-        $verdict = Get-HostConditionVerdict -HostType 'host.fixture.verdict-pass'
+        Register-VerdictFixture -HostPlatform 'host.fixture.verdict-pass' -Passes $true -Failure { [pscustomobject]@{ Condition = 'stale'; Detail = 'x' } }
+        $verdict = Get-HostConditionVerdict -HostPlatform 'host.fixture.verdict-pass'
         Assert-True $verdict.Passed 'a passing provider passes'
         Assert-Equal -Expected '' -Actual $verdict.Condition -Because 'a pass names no condition, whatever the reader holds'
         Assert-Equal -Expected '' -Actual $verdict.Message
     }
 
     It 'files the condition and detail the provider names, under the class unknown' {
-        Register-VerdictFixture -HostType 'host.fixture.verdict-lock' -Passes $false -Failure { [pscustomobject]@{ Condition = 'lock-timeout'; Detail = 'InactivityTimeoutSecs=600' } }
-        $verdict = Get-HostConditionVerdict -HostType 'host.fixture.verdict-lock'
+        Register-VerdictFixture -HostPlatform 'host.fixture.verdict-lock' -Passes $false -Failure { [pscustomobject]@{ Condition = 'lock-timeout'; Detail = 'InactivityTimeoutSecs=600' } }
+        $verdict = Get-HostConditionVerdict -HostPlatform 'host.fixture.verdict-lock'
         Assert-False $verdict.Passed 'a refusing provider refuses'
         Assert-Equal -Expected 'lock-timeout' -Actual $verdict.Condition
         Assert-Equal -Expected 'InactivityTimeoutSecs=600' -Actual $verdict.Detail
-        Assert-Equal -Expected 'unknown' -Actual $verdict.FailureClass -Because 'a console-only fix is never a class the outer loop retries unattended'
+        Assert-Equal -Expected 'unknown' -Actual $verdict.FailureClass -Because 'a console-only fix is never a class the outer runner retries unattended'
         Assert-True ($verdict.Message -match "'lock-timeout'" -and $verdict.Message -match 'InactivityTimeoutSecs=600') "the record sentence names both: $($verdict.Message)"
     }
 
     It 'files the elevation condition under elevation_required' {
-        Register-VerdictFixture -HostType 'host.fixture.verdict-elevation' -Passes $false -Failure { [pscustomobject]@{ Condition = 'elevation'; Detail = '' } }
-        (Get-HostConditionVerdict -HostType 'host.fixture.verdict-elevation').FailureClass | Should -BeExactly 'elevation_required'
+        Register-VerdictFixture -HostPlatform 'host.fixture.verdict-elevation' -Passes $false -Failure { [pscustomobject]@{ Condition = 'elevation'; Detail = '' } }
+        (Get-HostConditionVerdict -HostPlatform 'host.fixture.verdict-elevation').FailureClass | Should -BeExactly 'elevation_required'
     }
 
     It 'files a refusal it cannot attribute as unnamed: <Case>' -TestCases @(
@@ -89,17 +89,17 @@ Describe 'Get-HostConditionVerdict names the refused condition' {
         @{ Case = 'reader throws'; Failure = { throw 'reader broke' } }
     ) {
         param([string]$Case, [scriptblock]$Failure)
-        $hostType = "host.fixture.verdict-$($Case -replace '\W', '-')"
-        Register-VerdictFixture -HostType $hostType -Passes $false -Failure $Failure
-        $verdict = Get-HostConditionVerdict -HostType $hostType
+        $hostPlatform = "host.fixture.verdict-$($Case -replace '\W', '-')"
+        Register-VerdictFixture -HostPlatform $hostPlatform -Passes $false -Failure $Failure
+        $verdict = Get-HostConditionVerdict -HostPlatform $hostPlatform
         Assert-False $verdict.Passed 'the refusal stands'
         Assert-Equal -Expected 'unnamed' -Actual $verdict.Condition
         Assert-Equal -Expected 'unknown' -Actual $verdict.FailureClass
     }
 
     It 'keeps Assert-HostConditionSet as the verdict''s bool' {
-        Register-VerdictFixture -HostType 'host.fixture.verdict-bool' -Passes $false -Failure $null
-        $answer = Assert-HostConditionSet -HostType 'host.fixture.verdict-bool'
+        Register-VerdictFixture -HostPlatform 'host.fixture.verdict-bool' -Passes $false -Failure $null
+        $answer = Assert-HostConditionSet -HostPlatform 'host.fixture.verdict-bool'
         Assert-True ($answer -is [bool] -and -not $answer) 'a refusal is $false, not a record'
     }
 }
@@ -193,7 +193,7 @@ Describe 'Windows host conditions read powercfg bounded and name each refusal' {
                 default   { [pscustomobject]@{ Ac = 0; Dc = 0 } }
             }
         }
-        $passed = Assert-WindowsHostConditionSet -HostType 'host.windows.hyper-v' 3>$null
+        $passed = Assert-WindowsHostConditionSet -HostPlatform 'host.windows.hyper-v' 3>$null
         Assert-False $passed "the gate refuses when $Case"
         $failure = Get-WindowsHostConditionFailure
         Assert-Equal -Expected $Condition -Actual $failure.Condition
@@ -202,8 +202,8 @@ Describe 'Windows host conditions read powercfg bounded and name each refusal' {
 
     It 'clears the named condition on the next call' {
         Mock -ModuleName Test.HostCondition.Windows Assert-Elevation { $false }
-        $null = Assert-WindowsHostConditionSet -HostType 'host.windows.hyper-v' 3>$null
-        $null = Assert-WindowsHostConditionSet -HostType 'host.macos.utm'
+        $null = Assert-WindowsHostConditionSet -HostPlatform 'host.windows.hyper-v' 3>$null
+        $null = Assert-WindowsHostConditionSet -HostPlatform 'host.macos.utm'
         Assert-Null (Get-WindowsHostConditionFailure) 'a stale refusal must not be read back after a pass'
     }
 }
@@ -439,7 +439,7 @@ Describe 'macOS screen-lock probes refuse when a tool does not answer' {
         Mock -ModuleName Test.HostCondition.Mac Assert-Accessibility { $true }
         Mock -ModuleName Test.HostCondition.Mac Assert-ScreenRecording { $true }
         Mock -ModuleName Test.HostCondition.Mac Get-MacScreenLockIssue { @('first issue', 'second issue') }
-        $passed = Assert-MacHostConditionSet -HostType 'host.macos.utm' 3>$null
+        $passed = Assert-MacHostConditionSet -HostPlatform 'host.macos.utm' 3>$null
         Assert-False $passed 'the screen-lock gate refuses'
         $failure = Get-MacHostConditionFailure
         Assert-Equal -Expected 'screen-lock' -Actual $failure.Condition
@@ -448,7 +448,7 @@ Describe 'macOS screen-lock probes refuse when a tool does not answer' {
 
     It 'files the grant that refused first' {
         Mock -ModuleName Test.HostCondition.Mac Assert-Accessibility { $false }
-        $null = Assert-MacHostConditionSet -HostType 'host.macos.utm' 3>$null
+        $null = Assert-MacHostConditionSet -HostPlatform 'host.macos.utm' 3>$null
         Assert-Equal -Expected 'accessibility' -Actual (Get-MacHostConditionFailure).Condition
     }
 }
@@ -457,7 +457,7 @@ Describe 'Linux host conditions name each refusal' {
     It 'names the missing KVM device' {
         Mock -ModuleName Test.HostCondition.Linux Write-HostClockDriftWarning { }
         Mock -ModuleName Test.HostCondition.Linux Test-Path { $false } -ParameterFilter { $LiteralPath -eq '/dev/kvm' }
-        $passed = Assert-LinuxHostConditionSet -HostType 'host.ubuntu.kvm' -ErrorAction SilentlyContinue
+        $passed = Assert-LinuxHostConditionSet -HostPlatform 'host.ubuntu.kvm' -ErrorAction SilentlyContinue
         Assert-False $passed 'no KVM device refuses'
         Assert-Equal -Expected 'kvm-device' -Actual (Get-LinuxHostConditionFailure).Condition
     }
@@ -467,7 +467,7 @@ Describe 'A refused host condition reaches the failure record' {
     It 'the preamble files the verdict before it exits' {
         # Inspect the preamble without running host checks. A refusal must
         # write the verdict to the failure record before exiting.
-        $ast = Get-YurunaTestFileAst -Path (Join-Path (Split-Path -Parent $here) 'modules/Invoke-TestRunnerInnerLoop.ps1')
+        $ast = Get-YurunaTestFileAst -Path (Join-Path (Split-Path -Parent $here) 'modules/Invoke-InnerRunner.ps1')
         $branch = $ast.Find({ param($n)
             $n -is [System.Management.Automation.Language.IfStatementAst] -and
             $n.Clauses[0].Item1.Extent.Text -eq '-not $hostConditionVerdict.Passed' }, $true)
@@ -482,19 +482,19 @@ Describe 'A refused host condition reaches the failure record' {
     It 'the cycle body files the named condition and its class' {
         Import-Module (Join-Path $here 'Test.Prelude.psm1') -Global -DisableNameChecking
         Initialize-YurunaEntryPointModuleSet -For Inner -ModulesDir $here
-        Mock -ModuleName Test.RunnerInnerLoop Initialize-CycleGatingState {
+        Mock -ModuleName Test.InnerRunner Initialize-CycleGatingState {
             @{ CycleCount = 7; ConsecutiveCrashes = 0; FailuresBeforeAlert = 3; SuccessesBeforeRearm = 2; ConsecutiveFailures = 0
                ConsecutiveSuccesses = 0; AlertArmed = $true; GatingFile = 'fixture-gating.json' }
         }
-        Mock -ModuleName Test.RunnerInnerLoop Test-YurunaRunnerCycleGate { $true }
-        Mock -ModuleName Test.RunnerInnerLoop Get-HostConditionVerdict {
+        Mock -ModuleName Test.InnerRunner Test-YurunaRunnerCycleGate { $true }
+        Mock -ModuleName Test.InnerRunner Get-HostConditionVerdict {
             [pscustomobject]@{ Passed = $false; Condition = 'elevation'; Detail = ''; FailureClass = 'elevation_required'
                 Message = "Host condition 'elevation' failed; the warnings above give the remedy, which is applied at the host console." }
         }
-        Mock -ModuleName Test.RunnerInnerLoop Write-CycleInfraFailure { }
-        Mock -ModuleName Test.RunnerInnerLoop Invoke-RunnerBootstrapFailureGate { }
-        Mock -ModuleName Test.RunnerInnerLoop Sync-RunnerBootstrapGateCounter { }
-        Mock -ModuleName Test.RunnerInnerLoop Get-CurrentGitCommit { 'framework-sha' }
+        Mock -ModuleName Test.InnerRunner Write-CycleInfraFailure { }
+        Mock -ModuleName Test.InnerRunner Invoke-RunnerBootstrapFailureGate { }
+        Mock -ModuleName Test.InnerRunner Sync-RunnerBootstrapGateCounter { }
+        Mock -ModuleName Test.InnerRunner Get-CurrentGitCommit { 'framework-sha' }
         $runtime = Join-Path $TestDrive 'runtime'
         $null = New-Item -ItemType Directory -Path $runtime -Force
         $savedRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
@@ -503,8 +503,8 @@ Describe 'A refused host condition reaches the failure record' {
             $state = @{
                 RepoRoot = $TestDrive; TestRoot = (Join-Path $TestDrive 'test'); SequencesDir = 'sequences'; ScreenshotsDir = 'screenshots'
                 StatusFile = (Join-Path $runtime 'status.json'); ConfigPath = 'fixture.yml'; TemplatePath = 'template.yml'
-                HostType = 'host.windows.hyper-v'; ModulesDir = $here; NoGitPull = $true; NoProjectClone = $true; NoConfigGate = $true
-                NoHostService = $true; CycleDelaySeconds = 0; CachingProxyServiceUrl = ''; StartScript = 'fixture.ps1'
+                HostPlatform = 'host.windows.hyper-v'; ModulesDir = $here; NoGitPull = $true; NoProjectClone = $true; SkipPreCycleConfigCheck = $true
+                NoHostService = $true; CycleDelaySeconds = 0; CachingProxyUrl = ''; StartScript = 'fixture.ps1'
                 StepHeartbeatFile = (Join-Path $runtime 'heartbeat'); ShutdownState = @{ Requested = $false }
                 RunnerCfgState = @{ StopOnFailure = $true; GetImageRefreshSeconds = 0; CycleDelaySeconds = 0 }; Config = @{}
             }
@@ -513,10 +513,10 @@ Describe 'A refused host condition reaches the failure record' {
             Restore-YurunaTestEnvironment -Saved $savedRuntime
         }
         Assert-False $state.OverallPassed 'a refused cycle is a failed cycle'
-        Should -Invoke -ModuleName Test.RunnerInnerLoop Write-CycleInfraFailure -Times 1 -Exactly -ParameterFilter {
+        Should -Invoke -ModuleName Test.InnerRunner Write-CycleInfraFailure -Times 1 -Exactly -ParameterFilter {
             $Stage -eq 'HostCondition' -and $FailureClass -eq 'elevation_required' -and $ErrorMessage -match "'elevation'"
         }
-        Should -Invoke -ModuleName Test.RunnerInnerLoop Invoke-RunnerBootstrapFailureGate -Times 1 -Exactly -ParameterFilter {
+        Should -Invoke -ModuleName Test.InnerRunner Invoke-RunnerBootstrapFailureGate -Times 1 -Exactly -ParameterFilter {
             $FailureClass -eq 'elevation_required'
         }
     }

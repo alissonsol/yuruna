@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42040d67-5b20-4d5c-a82c-4a95c2371f44
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@
     See https://yuruna.link/428405a0-0011 for platform and elevation details.
 
 .PARAMETER ReferenceHost
-    Network name or IP address of the host to copy from. Any host type
+    Network name or IP address of the host to copy from. Any host platform
     (macos.utm / ubuntu.kvm / windows.hyper-v).
 
 .PARAMETER ReferencePort
@@ -44,7 +44,7 @@
     warning.
 
 .PARAMETER SkipValidation
-    Skip the final test/Test-Config.ps1 run.
+    Skip the final test/Test-RunnerConfig.ps1 run.
 
 .PARAMETER NoPool
     Sync the reference config but do NOT join the pool: the pool + networkStorage
@@ -108,7 +108,7 @@ foreach ($k in @('WhatIf', 'Confirm')) {
 Initialize-HostSetupModule -RepoRoot $RepoRoot -BoundParameters $bootstrapParams
 
 # --- REGION: Synchronize host configuration
-Import-Module (Join-Path $RepoRoot 'test/modules/Test.ConfigServiceSync.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostConfigSync.psm1') -Force -DisableNameChecking
 
 Sync-HostConfiguration -ReferenceHost $ReferenceHost -ReferencePort $ReferencePort -RepoRoot $RepoRoot `
     -InternalAuthenticationKey $InternalAuthenticationKey -NonInteractive:$NonInteractive -SkipValidation:$SkipValidation -NoPool:$NoPool `
@@ -152,14 +152,14 @@ if ($networkName) {
     } else {
         Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_68ed859cee56ba19')
     }
-    # Get-HostIpv4Prefix is module-private, so it has to be invoked inside the
+    # Get-HostIPv4Prefix is module-private, so it has to be invoked inside the
     # driver's own scope. Called bare from here it raises CommandNotFound, the
     # catch swallows it, and the report claims the repair rung is unavailable on
     # every host -- the one line of this whole section that would always lie.
     $prefix = $null
     try {
         $driverModule = Get-Module Yuruna.Host
-        if ($driverModule) { $prefix = & $driverModule { Get-HostIpv4Prefix } }
+        if ($driverModule) { $prefix = & $driverModule { Get-HostIPv4Prefix } }
     } catch { $prefix = $null }
     if ($prefix) {
         $sweep = if ($prefix.Length -ge 24) { 'available' } else { "REFUSED -- /$($prefix.Length) is wider than /24" }

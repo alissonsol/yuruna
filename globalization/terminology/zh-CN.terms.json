@@ -140,7 +140,7 @@
     },
     {
       "sourceTerm": "cache",
-      "meaning": "Stored data kept for reuse; in Yuruna most often the caching-proxy service on its cache VM.",
+      "meaning": "Stored data kept for reuse; in Yuruna most often the caching proxy on its cache VM.",
       "sourceHeadings": [
         "Defining containerd hosts.toml cache mirror"
       ],
@@ -162,7 +162,7 @@
     },
     {
       "sourceTerm": "forwarder",
-      "meaning": "The host-side Squid TCP forwarder used by the caching-proxy service.",
+      "meaning": "The host-side Squid TCP forwarder used by the caching proxy.",
       "sourceHeadings": [
         "Canonical yuruna concepts"
       ],

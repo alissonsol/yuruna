@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e6d9c8-1705-43a2-89f3-6013cc25bb54
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -14,7 +14,7 @@ BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.Log.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.SequenceEngine.psm1') -Force -Global -DisableNameChecking
-    Import-Module (Join-Path $PSScriptRoot 'Test.PerfAggregate.psm1') -Force -Global -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot 'Test.PerformanceAggregate.psm1') -Force -Global -DisableNameChecking
     $script:PriorRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
     $script:PriorLog = Save-YurunaTestEnvironment -Name 'YURUNA_LOG_DIR'
     $env:YURUNA_RUNTIME_DIR = Join-Path $TestDrive 'runtime'
@@ -76,7 +76,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
     It 'reads a client-side connect failure as an unresponsive transport and lists the recorder clock anomaly' {
         Mock Get-VMScreenshot -ModuleName Test.SequenceEngine { $false }
         $script:FixtureSequence = @{ steps=@(@{action='safetyFixture';seedUnreachable=$true;fail=$true}) }
-        Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
+        Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
         $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
         $record.reason | Should -Be step -Because "the failure path must not crash: $($record.context.crash | ConvertTo-Json -Compress -Depth 4)"
         $advisory = $record.context.causeDetail.progressAdvisory
@@ -92,7 +92,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
         # frame source, because tapOn saved no frame.
         Mock Get-VMScreenshot -ModuleName Test.SequenceEngine { $script:CaptureSources.Add([string]$Source); $false }
         $script:FixtureSequence = @{ steps = @(@{ action = 'tapOn'; label = 'Next'; match = 'fuzzy' }) }
-        Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile 3>$null | Should -BeFalse
+        Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile 3>$null | Should -BeFalse
         $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
         $record.reason | Should -Be step -Because "the failure path must not crash: $($record.context.crash | ConvertTo-Json -Compress -Depth 4)"
         $record.failureClass | Should -Be 'plan_invalid'
@@ -101,14 +101,14 @@ Describe 'real sequence execution preserves source positions and current-step ca
     }
     It 'reports resumed steps using their original file positions' {
         $script:FixtureSequence = @{ steps=@(1..5 | ForEach-Object { @{ action='safetyFixture' } }) }
-        Invoke-Sequence -HostType 'host.ubuntu.kvm' -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -StartStep 3 -StopStep 4 | Should -BeTrue
+        Invoke-Sequence -HostPlatform 'host.ubuntu.kvm' -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -StartStep 3 -StopStep 4 | Should -BeTrue
         ($script:FixtureRows.Number -join ',') | Should -Be '3,4'
         (@($script:FixtureRows | ForEach-Object { $_.StepCount }) -join ',') | Should -Be '5,5'
         (Get-SequenceFailureState).LastSucceededStepNumber | Should -Be 4
     }
     It 'drops a previous step cause before a later failing action' {
         $script:FixtureSequence = @{ steps=@(@{action='safetyFixture';seedOldCause=$true},@{action='safetyFixture';fail=$true}) }
-        Invoke-Sequence -HostType 'host.ubuntu.kvm' -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
+        Invoke-Sequence -HostPlatform 'host.ubuntu.kvm' -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
         $script:FixtureRows.Count | Should -Be 2
         $script:FixtureRows[1].RunLost | Should -BeNullOrEmpty
         $script:FixtureRows[1].Tail | Should -BeNullOrEmpty
@@ -119,7 +119,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
         $script:FixtureSequence = @{ steps=@(1..5 | ForEach-Object { @{action='safetyFixture'} }) + @(
             @{action='safetyFixture';children=@(@{action='safetyFixture'},@{action='safetyFixture';fail=$true})}
         ) }
-        Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -StartStep 5 | Should -BeFalse
+        Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -StartStep 5 | Should -BeFalse
         ($script:FixtureRows.Number -join ',') | Should -Be '5,6,1,2'
         (@($script:FixtureRows | ForEach-Object { $_.StepCount }) -join ',') | Should -Be '6,6,2,2'
         (Get-SequenceFailureState).LastFailedStepNumber | Should -Be 6
@@ -130,14 +130,14 @@ Describe 'real sequence execution preserves source positions and current-step ca
         foreach ($name in @('StepGuestAddressUnresolved','StepGuestTransportLost','StepGuestRunLost','StepGuestPayloadUnavailable',
                 'StepVmNotStopped','WaitForTextMatchedFailurePattern','WaitForTextClosestOnScreen','WaitForTextConsoleFlood','WaitForTextConsoleSecondOpinion')) { $state[$name] = 'stale' }
         $script:FixtureSequence = @{steps=@(@{action='safetyFixture';fail=$true})}
-        Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
+        Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
         foreach ($name in @('StepGuestAddressUnresolved','StepGuestTransportLost','StepGuestRunLost','StepGuestPayloadUnavailable',
                 'StepVmNotStopped','WaitForTextMatchedFailurePattern','WaitForTextClosestOnScreen','WaitForTextConsoleFlood','WaitForTextConsoleSecondOpinion')) { $state[$name] | Should -BeNullOrEmpty }
     }
     It 'preserves capture failures and independent progress observations in step events' {
         Mock Get-VMScreenshot -ModuleName Test.SequenceEngine { $false }
         $script:FixtureSequence = @{ steps=@(@{action='safetyFixture';seedEvidence=$true;fail=$true}) }
-        Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
+        Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
         Should -Invoke Send-CycleEventSafely -ModuleName Test.SequenceEngine -Times 1 -Exactly -ParameterFilter {
             $EventRecord.event -eq 'step_end' -and $EventRecord.executionEvidence.reasonCode -eq 'profile-ssh-timeout' -and
             $EventRecord.progressAdvisory.Verdict -eq 'progress-suspect' -and -not $EventRecord.progressAdvisory.AutomaticRecoveryAllowed
@@ -151,7 +151,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
         $script:FixtureEvents = [Collections.Generic.List[object]]::new()
         Mock Send-CycleEventSafely -ModuleName Test.SequenceEngine { $script:FixtureEvents.Add($EventRecord) }
         $script:FixtureSequence = @{ steps=@(@{action='safetyFixture';seedSilentProcessor=$true;fail=$true}) }
-        Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
+        Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
         $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
         $record.reason | Should -Be step -Because "the failure path must not crash: $($record.context.crash | ConvertTo-Json -Compress -Depth 4)"
         $advisory = $record.context.causeDetail.progressAdvisory
@@ -168,7 +168,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
             return ''
         }
         $script:FixtureSequence = @{steps=@(@{action='safetyFixture'},@{action='safetyFixture';throwBeforeInvocation=$true})}
-        Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
+        Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
         $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
         $script:FixtureRows.Count | Should -Be 1
         $record.reason | Should -Be crash
@@ -194,7 +194,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
                 $rows.Add(@{ StepInvocationId=$Context.StepInvocationId; SequenceInvocationId=$Context.SequenceInvocationId })
                 return $false
             }.GetNewClosure()
-            Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
+            Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
         } finally {
             $fetchAction.Handler = $fetchHandler
         }
@@ -245,7 +245,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
             $current = "[  990.000000] sudo[1]: pam_unix(sudo:session): session closed for user root`n" +
                 "[  993.037944] watchdog: BUG: soft lockup - CPU#1 stuck for 26s! [etcd:33180]`n"
             $script:FixtureSequence = @{ steps=@(@{action='safetyFixture';appendSerial=$earlier}, @{action='safetyFixture';appendSerial=$current;fail=$true}) }
-            Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
+            Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
             $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
             $record.reason | Should -Be step -Because "the failure path must not crash: $($record.context.crash | ConvertTo-Json -Compress -Depth 4)"
             $reading = $record.context.causeDetail.guestKernelFault.serial
@@ -297,7 +297,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
             $current = "[  272.970974] systemd[1]: systemd-networkd.service: Watchdog timeout (limit 3min)!`n" +
                 "[303719.889270] systemd[1]: systemd-logind.service: Watchdog timeout (limit 3min)!`n"
             $script:FixtureSequence = @{ steps=@(@{action='safetyFixture';appendSerial=$current;fail=$true}) }
-            Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
+            Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
             $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
             $record.reason | Should -Be step -Because "the failure path must not crash: $($record.context.crash | ConvertTo-Json -Compress -Depth 4)"
             $reading = $record.context.causeDetail.guestKernelFault.serial
@@ -364,7 +364,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
             $script:LoginWaitSerial = $script:LoginRefusal
             $script:LoginWaitScreen = $script:LoginScreen
             $script:FixtureSequence = @{ variables = @{ username = 'yuuser26'; loginUser = 'yuuser26' }; steps = @(@{ action = 'waitForText'; pattern = 'yuuser26@labguest' }) }
-            Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
+            Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
             $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
             $record.reason | Should -Be step -Because "the failure path must not crash: $($record.context.crash | ConvertTo-Json -Compress -Depth 4)"
             $echo = $record.context.causeDetail.loginEcho
@@ -385,7 +385,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
             $script:LoginWaitScreen = $script:LoginScreen
             $script:FixtureSequence = @{ variables = @{ username = 'yuuser26'; loginUser = 'yuuser26'; currentPassword = 'fixture-secret' }
                 steps = @(@{ action = 'passwdPrompt'; pattern = @('Current password', 'urrent password:'); sinceStepStart = $true; text = '${currentPassword}' }) }
-            Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -WarningAction SilentlyContinue | Should -BeFalse
+            Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -WarningAction SilentlyContinue | Should -BeFalse
             $raw = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw
             $record = $raw | ConvertFrom-Json
             $record.reason | Should -Be step -Because "the failure path must not crash: $($record.context.crash | ConvertTo-Json -Compress -Depth 4)"
@@ -413,7 +413,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
             }
             $script:FixtureSequence = @{ variables = @{ username = 'yuuser26'; loginUser = 'yuuser26'; currentPassword = 'fixture-secret' }
                 steps = @(@{ action = 'passwdPrompt'; pattern = 'Password:'; text = '${currentPassword}' }) }
-            Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -WarningAction SilentlyContinue | Should -BeFalse
+            Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -WarningAction SilentlyContinue | Should -BeFalse
             $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
             $record.reason | Should -Be step -Because "the failure path must not crash: $($record.context.crash | ConvertTo-Json -Compress -Depth 4)"
             $record.context.stepFailurePhase | Should -Be input
@@ -442,7 +442,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
             }
             $script:FixtureSequence = @{ steps = $steps }
             if ($Variables) { $script:FixtureSequence.variables = $Variables }
-            Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -WarningAction SilentlyContinue | Should -BeFalse
+            Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -WarningAction SilentlyContinue | Should -BeFalse
             $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
             $record.reason | Should -Be step -Because "the failure path must not crash: $($record.context.crash | ConvertTo-Json -Compress -Depth 4)"
             $record.context.causeDetail.loginEcho | Should -BeNullOrEmpty
@@ -456,14 +456,14 @@ Describe 'real sequence execution preserves source positions and current-step ca
             @{action='retry';maxAttempts=2;steps=@(@{action='safetyFixture';seedEvidence=$true;failFirstAttempt=$true})},
             @{action='safetyFixture';fail=$true}
         )}
-        Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
+        Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
         $script:FixtureRows.Count | Should -Be 3
         $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
         $record.originatingStepInvocationId | Should -Be $script:FixtureRows[2].StepInvocationId
         $record.context.causeDetail.progressAdvisory.SshResponsiveness | Should -Be unavailable
         $record.context.causeDetail.progressAdvisory.HeartbeatAgeSeconds | Should -BeNullOrEmpty
         $script:FixtureSequence = @{steps=@(@{action='retry';maxAttempts=1;steps=@(@{action='safetyFixture'})})}
-        Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeTrue
+        Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeTrue
         (Get-SequenceFailureState).OriginatingStepInvocationId | Should -Be ''
         (Get-SequenceFailureState).OriginatingSequenceInvocationId | Should -Be ''
         (Get-SequenceFailureState).StepProgressAdvisory | Should -BeNullOrEmpty
@@ -475,7 +475,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
         $script:FixtureSequence = @{steps=@(@{action='retry';maxAttempts=1;steps=@(
             @{action='retry';maxAttempts=1;steps=@(@{action='safetyFixture';seedConsoleEvidence=$true;fail=$true})}
         )})}
-        Invoke-Sequence -HostType host.macos.utm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
+        Invoke-Sequence -HostPlatform host.macos.utm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
         $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
         $record.context.causeDetail.consoleSecondOpinion.Verdict | Should -Be 'guest-wedged'
         $record.context.causeDetail.consoleSecondOpinion.QemuPid | Should -Be 4321
@@ -494,7 +494,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
     }
     It 'restores the outer invocation after a nested success before an outer crash' {
         $script:FixtureSequence = @{steps=@(@{action='safetyFixture';children=@(@{action='safetyFixture'});throwAfterChildren=$true})}
-        Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
+        Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
         $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
         $script:FixtureRows.Count | Should -Be 2
         $record.stepInvocationId | Should -Be $script:FixtureRows[0].StepInvocationId
@@ -506,7 +506,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
         # The thrown step now takes the step-failure path, which captures the screen.
         Mock Get-VMScreenshot -ModuleName Test.SequenceEngine { $false }
         $script:FixtureSequence = @{steps=@(@{action='safetyFixture';children=@(@{action='safetyFixture';seedEvidence=$true;seedConsoleEvidence=$true;fail=$true});throwAfterChildren=$true})}
-        Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
+        Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
         $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
         $record.reason | Should -Be step -Because 'a handler that throws fails its own step'
         $record.classificationSource | Should -Be 'handler-exception'
@@ -522,7 +522,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
     It 'fails a step whose handler throws, naming the step and its verb' {
         Mock Get-VMScreenshot -ModuleName Test.SequenceEngine { $false }
         $script:FixtureSequence = @{ steps=@(@{action='safetyFixture'}, @{action='safetyFixture';throwNow=$true}) }
-        Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -WarningAction SilentlyContinue | Should -BeFalse
+        Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -WarningAction SilentlyContinue | Should -BeFalse
         $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
         $record.reason | Should -Be step
         $record.actionVerb | Should -Be safetyFixture
@@ -534,7 +534,7 @@ Describe 'real sequence execution preserves source positions and current-step ca
     It 'lets a retry around a throwing step run it again' {
         Mock Get-VMScreenshot -ModuleName Test.SequenceEngine { $false }
         $script:FixtureSequence = @{ steps=@(@{action='retry';maxAttempts=2;steps=@(@{action='safetyFixture';throwNow=$true})}) }
-        Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -WarningAction SilentlyContinue | Should -BeFalse
+        Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -WarningAction SilentlyContinue | Should -BeFalse
         $script:FixtureRows.Count | Should -Be 2 -Because 'each attempt reached the handler'
         $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
         $record.failureClass | Should -Be retry_exhausted
@@ -547,13 +547,13 @@ Describe 'real sequence execution preserves source positions and current-step ca
         Mock Send-TabNavigation -ModuleName Test.SequenceHandler { }
         $script:FixtureSequence = @{ steps=@(@{action='passwdPrompt';pattern='Password:';text='fixture-secret'}) }
         Mock Wait-ForText -ModuleName Test.SequenceHandler { $false }
-        Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -WarningAction SilentlyContinue | Should -BeFalse
+        Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -WarningAction SilentlyContinue | Should -BeFalse
         $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
         $record.failureClass | Should -Be ocr_timeout -Because 'the screen never showed the prompt'
         $record.context.stepFailurePhase | Should -Be wait
         Mock Wait-ForText -ModuleName Test.SequenceHandler { $true }
         Mock Invoke-TypeDrainEnter -ModuleName Test.SequenceHandler { $false }
-        Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -WarningAction SilentlyContinue | Should -BeFalse
+        Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -WarningAction SilentlyContinue | Should -BeFalse
         $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
         $record.failureClass | Should -Be credential_expired
         $record.context.stepFailurePhase | Should -Be input
@@ -568,13 +568,13 @@ Describe 'checkpoint matching reuses already parsed timestamps' {
         $step = @{ startedAtUtc='2026-09-27T00:00:00Z'; endedAtUtc='2026-09-27T00:00:10Z' }
         $sidecars = @(1..100 | ForEach-Object { @{ ReceivedAt=[datetime]::new(2026,9,26,0,0,0,[DateTimeKind]::Utc); Consumed=$false } })
         $sidecars += @{ ReceivedAt=[datetime]::new(2026,9,27,0,0,5,[DateTimeKind]::Utc); Consumed=$false; Label='match' }
-        Mock ConvertTo-PerfUtc -ModuleName Test.PerfAggregate { param($Value) return [string]$Value }
+        Mock ConvertTo-PerfUtc -ModuleName Test.PerformanceAggregate { param($Value) return [string]$Value }
         (Find-PerfCheckpoint -Step $step -Sidecar $sidecars).Label | Should -Be match
-        Should -Invoke ConvertTo-PerfUtc -ModuleName Test.PerfAggregate -Times 2 -Exactly
+        Should -Invoke ConvertTo-PerfUtc -ModuleName Test.PerformanceAggregate -Times 2 -Exactly
     }
 }
 
-Describe 'a sentence step runs through the engine without evaluating its secret twice' {
+Describe 'a step sentence runs through the engine without evaluating its secret twice' {
     # The engine expands every description at run time, so a label that still
     # held the password expression would call the extension a second time and
     # print the password. These cases run the real reader and engine on a
@@ -610,7 +610,7 @@ Describe 'a sentence step runs through the engine without evaluating its secret 
             [CmdletBinding()]
             [OutputType([hashtable])]
             param()
-            $all = @(Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SentenceSequence 3>$null 6>&1)
+            $all = @(Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SentenceSequence 3>$null 6>&1)
             $information = @($all | Select-Object -First ($all.Count - 1) |
                 Where-Object { $_ -is [System.Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData }) -join "`n"
             $currentAction = Join-Path $env:YURUNA_RUNTIME_DIR 'current-action.json'
@@ -746,30 +746,30 @@ Describe 'a run takes an in-memory definition, a caller-owned variable table and
 
     It 'builds the variable table the sequence used to build inline' {
         Mock Invoke-ExtensionExpression -ModuleName Test.SequenceVariable { 'from-the-extension' }
-        $ordered = New-SequenceVariableScope -VMName 'never-a-real-vm' -HostType 'host.fixture' -GuestKey 'guest.fixture' `
+        $ordered = New-SequenceVariableScope -VMName 'never-a-real-vm' -HostPlatform 'host.fixture' -GuestKey 'guest.fixture' `
             -SequenceVariables ([ordered]@{ first = 'one'; second = '${first}-two'; escaped = 'ab$$cd' }) -EffectiveVariables $null
         Assert-StringEqual 'one-two' $ordered['second'] 'a sequence value did not see the one before it'
         Assert-True ([string]::Equals('ab$cd', [string]$ordered['escaped'], [StringComparison]::Ordinal)) "the escape gave '$($ordered['escaped'])'"
         Assert-StringEqual 'never-a-real-vm' $ordered['vmName']
-        Assert-StringEqual 'host.fixture' $ordered['hostType']
+        Assert-StringEqual 'host.fixture' $ordered['hostPlatform']
         Assert-StringEqual 'guest.fixture' $ordered['guestKey']
         Assert-StringEqual 'never-a-real-vm' $ordered['hostname']
 
-        $override = New-SequenceVariableScope -VMName 'never-a-real-vm' -HostType 'host.fixture' -GuestKey 'guest.fixture' `
+        $override = New-SequenceVariableScope -VMName 'never-a-real-vm' -HostPlatform 'host.fixture' -GuestKey 'guest.fixture' `
             -SequenceVariables ([ordered]@{ token = '${ext:authentication.NewRandomPassword()}' }) `
             -EffectiveVariables ([ordered]@{ token = 'given-by-the-chain'; hostname = 'box.example.test' })
         Should -Invoke Invoke-ExtensionExpression -ModuleName Test.SequenceVariable -Times 0 -Exactly
         Assert-StringEqual 'given-by-the-chain' $override['token']
         Assert-StringEqual 'box' $override['hostLabel'] 'hostLabel is the first label of a dotted hostname'
 
-        $login = New-SequenceVariableScope -VMName 'never-a-real-vm' -HostType 'host.fixture' -GuestKey 'guest.fixture' `
+        $login = New-SequenceVariableScope -VMName 'never-a-real-vm' -HostPlatform 'host.fixture' -GuestKey 'guest.fixture' `
             -SequenceVariables ([ordered]@{ username = 'yuuser26'; loginUser = 'fixture-login' }) -EffectiveVariables $null
         Assert-StringEqual 'fixture-login' $login['loginUser'] 'a loginUser the fixture set was replaced'
     }
 
     It 'runs an in-memory definition without reading a file' {
         $definition = @{ description = 'in-memory fixture'; steps = [object[]]@(@{ action = 'scopeFixture' }, @{ action = 'scopeFixture' }) }
-        $result = Invoke-Sequence -HostType host.fixture -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:AbsentPath -Definition $definition
+        $result = Invoke-Sequence -HostPlatform host.fixture -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:AbsentPath -Definition $definition
         Assert-True ($result -eq $true) "the run answered '$result'"
         Should -Invoke Read-SequenceFile -ModuleName Test.SequenceEngine -Times 0 -Exactly
         Assert-False (Test-Path -LiteralPath $script:AbsentPath) 'the run wrote the sequence file'
@@ -778,9 +778,9 @@ Describe 'a run takes an in-memory definition, a caller-owned variable table and
     }
 
     It "uses the caller's variable table as it is" {
-        $scope = @{ p = 'ab$$cd'; vmName = 'never-a-real-vm'; hostType = 'host.fixture'; guestKey = 'guest.fixture'; hostname = 'never-a-real-vm' }
+        $scope = @{ p = 'ab$$cd'; vmName = 'never-a-real-vm'; hostPlatform = 'host.fixture'; guestKey = 'guest.fixture'; hostname = 'never-a-real-vm' }
         $definition = @{ description = 'scope fixture'; steps = [object[]]@(@{ action = 'scopeFixture' }) }
-        $result = Invoke-Sequence -HostType host.fixture -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:AbsentPath -Definition $definition -VariableScope $scope
+        $result = Invoke-Sequence -HostPlatform host.fixture -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:AbsentPath -Definition $definition -VariableScope $scope
         Assert-True ($result -eq $true) "the run answered '$result'"
         Assert-True ([object]::ReferenceEquals($scope, $script:ScopeRows[0].Vars)) 'the handler saw another table'
         Assert-True ([string]::Equals('ab$$cd', [string]$script:ScopeRows[0].VarsCopy['p'], [StringComparison]::Ordinal)) "the handler saw '$($script:ScopeRows[0].VarsCopy['p'])'"
@@ -788,9 +788,9 @@ Describe 'a run takes an in-memory definition, a caller-owned variable table and
     }
 
     It "writes a rename into the caller's variable table" {
-        $scope = @{ vmName = 'never-a-real-vm'; hostType = 'host.fixture'; guestKey = 'guest.fixture'; hostname = 'never-a-real-vm' }
+        $scope = @{ vmName = 'never-a-real-vm'; hostPlatform = 'host.fixture'; guestKey = 'guest.fixture'; hostname = 'never-a-real-vm' }
         $definition = @{ description = 'rename fixture'; steps = [object[]]@(@{ action = 'scopeFixture'; renameTo = 'never-a-real-vm-renamed' }) }
-        $result = Invoke-Sequence -HostType host.fixture -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:AbsentPath -Definition $definition -VariableScope $scope
+        $result = Invoke-Sequence -HostPlatform host.fixture -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:AbsentPath -Definition $definition -VariableScope $scope
         Assert-True ($result -eq $true) "the run answered '$result'"
         Assert-StringEqual 'never-a-real-vm-renamed' $scope['vmName']
         Assert-StringEqual 'never-a-real-vm-renamed' (Get-SequenceFinishedVMName)
@@ -799,7 +799,7 @@ Describe 'a run takes an in-memory definition, a caller-owned variable table and
     It 'keeps the carried baseline and the console viewer under -Continuation' {
         Set-CarriedConsoleBaseline -VMName 'never-a-real-vm' -Text "login: prompt`nsecond line"
         $definition = @{ description = 'continuation fixture'; steps = [object[]]@(@{ action = 'scopeFixture' }) }
-        $result = Invoke-Sequence -HostType host.fixture -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:AbsentPath -Definition $definition -Continuation
+        $result = Invoke-Sequence -HostPlatform host.fixture -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:AbsentPath -Definition $definition -Continuation
         Assert-True ($result -eq $true) "the run answered '$result'"
         Assert-NotNull $script:ScopeRows[0].Baseline 'the carried baseline was cleared'
         Should -Invoke Restart-VMConsole -ModuleName Test.SequenceEngine -Times 0 -Exactly
@@ -808,7 +808,7 @@ Describe 'a run takes an in-memory definition, a caller-owned variable table and
     It 'clears the baseline and restarts the viewer without -Continuation' {
         Set-CarriedConsoleBaseline -VMName 'never-a-real-vm' -Text "login: prompt`nsecond line"
         $definition = @{ description = 'restart fixture'; steps = [object[]]@(@{ action = 'scopeFixture' }) }
-        $result = Invoke-Sequence -HostType host.fixture -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:AbsentPath -Definition $definition
+        $result = Invoke-Sequence -HostPlatform host.fixture -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:AbsentPath -Definition $definition
         Assert-True ($result -eq $true) "the run answered '$result'"
         Assert-Null $script:ScopeRows[0].Baseline 'the carried baseline survived a new run'
         Should -Invoke Restart-VMConsole -ModuleName Test.SequenceEngine -Times 1 -Exactly

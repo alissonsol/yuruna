@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42daa1e0-4503-4661-8ae0-fcc1c9318aaf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,7 +44,7 @@ BeforeAll {
     $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.HostAddressBeacon.psm1') -Force -DisableNameChecking
-    $script:BeaconScriptPath = Join-Path $PSScriptRoot 'Invoke-HostAddressBeacon.ps1'
+    $script:BeaconScriptPath = Join-Path $PSScriptRoot 'Start-HostAddressBeacon.ps1'
 
     function Reset-BeaconAddressState {
         <# .SYNOPSIS

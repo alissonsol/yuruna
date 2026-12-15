@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ab6606-a979-4194-9acd-a8d1c653dace
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,8 +31,8 @@
 Import-Module (Join-Path $PSScriptRoot '../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 $script:YurunaHostContract = @(
     # --- REGION: VM lifecycle
-    'New-VM', 'Start-VM', 'Stop-VM', 'Stop-VMForce', 'Remove-VM',
-    'Rename-VM', 'Get-VMState',
+    'New-YurunaVM', 'Start-YurunaVM', 'Stop-YurunaVM', 'Stop-YurunaVMForce', 'Remove-YurunaVM',
+    'Rename-YurunaVM', 'Get-VMState',
     # --- REGION: VM inventory
     # Inventory errors must throw; they cannot authorize cleanup as an empty host.
     'Get-VMName',
@@ -41,32 +41,32 @@ $script:YurunaHostContract = @(
     # --- REGION: VM console
     'Test-VMConsoleOpen', 'Restart-VMConsole',
     # --- REGION: Image
-    'Get-Image', 'Get-ImagePath',
+    'Save-YurunaVMImage', 'Get-YurunaVMImagePath',
     # --- REGION: VM I/O
-    'Send-Text', 'Send-Key', 'Send-Click',
+    'Send-VMText', 'Send-VMKey', 'Send-VMClick',
     'Get-VMScreenshot', 'Get-VMConsoleHandle',
     # --- REGION: Discovery
-    'Wait-VMIP', 'Get-VMIP', 'Get-VMMac',
+    'Wait-VMIP', 'Get-VMIP', 'Get-VMMacAddress',
     # --- REGION: Neighbor cache refresh
     # Each driver provides an active refresh alongside passive address discovery.
     'Update-GuestNeighborCache',
     # --- REGION: Networking
     'Get-ExternalNetwork', 'New-ExternalNetwork', 'Test-CacheVMOnExternalNetwork',
-    # --- REGION: Port mapping
-    'Add-PortMap', 'Remove-PortMap',
+    # --- REGION: Port forwarding
+    'Add-PortForwarding', 'Remove-PortForwarding',
     'Get-BestHostIP', 'Get-GuestReachableHostIP',
     # --- REGION: Caching proxy
-    'Test-CachingProxyServiceAvailable', 'Get-CachingProxyServiceVMIP',
+    'Resolve-CachingProxyUrl', 'Get-CacheVMIP',
     # --- REGION: Host configuration
     'Set-HostProxy', 'Clear-HostProxy', 'Remove-HostProxy',
     'Get-HostProxyBackupPath', 'Assert-Virtualization',
     # --- REGION: Virtualization repair
     # See https://yuruna.link/42e5cdfd-0030
-    'Test-VirtualizationResponsive', 'Start-VirtualizationServiceIfStopped'
+    'Invoke-VirtualizationProbe', 'Start-VirtualizationServiceIfStopped'
 )
 
-# --- REGION: Get-YurunaHostContractVerb
-function Get-YurunaHostContractVerb {
+# --- REGION: Get-YurunaHostContractCommand
+function Get-YurunaHostContractCommand {
     <#
     .SYNOPSIS
         Canonical verb names every host driver must export.
@@ -101,7 +101,7 @@ function Assert-YurunaHostContractCoverage {
     [CmdletBinding()]
     [OutputType([bool])]
     param(
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$ExportedFunction,
         [System.Management.Automation.PSModuleInfo]$Module
     )
@@ -122,11 +122,11 @@ function Assert-YurunaHostContractCoverage {
         if (-not $exported.Contains($name)) { [void]$missing.Add($name) }
     }
     if ($missing.Count -gt 0) {
-        throw (Format-YurunaOperatorMessage -Key 'host.operator_a9f9eb3eae0014c6' -Arguments @{ hostType = "$HostType"; count = "$($missing.Count)"; join = "$($missing -join ', ')" })
+        throw (Format-YurunaOperatorMessage -Key 'host.operator_a9f9eb3eae0014c6' -Arguments @{ hostPlatform = "$HostPlatform"; count = "$($missing.Count)"; join = "$($missing -join ', ')" })
     }
-    Write-Verbose "Yuruna.Host driver '$HostType' covers all $($script:YurunaHostContract.Count) contract verbs."
+    Write-Verbose "Yuruna.Host driver '$HostPlatform' covers all $($script:YurunaHostContract.Count) contract verbs."
     return $true
 }
 
 # --- REGION: Exports
-Export-ModuleMember -Function Get-YurunaHostContractVerb, Assert-YurunaHostContractCoverage
+Export-ModuleMember -Function Get-YurunaHostContractCommand, Assert-YurunaHostContractCoverage

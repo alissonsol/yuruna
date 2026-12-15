@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4269bfd0-3aed-475d-942d-47e877a194c1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -55,7 +55,7 @@ BeforeAll {
             $value = $fixture.Answer[$slot]
             if ($value -is [System.Management.Automation.ScriptBlock]) { return (& $value) }
             $value
-        }.GetNewClosure() -IsAvailable { $true }
+        }.GetNewClosure() -AvailabilityProbe { $true }
     }
     function New-OcrFrame {
         <# .SYNOPSIS
@@ -100,12 +100,12 @@ Describe 'OCR answers are unchanged' {
         Invoke-OcrProvider -Name 'cache-fixture-null' -ImagePath $frame | Should -BeNullOrEmpty
     }
     It 'propagates a throwing provider with the same message' {
-        Register-OcrProvider -Name 'cache-fixture-throws' -Invoke { param($p) $null = $p; throw 'simulated engine failure' } -IsAvailable { $true }
+        Register-OcrProvider -Name 'cache-fixture-throws' -Invoke { param($p) $null = $p; throw 'simulated engine failure' } -AvailabilityProbe { $true }
         $frame = New-OcrFrame -Name 'throws.png' -Bytes ([byte[]](12, 13))
         { Invoke-OcrProvider -Name 'cache-fixture-throws' -ImagePath $frame } | Should -Throw 'simulated engine failure'
     }
     It 'reaches the provider with a missing image path, and its error surfaces' {
-        Register-OcrProvider -Name 'cache-fixture-missing' -Invoke { param($p) throw "provider saw path: $p" } -IsAvailable { $true }
+        Register-OcrProvider -Name 'cache-fixture-missing' -Invoke { param($p) throw "provider saw path: $p" } -AvailabilityProbe { $true }
         $missing = Join-Path $TestDrive 'does-not-exist.png'
         { Invoke-OcrProvider -Name 'cache-fixture-missing' -ImagePath $missing } | Should -Throw "*provider saw path: $missing*"
     }
@@ -180,7 +180,7 @@ Describe 'an identical frame is recognized once per engine' {
             $null = $p
             $script:ThrowCount++
             throw "simulated failure $script:ThrowCount"
-        } -IsAvailable { $true }
+        } -AvailabilityProbe { $true }
         $frame = New-OcrFrame -Name 'throw-twice.png' -Bytes ([byte[]](61, 62))
         { Invoke-OcrProvider -Name 'cache-fixture-throw-twice' -ImagePath $frame } | Should -Throw 'simulated failure 1'
         { Invoke-OcrProvider -Name 'cache-fixture-throw-twice' -ImagePath $frame } | Should -Throw 'simulated failure 2'

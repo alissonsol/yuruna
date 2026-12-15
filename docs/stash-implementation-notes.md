@@ -58,7 +58,7 @@ Applies to: `internal/sshsrv/sshsrv.go`
 
 The SSH host key is generated once and stored under the StashFolder on the
 share (`hostkey/`), so it survives a VM restart and a reimage without clients
-re-trusting the host, and each `hostId` has its own. A present share key wins
+re-trusting the host, and each `hostID` has its own. A present share key wins
 and must be a readable, valid regular file (or a link to one); an unreadable,
 corrupt, dangling or non-regular share key stops startup rather than being
 replaced, and creating a key never overwrites a competing publisher's. When the
@@ -82,10 +82,10 @@ service, which is down exactly when a host reboot leaves the stash VM serving on
 its own. It sends a hello at startup (retried on a short cadence until the
 aggregator first answers), re-announces every `--presence-interval` (default two
 minutes, `0` disables), and says goodbye at shutdown. The announce carries the
-owning host's `hostId` (`--host-id`) and the UI port; the aggregator takes the
+owning host's `hostID` (`--host-id`) and the UI port; the aggregator takes the
 address from the connection, so the daemon never needs its own IP and can only
 advertise itself, and the aggregator confirms the address (`/healthz`) before
-publishing it. The same `--aggregator-url` resolves a `hostId` to that host's
+publishing it. The same `--aggregator-url` resolves a `hostID` to that host's
 stash UI (see *Host attribution and links*). All of it is best effort: an
 unreachable aggregator never affects stash operation.
 
@@ -124,13 +124,13 @@ record's status is `truncated`. The cap is the same for every way in.
 Applies to: `internal/id/id.go`, `internal/sshsrv/sshsrv.go`, `internal/sshsrv/sftp.go`,
 `main.go`, `internal/config/config.go`
 
-An ID is four characters of `[a-z0-9]`, unique per UTC day per `hostId` -- one
+An ID is four characters of `[a-z0-9]`, unique per UTC day per `hostID` -- one
 `yyyy/mm/dd` folder under one host's StashFolder -- and may repeat across days
 and hosts. It is drawn before any byte arrives, so the pending record can carry
 it and the legacy protocol can return it at the start of the transfer, on the
 SSH stderr channel as the line `YURUNA-STASH-ID: <id>`. A collision is redrawn.
 One in-process mutex makes allocation safe under concurrent sessions, and needs
-no cross-process coordination because each daemon owns its own `hostId` folder.
+no cross-process coordination because each daemon owns its own `hostID` folder.
 The allocator also treats an ID claimed by a not-yet-flushed buffered artifact as
 taken, so a flush can never collide with a newer upload of the same day.
 
@@ -140,7 +140,7 @@ taken, so a flush can never collide with a newer upload of the same day.
 
 Applies to: `internal/store/store.go`, `internal/config/config.go`, `main.go`
 
-The durable data lives under the StashFolder, a `hostId`-named subfolder of the
+The durable data lives under the StashFolder, a `hostID`-named subfolder of the
 dedicated stash share: `hostkey/` and `files/yyyy/mm/dd/` (UTC dates, created on
 the first upload of a day), each artifact next to its sidecar. The metadata index
 and the offline buffer are VM-local (`/var/lib/stash-service/metadata/` and
@@ -266,7 +266,7 @@ Applies to: `internal/httpsrv/poolindex.go`, `internal/httpsrv/httpsrv.go`
 The list and search span the whole pool. This host's rows come from its own
 index, which includes in-flight and buffered stashes that have no sidecar yet;
 other hosts' rows come from their sidecars on the share. The merge key is
-`(hostId, yyyy, mm, dd, id)`. Scanning every sidecar per request is too slow and
+`(hostID, yyyy, mm, dd, id)`. Scanning every sidecar per request is too slow and
 holding all of history grows without bound, so the pool index keeps a bounded
 window in memory (default 30 days), refreshed by a periodic rescan (default 60
 seconds) and by `POST /api/refresh`, and updated directly by this daemon's own
@@ -280,13 +280,13 @@ index is a cache: a removed sidecar drops out on the next rescan.
 
 Applies to: `internal/httpsrv/httpsrv.go`
 
-Every row names its host by the GUID-formatted `hostId` and host type, never a
-host name, matching the Yuruna hosts dashboard's host-name-free posture; the local host
+Every row names its host by the GUID-formatted `hostID` and host platform, never a
+hostname, matching the Yuruna hosts dashboard's host-name-free posture; the local host
 is marked. To link a remote stash to the UI of the host that owns it, the daemon
 asks the pool aggregator for that host's advertised stash URL rather than store
 addresses in metadata, where they would go stale. The lookup is best effort:
 with no aggregator, or one that does not know the host, the row shows the
-`hostId` alone.
+`hostID` alone.
 
 <a id="429e934f-0014"></a>
 
@@ -296,7 +296,7 @@ Applies to: `internal/httpsrv/handlers.go`, `internal/httpsrv/poolindex.go`
 
 The home page lists the pool newest first (`createdAt` descending), 50 rows a
 page, at most 500 per answer. IDs are unique only per day per host, so a
-permalink carries both: `/s/<hostId>/<yyyy>/<mm>/<dd>/<id>`. For the local host
+permalink carries both: `/s/<hostID>/<yyyy>/<mm>/<dd>/<id>`. For the local host
 `/s/<yyyy>/<mm>/<dd>/<id>` is a short alias, and a bare `/<id>` redirects to the
 canonical form (local index first, then the newest pool match in the window).
 

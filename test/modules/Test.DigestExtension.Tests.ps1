@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42930196-b800-4c0a-baac-f213d39f8eba
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -39,7 +39,7 @@
     enough HTTP, so no real listener, VM or git repository is involved. The
     guest side is replaced by a stub Invoke-GuestSsh.
 
-    Run: pwsh -NoProfile -File tools/_InvokeOneSuite.ps1 -Suite test/modules/Test.DigestExtension.Tests.ps1 -Xml <result.xml>
+    Run: pwsh -NoProfile -File tools/Invoke-SingleTestSuite.ps1 -Suite test/modules/Test.DigestExtension.Tests.ps1 -Xml <result.xml>
 #>
 
 BeforeAll {

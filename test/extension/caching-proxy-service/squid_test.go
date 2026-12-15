@@ -152,7 +152,7 @@ http_access allow yuruna_local
 	}
 }
 
-func TestRegistryStateReadsCatalogCanaryAndPrewarm(t *testing.T) {
+func TestRegistryStateReadsCatalogCanaryAndCacheWarming(t *testing.T) {
 	dir := t.TempDir()
 	// The real formats the VM writes: a shell-env meta file and a 5-column TSV.
 	// Getting these wrong is invisible -- the fields simply stay zero.
@@ -191,20 +191,20 @@ func TestRegistryStateReadsCatalogCanaryAndPrewarm(t *testing.T) {
 	if !got.Reachable || got.Repositories != 3 {
 		t.Fatalf("registry state: %+v", got)
 	}
-	if !got.CanaryOk || got.CanaryLatency != 0.82 {
+	if !got.CanaryPassed || got.CanaryLatencySeconds != 0.82 {
 		t.Errorf("canary not read from the exporter text: %+v", got)
 	}
-	if got.PrewarmLastRun != "2026-08-20T10:00:00Z" {
-		t.Errorf("prewarmLastRun = %q", got.PrewarmLastRun)
+	if got.LastCacheWarmingRun != "2026-08-20T10:00:00Z" {
+		t.Errorf("prewarmLastRun = %q", got.LastCacheWarmingRun)
 	}
 	// resident and cold both mean the mirror holds it; only the timeout does not.
-	if got.PrewarmHeld != 2 || got.PrewarmTotal != 3 {
-		t.Errorf("prewarm held/total = %d/%d, want 2/3", got.PrewarmHeld, got.PrewarmTotal)
+	if got.CachedImages != 2 || got.CacheWarmingTargets != 3 {
+		t.Errorf("cache warming held/total = %d/%d, want 2/3", got.CachedImages, got.CacheWarmingTargets)
 	}
 }
 
-func TestAbsentPrewarmAndCanaryAreNotAnError(t *testing.T) {
-	// A proxy that has never prewarmed is new, not broken; a REMOTE reader has
+func TestAbsentCacheWarmingAndCanaryAreNotAnError(t *testing.T) {
+	// A proxy that has never warmed its cache is new, not broken; a REMOTE reader has
 	// no state dir at all and must simply say less.
 	zot := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"repositories":[]}`))
@@ -216,9 +216,9 @@ func TestAbsentPrewarmAndCanaryAreNotAnError(t *testing.T) {
 		t.Fatalf("registry state: %+v", got)
 	}
 	if got.Error != "" {
-		t.Errorf("absent canary and prewarm must not be an error, got %q", got.Error)
+		t.Errorf("absent canary and cache warming must not be an error, got %q", got.Error)
 	}
-	if got.CanaryOk || got.PrewarmLastRun != "" || got.PrewarmTotal != 0 {
+	if got.CanaryPassed || got.LastCacheWarmingRun != "" || got.CacheWarmingTargets != 0 {
 		t.Errorf("absent state must stay zero: %+v", got)
 	}
 }

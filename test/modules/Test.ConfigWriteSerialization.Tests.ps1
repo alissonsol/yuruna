@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d8224a-16b3-4ad0-a97f-6ead899f0487
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -38,7 +38,7 @@
 BeforeAll {
     $here = Split-Path -Parent $PSCommandPath
     Import-Module (Join-Path $here 'Test.Prelude.psm1') -Force -DisableNameChecking -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $here 'Test.ConfigSync.psm1') -Force -DisableNameChecking
+    Import-Module (Join-Path $here 'Test.TemplateReconciliation.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $here 'Test.Status.psm1') -Force -DisableNameChecking
     Import-Module powershell-yaml -ErrorAction Stop
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
@@ -70,7 +70,7 @@ Describe 'test.config.yml writers are serialized by one lock' {
         Set-Content -LiteralPath $worker -Encoding utf8 -Value @'
 param([string]$ConfigPath, [string]$ModulesDir, [int]$Count)
 Import-Module powershell-yaml -ErrorAction Stop
-Import-Module (Join-Path $ModulesDir 'Test.ConfigSync.psm1') -DisableNameChecking
+Import-Module (Join-Path $ModulesDir 'Test.TemplateReconciliation.psm1') -DisableNameChecking
 for ($i = 0; $i -lt $Count; $i++) {
     Use-TestConfigLock -Path $ConfigPath -Action {
         $doc = Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Yaml -Ordered
@@ -106,7 +106,7 @@ for ($i = 0; $i -lt $Count; $i++) {
         $ready = Join-Path $TestDrive 'held'
         Set-Content -LiteralPath $holder -Encoding utf8 -Value @'
 param([string]$ConfigPath, [string]$ModulesDir, [string]$Ready)
-Import-Module (Join-Path $ModulesDir 'Test.ConfigSync.psm1') -DisableNameChecking
+Import-Module (Join-Path $ModulesDir 'Test.TemplateReconciliation.psm1') -DisableNameChecking
 Use-TestConfigLock -Path $ConfigPath -Action { Set-Content -LiteralPath $Ready -Value 'held'; Start-Sleep -Seconds 8 }
 '@
         $proc = Start-Process -FilePath ([Environment]::ProcessPath) -PassThru -NoNewWindow `

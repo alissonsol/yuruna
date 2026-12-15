@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42869a92-a8d2-410d-9364-cdfba1a4ed8e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -206,20 +206,20 @@ Describe 'transport configuration character delay' {
 # line, which looks like success at every layer.
 
 
-Describe 'Control-chord support across the Send-Key backends' {
+Describe 'Control-chord support across the Send-VMKey backends' {
 
     It 'rejects a chord name the UTM chord table does not define' {
         # Pure: the lookup fails before any window is raised or osascript runs.
-        Assert-True ((Send-ChordUTM -VMName 'nosuchvm' -KeyName 'CtrlNope' -WarningAction SilentlyContinue) -eq $false) `
+        Assert-True ((Send-ChordUtm -VMName 'nosuchvm' -KeyName 'CtrlNope' -WarningAction SilentlyContinue) -eq $false) `
             'an unknown chord must report failure, not warn-and-return-true'
     }
 
     It 'routes a chord name out of the AppleScript key path on UTM' {
         # `key code` cannot hold a modifier across the base key, so a chord
-        # must leave Send-KeyUTM for the CGEvent path.
-        $text = Get-TransportFunctionText -Name 'Send-KeyUTM'
-        Assert-True ($text -match 'UtmChords') 'Send-KeyUTM must consult the chord table'
-        Assert-True ($text -match 'Send-ChordUTM') 'Send-KeyUTM must delegate chords to Send-ChordUTM'
+        # must leave Send-KeyUtm for the CGEvent path.
+        $text = Get-TransportFunctionText -Name 'Send-KeyUtm'
+        Assert-True ($text -match 'UtmChords') 'Send-KeyUtm must consult the chord table'
+        Assert-True ($text -match 'Send-ChordUtm') 'Send-KeyUtm must delegate chords to Send-ChordUtm'
     }
 
     It 'consults the chord table before the scalar named table on every backend' {
@@ -258,7 +258,7 @@ Describe 'Control-chord support across the Send-Key backends' {
         # The flagged events are what make the guest see Ctrl held; the
         # release is posted UNFLAGGED so the HID-system source clears the
         # modifier for the next key.
-        $text = Get-TransportFunctionText -Name 'Send-ChordUTM'
+        $text = Get-TransportFunctionText -Name 'Send-ChordUtm'
         Assert-True ($text -match 'CGEventSetFlags\(modDn, modFlag\)') 'the modifier press must carry the flag'
         Assert-True ($text -match 'CGEventSetFlags\(down, modFlag\)')  'the base press must carry the flag'
         Assert-True ($text -match '(?s)var modUp = \$\.CGEventCreateKeyboardEvent\(src, modKeyCode, false\);\s*\r?\n\s*\$\.CGEventPost\(0, modUp\);') `
@@ -326,9 +326,9 @@ Describe 'Successful GUI input dispatch evidence' {
     }
 
     It 'distinguishes UTM text and chord CGEvent dispatches from AppleScript keys' {
-        Send-TextUTM -VMName 'vm' -Text 'private-token' -CharDelayMs 17 | Should -BeTrue
-        Send-KeyUTM -VMName 'vm' -KeyName 'Enter' | Should -BeTrue
-        Send-KeyUTM -VMName 'vm' -KeyName 'CtrlU' | Should -BeTrue
+        Send-TextUtm -VMName 'vm' -Text 'private-token' -CharDelayMs 17 | Should -BeTrue
+        Send-KeyUtm -VMName 'vm' -KeyName 'Enter' | Should -BeTrue
+        Send-KeyUtm -VMName 'vm' -KeyName 'CtrlU' | Should -BeTrue
         $events = @(Get-VncConnectionEvent -VMName 'vm')
         ($events.Kind -join ',') | Should -BeExactly 'text-dispatched,key-dispatched,key-dispatched'
         ($events.Detail -join '|') | Should -BeExactly 'backend=JXA/CGEvent chars=13 charDelayMs=17|backend=AppleScript keyName=Enter|backend=JXA/CGEvent keyName=CtrlU'
@@ -341,12 +341,12 @@ Describe 'Successful GUI input dispatch evidence' {
         Reset-KeyRecording -FailAt 2
         Send-KeyVnc -VMName 'vm' -KeyName 'Enter' 3>$null | Should -BeFalse
         Mock Invoke-OsaScriptFile -ModuleName Test.Transport { 'window_not_found' }
-        Send-TextUTM -VMName 'vm' -Text 'ab' -CharDelayMs 0 | Should -BeFalse
-        Send-KeyUTM -VMName 'vm' -KeyName 'Enter' | Should -BeFalse
-        Send-KeyUTM -VMName 'vm' -KeyName 'CtrlU' | Should -BeFalse
+        Send-TextUtm -VMName 'vm' -Text 'ab' -CharDelayMs 0 | Should -BeFalse
+        Send-KeyUtm -VMName 'vm' -KeyName 'Enter' | Should -BeFalse
+        Send-KeyUtm -VMName 'vm' -KeyName 'CtrlU' | Should -BeFalse
         Send-KeyVnc -VMName 'vm' -KeyName 'NoSuchKey' 3>$null | Should -BeFalse
-        Send-KeyUTM -VMName 'vm' -KeyName 'NoSuchKey' 3>$null | Should -BeFalse
-        Send-ChordUTM -VMName 'vm' -KeyName 'CtrlNope' 3>$null | Should -BeFalse
+        Send-KeyUtm -VMName 'vm' -KeyName 'NoSuchKey' 3>$null | Should -BeFalse
+        Send-ChordUtm -VMName 'vm' -KeyName 'CtrlNope' 3>$null | Should -BeFalse
         @(Get-VncConnectionEvent -VMName 'vm' | Where-Object Kind -Like '*-dispatched').Count | Should -Be 0
     }
 
@@ -367,9 +367,9 @@ Describe 'Successful GUI input dispatch evidence' {
         Send-TextVnc -VMName 'vm' -Text 'ab' -CharDelayMs 0 | Should -BeTrue
         Send-KeyVnc -VMName 'vm' -KeyName 'Enter' | Should -BeTrue
         Send-KeyVnc -VMName 'vm' -KeyName 'CtrlU' | Should -BeTrue
-        Send-TextUTM -VMName 'vm' -Text 'ab' -CharDelayMs 0 | Should -BeTrue
-        Send-KeyUTM -VMName 'vm' -KeyName 'Enter' | Should -BeTrue
-        Send-KeyUTM -VMName 'vm' -KeyName 'CtrlU' | Should -BeTrue
+        Send-TextUtm -VMName 'vm' -Text 'ab' -CharDelayMs 0 | Should -BeTrue
+        Send-KeyUtm -VMName 'vm' -KeyName 'Enter' | Should -BeTrue
+        Send-KeyUtm -VMName 'vm' -KeyName 'CtrlU' | Should -BeTrue
         Get-HostInputFault | Should -BeNullOrEmpty
     }
 }
@@ -739,21 +739,21 @@ Describe 'Hyper-V and UTM text refuse unmappable characters too' {
     }
 
     It 'runs no osascript for text the macOS key map lacks, without the shell escape' {
-        Assert-True ((Send-TextUTM -VMName 'vm' -Text ('a' + [char]0x20AC) -CharDelayMs 0 3>$null) -eq $false) 'the send must fail'
+        Assert-True ((Send-TextUtm -VMName 'vm' -Text ('a' + [char]0x20AC) -CharDelayMs 0 3>$null) -eq $false) 'the send must fail'
         $scripts = & $script:TransportModule { , $script:osaScripts.ToArray() }
         Assert-Equal -Expected 0 -Actual $scripts.Count
         Assert-Equal -Expected 'deterministic' -Actual (Get-HostInputFault).kind
     }
 
     It 'types the character through the shell escape, which spells every byte with unshifted keys' {
-        Assert-True ((Send-TextUTM -VMName 'vm' -Text ('echo ' + [char]0x20AC) -CharDelayMs 0 -ShellEscape 3>$null) -eq $true) 'the escaped send must succeed'
+        Assert-True ((Send-TextUtm -VMName 'vm' -Text ('echo ' + [char]0x20AC) -CharDelayMs 0 -ShellEscape 3>$null) -eq $true) 'the escaped send must succeed'
         $scripts = & $script:TransportModule { , $script:osaScripts.ToArray() }
         Assert-Equal -Expected 1 -Actual $scripts.Count
     }
 
     It 'records an osascript that did not finish as transient' {
         & $script:TransportModule { function script:Invoke-OsaScriptFile { param($Script, $Language) $null = $Script, $Language; 'window_not_found' } }
-        Assert-True ((Send-TextUTM -VMName 'vm' -Text 'abc' -CharDelayMs 0) -eq $false) 'the send must fail'
+        Assert-True ((Send-TextUtm -VMName 'vm' -Text 'abc' -CharDelayMs 0) -eq $false) 'the send must fail'
         Assert-Equal -Expected 'transient' -Actual (Get-HostInputFault).kind
         Assert-Equal -Expected 'send-failed' -Actual (Get-HostInputFault).reason
     }

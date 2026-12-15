@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4210c3aa-ab5b-4b2b-9259-5c68ad1cb72e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -130,14 +130,14 @@ $script:DisplayStallEndSeconds = 30
 $script:DisplayStallEndDrivers = @('hyperv_drm', 'virtio_gpu')
 
 # Exponential-backoff helper for filesystem-state poll loops is
-# centralized in Test.Backoff.psm1 (Get-PollDelay) so a tuning change
+# centralized in Test.Backoff.psm1 (Get-PollDelayMs) so a tuning change
 # lands once. Imported with -Global by Test.Prelude's module sets,
 # so callers in this file resolve the function via the global scope.
 
 # --- REGION: Progress wrapper
 # Invoke-Sequence runs inline in the runner's interactive host (the cycle
-# planner dispatches Invoke-SequenceByName directly from Test.Start-GuestOS /
-# Test.Start-GuestWorkload -- no child pwsh in the path), so Write-Progress works
+# planner dispatches Invoke-SequenceByName directly from Test.GuestStartup /
+# Test.GuestWorkload -- no child pwsh in the path), so Write-Progress works
 # natively. The wrapper stays so every call site funnels through one place.
 function Write-ProgressTick {
     <#
@@ -161,17 +161,17 @@ function Write-ProgressTick {
 }
 Import-Module (Join-Path $PSScriptRoot 'Test.Config.psm1') -Global -Force
 Import-Module (Join-Path $PSScriptRoot 'Test.HostIO.psm1') -Global -Force
-Import-Module (Join-Path $PSScriptRoot 'Test.SequenceAction.psm1') -Global -Force
+Import-Module (Join-Path $PSScriptRoot 'Test.Action.psm1') -Global -Force
 # Test.Transport carries the per-host keystroke / mouse / VNC backends.
 # -Global so the per-host Test.HostIO.<Host>.psm1 modules (loaded below)
-# resolve Send-KeyHyperV / Send-KeyVnc / Send-KeyUTM / Send-KeyKvm /
-# Send-TextHyperV / Send-TextVnc / Send-TextUTM / Send-TextKvm /
+# resolve Send-KeyHyperV / Send-KeyVnc / Send-KeyUtm / Send-KeyKvm /
+# Send-TextHyperV / Send-TextVnc / Send-TextUtm / Send-TextKvm /
 # Send-ClickHyperV / Send-ClickUtm / Send-ClickKvm by bare name. See
 # docs/host-io.md.
 Import-Module (Join-Path $PSScriptRoot 'Test.Transport.psm1') -Global -Force
 # Per-host I/O wiring: each module's load-time Register-HostIOProvider
-# calls populate the Test.HostIO registry that the Send-Key / Send-Text /
-# Send-Click dispatchers below delegate to via Invoke-HostIOAction.
+# calls populate the Test.HostIO registry that the Send-VMKey / Send-VMText /
+# Send-VMClick dispatchers below delegate to via Invoke-HostIOAction.
 # Adding a new host adds a parallel Test.HostIO.<NewHost>.psm1 plus one
 # Import-Module line here.
 Import-Module (Join-Path $PSScriptRoot 'Test.HostIO.HyperV.psm1') -Global -Force
@@ -213,12 +213,12 @@ Remove-Variable -Name _configPath, _cfg, _comm -ErrorAction SilentlyContinue
 
 function Invoke-HostIODispatch {
     # Shared try/catch + Write-Warning + return-$false envelope for the public
-    # Send-Key / Send-Text / Send-Click dispatchers, so the failure shape cannot
+    # Send-VMKey / Send-VMText / Send-VMClick dispatchers, so the failure shape cannot
     # drift between the three and there is one place to add cross-cutting
     # behavior (e.g. retry-on-transient) later. The public wrapper names and
     # signatures stay exactly as-is -- the Yuruna.Host / Invoke-Sequence
     # qualified-call discipline depends on them.
-    param([string]$HostType, [string]$Action, [hashtable]$Arguments)
+    param([string]$HostPlatform, [string]$Action, [hashtable]$Arguments)
     # The transports record how a failed send failed (Get-HostInputFault). The
     # step keeps the last input call's outcome: a failure the handler went on to
     # repair by a later successful send is not the step's cause.
@@ -227,23 +227,23 @@ function Invoke-HostIODispatch {
     $ok = $false
     $fault = $null
     try {
-        $ok = Invoke-HostIOAction -HostType $HostType -Action $Action -Arguments $Arguments
+        $ok = Invoke-HostIOAction -HostPlatform $HostPlatform -Action $Action -Arguments $Arguments
         if (-not $ok -and $canReadFault) { $fault = Get-HostInputFault }
     } catch {
         Write-Warning "${Action}: $($_.Exception.Message)"
         $ok = $false
         # An action the host never registered fails the same way every time.
         $unavailable = (Get-Command Test-HostIOActionAvailable -ErrorAction SilentlyContinue) -and
-            -not (Test-HostIOActionAvailable -HostType $HostType -Action $Action)
+            -not (Test-HostIOActionAvailable -HostPlatform $HostPlatform -Action $Action)
         $fault = [ordered]@{ kind = ($unavailable ? 'deterministic' : 'transient'); reason = ($unavailable ? 'action-unavailable' : 'provider-error')
-            transport = $HostType; detail = [string]$_.Exception.Message; delivered = -1; total = -1 }
+            transport = $HostPlatform; detail = [string]$_.Exception.Message; delivered = -1; total = -1 }
     }
     if ($ok) {
         $script:Fail.StepHostInputFault = $null
         return $ok
     }
     if (-not $fault) {
-        $fault = [ordered]@{ kind = 'transient'; reason = 'unspecified'; transport = $HostType; detail = ''; delivered = -1; total = -1 }
+        $fault = [ordered]@{ kind = 'transient'; reason = 'unspecified'; transport = $HostPlatform; detail = ''; delivered = -1; total = -1 }
     }
     $record = [ordered]@{ action = $Action; stepInvocationId = [string]$script:Fail.LastFailedStepInvocationId }
     foreach ($key in $fault.Keys) { $record[$key] = $fault[$key] }
@@ -251,46 +251,46 @@ function Invoke-HostIODispatch {
     return $ok
 }
 
-function Send-Key {
+function Send-VMKey {
 <#
 .SYNOPSIS
     Host-aware dispatcher for sending a named key (e.g. Enter, Tab) to
-    the guest VM's GUI keyboard input channel.
+    the guest's GUI keyboard input channel.
 .DESCRIPTION
-    Routes by HostType to the matching backend (Send-KeyHyperV; VNC-first
-    then Send-KeyUTM on UTM; Send-KeyKvm). Yuruna.Host's Send-Key contract
+    Routes by HostPlatform to the matching backend (Send-KeyHyperV; VNC-first
+    then Send-KeyUtm on UTM; Send-KeyKvm). Yuruna.Host's Send-VMKey contract
     routes here so each host driver doesn't import the platform-specific
     helpers itself.
 #>
-    param([string]$HostType, [string]$VMName, [string]$KeyName)
-    return (Invoke-HostIODispatch -HostType $HostType -Action 'Send-Key' -Arguments @{ VMName=$VMName; KeyName=$KeyName })
+    param([string]$HostPlatform, [string]$VMName, [string]$KeyName)
+    return (Invoke-HostIODispatch -HostPlatform $HostPlatform -Action 'Send-VMKey' -Arguments @{ VMName=$VMName; KeyName=$KeyName })
 }
 
 # --- REGION: Action: inputText / typeTextAndPressEnter
-function Send-Text {
+function Send-VMText {
 <#
 .SYNOPSIS
-    Host-aware dispatcher for typing a text string into the guest VM's
+    Host-aware dispatcher for typing a text string into the guest's
     GUI keyboard input channel, char by char with optional inter-key delay.
 .DESCRIPTION
-    Routes by HostType to the matching backend (Send-TextHyperV,
-    Send-TextVnc/Send-TextUTM, Send-TextKvm). Called by the Yuruna.Host
-    Send-Text contract so the host driver does not need to import the
+    Routes by HostPlatform to the matching backend (Send-TextHyperV,
+    Send-TextVnc/Send-TextUtm, Send-TextKvm). Called by the Yuruna.Host
+    Send-VMText contract so the host driver does not need to import the
     host-specific helpers itself.
 #>
     param(
-        [string]$HostType,
+        [string]$HostPlatform,
         [string]$VMName,
         [string]$Text,
         [int]$CharDelayMs = $script:DefaultCharDelayMs,
-        # ShellEscape is only honored by Send-TextUTM (rewrites Text as
+        # ShellEscape is only honored by Send-TextUtm (rewrites Text as
         # a bash decode wrapper for hosts that can't deliver synthetic
         # Shift reliably). Hyper-V's PS/2 controller and KVM's `virsh
         # send-key` paths deliver Shift correctly without needing the
         # wrapper, so this switch is a no-op there.
         [switch]$ShellEscape
     )
-    return (Invoke-HostIODispatch -HostType $HostType -Action 'Send-Text' -Arguments @{ VMName=$VMName; Text=$Text; CharDelayMs=$CharDelayMs; ShellEscape=[bool]$ShellEscape })
+    return (Invoke-HostIODispatch -HostPlatform $HostPlatform -Action 'Send-VMText' -Arguments @{ VMName=$VMName; Text=$Text; CharDelayMs=$CharDelayMs; ShellEscape=[bool]$ShellEscape })
 }
 
 
@@ -298,19 +298,19 @@ function Send-Text {
 # See https://yuruna.link/4213a0b3-0120
 
 
-function Send-Click {
+function Send-VMClick {
 <#
 .SYNOPSIS
     Host-aware dispatcher for sending a mouse click at the given pixel
-    coordinate to the guest VM's GUI input channel.
+    coordinate to the guest's GUI input channel.
 .DESCRIPTION
-    Routes by HostType to the matching backend (Send-ClickHyperV,
+    Routes by HostPlatform to the matching backend (Send-ClickHyperV,
     Send-ClickUtm, Send-ClickKvm). The Capture hashtable carries the UTM
     window origin and scale produced by Get-UtmWindowScreenshot; Hyper-V
     ignores it and resolves the window via ClientToScreen at click
     time. KVM reads Width and Height from the capture, the size of the
     guest frame X and Y are pixels of. Called by the Yuruna.Host
-    Send-Click contract.
+    Send-VMClick contract.
 .PARAMETER Click
     The kind of click: left (the default), right or double, compared
     case-sensitively. Every provider receives it as Click in its argument
@@ -318,7 +318,7 @@ function Send-Click {
     input fault (reason click-kind-unsupported) and sends nothing.
 #>
     param(
-        [string]$HostType,
+        [string]$HostPlatform,
         [string]$VMName,
         [int]$X,
         [int]$Y,
@@ -330,7 +330,7 @@ function Send-Click {
         # refused by a provider that compares with -cne.
         [ValidateSet('left', 'right', 'double', IgnoreCase = $false)][string]$Click = 'left'
     )
-    return (Invoke-HostIODispatch -HostType $HostType -Action 'Send-Click' -Arguments @{ VMName=$VMName; X=$X; Y=$Y; Capture=$Capture; Click = $Click })
+    return (Invoke-HostIODispatch -HostPlatform $HostPlatform -Action 'Send-VMClick' -Arguments @{ VMName=$VMName; X=$X; Y=$Y; Capture=$Capture; Click = $Click })
 }
 
 function Select-TextLocation {
@@ -602,7 +602,7 @@ function Resolve-FrameScaler {
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param([ValidateSet('linux', 'macos', 'windows')][string]$Platform = (Get-YurunaPlatformName))
+    param([ValidateSet('linux', 'macos', 'windows')][string]$Platform = (Get-YurunaOSName))
     if ($Platform -ceq 'windows') { return @{ Kind = 'drawing'; Detail = '' } }
     if ($Platform -ceq 'macos') {
         if (Get-Command -Name 'sips' -CommandType Application -ErrorAction SilentlyContinue) { return @{ Kind = 'sips'; Detail = '' } }
@@ -642,7 +642,7 @@ function New-DoubledFrame {
     param(
         [Parameter(Mandatory)][string]$ImagePath,
         [Parameter(Mandatory)][ValidateRange(1, 20)][int]$TimeoutSeconds,
-        [ValidateSet('linux', 'macos', 'windows')][string]$Platform = (Get-YurunaPlatformName)
+        [ValidateSet('linux', 'macos', 'windows')][string]$Platform = (Get-YurunaOSName)
     )
     $size = Get-PngPixelSize -Path $ImagePath
     if ($null -eq $size) { return @{ Path = ''; Reason = 'no-scaler'; Detail = 'not a PNG' } }
@@ -748,7 +748,7 @@ function Set-StepPlanFault {
     <#
     .SYNOPSIS
         Records, for the running step, a failure a person must fix as a
-        deterministic input fault of Send-Click.
+        deterministic input fault of Send-VMClick.
     .DESCRIPTION
         The failure record then files the step plan_invalid, and a retry
         around it stops after one attempt, as for a send the host can never
@@ -762,10 +762,10 @@ function Set-StepPlanFault {
     param(
         [Parameter(Mandatory)][string]$Reason,
         [AllowEmptyString()][string]$Detail = '',
-        [AllowEmptyString()][string]$HostType = ''
+        [AllowEmptyString()][string]$HostPlatform = ''
     )
-    $script:Fail.StepHostInputFault = [ordered]@{ action = 'Send-Click'; stepInvocationId = [string]$script:Fail.LastFailedStepInvocationId
-        kind = 'deterministic'; reason = $Reason; transport = $HostType; detail = $Detail; delivered = -1; total = -1 }
+    $script:Fail.StepHostInputFault = [ordered]@{ action = 'Send-VMClick'; stepInvocationId = [string]$script:Fail.LastFailedStepInvocationId
+        kind = 'deterministic'; reason = $Reason; transport = $HostPlatform; detail = $Detail; delivered = -1; total = -1 }
 }
 
 function Save-TapOnFailureEvidence {
@@ -835,7 +835,7 @@ function Save-TapOnFailureEvidence {
 #>
 function Invoke-TapOn {
     param(
-        [string]$HostType,
+        [string]$HostPlatform,
         [string]$VMName,
         [string[]]$Label,
         [int]$TimeoutSeconds = 120,
@@ -884,25 +884,25 @@ function Invoke-TapOn {
         }
     }
     if ($null -ne $invalid) {
-        Set-StepPlanFault -Reason 'invalid-argument' -Detail $invalid -HostType $HostType
+        Set-StepPlanFault -Reason 'invalid-argument' -Detail $invalid -HostPlatform $HostPlatform
         return $false
     }
     # With no pointer provider the dispatcher sends nothing, warns with the
     # registry's own message and records the deterministic fault it gives an
     # action the host never registered.
-    if (-not (Test-HostIOActionAvailable -HostType $HostType -Action 'Send-Click')) {
-        $null = Send-Click -HostType $HostType -VMName $VMName -X 0 -Y 0
+    if (-not (Test-HostIOActionAvailable -HostPlatform $HostPlatform -Action 'Send-VMClick')) {
+        $null = Send-VMClick -HostPlatform $HostPlatform -VMName $VMName -X 0 -Y 0
         return $false
     }
     if (-not (Find-Tesseract)) {
         Write-Warning (Get-TesseractInstallGuidance)
-        Set-StepPlanFault -Reason 'locator-unavailable' -Detail 'tesseract' -HostType $HostType
+        Set-StepPlanFault -Reason 'locator-unavailable' -Detail 'tesseract' -HostPlatform $HostPlatform
         return $false
     }
 
     # See https://yuruna.link/4213a0b3-0121
     if (-not (Get-Command Initialize-YurunaLogDir -ErrorAction SilentlyContinue)) {
-        Import-Module (Join-Path $modulesDir "Test.YurunaDir.psm1") -Force -Global -ErrorAction SilentlyContinue -Verbose:$false
+        Import-Module (Join-Path $modulesDir "Test.YurunaDirectory.psm1") -Force -Global -ErrorAction SilentlyContinue -Verbose:$false
     }
 
     $logDir = Initialize-YurunaLogDir
@@ -917,7 +917,7 @@ function Invoke-TapOn {
     $deadline = if ($Deadline) {
         New-YurunaDeadline -Parent $Deadline
     } else {
-        New-YurunaDeadline -TotalMilliseconds ([long][math]::Max(0, $TimeoutSeconds) * 1000)
+        New-YurunaDeadline -TotalMs ([long][math]::Max(0, $TimeoutSeconds) * 1000)
     }
     $budgetMs = Get-YurunaDeadlineRemainingMs -Deadline $deadline
     $pollMs = [int][math]::Min(3600000, [math]::Max(0, $PollSeconds) * 1000)
@@ -942,7 +942,7 @@ function Invoke-TapOn {
             $capture = Get-VMScreenshot -VMName $VMName -Source window -OutFile $capturePath
             $sinceCapture = [Diagnostics.Stopwatch]::StartNew()
             # A host whose window capture returns the path alone is read the
-            # same way; Send-Click binds the capture as a hashtable.
+            # same way; Send-VMClick binds the capture as a hashtable.
             if ($capture -is [string]) { $capture = @{ ImagePath = $capture } }
             if ($capture -isnot [hashtable] -or -not $capture.ImagePath -or
                 -not (Test-Path -LiteralPath ([string]$capture.ImagePath) -PathType Leaf)) {
@@ -988,7 +988,7 @@ function Invoke-TapOn {
                 }
                 # The capture of this pass, unchanged: each provider maps the
                 # frame's pixels to its screen once.
-                $ok = Send-Click -HostType $HostType -VMName $VMName -X $clickX -Y $clickY -Capture $capture -Click $Click
+                $ok = Send-VMClick -HostPlatform $HostPlatform -VMName $VMName -X $clickX -Y $clickY -Capture $capture -Click $Click
                 # Preserve a diagnostic capture so a failed click can be inspected;
                 # the X marker shows where the click actually landed in image space.
                 $debugCopy = Join-Path $logDir "clickbutton_${VMName}_last.png"
@@ -997,7 +997,7 @@ function Invoke-TapOn {
                     # The label was found; the step failed in its input path.
                     $script:Fail.StepFailurePhase = 'input'
                     if ([string]$script:Fail.StepHostInputFault.reason -ceq 'click-kind-unsupported') {
-                        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.tapon_click_kind_unsupported' -Arguments @{ hostType = "$HostType"; click = "$Click" })
+                        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.tapon_click_kind_unsupported' -Arguments @{ hostPlatform = "$HostPlatform"; click = "$Click" })
                     }
                 }
                 return [bool]$ok
@@ -1007,7 +1007,7 @@ function Invoke-TapOn {
                 $shown = @($candidates | Select-Object -First 5 | ForEach-Object { "'$($_.text)' at ($($_.centerX),$($_.centerY))" }) -join ', '
                 if ($candidates.Count -gt 5) { $shown += " (+$($candidates.Count - 5))" }
                 Write-Warning (Format-YurunaOperatorMessage -Key 'runner.tapon_label_ambiguous' -Arguments @{ label = "$($result.Label)"; count = [int]$candidates.Count; candidates = $shown })
-                Set-StepPlanFault -Reason 'ambiguous-label' -Detail "'$($result.Label)' matched $($candidates.Count)" -HostType $HostType
+                Set-StepPlanFault -Reason 'ambiguous-label' -Detail "'$($result.Label)' matched $($candidates.Count)" -HostPlatform $HostPlatform
                 $script:Fail.StepFailurePhase = 'wait'
                 Save-TapOnFailureEvidence -LogDir $logDir -VMName $VMName -ImagePath $capture.ImagePath -Result $result -Label $labels
                 return $false
@@ -1607,7 +1607,7 @@ function Get-StepSerialLogMark {
     return $null
 }
 
-function Get-StepGuestUptimeLimit {
+function Get-StepGuestUptimeLimitSeconds {
     <#
     .SYNOPSIS
         The longest any boot of the VM can have run, in real seconds, or $null
@@ -1622,6 +1622,8 @@ function Get-StepGuestUptimeLimit {
         names no jump on a VM created before the host last started. Only the
         Hyper-V driver provides Get-VMCreationTime.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
+        Justification = 'Seconds specifies the unit of one duration.')]
     [CmdletBinding()]
     [OutputType([double])]
     param([Parameter(Mandatory)][string]$VMName)
@@ -1675,7 +1677,7 @@ function Get-StepGuestKernelFault {
                     Import-Module (Join-Path $PSScriptRoot 'Test.Diagnostic.psm1') -Global -ErrorAction Stop -Verbose:$false
                 }
                 $serial = ConvertFrom-GuestKernelFaultText -Text ([string]$capture.Text) -Source serial `
-                    -UptimeLimitSeconds (Get-StepGuestUptimeLimit -VMName $VMName)
+                    -UptimeLimitSeconds (Get-StepGuestUptimeLimitSeconds -VMName $VMName)
                 if (-not $serial) { $serial = [ordered]@{ source = 'serial'; records = 0; faultRecords = 0; kinds = [string[]]@() } }
                 $serial.bytesRead = [long]$capture.Length - [long]$capture.Offset
                 $serial.truncated = [bool]$capture.Truncated
@@ -1956,7 +1958,7 @@ function Wait-ForText {
         Poll the guest framebuffer via OCR until $Pattern matches or
         $TimeoutSeconds elapses.
     .DESCRIPTION
-        Drives the waitForText sequence action: takes a screenshot,
+        Drives the waitForText action: takes a screenshot,
         OCRs it, fuzzy-matches against $Pattern, and either returns
         $true on a match or sleeps $PollSeconds before retrying. Also
         evaluates $FailurePattern entries each poll so a known crash
@@ -1979,11 +1981,11 @@ function Wait-ForText {
     [CmdletBinding()]
     [OutputType([bool])]
     param(
-        # HostType is accepted but ignored at the dispatch level: the
+        # HostPlatform is accepted but ignored at the dispatch level: the
         # host driver's own Get-VMScreenshot resolves the per-host
         # backend internally. We accept it for caller-site uniformity
         # and surface it in the debug stream for cross-host triage.
-        [string]$HostType,
+        [string]$HostPlatform,
         [string]$VMName,
         [string[]]$Pattern,
         [int]$TimeoutSeconds = 120,
@@ -2002,8 +2004,8 @@ function Wait-ForText {
         # Optional periodic console nudge. This stays inside the same wall-clock
         # deadline as the OCR wait: it is for one-shot prompts (notably agetty's
         # login prompt) that can be scrolled off a live console and redrawn with
-        # a harmless keypress. A dedicated sequence action supplies these
-        # parameters so capability preflight can require Send-Key only when the
+        # a harmless keypress. A dedicated action supplies these
+        # parameters so capability preflight can require Send-VMKey only when the
         # nudge is actually requested.
         [string]$NudgeKey = '',
         [int]$NudgeIntervalSeconds = 0,
@@ -2058,7 +2060,7 @@ function Wait-ForText {
         NudgeAttempts        = 0
         ConsoleSignalsMeasured = (-not $FreshMatch)
     }
-    if ($HostType) { Write-Debug "Wait-ForText: -HostType '$HostType' is informational; Yuruna.Host dispatches Get-VMScreenshot internally." }
+    if ($HostPlatform) { Write-Debug "Wait-ForText: -HostPlatform '$HostPlatform' is informational; Yuruna.Host dispatches Get-VMScreenshot internally." }
 
     $patternLabel = $Pattern[0]
     # See https://yuruna.link/4213a0b3-0127
@@ -2079,7 +2081,7 @@ function Wait-ForText {
 
     # See https://yuruna.link/4213a0b3-0129
     if (-not (Get-Command Initialize-YurunaLogDir -ErrorAction SilentlyContinue)) {
-        Import-Module (Join-Path $modulesDir "Test.YurunaDir.psm1") -Force -Global -ErrorAction SilentlyContinue -Verbose:$false
+        Import-Module (Join-Path $modulesDir "Test.YurunaDirectory.psm1") -Force -Global -ErrorAction SilentlyContinue -Verbose:$false
     }
     # Test.Log holds cycle-scoped state -- the event-delivery ledger among it --
     # that a forced re-import on every wait reset. It is imported only when its
@@ -2445,7 +2447,7 @@ function Wait-ForText {
                         # repair did not reach keeps its normal budget instead of
                         # extending its own deadline while it stays dead.
                         $repair = $null
-                        if (Get-Command Repair-VncConnection -ErrorAction SilentlyContinue) { $repair = Repair-VncConnection -VMName $VMName -HostType $HostType -Confirm:$false }
+                        if (Get-Command Repair-VncConnection -ErrorAction SilentlyContinue) { $repair = Repair-VncConnection -VMName $VMName -HostPlatform $HostPlatform -Confirm:$false }
                         if ($repair -and $repair.Attempted) {
                             $ringRepairs++
                             if ($frameHash) { $pendingRepairGrace = @{ Action = 'ring-repair'; FrameHash = $frameHash } }
@@ -2569,7 +2571,7 @@ function Wait-ForText {
             if ($nudgeEnabled -and $nudgeNowUtc -ge $nextNudgeUtc) {
                 $script:LastWaitVerdict.NudgeAttempts++
                 Write-Verbose "      Wait-ForText: nudging console with '$NudgeKey' while seeking '$patternLabel' (elapsed ${elapsed}s / ${TimeoutSeconds}s)"
-                $nudgeOk = [bool](Send-Key -HostType $HostType -VMName $VMName -KeyName $NudgeKey)
+                $nudgeOk = [bool](Send-VMKey -HostPlatform $HostPlatform -VMName $VMName -KeyName $NudgeKey)
                 if (-not $nudgeOk) {
                     # A failed recovery key must not turn an otherwise healthy
                     # wait into a false failure. Keep polling and try again at
@@ -2797,12 +2799,12 @@ function Wait-ForConsoleChange {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [string]$HostType,
+        [string]$HostPlatform,
         [Parameter(Mandatory)][AllowEmptyString()][AllowNull()][string]$BaselineText,
         [int]$TimeoutSeconds = 90,
         [int]$PollSeconds = 5
     )
-    if ($HostType) { Write-Debug "Wait-ForConsoleChange: -HostType '$HostType' is informational; Yuruna.Host dispatches Get-VMScreenshot internally." }
+    if ($HostPlatform) { Write-Debug "Wait-ForConsoleChange: -HostPlatform '$HostPlatform' is informational; Yuruna.Host dispatches Get-VMScreenshot internally." }
     $modulesDir = Join-Path (Split-Path -Parent $PSScriptRoot) "modules"
     if (-not (Get-Command Get-EnabledOcrProvider -ErrorAction SilentlyContinue)) {
         Import-Module (Join-Path $modulesDir "Test.OcrEngine.psm1") -Global -ErrorAction SilentlyContinue -Verbose:$false
@@ -2918,7 +2920,7 @@ function Get-LastConsoleChangeVerdict {
 function Save-DebugScreenshot {
     <#
     .SYNOPSIS
-        Capture a labeled screenshot for the takeScreenshot sequence action.
+        Capture a labeled screenshot for the takeScreenshot action.
     .DESCRIPTION
         Builds an HH-mm-ss filename under $OutputDir and asks the host
         driver's Get-VMScreenshot to write it. Returns $true on success
@@ -2950,7 +2952,7 @@ function Invoke-SequenceByName {
         future config-driven runner can then reuse this function unchanged.
     #>
     param(
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][string]$GuestKey,
         [Parameter(Mandatory)][string]$VMName,
         [Parameter(Mandatory)][string]$SequencesDir,
@@ -2964,7 +2966,7 @@ function Invoke-SequenceByName {
         # its last-good step; default 1 = whole sequence (every other caller).
         [int]$StartStep = 1
     )
-    $sequenceFile = Resolve-SequencePath -SequencesDir $SequencesDir -Name $Name -HostType $HostType -RepoRoot $RepoRoot
+    $sequenceFile = Resolve-SequencePath -SequencesDir $SequencesDir -Name $Name -HostPlatform $HostPlatform -RepoRoot $RepoRoot
     if (-not $sequenceFile) {
         # Missing sequence file is a setup error, not an optional skip.
         # Returning $true here would let a typo in a sequence name
@@ -2972,15 +2974,15 @@ function Invoke-SequenceByName {
         # Resolve-SequencePath returns $null on miss; show what was searched
         # (Get-SequenceSearchPath enumerates the same tier order) so the
         # operator can see the locations that were probed.
-        $searched = Get-SequenceSearchPath -SequencesDir $SequencesDir -Name $Name -HostType $HostType -RepoRoot $RepoRoot
+        $searched = Get-SequenceSearchPath -SequencesDir $SequencesDir -Name $Name -HostPlatform $HostPlatform -RepoRoot $RepoRoot
         $list = Format-SequenceSearchList -Item $searched
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_0eb7bda9b10d1bc4' -Arguments @{ guestKey = "$GuestKey"; name = "$Name"; list = "$list" })
         return $false
     }
     # See https://yuruna.link/4213a0b3-0133
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_bf9f079318a27ce2' -Arguments @{ guestKey = "$GuestKey"; name = "$Name"; hostType = "$HostType"; vMName = "$VMName" }) -InformationAction Continue
+    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_bf9f079318a27ce2' -Arguments @{ guestKey = "$GuestKey"; name = "$Name"; hostPlatform = "$HostPlatform"; vmName = "$VMName" }) -InformationAction Continue
     Write-Verbose "    Sequence file: $sequenceFile"
-    $result = Invoke-Sequence -HostType $HostType -GuestKey $GuestKey -VMName $VMName -SequencePath $sequenceFile -EffectiveVariables $EffectiveVariables -ShowSensitive:$ShowSensitive -StartStep $StartStep
+    $result = Invoke-Sequence -HostPlatform $HostPlatform -GuestKey $GuestKey -VMName $VMName -SequencePath $sequenceFile -EffectiveVariables $EffectiveVariables -ShowSensitive:$ShowSensitive -StartStep $StartStep
     # Normalize: only $true is success. Anything else -- $null, objects,
     # arrays -- fails. A sane Invoke-Sequence returns $true / $false and
     # this is a no-op; a broken one no longer slips past.
@@ -3044,7 +3046,7 @@ function Get-SequenceFinishedVMName {
 <#
 .SYNOPSIS
     Runs a caller-supplied list of sequence names in order via Invoke-SequenceByName --
-    the shared dispatcher body behind Start-GuestOS and Start-GuestWorkload.
+    the shared dispatcher body behind Invoke-GuestOSSequence and Invoke-GuestWorkloadSequence.
 .DESCRIPTION
     An empty list returns success/skipped so the caller's cycle step shows as skipped
     rather than failing. On a sequence failure it reads the last_failure.json sidecar
@@ -3060,7 +3062,7 @@ function Invoke-GuestSequenceList {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$PhaseLabel,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][string]$GuestKey,
         [Parameter(Mandatory)][string]$VMName,
         [Parameter(Mandatory)][string]$RepoRoot,
@@ -3091,17 +3093,17 @@ function Invoke-GuestSequenceList {
         $runningMessage = if ($thisStart -gt 1) { Format-YurunaOperatorMessage -Key 'runner.sequence_running_resume' -Arguments @{ sequence = $s; step = $thisStart } } else { Format-YurunaOperatorMessage -Key 'runner.sequence_running' -Arguments @{ sequence = $s } }
         Write-Information $runningMessage -InformationAction Continue
         $seqStartUtc = [DateTime]::UtcNow
-        $ok = Invoke-SequenceByName -HostType $HostType -GuestKey $GuestKey -VMName $VMName -SequencesDir $SequencesDir -RepoRoot $RepoRoot -Name $s -EffectiveVariables $EffectiveVariables -StartStep $thisStart
+        $ok = Invoke-SequenceByName -HostPlatform $HostPlatform -GuestKey $GuestKey -VMName $VMName -SequencesDir $SequencesDir -RepoRoot $RepoRoot -Name $s -EffectiveVariables $EffectiveVariables -StartStep $thisStart
         if (-not $ok) {
             $errMsg = (Format-YurunaOperatorMessage -Key 'runner.operator_af33f0960f92ab46' -Arguments @{ phaseLabel = "$PhaseLabel"; s = "$s" })
-            # -Global: a nested -Force without -Global evicts Test.YurunaDir from
+            # -Global: a nested -Force without -Global evicts Test.YurunaDirectory from
             # the parent script's session state, breaking later top-level calls.
             $modulesDir = Join-Path (Split-Path -Parent $PSScriptRoot) "modules"
-            # Pure eviction recovery for the stateless Test.YurunaDir -- re-parse only
+            # Pure eviction recovery for the stateless Test.YurunaDirectory -- re-parse only
             # when its command is actually unresolvable (gate on Get-Command, not the
             # eviction-blind Get-Module).
             if (-not (Get-Command Initialize-YurunaLogDir -ErrorAction SilentlyContinue)) {
-                Import-Module (Join-Path $modulesDir "Test.YurunaDir.psm1") -Force -Global -ErrorAction SilentlyContinue -Verbose:$false
+                Import-Module (Join-Path $modulesDir "Test.YurunaDirectory.psm1") -Force -Global -ErrorAction SilentlyContinue -Verbose:$false
             }
             $logDir = Initialize-YurunaLogDir
             $failFile = Join-Path $logDir "last_failure.json"
@@ -3131,7 +3133,7 @@ function Invoke-GuestSequenceList {
         # Debug-TestSequence's chain runner uses. No-op when nothing renamed.
         $finishedVM = Get-SequenceFinishedVMName
         if ($finishedVM -and $finishedVM -ne $VMName) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_9d7be750017c3720' -Arguments @{ vMName = "$VMName"; finishedVm = "$finishedVM" }) -InformationAction Continue
+            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_9d7be750017c3720' -Arguments @{ vmName = "$VMName"; finishedVm = "$finishedVM" }) -InformationAction Continue
             $VMName = $finishedVM
         }
     }
@@ -3149,7 +3151,7 @@ function New-SequenceVariableScope {
     .SYNOPSIS
         Builds the variable table a sequence run reads.
     .DESCRIPTION
-        Seeds vmName, hostType, guestKey and hostname, expands each string of
+        Seeds vmName, hostPlatform, guestKey and hostname, expands each string of
         the sequence's variables (skipping a key EffectiveVariables overrides,
         without evaluating its extension expression), then each string of
         EffectiveVariables, and derives hostLabel and loginUser when unset.
@@ -3163,13 +3165,13 @@ function New-SequenceVariableScope {
         Justification = 'Builds and returns the variable table; its one side effect registers secret-named values with the in-process secret filter.')]
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$VMName,
-        [AllowEmptyString()][string]$HostType,
+        [AllowEmptyString()][string]$HostPlatform,
         [AllowEmptyString()][string]$GuestKey,
         [AllowNull()][System.Collections.IDictionary]$SequenceVariables,
         [AllowNull()][System.Collections.IDictionary]$EffectiveVariables
     )
     # See https://yuruna.link/4213a0b3-0137
-    $vars = @{ "vmName" = $VMName; "hostType" = $HostType; "guestKey" = $GuestKey; "hostname" = $VMName }
+    $vars = @{ "vmName" = $VMName; "hostPlatform" = $HostPlatform; "guestKey" = $GuestKey; "hostname" = $VMName }
     if ($SequenceVariables) {
         foreach ($_varKey in $SequenceVariables.Keys) {
             # .Contains() (not .ContainsKey) so OrderedDictionary works
@@ -3253,7 +3255,7 @@ function New-SequenceVariableScope {
 #>
 function Invoke-Sequence {
     param(
-        [string]$HostType,
+        [string]$HostPlatform,
         [string]$GuestKey,
         [string]$VMName,
         [string]$SequencePath,
@@ -3285,7 +3287,7 @@ function Invoke-Sequence {
     # Surfaced VM name for chain-rename propagation. A mid-sequence
     # saveDiskSnapshot renames the live VM (test-X -> <id>); the engine tracks
     # that internally (below) but the change is local to the step script block, so
-    # chain callers (Invoke-TestSequenceChain, Start-GuestOS / Start-GuestWorkload)
+    # chain callers (Invoke-TestSequenceChain, Invoke-GuestOSSequence / Invoke-GuestWorkloadSequence)
     # read Get-SequenceFinishedVMName after this returns to target the renamed VM
     # in the next sequence. Seeded to the passed name; updated on $ctx.NewVMName.
     $script:SequenceFinishedVMName = $VMName
@@ -3313,7 +3315,7 @@ function Invoke-Sequence {
     $modulesDir = Join-Path (Split-Path -Parent $PSScriptRoot) "modules"
     # See https://yuruna.link/4213a0b3-0136
     if (-not (Get-Command Initialize-YurunaLogDir -ErrorAction SilentlyContinue)) {
-        Import-Module (Join-Path $modulesDir "Test.YurunaDir.psm1") -Force -Global -ErrorAction SilentlyContinue -Verbose:$false
+        Import-Module (Join-Path $modulesDir "Test.YurunaDirectory.psm1") -Force -Global -ErrorAction SilentlyContinue -Verbose:$false
     }
     # Test.Ssh holds the proven guest address and the SSH user override an
     # orchestration sets just before it runs a chain; a forced re-import here
@@ -3329,7 +3331,7 @@ function Invoke-Sequence {
     # Clean up stale failure artifacts from any prior run
     Remove-Item (Join-Path $logDir "last_failure.json") -Force -ErrorAction SilentlyContinue
 
-    $vars = if ($null -ne $VariableScope) { $VariableScope } else { New-SequenceVariableScope -VMName $VMName -HostType $HostType -GuestKey $GuestKey -SequenceVariables $sequence.variables -EffectiveVariables $EffectiveVariables }
+    $vars = if ($null -ne $VariableScope) { $VariableScope } else { New-SequenceVariableScope -VMName $VMName -HostPlatform $HostPlatform -GuestKey $GuestKey -SequenceVariables $sequence.variables -EffectiveVariables $EffectiveVariables }
 
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.sequence_description' -Arguments @{ description = (Resolve-YurunaOperatorProjectLabel -Entry $sequence) })
     # Apply the optional step window (default = whole sequence). Slicing here
@@ -3341,7 +3343,7 @@ function Invoke-Sequence {
     $steps = @(Select-SequenceStepWindow -Steps @($sequence.steps) -StartStep $StartStep -StopStep $StopStep)
 
     # Per-step perf logging. Set-PerfSequenceContext / Set-PerfGuestContext
-    # are silent no-ops when Test.Perf is not loaded OR when Start-PerfCycle
+    # are silent no-ops when Test.Performance is not loaded OR when Start-PerfCycle
     # never ran (e.g. a direct Debug-TestSequence.ps1 invocation outside the
     # runner), so this block is safe to call unconditionally. The raw YAML
     # body is snapshotted so a row's sequenceContentHash can be mapped
@@ -3497,7 +3499,7 @@ function Invoke-Sequence {
             $heldFromUtc  = [DateTime]::UtcNow
             $pauseAttempt = 1
             while (Test-Path $stepPauseFlagFile) {
-                Start-Sleep -Milliseconds (Get-PollDelay -Attempt $pauseAttempt)
+                Start-Sleep -Milliseconds (Get-PollDelayMs -Attempt $pauseAttempt)
                 Write-RunnerStepHeartbeat -RuntimeDir $runtimeDir
                 $pauseAttempt++
             }
@@ -3541,9 +3543,9 @@ function Invoke-Sequence {
         if (-not (Get-Command Invoke-LabHealthGate -ErrorAction SilentlyContinue)) { return }
         # Stage name derived here rather than read from $seqName: that variable
         # is only assigned inside the perf-context block, so a run with
-        # Test.Perf absent would name the failure record after nothing.
+        # Test.Performance absent would name the failure record after nothing.
         $labStage = [System.IO.Path]::GetFileNameWithoutExtension($SequencePath)
-        $null = Invoke-LabHealthGate -Label $Label -HostType $HostType -Stage $labStage `
+        $null = Invoke-LabHealthGate -Label $Label -HostPlatform $HostPlatform -Stage $labStage `
             -WriteAction $writeCurrentAction -CheckAbort $checkCycleRestart -WaitWhilePaused $waitWhilePaused
     }
 
@@ -3606,7 +3608,7 @@ function Invoke-Sequence {
             # step was running. The throw inside $checkCycleRestart escapes
             # this $invokeStepBlock (including any wrapping `retry` block --
             # retry only catches $false returns, not exceptions) and bubbles
-            # up to the cycle-level try/catch in Invoke-TestRunnerInnerLoop.
+            # up to the cycle-level try/catch in Invoke-InnerRunner.
             & $waitWhilePaused "[$stepNum/$($stepTotal)]"
             & $waitWhileLabHealthy "[$stepNum/$($stepTotal)]"
             & $checkCycleRestart "[$stepNum/$($stepTotal)]"
@@ -3654,7 +3656,7 @@ function Invoke-Sequence {
                 Vars                  = $vars
                 VMName                = $VMName
                 GuestKey              = $GuestKey
-                HostType              = $HostType
+                HostPlatform              = $HostPlatform
                 LogDir                = $logDir
                 RuntimeDir            = $runtimeDir
                 ScreenshotDir         = $screenshotDir
@@ -3745,7 +3747,7 @@ function Invoke-Sequence {
 
         # One NDJSON line per step_end so a downstream consumer can plot
         # pass/fail rates without HTML scraping. Carries the SUPERSET
-        # schema (hostType, action, description, and -- on a failure --
+        # schema (hostPlatform, action, description, and -- on a failure --
         # the verb's registered defaults, under their own names) of
         # step_failure so a downstream consumer can do a single schema
         # join across step_end + step_failure rows.
@@ -3759,7 +3761,7 @@ function Invoke-Sequence {
             durationMs          = [int]$stepStopwatch.Elapsed.TotalMilliseconds
             vmName              = $VMName
             guestKey            = $GuestKey
-            hostType            = $HostType
+            hostPlatform            = $HostPlatform
             action              = [string]$step.action
             description         = [string]$desc
             sequencePath        = $SequencePath
@@ -3939,7 +3941,7 @@ function Invoke-Sequence {
         }
 
         # See https://yuruna.link/4213a0b3-0149
-        $failRec = New-SequenceFailureRecord -Reason 'step' -VMName $VMName -GuestKey $GuestKey -HostType $HostType -SequencePath $SequencePath -LogDir $logDir -TotalSteps $sourceStepCount
+        $failRec = New-SequenceFailureRecord -Reason 'step' -VMName $VMName -GuestKey $GuestKey -HostPlatform $HostPlatform -SequencePath $SequencePath -LogDir $logDir -TotalSteps $sourceStepCount
         $failureFile = Join-Path $logDir "last_failure.json"
         # Atomic write: a remediator/status reader must never observe a truncated
         # last_failure.json mid-write (partial-write regression class).
@@ -4012,7 +4014,7 @@ function Invoke-Sequence {
     # See https://yuruna.link/4213a0b3-014b
     try {
         $VMName = [string]$script:SequenceFinishedVMName
-        $failRec = New-SequenceFailureRecord -Reason 'crash' -VMName $VMName -GuestKey $GuestKey -HostType $HostType -SequencePath $SequencePath -LogDir $logDir -TotalSteps $sourceStepCount -CrashError $_
+        $failRec = New-SequenceFailureRecord -Reason 'crash' -VMName $VMName -GuestKey $GuestKey -HostPlatform $HostPlatform -SequencePath $SequencePath -LogDir $logDir -TotalSteps $sourceStepCount -CrashError $_
         # Atomic, best-effort: a reader must never see a truncated crash record.
         $null = Write-YurunaStateFile -Path (Join-Path $logDir "last_failure.json") -Content ($failRec.File | ConvertTo-Json -Depth 12) -WarnOnFailure -Confirm:$false
         # Mirror the normal failure path NDJSON so a stream consumer does not see
@@ -4047,10 +4049,10 @@ function Invoke-Sequence {
 # --- REGION: Host I/O provider registrations
 # See https://yuruna.link/4213a0b3-014c
 
-# --- REGION: Sequence action metadata registrations
+# --- REGION: Action metadata registrations
 # See https://yuruna.link/4213a0b3-014d
 
-Export-ModuleMember -Function Invoke-Sequence, New-SequenceVariableScope, Get-GuestLivelockVerdict, Invoke-SequenceByName, Send-Text, Send-Key, Send-Click, `
+Export-ModuleMember -Function Invoke-Sequence, New-SequenceVariableScope, Get-GuestLivelockVerdict, Invoke-SequenceByName, Send-VMText, Send-VMKey, Send-VMClick, `
     Wait-ForText, Invoke-TapOn, Save-DebugScreenshot, Save-EngineOcrSidecar, Save-OcrSidecar, Write-ProgressTick, `
     Select-SequenceStepWindow, Get-ScreenHistorySize, Get-SequenceFinishedVMName, Get-OcrDegradationGrace, Resolve-CaptureRepairGrace, `
     Get-ConsoleFloodVerdict, Invoke-GuestSequenceList, Get-ConsoleTextSignature, `

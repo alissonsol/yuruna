@@ -38,7 +38,7 @@ rendered per guest type from a shared base + a per-host overlay + a
 per-cycle replacement table. The rendering pipeline lives in
 [`automation/Yuruna.CloudInitTemplate.psm1`](../automation/Yuruna.CloudInitTemplate.psm1).
 
-Without the pipeline, each of the six `New-VM.ps1` scripts
+Without the pipeline, each of the six `New-GuestVM.ps1` scripts
 (3 platforms x {Ubuntu Server 24, Ubuntu Server 26}) would carry a
 near-identical `vmconfig/user-data` file (~240 lines each), a
 600-character `.Replace(...).Replace(...)...` chain across 11
@@ -46,7 +46,7 @@ placeholders, and a base64 dance per guest-side helper script. A fix
 landing in one copy leaves the other five drifted -- the "three parallel
 user-data copies" trap class in the workspace's contributor memory.
 
-Each `host/<host>/guest.<guest>/New-VM.ps1` merges the shared
+Each `host/<host>/guest.<guest>/New-GuestVM.ps1` merges the shared
 `host/vmconfig/<guest>.base.user-data` with its per-host overlay (via
 `New-CloudInitUserData`) and substitutes these placeholders before
 handing the result to `genisoimage` (KVM), `hdiutil makehybrid`
@@ -54,14 +54,14 @@ handing the result to `genisoimage` (KVM), `hdiutil makehybrid`
 
 | Placeholder | Source | Notes |
 |---|---|---|
-| `HOSTNAME_PLACEHOLDER` | `-Hostname` parameter, falling back to `-VMName` when empty | Becomes `identity.hostname` (autoinstall) or the hostname for AL2023 / caching proxy. A sequence sets it by declaring `variables.hostname`, which the planner cascades to `New-VM`; without it the guest is named after the VM. A pinned hostname diverges from the VM name, and the UTM `dhcpd_leases` `name=` lookup keys off the name the guest registered: blocks still filed under the VM name belong to predecessors, so a VM-name-only lookup returns a dead address rather than failing outright. Discovery therefore reads the pinned name from the bundle's seed ISO, tries it first, and rejects leases not on a live host-interface subnet. |
+| `HOSTNAME_PLACEHOLDER` | `-Hostname` parameter, falling back to `-VMName` when empty | Becomes `identity.hostname` (autoinstall) or the hostname for AL2023 / caching proxy. A sequence sets it by declaring `variables.hostname`, which the planner cascades to `New-YurunaVM`; without it the guest is named after the VM. A pinned hostname diverges from the VM name, and the UTM `dhcpd_leases` `name=` lookup keys off the name the guest registered: blocks still filed under the VM name belong to predecessors, so a VM-name-only lookup returns a dead address rather than failing outright. Discovery therefore reads the pinned name from the bundle's seed ISO, tries it first, and rejects leases not on a live host-interface subnet. |
 | `INSTANCE_ID_PLACEHOLDER` | `-VMName` parameter | meta-data only. Deliberately NOT the hostname: cloud-init treats a changed instance-id as a new instance, and two VMs may legitimately share a pinned hostname. |
 | `USERNAME_PLACEHOLDER` | `-Username` parameter (per-guest default; see `Test.Ssh\Get-GuestSshUser`) | Account created by autoinstall (Ubuntu Server 24.04) or by the cloud-init `users:` block (AL2023). Same name appears in `passwd --expire`, `sudoers.d/90-yuruna-<user>`, and the GUI sequences. |
 | `HASH_PLACEHOLDER` | `Yuruna.Common\ConvertTo-Sha512CryptHash` (wraps `openssl passwd -6 -- <vault-password>`) | SHA-512 (`$6$`) form. Plaintext password comes from `Get-Password -Username <user>` against the persistent host vault (`vault/current/vault.yml`). KVM honors `$YURUNA_GUEST_PASSWORD` as a vault bypass for ad hoc dev runs. The `--` separator preserves passwords beginning with a dash; see "Password hashing: argv leading-dash trap" below. |
 | `PLAINTEXT_PASSWORD_PLACEHOLDER` | Same as above (AL2023 path) | Used inside `chpasswd:` for AL2023, where the cloud-init module accepts the plaintext form and force-expires it on first login (chpasswd default `expire: true`). |
 | `SSH_AUTHORIZED_KEY_PLACEHOLDER` | `test/status/ssh/yuruna_ed25519.pub` (auto-generated if missing) via `Test.Ssh\Get-YurunaSshPublicKey` | Single ed25519 line; placed under autoinstall.ssh.authorized-keys (Ubuntu) and the cloud-init `users:` block for the test user (AL2023). Same key the post-failure diagnostics path (`Test.Diagnostic\Invoke-RemoteDiagnosticsKeySsh`) authenticates with -- per-host key files would silently break it. |
-| `APT_PROXY_BLOCK_PLACEHOLDER` | Built per-host by New-VM.ps1 | Multi-line `apt:` block. Substring-replaced (not token-aware), so the literal string MUST NOT appear anywhere else in the file. |
-| `CACHING_PROXY_URL_PLACEHOLDER` | `-CachingProxyServiceUrl` parameter | Empty string when no caching proxy is reachable; the `if [ -n ... ]` blocks in user-data are no-ops in that case. |
+| `APT_PROXY_BLOCK_PLACEHOLDER` | Built per-host by New-GuestVM.ps1 | Multi-line `apt:` block. Substring-replaced (not token-aware), so the literal string MUST NOT appear anywhere else in the file. |
+| `CACHING_PROXY_URL_PLACEHOLDER` | `-CachingProxyUrl` parameter | Empty string when no caching proxy is reachable; the `if [ -n ... ]` blocks in user-data are no-ops in that case. |
 | `CA_CERT_BASE64_PLACEHOLDER` | All three hosts -- host-fetched CA, base64-embedded | Empty when CA fetch failed; HTTPS apt then bypasses the cache. |
 | `YURUNA_HOST_SERVICE_IP_PLACEHOLDER` | Best-effort host IP discovery | Becomes `/etc/yuruna/host.env` and the `yuruna-host` `/etc/hosts` entry. |
 | `YURUNA_HOST_SERVICE_PORT_PLACEHOLDER` | `config/current/test.config.yml:hostService.port` (default 8080) | Same. |
@@ -71,7 +71,7 @@ handing the result to `genisoimage` (KVM), `hdiutil makehybrid`
 | `YURUNA_GITHUB_REPO_PLACEHOLDER` / `YURUNA_GITHUB_REF_PLACEHOLDER` / `GH_TOKEN_PLACEHOLDER` / `YURUNA_FRAMEWORK_URL_PLACEHOLDER` / `YURUNA_PROJECT_URL_PLACEHOLDER` | Auto-populated from `Get-YurunaGitHubSource` against `-RepoRoot` | Repo slug + HEAD commit of the checkout this host is serving, the token that opens it when private, and the framework/project clone URLs a guest cut off from the host still needs. In a pooled cycle the two clone URLs are the pool's pair, which the runner publishes as `YURUNA_POOL_FRAMEWORK_URL` and `YURUNA_POOL_PROJECT_URL`. Empty fields mean "no GitHub fallback is possible"; templates that do not carry these tokens never consume them. |
 
 Rows marked *Auto-populated* are filled in by `New-CloudInitUserData` itself,
-so a `New-VM.ps1` spells them out in `-Replacement` only to override the
+so a `New-GuestVM.ps1` spells them out in `-Replacement` only to override the
 value the module would have resolved.
 
 <a id="429f3d06-0003"></a>
@@ -84,7 +84,7 @@ value the module would have resolved.
 | 2. **Base64-encode** | `Get-YurunaGuestScriptBase64` | `<RepoRoot>/automation/{yuruna-retry.sh,yuruna-versions.sh,fetch-and-execute.sh,yuruna-fetch-context.sh,yuruna-network.sh,yuruna-host-locate.sh}` | `@{ RetryLib = '<base64>'; VersionsLib = '<base64>'; FetchAndExecute = '<base64>'; FetchContext = '<base64>'; NetworkLib = '<base64>'; HostLocate = '<base64>' }` |
 | 3. **Resolve** | `Resolve-CloudInitPlaceholder` | Merged template + replacement hashtable | Final user-data string |
 
-`New-CloudInitUserData` is the wrapper every per-guest `New-VM.ps1`
+`New-CloudInitUserData` is the wrapper every per-guest `New-GuestVM.ps1`
 calls -- it chains the three stages, auto-populates the guest-script
 base64 entries plus the host-identity and GitHub-source entries listed
 above, and optionally writes the result to `-OutputPath` (see "Output
@@ -99,7 +99,7 @@ applies `.Replace(name, value)` for each entry. After substitution it
 scans the result for any remaining `<NAME>_PLACEHOLDER` token and throws
 with the offending names.
 
-This catches typos at New-VM time -- a forgotten entry in the caller's
+This catches typos at New-YurunaVM time -- a forgotten entry in the caller's
 hashtable, or a new placeholder no caller supplies a value for -- instead
 of letting a literal placeholder ship to the guest and fail
 mid-autoinstall with a confusing diagnostic.
@@ -221,7 +221,7 @@ exports `http_proxy`/`https_proxy` into late-commands' env, which breaks
 `wget https://...` against proxies that refuse CONNECT and would route
 the host service probe through the cache.
 
-`New-VM.ps1` injects the block at `APT_PROXY_BLOCK_PLACEHOLDER` with
+`New-GuestVM.ps1` injects the block at `APT_PROXY_BLOCK_PLACEHOLDER` with
 `geoip: false` plus a pinned `primary` mirror; the `proxy:` line is
 omitted when no caching proxy is reachable. Pinning primary + disabling
 geoip skips the `geoip.ubuntu.com` HTTPS lookup that otherwise adds
@@ -250,7 +250,7 @@ the desktop ISO uses Ubiquity (or its successor), which has no
 equivalent unattended-install mechanism. The test framework drives
 provisioning by attaching a seed ISO (user-data + meta-data), and
 only the server ISO's subiquity reads it. Image selection happens
-in `Get-Image.ps1` per host.
+in `Initialize-GuestImage.ps1` per host.
 
 <a id="429f3d06-000c"></a>
 
@@ -560,7 +560,7 @@ cloud-init failure or minutes of delay before login.
 
 ### Password hashing: argv leading-dash trap
 
-*(every host's `New-VM.ps1` that builds `HASH_PLACEHOLDER`)*
+*(every host's `New-GuestVM.ps1` that builds `HASH_PLACEHOLDER`)*
 
 `ConvertTo-Sha512CryptHash` in `automation/Yuruna.Common.psm1` is the shared
 helper for hashing the autoinstall / cloud-init password. It invokes:
@@ -665,7 +665,7 @@ chmod 440 /etc/sudoers.d/90-yuruna-USERNAME_PLACEHOLDER
 chown root:root /etc/sudoers.d/90-yuruna-USERNAME_PLACEHOLDER
 ```
 
-`USERNAME_PLACEHOLDER` is substituted by `New-VM.ps1` from `-Username`
+`USERNAME_PLACEHOLDER` is substituted by `New-GuestVM.ps1` from `-Username`
 (per-guest default; e.g. `yauser1` for amazon.linux.2023, `yuuser24` for
 ubuntu.server.24, `yuuser26` for ubuntu.server.26, `ywuser1` for
 windows.11). Ubuntu guests carry the major version in the suffix so
@@ -1069,13 +1069,13 @@ grep -q yuruna-host /etc/hosts || echo "YURUNA_HOST_SERVICE_IP_PLACEHOLDER yurun
 Two artifacts written for the dev iteration loop:
 
 - `/etc/yuruna/host.env` -- guest scripts source this to prefer the
-  local host service over GitHub. `Test-YurunaHost.ps1` is the
+  local host service over GitHub. `Test-HostServiceEndpoint.ps1` is the
   in-guest probe that verifies these coordinates are still valid.
 - `/etc/hosts` `yuruna-host` entry -- a stable name that survives DHCP
   renumbering inside the guest's session.
 
 - **Hyper-V Default Switch:** the host IP changes across host reboots.
-  Rebuild the guest if `Test-YurunaHost.ps1` fails after a host reboot.
+  Rebuild the guest if `Test-HostServiceEndpoint.ps1` fails after a host reboot.
 - **libvirt 'default' (KVM):** the gateway is stable at
   `192.168.122.1` -- no rebuild needed.
 
@@ -1100,7 +1100,7 @@ OnUnitActiveSec=60s
 AccuracySec=5s
 ```
 
-The host coordinates in `/etc/yuruna/host.env` are seeded at `New-VM` time.
+The host coordinates in `/etc/yuruna/host.env` are seeded at `New-YurunaVM` time.
 `fetch-and-execute.sh` re-resolves an unreachable address at the top of each
 step, which leaves one window open: a step that
 runs for many minutes can watch the host renumber underneath it and has no
@@ -1196,7 +1196,7 @@ All five `automation/*.sh` helpers land in the canonical
 The Ubuntu and Amazon Linux seeds also install the `yfe` launcher at
 `/usr/local/bin/yfe` from `YURUNA_FETCH_CONTEXT_BASE64_PLACEHOLDER`.
 
-They are read at seed-build time by the host-side `New-VM.ps1`,
+They are read at seed-build time by the host-side `New-GuestVM.ps1`,
 base64-encoded, and embedded as cloud-init `write_files:` content, so
 they are on disk before any provisioning script runs. Single source of
 truth: `automation/` in the framework repo.
@@ -1682,7 +1682,7 @@ joined it for apt's whole timeout, and riding could never save an origin
 request, because `send_hit deny` sends each rider to the origin once headers
 arrive. A running
 cache adopts its existing configuration, so the exemption reaches it when the
-VM is rebuilt from the seed (`Start-CachingProxyServiceVM.ps1 -ForceRebuild`).
+VM is rebuilt from the seed (`Start-CacheVM.ps1 -ForceRebuild`).
 
 **`range_offset_limit none`** changes how `Range:` requests populate the
 cache. The default (`0`) forwards the partial to origin and serves it
@@ -1772,13 +1772,13 @@ parser emits a deprecation warning at every config load.
 
 Prometheus: loopback-only so its open UI isn't LAN-exposed; Grafana on :3000 is the entry point.
 
-The `pool-host` scrape job discovers reachable host exporters from the aggregator instead of baking DHCP addresses into the seed. It replaces `instance` with the stable `hostId` and carries `pool` and `hostType` labels, keeping history continuous across address changes and allowing joins with pool metrics. Its allowlist retains CPU time, memory, logical-disk capacity and latency/queue families, OS identity, exporter build/collector health, and selected Hyper-V logical/root/guest processor runtime and scheduling families, plus `up` and `scrape_*`. Both deployed and newer runtime metric spellings are admitted. Unrelated Hyper-V and per-process families remain excluded. Availability and units are described in [host metrics](host-hyperv.md#42dc5bb9-0010); retaining a metric does not establish that the installed exporter publishes it.
+The `pool-host` scrape job discovers reachable host exporters from the aggregator instead of baking DHCP addresses into the seed. It replaces `instance` with the stable `hostID` and carries `pool` and `hostPlatform` labels, keeping history continuous across address changes and allowing joins with pool metrics. Its allowlist retains CPU time, memory, logical-disk capacity and latency/queue families, OS identity, exporter build/collector health, and selected Hyper-V logical/root/guest processor runtime and scheduling families, plus `up` and `scrape_*`. Both deployed and newer runtime metric spellings are admitted. Unrelated Hyper-V and per-process families remain excluded. Availability and units are described in [host metrics](host-hyperv.md#42dc5bb9-0010); retaining a metric does not establish that the installed exporter publishes it.
 
 To preview and apply only that filter to an existing monitor from the repository root:
 
 ```powershell
-pwsh test/pool/Sync-PoolHostMetricsOnProxy.ps1 -WhatIf
-pwsh test/pool/Sync-PoolHostMetricsOnProxy.ps1
+pwsh test/pool/Sync-PrometheusHostMetricFilter.ps1 -WhatIf
+pwsh test/pool/Sync-PrometheusHostMetricFilter.ps1
 ```
 
 An optional `-ProxyAddress` overrides the configured caching-proxy address. The command uses the existing SSH account/key and noninteractive sudo. It preserves every other configuration section, validates a temporary candidate with `promtool check config`, atomically replaces the configuration, sends Prometheus SIGHUP, and verifies the reload timestamp and success metric over loopback. Failed reloads restore the prior file and attempt a confirmed rollback reload; the command reports when confirmation is unavailable. It refuses ambiguous or customized keep rules instead of replacing a whole scrape job. No VM rebuild or package installation is needed. Running the command without `-WhatIf` changes the selected monitor; repository edits alone do not update existing monitors.
@@ -1957,7 +1957,7 @@ Provisioned Grafana unified-alerting rule (`Yuruna` folder) that fires when the 
 
 ### Yuruna host coordinates for source fetch
 
-The platform `New-VM.ps1` bakes the guest-reachable Syzygy service address and `syzygyService.port` into the seed. The `runcmd` block probes `/livecheck` and fetches the pool aggregator and parser source from the Syzygy's local working tree at `http://IP:PORT/yuruna-repo/`. With missing coordinates or an unreachable Syzygy service, the build fetches the provisioning checkout's repository and commit from GitHub raw.
+The platform `New-GuestVM.ps1` bakes the guest-reachable Syzygy service address and `syzygyService.port` into the seed. The `runcmd` block probes `/livecheck` and fetches the pool aggregator and parser source from the Syzygy's local working tree at `http://IP:PORT/yuruna-repo/`. With missing coordinates or an unreachable Syzygy service, the build fetches the provisioning checkout's repository and commit from GitHub raw.
 
 The host serves its working tree on a private address. Use `--no-proxy` to fetch the current source directly from that host. Sourcing `host.env` is safe here -- host-baked keys only (the host ID, the Syzygy service address and port, the caching proxy address, the CA hash, the framework repository and ref), never operator free-text (a malformed value would abort the runcmd phase).
 
@@ -1967,7 +1967,7 @@ This cache VM consults the pool directory on loopback because the aggregator run
 
 ### Yuruna hosts dashboard inlined
 
-Yuruna hosts dashboard. INLINED (like squid.json) so it deploys from the local user-data -- independent of the pool-aggregator-service binary build AND of any GitHub fetch/mirror -- and so shows from first boot ("No data" until the pool aggregator is up). Keep in sync with the lintable canonical copy at test/extension/pool-aggregator-service/grafana-pool-dashboard.json.
+Yuruna hosts dashboard. INLINED (like squid.json) so it deploys from the local user-data -- independent of the pool-aggregator-service binary build AND of any GitHub fetch/mirror -- and so shows from first boot ("No data" until the pool aggregator is up). Keep in sync with the lintable canonical copy at test/extension/pool-aggregator-service/grafana-yuruna-hosts-dashboard.json.
 
 <a id="429f3d06-0056"></a>
 
@@ -2019,9 +2019,9 @@ Runs zot as an unprivileged service user with ProtectSystem=strict + ReadWritePa
 
 ### NetworkStorage pool replication config
 
-networkStorage pool (ypool-nas) service replication: config + SMB credential + the timer-driven rsync of observability data to the NAS. All values are baked by New-VM.ps1 from the host's networkStorage pool config + vault (empty / REPLICATE=false when off).
+networkStorage pool (ypool-nas) service replication: config + SMB credential + the timer-driven rsync of observability data to the NAS. All values are baked by New-GuestVM.ps1 from the host's networkStorage pool config + vault (empty / REPLICATE=false when off).
 
-The replication job copies Loki, Prometheus, and Grafana observability data into `<mount>/hosts/<hostId>/services/caching-proxy-service/`, beside the host's `cycles/` directory. Rebuildable Squid/zot caches and Alloy's tail cursor are excluded. The job is best-effort and publishes mount/copy status at `/ypool-nas-status` for diagnosis without SSH. Older `<hostId>/services/` roots are not read automatically; recovery from them is a manual operation described in [pool storage](pool-storage.md).
+The replication job copies Loki, Prometheus, and Grafana observability data into `<mount>/hosts/<hostID>/services/caching-proxy-service/`, beside the host's `cycles/` directory. Rebuildable Squid/zot caches and Alloy's tail cursor are excluded. The job is best-effort and publishes mount/copy status at `/ypool-nas-status` for diagnosis without SSH. Older `<hostID>/services/` roots are not read automatically; recovery from them is a manual operation described in [pool storage](pool-storage.md).
 
 `yuruna-config-fetch.sh pool` owns the mount and rotated mTLS-fetched credential. Replication triggers a best-effort refresh before checking `mountpoint -q`; `findmnt --target` can incorrectly accept the enclosing root file system when the NAS itself is not mounted.
 
@@ -2040,7 +2040,7 @@ cifs credentials (0600 root). The networkUser account -- the single NAS account,
 The NAS connection info and password are fetched from the host's configuration
 service at boot **and hourly**, so a rotated NAS password reaches this
 running VM without a rebuild. The client certificate chains to *this*
-host's Config CA, so the service serves only this host's VMs. The PEMs
+host's configuration service CA, so the service serves only this host's VMs. The PEMs
 are baked base64 (`encoding: b64`) to survive YAML, and single-quoted so
 an empty value -- a client cert that was never minted -- parses as `''`
 and the runcmd gate skips the fetch instead of erroring.
@@ -2098,9 +2098,9 @@ leaf.
 
 ### Internal authentication key
 
-the internal authentication key that gates remote control, the aggregator's POST /ingest push surface, and cross-host credential fetch. Baked into `/etc/yuruna/internal-auth.key` (the `INTERNAL_AUTH_KEY_PLACEHOLDER` substitution) by New-VM from the building host's vault -- logical user `internal-auth-key`, with the older `lab-auth-token` and the legacy `pool-auth-token` vault entries accepted as fallbacks so a host enrolled under either logical name keeps working; the daemons reading the file fall back to the older `/etc/yuruna/lab-auth.token` path when the new one is absent, so a VM still carrying the older path keeps working until it is rebuilt. When the vault holds none of the three, New-VM mints a random internal authentication key and stores it before baking. A proxy is built with an empty key only when the vault cannot be read, its key holds interior whitespace or a quote, or the minted key cannot be stored and verified; an empty-key proxy (mints no control proofs, /ingest answers 503, dashboard Lab token tile shows "off") is a diagnosable failure state, not a normal early one. The aggregator trims surrounding whitespace. Mode 0640 root:proxy: readable by the proxy-run aggregator, not world-readable.
+the internal authentication key that gates remote control, the aggregator's POST /ingest push surface, and cross-host credential fetch. Baked into `/etc/yuruna/internal-auth.key` (the `INTERNAL_AUTH_KEY_PLACEHOLDER` substitution) by New-YurunaVM from the building host's vault -- logical user `internal-auth-key`, with the older `lab-auth-token` and the legacy `pool-auth-token` vault entries accepted as fallbacks so a host enrolled under either logical name keeps working; the daemons reading the file fall back to the older `/etc/yuruna/lab-auth.token` path when the new one is absent, so a VM still carrying the older path keeps working until it is rebuilt. When the vault holds none of the three, New-YurunaVM mints a random internal authentication key and stores it before baking. A proxy is built with an empty key only when the vault cannot be read, its key holds interior whitespace or a quote, or the minted key cannot be stored and verified; an empty-key proxy (mints no control proofs, /ingest answers 503, dashboard Lab token tile shows "off") is a diagnosable failure state, not a normal early one. The aggregator trims surrounding whitespace. Mode 0640 root:proxy: readable by the proxy-run aggregator, not world-readable.
 
-**`host/macos.utm/guest.caching-proxy-service/New-VM.ps1`, `host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1`, `host/windows.hyper-v/guest.caching-proxy-service/New-VM.ps1`.**
+**`host/macos.utm/guest.caching-proxy-service/New-GuestVM.ps1`, `host/ubuntu.kvm/guest.caching-proxy-service/New-GuestVM.ps1`, `host/windows.hyper-v/guest.caching-proxy-service/New-GuestVM.ps1`.**
 
 No stored token -> mint one and store it NOW, so the proxy is never built
 with an empty token (which would mint no control proofs, keep /ingest 503,
@@ -2108,7 +2108,7 @@ show no Lab token on the dashboard, and turn every pool worker's remote
 control into a 403). The building host becomes the lab's first enrolled
 member; every other host receives the same value through the dashboard's
 Lab token: on each of them, run
-`pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService <proxy-address> -BounceHostService`
+`pwsh test/lab/Register-LabHost.ps1 -LabToken <code> -CachingProxyAddress <proxy-address> -RestartHostService`
 with the code the lab token tile shows.
 
 <a id="429f3d06-0060"></a>
@@ -2205,7 +2205,9 @@ Publish the CA public cert at http://<cache>/yuruna-squid-ca.crt so guests can f
 
 <a id="429f3d06-0068"></a>
 
-### Publish pool CA cert
+<a id="publish-pool-ca-cert"></a>
+
+### Publish the proxy CA for pool clients
 
 Publish the SAME CA under a pool-specific name so a runner can pin the pool aggregator's TLS leaf (it is signed by this CA) without coupling to the proxy CA filename. Public cert only; the key never leaves /etc/squid/ssl_cert.
 
@@ -2342,7 +2344,7 @@ caching-proxy-parser-service fails closed (the binary may not be present if the 
 
 pool-aggregator-service: read-only pool view. Soft-fail like the parser -- the binary may be absent if the build above failed; prometheus already has the pool-aggregator-service scrape job (it reads 'down' until the daemon is up).
 
-The unit's `ExecStart` carries `-auth-token-file /etc/yuruna/internal-auth.key -host-ttl 24h -lab-token-rotate 60s`. The token file holds the internal authentication key (see "Internal authentication key" above); the daemon falls back to `/etc/yuruna/lab-auth.token` when that path is absent. `-lab-token-rotate` drives the lab-token exchange: the aggregator mints a 6-character lab token (lowercase a-z0-9), rotates it on that interval, surfaces it on the dashboard's "Lab token" tile (via the `yuruna_pool_lab_token` info gauge), and serves the open endpoint `POST /api/v1/lab-token` on :9400 (body `{"labToken":"<code>"}` -> 200 with the internal authentication key; 400 malformed, 403 unknown/expired code, 429 per-IP throttle, 503 exchange disabled). A displayed code stays redeemable for about three rotations; `0` disables the tile and the exchange. Exchanges are counted in `yuruna_pool_lab_token_exchanges_total` and every attempt is audited (aggregator log + Loki, label src="lab-token"). A host enrolls with `pwsh test/lab/Set-LabToken.ps1 -LabToken <code>`.
+The unit's `ExecStart` carries `-auth-token-file /etc/yuruna/internal-auth.key -host-ttl 24h -lab-token-rotate 60s`. The token file holds the internal authentication key (see "Internal authentication key" above); the daemon falls back to `/etc/yuruna/lab-auth.token` when that path is absent. `-lab-token-rotate` drives the lab-token exchange: the aggregator mints a 6-character lab token (lowercase a-z0-9), rotates it on that interval, surfaces it on the dashboard's "Lab token" tile (via the `yuruna_pool_lab_token` info gauge), and serves the open endpoint `POST /api/v1/lab-token` on :9400 (body `{"labToken":"<code>"}` -> 200 with the internal authentication key; 400 malformed, 403 unknown/expired code, 429 per-IP throttle, 503 exchange disabled). A displayed code stays redeemable for about three rotations; `0` disables the tile and the exchange. Exchanges are counted in `yuruna_pool_lab_token_exchanges_total` and every attempt is audited (aggregator log + Loki, label src="lab-token"). A host enrolls with `pwsh test/lab/Register-LabHost.ps1 -LabToken <code>`.
 
 How long a host stays in that view after its last contact is `-host-ttl` in the unit's `ExecStart` (default `24h`): change it and run `systemctl daemon-reload && systemctl restart pool-aggregator-service` -- no rebuild. The `daemon-reload` is load-bearing; without it systemd restarts from its cached copy of the unit and the old value silently stays in force (the same trap [caching.md](caching.md) documents for the squid units). A nonpositive value falls back to 24h. A binary that predates the flag exits immediately on it and `Restart=on-failure` turns that into a crash loop, so re-provision such a proxy first.
 
@@ -2434,7 +2436,7 @@ With no Docker Hub account configured, remove `credentialsFile` from zot's JSON 
 ### Service readiness summary
 
 A final self-check that prints one line per service, port, and on-disk artifact
-the operator -- and `Test-CachingProxyService.ps1` -- depends on. Without it a
+the operator -- and `Test-CachingProxy.ps1` -- depends on. Without it a
 partially-failed boot looks identical to a good one until something downstream
 breaks, far from the cause.
 
@@ -2518,7 +2520,7 @@ Only a verified archive is unpacked. A missing, malformed, absent-file, or misma
 
 ### Fido pinned tag and hash
 
-Fido is pinned to the same tagged release and verified against the same SHA-256 the macOS and Hyper-V host scripts pin (`host/macos.utm/guest.windows.11/Get-Image.ps1` and `host/windows.hyper-v/guest.windows.11/Get-Image.ps1`). Fido runs with the daemon's privileges, so an unpinned moving ref would be an unchecked remote-code hop; a hash mismatch therefore leaves **no file behind** rather than an unverified one.
+Fido is pinned to the same tagged release and verified against the same SHA-256 the macOS and Hyper-V host scripts pin (`host/macos.utm/guest.windows.11/Initialize-GuestImage.ps1` and `host/windows.hyper-v/guest.windows.11/Initialize-GuestImage.ps1`). Fido runs with the daemon's privileges, so an unpinned moving ref would be an unchecked remote-code hop; a hash mismatch therefore leaves **no file behind** rather than an unverified one.
 
 Like the PowerShell step this is best-effort, and the step's last line names the resulting state outright -- because "the agent never serves Windows 11" and "the agent is fine, this lab just has no Fido" look identical from a host.
 
@@ -2526,7 +2528,7 @@ The destination must stay one of the paths the daemon searches when `--fido-scri
 
 ---
 
-**`host/macos.utm/guest.windows.11/Get-Image.ps1`, `host/windows.hyper-v/guest.windows.11/Get-Image.ps1`.**
+**`host/macos.utm/guest.windows.11/Initialize-GuestImage.ps1`, `host/windows.hyper-v/guest.windows.11/Initialize-GuestImage.ps1`.**
 
 Fido settings (change these to download a different edition/language).
 Fido is pinned to a tagged release (not the moving `master` ref) and its
@@ -2540,7 +2542,7 @@ with the new file's (Get-FileHash -Algorithm SHA256).Hash.
 ## Maintenance notes
 
 - New topics: add a `### <topic name>` section here, then in user-data
-  run `tools/Invoke-DocAnchor.ps1 -Update -Path docs/vmconfig.md`, then emit a
+  run `tools/Sync-DocumentAnchor.ps1 -Update -Path docs/vmconfig.md`, then emit a
   single `# --- REGION:` line using the assigned semi-GUID.
 - Removed topics: drop the section here AND the one-line reference in
   every guest where it appeared. Search the semi-GUID under `host/` to find
@@ -2572,7 +2574,7 @@ with the new file's (Get-FileHash -Algorithm SHA256).Hash.
 
 1. Add the literal `<NAME>_PLACEHOLDER` token to
    `host/vmconfig/ubuntu.server.base.user-data` at the appropriate spot.
-2. Add the matching entry to every `New-VM.ps1` caller's `-Replacement`
+2. Add the matching entry to every `New-GuestVM.ps1` caller's `-Replacement`
    hashtable. The safety net catches any caller that forgot.
 3. If the value derives from the repo (a new bundled helper script), add
    it to `Get-YurunaGuestScriptBase64` and let `New-CloudInitUserData`
@@ -2585,7 +2587,7 @@ with the new file's (Get-FileHash -Algorithm SHA256).Hash.
 1. Create `host/vmconfig/ubuntu.server.<platform>.overlay.yml` with the
    seven anchor headers (empty payloads for anchors the platform doesn't
    use).
-2. Add a `New-VM.ps1` under `host/<platform>/guest.ubuntu.server.{24,26}/`
+2. Add a `New-GuestVM.ps1` under `host/<platform>/guest.ubuntu.server.{24,26}/`
    that calls `New-CloudInitUserData` with the new overlay path.
 3. The merger validates anchor coverage at merge time -- a missing anchor
    in the overlay raises.
@@ -2596,7 +2598,7 @@ with the new file's (Get-FileHash -Algorithm SHA256).Hash.
 
 ## Image acquisition and provisioning
 
-Rationale for the `Get-Image.ps1` / `New-VM.ps1` image pipeline that is
+Rationale for the `Initialize-GuestImage.ps1` / `New-GuestVM.ps1` image pipeline that is
 shared across hosts but too long to keep inline. (The download
 image reuse check and the image sentinel's Last-Modified capture
 live in
@@ -2606,7 +2608,7 @@ live in
 
 ### macOS UTM qcow2 punchhole alignment
 
-The macOS UTM infra `Get-Image.ps1` scripts (`guest.caching-proxy-service`,
+The macOS UTM infra `Initialize-GuestImage.ps1` scripts (`guest.caching-proxy-service`,
 `guest.stash-service`) keep the final artifact as **qcow2** instead of
 converting to raw:
 
@@ -2623,8 +2625,8 @@ converting to raw:
   4 KiB-aligned.
 
 Both UTM infra pipelines match, and the same reasoning carries into their
-`New-VM.ps1`: the per-VM boot disk is a copy of the qcow2, never a raw
-conversion. The `Get-Image.ps1` resize step works on a staging copy of
+`New-GuestVM.ps1`: the per-VM boot disk is a copy of the qcow2, never a raw
+conversion. The `Initialize-GuestImage.ps1` resize step works on a staging copy of
 the downloaded qcow2 and promotes it in the finalize block, so a failed
 resize never corrupts the base image.
 
@@ -2638,7 +2640,7 @@ Hyper-V base-image ACL bloat from per-VM ACE accumulation.
 
 #### Symptom
 
-`New-VM.ps1` fails when attaching the base install image:
+`New-GuestVM.ps1` fails when attaching the base install image:
 
 ```
 Add-VMDvdDrive: Failed to add device 'Virtual CD/DVD Disk'.
@@ -2674,7 +2676,7 @@ takes an arbitrary file path.
 
 Two facts combine into the failure:
 
-1. **`Remove-VM` never removes that ACE.** Cleanup deletes the VM and its
+1. **`Remove-YurunaVM` never removes that ACE.** Cleanup deletes the VM and its
    per-VM disk, but the grant on the *shared* base image stays.
 2. **The base image is downloaded once and reused for every VM.** So those
    ACEs accumulate -- one per VM ever created -- without bound.
@@ -2731,12 +2733,12 @@ removing a live VM's access.
 
 Two call sites keep the DACL bounded:
 
-- **(A) Before each attach** -- `New-VM.ps1` for `guest.windows.11`,
+- **(A) Before each attach** -- `New-GuestVM.ps1` for `guest.windows.11`,
   `guest.ubuntu.server.24`, and `guest.ubuntu.server.26` prunes the base
   image immediately before `Add-VMDvdDrive`. By then the VM being created is
   live, so its (not-yet-added) ACE is safe; all earlier VMs' ACEs are gone,
   bounding the DACL to roughly *(live VMs + 1)*.
-- **(B) During cleanup** -- `Remove-OrphanedVMFiles.ps1` prunes every kept
+- **(B) During cleanup** -- `Remove-OrphanedVMArtifact.ps1` prunes every kept
   base image on each run (a no-op on the base VHDX images, which accumulate
   nothing), reclaiming ACL space even when no VM is being created. It runs
   before the deletion prompt because it is safe maintenance: it only removes
@@ -2788,6 +2790,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

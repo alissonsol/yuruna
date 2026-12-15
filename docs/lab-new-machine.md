@@ -10,7 +10,7 @@ in three commands
 density once you have done it before. This page is that same sequence
 written out in full, including the parts that are not commands at all:
 creating the account the harness runs as, signing into it, giving the
-machine a GitHub credential, and reading the first `Test-Config.ps1`
+machine a GitHub credential, and reading the first `Test-RunnerConfig.ps1`
 report without chasing expected warnings on a machine that has never run a
 cycle.
 
@@ -153,7 +153,7 @@ pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <ip-or-name>
 ```
 
 `<ip-or-name>` is any machine already cycling in this lab; converting
-between host types is the point, so it does not have to match this one.
+between host platforms is the point, so it does not have to match this one.
 Administrator on Windows; on macOS and Ubuntu run it unelevated and let
 it ask for `sudo` when it writes `/etc/hosts`.
 
@@ -171,14 +171,14 @@ this machine in passing, so the key is here for later runs too.
 
 It then copies the reference host's `test.config.yml` whole --
 converted for this host's share paths, mount points, and host aliases --
-and finishes by running `Test-Config.ps1`. Before overwriting anything
+and finishes by running `Test-RunnerConfig.ps1`. Before overwriting anything
 it compares the fetched config against this machine's
 `test.config.yml.template` and stops to ask when the reference is behind
 it; fix that at the source rather than accepting the drift
 ([B.7](lab-operator.md#b7-each-additional-machine)).
 
 **If this machine used to be a standalone Yuruna host**, run
-`pwsh test/pool/Convert-ToPoolWorker.ps1 -ReferenceHost <ip-or-name>`
+`pwsh test/pool/ConvertTo-PoolWorker.ps1 -ReferenceHost <ip-or-name>`
 instead. It does the same sync and then retires the local service VMs
 the lab now provides -- which otherwise keep winning the lookup and
 quietly serve this machine's cycles while everything still looks green
@@ -206,7 +206,7 @@ OCR needs 100% scaling, and a session keeps the scaling it started with.
 ## 7. Enroll with the lab token, on the record
 
 ```
-pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -BounceHostService
+pwsh test/lab/Register-LabHost.ps1 -LabToken <code> -RestartHostService
 ```
 
 Read a fresh `<code>` off the dashboard tile -- the one used in step 5 is
@@ -214,7 +214,7 @@ long expired. Running this *after* the sync is deliberate: with
 `config/current/test.config.yml` now in place, enrollment also binds this machine
 to the lab's proxy (`vmStart.cachingProxyIPAddress`) and seeds `pool.enabled`
 and `pool.configurationRepositoryUrl`, none of which it can persist on a machine that
-has no config file yet. `-BounceHostService` restarts the host
+has no config file yet. `-RestartHostService` restarts the host
 service so the change is live now rather than at the next cycle. Safe to
 re-run at any time -- a rotated token, a rebuilt proxy, or a doubtful
 state is fixed by reading the current code and running it again.
@@ -224,7 +224,7 @@ state is fixed by reading the current code and running it again.
 ## 8. Validate, and recognize what a first run looks like
 
 ```
-pwsh test/Test-Config.ps1
+pwsh test/Test-RunnerConfig.ps1
 ```
 
 Fix every **FAIL** -- this takes seconds and the first cycle takes many
@@ -253,7 +253,7 @@ deserves a look.
 ## 9. One cycle, then the runner
 
 ```
-pwsh test/Invoke-TestProject.ps1
+pwsh test/Invoke-ProjectCycle.ps1
 pwsh test/Start-TestRunner.ps1
 ```
 
@@ -276,6 +276,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

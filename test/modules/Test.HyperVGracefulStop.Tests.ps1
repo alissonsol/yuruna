@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a3f399-960c-4d30-9108-c415e558a708
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -29,7 +29,7 @@
     binary with the +x bit still executes as an empty script under bash (exit 0,
     no output), so nothing downstream complains until something execve()s it.
 
-    Stop-HyperVVM is the "graceful" leg of the Stop-VM contract (Stop-VM without
+    Stop-HyperVVM is the "graceful" leg of the Stop-YurunaVM contract (Stop-YurunaVM without
     -Force; the Save-VMDiskSnapshot path). It must ask the guest to shut down
     first and only escalate to the power cut when the guest will not answer.
 
@@ -71,9 +71,9 @@ Describe 'hyper-v-graceful-stop' {
         $stopCalls = @($fn.FindAll({
             param($n)
             $n -is [System.Management.Automation.Language.CommandAst] -and
-            $n.GetCommandName() -match 'Stop-VM$'
+            $n.GetCommandName() -eq 'Hyper-V\Stop-VM'
         }, $true))
-        Assert-True ($stopCalls.Count -ge 1) 'it must issue a Stop-VM'
+        Assert-True ($stopCalls.Count -ge 1) 'it must issue Hyper-V\Stop-VM'
         foreach ($call in $stopCalls) {
             $params = @($call.CommandElements |
                 Where-Object { $_ -is [System.Management.Automation.Language.CommandParameterAst] } |
@@ -89,7 +89,7 @@ Describe 'hyper-v-graceful-stop' {
         $requestIdx = [array]::IndexOf($names, 'Request-HyperVVMShutdown')
         $forceIdx   = [array]::IndexOf($names, 'Stop-HyperVVMForce')
         Assert-True ($requestIdx -ge 0) `
-            'the graceful leg of the Stop-VM contract must actually request a guest shutdown'
+            'the graceful leg of the Stop-YurunaVM contract must actually request a guest shutdown'
         Assert-True ($forceIdx -lt 0 -or $requestIdx -lt $forceIdx) `
             'the force-stop may only be an escalation, never the first move'
     }
@@ -101,10 +101,10 @@ Describe 'hyper-v-graceful-stop' {
         $fn = Get-FunctionAst -Name 'Stop-HyperVVMForSnapshot'
         Assert-True ($null -ne $fn) 'Stop-HyperVVMForSnapshot must exist'
         $names = Get-CommandNameList -FunctionAst $fn
-        Assert-True ($names -contains 'Stop-VM') `
-            'the snapshot path must go through Stop-VM (graceful), not straight to a force-stop'
-        $stopIdx  = [array]::IndexOf($names, 'Stop-VM')
-        $forceIdx = [array]::IndexOf($names, 'Stop-VMForce')
+        Assert-True ($names -contains 'Stop-YurunaVM') `
+            'the snapshot path must go through Stop-YurunaVM (graceful), not straight to a force-stop'
+        $stopIdx  = [array]::IndexOf($names, 'Stop-YurunaVM')
+        $forceIdx = [array]::IndexOf($names, 'Stop-YurunaVMForce')
         Assert-True ($forceIdx -lt 0 -or $stopIdx -lt $forceIdx) `
             'a force-stop before the snapshot may only be the fallback'
     }
@@ -115,6 +115,6 @@ Describe 'hyper-v-graceful-stop' {
         $fn = Get-FunctionAst -Name 'Restore-VMDiskSnapshot'
         Assert-True ($null -ne $fn) 'Restore-VMDiskSnapshot must exist'
         $names = Get-CommandNameList -FunctionAst $fn
-        Assert-True ($names -contains 'Stop-VMForce') 'the restore path force-stops by design'
+        Assert-True ($names -contains 'Stop-YurunaVMForce') 'the restore path force-stops by design'
     }
 }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a266d5-29ef-459f-9141-78b35e35cc6c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Collects post-failure guest diagnostics from a guest VM
+    Collects post-failure guest diagnostics from a guest
     and drops them into the per-guest cycleGuestDataFolder next to the
     screenshot and OCR text.
 
@@ -45,7 +45,7 @@
       3. SECOND-DEFENSE console keystroke injection. When SSH itself is
          unavailable (sshd down, network partition, or auth genuinely
          the bug we're trying to debug), we fall back to typing a one-
-         liner into the guest's tty1 via the Yuruna.Host Send-Text
+         liner into the guest's tty1 via the Yuruna.Host Send-VMText
          contract. The one-liner curls Get-SystemDiagnostic.ps1 from
          the host's host service, runs it locally, and POSTs the
          result back to the host's /diagnostics/<folder>/<file>
@@ -183,7 +183,7 @@ function Resolve-StoredPassword {
     fail behavior this module needs: a missing/uninitialized vault must
     NOT throw -- the diagnostics flow has to degrade gracefully to the
     key-based fallback path. The vault is a per-cycle artifact; pre-
-    sequence failures (New-VM crashing before any sequence ran) can
+    sequence failures (New-YurunaVM crashing before any sequence ran) can
     legitimately reach this code with no entry to look up.
 
     Returns @{ password; reason } so callers can discriminate the three
@@ -334,7 +334,7 @@ function Resolve-HostServiceEndpoint {
     determined.
 .DESCRIPTION
     IP comes from the active host driver's Get-GuestReachableHostIP
-    (same call site that New-VM.ps1 uses to seed cloud-init); port
+    (same call site that New-GuestVM.ps1 uses to seed cloud-init); port
     comes from test.config.yml's hostService.port with the 8080
     default the server uses when the field is missing.
 
@@ -364,7 +364,7 @@ function Resolve-HostServiceEndpoint {
     if (Get-Command Get-GuestReachableHostIP -ErrorAction SilentlyContinue) {
         try {
             # Hyper-V: look up the VM's switch so Get-GuestReachableHostIP
-            # returns the host's LAN IP (External vSwitch) instead of the
+            # returns the host's LAN IP (Hyper-V external switch) instead of the
             # Default Switch IP. KVM/UTM don't expose Get-VMNetworkAdapter,
             # so the lookup quietly no-ops and we keep the legacy no-arg
             # call -- those drivers have a single-subnet topology where
@@ -496,9 +496,9 @@ function Wait-DiagnosticsFile {
 function Resolve-DiagnosticHostCommand {
 <#
 .SYNOPSIS
-    The host driver's Send-Key or Send-Text, whatever was imported after it.
+    The host driver's Send-VMKey or Send-VMText, whatever was imported after it.
 .DESCRIPTION
-    Test.SequenceEngine exports a same-named dispatcher that takes -HostType
+    Test.SequenceEngine exports a same-named dispatcher that takes -HostPlatform
     and -KeyName and is not an advanced function, so a bare-name lookup returns
     whichever module was imported last, and -Mechanism would silently land in
     its $args. The host driver's command is taken by module name first; the
@@ -506,7 +506,7 @@ function Resolve-DiagnosticHostCommand {
 #>
     [CmdletBinding()]
     [OutputType([System.Management.Automation.CommandInfo])]
-    param([Parameter(Mandatory)][ValidateSet('Send-Key', 'Send-Text')][string]$Name)
+    param([Parameter(Mandatory)][ValidateSet('Send-VMKey', 'Send-VMText')][string]$Name)
     $command = Get-Command -Name "Yuruna.Host\$Name" -ErrorAction SilentlyContinue
     if ($command) { return $command }
     return (Get-Command -Name $Name -ErrorAction SilentlyContinue)
@@ -544,13 +544,13 @@ function Clear-GuestTtyLine {
     because a clear that never landed leaves the previous characters in
     place and makes everything measured afterwards describe a stale line.
 .PARAMETER VMName
-    Guest VM whose console receives the chord.
+    Guest whose console receives the chord.
 #>
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][string]$VMName, [object]$SendKey)
     try {
-        if (-not $SendKey) { $SendKey = Resolve-DiagnosticHostCommand -Name Send-Key }
+        if (-not $SendKey) { $SendKey = Resolve-DiagnosticHostCommand -Name Send-VMKey }
         $sent = [bool](& $SendKey -VMName $VMName -Key 'CtrlU' -Mechanism gui)
         Start-Sleep -Milliseconds 200
         return $sent
@@ -594,7 +594,7 @@ function Reset-GuestTtyPrompt {
     silently leaving the tty in exactly the state this function exists to
     prevent. Returns whether both chords reached the guest.
 .PARAMETER VMName
-    Guest VM whose console receives the chords.
+    Guest whose console receives the chords.
 #>
     [CmdletBinding()]
     [OutputType([bool])]
@@ -605,7 +605,7 @@ function Reset-GuestTtyPrompt {
     $interrupted = $false
     $redrawn     = $false
     try {
-        if (-not $SendKey) { $SendKey = Resolve-DiagnosticHostCommand -Name Send-Key }
+        if (-not $SendKey) { $SendKey = Resolve-DiagnosticHostCommand -Name Send-VMKey }
         $interrupted = [bool](& $SendKey -VMName $VMName -Key 'CtrlC' -Mechanism gui)
         Start-Sleep -Milliseconds 200
     } catch {
@@ -668,7 +668,7 @@ function Get-OcrGramSet {
 .SYNOPSIS
     Returns the set of distinct fixed-length character windows in a string.
 .DESCRIPTION
-    Module-private helper for Test-ConsoleEchoIntact. A HashSet is returned
+    Module-private helper for Get-ConsoleEchoIntegrity. A HashSet is returned
     by reference (via the unary comma) because PowerShell would otherwise
     unroll it to an object array and cost the O(1) lookup the caller's inner
     loop depends on.
@@ -693,7 +693,7 @@ function Get-OcrGramSet {
     return ,$set
 }
 
-function Test-ConsoleEchoIntact {
+function Get-ConsoleEchoIntegrity {
 <#
 .SYNOPSIS
     Judges whether the console echo of a typed command, as read by OCR,
@@ -703,7 +703,7 @@ function Test-ConsoleEchoIntact {
     corruption-detection technique and why the obvious equality/repeated-
     character checks do not work here. -- Test.Diagnostic.psm1
 .PARAMETER Expected
-    The exact text handed to Send-Text.
+    The exact text handed to Send-VMText.
 .PARAMETER OcrText
     Text an OCR engine read from the console screenshot.
 .PARAMETER GramSize
@@ -804,7 +804,7 @@ function Get-ConsoleEchoVerdict {
 <#
 .SYNOPSIS
     Screenshots the guest console, OCRs it, and returns the
-    Test-ConsoleEchoIntact verdict for the command just typed.
+    Get-ConsoleEchoIntegrity verdict for the command just typed.
 .DESCRIPTION
     All of the I/O for the echo check, kept out of the predicate so the
     predicate stays unit-testable. Every failure here -- no host driver, no
@@ -841,7 +841,7 @@ function Get-ConsoleEchoVerdict {
 
     # Get-VMScreenshot only exists once Initialize-YurunaHost has loaded a
     # driver, so it cannot be a module-scope import; probe it at call time,
-    # the same way the rung probes Send-Text / Send-Key.
+    # the same way the rung probes Send-VMText / Send-VMKey.
     $screenshot = Get-Command Get-VMScreenshot  -ErrorAction SilentlyContinue
     $ocr        = Get-Command Invoke-OcrProvider -ErrorAction SilentlyContinue
     if (-not $screenshot -or -not $ocr) {
@@ -872,7 +872,7 @@ function Get-ConsoleEchoVerdict {
                 Write-Verbose "  Diagnostics: OCR engine '$engine' failed during echo verification: $($_.Exception.Message)"
                 continue
             }
-            $engineVerdict = Test-ConsoleEchoIntact -Expected $Expected -OcrText $text
+            $engineVerdict = Get-ConsoleEchoIntegrity -Expected $Expected -OcrText $text
             Write-Verbose "  Diagnostics: console echo verdict from '$engine': $engineVerdict"
             # Corruption is decisive -- act on it without paying for the
             # slower engine. 'intact' from the fast engine also ends the
@@ -898,12 +898,12 @@ function Invoke-RemoteDiagnosticsConsole {
 <#
 .SYNOPSIS
     Second-defense diagnostics path: types a fetch+run+POST one-liner
-    into the guest's tty1 via the Yuruna.Host Send-Text contract and
+    into the guest's tty1 via the Yuruna.Host Send-VMText contract and
     waits for the resulting file to appear in the failure folder.
 .DESCRIPTION
     Used when SSH is unreachable (sshd not up) or auth is itself the
     bug we're debugging. Requires the active Yuruna.Host driver to
-    export Send-Text + Send-Key -- the runner loads these via
+    export Send-VMText + Send-VMKey -- the runner loads these via
     Initialize-YurunaHost before any failure path runs, so they're
     typically available; we degrade quietly with a Write-Warning if
     not.
@@ -925,8 +925,8 @@ function Invoke-RemoteDiagnosticsConsole {
     )
     $failResult = @{ success = $false; output = ''; exitCode = -1; mechanism = 'console' }
 
-    $sendText = Resolve-DiagnosticHostCommand -Name Send-Text
-    $sendKey  = Resolve-DiagnosticHostCommand -Name Send-Key
+    $sendText = Resolve-DiagnosticHostCommand -Name Send-VMText
+    $sendKey  = Resolve-DiagnosticHostCommand -Name Send-VMKey
     if (-not $sendText -or -not $sendKey) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_b691b2ed436b4774')
         return $failResult
@@ -974,7 +974,7 @@ function Invoke-RemoteDiagnosticsConsole {
         # See https://yuruna.link/4213a0b3-004d
         [void](Clear-GuestTtyLine -VMName $VMName -SendKey $sendKey)
 
-        # Send-Text returns $true on success per the host facade; we tolerate
+        # Send-VMText returns $true on success per the host facade; we tolerate
         # $false because some hosts (KVM virsh send-key) don't bubble up a
         # useful status. The deciding signal is whether the file lands on
         # disk before the timeout.
@@ -983,7 +983,7 @@ function Invoke-RemoteDiagnosticsConsole {
         $preEnterClock = [System.Diagnostics.Stopwatch]::StartNew()
         try {
             # Marked before the call, not after: a throw part-way through
-            # Send-Text has still delivered some characters to the tty, and
+            # Send-VMText has still delivered some characters to the tty, and
             # that half-line is exactly what the restore has to clear.
             $typed = $true
             [void](& $sendText -VMName $VMName -Text $cmd -Mechanism gui)
@@ -1061,7 +1061,7 @@ function Invoke-RemoteDiagnosticsConsole {
     }
 }
 
-function Select-MoreInformativeDiagResult {
+function Select-LongestDiagnosticOutput {
     # See https://yuruna.link/4213a0b3-0050
     param($Current, $Candidate)
     if (-not $Candidate -or -not $Candidate.output) { return $Current }
@@ -1402,13 +1402,13 @@ $memory=Hyper-V\Get-VMMemory -VMName $name -ErrorAction Stop
     return $context
 }
 
-# --- REGION: Test-GuestSshPortProbe
+# --- REGION: Invoke-GuestSshPortProbe
 # A clock sample taken right after a restart waits for sshd only briefly, so
 # when its SSH attempt still fails the reader cannot tell a daemon still
 # starting from a guest that is off the network. One bounded TCP touch on the
 # proven address, with whatever banner sshd sends, separates the two without a
 # further wait.
-function Test-GuestSshPortProbe {
+function Invoke-GuestSshPortProbe {
     <#
     .SYNOPSIS
         Opens one bounded TCP connection to the guest's SSH port and keeps the banner it sent.
@@ -1417,7 +1417,7 @@ function Test-GuestSshPortProbe {
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param([AllowEmptyString()][string]$Address, [ValidateRange(1, 65535)][int]$Port = 22, [ValidateRange(200, 10000)][int]$TimeoutMilliseconds = 2000)
+    param([AllowEmptyString()][string]$Address, [ValidateRange(1, 65535)][int]$Port = 22, [ValidateRange(200, 10000)][int]$TimeoutMs = 2000)
     $probe = @{ address=$Address; port=$Port; connected=$false; banner=''; elapsedMs=0; error='' }
     if ([string]::IsNullOrWhiteSpace($Address)) { $probe.error = 'no address'; return $probe }
     $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -1425,8 +1425,8 @@ function Test-GuestSshPortProbe {
     try {
         $task = $client.ConnectAsync($Address, $Port)
         $finished = $false
-        try { $finished = $task.Wait($TimeoutMilliseconds) } catch { $probe.error = $_.Exception.GetBaseException().Message }
-        if (-not $finished -and -not $probe.error) { $probe.error = "connect timed out after $TimeoutMilliseconds ms" }
+        try { $finished = $task.Wait($TimeoutMs) } catch { $probe.error = $_.Exception.GetBaseException().Message }
+        if (-not $finished -and -not $probe.error) { $probe.error = "connect timed out after $TimeoutMs ms" }
         elseif ($finished -and $task.IsFaulted) { $probe.error = $task.Exception.GetBaseException().Message }
         elseif ($finished -and $client.Connected) {
             $probe.connected = $true
@@ -1475,7 +1475,7 @@ function Get-GuestRecorderClockAnalysis {
     return $analysis
 }
 
-# --- REGION: Get-GuestRecorderIoAnalysis
+# --- REGION: Get-GuestRecorderIOAnalysis
 # How long a guest stalled on I/O (PSI io "full") and what each write and flush
 # cost its disks (/proc/diskstats) between recorder samples. Partitions are not
 # read and device-mapper volumes get rows of their own, so the totals and the
@@ -1484,7 +1484,7 @@ function Get-GuestRecorderClockAnalysis {
 $script:GuestIoDiskName = [regex]'^(?:[hsv]d[a-z]+|xvd[a-z]+|nvme\d+n\d+|mmcblk\d+)$'
 $script:GuestIoVolumeName = [regex]'^dm-\d+$'
 
-function Get-GuestRecorderIoAnalysis {
+function Get-GuestRecorderIOAnalysis {
     <#
     .SYNOPSIS
         Measures the I/O stall and each device's write and flush time per operation between retained flight-recorder samples.
@@ -2061,7 +2061,7 @@ function Save-GuestCpuRestartEvidence {
         $capture.hostClock=$clock
         $probeAddress=''
         try { $probeAddress=[string](Test.Ssh\Get-ProvenGuestAddress -VMName $VMName) } catch { $probeAddress='' }
-        $capture.sshProbe=Test-GuestSshPortProbe -Address $probeAddress
+        $capture.sshProbe=Invoke-GuestSshPortProbe -Address $probeAddress
         $safe=Protect-GuestEvidenceText -Text ([string]$result.output)
         $capture.samples=ConvertFrom-GuestClockEvidence -Text $safe
         $capture.stepInvocationId=$StepInvocationID; $capture.sequenceInvocationId=$SequenceInvocationID
@@ -2452,7 +2452,7 @@ function Invoke-GuestDiagnosticWorker {
         hostSnapshot=$Request.HostSnapshot; guestSnapshot=$null
     }
     $native = $null
-    $deadline = New-YurunaDeadline -TotalMilliseconds ($TimeoutSeconds * 1000)
+    $deadline = New-YurunaDeadline -TotalMs ($TimeoutSeconds * 1000)
     try {
         [void][System.IO.Directory]::CreateDirectory($workFolder)
         $workerRequest = $Request.Clone()
@@ -2625,7 +2625,7 @@ function Save-GuestDiagnosticCore {
     )
     $captureClock = [System.Diagnostics.Stopwatch]::StartNew()
     if (-not $script:GuestDiagnosticDeadline) {
-        $script:GuestDiagnosticDeadline = New-YurunaDeadline -TotalMilliseconds ($script:SaveGuestDiagnosticTotalTimeoutSeconds * 1000)
+        $script:GuestDiagnosticDeadline = New-YurunaDeadline -TotalMs ($script:SaveGuestDiagnosticTotalTimeoutSeconds * 1000)
     }
     $hostSample = $HostSnapshot
     if (-not $hostSample) {
@@ -2658,7 +2658,7 @@ function Save-GuestDiagnosticCore {
     $manifest.elapsedSeconds  = $captureSeconds
     $manifest.budgetExceeded  = ($manifest.budgetExceeded -or $captureSeconds -gt $script:SaveGuestDiagnosticTotalTimeoutSeconds)
     if ($manifest.budgetExceeded) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_22323c8e215f0677' -FormatValues ($captureSeconds, $script:SaveGuestDiagnosticTotalTimeoutSeconds, $VMName) -FormatBindings @{ elapsedSeconds = '0'; saveGuestDiagnosticTotalTimeoutSeconds = '1'; vMName = '2' })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_22323c8e215f0677' -FormatValues ($captureSeconds, $script:SaveGuestDiagnosticTotalTimeoutSeconds, $VMName) -FormatBindings @{ elapsedSeconds = '0'; saveGuestDiagnosticTotalTimeoutSeconds = '1'; vmName = '2' })
     }
     $manifest.hostSnapshot = $hostSample
     $manifest.guestSnapshot = $guestSample
@@ -2678,7 +2678,7 @@ function Invoke-GuestDiagnosticCapture {
     Called from two places:
       (a) Copy-FailureArtifactsToStatusLog -- on cycle failure, captures
           the postmortem state right after the screenshot + OCR copy.
-      (b) The `saveSystemDiagnostic` sequence action, fired wherever an
+      (b) The `saveSystemDiagnostic` action, fired wherever an
           explicit checkpoint step appears in the YAML.
 
     Soft-failing by contract -- diagnostics are a debugging aid; an
@@ -2690,7 +2690,7 @@ function Invoke-GuestDiagnosticCapture {
     when sshpass is available, then the host driver's console transport.
 
 .PARAMETER VMName
-    Guest VM name as registered with the host hypervisor.
+    Guest name as registered with the host hypervisor.
 .PARAMETER GuestKey
     Guest identifier (e.g. guest.ubuntu.server.24). Determines the SSH
     login user via Get-GuestSshUser.
@@ -2751,21 +2751,27 @@ function Invoke-GuestDiagnosticCapture {
     # so a stuck cycle's transcript points the operator at the bound.
     $diagClock = [System.Diagnostics.Stopwatch]::StartNew()
     $diagDeadline = if ($script:GuestDiagnosticDeadline) { $script:GuestDiagnosticDeadline }
-        else { New-YurunaDeadline -TotalMilliseconds ($script:SaveGuestDiagnosticTotalTimeoutSeconds * 1000) }
+        else { New-YurunaDeadline -TotalMs ($script:SaveGuestDiagnosticTotalTimeoutSeconds * 1000) }
     $perCmdCap    = [int]$script:SaveGuestDiagnosticPerCommandTimeoutSeconds
     Write-Verbose ("Save-GuestDiagnostic: total cap {0}s, per-ssh cap {1}s" -f $script:SaveGuestDiagnosticTotalTimeoutSeconds, $perCmdCap)
-    function Get-DiagBudgetRemaining {
+    function Get-RemainingDiagnosticSeconds {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
+            Justification = 'Seconds specifies the unit of one duration.')]
+        param()
         return [int][math]::Floor((Get-YurunaDeadlineRemainingMs -Deadline $diagDeadline) / 1000)
     }
-    function Get-PerCmdBudget {
+    function Get-CommandBudgetSeconds {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
+            Justification = 'Seconds specifies the unit of one duration.')]
+        param()
         # Clamp the per-command cap to whatever remains in the total
         # budget so a long-running rung at minute 4 of the 5-minute cap
         # can't blow through the cycle's outer timeout.
-        $remain = Get-DiagBudgetRemaining
+        $remain = Get-RemainingDiagnosticSeconds
         if ($remain -le 0) { return 0 }
         return [math]::Min($perCmdCap, $remain)
     }
-    function Test-DiagSshTimeoutHit {
+    function Write-SshTimeoutWarning {
         param($Result, [string]$Rung, [int]$TimeoutSeconds)
         if ($Result -and ($Result.timedOut -or $Result.drainTimedOut)) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_625fcb6b4b3ecfa6' -FormatValues ($Rung, $TimeoutSeconds) -FormatBindings @{ rung = '0'; matches = '1' })
@@ -2779,7 +2785,9 @@ function Invoke-GuestDiagnosticCapture {
     # what stops a spent budget from buying another unbounded wait.
     #
     # Typed state keeps deadline classification independent of display language.
-    function Get-DiagBudgetSpentManifest {
+    function New-DiagnosticTimeoutManifest {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+            Justification = 'Builds an in-memory result without changing system state.')]
         param([Parameter(Mandatory)][string]$Stage)
         Write-Verbose ("Save-GuestDiagnostic: total {0}s budget exhausted before {1}; ending the capture." -f $script:SaveGuestDiagnosticTotalTimeoutSeconds, $Stage)
         return @{
@@ -2804,7 +2812,7 @@ function Invoke-GuestDiagnosticCapture {
     $FailureFolderPath = $OutputFolder
 
     # Module-qualified Test.Ssh calls below: when Save-GuestDiagnostic
-    # runs from the failure-artifact path (Invoke-TestRunnerInnerLoop's
+    # runs from the failure-artifact path (Invoke-InnerRunner's
     # Copy-FailureArtifactsToStatusLog re-imports this module with
     # -Force -Global), PowerShell's nested re-import can lose the bare-
     # name binding to Test.Ssh's exports even though Test.Diagnostic's
@@ -2831,10 +2839,10 @@ function Invoke-GuestDiagnosticCapture {
     # half-up sshd, late-binding KVP). Budget capped to the cycle's
     # remaining diag budget. Full rationale and trap class:
     # https://yuruna.link/42d38664
-    $waitBudget = [math]::Min(180, (Get-DiagBudgetRemaining))
+    $waitBudget = [math]::Min(180, (Get-RemainingDiagnosticSeconds))
     if ($waitBudget -le 0) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_3b5e52665a4e90e0' -FormatValues ($script:SaveGuestDiagnosticTotalTimeoutSeconds) -FormatBindings @{ saveGuestDiagnosticTotalTimeoutSeconds = '0' })
-        $spent = Get-DiagBudgetSpentManifest -Stage 'ssh-readiness'
+        $spent = New-DiagnosticTimeoutManifest -Stage 'ssh-readiness'
         $spent.reason = Format-YurunaOperatorMessage -Key 'runner.operator_796f8cf00a32ff21' -Arguments @{ saveGuestDiagnosticTotalTimeoutSeconds = "$($script:SaveGuestDiagnosticTotalTimeoutSeconds)" }
         return $spent
     }
@@ -2869,7 +2877,7 @@ function Invoke-GuestDiagnosticCapture {
         $sshReady = $false
     }
 
-    if ((Get-DiagBudgetRemaining) -le 0) { return (Get-DiagBudgetSpentManifest -Stage 'credential-lookup') }
+    if ((Get-RemainingDiagnosticSeconds) -le 0) { return (New-DiagnosticTimeoutManifest -Stage 'credential-lookup') }
     $sshpassPath = (Get-Command sshpass -ErrorAction SilentlyContinue)?.Source
     # @{ password; reason } -- preserve $reason so the password-SSH-skip
     # branch below can name the specific failure mode ("no-entry" is the
@@ -2881,7 +2889,7 @@ function Invoke-GuestDiagnosticCapture {
     $pwReason    = $pwLookup.reason
 
     # See https://yuruna.link/4213a0b3-0052
-    if ((Get-DiagBudgetRemaining) -le 0) { return (Get-DiagBudgetSpentManifest -Stage 'host-service-lookup') }
+    if ((Get-RemainingDiagnosticSeconds) -le 0) { return (New-DiagnosticTimeoutManifest -Stage 'host-service-lookup') }
     $bootstrapUrl = $null
     try {
         $endpoint = Resolve-HostServiceEndpoint -VMName $VMName
@@ -2906,7 +2914,7 @@ function Invoke-GuestDiagnosticCapture {
 
     # Primary: key SSH (most reliable rung on a healthy guest). Skipped when the preflight
     # showed SSH is unreachable -- the console rung below is the fallback for that case.
-    $keyBudget = if ($sshReady) { Get-PerCmdBudget } else { 0 }
+    $keyBudget = if ($sshReady) { Get-CommandBudgetSeconds } else { 0 }
     if (-not $sshReady) {
         Write-Verbose "  Diagnostics: SSH not reachable; skipping key-ssh rung."
     } elseif ($keyBudget -le 0) {
@@ -2918,9 +2926,9 @@ function Invoke-GuestDiagnosticCapture {
         $keyResult = Invoke-RemoteDiagnosticsKeySsh `
             -VMName $VMName -GuestKey $GuestKey -TimeoutSeconds $keyBudget `
             -BootstrapUrl $bootstrapUrl
-        Test-DiagSshTimeoutHit -Result $keyResult -Rung 'key-ssh' -TimeoutSeconds $keyBudget
+        Write-SshTimeoutWarning -Result $keyResult -Rung 'key-ssh' -TimeoutSeconds $keyBudget
         $captureTimedOut = $captureTimedOut -or $keyResult.timedOut -or $keyResult.drainTimedOut
-        $lastResult = Select-MoreInformativeDiagResult -Current $lastResult -Candidate $keyResult
+        $lastResult = Select-LongestDiagnosticOutput -Current $lastResult -Candidate $keyResult
         Save-GuestDiagnosticRungEvidence -Result $keyResult -Rung 'key-ssh' -Attempted $attempted `
             -OutPath $outPath -Selected $lastResult -Evidence $rungEvidence
         if ($keyResult.success) {
@@ -2935,7 +2943,7 @@ function Invoke-GuestDiagnosticCapture {
     # on PATH (Linux-only out of the box -- the macOS installer does
     # not bring it in by design).
     if (-not $result) {
-        $pwBudget = Get-PerCmdBudget
+        $pwBudget = Get-CommandBudgetSeconds
         if ($pwBudget -le 0) {
             $captureTimedOut = $true
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_3f3307e39b4b707c' -FormatValues ($script:SaveGuestDiagnosticTotalTimeoutSeconds) -FormatBindings @{ saveGuestDiagnosticTotalTimeoutSeconds = '0' })
@@ -2946,9 +2954,9 @@ function Invoke-GuestDiagnosticCapture {
                 -User $user -Address $address -Password $password `
                 -SshpassPath $sshpassPath -TimeoutSeconds $pwBudget `
                 -BootstrapUrl $bootstrapUrl
-            Test-DiagSshTimeoutHit -Result $passwordResult -Rung 'password-ssh' -TimeoutSeconds $pwBudget
+            Write-SshTimeoutWarning -Result $passwordResult -Rung 'password-ssh' -TimeoutSeconds $pwBudget
             $captureTimedOut = $captureTimedOut -or $passwordResult.timedOut -or $passwordResult.drainTimedOut
-            $lastResult = Select-MoreInformativeDiagResult -Current $lastResult -Candidate $passwordResult
+            $lastResult = Select-LongestDiagnosticOutput -Current $lastResult -Candidate $passwordResult
             Save-GuestDiagnosticRungEvidence -Result $passwordResult -Rung 'password-ssh' -Attempted $attempted `
                 -OutPath $outPath -Selected $lastResult -Evidence $rungEvidence
             if ($passwordResult.success) {
@@ -2980,7 +2988,7 @@ function Invoke-GuestDiagnosticCapture {
     # sshd is unreachable (half-up sshd, auth misconfigured, network
     # partition) -- the only case where typing into tty1 still has a chance.
     if (-not $result) {
-        $consoleBudget = Get-PerCmdBudget
+        $consoleBudget = Get-CommandBudgetSeconds
         if ($consoleBudget -le 0) {
             $captureTimedOut = $true
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_fe6e1414e9873a8d' -FormatValues ($script:SaveGuestDiagnosticTotalTimeoutSeconds) -FormatBindings @{ saveGuestDiagnosticTotalTimeoutSeconds = '0' })
@@ -2990,7 +2998,7 @@ function Invoke-GuestDiagnosticCapture {
             $consoleResult = Invoke-RemoteDiagnosticsConsole `
                 -VMName $VMName -FailureFolderPath $FailureFolderPath `
                 -DiagnosticsFileName $consoleUploadName -TimeoutSeconds $consoleBudget
-            Test-DiagSshTimeoutHit -Result $consoleResult -Rung 'console' -TimeoutSeconds $consoleBudget
+            Write-SshTimeoutWarning -Result $consoleResult -Rung 'console' -TimeoutSeconds $consoleBudget
             $captureTimedOut = $captureTimedOut -or $consoleResult.timedOut -or $consoleResult.drainTimedOut
             if ($consoleResult.success) {
                 $consolePath = Join-Path $FailureFolderPath $consoleUploadName
@@ -3006,7 +3014,7 @@ function Invoke-GuestDiagnosticCapture {
                 try { if (Test-Path -LiteralPath $capturePath) { $consoleBytes = [long](Get-Item -LiteralPath $capturePath).Length } } catch { Write-Verbose "Save-GuestDiagnostic: outPath size probe failed: $($_.Exception.Message)" }
                 return @{ success=$true; outPath=$capturePath; mechanism='console'; attempted=$attempted; exitCode=[int]$consoleResult.exitCode; bytes=$consoleBytes; skipped=$false; reason=$null; rungEvidence=@($rungEvidence) }
             }
-            $lastResult = Select-MoreInformativeDiagResult -Current $lastResult -Candidate $consoleResult
+            $lastResult = Select-LongestDiagnosticOutput -Current $lastResult -Candidate $consoleResult
             Write-Verbose "  Diagnostics: console failed (exit=$($consoleResult.exitCode))."
         }
     }
@@ -3115,14 +3123,14 @@ Export-ModuleMember -Function `
     Save-GuestExecutionProfile, `
     Get-GuestExecutionLogVerdict, `
     Get-GuestTransportVerdict, `
-    Test-GuestSshPortProbe, `
+    Invoke-GuestSshPortProbe, `
     Get-GuestRecorderClockAnalysis, `
-    Get-GuestRecorderIoAnalysis, `
+    Get-GuestRecorderIOAnalysis, `
     Get-GuestRecorderKernelStall, `
     ConvertFrom-GuestKernelFaultText, `
     Protect-GuestEvidenceText, `
     Get-DiagnosticsFileName, `
     Resolve-HostServiceEndpoint, `
     New-DiagnosticsConsoleCommand, `
-    Test-ConsoleEchoIntact, `
+    Get-ConsoleEchoIntegrity, `
     Get-ConsoleEchoVerdict

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42054c1d-2eae-4f28-af47-af8c0c7fe98b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -36,7 +36,7 @@
     real clock: every wait is bounded at ten times its expected duration,
     and the two cases that prove a deadline lower only that deadline to 3 s.
     The last four start Start-WorkloadMcpServer.ps1 or the real
-    Invoke-WorkloadSession.ps1 as child processes. AfterEach ends every
+    Start-WorkloadSessionWorker.ps1 as child processes. AfterEach ends every
     process a case started and did not see exit.
 #>
 
@@ -47,7 +47,7 @@ BeforeAll {
     $env:NO_COLOR = '1'
     $serviceDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'service'
     $script:FrontEndPath = Join-Path $serviceDir 'Start-WorkloadMcpServer.ps1'
-    $script:WorkerShellPath = Join-Path $serviceDir 'Invoke-WorkloadSession.ps1'
+    $script:WorkerShellPath = Join-Path $serviceDir 'Start-WorkloadSessionWorker.ps1'
     $script:PwshPath = (Get-Process -ID $PID).Path
     . $script:FrontEndPath
     $script:Started = [Collections.Generic.List[object]]::new()
@@ -94,7 +94,7 @@ function Invoke-StubLoop {
         if ([string]$frame['type'] -cne 'request') { continue }
         switch -CaseSensitive ([string]$frame['method']) {
             'session.start' {
-                Send-StubReply -ID $frame['id'] -Result ([ordered]@{ ok = $true; vmName = 'vm-stub'; guestKey = 'guest.stub'; hostType = 'host.stub'
+                Send-StubReply -ID $frame['id'] -Result ([ordered]@{ ok = $true; vmName = 'vm-stub'; guestKey = 'guest.stub'; hostPlatform = 'host.stub'
                         defaultSurface = 'screen'; variables = @(); otherRunningVms = @() })
             }
             'session.end' {

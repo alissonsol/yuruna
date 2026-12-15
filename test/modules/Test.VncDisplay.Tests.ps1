@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 429793e2-063a-4471-aed6-44421c62b4e4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -205,7 +205,7 @@ Describe 'A failed VM start is never reported as success' {
         Assert-True ($body -match 'Set-VncDisplayInBundle') 'and records it in the bundle'
         # Anchored on however the start is ISSUED, not on the utmctl verb, which
         # lives in the retrying helper Start-UtmVM delegates to.
-        $startMatch = [regex]::Match($body, 'Invoke-UtmVMStartWithRetry|utmctl start')
+        $startMatch = [regex]::Match($body, 'Start-UtmVMWithRetry|utmctl start')
         Assert-True ($startMatch.Success) 'the start is still there'
         $resolveAt = $body.IndexOf('Find-FreeVncDisplay')
         Assert-True ($resolveAt -ge 0 -and $resolveAt -lt $startMatch.Index) 'the display is resolved BEFORE the start'
@@ -227,7 +227,7 @@ Describe 'A failed VM start is never reported as success' {
         # whose process is already dead.
         Assert-True ($qemuAt -lt $appleAt) 'a message naming QEMU is classified as QEMU even when it also carries an Apple Event phrase'
 
-        $starter = [regex]::Match($text, '(?ms)^function Invoke-UtmVMStartWithRetry\b.*?\n\}').Value
+        $starter = [regex]::Match($text, '(?ms)^function Start-UtmVMWithRetry\b.*?\n\}').Value
         Assert-True ($starter.Length -gt 0) 'the retrying starter is defined'
         Assert-True ($starter -match "kind\s*=\s*'qemu'") 'a QEMU death is returned with its class'
         Assert-True ($starter -match 'success\s*=\s*\$false')  'and as a failure, not a success'
@@ -242,7 +242,7 @@ Describe 'A failed VM start is never reported as success' {
         # the VM launched and its process died, and repeating that only delays
         # the news.
         $text = Get-YurunaTestSourceText -Path (Join-Path $VncRepoRoot 'host/macos.utm/modules/Yuruna.Host.psm1')
-        $starter = [regex]::Match($text, '(?ms)^function Invoke-UtmVMStartWithRetry\b.*?\n\}').Value
+        $starter = [regex]::Match($text, '(?ms)^function Start-UtmVMWithRetry\b.*?\n\}').Value
         Assert-True ($starter.Length -gt 0) 'the retrying starter is defined'
         Assert-True ($starter -match 'MaxAttempts') 'it takes an attempt budget'
         Assert-True ($starter -match 'for\s*\(\s*\$attempt') 'and loops over attempts'
@@ -255,13 +255,13 @@ Describe 'A failed VM start is never reported as success' {
         Assert-True ($starter -match 'Get-VMState') 'each attempt is adjudicated by polling the VM state'
     }
 
-    It 'Rename-VM allocates the VNC display while UTM is quit' {
+    It 'Rename-YurunaVM allocates the VNC display while UTM is quit' {
         # UTM reads config.plist when it loads a VM and keeps that copy for the
         # life of the app, so a rewrite performed against a VM it already holds
         # changes the file and not the QEMU command line. The rename is the one
         # window where the file is authoritative again.
         $text = Get-YurunaTestSourceText -Path (Join-Path $VncRepoRoot 'host/macos.utm/modules/Yuruna.Host.psm1')
-        $body = [regex]::Match($text, '(?ms)^function Rename-VM\b.*?\n\}').Value
+        $body = [regex]::Match($text, '(?ms)^function Rename-YurunaVM\b.*?\n\}').Value
         Assert-True ($body -match 'Set-VncDisplayInBundle') 'the rename records a display'
         # The quit and the relaunch are the UTM stop and start primitives.
         $quitAt     = $body.IndexOf('Stop-UtmApplication')
@@ -276,10 +276,10 @@ Describe 'A failed VM start is never reported as success' {
         # The scenarios that need both edges run last, so a missing edge that
         # only warns here resurfaces much later as a guest script asserting on
         # an absent peer -- naming the wrong scenario and the wrong VM.
-        $setResource = Join-Path $VncRepoRoot 'project/test/Set-Resource.ps1'
+        $setResource = Join-Path $VncRepoRoot 'project/test/Deploy-Resource.ps1'
         if (-not (Test-Path -LiteralPath $setResource)) { return }   # project clone is optional
         $text = Get-Content -Raw $setResource
-        Assert-True ($text -match 'Start-VMConfirmed') 'the start is confirmed against observed VM state'
+        Assert-True ($text -match 'Start-AmisAdVM') 'the start is confirmed against observed VM state'
         Assert-True ($text -notmatch 'IP report not seen; dependent scenarios will fall back') 'the warning-only path is gone'
         $deadAt = $text.IndexOf('$deadEdges')
         $liveAt = $text.IndexOf('Warm-up complete. Live:')
@@ -299,7 +299,7 @@ Describe 'A failed VM start is never reported as success' {
         Assert-True ($body -match '@hostArgs 2>&1 \| Write-OrchestratorLine') 'stdout and stderr both go through the tee'
     }
 
-    It 'loadDiskSnapshot fails when Start-VM reports no usable status record' {
+    It 'loadDiskSnapshot fails when Start-YurunaVM reports no usable status record' {
         # Guarding on `$result -is [hashtable]` silently accepted a polluted
         # return. The handler must take the record out of whatever came back
         # and treat its absence as failure.

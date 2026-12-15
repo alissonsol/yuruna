@@ -69,7 +69,7 @@ its resolved-message choice does not change other alerts.
 
 The dashboard's **Failed cycles** tile reads Loki, but adds all failures in
 the selected dashboard time range. Alerting on that total would merge hosts
-and cycles. The query below instead preserves the labels `pool`, `hostId`,
+and cycles. The query below instead preserves the labels `pool`, `hostID`,
 and `cycleStartTimeUtc`. Grafana makes a separate alert instance for each label
 set, even when one host fails two cycles in quick succession.
 
@@ -77,7 +77,7 @@ Open **Explore**, choose the `yuruna-loki` data source, switch to a LogQL
 code editor if necessary, and run this query as an **instant** query:
 
 ```logql
-sum by (pool, hostId, cycleStartTimeUtc) (
+sum by (pool, hostID, cycleStartTimeUtc) (
   count_over_time({src="cycle", pool=~".+"} | json | overallStatus="fail" [15m])
 )
 ```
@@ -107,7 +107,7 @@ Choose the **Yuruna failed cycles** email contact point. Override grouping
 for this policy and include all four labels:
 
 ```text
-alertname, pool, hostId, cycleStartTimeUtc
+alertname, pool, hostID, cycleStartTimeUtc
 ```
 
 Set **Group wait** to about `10s`, **Group interval** to `1m`, and
@@ -151,7 +151,7 @@ email is sent.
    annotation is:
 
    ```text
-   Yuruna host {{ $labels.hostId }} failed the cycle started {{ $labels.cycleStartTimeUtc }}
+   Yuruna host {{ $labels.hostID }} failed the cycle started {{ $labels.cycleStartTimeUtc }}
    ```
 
 7. Under notifications, choose **Use notification policy**. Preview the
@@ -169,7 +169,7 @@ explains why an alert needs a numeric LogQL query and an instant value.
 ## 5. Verify and understand the limits
 
 Check **Alerting > Alert rules** for an evaluation error. When a new failed
-cycle is observed, its firing instance should show that cycle's `hostId` and
+cycle is observed, its firing instance should show that cycle's `hostID` and
 `cycleStartTimeUtc`. Check **Alerting > History > Notifications** for a delivery
 attempt and check the recipient's inbox. Grafana's [notification history](https://grafana.com/docs/grafana/latest/alerting/monitor-status/view-notification-history/)
 distinguishes sent and failed deliveries. The earlier contact-point test
@@ -190,6 +190,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42bb2613-9d4e-4ac0-aeb2-0784a83e7a8a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -144,7 +144,7 @@ function Get-YurunaGitCredentialArg {
     return [string[]]@('-c', $reset, '-c', $helper)
 }
 
-function Get-YurunaGhCliCredentialArg {
+function Get-GitHubCliCredentialArgument {
     <#
     .SYNOPSIS
         The `git -c ...` arguments that make git authenticate to github.com
@@ -193,7 +193,7 @@ function Get-YurunaGitAuthAttemptList {
         login. Empty when the host has neither source.
     .DESCRIPTION
         One place owns the source ORDER so every network-git path (the inner
-        runner's Invoke-GitNetworkCommand, the outer loop's bounded runner)
+        runner's Invoke-GitNetworkCommand, the outer runner's bounded runner)
         chains identically. GH_TOKEN outranks the gh login because an explicit
         environment token is deliberate operator intent -- the same precedence
         gh itself applies. Callers run these before a plain (unmodified) git
@@ -215,7 +215,7 @@ function Get-YurunaGitAuthAttemptList {
     $attempts = [System.Collections.Generic.List[hashtable]]::new()
     $token = @(Get-YurunaGitCredentialArg)
     if ($token.Count -gt 0) { $attempts.Add(@{ Source = 'GH_TOKEN'; Args = [string[]]$token }) }
-    $ghCli = @(Get-YurunaGhCliCredentialArg)
+    $ghCli = @(Get-GitHubCliCredentialArgument)
     if ($ghCli.Count -gt 0) { $attempts.Add(@{ Source = 'gh CLI login'; Args = [string[]]$ghCli }) }
     return $attempts.ToArray()
 }
@@ -1656,7 +1656,7 @@ function Copy-ProjectCloneDirectory {
     if (Test-Path -LiteralPath $Destination) { return $false }
     try {
         Copy-Item -LiteralPath $Path -Destination $Destination -Recurse -Force -ErrorAction Stop
-        $health = Test-ProjectCloneHealth -Path $Destination
+        $health = Get-ProjectCloneHealth -Path $Destination
         if ($health.Healthy) { return $true }
         Write-Verbose "Copy-ProjectCloneDirectory: the copy at ${Destination} is not usable ($($health.Reason))."
     } catch {
@@ -1741,7 +1741,7 @@ function Restore-ProjectCloneSwap {
     }
     if (Test-Path -LiteralPath $previous) {
         if (Test-Path -LiteralPath $project) {
-            if (-not (Test-ProjectCloneHealth -Path $project).Healthy -and (Test-ProjectCloneHealth -Path $previous).Healthy) {
+            if (-not (Get-ProjectCloneHealth -Path $project).Healthy -and (Get-ProjectCloneHealth -Path $previous).Healthy) {
                 try {
                     if (Test-Path -LiteralPath $incoming) { $null = Remove-ProjectCloneDirectory -Path $incoming -Confirm:$false }
                     Move-ProjectCloneDirectory -Path $project -Destination $incoming
@@ -1761,7 +1761,7 @@ function Restore-ProjectCloneSwap {
     return [string[]]$actions.ToArray()
 }
 
-function Test-ProjectCloneHealth {
+function Get-ProjectCloneHealth {
     <#
     .SYNOPSIS
     Whether a freshly cloned directory is a complete checkout of a revision.
@@ -1943,7 +1943,7 @@ function Update-ProjectClone {
             }
             return @{ success = $false; skipped = $false; errorMessage = "git clone failed (exit $($clone.ExitCode)): $($clone.Output)"; revision = $null; sourceSelection = $selection; failureClass = $(if ($fetched) { $fetched.failureClass } else { 'bootstrap_sync' }) }
         }
-        $health = Test-ProjectCloneHealth -Path $incomingDir
+        $health = Get-ProjectCloneHealth -Path $incomingDir
         if (-not $health.Healthy) {
             $null = Remove-ProjectCloneDirectory -Path $incomingDir -Confirm:$false
             return @{ success = $false; skipped = $false; errorMessage = "The fresh project clone is not usable ($($health.Reason)); the previous checkout was left in place."; revision = $null }
@@ -2514,7 +2514,7 @@ function Install-PowerShellYamlIfMissing {
     Read-SequenceFile, which imports powershell-yaml on demand.
     pwsh 7 doesn't ship it, so on a freshly-imaged host the planner
     throws -- the inner runner's try/catch then falls back to the
-    legacy guestSequence list, which leaves Start-GuestOS with an
+    legacy guestSequence list, which leaves Invoke-GuestOSSequence with an
     empty sequence array and records every guest as "skipped" in
     status.json with no log line. Installing here at host-prep time
     keeps that silent-skip trap out of the cycle.
@@ -2657,4 +2657,4 @@ function Get-YurunaGitArchiveDigest {
     }
 }
 
-Export-ModuleMember -Function Get-YurunaFrameworkArchiveExcludePath, Export-YurunaGitArchive, Get-YurunaGitArchiveDigest, Get-GitMirrorRepository, Get-GitMirrorVerificationKey, Resolve-GitSourceSelection, Test-GitSourceSelection, Test-GitMirrorReceipt, Invoke-GitPull, Invoke-GitRepositoryUpdate, Resolve-GitRingRevision, Get-GitRepositoryUpdateTarget, Get-LastGitUpdateFailure, Get-GitUpstreamStatus, Get-GitUnmergedPath, Test-GitWorktreeMerged, Get-CurrentGitCommit, Get-FileLockingProcess, Update-ProjectClone, Restore-ProjectCloneSwap, Test-ProjectCloneHealth, Remove-ProjectCloneDirectory, Resolve-GitRepositoryWebUrl, Resolve-GitRemoteLink, Get-ProjectGitCommitReference, Get-GitRepositoryName, Test-GitRemoteAccess, Get-HostRepositoryAccess, Install-PowerShellYamlIfMissing, Install-PSScriptAnalyzerIfMissing, Test-GitRemoteAuthFailure, Get-GitFirstOutputLine, Get-GitAuthRefreshRemedy, Write-GitAuthRefreshBanner, Invoke-GitNetworkCommand, Get-YurunaGitCredentialArg, Get-YurunaGhCliCredentialArg, Get-YurunaGitAuthAttemptList
+Export-ModuleMember -Function Get-YurunaFrameworkArchiveExcludePath, Export-YurunaGitArchive, Get-YurunaGitArchiveDigest, Get-GitMirrorRepository, Get-GitMirrorVerificationKey, Resolve-GitSourceSelection, Test-GitSourceSelection, Test-GitMirrorReceipt, Invoke-GitPull, Invoke-GitRepositoryUpdate, Resolve-GitRingRevision, Get-GitRepositoryUpdateTarget, Get-LastGitUpdateFailure, Get-GitUpstreamStatus, Get-GitUnmergedPath, Test-GitWorktreeMerged, Get-CurrentGitCommit, Get-FileLockingProcess, Update-ProjectClone, Restore-ProjectCloneSwap, Get-ProjectCloneHealth, Remove-ProjectCloneDirectory, Resolve-GitRepositoryWebUrl, Resolve-GitRemoteLink, Get-ProjectGitCommitReference, Get-GitRepositoryName, Test-GitRemoteAccess, Get-HostRepositoryAccess, Install-PowerShellYamlIfMissing, Install-PSScriptAnalyzerIfMissing, Test-GitRemoteAuthFailure, Get-GitFirstOutputLine, Get-GitAuthRefreshRemedy, Write-GitAuthRefreshBanner, Invoke-GitNetworkCommand, Get-YurunaGitCredentialArg, Get-GitHubCliCredentialArgument, Get-YurunaGitAuthAttemptList

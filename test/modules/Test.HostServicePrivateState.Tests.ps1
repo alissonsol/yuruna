@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42caaabc-fe31-4614-8998-b7a6aed945ce
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -82,7 +82,7 @@ BeforeAll {
         param([string[]]$ServedRoot, [switch]$AllowPrompt, [switch]$RepairFileAccess)
         throw "Unmocked repair: $($ServedRoot -join ','), $AllowPrompt, $RepairFileAccess, $($PSBoundParameters['Confirm'])"
     }
-    function Invoke-StatusStartupSerialization {
+    function Invoke-HostServiceLockFixture {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '',
             Justification = 'The extracted production block reads these variables in the dot-sourced scope.')]
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
@@ -136,7 +136,7 @@ Describe 'Host service startup private-state recovery' {
     }
 
     It 'keeps a successfully acquired lock without any repair' {
-        Invoke-StatusStartupSerialization
+        Invoke-HostServiceLockFixture
         [object]::ReferenceEquals($script:StatusStartupLock, $script:HeldLock) | Should -Be $true
         Should -Invoke Get-YurunaPrivateStatePath -Times 1 -Exactly -ParameterFilter {
             $Name -eq 'host-service.0123456789abcdef.start.lock' -and $ServedRoot.Count -eq 2
@@ -152,7 +152,7 @@ Describe 'Host service startup private-state recovery' {
         $script:PathAnswers.Clear()
         $script:PathAnswers.Enqueue([pscustomobject]@{ Resolved = $false; Reason = 'owner-mismatch' })
         $script:PathAnswers.Enqueue($script:GoodPath)
-        Invoke-StatusStartupSerialization
+        Invoke-HostServiceLockFixture
         [object]::ReferenceEquals($script:StatusStartupLock, $script:HeldLock) | Should -Be $true
         Should -Invoke Get-YurunaPrivateStatePath -Times 2 -Exactly
         Should -Invoke Repair-YurunaStartupPrivateState -Times 1 -Exactly -ParameterFilter {
@@ -166,7 +166,7 @@ Describe 'Host service startup private-state recovery' {
         $script:PathAnswers.Enqueue([pscustomobject]@{ Resolved = $false; Reason = 'owner-mismatch' })
         $script:RepairAnswers.Clear()
         $script:RepairAnswers.Enqueue([pscustomobject]@{ Resolved = $false; Reason = 'sudo-password-required' })
-        { Invoke-StatusStartupSerialization } | Should -Throw '*startup lock could not be resolved (sudo-password-required)*'
+        { Invoke-HostServiceLockFixture } | Should -Throw '*startup lock could not be resolved (sudo-password-required)*'
         $script:StatusStartupLock | Should -BeNullOrEmpty
         Should -Invoke Enter-YurunaSingleFlightLock -Times 0 -Exactly
         Should -Invoke Repair-YurunaStartupPrivateState -Times 1 -Exactly
@@ -176,7 +176,7 @@ Describe 'Host service startup private-state recovery' {
         $script:PathAnswers.Clear()
         $script:PathAnswers.Enqueue([pscustomobject]@{ Resolved = $false; Reason = 'owner-mismatch' })
         $script:PathAnswers.Enqueue([pscustomobject]@{ Resolved = $false; Reason = 'reparse-point' })
-        { Invoke-StatusStartupSerialization } | Should -Throw '*startup lock could not be resolved (reparse-point)*'
+        { Invoke-HostServiceLockFixture } | Should -Throw '*startup lock could not be resolved (reparse-point)*'
         $script:StatusStartupLock | Should -BeNullOrEmpty
         Should -Invoke Get-YurunaPrivateStatePath -Times 2 -Exactly
         Should -Invoke Repair-YurunaStartupPrivateState -Times 1 -Exactly
@@ -187,7 +187,7 @@ Describe 'Host service startup private-state recovery' {
         $script:LockAnswers.Clear()
         $script:LockAnswers.Enqueue([pscustomobject]@{ Held = $false; Reason = 'access-denied' })
         $script:LockAnswers.Enqueue($script:HeldLock)
-        Invoke-StatusStartupSerialization
+        Invoke-HostServiceLockFixture
         [object]::ReferenceEquals($script:StatusStartupLock, $script:HeldLock) | Should -Be $true
         Should -Invoke Repair-YurunaStartupPrivateState -Times 1 -Exactly -ParameterFilter {
             $AllowPrompt -and $RepairFileAccess -and -not $Confirm
@@ -200,7 +200,7 @@ Describe 'Host service startup private-state recovery' {
     It 'does not loop when a lock remains inaccessible after repair' {
         $script:LockAnswers.Clear()
         1..2 | ForEach-Object { $script:LockAnswers.Enqueue([pscustomobject]@{ Held = $false; Reason = 'access-denied' }) }
-        { Invoke-StatusStartupSerialization } | Should -Throw '*lock cannot be acquired (access-denied)*'
+        { Invoke-HostServiceLockFixture } | Should -Throw '*lock cannot be acquired (access-denied)*'
         $script:StatusStartupLock | Should -BeNullOrEmpty
         Should -Invoke Repair-YurunaStartupPrivateState -Times 1 -Exactly
         Should -Invoke Enter-YurunaSingleFlightLock -Times 2 -Exactly
@@ -211,7 +211,7 @@ Describe 'Host service startup private-state recovery' {
         $script:LockAnswers.Enqueue([pscustomobject]@{ Held = $false; Reason = 'access-denied' })
         $script:RepairAnswers.Clear()
         $script:RepairAnswers.Enqueue([pscustomobject]@{ Resolved = $false; Reason = 'unsafe-hardlink' })
-        { Invoke-StatusStartupSerialization } | Should -Throw '*lock cannot be acquired (unsafe-hardlink)*'
+        { Invoke-HostServiceLockFixture } | Should -Throw '*lock cannot be acquired (unsafe-hardlink)*'
         Should -Invoke Enter-YurunaSingleFlightLock -Times 1 -Exactly
         Should -Invoke Repair-YurunaStartupPrivateState -Times 1 -Exactly
     }
@@ -219,7 +219,7 @@ Describe 'Host service startup private-state recovery' {
     It 'does not treat a lock held by another process as a permissions problem' {
         $script:LockAnswers.Clear()
         $script:LockAnswers.Enqueue([pscustomobject]@{ Held = $false; Reason = 'held-elsewhere' })
-        { Invoke-StatusStartupSerialization } | Should -Throw "*lock cannot be acquired (held-elsewhere)*$($script:FixtureLockPath)*"
+        { Invoke-HostServiceLockFixture } | Should -Throw "*lock cannot be acquired (held-elsewhere)*$($script:FixtureLockPath)*"
         Should -Invoke Repair-YurunaStartupPrivateState -Times 0 -Exactly
         Should -Invoke Enter-YurunaSingleFlightLock -Times 1 -Exactly
     }
@@ -227,7 +227,7 @@ Describe 'Host service startup private-state recovery' {
     It 'never repairs an unresolved private root during a non-destructive start' {
         $script:PathAnswers.Clear()
         $script:PathAnswers.Enqueue([pscustomobject]@{ Resolved = $false; Reason = 'owner-mismatch' })
-        { Invoke-StatusStartupSerialization -NonDestructive } | Should -Throw '*non-destructive:invalid-invocation/private-state-owner-mismatch*'
+        { Invoke-HostServiceLockFixture -NonDestructive } | Should -Throw '*non-destructive:invalid-invocation/private-state-owner-mismatch*'
         Should -Invoke Complete-NonDestructiveStart -Times 1 -Exactly -ParameterFilter {
             $Outcome -eq 'invalid-invocation' -and $Reason -eq 'private-state-owner-mismatch'
         }
@@ -238,7 +238,7 @@ Describe 'Host service startup private-state recovery' {
     It 'never repairs an access-denied lock during a non-destructive start' {
         $script:LockAnswers.Clear()
         $script:LockAnswers.Enqueue([pscustomobject]@{ Held = $false; Reason = 'access-denied' })
-        { Invoke-StatusStartupSerialization -NonDestructive } | Should -Throw '*non-destructive:admission-busy/access-denied*'
+        { Invoke-HostServiceLockFixture -NonDestructive } | Should -Throw '*non-destructive:admission-busy/access-denied*'
         Should -Invoke Enter-YurunaSingleFlightLock -Times 1 -Exactly -ParameterFilter { $WaitMilliseconds -eq 5000 }
         Should -Invoke Repair-YurunaStartupPrivateState -Times 0 -Exactly
         Should -Invoke Complete-NonDestructiveStart -Times 1 -Exactly -ParameterFilter {
@@ -247,7 +247,7 @@ Describe 'Host service startup private-state recovery' {
     }
 
     It 'accepts a non-destructive lock within the remaining deadline without repair' {
-        Invoke-StatusStartupSerialization -NonDestructive
+        Invoke-HostServiceLockFixture -NonDestructive
         [object]::ReferenceEquals($script:StatusStartupLock, $script:HeldLock) | Should -Be $true
         Should -Invoke Enter-YurunaSingleFlightLock -Times 1 -Exactly -ParameterFilter { $WaitMilliseconds -eq 5000 }
         Should -Invoke Repair-YurunaStartupPrivateState -Times 0 -Exactly

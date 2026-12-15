@@ -244,7 +244,7 @@
     },
     "status.api_host_update_proof_missing": {
       "message": "a host update from another machine needs an update proof from pool-control; nothing was queued",
-      "description": "Host status HTTP error (error field, 403 update_proof_missing) from test/service/Start-HostService.ps1 when a host-update request does not come from this host's loopback address under a loopback Host name and carries no update proof.",
+      "description": "Host status HTTP error (error field, 403 update_proof_missing) from test/service/Start-HostService.ps1 when a host-update request does not come from this host's loopback address under a loopback Hostname and carries no update proof.",
       "lifecycle": "active"
     },
     "status.api_host_update_authorization_refused": {
@@ -501,7 +501,7 @@
       "lifecycle": "active"
     },
     "status.api_test_configservicesync_test_config_could_not_be_loaded_084ff97c": {
-      "message": "Test.ConfigServiceSync / Test.Config could not be loaded in the server runspace (see runtime/server.err)",
+      "message": "Test.HostConfigSync / Test.Config could not be loaded in the server runspace (see runtime/server.err)",
       "description": "Host status HTTP error displayed at the request boundary.",
       "lifecycle": "active"
     },
@@ -718,7 +718,7 @@
     "status.config_field_cleanupvmnameprefixes": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "cleanupVmNamePrefixes"
+      "message": "cleanupVMNamePrefixes"
     },
     "status.config_field_configservice": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
@@ -978,7 +978,7 @@
     "status.config_field_testvmnameprefix": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "testVmNamePrefix"
+      "message": "testVMNamePrefix"
     },
     "status.config_field_timeoutseconds": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
@@ -1152,7 +1152,7 @@
         "command": {
           "type": "token",
           "trust": "internal",
-          "example": "pwsh test/lab/Set-LabToken.ps1 -LabToken"
+          "example": "pwsh test/lab/Register-LabHost.ps1 -LabToken"
         },
         "documentation": {
           "type": "token",
@@ -1749,11 +1749,11 @@
       }
     },
     "status.host_repair_busy": {
-      "message": "Another host repair ({requestId}) is in progress; showing its progress.",
+      "message": "Another host repair ({requestID}) is in progress; showing its progress.",
       "description": "Diagnostics page status when the host answered busy with an active host repair, which the page then follows (test/status/yuruna.common.js).",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -1766,11 +1766,11 @@
       "lifecycle": "active"
     },
     "status.host_repair_closed": {
-      "message": "Request {requestId} is already closed ({state}); start a new repair.",
+      "message": "Request {requestID} is already closed ({state}); start a new repair.",
       "description": "Diagnostics page status for the request_closed reply (test/status/yuruna.common.js); the state is a machine code shown as inert text.",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -1783,7 +1783,7 @@
       }
     },
     "status.host_repair_confirm": {
-      "message": "Repair this host, up to the {ceiling} step? Guest VMs on this host can be suspended or restarted while the hypervisor recovers, and the runner is restarted. This can take up to {minutes} minutes.",
+      "message": "Repair this host, up to the {ceiling} step? Guests on this host can be suspended or restarted while the hypervisor recovers, and the runner is restarted. This can take up to {minutes} minutes.",
       "description": "Confirmation dialog before a host repair is requested from the Diagnostics page (test/status/yuruna.common.js); ceiling is a rung name kept as written.",
       "lifecycle": "active",
       "placeholders": {
@@ -1800,11 +1800,11 @@
       }
     },
     "status.host_request_conflict": {
-      "message": "Request {requestId} was already sent with different settings; start a new request.",
+      "message": "Request {requestID} was already sent with different settings; start a new request.",
       "description": "Diagnostics page status for the request_conflict reply (test/status/yuruna.common.js). Used by the host repair and host update sections.",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -1817,11 +1817,11 @@
       "lifecycle": "active"
     },
     "status.host_repair_lost": {
-      "message": "Repair {requestId}: no outcome after {seconds} seconds, or a later request has replaced its report. Select Retry to ask the host how it ended, or Repair host to start a new one.",
+      "message": "Repair {requestID}: no outcome after {seconds} seconds, or a later request has replaced its report. Select Retry to ask the host how it ended, or Repair host to start a new one.",
       "description": "Diagnostics page host-repair status (test/status/yuruna.common.js) when the page stops following a request: no terminal record appeared within the longest worker budget, or another request's terminal record shows this one is already resolved. Retry and Repair host are the button labels status.host_repair_retry and status.host_repair_start; keep them matching those translations.",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -1834,16 +1834,16 @@
       }
     },
     "status.host_repair_note": {
-      "message": "Repairs a stalled runner or hypervisor on this host. Guest VMs on this host can be suspended or restarted while the hypervisor recovers.",
+      "message": "Repairs a stalled runner or hypervisor on this host. Guests on this host can be suspended or restarted while the hypervisor recovers.",
       "description": "Explanation under the host-repair heading on the Diagnostics page (test/status/yuruna.common.js); it states the guest disruption before the button is used.",
       "lifecycle": "active"
     },
     "status.host_repair_progress": {
-      "message": "Repair {requestId}: step {step} of {count} ({stepName}), up to {remainingSeconds} seconds left.",
+      "message": "Repair {requestID}: step {step} of {count} ({stepName}), up to {remainingSeconds} seconds left.",
       "description": "Diagnostics page progress line for a running host repair (test/status/yuruna.common.js); stepName is a rung or phase name kept as written.",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -1898,11 +1898,11 @@
       "lifecycle": "active"
     },
     "status.host_repair_stale": {
-      "message": "Repair {requestId}: no progress report for {seconds} seconds. The worker may have stopped; check the host before starting another repair.",
+      "message": "Repair {requestID}: no progress report for {seconds} seconds. The worker may have stopped; check the host before starting another repair.",
       "description": "Diagnostics page status when the worker's heartbeat is older than its allowance plus the current step bound (test/status/yuruna.common.js).",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -1947,11 +1947,11 @@
       }
     },
     "status.host_repair_verdict_abandoned": {
-      "message": "Repair {requestId} was abandoned after repeated attempts; its recovery record is kept on the host.",
+      "message": "Repair {requestID} was abandoned after repeated attempts; its recovery record is kept on the host.",
       "description": "Diagnostics page outcome for the abandoned verdict (test/status/yuruna.common.js).",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -1959,11 +1959,11 @@
       }
     },
     "status.host_repair_verdict_already_healthy": {
-      "message": "Repair {requestId} finished: the host was already healthy, so nothing was changed.",
+      "message": "Repair {requestID} finished: the host was already healthy, so nothing was changed.",
       "description": "Diagnostics page outcome for the already_healthy verdict (test/status/yuruna.common.js).",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -1971,11 +1971,11 @@
       }
     },
     "status.host_repair_verdict_failed": {
-      "message": "Repair {requestId} failed ({reason}).",
+      "message": "Repair {requestID} failed ({reason}).",
       "description": "Diagnostics page outcome for the failed verdict (test/status/yuruna.common.js); the reason is a machine code shown as inert text.",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -1988,11 +1988,11 @@
       }
     },
     "status.host_repair_verdict_partial": {
-      "message": "Repair {requestId} ended incomplete ({reason}); some services or the runner still need attention.",
+      "message": "Repair {requestID} ended incomplete ({reason}); some services or the runner still need attention.",
       "description": "Diagnostics page outcome for the partial verdict (test/status/yuruna.common.js); the reason is a machine code shown as inert text.",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -2005,11 +2005,11 @@
       }
     },
     "status.host_repair_verdict_refused": {
-      "message": "Repair {requestId} was refused before any change ({reason}).",
+      "message": "Repair {requestID} was refused before any change ({reason}).",
       "description": "Diagnostics page outcome for the refused verdict (test/status/yuruna.common.js); the reason is a machine code shown as inert text.",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -2022,11 +2022,11 @@
       }
     },
     "status.host_repair_verdict_repaired": {
-      "message": "Repair {requestId} finished: the host was repaired and the runner is ready.",
+      "message": "Repair {requestID} finished: the host was repaired and the runner is ready.",
       "description": "Diagnostics page outcome for the repaired verdict (test/status/yuruna.common.js).",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -2034,11 +2034,11 @@
       }
     },
     "status.host_repair_verdict_still_unresponsive": {
-      "message": "Repair {requestId} ended: the hypervisor still does not respond.",
+      "message": "Repair {requestID} ended: the hypervisor still does not respond.",
       "description": "Diagnostics page outcome for the still_unresponsive verdict (test/status/yuruna.common.js).",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -2046,11 +2046,11 @@
       }
     },
     "status.host_repair_verdict_unknown": {
-      "message": "Repair {requestId} ended with an outcome this page does not recognize ({verdict}).",
+      "message": "Repair {requestID} ended with an outcome this page does not recognize ({verdict}).",
       "description": "Diagnostics page outcome for a verdict this page has no sentence for (test/status/yuruna.common.js); the verdict is shown as inert text.",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -2063,11 +2063,11 @@
       }
     },
     "status.host_repair_waiting": {
-      "message": "Repair {requestId} was accepted; waiting for the worker's first report.",
+      "message": "Repair {requestID} was accepted; waiting for the worker's first report.",
       "description": "Diagnostics page status while no progress record for this request exists yet (test/status/yuruna.common.js); a record for another request is never shown as this one.",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -2075,11 +2075,11 @@
       }
     },
     "status.host_repair_waiting_long": {
-      "message": "Repair {requestId}: no report after {seconds} seconds. The worker may have failed to start; check the host.",
+      "message": "Repair {requestID}: no report after {seconds} seconds. The worker may have failed to start; check the host.",
       "description": "Diagnostics page status when a minute has passed with no progress record for this request (test/status/yuruna.common.js).",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -2177,7 +2177,7 @@
       }
     },
     "status.host_update_unavailable": {
-      "description": "Diagnostics page host update (test/status/yuruna.common.js): why Update host is disabled, or why an update it follows waits; the selector is the capability reason, controller_absent_macos for a macOS host with no controller (the runner's start starts it there; also for an update that is queued or in phase 1 there), controller_absent_gate for a macOS host whose controller ended while an update holds the runner gate (the drain or a later phase, or recovering), remote for a page opened from another machine, or host_type for a host type with no controller; tmux is the command that ends the controller's tmux session and screen the command that lists screen sessions; preserve command names, parameter names, codes and paths.",
+      "description": "Diagnostics page host update (test/status/yuruna.common.js): why Update host is disabled, or why an update it follows waits; the selector is the capability reason, controller_absent_macos for a macOS host with no controller (the runner's start starts it there; also for an update that is queued or in phase 1 there), controller_absent_gate for a macOS host whose controller ended while an update holds the runner gate (the drain or a later phase, or recovering), remote for a page opened from another machine, or host_type for a host platform with no controller; tmux is the command that ends the controller's tmux session and screen the command that lists screen sessions; preserve command names, parameter names, codes and paths.",
       "lifecycle": "active",
       "placeholders": {
         "reason": {
@@ -2217,7 +2217,7 @@
           "controller_absent": "No host controller runs on this host. To set one up, run on the host: {command}",
           "controller_absent_macos": "No host controller runs on this host. On macOS the runner's start starts it: run {runner} from a terminal of the desktop session, or stop a running runner after its cycle and start it again that way. On a host never set up for host updates, run {command} first.",
           "controller_absent_gate": "A host update holds this host's runner and no host controller is running. Run {runner} once more from a terminal of the desktop session and leave a runner that is running alone: that start stops at the runner gate and starts the controller, which continues the update.",
-          "host_type": "Host updates are not yet available on this host type.",
+          "host_type": "Host updates are not yet available on this host platform.",
           "journal_unreadable": "The host cannot read its operation journal; check the host.",
           "session_unusable": "The host controller's session cannot start a working runner: it is not the desktop session, or a privacy grant is missing there. On the host, end the session yuruna-controller with {tmux} (under screen, quit the yuruna-controller session that {screen} lists), stop a running runner after its cycle, and start the runner again from a terminal of the desktop session that holds the grants.",
           "listener_dependency_missing": "The host service could not load what host updates need; restart it on the host.",
@@ -2248,7 +2248,7 @@
           "trust": "external",
           "example": "host_update"
         },
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -2257,18 +2257,18 @@
       "select": {
         "selector": "kind",
         "variants": {
-          "host_update": "Another host update ({requestId}) is in progress; showing its progress.",
-          "host_repair": "A host repair ({requestId}) is in progress; try again when it finishes.",
+          "host_update": "Another host update ({requestID}) is in progress; showing its progress.",
+          "host_repair": "A host repair ({requestID}) is in progress; try again when it finishes.",
           "other": "A start-cycle request is in progress; try again when it finishes."
         }
       }
     },
     "status.host_update_blocks": {
-      "message": "A host update ({requestId}) is in progress; try again when it finishes.",
+      "message": "A host update ({requestID}) is in progress; try again when it finishes.",
       "description": "Diagnostics page result when a host repair, or Configuration page result when a start-cycle, was refused because a host update holds the host (test/status/yuruna.common.js).",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -2276,11 +2276,11 @@
       }
     },
     "status.host_update_queued": {
-      "message": "Host update {requestId} is queued; it starts when the running cycle ends.",
+      "message": "Host update {requestID} is queued; it starts when the running cycle ends.",
       "description": "Diagnostics page host update (test/status/yuruna.common.js): the request waits for the host controller, which starts it when the running cycle ends.",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -2288,11 +2288,11 @@
       }
     },
     "status.host_update_progress": {
-      "message": "Host update {requestId}: phase {index} of {count} ({phase}), bounded at {bound}.",
+      "message": "Host update {requestID}: phase {index} of {count} ({phase}), bounded at {bound}.",
       "description": "Diagnostics page host update (test/status/yuruna.common.js): progress of a running host update; phase is a phase token kept as written, bound the phase's time limit.",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -2320,11 +2320,11 @@
       }
     },
     "status.host_update_stale": {
-      "message": "Host update {requestId}: no report for {seconds} seconds; check the host.",
+      "message": "Host update {requestID}: no report for {seconds} seconds; check the host.",
       "description": "Diagnostics page host update (test/status/yuruna.common.js): the host controller stopped publishing progress.",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -2337,11 +2337,11 @@
       }
     },
     "status.host_update_lost": {
-      "message": "Host update {requestId}: the host no longer reports it, so its outcome is unknown here; check the host.",
+      "message": "Host update {requestID}: the host no longer reports it, so its outcome is unknown here; check the host.",
       "description": "Diagnostics page host update (test/status/yuruna.common.js): the host reports nothing active and its progress file no longer shows this request.",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -2369,7 +2369,7 @@
           "trust": "external",
           "example": "updated"
         },
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -2388,24 +2388,24 @@
       "select": {
         "selector": "verdict",
         "variants": {
-          "refused": "Host update {requestId} was refused; nothing changed ({reason}).",
-          "drain_timeout": "Host update {requestId} gave up: the running cycle outlasted the wait. Nothing changed.",
-          "stop_failed": "Host update {requestId}: the runner could not be stopped, so nothing was started.",
-          "recovering": "Host update {requestId}: the runner is not running yet; the host keeps trying ({reason}).",
-          "recovering_without_controller": "Host update {requestId}: the runner is not running yet ({reason}), and no host controller is running to try again.",
-          "released": "Host update {requestId} was released on the host.",
-          "superseded": "Host update {requestId} was taken over by {supersededBy}.",
-          "failed_restored": "Host update {requestId} did not complete ({reason}); the host was restored.",
-          "reboot_required": "Host update {requestId} finished, but Windows must restart before the hypervisor can run, so the runner was not started.",
-          "updated_not_started": "Host update {requestId} finished; the runner was stopped before it, so it was not started.",
-          "updated_with_remarks": "Host update {requestId} finished with remarks; the runner runs current code.",
-          "updated": "Host update {requestId} finished; the runner runs current code.",
-          "other": "Host update {requestId} ended with an outcome this page does not recognize ({verdict})."
+          "refused": "Host update {requestID} was refused; nothing changed ({reason}).",
+          "drain_timeout": "Host update {requestID} gave up: the running cycle outlasted the wait. Nothing changed.",
+          "stop_failed": "Host update {requestID}: the runner could not be stopped, so nothing was started.",
+          "recovering": "Host update {requestID}: the runner is not running yet; the host keeps trying ({reason}).",
+          "recovering_without_controller": "Host update {requestID}: the runner is not running yet ({reason}), and no host controller is running to try again.",
+          "released": "Host update {requestID} was released on the host.",
+          "superseded": "Host update {requestID} was taken over by {supersededBy}.",
+          "failed_restored": "Host update {requestID} did not complete ({reason}); the host was restored.",
+          "reboot_required": "Host update {requestID} finished, but Windows must restart before the hypervisor can run, so the runner was not started.",
+          "updated_not_started": "Host update {requestID} finished; the runner was stopped before it, so it was not started.",
+          "updated_with_remarks": "Host update {requestID} finished with remarks; the runner runs current code.",
+          "updated": "Host update {requestID} finished; the runner runs current code.",
+          "other": "Host update {requestID} ended with an outcome this page does not recognize ({verdict})."
         }
       }
     },
     "status.host_update_action": {
-      "description": "Diagnostics page host update (test/status/yuruna.common.js): what the host asks of the operator; the selector is the operator action token, or provision_elevation_macos for provision_elevation on a macOS host, where the runner has no sudo rule and the attended Enable-TestAutomation in command installs the sudoers entry host updates use; preserve command names, parameter names, codes and paths.",
+      "description": "Diagnostics page host update (test/status/yuruna.common.js): what the host asks of the operator; the selector is the operator action token, or provision_elevation_macos for provision_elevation on a macOS host, where the runner has no sudoers rule and the attended Enable-TestAutomation in command installs the sudoers entry host updates use; preserve command names, parameter names, codes and paths.",
       "lifecycle": "active",
       "placeholders": {
         "action": {
@@ -2424,7 +2424,7 @@
         "variants": {
           "end_one_shot": "Next step: end the one-shot session on the host, then press again.",
           "release_diagnostic_hold": "Next step: release the VM kept for diagnosis, then press again.",
-          "provision_elevation": "Next step: give the runner its sudo rule on the host, then press again.",
+          "provision_elevation": "Next step: give the runner its sudoers rule on the host, then press again.",
           "provision_elevation_macos": "Next step: on the host, run {command} from a terminal of the desktop session and answer its prompts; it installs the sudoers entry host updates use. Then press again.",
           "retry_or_drain_now": "Next step: press again, or end the cycle now on the host: {command}",
           "stop_runner_by_hand": "Next step: stop the runner on the host by hand.",
@@ -2821,6 +2821,18 @@
       "message": "Pages",
       "description": "Visible text in test/status/config.html; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
+    },
+    "status.partial_coverage": {
+      "message": "Partial pass · Guest runs skipped by quarantine: {count}",
+      "description": "A passing cycle had partial coverage. Count only planned guests skipped because they were quarantined.",
+      "lifecycle": "active",
+      "placeholders": {
+        "count": {
+          "type": "integer",
+          "trust": "internal",
+          "example": 2
+        }
+      }
     },
     "status.pause": {
       "message": "Pause",
@@ -3272,11 +3284,11 @@
       }
     },
     "status.start_cycle_blocked_by_repair": {
-      "message": "A host repair ({requestId}) is in progress; the cycle cannot start until it finishes.",
+      "message": "A host repair ({requestID}) is in progress; the cycle cannot start until it finishes.",
       "description": "Configuration page result when start-cycle was refused because a host repair holds the host (test/status/yuruna.common.js).",
       "lifecycle": "active",
       "placeholders": {
-        "requestId": {
+        "requestID": {
           "type": "identifier",
           "trust": "external",
           "example": "0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90"
@@ -3434,7 +3446,7 @@
       "lifecycle": "active"
     },
     "status.the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif": {
-      "message": "The control proof was rejected. It may have been minted with a different internal authentication key than this host holds; re-enrolling with test/lab/Set-LabToken.ps1 realigns them.",
+      "message": "The control proof was rejected. It may have been minted with a different internal authentication key than this host holds; re-enrolling with test/lab/Register-LabHost.ps1 realigns them.",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },

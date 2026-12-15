@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 425779d7-e711-456a-80b5-6b5e2f85b853
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@
     runs one of them.
 .DESCRIPTION
     A repair that fails leaves the machine no worse than before only if the
-    runner remembers having tried it. A counter in the outer loop's memory is
+    runner remembers having tried it. A counter in the outer runner's memory is
     reset by the restart that very often follows a failure, so a deterministic
     fault that outlives a restart would be retried without bound. This module
     keeps that memory in recovery.ledger.ndjson under the runtime directory and
@@ -39,7 +39,7 @@
         exhausted budget, never as an empty one.
       * Nothing escapes. An exception in any registered script block is a failed
         step with a reason, not an unhandled error, so a faulty repair cannot
-        take the outer loop down with it.
+        take the outer runner down with it.
 
     The design record is dev-only/design/recovery-contract.md (sections 6 and 7).
     Callers wrap results of the array-returning functions in @(...): the
@@ -64,8 +64,8 @@ $script:AttemptWindowHours = 24
 # A 'started' line with no terminal line is another process still working until
 # it is this old; after that the process is assumed dead.
 $script:AbandonAfterMinutes = 10
-$script:IoRetries = 3
-$script:IoRetryDelayMs = 50
+$script:IORetries = 3
+$script:IORetryDelayMs = 50
 # A record carries pointers to its evidence, not the evidence itself; the cap
 # keeps one line, and so the file, small.
 $script:LineEvidenceMax = 20
@@ -74,7 +74,7 @@ $script:MaxAbandonPasses = 10
 # append at once overwrite each other's lines without either seeing an error.
 # Every write to the ledger therefore holds this companion file open exclusively;
 # the holder keeps it for one append or one compaction, so a writer waits for it
-# in IoRetryDelayMs steps, at most this many.
+# in IORetryDelayMs steps, at most this many.
 $script:GuardFileName = 'recovery.ledger.guard'
 $script:GuardWaitSteps = 40
 $script:RecordKeyOrder = @('v', 'at', 'kind', 'phase', 'scope', 'attemptId', 'fingerprint', 'failureClass', 'action', 'attempt', 'generation', 'reason', 'evidence')
@@ -227,8 +227,8 @@ function Read-RecoveryLedgerEntry {
     # text it would make the first line unreadable, and that line may be the one
     # that spent an attempt.
     $text = $null
-    for ($try = 0; $try -le $script:IoRetries; $try++) {
-        if ($try -gt 0) { Start-Sleep -Milliseconds $script:IoRetryDelayMs }
+    for ($try = 0; $try -le $script:IORetries; $try++) {
+        if ($try -gt 0) { Start-Sleep -Milliseconds $script:IORetryDelayMs }
         try {
             $stream = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
             try { $text = [IO.StreamReader]::new($stream, [Text.UTF8Encoding]::new($false), $true).ReadToEnd() } finally { $stream.Dispose() }
@@ -313,7 +313,7 @@ function Lock-RecoveryLedger {
     param([Parameter(Mandatory)][string]$RuntimeDir)
     $guardPath = Join-Path $RuntimeDir $script:GuardFileName
     for ($step = 0; $step -le $script:GuardWaitSteps; $step++) {
-        if ($step -gt 0) { Start-Sleep -Milliseconds $script:IoRetryDelayMs }
+        if ($step -gt 0) { Start-Sleep -Milliseconds $script:IORetryDelayMs }
         try {
             return [IO.FileStream]::new($guardPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
         } catch [System.IO.DirectoryNotFoundException] {
@@ -387,8 +387,8 @@ function Add-RecoveryLedgerRecord {
     }
 
     $path = Get-RecoveryLedgerPath -RuntimeDir $RuntimeDir
-    for ($try = 0; $try -le $script:IoRetries; $try++) {
-        if ($try -gt 0) { Start-Sleep -Milliseconds $script:IoRetryDelayMs }
+    for ($try = 0; $try -le $script:IORetries; $try++) {
+        if ($try -gt 0) { Start-Sleep -Milliseconds $script:IORetryDelayMs }
         $guard = Lock-RecoveryLedger -RuntimeDir $RuntimeDir
         if ($null -eq $guard) {
             Write-Verbose 'Add-RecoveryLedgerRecord: not written, the writer guard could not be taken.'
@@ -408,7 +408,7 @@ function Add-RecoveryLedgerRecord {
             return $false
         } catch [System.IO.IOException] {
             Write-Verbose "Add-RecoveryLedgerRecord: write attempt $($try + 1) failed: $($_.Exception.Message)"
-            if ($try -ge $script:IoRetries) { return $false }
+            if ($try -ge $script:IORetries) { return $false }
         } catch {
             Write-Verbose "Add-RecoveryLedgerRecord: the ledger cannot be written: $($_.Exception.Message)"
             return $false

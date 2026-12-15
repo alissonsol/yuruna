@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4213717a-c9d8-4963-a773-bbe6c4201235
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,7 +31,7 @@
     drift from the code by being a transcription of it.
 
     Normalization removes only what changes between two runs of unchanged
-    code: clock readings, host names and addresses, absolute paths, generated
+    code: clock readings, hostnames and addresses, absolute paths, generated
     identifiers, terminal color, and line endings. It deliberately does not
     touch words. A value becomes a token; a sentence stays a sentence, so a
     reworded message is drift and is reported as drift.
@@ -125,9 +125,9 @@ function New-ReferenceDocumentReviewFixture {
     $captured = [IO.File]::ReadAllLines((Join-Path $SourceRoot 'globalization/fixtures/reference/en-US/cli-document-review-clean.txt'))
     $expected = [ordered]@{}
     foreach ($line in $captured) {
-        if ($line -match '^ok\s+(?<repo>yuruna|yuruna-project)/(?<source>.+) \(pt-BR, (?<state>accepted|machine draft)\)$') {
+        if ($line -match '^ok\s+(?<repo>yuruna|yuruna-project)/(?<source>.+) \(pt-BR, (?<state>accepted|machine translation)\)$') {
             $key = "$($Matches['repo'])|$($Matches['source'])|pt-BR"
-            $expected[$key] = if ($Matches['state'] -ceq 'machine draft') { 'machine' } else { '' }
+            $expected[$key] = if ($Matches['state'] -ceq 'machine translation') { 'machine' } else { '' }
         }
     }
     if ($expected.Count -ne 13) { throw 'The document reference capture must name exactly 13 fixture sources.' }
@@ -437,7 +437,7 @@ try {
         $documentReview = New-ReferenceDocumentReviewFixture -SourceRoot $Root -Directory (Join-Path $work 'document-review')
     }
     $generated = Join-Path $work 'generated'
-    $null = & (Join-Path $Root 'tools/Export-GeneratedPages.ps1') -OutputDirectory $generated -Quiet
+    $null = & (Join-Path $Root 'tools/Export-GeneratedPage.ps1') -OutputDirectory $generated -Quiet
 
     $context = @{
         emptyRoot = $emptyRoot

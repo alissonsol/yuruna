@@ -158,7 +158,7 @@
   }
 
   function actionPath(img, verb) {
-    return '/api/v1/images/' + encodeURIComponent(img.hostType) + '/' + encodeURIComponent(img.imageKey) +
+    return '/api/v1/images/' + encodeURIComponent(img.hostPlatform) + '/' + encodeURIComponent(img.imageKey) +
       '/' + verb + query(img);
   }
 
@@ -202,7 +202,7 @@
     wrap.appendChild(mk(window.YurunaI18n.t("download.delete"), 'danger',
       function (ev) {
         return act(img, 'delete',
-          window.YurunaI18n.t("download.delete_every_generation_of_value1_value2_value3_value4_the_next_h", {value1: (img.imageKey), value2: (img.hostType), value3: (img.arch), value4: (img.variant)}),
+          window.YurunaI18n.t("download.delete_every_generation_of_value1_value2_value3_value4_the_next_h", {value1: (img.imageKey), value2: (img.hostPlatform), value3: (img.arch), value4: (img.variant)}),
           rowOf(ev));
       },
       canMutate && !!img.generation));
@@ -211,7 +211,7 @@
     wrap.appendChild(mk(window.YurunaI18n.t("download.prune_previous"), '',
       function (ev) {
         return act(img, 'prune',
-          window.YurunaI18n.t("download.discard_the_previous_generations_of_value1_value2_value3_value4_t", {value1: (img.imageKey), value2: (img.hostType), value3: (img.arch), value4: (img.variant)}),
+          window.YurunaI18n.t("download.discard_the_previous_generations_of_value1_value2_value3_value4_t", {value1: (img.imageKey), value2: (img.hostPlatform), value3: (img.arch), value4: (img.variant)}),
           rowOf(ev));
       },
       canMutate && img.previousBytes > 0));
@@ -240,7 +240,7 @@
     // landed on. Naming both only when they differ is what tells an operator
     // that preference-with-fallback fired, rather than letting the row assert a
     // build the bytes did not come from.
-    var ident = img.hostType + ' - ' + img.arch + ' - ' + img.variant;
+    var ident = img.hostPlatform + ' - ' + img.arch + ' - ' + img.variant;
     if (img.resolvedVariant && img.resolvedVariant !== img.variant) {
       ident = window.YurunaI18n.t('download.resolved_variant', {identity: ident, variant: img.resolvedVariant});
     }

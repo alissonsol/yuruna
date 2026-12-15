@@ -2,7 +2,7 @@
   LICENSEURI https://yuruna.link/license
   Copyright (c) 2019-2026 by Alisson Sol et al.
   GUID: 424c712c-0915-4223-b5a1-d7e83e12002e
-  Version: 2026.12.13
+  Version: 2026.12.14
 
   Framework-free checks for the Diagnostics page's host update (Update host) in
   test/status/yuruna.common.js, and for how the repair (Repair host) and
@@ -174,9 +174,9 @@ var HU_IDS = ['host-update', 'host-update-title', 'host-update-note', 'host-upda
 var HR_IDS = ['host-repair', 'host-repair-title', 'host-repair-note', 'host-repair-start', 'host-repair-retry', 'host-repair-status'];
 var STATE_URL = '/runtime/host-update.state.json';
 var HOST_ID = '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-function capability(update, hostId) {
+function capability(update, hostID) {
   var body = update === undefined ? { ok: true } : { ok: true, update: update };
-  if (hostId) { body.hostId = hostId; }
+  if (hostID) { body.hostID = hostID; }
   return { status: 200, body: body };
 }
 function available(extra) {
@@ -201,9 +201,9 @@ function terminal(id, nowMs, extra) {
 // A page whose capability, host status and state file the check controls.
 function page(opts) {
   var world = { update: opts.update, host: opts.host === undefined ? KVM : opts.host, file: opts.file || null, down: false, reply: opts.reply, posts: [],
-    hostId: opts.hostId === undefined ? HOST_ID : opts.hostId };
+    hostID: opts.hostID === undefined ? HOST_ID : opts.hostID };
   var env = createEnv({ ids: opts.ids || HU_IDS, stored: opts.stored, noStorage: opts.noStorage, confirm: opts.confirm, hash: opts.hash, route: function (url, init) {
-    if (url.indexOf('control/control-status') === 0) { return world.down ? { reject: 'connection refused' } : capability(world.update, world.hostId); }
+    if (url.indexOf('control/control-status') === 0) { return world.down ? { reject: 'connection refused' } : capability(world.update, world.hostID); }
     if (url === 'runtime/status.json') { return world.host; }
     if (url.indexOf(STATE_URL) === 0) {
       if (world.down) { return { reject: 'connection refused' }; }
@@ -270,7 +270,7 @@ check('names Enable-TestAutomation for controller_absent on KVM and Windows', fu
   }, Promise.resolve());
 });
 
-check('says host updates are not yet available for controller_absent on an unknown host type', function () {
+check('says host updates are not yet available for controller_absent on an unknown host platform', function () {
   var absent = { protocol: 1, availability: 'unavailable', scopes: '', reason: 'controller_absent', remote: 'missing', state: 'idle', caller: 'loopback' };
   var hosts = [{ status: 200, body: { host: 'host.other' } }, { status: 404, body: '' }];
   return hosts.reduce(function (chain, host) {
@@ -331,7 +331,7 @@ check('on macOS says to start the runner once more while an update holds the gat
     env.world.file = phaseState(other, env.clock.now, 3, 'stop_runner', 120);
     return env.advance(3000);
   }).then(function () {
-    assert.match(env.text(), new RegExp('^status\\.host_update_progress .*"requestId":"' + other + '".*"phase":"stop_runner"'));
+    assert.match(env.text(), new RegExp('^status\\.host_update_progress .*"requestID":"' + other + '".*"phase":"stop_runner"'));
   });
 });
 
@@ -473,11 +473,11 @@ check('keeps the remote press disabled without a usable record', function () {
     { update: remoteReady({ remote: 'invalid', poolControl: undefined }) },
     { update: remoteReady({ poolControl: 'javascript:alert(1)' }) },
     { update: remoteReady({ poolControl: 'http://pool.example/?next=evil' }) },
-    { update: remoteReady(), hostId: 'not-a-host-id' }
+    { update: remoteReady(), hostID: 'not-a-host-id' }
   ];
   return cases.reduce(function (chain, item) {
     return chain.then(function () {
-      var env = page({ update: item.update, hostId: item.hostId });
+      var env = page({ update: item.update, hostID: item.hostID });
       env.Y.bootHostUpdate();
       return env.settle().then(function () {
         assert.strictEqual(env.byId['host-update-start'].disabled, true, JSON.stringify(item));
@@ -497,12 +497,12 @@ check('follows the request pool-control queued from #yhu and drops the fragment'
   env.world.file = phaseState(id, env.clock.now, 2, 'drain', 7200, { channel: 'remote' });
   env.Y.bootHostUpdate();
   return env.settle().then(function () {
-    assert.match(env.text(), new RegExp('^status\\.host_update_queued .*"requestId":"' + id + '"'));
+    assert.match(env.text(), new RegExp('^status\\.host_update_queued .*"requestID":"' + id + '"'));
     return env.advance(10);
   }).then(function () {
     assert.strictEqual(JSON.parse(env.store[STORE_KEY]).id, id);
     assert.deepStrictEqual(env.replaced, ['/status/diagnostics.html']);
-    assert.match(env.text(), new RegExp('^status\\.host_update_progress .*"requestId":"' + id + '"'));
+    assert.match(env.text(), new RegExp('^status\\.host_update_progress .*"requestID":"' + id + '"'));
     assert.strictEqual(env.byId['host-update-start'].disabled, true, 'no second press while one is followed');
   });
 });
@@ -627,7 +627,7 @@ check('adopts a busy host_update and names any other holder', function () {
     env.world.file = phaseState(active, env.clock.now, 2, 'drain', 7200);
     return env.advance(3000);
   }).then(function () {
-    assert.match(env.text(), new RegExp('^status\\.host_update_progress .*"requestId":"' + active + '".*"phase":"drain"'));
+    assert.match(env.text(), new RegExp('^status\\.host_update_progress .*"requestID":"' + active + '".*"phase":"drain"'));
     return ['host_repair', 'start_cycle'].reduce(function (chain, kind) {
       return chain.then(function () {
         var other = page({ update: available(), reply: { status: 409, body: { ok: false, reason: 'busy', activeKind: kind, activeRequestId: active } } });
@@ -651,7 +651,7 @@ check('polls on state active with no stored id', function () {
   return env.advance(10).then(function () {
     assert.strictEqual(env.world.posts.length, 0, 'watching never posts');
     assert.strictEqual(env.fetched(STATE_URL).length, 1, 'an active update is followed without a stored id');
-    assert.match(env.text(), new RegExp('^status\\.host_update_progress .*"requestId":"' + other + '".*"index":3.*"count":6.*"phase":"stop_runner".*"bound":120'));
+    assert.match(env.text(), new RegExp('^status\\.host_update_progress .*"requestID":"' + other + '".*"index":3.*"count":6.*"phase":"stop_runner".*"bound":120'));
     assert.strictEqual(env.byId['host-update-start'].disabled, true);
     assert.strictEqual(env.store[STORE_KEY], undefined, 'an update this page did not start is not stored');
     env.world.file = terminal(other, env.clock.now, { verdict: 'updated', operatorAction: 'none' });
@@ -748,7 +748,7 @@ check('renders recovering, released, superseded, updated_not_started with their 
       sup.world.file = phaseState(newer, sup.clock.now, 2, 'drain', 7200);
       return sup.advance(3000);
     }).then(function () {
-      assert.match(sup.text(), new RegExp('^status\\.host_update_progress .*"requestId":"' + newer + '"'), 'the update that took over is followed next');
+      assert.match(sup.text(), new RegExp('^status\\.host_update_progress .*"requestID":"' + newer + '"'), 'the update that took over is followed next');
     });
   }).then(function () {
     var ns = page({ update: available(), stored: stored });
@@ -768,7 +768,7 @@ check('renders recovering, released, superseded, updated_not_started with their 
   });
 });
 
-check('names the attended Enable for provision_elevation on macOS and keeps the sudo rule text elsewhere', function () {
+check('names the attended Enable for provision_elevation on macOS and keeps the sudoers rule text elsewhere', function () {
   var id = '3f2b4c1d-0e9a-4b7c-8d6e-5f4a3b2c1d0e';
   var stored = { id: id, scope: 'full', acceptedMs: 1790000000000, observe: false };
   function refused() { return terminal(id, 1790000000000, { scope: 'full', verdict: 'refused', reason: 'scope_unavailable', operatorAction: 'provision_elevation' }); }
@@ -911,7 +911,7 @@ check('the repair and start-cycle name a host update that holds the host', funct
     env.byId['host-repair-start'].click();
     return env.advance(10);
   }).then(function () {
-    assert.match(env.byId['host-repair-status'].textContent, new RegExp('^status\\.host_update_blocks \\{"requestId":"' + active + '"\\}'));
+    assert.match(env.byId['host-repair-status'].textContent, new RegExp('^status\\.host_update_blocks \\{"requestID":"' + active + '"\\}'));
     assert.strictEqual(env.store.yurunaHostRepair, undefined, 'the repair does not follow an update');
     assert.strictEqual(env.fetched('/runtime/host-repair.state.json').length, 0);
     assert.match(src, /body\.activeKind === 'host_update'\) \{\s*throw new Error\(t\('status\.host_update_blocks'/, 'start-cycle names a host update too');

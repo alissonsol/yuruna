@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42717e9e-cb41-455c-9848-aef41009bf87
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -241,7 +241,7 @@ Describe 'accepting a translation against its English source' {
     }
 
     It 'a prose edit stales the row' {
-        $run = Invoke-EditedSourceCheck -Name 'prose-edit' -SourceBody "# Template`n`nLast review: 2026.12.13`n" `
+        $run = Invoke-EditedSourceCheck -Name 'prose-edit' -SourceBody "# Template`n`nLast review: 2026.12.14`n" `
             -Edit { param($text) $text + "A new sentence the translation does not have.`n" }
         Assert-Equal -Expected 1 -Actual $run.Code 'an English prose edit left the translation current'
         Assert-Match -Pattern 'changed since' -Actual $run.Output 'the stale document is not named'
@@ -278,7 +278,7 @@ Describe 'accepting a translation against its English source' {
         Assert-Equal 0 $replacement.Code $replacement.Output
         $current = Invoke-DocTranslation -Argument $common
         Assert-Equal 0 $current.Code $current.Output
-        Assert-Match '0 problem\(s\), 1 machine draft\(s\)' $current.Output `
+        Assert-Match '0 problem\(s\), 1 machine translation\(s\)' $current.Output `
             'a synchronized machine translation lost its draft provenance or remained blocked'
 
         $oldRows = @((ConvertFrom-Json $before).documents | Where-Object {
@@ -301,8 +301,8 @@ Describe 'accepting a translation against its English source' {
                 $_.repo -eq 'yuruna-project' -and $_.source -eq $script:ProjectOnlyDocument })
         Assert-StringEqual -Expected 'machine' -Actual ([string]$entry[0].origin) 'a machine acceptance did not mark the row'
         $check = Invoke-DocTranslation -Argument $common
-        Assert-Equal -Expected 0 -Actual $check.Code 'a current machine draft is not a problem'
-        Assert-Match -Pattern '1 machine draft\(s\)' -Actual $check.Output 'the machine draft is not counted'
+        Assert-Equal -Expected 0 -Actual $check.Code 'a current machine translation is not a problem'
+        Assert-Match -Pattern '1 machine translation\(s\)' -Actual $check.Output 'the machine translation is not counted'
 
         $run = Invoke-DocTranslation -Argument (@('-Accept') + $common)
         Assert-Equal -Expected 0 -Actual $run.Code -Because $run.Output
@@ -312,7 +312,7 @@ Describe 'accepting a translation against its English source' {
             -Because 'accepting the translation did not remove the machine-draft marker'
     }
 
-    It 'records only the new source-qualified frontend document as a machine draft' {
+    It 'records only the new source-qualified frontend document as a machine translation' {
         $sibling = Join-Path $TestDrive 'new-frontend'
         $sourcePath = 'example/website/components/frontend/website/README.md'
         $translatedPath = 'docs/pt-BR/example/website/components/frontend/website/README.md'
@@ -345,7 +345,7 @@ Describe 'accepting a translation against its English source' {
             'recording the new draft changed a different document hash or provenance'
         $check = Invoke-DocTranslation -Argument $common
         Assert-Equal -Expected 0 -Actual $check.Code -Because $check.Output
-        Assert-Match -Pattern '1 machine draft\(s\)' -Actual $check.Output 'the new machine draft is not reported'
+        Assert-Match -Pattern '1 machine translation\(s\)' -Actual $check.Output 'the new machine translation is not reported'
     }
 }
 

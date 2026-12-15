@@ -4,6 +4,13 @@ Yuruna uses [Calendar Versioning](https://calver.org/): `YYYY.MM.DD`.
 Tags are cut from the `main` branch; entries below summarize each
 tagged release.
 
+## 2026.12.14
+
+- **Ontology and renaming.** Ontology rebuild and renaming of artifacts for
+  consistency.
+- **Download Agent warning.** Better warnings in case of the Windows 11 ISO
+  Fido script download failures.
+
 ## 2026.12.13
 
 - **Reuse guest images across labs.** Point multiple labs at the same
@@ -349,7 +356,7 @@ tagged release.
 
 - **Also in this release.** Pages show loading progress and read hosts in
   parallel; tables alternate banded rows in light and dark mode; IPv6
-  link-local browsers are no longer refused. Re-run the Start-*ServiceVM.ps1
+  link-local browsers are no longer refused. Re-run the Start-*VM.ps1
   scripts to deploy.
 
 ## 2026.08.07
@@ -749,6 +756,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](README.md)

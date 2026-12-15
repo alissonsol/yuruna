@@ -149,7 +149,7 @@
       "why": "The per-cycle transcript page. Its stylesheet is a here-string inside the renderer and declares its own light ground, so the colors below it are measured against a white this file states rather than one the browser chose."
     },
     {
-      "path": "test/service/Invoke-HostServiceRuntime.ps1",
+      "path": "test/service/Start-HostServiceListener.ps1",
       "kind": "Html",
       "palette": "test/status/yuruna.common.css",
       "why": "The directory listing is built in PowerShell inside the host service runtime, so a search for stylesheets never finds it."
@@ -182,9 +182,9 @@
       "why": "The refusal page a caching-proxy guest serves carries its own inline style with literal colors. It is provisioned into a guest that by definition cannot reach a stylesheet, so the palette it resolves against is itself."
     },
     {
-      "path": "test/extension/caching-proxy-service/landing.go",
+      "path": "test/extension/caching-proxy-service/lab_dashboard.go",
       "kind": "Html",
-      "palette": "test/extension/caching-proxy-service/landing.go",
+      "palette": "test/extension/caching-proxy-service/lab_dashboard.go",
       "why": "The lab landing page. Its document is assembled with a strings.Builder rather than held in one raw-string constant, and its style block uses literal colors only -- so neither a search for a page constant nor a search for var(--) finds it."
     },
     {
@@ -265,7 +265,7 @@
       "disposition": "Provisioned static refusal document: require native visual, locale, keyboard and reflow review of the exported document; no client render callback or polling loop exists."
     },
     {
-      "source": "test/extension/caching-proxy-service/landing.go",
+      "source": "test/extension/caching-proxy-service/lab_dashboard.go",
       "page": "cache/landing",
       "disposition": "Server-rendered navigation document: require native visual, locale, keyboard and reflow review; no client render callback or polling loop exists."
     }

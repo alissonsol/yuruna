@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d1e9a4-db28-4ba0-8a3a-5806a893ed05
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@
     mandatory that cannot be resolved skips the ENTIRE registration for that
     platform, leaving a host with no Assert and no AssertMinimum. The only
     signal is a Write-Warning at import, which an unattended cycle does not
-    read, and the effect surfaces much later as "unknown host type, skipping
+    read, and the effect surfaces much later as "unknown host platform, skipping
     checks" -- which passes. So the first rule here is simply that all three
     hosts are present after a plain import.
 
@@ -69,15 +69,15 @@ BeforeAll {
             ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }) -join "`n"
 
     $script:Facade = Get-Module -Name 'Test.HostCondition'
-    $script:RecordFields = 'HostType, Assert, AssertMinimum, RequiresElevation, Display, DisplayTeardown, ClockSync, NetworkHealth, MetricsExporter, Failure'
+    $script:RecordFields = 'HostPlatform, Assert, AssertMinimum, RequiresElevation, Display, DisplayTeardown, ClockSync, NetworkHealth, MetricsExporter, Failure'
     $script:OptionalSlots = @('Display', 'DisplayTeardown', 'ClockSync', 'NetworkHealth', 'MetricsExporter', 'Failure')
 }
 
 Describe 'every supported host registers a condition provider' {
-    It 'registers all three host types on a plain import' {
+    It 'registers all three host platforms on a plain import' {
         $missing = @($script:Expected | Where-Object { -not $script:Matrix.Contains($_) })
         Assert-True ($missing.Count -eq 0) @"
-these host types did not register, so their Assert and AssertMinimum are gone
+these host platforms did not register, so their Assert and AssertMinimum are gone
 and the dispatcher will skip their checks and pass:
 $($missing -join "`n")
 "@
@@ -85,11 +85,11 @@ $($missing -join "`n")
 
     It 'binds the mandatory slots on every registered host' {
         $broken = [Collections.Generic.List[string]]::new()
-        foreach ($hostType in $script:Expected) {
-            $record = $script:Matrix[$hostType]
+        foreach ($hostPlatform in $script:Expected) {
+            $record = $script:Matrix[$hostPlatform]
             if (-not $record) { continue }
             foreach ($slot in @('Assert', 'AssertMinimum')) {
-                if (-not $record.$slot) { $broken.Add("${hostType}: $slot is empty") }
+                if (-not $record.$slot) { $broken.Add("${hostPlatform}: $slot is empty") }
             }
         }
         Assert-True ($broken.Count -eq 0) ($broken -join "`n")
@@ -98,15 +98,15 @@ $($missing -join "`n")
 
 Describe 'every slot in a provider record has a caller' {
     It 'invokes each registered slot somewhere in the Test.Host* family' {
-        # HostType is the registry key rather than a dispatched capability.
+        # HostPlatform is the registry key rather than a dispatched capability.
         $orphans = [Collections.Generic.List[string]]::new()
-        foreach ($hostType in $script:Expected) {
-            $record = $script:Matrix[$hostType]
+        foreach ($hostPlatform in $script:Expected) {
+            $record = $script:Matrix[$hostPlatform]
             if (-not $record) { continue }
             foreach ($slot in $record.Keys) {
-                if ($slot -eq 'HostType') { continue }
+                if ($slot -eq 'HostPlatform') { continue }
                 if ($script:FamilyText -notmatch ('\$provider\.' + [regex]::Escape($slot) + '\b')) {
-                    $orphans.Add("${hostType}: $slot")
+                    $orphans.Add("${hostPlatform}: $slot")
                 }
             }
         }
@@ -123,9 +123,9 @@ Describe 'the record each supported host registers' {
     # Each slot is named by the function expected in it; $null is a capability
     # the platform does not offer. The platform modules define every one of
     # these functions on every OS, so the table holds wherever the suite runs.
-    It 'binds every slot of <HostType> to the function the facade names for it' -TestCases @(
+    It 'binds every slot of <HostPlatform> to the function the facade names for it' -TestCases @(
         @{
-            HostType = 'host.windows.hyper-v'; RequiresElevation = $true
+            HostPlatform = 'host.windows.hyper-v'; RequiresElevation = $true
             Slot = @{
                 Assert = 'Assert-WindowsHostConditionSet'; AssertMinimum = 'Test-WindowsHostMinimum'
                 Display = 'Install-YurunaVirtualDisplay'; DisplayTeardown = 'Remove-YurunaVirtualDisplay'
@@ -135,7 +135,7 @@ Describe 'the record each supported host registers' {
             }
         }
         @{
-            HostType = 'host.macos.utm'; RequiresElevation = $false
+            HostPlatform = 'host.macos.utm'; RequiresElevation = $false
             Slot = @{
                 Assert = 'Assert-MacHostConditionSet'; AssertMinimum = 'Test-MacHostMinimum'
                 Display = $null; DisplayTeardown = $null
@@ -145,7 +145,7 @@ Describe 'the record each supported host registers' {
             }
         }
         @{
-            HostType = 'host.ubuntu.kvm'; RequiresElevation = $false
+            HostPlatform = 'host.ubuntu.kvm'; RequiresElevation = $false
             Slot = @{
                 Assert = 'Assert-LinuxHostConditionSet'; AssertMinimum = 'Test-LinuxHostMinimum'
                 Display = $null; DisplayTeardown = $null
@@ -155,14 +155,14 @@ Describe 'the record each supported host registers' {
             }
         }
     ) {
-        param([string]$HostType, [bool]$RequiresElevation, [hashtable]$Slot)
+        param([string]$HostPlatform, [bool]$RequiresElevation, [hashtable]$Slot)
 
-        $record = Get-HostConditionProvider -HostType $HostType
-        Assert-NotNull $record "$HostType is not registered"
+        $record = Get-HostConditionProvider -HostPlatform $HostPlatform
+        Assert-NotNull $record "$HostPlatform is not registered"
         Assert-True ($record -is [System.Collections.Specialized.OrderedDictionary]) 'a record is an ordered dictionary'
         Assert-True ((@($record.Keys) -join ', ') -ceq $script:RecordFields) `
             "the record fields or their order changed: $(@($record.Keys) -join ', ')"
-        Assert-True ($record.HostType -ceq $HostType) 'the record names the host type it is stored under'
+        Assert-True ($record.HostPlatform -ceq $HostPlatform) 'the record names the host platform it is stored under'
         Assert-True ($record.RequiresElevation -is [bool]) 'RequiresElevation is a boolean, not a truthy value'
         Assert-Equal -Expected $RequiresElevation -Actual $record.RequiresElevation -Because 'RequiresElevation'
 
@@ -179,7 +179,7 @@ Describe 'the record each supported host registers' {
                 $findings += "$name must hold the body of $want and holds another script block"
             }
         }
-        Assert-NoFinding $findings "$HostType registered a different record"
+        Assert-NoFinding $findings "$HostPlatform registered a different record"
     }
 }
 
@@ -221,10 +221,10 @@ Describe 'optional capabilities are resolved by name when a host registers' {
             #>
             [CmdletBinding()]
             [OutputType([hashtable])]
-            param([Parameter(Mandatory)][string]$HostType)
+            param([Parameter(Mandatory)][string]$HostPlatform)
 
             $argument = @{
-                HostType = $HostType; RequiresElevation = $true
+                HostPlatform = $HostPlatform; RequiresElevation = $true
                 AssertFn = 'Test-YurunaRegistryFixtureAssert'; MinimumFn = 'Test-YurunaRegistryFixtureMinimum'
             }
             foreach ($slot in $script:SlotParameter.Keys) { $argument[$script:SlotParameter[$slot]] = $script:SlotFixture[$slot] }
@@ -251,7 +251,7 @@ Describe 'optional capabilities are resolved by name when a host registers' {
                 Output  = @($emitted | Where-Object {
                         $_ -isnot [System.Management.Automation.VerboseRecord] -and $_ -isnot [System.Management.Automation.WarningRecord]
                     })
-                Record  = Get-HostConditionProvider -HostType $Argument.HostType
+                Record  = Get-HostConditionProvider -HostPlatform $Argument.HostPlatform
             }
         }
 
@@ -286,16 +286,16 @@ Describe 'optional capabilities are resolved by name when a host registers' {
         # The registry outlives a re-import by design, so the fixture hosts are
         # taken out by key; clearing it would also drop the three real hosts.
         $store = (Get-YurunaRegistryDirectory)['HostCondition'].Store[0]
-        foreach ($hostType in @($store.Keys | Where-Object { $_ -like 'host.fixture.*' })) { $store.Remove($hostType) }
+        foreach ($hostPlatform in @($store.Keys | Where-Object { $_ -like 'host.fixture.*' })) { $store.Remove($hostPlatform) }
     }
 
     It 'fills all six optional slots when every named function exists' {
-        $run = Invoke-FixtureRegistration (Get-FixtureArgument -HostType 'host.fixture.full')
+        $run = Invoke-FixtureRegistration (Get-FixtureArgument -HostPlatform 'host.fixture.full')
         Assert-Equal -Expected 0 -Actual ($run.Verbose.Count + $run.Warning.Count + $run.Output.Count) `
             -Because "a registration with nothing missing writes nothing: $($run.Verbose + $run.Warning -join ' | ')"
         Assert-NotNull $run.Record 'the fixture host did not register'
         Assert-True ((@($run.Record.Keys) -join ', ') -ceq $script:RecordFields) 'the record fields or their order changed'
-        Assert-True ($run.Record.HostType -ceq 'host.fixture.full') 'the record names its host type'
+        Assert-True ($run.Record.HostPlatform -ceq 'host.fixture.full') 'the record names its host platform'
         Assert-True ($run.Record.RequiresElevation -is [bool] -and $run.Record.RequiresElevation) 'RequiresElevation is carried into the record'
         Assert-True ([object]::ReferenceEquals($run.Record.Assert, (Get-Command -Name 'Test-YurunaRegistryFixtureAssert').ScriptBlock)) `
             'Assert must hold the body of the function named for it'
@@ -315,7 +315,7 @@ Describe 'optional capabilities are resolved by name when a host registers' {
         param([string]$Slot, [string]$Wording)
 
         $fixtureHost = "host.fixture.without-$Slot"
-        $argument = Get-FixtureArgument -HostType $fixtureHost
+        $argument = Get-FixtureArgument -HostPlatform $fixtureHost
         $argument[$script:SlotParameter[$Slot]] = 'Get-YurunaRegistryFixtureAbsent'
         $run = Invoke-FixtureRegistration $argument
 
@@ -334,7 +334,7 @@ Describe 'optional capabilities are resolved by name when a host registers' {
     }
 
     It 'reports every missing capability, in slot order' {
-        $argument = Get-FixtureArgument -HostType 'host.fixture.bare'
+        $argument = Get-FixtureArgument -HostPlatform 'host.fixture.bare'
         $expected = @()
         foreach ($pair in @(
                 @('DisplayFn', 'display ensure'), @('TeardownFn', 'display teardown'), @('ClockSyncFn', 'clock sync'),
@@ -353,10 +353,10 @@ Describe 'optional capabilities are resolved by name when a host registers' {
 
     It 'says nothing about a capability that was never named' {
         $never = Invoke-FixtureRegistration @{
-            HostType = 'host.fixture.unnamed'; AssertFn = 'Test-YurunaRegistryFixtureAssert'; MinimumFn = 'Test-YurunaRegistryFixtureMinimum'
+            HostPlatform = 'host.fixture.unnamed'; AssertFn = 'Test-YurunaRegistryFixtureAssert'; MinimumFn = 'Test-YurunaRegistryFixtureMinimum'
         }
         $blank = Invoke-FixtureRegistration @{
-            HostType = 'host.fixture.blank'; AssertFn = 'Test-YurunaRegistryFixtureAssert'; MinimumFn = 'Test-YurunaRegistryFixtureMinimum'
+            HostPlatform = 'host.fixture.blank'; AssertFn = 'Test-YurunaRegistryFixtureAssert'; MinimumFn = 'Test-YurunaRegistryFixtureMinimum'
             DisplayFn = ''; TeardownFn = ''; ClockSyncFn = ''; NetworkHealthFn = ''; MetricsExporterFn = ''; FailureFn = ''
         }
         foreach ($run in @($never, $blank)) {
@@ -371,7 +371,7 @@ Describe 'optional capabilities are resolved by name when a host registers' {
     }
 
     It 'leaves a slot empty without comment when its name resolves to something that is not a function' {
-        $argument = Get-FixtureArgument -HostType 'host.fixture.cmdlet'
+        $argument = Get-FixtureArgument -HostPlatform 'host.fixture.cmdlet'
         $argument.ClockSyncFn = 'Get-Date'
         $run = Invoke-FixtureRegistration $argument
         Assert-Equal -Expected 0 -Actual ($run.Verbose.Count + $run.Warning.Count) -Because 'the name did resolve'
@@ -398,7 +398,7 @@ Describe 'optional capabilities are resolved by name when a host registers' {
         param([string]$What, [string]$Missing, [string]$AssertFn, [string]$MinimumFn)
 
         $fixtureHost = "host.fixture.torn-$($What -replace '\s', '-')"
-        $argument = Get-FixtureArgument -HostType $fixtureHost
+        $argument = Get-FixtureArgument -HostPlatform $fixtureHost
         $argument.AssertFn = $AssertFn
         $argument.MinimumFn = $MinimumFn
         # Unresolvable too, and never reported: the mandatory check returns first.
@@ -409,12 +409,12 @@ Describe 'optional capabilities are resolved by name when a host registers' {
         # under whatever operator locale the host resolves.
         $warning = & $script:Facade {
             param($a) Format-YurunaOperatorMessage -Key 'runner.operator_597096826951b442' -Arguments $a
-        } @{ hostType = $fixtureHost; join = $Missing }
+        } @{ hostPlatform = $fixtureHost; join = $Missing }
         Assert-Equal -Expected 1 -Actual $run.Warning.Count -Because "one warning names every missing function: $($run.Warning -join ' | ')"
         Assert-True ([string]::Equals($warning, $run.Warning[0], [StringComparison]::Ordinal)) `
             "the warning changed.`nexpected: $warning`nactual:   $($run.Warning[0])"
         Assert-True ($run.Warning[0].Contains($fixtureHost) -and $run.Warning[0].Contains($Missing)) `
-            'the warning names the host type and every missing function'
+            'the warning names the host platform and every missing function'
         Assert-Equal -Expected 0 -Actual $run.Verbose.Count `
             -Because 'optional capabilities are not resolved for a host that will not register'
         Assert-Null $run.Record 'a host with a missing mandatory function must not register at all'
@@ -423,7 +423,7 @@ Describe 'optional capabilities are resolved by name when a host registers' {
     It 'makes one registration call that names every optional slot, empty or not' {
         Mock Register-HostConditionProvider -ModuleName Test.HostCondition { }
         $null = Invoke-FixtureRegistration @{
-            HostType = 'host.fixture.call'; AssertFn = 'Test-YurunaRegistryFixtureAssert'; MinimumFn = 'Test-YurunaRegistryFixtureMinimum'
+            HostPlatform = 'host.fixture.call'; AssertFn = 'Test-YurunaRegistryFixtureAssert'; MinimumFn = 'Test-YurunaRegistryFixtureMinimum'
             ClockSyncFn = 'Get-YurunaRegistryFixtureClock'
         }
         Should -Invoke -CommandName Register-HostConditionProvider -ModuleName Test.HostCondition -Times 1 -Exactly -Scope It
@@ -431,9 +431,9 @@ Describe 'optional capabilities are resolved by name when a host registers' {
         # never depends on the defaults of the function that stores it.
         Should -Invoke -CommandName Register-HostConditionProvider -ModuleName Test.HostCondition -Times 1 -Exactly -Scope It -ParameterFilter {
             $bound = $PesterBoundParameters
-            $unbound = @('HostType', 'Assert', 'AssertMinimum', 'RequiresElevation', 'Display', 'DisplayTeardown', 'ClockSync',
+            $unbound = @('HostPlatform', 'Assert', 'AssertMinimum', 'RequiresElevation', 'Display', 'DisplayTeardown', 'ClockSync',
                 'NetworkHealth', 'MetricsExporter' | Where-Object { -not $bound.ContainsKey($_) })
-            $unbound.Count -eq 0 -and $HostType -ceq 'host.fixture.call' -and $RequiresElevation -eq $false -and
+            $unbound.Count -eq 0 -and $HostPlatform -ceq 'host.fixture.call' -and $RequiresElevation -eq $false -and
             $Assert -is [scriptblock] -and $AssertMinimum -is [scriptblock] -and $ClockSync -is [scriptblock] -and
             $null -eq $Display -and $null -eq $DisplayTeardown -and $null -eq $NetworkHealth -and $null -eq $MetricsExporter
         }
@@ -441,7 +441,7 @@ Describe 'optional capabilities are resolved by name when a host registers' {
 
     It 'makes no registration call for a host with a missing mandatory function' {
         Mock Register-HostConditionProvider -ModuleName Test.HostCondition { }
-        $argument = Get-FixtureArgument -HostType 'host.fixture.nocall'
+        $argument = Get-FixtureArgument -HostPlatform 'host.fixture.nocall'
         $argument.MinimumFn = 'Get-YurunaRegistryFixtureAbsentMinimum'
         $run = Invoke-FixtureRegistration $argument
         Assert-Equal -Expected 1 -Actual $run.Warning.Count -Because 'the missing function is reported'
@@ -452,28 +452,28 @@ Describe 'optional capabilities are resolved by name when a host registers' {
 Describe 'an optional slot nobody supplied is stored as $null' {
     AfterAll {
         $store = (Get-YurunaRegistryDirectory)['HostCondition'].Store[0]
-        foreach ($hostType in @($store.Keys | Where-Object { $_ -like 'host.fixture.*' })) { $store.Remove($hostType) }
+        foreach ($hostPlatform in @($store.Keys | Where-Object { $_ -like 'host.fixture.*' })) { $store.Remove($hostPlatform) }
     }
 
     It 'stores the same record whether an optional argument is omitted, passed as $null or splatted as $null' {
         $assert = { $true }
         $minimum = { $true }
-        Register-HostConditionProvider -HostType 'host.fixture.omitted' -Assert $assert -AssertMinimum $minimum
-        Register-HostConditionProvider -HostType 'host.fixture.null' -Assert $assert -AssertMinimum $minimum `
+        Register-HostConditionProvider -HostPlatform 'host.fixture.omitted' -Assert $assert -AssertMinimum $minimum
+        Register-HostConditionProvider -HostPlatform 'host.fixture.null' -Assert $assert -AssertMinimum $minimum `
             -Display $null -DisplayTeardown $null -ClockSync $null -NetworkHealth $null -MetricsExporter $null
         $empty = @{ Display = $null; DisplayTeardown = $null; ClockSync = $null; NetworkHealth = $null; MetricsExporter = $null }
-        Register-HostConditionProvider -HostType 'host.fixture.splat' -Assert $assert -AssertMinimum $minimum @empty
+        Register-HostConditionProvider -HostPlatform 'host.fixture.splat' -Assert $assert -AssertMinimum $minimum @empty
 
         $findings = @()
-        foreach ($hostType in @('host.fixture.omitted', 'host.fixture.null', 'host.fixture.splat')) {
-            $record = Get-HostConditionProvider -HostType $hostType
-            if ((@($record.Keys) -join ', ') -cne $script:RecordFields) { $findings += "${hostType}: fields are $(@($record.Keys) -join ', ')" }
-            if (-not [object]::ReferenceEquals($record.Assert, $assert)) { $findings += "${hostType}: Assert is not the block that was passed" }
-            if (-not [object]::ReferenceEquals($record.AssertMinimum, $minimum)) { $findings += "${hostType}: AssertMinimum is not the block that was passed" }
-            if ($record.RequiresElevation -isnot [bool] -or $record.RequiresElevation) { $findings += "${hostType}: RequiresElevation is not `$false" }
+        foreach ($hostPlatform in @('host.fixture.omitted', 'host.fixture.null', 'host.fixture.splat')) {
+            $record = Get-HostConditionProvider -HostPlatform $hostPlatform
+            if ((@($record.Keys) -join ', ') -cne $script:RecordFields) { $findings += "${hostPlatform}: fields are $(@($record.Keys) -join ', ')" }
+            if (-not [object]::ReferenceEquals($record.Assert, $assert)) { $findings += "${hostPlatform}: Assert is not the block that was passed" }
+            if (-not [object]::ReferenceEquals($record.AssertMinimum, $minimum)) { $findings += "${hostPlatform}: AssertMinimum is not the block that was passed" }
+            if ($record.RequiresElevation -isnot [bool] -or $record.RequiresElevation) { $findings += "${hostPlatform}: RequiresElevation is not `$false" }
             foreach ($slot in $script:OptionalSlots) {
-                if (-not $record.Contains($slot)) { $findings += "${hostType}: $slot is not a field of the record" }
-                elseif ($null -ne $record[$slot]) { $findings += "${hostType}: $slot is not `$null" }
+                if (-not $record.Contains($slot)) { $findings += "${hostPlatform}: $slot is not a field of the record" }
+                elseif ($null -ne $record[$slot]) { $findings += "${hostPlatform}: $slot is not `$null" }
             }
         }
         Assert-NoFinding $findings 'the three ways of leaving a capability out do not store the same record'

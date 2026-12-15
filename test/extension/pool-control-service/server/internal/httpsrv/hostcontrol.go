@@ -49,7 +49,7 @@ const (
 // write. Hosts are reported individually because they fail individually: a
 // member that was never enrolled must not make the other nine look unset.
 type hostControlRow struct {
-	HostID string `json:"hostId"`
+	HostID string `json:"hostID"`
 	State  string `json:"state,omitempty"`
 	OK     bool   `json:"ok"`
 	Error  string `json:"error,omitempty"`
@@ -192,7 +192,7 @@ func (s *Server) handleHostControlApply(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if body.PoolID == "" || body.Action == "" {
-		writeErr(w, http.StatusBadRequest, "poolId and action are required")
+		writeErr(w, http.StatusBadRequest, "poolID and action are required")
 		return
 	}
 	// Checked independently of hostctl.KnownAction, and ahead of it: a repair
@@ -253,7 +253,7 @@ func (s *Server) handleHostControlApply(w http.ResponseWriter, r *http.Request) 
 		}
 		s.recordHostControl(body.PoolID, body.Action, 0, 0)
 		writeJSON(w, http.StatusOK, map[string]any{
-			"ok": true, "poolId": body.PoolID, "action": body.Action,
+			"ok": true, "poolID": body.PoolID, "action": body.Action,
 			"applied": 0, "failed": 0, "hosts": []hostControlRow{},
 		})
 		return
@@ -298,7 +298,7 @@ func (s *Server) handleHostControlApply(w http.ResponseWriter, r *http.Request) 
 	}
 	s.recordHostControl(body.PoolID, body.Action, applied, failed)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok": true, "poolId": body.PoolID, "action": body.Action,
+		"ok": true, "poolID": body.PoolID, "action": body.Action,
 		"applied": applied, "failed": failed, "hosts": rows, "statusError": statusErr,
 	})
 }
@@ -324,11 +324,11 @@ func (s *Server) handleHostControlApply(w http.ResponseWriter, r *http.Request) 
 // should not wait out one round trip per member to be told so.
 func (s *Server) controlProofs(ctx context.Context, members []string, addr map[string]string, scope string) (map[string]string, error) {
 	proofs := make(map[string]string, len(members))
-	if hostctl.Mint(s.opts.AuthToken, hostctl.ProofTTL) != "" {
+	if hostctl.Mint(s.opts.InternalAuthenticationKey, hostctl.ProofTTL) != "" {
 		for _, hostID := range members {
-			proof := hostctl.MintFor(s.opts.AuthToken, hostID, hostctl.ProofTTL)
+			proof := hostctl.MintFor(s.opts.InternalAuthenticationKey, hostID, hostctl.ProofTTL)
 			if scope == hostctl.ScopePause {
-				proof = hostctl.MintPause(s.opts.AuthToken, hostID, hostctl.ProofTTL)
+				proof = hostctl.MintPause(s.opts.InternalAuthenticationKey, hostID, hostctl.ProofTTL)
 			}
 			if proof != "" {
 				proofs[hostID] = proof
@@ -339,7 +339,7 @@ func (s *Server) controlProofs(ctx context.Context, members []string, addr map[s
 	base := s.pool.BaseURL()
 	if base == "" {
 		return nil, &controlProofError{reason: controlProofNoInternalKey,
-			text: fmt.Sprintf("no control proof: this service holds no internal authentication key (%s) and has no pool aggregator to ask for one", s.authTokenFile())}
+			text: fmt.Sprintf("no control proof: this service holds no internal authentication key (%s) and has no pool aggregator to ask for one", s.internalAuthenticationKeyFile())}
 	}
 	var lastErr error
 	refused := 0
@@ -363,7 +363,7 @@ func (s *Server) controlProofs(ctx context.Context, members []string, addr map[s
 	}
 	if len(proofs) == 0 {
 		return nil, &controlProofError{reason: controlProofAggregatorRefused,
-			text: fmt.Sprintf("no control proof: this service holds no internal authentication key (%s) and the pool aggregator would not mint one (%v)", s.authTokenFile(), lastErr)}
+			text: fmt.Sprintf("no control proof: this service holds no internal authentication key (%s) and the pool aggregator would not mint one (%v)", s.internalAuthenticationKeyFile(), lastErr)}
 	}
 	return proofs, nil
 }
@@ -372,7 +372,7 @@ func (s *Server) controlProofs(ctx context.Context, members []string, addr map[s
 // controlProofs used, or "" when none can be had. A host that predates scoped
 // proofs needs it.
 func (s *Server) fullControlProof(ctx context.Context, hostID string) string {
-	if proof := hostctl.MintFor(s.opts.AuthToken, hostID, hostctl.ProofTTL); proof != "" {
+	if proof := hostctl.MintFor(s.opts.InternalAuthenticationKey, hostID, hostctl.ProofTTL); proof != "" {
 		return proof
 	}
 	base := s.pool.BaseURL()
@@ -417,14 +417,14 @@ func controlProofFailureReason(err error) string {
 // is taken at its word.
 const proofAttemptLimit = 3
 
-// authTokenFile names the file an operator drops the shared token into: the one
+// internalAuthenticationKeyFile names the file an operator drops the shared token into: the one
 // this daemon was launched with, falling back to the documented default when it
 // was launched without the flag at all.
-func (s *Server) authTokenFile() string {
-	if f := strings.TrimSpace(s.opts.AuthTokenFile); f != "" {
+func (s *Server) internalAuthenticationKeyFile() string {
+	if f := strings.TrimSpace(s.opts.InternalAuthenticationKeyFile); f != "" {
 		return f
 	}
-	return config.DefaultAuthTokenFile
+	return config.DefaultInternalAuthenticationKeyFile
 }
 
 // orderByReachable puts the members the pool has an address for first.

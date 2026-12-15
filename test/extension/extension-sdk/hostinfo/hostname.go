@@ -9,15 +9,15 @@ import (
 	"strings"
 )
 
-// HostName returns the machine's host name for display beside a service's
-// name, or "" when it cannot be read. A service VM's host name is its VM name,
+// Hostname returns the machine's hostname for display beside a service's
+// name, or "" when it cannot be read. A service VM's hostname is its VM name,
 // so a lab with several service VMs of one kind shows which one a page is from.
 // A fully qualified name keeps its first label, the VM name.
-func HostName() string {
-	return hostName(os.Hostname)
+func Hostname() string {
+	return readHostname(os.Hostname)
 }
 
-func hostName(read func() (string, error)) string {
+func readHostname(read func() (string, error)) string {
 	name, err := read()
 	if err != nil {
 		return ""

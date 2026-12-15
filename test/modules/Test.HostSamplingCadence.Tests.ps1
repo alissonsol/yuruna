@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42bb9ef7-db75-4e0a-a393-c189a531d90c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,7 +16,7 @@
     Invoke-YurunaHostSampling returns at once off Windows, so its loop is
     exercised with $IsWindows shadowed to $true inside Test.HostSampling's own
     module scope (the same technique Test.HostMetricsExporter.Tests.ps1 and
-    Test.ServiceMiscScripts.Tests.ps1 use), rather than skipped on this host:
+    Test.ServiceLifecycleScripts.Tests.ps1 use), rather than skipped on this host:
     the loop body itself touches nothing Windows-specific once its collaborators
     are mocked, so there is no reason to leave the mechanism unverified here.
 #>
@@ -148,7 +148,7 @@ Describe 'host sampler cadence' {
         Should -Invoke Start-Sleep -ModuleName Test.HostSampling -Times 1
     }
 }
-Describe 'host sampler inner loop source' {
+Describe 'host sampler inner runner source' {
     It 'does not look up the owner process or wake ten times a second inside the inner wait' {
         $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'Test.HostSampling.psm1'), [ref]$null, [ref]$null)
         $function = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-YurunaHostSampling' }, $true)

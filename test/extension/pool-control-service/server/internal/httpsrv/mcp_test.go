@@ -189,19 +189,19 @@ func TestSetPoolRepositoriesToolSharesTheRoute(t *testing.T) {
 	}
 
 	f := &fakeConfiguration{ret: configuration.Result{OK: true}}
-	res := call(f, `{"poolId":"lab","frameworkUrl":"https://x/f","projectUrl":"https://x/p"}`)
+	res := call(f, `{"poolID":"lab","frameworkUrl":"https://x/f","projectUrl":"https://x/p"}`)
 	if res["error"] != nil || f.lastCall != "SetPoolRepositories" || strings.Join(f.lastArgs, " ") != "lab https://x/f https://x/p" {
 		t.Fatalf("set: %v, forwarded %s %q", res, f.lastCall, f.lastArgs)
 	}
 
 	f = &fakeConfiguration{ret: configuration.Result{OK: true}}
-	res = call(f, `{"poolId":"lab"}`)
+	res = call(f, `{"poolID":"lab"}`)
 	if res["error"] != nil || f.lastCall != "ClearPoolRepositories" || strings.Join(f.lastArgs, " ") != "lab" {
 		t.Fatalf("clear: %v, forwarded %s %q", res, f.lastCall, f.lastArgs)
 	}
 
 	f = &fakeConfiguration{ret: configuration.Result{OK: true}}
-	res = call(f, `{"poolId":"lab","name":"x","frameworkUrl":"https://x/f","projectUrl":"https://x/p"}`)
+	res = call(f, `{"poolID":"lab","name":"x","frameworkUrl":"https://x/f","projectUrl":"https://x/p"}`)
 	errObj, _ := res["error"].(map[string]any)
 	if msg, _ := errObj["message"].(string); !strings.Contains(msg, "unsupported argument name") || f.lastCall != "" {
 		t.Fatalf("an unknown argument must be refused before the route runs: %v, called %q", res, f.lastCall)
@@ -228,7 +228,7 @@ func TestMcpToolSurfacesARouteFailure(t *testing.T) {
 // a repeated key keeps only its last value there -- and never echoes a key
 // name that is not shaped like one.
 func TestStrictStringArgsRefusesWhatAMapDecodeHides(t *testing.T) {
-	required, optional := []string{"hostId", "requestId", "tier"}, []string{"maxRung"}
+	required, optional := []string{"hostID", "requestId", "tier"}, []string{"maxRung"}
 	longName := strings.Repeat("x", 200)
 	cases := map[string]struct {
 		args    string
@@ -236,28 +236,28 @@ func TestStrictStringArgsRefusesWhatAMapDecodeHides(t *testing.T) {
 		inMsg   string
 		notMsg  string
 	}{
-		"valid":                {`{"hostId":"h","requestId":"r","tier":"restart","maxRung":"probe"}`, false, "", ""},
-		"optional omitted":     {`{"hostId":"h","requestId":"r","tier":"restart"}`, false, "", ""},
-		"repeated key":         {`{"hostId":"h","requestId":"r","tier":"full","tier":"restart"}`, true, "tier is given more than once", ""},
-		"repeated optional":    {`{"hostId":"h","requestId":"r","tier":"restart","maxRung":"probe","maxRung":"reclaim"}`, true, "maxRung is given more than once", ""},
-		"unknown key":          {`{"hostId":"h","requestId":"r","tier":"restart","force":"true"}`, true, "unsupported argument force", ""},
-		"unbounded key name":   {`{"hostId":"h","requestId":"r","tier":"restart","` + longName + `":"x"}`, true, "unsupported argument " + repairFieldNamePlaceholder, longName},
+		"valid":                {`{"hostID":"h","requestId":"r","tier":"restart","maxRung":"probe"}`, false, "", ""},
+		"optional omitted":     {`{"hostID":"h","requestId":"r","tier":"restart"}`, false, "", ""},
+		"repeated key":         {`{"hostID":"h","requestId":"r","tier":"full","tier":"restart"}`, true, "tier is given more than once", ""},
+		"repeated optional":    {`{"hostID":"h","requestId":"r","tier":"restart","maxRung":"probe","maxRung":"reclaim"}`, true, "maxRung is given more than once", ""},
+		"unknown key":          {`{"hostID":"h","requestId":"r","tier":"restart","force":"true"}`, true, "unsupported argument force", ""},
+		"unbounded key name":   {`{"hostID":"h","requestId":"r","tier":"restart","` + longName + `":"x"}`, true, "unsupported argument " + repairFieldNamePlaceholder, longName},
 		"markup in a key name": {`{"<b>force</b>":"x"}`, true, "unsupported argument " + repairFieldNamePlaceholder, "<b>"},
-		"non-string value":     {`{"hostId":"h","requestId":"r","tier":"restart","maxRung":2}`, true, "maxRung must be a string", ""},
-		"object value":         {`{"hostId":{"a":"b"},"requestId":"r","tier":"restart"}`, true, "hostId must be a string", ""},
-		"not an object":        {`["hostId","h"]`, true, "object of strings", ""},
+		"non-string value":     {`{"hostID":"h","requestId":"r","tier":"restart","maxRung":2}`, true, "maxRung must be a string", ""},
+		"object value":         {`{"hostID":{"a":"b"},"requestId":"r","tier":"restart"}`, true, "hostID must be a string", ""},
+		"not an object":        {`["hostID","h"]`, true, "object of strings", ""},
 		"null":                 {`null`, true, "object of strings", ""},
-		"trailing data":        {`{"hostId":"h","requestId":"r","tier":"restart"} {"force":"true"}`, true, "object of strings", ""},
-		"truncated":            {`{"hostId":"h","requestId":"r","tier":`, true, "object of strings", ""},
-		"missing required":     {`{"hostId":"h","tier":"restart"}`, true, "requestId is required", ""},
-		"no arguments":         {``, true, "hostId is required", ""},
+		"trailing data":        {`{"hostID":"h","requestId":"r","tier":"restart"} {"force":"true"}`, true, "object of strings", ""},
+		"truncated":            {`{"hostID":"h","requestId":"r","tier":`, true, "object of strings", ""},
+		"missing required":     {`{"hostID":"h","tier":"restart"}`, true, "requestId is required", ""},
+		"no arguments":         {``, true, "hostID is required", ""},
 	}
 	for name, c := range cases {
 		out, err := strictStringArgs(json.RawMessage(c.args), required, optional)
 		if !c.refused {
 			if err != nil {
 				t.Errorf("%s: refused: %v", name, err)
-			} else if out["hostId"] != "h" || out["tier"] != "restart" {
+			} else if out["hostID"] != "h" || out["tier"] != "restart" {
 				t.Errorf("%s: out = %v", name, out)
 			}
 			continue

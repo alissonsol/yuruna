@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 423b72a7-afb9-44a7-8fef-2acb7cbf69b0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,7 +44,7 @@
         the right failure: a host that needs a password needs hands on it,
         and so would a host with a broken network.
 
-    Deliberately scoped to the per-cycle runner path. Setup-time elevation
+    Deliberately scoped to the cycle worker path. Setup-time elevation
     (bridge construction via nmcli/netplan in Enable-TestAutomation, the
     poolStorage mount drop-in via Set-PoolStorageSudoers) belongs to the
     interactive scripts that own it and is not re-litigated here.
@@ -74,8 +74,8 @@ $script:ElevationManifest = @{
 function Get-RunnerElevationCommand {
     <#
     .SYNOPSIS
-        The fully-qualified commands the per-cycle runner may need to run under
-        sudo on this host type, each with the reason shown to the operator.
+        The fully-qualified commands the cycle worker may need to run under
+        sudo on this host platform, each with the reason shown to the operator.
     .DESCRIPTION
         Prefers a host driver's own Get-HostElevationCommand when one is
         exported (the list is driver knowledge, and a driver that grows a new
@@ -92,7 +92,7 @@ function Get-RunnerElevationCommand {
     #>
     [CmdletBinding()]
     [OutputType([hashtable[]])]
-    param([Parameter(Mandatory)][string]$HostType)
+    param([Parameter(Mandatory)][string]$HostPlatform)
 
     if (Get-Command Get-HostElevationCommand -ErrorAction SilentlyContinue) {
         try {
@@ -102,7 +102,7 @@ function Get-RunnerElevationCommand {
             Write-Verbose "Get-HostElevationCommand failed; using the built-in manifest: $($_.Exception.Message)"
         }
     }
-    $entries = @($script:ElevationManifest[$HostType])
+    $entries = @($script:ElevationManifest[$HostPlatform])
     if (-not $entries) { return [hashtable[]]@() }
 
     return [hashtable[]]@(foreach ($e in $entries) {
@@ -125,7 +125,7 @@ function Test-RunnerElevationReady {
         runner exactly as stoppable as before while a redundant re-install only
         costs one prompt.
 
-        An empty command list is READY: a host type with no per-cycle elevation
+        An empty command list is READY: a host platform with no per-cycle elevation
         surface (macOS, Windows) has nothing to assert.
     #>
     [CmdletBinding()]
@@ -255,7 +255,7 @@ function Install-RunnerSudoers {
     try {
         $spec.Rule | & sudo -p (Get-YurunaSudoPrompt -Reason "install $($spec.File) for unattended cycles") tee $spec.File | Out-Null
         if ($LASTEXITCODE -ne 0) {
-            return @{ Action = 'failed'; Message = (Format-YurunaOperatorMessage -Key 'runner.operator_17e3671adc2cd21c' -Arguments @{ file = "$($spec.File)"; lASTEXITCODE = "$LASTEXITCODE" }); Spec = $spec }
+            return @{ Action = 'failed'; Message = (Format-YurunaOperatorMessage -Key 'runner.operator_17e3671adc2cd21c' -Arguments @{ file = "$($spec.File)"; lastExitCode = "$LASTEXITCODE" }); Spec = $spec }
         }
         & sudo chmod 0440 $spec.File | Out-Null
         $chmodRc   = $LASTEXITCODE
@@ -297,12 +297,12 @@ function Assert-RunnerElevation {
     [CmdletBinding()]
     [OutputType([bool])]
     param(
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [switch]$NonInteractive
     )
     if (-not $IsLinux) { return $true }
 
-    $commands = @(Get-RunnerElevationCommand -HostType $HostType)
+    $commands = @(Get-RunnerElevationCommand -HostPlatform $HostPlatform)
     if ($commands.Count -eq 0) { return $true }
     if (Test-RunnerElevationReady -Command $commands) { return $true }
 
@@ -336,7 +336,7 @@ function Assert-RunnerElevation {
     Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_e32f750d74cf5f68')
     Write-Host '========'
     Write-Host ''
-    Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_ca23e4cc60d56e37' -Arguments @{ hostType = "$HostType" })
+    Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_ca23e4cc60d56e37' -Arguments @{ hostPlatform = "$HostPlatform" })
     Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_eda94c82a5f42c6c' -Arguments @{ determined = "$(if ($user) { $user } else { '(could not be determined)' })" })
     Write-Host ''
     Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_bb7aca237986c9d3')

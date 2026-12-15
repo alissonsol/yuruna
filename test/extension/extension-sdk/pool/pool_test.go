@@ -67,11 +67,11 @@ const twoHostStatus = `{
   "pool": "default",
   "lastPollUtc": "2026-08-03T12:00:00Z",
   "hosts": [
-    {"hostId":"aaa","baseUrl":"http://10.0.0.5:8080/","control":"ready","reachable":true,
+    {"hostID":"aaa","baseUrl":"http://10.0.0.5:8080/","control":"ready","reachable":true,
      "stashBaseUrl":"http://10.0.0.9",
      "extensionTargets":{"stash-service":"http://10.0.0.9","pool-control-service":"http://10.0.0.11"},
-     "status":{"hostId":"aaa","host":"host.windows.hyper-v","overallStatus":"PASS"}},
-    {"hostId":"bbb","baseUrl":"http://10.0.0.6:8080","control":"none","reachable":false}
+     "status":{"hostID":"aaa","host":"host.windows.hyper-v","overallStatus":"PASS"}},
+    {"hostID":"bbb","baseUrl":"http://10.0.0.6:8080","control":"none","reachable":false}
   ]
 }`
 
@@ -94,8 +94,8 @@ func TestStatusDecodesTheHostView(t *testing.T) {
 	if h.Control != ControlReady {
 		t.Errorf("control = %q, want %q", h.Control, ControlReady)
 	}
-	if h.HostType() != "windows.hyper-v" {
-		t.Errorf("hostType = %q, want windows.hyper-v", h.HostType())
+	if h.HostPlatform() != "windows.hyper-v" {
+		t.Errorf("hostPlatform = %q, want windows.hyper-v", h.HostPlatform())
 	}
 	// The trailing slash is trimmed so a caller composing "<base>/path" cannot
 	// produce a double slash.
@@ -106,13 +106,13 @@ func TestStatusDecodesTheHostView(t *testing.T) {
 		t.Errorf("stashBaseUrl = %q, want the separate stash service", h.StashServiceBaseURL)
 	}
 	if missing, _ := s.Host("zzz"); missing.HostID != "" {
-		t.Errorf("an unknown hostId resolved to %+v", missing)
+		t.Errorf("an unknown hostID resolved to %+v", missing)
 	}
 	// A host the aggregator could not reach has no status, so its type is not
 	// known -- reported as unknown rather than guessed at.
-	types, unknown := s.HostTypes()
+	types, unknown := s.HostPlatforms()
 	if len(types) != 1 || types[0] != "windows.hyper-v" || unknown != 1 {
-		t.Errorf("HostTypes = %v (unknown %d), want [windows.hyper-v] with 1 unknown", types, unknown)
+		t.Errorf("HostPlatforms = %v (unknown %d), want [windows.hyper-v] with 1 unknown", types, unknown)
 	}
 }
 
@@ -120,7 +120,7 @@ func TestStatusDecodesTheHostView(t *testing.T) {
 // who answered, and a UI renders what it gets as a link.
 func TestPoisonedURLFieldsAreDropped(t *testing.T) {
 	agg := newFakeAggregator(t)
-	agg.statusBody = `{"hosts":[{"hostId":"aaa",
+	agg.statusBody = `{"hosts":[{"hostID":"aaa",
 	  "baseUrl":"javascript:alert(1)",
 	  "stashBaseUrl":"data:text/html,<script>",
 	  "extensionTargets":{"stash-service":"javascript:alert(2)","pool-control-service":"http://10.0.0.11"}}]}`
@@ -195,9 +195,9 @@ func TestHandoverHostAuthenticatesAndInvalidatesStatusCache(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/pool-status", func(w http.ResponseWriter, _ *http.Request) {
 		if handed.Load() {
-			_, _ = w.Write([]byte(`{"hosts":[{"hostId":"new"}]}`))
+			_, _ = w.Write([]byte(`{"hosts":[{"hostID":"new"}]}`))
 		} else {
-			_, _ = w.Write([]byte(`{"hosts":[{"hostId":"old"},{"hostId":"new"}]}`))
+			_, _ = w.Write([]byte(`{"hosts":[{"hostID":"old"},{"hostID":"new"}]}`))
 		}
 	})
 	mux.HandleFunc("POST /api/v1/handover-host", func(w http.ResponseWriter, r *http.Request) {
@@ -242,7 +242,7 @@ func TestHandoverHostDoesNotDowngradeBearerAfterTLSFailure(t *testing.T) {
 func TestExtensionHostAnswersOneAreaAndDistinguishesNotServed(t *testing.T) {
 	agg := newFakeAggregator(t)
 	agg.extBody = `{"area":"stash-service","host":"10.0.0.9","target":"http://10.0.0.9",
-	  "hostId":"aaa","source":"announce","healthy":true}`
+	  "hostID":"aaa","source":"announce","healthy":true}`
 	c := New(Options{BaseURL: agg.srv.URL, CacheTTL: NoCache})
 
 	e, err := c.ExtensionHost(context.Background(), "stash-service")
@@ -347,12 +347,12 @@ func TestExtensionTargetResolvesThroughTheSnapshot(t *testing.T) {
 // pool-status has no row for it; its areas resolve through the registry.
 const syzygyRegistry = `{
   "pool": "default",
-  "areas": {"stash-service": {"area":"stash-service","host":"10.0.0.30","target":"http://10.0.0.30","hostId":"syz","source":"registration"}},
+  "areas": {"stash-service": {"area":"stash-service","host":"10.0.0.30","target":"http://10.0.0.30","hostID":"syz","source":"registration"}},
   "services": [
-    {"area":"pool-control-service","host":"","target":"","hostId":"syz","source":"registration",
+    {"area":"pool-control-service","host":"","target":"","hostID":"syz","source":"registration",
      "suppressed":true,"suppressedTarget":"http://10.0.0.31","suppressReason":"not yet confirmed by the pool"},
-    {"area":"stash-service","host":"10.0.0.30","target":"http://10.0.0.30","hostId":"syz","source":"registration"},
-    {"area":"stash-service","host":"10.0.0.40","target":"javascript:alert(1)","hostId":"poison","source":"announce"}
+    {"area":"stash-service","host":"10.0.0.30","target":"http://10.0.0.30","hostID":"syz","source":"registration"},
+    {"area":"stash-service","host":"10.0.0.40","target":"javascript:alert(1)","hostID":"poison","source":"announce"}
   ]
 }`
 
@@ -460,7 +460,7 @@ func TestAnOldAggregatorPayloadIsNotRemoteUsable(t *testing.T) {
 // Control string keeps its old shape beside it.
 func TestANewPayloadRoundTripsTheRepairCapability(t *testing.T) {
 	agg := newFakeAggregator(t)
-	agg.statusBody = `{"pool":"default","hosts":[{"hostId":"aaa","control":"ready",
+	agg.statusBody = `{"pool":"default","hosts":[{"hostID":"aaa","control":"ready",
 	  "repair":{"protocol":1,"availability":"available","ceiling":"start-if-stopped","remote":"provisioned","state":"idle","observedUnixMs":1900000000000,"ageSeconds":12}}]}`
 	c := New(Options{BaseURL: agg.srv.URL, CacheTTL: NoCache})
 	s, err := c.Status(context.Background())

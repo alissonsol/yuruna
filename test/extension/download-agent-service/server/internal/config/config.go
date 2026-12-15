@@ -50,15 +50,15 @@ const (
 	// DefaultSingleDownloadLimit is the primary attempt's exclusive head start.
 	DefaultSingleDownloadLimit = 3 * time.Hour
 
-	// DefaultAuthTokenFile holds the internal authentication key accepted as a
+	// DefaultInternalAuthenticationKeyFile holds the internal authentication key accepted as a
 	// bearer on the gated routes.
-	DefaultAuthTokenFile = "/etc/yuruna/internal-auth.key"
+	DefaultInternalAuthenticationKeyFile = "/etc/yuruna/internal-auth.key"
 
-	// LegacyAuthTokenFile is the key file path a guest built earlier still
+	// LegacyInternalAuthenticationKeyFile is the key file path a guest built earlier still
 	// carries. Read only when the default path is absent and the operator named
 	// no path of their own, so a service VM that predates the current layout
 	// keeps its bearer route working until it is rebuilt.
-	LegacyAuthTokenFile = "/etc/yuruna/lab-auth.token"
+	LegacyInternalAuthenticationKeyFile = "/etc/yuruna/lab-auth.token"
 )
 
 const (

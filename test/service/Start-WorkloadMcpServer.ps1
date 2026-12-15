@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4268b6f2-a206-40de-9e3a-3d9e2964a4d6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -54,14 +54,14 @@ param(
 
 # --- REGION: Initialize service runtime
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking 3>$null 4>$null 5>$null 6>$null
-Import-Module (Join-Path $PSScriptRoot '../modules/Test.YurunaDir.psm1') -DisableNameChecking 3>$null 4>$null 5>$null 6>$null
+Import-Module (Join-Path $PSScriptRoot '../modules/Test.YurunaDirectory.psm1') -DisableNameChecking 3>$null 4>$null 5>$null 6>$null
 Import-Module (Join-Path $PSScriptRoot '../modules/Test.LocalizationExchange.psm1') -DisableNameChecking 3>$null 4>$null 5>$null 6>$null
 Import-Module (Join-Path $PSScriptRoot '../modules/Test.WorkloadProtocol.psm1') -DisableNameChecking 3>$null 4>$null 5>$null 6>$null
 
 $ErrorActionPreference = 'Stop'
 
 if (-not $RepoRoot) { $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
-if (-not $WorkerScript) { $WorkerScript = Join-Path $PSScriptRoot 'Invoke-WorkloadSession.ps1' }
+if (-not $WorkerScript) { $WorkerScript = Join-Path $PSScriptRoot 'Start-WorkloadSessionWorker.ps1' }
 $script:RepoRoot = $RepoRoot
 # The script parameters the loop reads when it builds its own state. The
 # session root stays empty here: dot-sourcing the script creates no folder.
@@ -205,7 +205,7 @@ function Get-WorkloadMcpRunField {
     return $null
 }
 
-function Test-WorkloadMcpArgument {
+function Get-WorkloadMcpArgumentError {
     <#
     .SYNOPSIS
         $null for arguments a tool accepts; otherwise one line naming the problem.
@@ -694,7 +694,7 @@ function Send-WorkloadMcpNextCall {
         $null = & $worker.Send $line
         $State.InFlight = @{ Id = $id; Entry = $entry; Abandoned = $false }
         if ($null -ne $record) {
-            $record.RequestId = $id
+            $record.RequestID = $id
             $record.Dispatched = $true
         }
         Write-WorkloadMcpServerLog -State $State -EventName 'frame-out' -Data ([ordered]@{ type = 'request'; id = $id; method = $entry.Method; length = $line.Length })
@@ -787,7 +787,7 @@ function Close-WorkloadMcpSession {
     if ($null -ne $State.Worker -and $null -ne $inFlight -and $inFlight.Entry.Route -ceq 'operation') {
         $record = $State.Operations[$inFlight.Entry.OperationId]
         if ($null -ne $record -and $record.State -ceq 'running') {
-            Send-WorkloadMcpFrame -State $State -Frame ([ordered]@{ type = 'cancel'; id = $record.RequestId })
+            Send-WorkloadMcpFrame -State $State -Frame ([ordered]@{ type = 'cancel'; id = $record.RequestID })
             $record.State = 'canceling'
             Write-WorkloadMcpServerLog -State $State -EventName 'operation' -Data ([ordered]@{ operationId = $record.Id; state = 'canceling' })
         }
@@ -1156,7 +1156,7 @@ function Invoke-WorkloadMcpQueuedRoute {
     Send-WorkloadMcpNextCall -State $State
 }
 
-function Invoke-WorkloadMcpStartRoute {
+function Open-WorkloadMcpSession {
     <#
     .SYNOPSIS
         Routes workload_session_start: joins an identical start, refuses another, or opens a session.
@@ -1238,7 +1238,7 @@ function Invoke-WorkloadMcpOperationRoute {
                 Complete-WorkloadMcpUndispatched -State $State -Record $record
                 return
             }
-            Send-WorkloadMcpFrame -State $State -Frame ([ordered]@{ type = 'cancel'; id = $record.RequestId })
+            Send-WorkloadMcpFrame -State $State -Frame ([ordered]@{ type = 'cancel'; id = $record.RequestID })
             $record.State = 'canceling'
             Write-WorkloadMcpServerLog -State $State -EventName 'operation' -Data ([ordered]@{ operationId = $operationID; state = 'canceling' })
         }
@@ -1282,7 +1282,7 @@ function Invoke-WorkloadMcpOperationRoute {
     foreach ($key in $Arguments.Keys) { if ($key -cne 'cancel') { $params[$key] = $Arguments[$key] } }
     $params['operationId'] = $operationID
     $record = @{ Id = $operationID; Tool = $Tool.Name; InputHash = $hash; State = 'running'; Result = $null; Progress = $null
-        RequestId = $null; Dispatched = $false; CreatedTicks = (Get-WorkloadMcpNow -State $State) }
+        RequestID = $null; Dispatched = $false; CreatedTicks = (Get-WorkloadMcpNow -State $State) }
     $State.Operations[$operationID] = $record
     $Added.OperationId = $operationID
     $Call.OperationId = $operationID
@@ -1320,7 +1320,7 @@ function Invoke-WorkloadMcpToolCall {
     if ($arguments -isnot [System.Collections.IDictionary]) {
         $problem = Get-YurunaJsonSchemaError -Json (ConvertTo-Json -InputObject $arguments -Compress -Depth 32) -Schema $tool.Schema
     } else {
-        $problem = Test-WorkloadMcpArgument -Tool $tool -Arguments $arguments
+        $problem = Get-WorkloadMcpArgumentError -Tool $tool -Arguments $arguments
     }
     if ($null -ne $problem) {
         Write-WorkloadMcpResponse -State $State -ID $id -HasID -ErrorCode -32602 -ErrorMessage (Format-YurunaOperatorMessage -Key 'runner.mcp_workload_invalid_arguments' -Arguments @{ name = $tool.Name; detail = $problem })
@@ -1342,7 +1342,7 @@ function Invoke-WorkloadMcpToolCall {
             $fileName = $(if ($tool.Name -ceq 'workload_journal') { 'journal.result.json' } else { 'failure.result.json' })
             Get-WorkloadMcpFileResult -State $State -Call $call -FileName $fileName
         }
-        'start' { Invoke-WorkloadMcpStartRoute -State $State -Call $call -Arguments $arguments -Added $Added }
+        'start' { Open-WorkloadMcpSession -State $State -Call $call -Arguments $arguments -Added $Added }
         'end' {
             $answer = Close-WorkloadMcpSession -State $State -Reason 'client-request'
             if ($null -ne $answer) { $null = Send-WorkloadMcpToolResult -State $State -Call $call -Result $answer }
@@ -1664,7 +1664,7 @@ function Invoke-WorkloadMcpWorkerFrame {
             if ($null -ne $inFlight -and $inFlight.Entry.Route -ceq 'operation' -and $frame['id'] -is [string] -and $frame['id'] -ceq $inFlight.Id) {
                 $record = $State.Operations[$inFlight.Entry.OperationId]
             }
-            if ($null -eq $record -or $record.RequestId -cne $inFlight.Id) {
+            if ($null -eq $record -or $record.RequestID -cne $inFlight.Id) {
                 Write-WorkloadMcpServerLog -State $State -EventName 'progress-dropped'
                 return
             }
@@ -1970,11 +1970,13 @@ function Invoke-WorkloadMcpTimer {
     return $acted
 }
 
-function Get-WorkloadMcpWaitInterval {
+function Get-WorkloadMcpWaitIntervalMs {
     <#
     .SYNOPSIS
         Milliseconds to the nearest limit the loop must wake for, between 0 and 1000.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
+        Justification = 'Ms specifies the unit of one duration.')]
     [CmdletBinding()]
     [OutputType([int])]
     param([Parameter(Mandatory)][hashtable]$State)
@@ -2109,7 +2111,7 @@ function Invoke-WorkloadMcpLoop {
             }
             if ($null -eq $worker.ExitSeen -and $null -ne $worker.ExitTask) { $tasks.Add($worker.ExitTask) }
         }
-        $interval = Get-WorkloadMcpWaitInterval -State $State
+        $interval = Get-WorkloadMcpWaitIntervalMs -State $State
         if ($tasks.Count -gt 0) {
             $null = [Threading.Tasks.Task]::WaitAny($tasks.ToArray(), $interval)
         } else {

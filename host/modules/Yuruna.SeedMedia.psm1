@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c186c8-2569-4926-a391-ec512ef52ef8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -147,7 +147,7 @@ function Write-SeedDegradation {
         [Parameter(Mandatory)][string]$VMName,
         [Parameter(Mandatory)][ValidateSet('hostAddress', 'aggregatorUrl')][string]$Name
     )
-    Write-Warning (Format-YurunaOperatorMessage -Key 'host.service_seed_degraded' -Arguments @{ vMName = $VMName; name = $Name })
+    Write-Warning (Format-YurunaOperatorMessage -Key 'host.service_seed_degraded' -Arguments @{ vmName = $VMName; name = $Name })
     Write-Output "YURUNA_SEED_DEGRADED=$Name"
 }
 

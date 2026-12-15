@@ -232,7 +232,7 @@ func TestDownloadVerifyPromoteCommitRoundTrip(t *testing.T) {
 	srv := originServer(t, "img.iso", body, sha, "Thu, 23 Jul 2026 09:14:02 GMT")
 
 	a := newTestAgent(t, Options{PoolDir: t.TempDir(), AgentVersion: "2026.10.30"})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	res := Resolved{
 		Family: FamilyUbuntuISO, UpstreamFilename: "img.iso",
 		SourceURL: srv.URL + "/img.iso", ChecksumURL: srv.URL + "/SHA256SUMS",
@@ -277,7 +277,7 @@ func TestDownloadVerifyPromoteCommitRoundTrip(t *testing.T) {
 	}
 	stamp := fixedNow.UTC().Format(rfc3339)
 	err = a.store.Commit(id, gen, Sidecar{
-		ImageKey: id.ImageKey, HostType: id.HostType, Arch: id.Arch, Variant: id.Variant,
+		ImageKey: id.ImageKey, HostPlatform: id.HostPlatform, Arch: id.Arch, Variant: id.Variant,
 		SourceURL: res.SourceURL, UpstreamFilename: res.UpstreamFilename,
 		ByteCount: written, LastModified: lastMod, SHA256: gotSHA,
 		ChecksumVerdict: verdict, DownloadedAt: stamp, LastVerifiedAt: stamp,
@@ -295,9 +295,9 @@ func TestDownloadVerifyPromoteCommitRoundTrip(t *testing.T) {
 		t.Fatalf("state = %q, want fresh", entry.State)
 	}
 	// The advertised URL is the byte route for this generation and carries no
-	// query string: the identity that names bytes is (hostType, imageKey,
+	// query string: the identity that names bytes is (hostPlatform, imageKey,
 	// generation), and a client is expected to fetch exactly what it is handed.
-	if got, want := entry.FileURL, "/api/v1/images/"+id.HostType+"/"+id.ImageKey+"/file/"+url.PathEscape(gen); got != want {
+	if got, want := entry.FileURL, "/api/v1/images/"+id.HostPlatform+"/"+id.ImageKey+"/file/"+url.PathEscape(gen); got != want {
 		t.Fatalf("fileUrl = %q, want %q", got, want)
 	}
 	if strings.Contains(entry.FileURL, "?") {
@@ -342,7 +342,7 @@ func TestUnpublishedChecksumIsASoftPass(t *testing.T) {
 
 func TestEnsureAnswersImmediatelyWhenTheHostAlreadyHoldsTheBytes(t *testing.T) {
 	a := newTestAgent(t, Options{PoolDir: t.TempDir()})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	// Deliberately stamped stale, to prove the local-current answer is
 	// independent of freshness age.
 	mustCommit(t, a.store, id, "img.iso", "1111111111111111", 42, fixedNow.Add(-72*time.Hour))
@@ -358,7 +358,7 @@ func TestEnsureAnswersImmediatelyWhenTheHostAlreadyHoldsTheBytes(t *testing.T) {
 
 func TestEnsureMatchesOnFilenameAndSizeWhenNoHashIsSent(t *testing.T) {
 	a := newTestAgent(t, Options{PoolDir: t.TempDir()})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	mustCommit(t, a.store, id, "img.iso", "2222222222222222", 42, fixedNow)
 
 	res := a.Ensure(fixedNow, id, Fingerprint{Filename: "img.iso", ByteCount: 42})
@@ -373,7 +373,7 @@ func TestEnsureMatchesOnFilenameAndSizeWhenNoHashIsSent(t *testing.T) {
 
 func TestEnsureServesTheFreshEntryWithoutStartingWork(t *testing.T) {
 	a := newTestAgent(t, Options{PoolDir: t.TempDir()})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	mustCommit(t, a.store, id, "img.iso", "3333333333333333", 42, fixedNow.Add(-time.Hour))
 
 	res := a.Ensure(fixedNow, id, Fingerprint{})
@@ -387,7 +387,7 @@ func TestEnsureServesTheFreshEntryWithoutStartingWork(t *testing.T) {
 
 func TestEnsureServesThePreviousGenerationWhileStale(t *testing.T) {
 	a := newTestAgent(t, Options{PoolDir: t.TempDir()})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	gen := mustCommit(t, a.store, id, "img.iso", "4444444444444444", 42, fixedNow.Add(-48*time.Hour))
 
 	// A refresh that is already running is joined, never duplicated, and holding
@@ -420,7 +420,7 @@ func TestEnsureServesThePreviousGenerationWhileStale(t *testing.T) {
 
 func TestStaleEnsureInLeaseReadOnlyModeClaimsNoRefresh(t *testing.T) {
 	a := newTestAgent(t, Options{PoolDir: t.TempDir()})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	mustCommit(t, a.store, id, "img.iso", "8888888888888888", 42, fixedNow.Add(-48*time.Hour))
 	writeLease(t, a.lease.Path, Lease{HostID: "another-agent", RenewedAtUTC: fixedNow.UTC().Format(rfc3339)})
 	if _, _, err := a.lease.Renew(fixedNow); err != nil {
@@ -445,7 +445,7 @@ func TestStaleEnsureInLeaseReadOnlyModeClaimsNoRefresh(t *testing.T) {
 func TestAFailedFirstDownloadIsReportedFailedAndNotRestartedEveryPoll(t *testing.T) {
 	ft := &failingTransport{err: errors.New("dial tcp: connection refused")}
 	a := newTestAgent(t, Options{PoolDir: t.TempDir(), Transport: ft})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 
 	drain := func() {
 		if f, live := a.flights.Lookup(id.Key()); live {
@@ -500,7 +500,7 @@ func TestUnmountedPoolIsUnavailableAndCreatesNothing(t *testing.T) {
 	if st := a.Status(fixedNow); st.PoolAvailable {
 		t.Fatalf("status = %+v, want poolAvailable false", st)
 	}
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	res := a.Ensure(fixedNow, id, Fingerprint{})
 	if res.HTTPStatus != http.StatusServiceUnavailable || res.Reason != ReasonPoolUnavailable {
 		t.Fatalf("ensure = %+v, want 503 pool-unavailable so hosts fall back", res)
@@ -515,7 +515,7 @@ func TestUnmountedPoolIsUnavailableAndCreatesNothing(t *testing.T) {
 
 func TestEnsureRefusesWhenThePoolIsUnavailable(t *testing.T) {
 	a := newTestAgent(t, Options{PoolDir: ""})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	res := a.Ensure(fixedNow, id, Fingerprint{})
 	if res.HTTPStatus != http.StatusServiceUnavailable || res.Reason != ReasonPoolUnavailable {
 		t.Fatalf("ensure = %+v, want 503 pool-unavailable so hosts fall back", res)
@@ -524,7 +524,7 @@ func TestEnsureRefusesWhenThePoolIsUnavailable(t *testing.T) {
 
 func TestEnsureRefusesAnUnsupportedFamily(t *testing.T) {
 	a := newTestAgent(t, Options{PoolDir: t.TempDir()})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: "guest.no.such.family", Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: "guest.no.such.family", Arch: ArchAMD64, Variant: VariantStable}
 	res := a.Ensure(fixedNow, id, Fingerprint{})
 	if res.HTTPStatus != http.StatusNotFound || res.Reason != ReasonUnsupported {
 		t.Fatalf("ensure = %+v, want 404 unsupported-image", res)
@@ -537,7 +537,7 @@ func TestEnsureDefersAFirstDownloadInLeaseReadOnlyMode(t *testing.T) {
 	if _, _, err := a.lease.Renew(fixedNow); err != nil {
 		t.Fatal(err)
 	}
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	res := a.Ensure(fixedNow, id, Fingerprint{})
 	if res.HTTPStatus != http.StatusServiceUnavailable || res.Reason != ReasonLeaseReadOnly {
 		t.Fatalf("ensure = %+v, want 503 lease-read-only", res)
@@ -549,7 +549,7 @@ func TestEnsureDefersAFirstDownloadInLeaseReadOnlyMode(t *testing.T) {
 
 func TestDeleteCancelsTheInFlightDownload(t *testing.T) {
 	a := newTestAgent(t, Options{PoolDir: t.TempDir()})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	mustCommit(t, a.store, id, "img.iso", "5555555555555555", 8, fixedNow)
 
 	observed := make(chan struct{})
@@ -580,10 +580,10 @@ func TestCatalogSynthesizesAbsentRowsForTheStableFamilies(t *testing.T) {
 		Fido:    FidoConfig{Script: filepath.Join(t.TempDir(), "Fido.ps1")},
 	})
 	images, totals := a.Catalog(fixedNow)
-	// Three host types x four stable families, plus a row for every best-effort
-	// family the host type can use, so the operator always has a row to act on
+	// Three host platforms x four stable families, plus a row for every best-effort
+	// family the host platform can use, so the operator always has a row to act on
 	// even before the first seed pass.
-	want := len(CatalogTargets(HostTypes))
+	want := len(CatalogTargets(HostPlatforms))
 	if len(images) != want {
 		t.Fatalf("catalog has %d rows, want %d", len(images), want)
 	}
@@ -591,10 +591,10 @@ func TestCatalogSynthesizesAbsentRowsForTheStableFamilies(t *testing.T) {
 		switch {
 		case img.ImageKey == KeyWindows11:
 			if img.State != StateUnavailable || img.UnavailableReason == "" {
-				t.Fatalf("row %s/%s = %q (%q), want an explained unavailable", img.HostType, img.ImageKey, img.State, img.UnavailableReason)
+				t.Fatalf("row %s/%s = %q (%q), want an explained unavailable", img.HostPlatform, img.ImageKey, img.State, img.UnavailableReason)
 			}
 		case img.State != StateAbsent:
-			t.Fatalf("row %s/%s state = %q, want absent", img.HostType, img.ImageKey, img.State)
+			t.Fatalf("row %s/%s state = %q, want absent", img.HostPlatform, img.ImageKey, img.State)
 		}
 	}
 	if totals.Bytes != 0 || totals.Images != 0 {
@@ -602,9 +602,9 @@ func TestCatalogSynthesizesAbsentRowsForTheStableFamilies(t *testing.T) {
 	}
 }
 
-func TestCatalogTotalsSplitCurrentAndPreviousPerHostType(t *testing.T) {
+func TestCatalogTotalsSplitCurrentAndPreviousPerHostPlatform(t *testing.T) {
 	a := newTestAgent(t, Options{PoolDir: t.TempDir()})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	mustCommit(t, a.store, id, "img.iso", "6666666666666666", 100, fixedNow.Add(-time.Hour))
 	mustCommit(t, a.store, id, "img.iso", "7777777777777777", 250, fixedNow)
 
@@ -612,8 +612,8 @@ func TestCatalogTotalsSplitCurrentAndPreviousPerHostType(t *testing.T) {
 	if totals.CurrentBytes != 250 || totals.PreviousBytes != 100 || totals.Bytes != 350 {
 		t.Fatalf("totals = %+v, want current=250 previous=100 bytes=350", totals)
 	}
-	if totals.ByHostType[HostTypeKVM] != 350 {
-		t.Fatalf("per-hostType subtotal = %d, want 350", totals.ByHostType[HostTypeKVM])
+	if totals.ByHostPlatform[HostPlatformKVM] != 350 {
+		t.Fatalf("per-hostPlatform subtotal = %d, want 350", totals.ByHostPlatform[HostPlatformKVM])
 	}
 	if totals.Images != 1 {
 		t.Fatalf("images = %d, want 1", totals.Images)
@@ -623,7 +623,7 @@ func TestCatalogTotalsSplitCurrentAndPreviousPerHostType(t *testing.T) {
 func TestScanOnceSweepsStagingAndRecordsCadence(t *testing.T) {
 	poolDir := t.TempDir()
 	a := newTestAgent(t, Options{PoolDir: poolDir, AutoSeed: false, ScanInterval: 15 * time.Minute})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	staged, err := a.store.NewStagingPath(id, "img.iso")
 	if err != nil {
 		t.Fatal(err)
@@ -714,7 +714,7 @@ func TestRefreshRecordsTheProbedSizeAndTheResolvedVariant(t *testing.T) {
 	body := []byte("a stand-in for the ISO the daily tree does not carry today")
 	a := newTestAgent(t, Options{PoolDir: t.TempDir(), Transport: ubuntuFixture(t, body, false, 0), AgentVersion: "2026.10.30"})
 	// daily was asked for; only stable resolves, so the fallback fires.
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantDaily}
 
 	if err := a.refreshNow(context.Background(), id, &Progress{}); err != nil {
 		t.Fatalf("refreshNow: %v", err)
@@ -760,7 +760,7 @@ func TestADownloadShorterThanTheProbeIsRefused(t *testing.T) {
 	// The origin advertises more than it serves, so the promoted artifact would
 	// be short and its byteCount would never match a later probe.
 	a := newTestAgent(t, Options{PoolDir: t.TempDir(), Transport: ubuntuFixture(t, body, false, len(body)+4096)})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 
 	if err := a.refreshNow(context.Background(), id, &Progress{}); err == nil {
 		t.Fatal("a download shorter than the probed size must be refused, not promoted")
@@ -876,13 +876,13 @@ func TestRunReleasesTheLeaseOnItsWayOut(t *testing.T) {
 
 func TestForceRefreshRefusesWhatItCannotDo(t *testing.T) {
 	unavailable := newTestAgent(t, Options{PoolDir: ""})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	if _, err := unavailable.ForceRefresh(id); err == nil {
 		t.Error("force refresh with no pool must refuse")
 	}
 
 	a := newTestAgent(t, Options{PoolDir: t.TempDir()})
-	bad := ImageID{HostType: HostTypeKVM, ImageKey: "guest.no.such.family", Arch: ArchAMD64, Variant: VariantStable}
+	bad := ImageID{HostPlatform: HostPlatformKVM, ImageKey: "guest.no.such.family", Arch: ArchAMD64, Variant: VariantStable}
 	if _, err := a.ForceRefresh(bad); err == nil {
 		t.Error("force refresh of a family with no resolver must refuse")
 	}
@@ -903,7 +903,7 @@ func TestReadOnlyAgentDoesNotSweepSharedStaging(t *testing.T) {
 	if ro, _, err := holder.lease.Renew(fixedNow); err != nil || ro {
 		t.Fatalf("holder lease: %t %v", ro, err)
 	}
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	path, err := holder.store.NewStagingPath(id, "live.iso")
 	if err != nil {
 		t.Fatal(err)
@@ -954,7 +954,7 @@ func TestCopyStreamStopsOneBytePastTheProbedSize(t *testing.T) {
 // leave a pointer naming a file that is gone.
 func TestAFollowerNeitherDeletesNorPrunes(t *testing.T) {
 	a := newTestAgent(t, Options{PoolDir: t.TempDir()})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	previous := mustCommit(t, a.store, id, "img.iso", "1212121212121212", 8, fixedNow.Add(-time.Hour))
 	current := mustCommit(t, a.store, id, "img.iso", "3434343434343434", 8, fixedNow)
 	writeLease(t, a.lease.Path, Lease{HostID: "another-agent", RenewedAtUTC: fixedNow.UTC().Format(rfc3339)})
@@ -982,7 +982,7 @@ func TestAFollowerNeitherDeletesNorPrunes(t *testing.T) {
 // the delete is removing.
 func TestNothingStartsADownloadWhileADeleteRuns(t *testing.T) {
 	a := newTestAgent(t, Options{PoolDir: t.TempDir()})
-	id := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	id := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	a.mu.Lock()
 	a.deleting[id.Key()] = true
 	a.mu.Unlock()

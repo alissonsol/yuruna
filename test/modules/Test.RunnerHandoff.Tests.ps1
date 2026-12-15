@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42785eb2-7793-490d-933e-6ced2c275f4a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,11 +31,11 @@
     rendered English.
 #>
 
-# The inner loop resolves the lab-health gate, the host driver and the git and
+# The inner runner resolves the lab-health gate, the host driver and the git and
 # host-condition helpers from the global command table at call time, so the
 # recording stubs, and the counters they record into, live in the global scope.
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
-    Justification = 'The global command table is the resolution contract under test: the inner loop finds these helpers there, so the recording stubs and their counters straddle that scope.')]
+    Justification = 'The global command table is the resolution contract under test: the inner runner finds these helpers there, so the recording stubs and their counters straddle that scope.')]
 param()
 
 BeforeAll {
@@ -47,7 +47,7 @@ BeforeAll {
     Import-Module (Join-Path $script:Here 'Test.SingleFlightLock.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $script:Here 'Test.InnerSpawn.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $script:Here 'Test.SingleInstance.psm1') -Force -Global -DisableNameChecking
-    Import-Module (Join-Path $script:Here 'Test.RunnerInnerLoop.psm1') -Force -Global -DisableNameChecking
+    Import-Module (Join-Path $script:Here 'Test.InnerRunner.psm1') -Force -Global -DisableNameChecking
     $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $script:Here
     $script:Pwsh = [Environment]::ProcessPath
     $script:Work = New-YurunaTestTempDir -Prefix 'yrn-handoff'
@@ -96,7 +96,7 @@ BeforeAll {
         [OutputType([pscustomobject])]
         param([hashtable]$T, [string]$Purpose = 'new-outer', [psobject]$DesignatedOuter)
         $closed = Close-TestGate -T $T
-        $issue = @{ RequestId = $script:RequestID; Attempt = 1; RuntimeDir = $T.Runtime; Purpose = $Purpose; ExpiresInMilliseconds = 120000
+        $issue = @{ RequestID = $script:RequestID; Attempt = 1; RuntimeDir = $T.Runtime; Purpose = $Purpose; ExpiresInMilliseconds = 120000
             ExpectedGeneration = $closed.Generation; PrivateRoot = $T.Root; Confirm = $false }
         if ($DesignatedOuter) { $issue.DesignatedOuter = $DesignatedOuter }
         return (New-YurunaRunnerHandoffToken @issue)
@@ -165,7 +165,7 @@ Describe 'Runner gate states (Get-YurunaRunnerGateState)' {
         $g = Get-YurunaRunnerGateState -RuntimeDir $t.Runtime -PrivateRoot $t.Root
         Assert-Equal -Expected 'closed' -Actual $g.State
         Assert-False $g.SpawnAllowed 'closed holds spawns'
-        Assert-Equal -Expected $script:RequestID -Actual $g.RequestId
+        Assert-Equal -Expected $script:RequestID -Actual $g.RequestID
         $allowed = @(Test-YurunaRunnerSpawnAllowed -RuntimeDir $t.Runtime -PrivateRoot $t.Root)
         Assert-Equal -Expected 1 -Actual $allowed.Count -Because 'exactly one value on the success stream'
         Assert-True ($allowed[0] -is [bool] -and -not $allowed[0]) 'a single $false'
@@ -257,7 +257,7 @@ Describe 'A host repair an earlier boot left unfinished' {
         }
         $script:Boot = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
         $script:EarlierBootGate = [pscustomobject]@{
-            Orphaned = $true; RequestId = $script:RequestID
+            Orphaned = $true; RequestID = $script:RequestID
             Owner = @{ pid = 999999; startTimeUnixMs = $script:Boot - 3600000; role = 'repair-worker' }
         }
     }
@@ -278,7 +278,7 @@ Describe 'A host repair an earlier boot left unfinished' {
         $nextBoot = Invoke-YurunaRepairBootResume -Gate $script:EarlierBootGate -RepoRoot $script:Work -PrivateRoot $t.Root -BootEpochMs ($script:Boot + 86400000) -Confirm:$false
         Assert-True $nextBoot.Launched 'the next boot tries once more'
         $other = $script:EarlierBootGate.PSObject.Copy()
-        $other.RequestId = '0f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f'
+        $other.RequestID = '0f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f'
         Assert-True (Invoke-YurunaRepairBootResume -Gate $other -RepoRoot $script:Work -PrivateRoot $t.Root -BootEpochMs ($script:Boot + 86400000) -Confirm:$false).Launched 'another request gets its own attempt'
     }
     It 'leaves to the operator a gate that is not orphaned, or whose owner died in this boot or has no recorded start' {
@@ -347,14 +347,14 @@ Describe 'A host repair an earlier boot left unfinished' {
             $release = "pwsh test/lab/Invoke-HostUpdate.ps1 -Release $($script:RequestID)"
             # The catalog renderer as the module that prints the line sees it.
             $render = { param($Key, $Arguments) & (Get-Module Test.HostOperationJournal) { param($k, $a) Format-YurunaOperatorMessage -Key $k -Arguments $a } $Key $Arguments }
-            $absent = & $render 'runner.host_update_gate_controller_absent' @{ requestId = $script:RequestID; release = $release }
+            $absent = & $render 'runner.host_update_gate_controller_absent' @{ requestID = $script:RequestID; release = $release }
             Assert-Equal -Expected $absent -Actual (Format-HostUpdateGateRefusal -RequestID $script:RequestID) -Because 'no private root reads as no controller'
             Assert-Equal -Expected $absent -Actual (Format-HostUpdateGateRefusal -RequestID $script:RequestID -LockState free)
             Assert-False (Test-Path -LiteralPath (Join-Path $homeDir '.yuruna')) 'reading the wording creates no private root'
             # A held lock names where the runner's console is on this platform:
             # a window on Windows, the tmux socket under the controller root elsewhere.
             $attach = if ($IsWindows) { & $render 'runner.host_update_console_window' @{} } else { "tmux -S $(Join-Path (Get-HostUpdateControllerRoot) 'runner-console.sock') attach" }
-            $running = & $render 'runner.host_update_gate_controller_running' @{ requestId = $script:RequestID; attach = $attach }
+            $running = & $render 'runner.host_update_gate_controller_running' @{ requestID = $script:RequestID; attach = $attach }
             Assert-Equal -Expected $running -Actual (Format-HostUpdateGateRefusal -RequestID $script:RequestID -LockState held)
             $window = & $render 'runner.host_update_console_window' @{}
             Assert-Equal -Expected $window -Actual (Get-HostUpdateConsoleHint -Platform Windows) 'on Windows the console is a window, never a tmux socket'
@@ -373,7 +373,7 @@ Describe 'A host repair an earlier boot left unfinished' {
             $render = { param($Key, $Arguments) & (Get-Module Test.HostOperationJournal) { param($k, $a) Format-YurunaOperatorMessage -Key $k -Arguments $a } $Key $Arguments }
             $line = & $render 'runner.host_controller_start_not_desktop_session' @{}
             $start = [pscustomobject]@{ Result = 'not_desktop_session'; Line = $line; LockState = $null; Multiplexer = $null }
-            $expected = & $render 'runner.host_update_gate_controller_absent_macos' @{ requestId = $script:RequestID; result = $line; release = $release }
+            $expected = & $render 'runner.host_update_gate_controller_absent_macos' @{ requestID = $script:RequestID; result = $line; release = $release }
             foreach ($lockState in @('free', 'absent', 'unknown')) {
                 $text = Format-HostUpdateGateRefusal -RequestID $script:RequestID -LockState $lockState -ControllerStart $start
                 Assert-Equal -Expected $expected -Actual $text -Because "lock $lockState"
@@ -382,7 +382,7 @@ Describe 'A host repair an earlier boot left unfinished' {
             Assert-True ($expected.Contains($release)) 'the release command is named'
             Assert-False ($expected -match 'system service') 'macOS has no service that starts a controller'
             $attach = if ($IsWindows) { & $render 'runner.host_update_console_window' @{} } else { "tmux -S $(Join-Path (Get-HostUpdateControllerRoot) 'runner-console.sock') attach" }
-            $running = & $render 'runner.host_update_gate_controller_running' @{ requestId = $script:RequestID; attach = $attach }
+            $running = & $render 'runner.host_update_gate_controller_running' @{ requestID = $script:RequestID; attach = $attach }
             Assert-Equal -Expected $running -Actual (Format-HostUpdateGateRefusal -RequestID $script:RequestID -LockState held -ControllerStart $start) -Because 'a held lock reads as running on macOS too'
         } finally {
             & (Get-Module Test.HostOperationJournal) { $script:HostOperationHomePath = $null }
@@ -413,7 +413,7 @@ Describe 'A host repair an earlier boot left unfinished' {
         Assert-NotNull $guard 'the step is guarded'
         $condition = $guard.Clauses[0].Item1.Extent.Text
         Assert-Match -Pattern '-not \$HandoffResume' -Actual $condition -Because 'a resumed start does not come from the desktop terminal'
-        Assert-Match -Pattern "\(Get-HostType\) -eq 'host\.macos\.utm'" -Actual $condition -Because 'KVM and Windows keep their registered job'
+        Assert-Match -Pattern "\(Get-HostPlatform\) -eq 'host\.macos\.utm'" -Actual $condition -Because 'KVM and Windows keep their registered job'
         Assert-Equal -Expected 1 -Actual $guard.Clauses.Count
         Assert-Null $guard.ElseClause 'nothing runs on the other hosts'
         $gateRead = @($commands | Where-Object { $_.GetCommandName() -eq 'Get-YurunaRunnerGateState' })
@@ -480,7 +480,7 @@ Describe 'A host repair an earlier boot left unfinished' {
 `$InformationPreference = 'SilentlyContinue'
 `$HandoffResume = `$false
 `$ModulesDir = '$moduleDir'
-function Get-HostType { 'host.macos.utm' }
+function Get-HostPlatform { 'host.macos.utm' }
 function Format-YurunaOperatorMessage { param([string]`$Key, [hashtable]`$Arguments) "`$Key<`$(`$Arguments['message'])>" }
 function Write-OuterLog { param([AllowEmptyString()][string]`$Message) [IO.File]::AppendAllText('$log', "[`$Message]``n") }
 $region
@@ -617,11 +617,11 @@ Describe 'Readiness acknowledgment' {
         $t = New-TestRoot
         $token = (New-TestHandoff -T $t).TokenId
         Assert-True (Write-YurunaRunnerReadinessAck -TokenID $token -Role outer -State failed -FailureReason 'yaml-missing' -RuntimeDir $t.Runtime -PrivateRoot $t.Root -Confirm:$false) 'written'
-        $failed = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMilliseconds 10000) -PrivateRoot $t.Root
+        $failed = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMs 10000) -PrivateRoot $t.Root
         Assert-Equal -Expected 'failed' -Actual $failed.State
         Assert-Equal -Expected 'yaml-missing' -Actual $failed.Reason
         Assert-True ($failed.ElapsedMs -lt 5000) 'no waiting on a failure'
-        $timeout = Wait-YurunaRunnerReadiness -TokenID ('b' * 32) -Deadline (New-YurunaDeadline -TotalMilliseconds 600) -PollMilliseconds 100 -PrivateRoot $t.Root
+        $timeout = Wait-YurunaRunnerReadiness -TokenID ('b' * 32) -Deadline (New-YurunaDeadline -TotalMs 600) -PollMilliseconds 100 -PrivateRoot $t.Root
         Assert-Equal -Expected 'timeout' -Actual $timeout.State
     }
     It 'accepts a ready acknowledgment only when a fresh table proves inner <- cycle <- outer' -Skip:$IsWindows {
@@ -655,11 +655,11 @@ Describe 'Readiness acknowledgment' {
         $ack = Get-Content -LiteralPath (Join-Path $t.Root "runner-handoff.$token.ack.json") -Raw | ConvertFrom-Json
         Assert-Equal -Expected 'control.cycle-pause' -Actual (@($ack.preservedControls) -join ',')
         Assert-Equal -Expected 'Responsive' -Actual $ack.probe.state
-        $ready = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMilliseconds 10000) -PrivateRoot $t.Root
+        $ready = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMs 10000) -PrivateRoot $t.Root
         Assert-Equal -Expected 'ready' -Actual $ready.State -Because "chain check: $($ready.Reason)"
         $chain.inner = @{ pid = $cycleRow.Pid; startTimeUnixMs = $cycleRow.StartTimeUnixMs }
         $null = Write-YurunaRunnerReadinessAck -TokenID $token -Role inner -State ready -Chain $chain -RuntimeDir $t.Runtime -PrivateRoot $t.Root -Confirm:$false
-        $mismatch = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMilliseconds 5000) -PrivateRoot $t.Root
+        $mismatch = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMs 5000) -PrivateRoot $t.Root
         Assert-Equal -Expected 'identity-mismatch' -Actual $mismatch.State -Because 'the acknowledged inner is not the recorded one'
         $outer.Kill($true)
     }
@@ -670,10 +670,10 @@ Describe 'Readiness acknowledgment' {
         $cycle = @{ pid = 555; startTimeUnixMs = [long]123456 }
         $null = Write-YurunaRunnerReadinessAck -TokenID $token -Role inner -State ready -RuntimeDir $t.Runtime -PrivateRoot $t.Root -Confirm:$false `
             -Chain @{ outer = @{ pid = $me.Pid; startTimeUnixMs = $me.StartTimeUnixMs }; cycle = $cycle; inner = @{ pid = 556; startTimeUnixMs = [long]123999 } }
-        $ok = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMilliseconds 2000) -PrivateRoot $t.Root `
+        $ok = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMs 2000) -PrivateRoot $t.Root `
             -ExpectedCycle ([pscustomobject]@{ Pid = 555; StartTimeUnixMs = [long]123456 })
         Assert-Equal -Expected 'ready' -Actual $ok.State
-        $bad = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMilliseconds 2000) -PrivateRoot $t.Root `
+        $bad = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMs 2000) -PrivateRoot $t.Root `
             -ExpectedCycle ([pscustomobject]@{ Pid = 557; StartTimeUnixMs = [long]123456 })
         Assert-Equal -Expected 'identity-mismatch' -Actual $bad.State
         Assert-Equal -Expected 'cycle-mismatch' -Actual $bad.Reason
@@ -688,12 +688,12 @@ Describe 'Readiness wait on a launched runner' {
         $deadStart = ([DateTimeOffset]$dead.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds()
         $dead.WaitForExit()
         $watch = [pscustomobject]@{ Pid = $dead.Id; StartTimeUnixMs = $deadStart }
-        $gone = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMilliseconds 30000) -PollMilliseconds 100 -WatchProcess $watch -PrivateRoot $t.Root
+        $gone = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMs 30000) -PollMilliseconds 100 -WatchProcess $watch -PrivateRoot $t.Root
         Assert-Equal -Expected 'exited' -Actual $gone.State
         Assert-Equal -Expected 'runner-exited' -Actual $gone.Reason
         Assert-True ($gone.ElapsedMs -lt 10000) "no waiting out the deadline ($($gone.ElapsedMs) ms)"
         Assert-True (Write-YurunaRunnerReadinessAck -TokenID $token -Role outer -State failed -FailureReason 'config-gate-failed' -RuntimeDir $t.Runtime -PrivateRoot $t.Root -Confirm:$false) 'written'
-        $acked = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMilliseconds 30000) -PollMilliseconds 100 -WatchProcess $watch -PrivateRoot $t.Root
+        $acked = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMs 30000) -PollMilliseconds 100 -WatchProcess $watch -PrivateRoot $t.Root
         Assert-Equal -Expected 'failed' -Actual $acked.State -Because 'an acknowledgment the runner left before exiting wins'
         Assert-Equal -Expected 'config-gate-failed' -Actual $acked.Reason
     }
@@ -701,12 +701,12 @@ Describe 'Readiness wait on a launched runner' {
         $t = New-TestRoot
         $token = (New-TestHandoff -T $t).TokenId
         $me = Get-OwnIdentity
-        $alive = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMilliseconds 700) -PollMilliseconds 100 -WatchProcess $me -PrivateRoot $t.Root
+        $alive = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMs 700) -PollMilliseconds 100 -WatchProcess $me -PrivateRoot $t.Root
         Assert-Equal -Expected 'timeout' -Actual $alive.State
-        $recycled = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMilliseconds 30000) -PollMilliseconds 100 `
+        $recycled = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMs 30000) -PollMilliseconds 100 `
             -WatchProcess ([pscustomobject]@{ Pid = $PID; StartTimeUnixMs = ([long]$me.StartTimeUnixMs - 600000) }) -PrivateRoot $t.Root
         Assert-Equal -Expected 'exited' -Actual $recycled.State -Because 'this PID now belongs to another start time'
-        $unknown = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMilliseconds 500) -PollMilliseconds 100 -WatchProcess $me `
+        $unknown = Wait-YurunaRunnerReadiness -TokenID $token -Deadline (New-YurunaDeadline -TotalMs 500) -PollMilliseconds 100 -WatchProcess $me `
             -ProcessLookup { param([int]$TargetPid) $null = $TargetPid; [pscustomobject]@{ Alive = $false; StartTimeUnixMs = $null; Known = $false } } -PrivateRoot $t.Root
         Assert-Equal -Expected 'timeout' -Actual $unknown.State -Because 'an incomplete lookup proves nothing'
     }
@@ -738,7 +738,7 @@ Describe 'Restarting a runner that dies before acknowledging (stand-in runner sc
         $closed = Close-TestGate -T $t
         $launch = Read-YurunaRunnerLaunchRecord -RuntimeDir $t.Runtime -PrivateRoot $t.Root
         $r = Invoke-YurunaRunnerHandoffResume -LaunchRecord $launch -RequestID $script:RequestID -Attempt 1 -RuntimeDir $t.Runtime -RepoRoot $repo `
-            -ExpectedGateGeneration $closed.Generation -Reclaimed @{} -PrivateDirectory $work -Deadline (New-YurunaDeadline -TotalMilliseconds 90000) `
+            -ExpectedGateGeneration $closed.Generation -Reclaimed @{} -PrivateDirectory $work -Deadline (New-YurunaDeadline -TotalMs 90000) `
             -PrivateRoot $t.Root -Confirm:$false
         Assert-Equal -Expected 'launch-failed' -Actual $r.Outcome -Because "reason $($r.Reason)"
         Assert-Equal -Expected 'runner-exited' -Actual $r.Reason
@@ -774,7 +774,7 @@ Describe 'A host update''s start on Windows' {
         $closed = Close-TestGate -T $t
         $r = Invoke-YurunaRunnerHandoffResume -LaunchRecord (Read-YurunaRunnerLaunchRecord -RuntimeDir $t.Runtime -PrivateRoot $t.Root) -RequestID $script:RequestID -Attempt 1 `
             -RuntimeDir $t.Runtime -RepoRoot $repo -ExpectedGateGeneration $closed.Generation -Reclaimed @{} -PrivateDirectory $work `
-            -Deadline (New-YurunaDeadline -TotalMilliseconds 90000) -PrivateRoot $t.Root -ConsoleWindow -Confirm:$false
+            -Deadline (New-YurunaDeadline -TotalMs 90000) -PrivateRoot $t.Root -ConsoleWindow -Confirm:$false
         Assert-True $script:SeenLaunch.ConsoleWindow 'the launcher was asked for a window'
         Assert-True ([string]::IsNullOrEmpty($script:SeenLaunch.Socket)) 'no tmux socket rides along'
         Assert-Equal -Expected 'window|4242' -Actual "$($r.Console)|$($r.ConsolePid)"
@@ -820,7 +820,7 @@ if ($Role -eq 'inner') {
     foreach ($name in @('outer', 'cycle', 'inner')) { $chain[$name] = Get-Content -LiteralPath (Join-Path $fixture.capture "$name.json") -Raw | ConvertFrom-Json -AsHashtable }
     $written = Write-YurunaRunnerReadinessAck -TokenID $HandoffToken -Role inner -State ready -Chain $chain -PreservedControl @('control.cycle-pause') -RuntimeDir $fixture.runtime -PrivateRoot $fixture.private -Confirm:$false
     if (-not $written) { throw 'readiness acknowledgment was not written' }
-    Import-Module (Join-Path $fixture.modules 'Test.RunnerInnerLoop.psm1') -DisableNameChecking
+    Import-Module (Join-Path $fixture.modules 'Test.InnerRunner.psm1') -DisableNameChecking
     $null = Wait-YurunaHeldControlBarrier -RuntimeDir $fixture.runtime -StepHeartbeatFile (Join-Path $fixture.runtime 'runner.stepHeartbeat') -ShutdownState @{ Requested = $false } -PollDelay { param([int]$Attempt) $null = $Attempt; 100 }
     [IO.File]::WriteAllText((Join-Path $fixture.runtime 'workload-started'), 'unexpected')
 } else {
@@ -846,7 +846,7 @@ Start-Sleep -Seconds 120
         try {
             $launch = Read-YurunaRunnerLaunchRecord -RuntimeDir $paths.Runtime -PrivateRoot $paths.Root
             $result = Invoke-YurunaRunnerHandoffResume -LaunchRecord $launch -RequestID $script:RequestID -Attempt 1 -RuntimeDir $paths.Runtime -RepoRoot $repo `
-                -ExpectedGateGeneration $closed.Generation -Reclaimed @{} -PrivateDirectory $streams -Deadline (New-YurunaDeadline -TotalMilliseconds 60000) -PrivateRoot $paths.Root -Confirm:$false
+                -ExpectedGateGeneration $closed.Generation -Reclaimed @{} -PrivateDirectory $streams -Deadline (New-YurunaDeadline -TotalMs 60000) -PrivateRoot $paths.Root -Confirm:$false
             $detail = ''
             if ($result.Outcome -ne 'ready') {
                 try { $detail = [IO.File]::ReadAllText((Join-Path $streams "runner.$($script:RequestID).err")) } catch { $detail = 'worker capture is still open' }
@@ -886,7 +886,7 @@ Describe 'Expired resident-outer handoff (Complete-YurunaRunnerExpiredHandoff)' 
         Assert-Equal -Expected 'handoff' -Actual (Get-YurunaRunnerGateState -RuntimeDir $t.Runtime -PrivateRoot $t.Root).State
         $done = Complete-YurunaRunnerExpiredHandoff -PrivateRoot $t.Root -Confirm:$false
         Assert-True $done.Completed "completed ($($done.Reason))"
-        Assert-Equal -Expected $script:RequestID -Actual $done.RequestId
+        Assert-Equal -Expected $script:RequestID -Actual $done.RequestID
         $g = Get-YurunaRunnerGateState -RuntimeDir $t.Runtime -PrivateRoot $t.Root
         Assert-Equal -Expected 'recovery-pending' -Actual $g.State
         Assert-Equal -Expected 'handoff-expired' -Actual $g.ReasonCode
@@ -987,7 +987,7 @@ Describe 'Runner startup order in resume mode (source)' {
         $assign = @($script:RunnerAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$runStartupRecovery' }, $true))
         Assert-Equal -Expected 1 -Actual $assign.Count
         $inside = @($assign[0].Right.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() })
-        foreach ($name in @('Invoke-YurunaBootRecovery', 'Initialize-RunnerState')) {
+        foreach ($name in @('Invoke-RunnerRecovery', 'Initialize-RunnerState')) {
             Assert-True ($inside -contains $name) "$name runs inside the deferred startup block"
             $outside = @($script:RunnerCommands | Where-Object { $_.GetCommandName() -eq $name -and ($_.Extent.StartOffset -lt $assign[0].Extent.StartOffset -or $_.Extent.StartOffset -gt $assign[0].Extent.EndOffset) })
             Assert-Equal -Expected 0 -Actual $outside.Count -Because "$name is never called outside that block"
@@ -1060,7 +1060,7 @@ Describe 'Launch record' {
 
     It 'round-trips the six options, excluding common and handoff parameters' {
         $t = New-TestRoot
-        $bound = [ordered]@{ ConfigPath = 'relative.yml'; NoGitPull = [switch]$true; CycleDelaySeconds = 7; logLevel = 'Debug'
+        $bound = [ordered]@{ ConfigPath = 'relative.yml'; NoGitPull = [switch]$true; CycleDelaySeconds = 7; LogLevel = 'Debug'
             Verbose = [switch]$true; HandoffResume = [switch]$true; HandoffToken = ('a' * 32) }
         $w = Write-TestLaunchRecord -T $t -Bound $bound
         Assert-True $w.Written "written ($($w.Reason) $($w.Parameter))"
@@ -1068,27 +1068,28 @@ Describe 'Launch record' {
         Assert-True $r.Valid "valid ($($r.Reason))"
         $p = $r.Record['parameters']
         Assert-Equal -Expected $script:Config -Actual $p['ConfigPath'] -Because 'the resolved path, not the bound spelling'
-        Assert-True ($p['NoGitPull'] -eq $true -and $p['NoHostService'] -eq $false -and $p['NoConfigGate'] -eq $false) 'switches recorded as booleans'
+        Assert-True ($p['NoGitPull'] -eq $true -and $p['NoHostService'] -eq $false -and $p['SkipPreCycleConfigCheck'] -eq $false) 'switches recorded as booleans'
         Assert-Equal -Expected 7 -Actual $p['CycleDelaySeconds']
-        Assert-Equal -Expected 'Debug' -Actual $p['logLevel']
-        Assert-Equal -Expected 'ConfigPath,NoGitPull,CycleDelaySeconds,logLevel' -Actual (@($r.Record['explicitlyBound']) -join ',')
+        Assert-True ($p.Keys -ccontains 'LogLevel') 'the launch record stores the exact parameter name'
+        Assert-Equal -Expected 'Debug' -Actual $p['LogLevel']
+        Assert-Equal -Expected 'ConfigPath,NoGitPull,CycleDelaySeconds,LogLevel' -Actual (@($r.Record['explicitlyBound']) -join ',')
         Assert-Equal -Expected 6 -Actual $p.Count -Because 'only the six operator options are parameters'
         Assert-Equal -Expected 'Debug' -Actual $r.Record['environment']['YURUNA_LOG_LEVEL']
         Assert-True (Test-YurunaRunnerLaunchSpec -Record $r -ScriptPath $script:RunnerScript -RequireExistingConfig).Valid 'it validates against the real runner'
         $args2 = @(New-YurunaRunnerResumeArgumentList -Record $r -TokenID ('b' * 32))
-        Assert-Equal -Expected "-ConfigPath|$($script:Config)|-NoGitPull|-CycleDelaySeconds|7|-logLevel|Debug|-HandoffResume|-HandoffToken|$('b' * 32)" -Actual ($args2 -join '|')
+        Assert-Equal -Expected "-ConfigPath|$($script:Config)|-NoGitPull|-CycleDelaySeconds|7|-LogLevel|Debug|-HandoffResume|-HandoffToken|$('b' * 32)" -Actual ($args2 -join '|')
         Assert-True ($args2[0] -is [string]) 'string elements'
     }
     It 'reads bound switches from a real $PSBoundParameters dictionary' {
         $t = New-TestRoot
-        $capture = { [CmdletBinding()] param([switch]$NoGitPull, [switch]$NoConfigGate, [int]$CycleDelaySeconds) $PSBoundParameters }
+        $capture = { [CmdletBinding()] param([switch]$NoGitPull, [switch]$SkipPreCycleConfigCheck, [int]$CycleDelaySeconds) $PSBoundParameters }
         $bound = & $capture -NoGitPull -CycleDelaySeconds 9
         Assert-Equal -Expected 'System.Management.Automation.PSBoundParametersDictionary' -Actual $bound.GetType().FullName -Because 'the real dictionary type'
         $w = Write-TestLaunchRecord -T $t -Bound $bound
         Assert-True $w.Written "written ($($w.Reason))"
         $r = Read-YurunaRunnerLaunchRecord -RuntimeDir $t.Runtime -PrivateRoot $t.Root
         Assert-True $r.Record['parameters']['NoGitPull'] 'a bound switch is recorded as true'
-        Assert-False $r.Record['parameters']['NoConfigGate'] 'an unbound switch is false'
+        Assert-False $r.Record['parameters']['SkipPreCycleConfigCheck'] 'an unbound switch is false'
         Assert-Equal -Expected 9 -Actual $r.Record['parameters']['CycleDelaySeconds']
         Assert-Equal -Expected 'NoGitPull,CycleDelaySeconds' -Actual (@($r.Record['explicitlyBound']) -join ',')
     }
@@ -1116,7 +1117,7 @@ Describe 'Launch record' {
         Assert-Equal -Expected 'unknown-parameter' -Actual (& $check @{ ConfigPth = $script:Config }).Reason -Because 'a misspelling'
         Assert-Equal -Expected 'unknown-parameter' -Actual (& $check @{ Config = $script:Config }).Reason -Because 'an abbreviation'
         Assert-Equal -Expected 'invalid-value' -Actual (& $check @{ ConfigPath = $script:Config; CycleDelaySeconds = 'abc' }).Reason -Because 'a wrong type'
-        Assert-Equal -Expected 'invalid-value' -Actual (& $check @{ ConfigPath = $script:Config; logLevel = 'Loud' }).Reason -Because 'outside the ValidateSet'
+        Assert-Equal -Expected 'invalid-value' -Actual (& $check @{ ConfigPath = $script:Config; LogLevel = 'Loud' }).Reason -Because 'outside the ValidateSet'
         Assert-Equal -Expected 'invalid-value' -Actual (& $check @{ ConfigPath = $script:Config; NoGitPull = 'yes' }).Reason -Because 'a switch is a boolean'
         Assert-Equal -Expected 'config-missing' -Actual (& $check @{ ConfigPath = (Join-Path $script:Work 'gone.yml') }).Reason
         Assert-Equal -Expected 'unsupported-version' -Actual (& $check @{ ConfigPath = $script:Config } 2).Reason
@@ -1144,7 +1145,7 @@ Describe 'Strict binding on the three runner scripts' {
         $script:Scripts = @(
             (Join-Path $script:RepoRoot 'test/Start-TestRunner.ps1'),
             (Join-Path $script:RepoRoot 'test/modules/Invoke-CycleWorker.ps1'),
-            (Join-Path $script:RepoRoot 'test/modules/Invoke-TestRunnerInnerLoop.ps1')
+            (Join-Path $script:RepoRoot 'test/modules/Invoke-InnerRunner.ps1')
         )
         function Invoke-TestScript {
             param([string[]]$ArgumentList, [string]$Runtime)
@@ -1171,7 +1172,7 @@ Describe 'Strict binding on the three runner scripts' {
     }
     It 'refuses an extra key in the -Command form the cycle process builds for the inner' {
         $t = New-TestRoot
-        $argv = @(New-InnerRunnerArgList -ScriptPath $script:Scripts[2] -Parameters @{ Bogus = 'x' } -NonInteractive)
+        $argv = @(New-InnerRunnerArgumentList -ScriptPath $script:Scripts[2] -Parameters @{ Bogus = 'x' } -NonInteractive)
         $r = Invoke-TestScript -ArgumentList $argv -Runtime $t.Runtime
         Assert-True ($r.ExitCode -ne 0) 'the inner refuses'
         Assert-Equal -Expected 0 -Actual @(Get-ChildItem -LiteralPath $t.Runtime -Force).Count
@@ -1208,7 +1209,7 @@ Describe 'Handoff transport through the sg relaunch' -Skip:(-not $IsLinux) {
 param([switch]`$HandoffResume, [ValidatePattern('^[0-9a-f]{32}$')][string]`$HandoffToken, [string]`$ConfigPath)
 if (-not `$env:YURUNA_SG_RELAUNCH) {
     Import-Module '$modulePath' -DisableNameChecking
-    Invoke-LibvirtGroupReExecIfNeeded -HostType 'host.ubuntu.kvm' -ScriptPath `$PSCommandPath -BoundParameters `$PSBoundParameters
+    Invoke-LibvirtGroupReExecIfNeeded -HostPlatform 'host.ubuntu.kvm' -ScriptPath `$PSCommandPath -BoundParameters `$PSBoundParameters
     exit 3
 }
 [IO.File]::WriteAllText('$($record.Replace("'", "''"))', ([ordered]@{ bound = @(`$PSBoundParameters.Keys | Sort-Object); resume = [bool]`$HandoffResume; token = `$HandoffToken; config = `$ConfigPath } | ConvertTo-Json -Compress))
@@ -1273,7 +1274,7 @@ Describe 'Held-control barrier (Wait-YurunaHeldControlBarrier)' {
         Set-Content -LiteralPath $hold -Value 'stash' -Encoding utf8NoBOM
         $global:__barrierGateCalls = 0
         function global:Test-LabHoldReleaseRequested { param($RuntimeDir) $null = $RuntimeDir; $false }
-        function global:Invoke-LabHealthGate { param($Label, $Config, $HostType, $Stage) $null = $Label, $Config, $HostType, $Stage; $global:__barrierGateCalls++; @{ Held = $false; Outcome = 'none' } }
+        function global:Invoke-LabHealthGate { param($Label, $Config, $HostPlatform, $Stage) $null = $Label, $Config, $HostPlatform, $Stage; $global:__barrierGateCalls++; @{ Held = $false; Outcome = 'none' } }
         function global:Clear-LabHold { [CmdletBinding(SupportsShouldProcess)] [OutputType([bool])] param($RuntimeDir) if ($PSCmdlet.ShouldProcess($RuntimeDir)) { Remove-Item -LiteralPath (Join-Path $RuntimeDir 'control.lab-hold') -Force }; $true }
         $b = Wait-YurunaHeldControlBarrier -RuntimeDir $t.Runtime -StepHeartbeatFile (Join-Path $t.Runtime 'hb') -ShutdownState @{ Requested = $false } -PollDelay $script:NoDelay 6>$null
         Assert-Equal -Expected 'released' -Actual $b.Outcome
@@ -1286,7 +1287,7 @@ Describe 'Held-control barrier (Wait-YurunaHeldControlBarrier)' {
         Set-Content -LiteralPath $hold -Value 'stash' -Encoding utf8NoBOM
         function global:Test-LabHoldReleaseRequested { param($RuntimeDir) $null = $RuntimeDir; $false }
         function global:Invoke-LabHealthGate {
-            param($Label, $Config, $HostType, $Stage) $null = $Label, $Config, $HostType, $Stage
+            param($Label, $Config, $HostPlatform, $Stage) $null = $Label, $Config, $HostPlatform, $Stage
             $e = [System.Management.Automation.RuntimeException]::new('YurunaLabDependencyDown: gave up')
             $e.Data['YurunaLabDependencyDown'] = $true
             throw $e
@@ -1312,14 +1313,14 @@ Describe 'Preflight inner helpers' {
     }
     AfterEach {
         Restore-YurunaTestEnvironment -Saved $script:SavedEnv
-        Remove-Item function:Test-VirtualizationResponsive, function:global:Initialize-YurunaHost, function:global:Write-RunnerPhase -ErrorAction SilentlyContinue
+        Remove-Item function:Invoke-VirtualizationProbe, function:global:Initialize-YurunaHost, function:global:Write-RunnerPhase -ErrorAction SilentlyContinue
     }
     It 'reads the handoff role from the environment' {
         Assert-Equal -Expected 'normal' -Actual (Get-YurunaHandoffInnerMode -RuntimeDir $script:Work).Mode
         $env:YURUNA_HANDOFF_BARRIER = $script:RequestID
         $barrier = Get-YurunaHandoffInnerMode -RuntimeDir $script:Work
         Assert-Equal -Expected 'barrier' -Actual $barrier.Mode
-        Assert-Equal -Expected $script:RequestID -Actual $barrier.RequestId
+        Assert-Equal -Expected $script:RequestID -Actual $barrier.RequestID
         $env:YURUNA_HANDOFF_PREFLIGHT = '1'
         $env:YURUNA_HANDOFF_TOKEN = 'not-a-token'
         $preflight = Get-YurunaHandoffInnerMode -RuntimeDir $script:Work
@@ -1330,29 +1331,29 @@ Describe 'Preflight inner helpers' {
         $t = New-TestRoot
         Set-Content -LiteralPath (Join-Path $t.Runtime 'control.lab-hold') -Value 'x' -Encoding utf8NoBOM
         $script:Acks = [System.Collections.Generic.List[hashtable]]::new()
-        Mock -ModuleName Test.RunnerInnerLoop Write-YurunaRunnerReadinessAck {
+        Mock -ModuleName Test.InnerRunner Write-YurunaRunnerReadinessAck {
             $script:Acks.Add(@{ TokenId = $TokenID; Role = $Role; State = $State; FailureReason = $FailureReason; PreservedControl = @($PreservedControl) })
             $true
         }
         # Not loaded in this process: the host driver import and the phase
         # writer are the inner entry point's; stand-ins resolve globally.
-        function global:Initialize-YurunaHost { param($RepoRoot, $HostType) $null = $RepoRoot, $HostType; 'driver' }
+        function global:Initialize-YurunaHost { param($RepoRoot, $HostPlatform) $null = $RepoRoot, $HostPlatform; 'driver' }
         function global:Write-RunnerPhase { param($Phase) $null = $Phase }
-        $valid = [pscustomobject]@{ Mode = 'preflight'; TokenId = ('a' * 32); RequestId = $script:RequestID; Purpose = 'new-outer'; Token = [pscustomobject]@{ Valid = $true } }
-        $invalid = [pscustomobject]@{ Mode = 'preflight'; TokenId = ('a' * 32); RequestId = $null; Purpose = $null; Token = [pscustomobject]@{ Valid = $false } }
-        $deadline = New-YurunaDeadline -TotalMilliseconds 30000
-        $run = { param($Mode, $Config, $HostType)
-            Invoke-YurunaHandoffPreflight -Mode $Mode -HostType $HostType -RepoRoot $script:RepoRoot -Config $Config `
+        $valid = [pscustomobject]@{ Mode = 'preflight'; TokenId = ('a' * 32); RequestID = $script:RequestID; Purpose = 'new-outer'; Token = [pscustomobject]@{ Valid = $true } }
+        $invalid = [pscustomobject]@{ Mode = 'preflight'; TokenId = ('a' * 32); RequestID = $null; Purpose = $null; Token = [pscustomobject]@{ Valid = $false } }
+        $deadline = New-YurunaDeadline -TotalMs 30000
+        $run = { param($Mode, $Config, $HostPlatform)
+            Invoke-YurunaHandoffPreflight -Mode $Mode -HostPlatform $HostPlatform -RepoRoot $script:RepoRoot -Config $Config `
                 -StepHeartbeatFile (Join-Path $t.Runtime 'hb') -Deadline $deadline -RuntimeDir $t.Runtime 6>$null }
         Assert-Equal -Expected 'token-invalid' -Actual (& $run $invalid @{} 'host.ubuntu.kvm').FailureReason
         Assert-Equal -Expected 'config-unreadable' -Actual (& $run $valid $null 'host.ubuntu.kvm').FailureReason
         Assert-Equal -Expected 'host-type-unknown' -Actual (& $run $valid @{} '').FailureReason
         Assert-Equal -Expected 'probe-unavailable' -Actual (& $run $valid @{} 'host.ubuntu.kvm').FailureReason
-        function global:Test-VirtualizationResponsive { param($TimeoutSeconds, $Deadline) $null = $TimeoutSeconds, $Deadline; [pscustomobject]@{ state = 'Unresponsive'; reason = 'timeout'; elapsedMs = 5 } }
+        function global:Invoke-VirtualizationProbe { param($TimeoutSeconds, $Deadline) $null = $TimeoutSeconds, $Deadline; [pscustomobject]@{ state = 'Unresponsive'; reason = 'timeout'; elapsedMs = 5 } }
         Assert-Equal -Expected 'probe-unresponsive' -Actual (& $run $valid @{} 'host.ubuntu.kvm').FailureReason
-        function global:Test-VirtualizationResponsive { param($TimeoutSeconds, $Deadline) $null = $TimeoutSeconds, $Deadline; [pscustomobject]@{ state = 'Undetermined'; reason = 'missing-client'; elapsedMs = 5 } }
+        function global:Invoke-VirtualizationProbe { param($TimeoutSeconds, $Deadline) $null = $TimeoutSeconds, $Deadline; [pscustomobject]@{ state = 'Undetermined'; reason = 'missing-client'; elapsedMs = 5 } }
         Assert-Equal -Expected 'probe-undetermined' -Actual (& $run $valid @{} 'host.ubuntu.kvm').FailureReason
-        function global:Test-VirtualizationResponsive { param($TimeoutSeconds, $Deadline) $null = $TimeoutSeconds, $Deadline; [pscustomobject]@{ state = 'Responsive'; reason = 'responsive'; elapsedMs = 5 } }
+        function global:Invoke-VirtualizationProbe { param($TimeoutSeconds, $Deadline) $null = $TimeoutSeconds, $Deadline; [pscustomobject]@{ state = 'Responsive'; reason = 'responsive'; elapsedMs = 5 } }
         $ready = & $run $valid @{} 'host.ubuntu.kvm'
         Assert-Equal -Expected 'ready' -Actual $ready.State
         Assert-True $ready.AckWritten 'acknowledged'
@@ -1367,16 +1368,16 @@ Describe 'Preflight inner helpers' {
         Assert-Equal -Expected 'not-parked' -Actual (Wait-YurunaHandoffRelease -TokenID ('a' * 32) -Purpose 'resident-outer' -StepHeartbeatFile $hb -ShutdownState @{ Requested = $false }).Outcome
         Assert-Equal -Expected 'shutdown' -Actual (Wait-YurunaHandoffRelease -TokenID ('a' * 32) -Purpose 'new-outer' -StepHeartbeatFile $hb -ShutdownState @{ Requested = $true }).Outcome
         $script:GateCalls = 0
-        Mock -ModuleName Test.RunnerInnerLoop Get-YurunaRunnerGateState {
+        Mock -ModuleName Test.InnerRunner Get-YurunaRunnerGateState {
             $script:GateCalls++
             if ($script:GateCalls -lt 3) { [pscustomobject]@{ State = 'handoff'; PreflightAllowed = $true; ExpiresTick = [Environment]::TickCount64 + 60000 } }
             else { [pscustomobject]@{ State = 'open'; PreflightAllowed = $false } }
         }
         Assert-Equal -Expected 'released' -Actual (Wait-YurunaHandoffRelease -TokenID ('a' * 32) -Purpose 'new-outer' -StepHeartbeatFile $hb -ShutdownState @{ Requested = $false } -PollMilliseconds 10).Outcome
         Assert-True (Test-Path -LiteralPath $hb) 'the heartbeat is refreshed while parked'
-        Mock -ModuleName Test.RunnerInnerLoop Get-YurunaRunnerGateState { [pscustomobject]@{ State = 'recovery-pending'; PreflightAllowed = $false } }
+        Mock -ModuleName Test.InnerRunner Get-YurunaRunnerGateState { [pscustomobject]@{ State = 'recovery-pending'; PreflightAllowed = $false } }
         Assert-Equal -Expected 'revoked' -Actual (Wait-YurunaHandoffRelease -TokenID ('a' * 32) -Purpose 'new-outer' -StepHeartbeatFile $hb -ShutdownState @{ Requested = $false } -PollMilliseconds 10).Outcome
-        Mock -ModuleName Test.RunnerInnerLoop Get-YurunaRunnerGateState { [pscustomobject]@{ State = 'handoff'; PreflightAllowed = $false; ExpiresTick = [long]1 } }
+        Mock -ModuleName Test.InnerRunner Get-YurunaRunnerGateState { [pscustomobject]@{ State = 'handoff'; PreflightAllowed = $false; ExpiresTick = [long]1 } }
         Assert-Equal -Expected 'expired' -Actual (Wait-YurunaHandoffRelease -TokenID ('a' * 32) -Purpose 'new-outer' -StepHeartbeatFile $hb -ShutdownState @{ Requested = $false } -PollMilliseconds 10).Outcome
     }
 }
@@ -1389,10 +1390,10 @@ Describe 'Inner cycle gate sites' {
             param([string]$Runtime)
             @{
                 RepoRoot = $script:RepoRoot; TestRoot = (Join-Path $script:RepoRoot 'test'); SequencesDir = 'x'; ScreenshotsDir = 'x'
-                StatusFile = (Join-Path $Runtime 'status.json'); ConfigPath = 'x'; TemplatePath = 'x'; HostType = 'host.ubuntu.kvm'
+                StatusFile = (Join-Path $Runtime 'status.json'); ConfigPath = 'x'; TemplatePath = 'x'; HostPlatform = 'host.ubuntu.kvm'
                 ModulesDir = $script:Here; StartScript = 'x'; StepHeartbeatFile = (Join-Path $Runtime 'hb'); ShutdownState = @{ Requested = $false }
                 RunnerCfgState = @{ StopOnFailure = $false; GetImageRefreshSeconds = 1; CycleDelaySeconds = 0 }; Config = @{}
-                NoHostService = $true; NoGitPull = $false; NoProjectClone = $true; CycleDelaySeconds = 0; CachingProxyServiceUrl = $null
+                NoHostService = $true; NoGitPull = $false; NoProjectClone = $true; CycleDelaySeconds = 0; CachingProxyUrl = $null
             }
         }
     }
@@ -1400,15 +1401,15 @@ Describe 'Inner cycle gate sites' {
         $script:SavedRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         $script:T = New-TestRoot
         $env:YURUNA_RUNTIME_DIR = $script:T.Runtime
-        Mock -ModuleName Test.RunnerInnerLoop Initialize-CycleGatingState {
+        Mock -ModuleName Test.InnerRunner Initialize-CycleGatingState {
             @{ CycleCount = 4; ConsecutiveCrashes = 0; FailuresBeforeAlert = 3; SuccessesBeforeRearm = 2; ConsecutiveFailures = 2
                ConsecutiveSuccesses = 0; AlertArmed = $true; GatingFile = 'gating.json' }
         }
         $global:__innerCalls = [System.Collections.Generic.List[string]]::new()
         function global:Invoke-GitPull { param($RepoRoot) $null = $RepoRoot; $global:__innerCalls.Add('Invoke-GitPull'); $true }
-        function global:Get-HostConditionVerdict { param($HostType) $null = $HostType; $global:__innerCalls.Add('Get-HostConditionVerdict'); [pscustomobject]@{ Passed = $true; Condition = ''; Detail = ''; FailureClass = ''; Message = '' } }
-        function global:Initialize-HostDisplay { param($HostType) $null = $HostType }
-        function global:Initialize-HostMetricsExporter { param($HostType) $null = $HostType }
+        function global:Get-HostConditionVerdict { param($HostPlatform) $null = $HostPlatform; $global:__innerCalls.Add('Get-HostConditionVerdict'); [pscustomobject]@{ Passed = $true; Condition = ''; Detail = ''; FailureClass = ''; Message = '' } }
+        function global:Initialize-HostDisplay { param($HostPlatform) $null = $HostPlatform }
+        function global:Initialize-HostMetricsExporter { param($HostPlatform) $null = $HostPlatform }
     }
     AfterEach {
         Restore-YurunaTestEnvironment -Saved $script:SavedRuntime
@@ -1416,7 +1417,7 @@ Describe 'Inner cycle gate sites' {
         Remove-Variable __innerCalls -Scope Global -ErrorAction SilentlyContinue
     }
     It 'ends the cycle at its start, before any host work, while the gate holds; counters untouched' {
-        Mock -ModuleName Test.RunnerInnerLoop Get-YurunaRunnerGateState { [pscustomobject]@{ SpawnAllowed = $false; RequestId = 'r-1'; State = 'closed' } }
+        Mock -ModuleName Test.InnerRunner Get-YurunaRunnerGateState { [pscustomobject]@{ SpawnAllowed = $false; RequestID = 'r-1'; State = 'closed' } }
         $state = New-InnerState -Runtime $script:T.Runtime
         Invoke-RunnerInnerCycle -State $state 6>$null
         Assert-True $state.GateHeld 'held'
@@ -1430,9 +1431,9 @@ Describe 'Inner cycle gate sites' {
     }
     It 'ends the cycle before the pull when the gate closes during the host checks' {
         $script:GateReads = 0
-        Mock -ModuleName Test.RunnerInnerLoop Get-YurunaRunnerGateState {
+        Mock -ModuleName Test.InnerRunner Get-YurunaRunnerGateState {
             $script:GateReads++
-            [pscustomobject]@{ SpawnAllowed = ($script:GateReads -lt 2); RequestId = 'r-2'; State = $(if ($script:GateReads -lt 2) { 'open' } else { 'closed' }) }
+            [pscustomobject]@{ SpawnAllowed = ($script:GateReads -lt 2); RequestID = 'r-2'; State = $(if ($script:GateReads -lt 2) { 'open' } else { 'closed' }) }
         }
         $state = New-InnerState -Runtime $script:T.Runtime
         Invoke-RunnerInnerCycle -State $state 6>$null
@@ -1441,12 +1442,12 @@ Describe 'Inner cycle gate sites' {
         Assert-Equal -Expected 'git-pull' -Actual (Get-Content -LiteralPath (Join-Path $script:T.Runtime 'runner.gate-held.json') -Raw | ConvertFrom-Json).site
     }
     It 'passes an open gate and writes nothing' {
-        Mock -ModuleName Test.RunnerInnerLoop Get-YurunaRunnerGateState { [pscustomobject]@{ SpawnAllowed = $true; RequestId = $null; State = 'open' } }
+        Mock -ModuleName Test.InnerRunner Get-YurunaRunnerGateState { [pscustomobject]@{ SpawnAllowed = $true; RequestID = $null; State = 'open' } }
         Assert-True (Test-YurunaRunnerCycleGate -Site 'cycle-start' -RuntimeDir $script:T.Runtime) 'open'
         Assert-False (Test-Path -LiteralPath (Join-Path $script:T.Runtime 'runner.gate-held.json')) 'no sidecar'
     }
     It 'checks the gate before the cycle-start sweep and closes the cycle log there' {
-        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $script:Here 'Test.RunnerInnerLoop.psm1') -FunctionName 'Invoke-RunnerInnerCycle'
+        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $script:Here 'Test.InnerRunner.psm1') -FunctionName 'Invoke-RunnerInnerCycle'
         $calls = @($fn.Body.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true))
         $siteLine = @($calls | Where-Object { $_.GetCommandName() -eq 'Test-YurunaRunnerCycleGate' -and $_.Extent.Text -match 'cycle-start-sweep' })[0].Extent.StartLineNumber
         $sweepLine = @($calls | Where-Object { $_.GetCommandName() -eq 'Remove-CycleStartOrphanVM' })[0].Extent.StartLineNumber
@@ -1466,7 +1467,7 @@ Describe 'Inner cycle gate sites' {
 
 Describe 'Inner entry script source order' {
     It 'runs the barrier before any VM or control mutation, and ends a preflight before any host registration' {
-        $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot 'test/modules/Invoke-TestRunnerInnerLoop.ps1')
+        $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot 'test/modules/Invoke-InnerRunner.ps1')
         $calls = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true))
         $first = {
             param([string]$Name)

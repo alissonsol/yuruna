@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42639d1d-6649-49d9-82a8-a37f8410ebbc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -53,7 +53,7 @@ if (-not $IsWindows) {
 # --- REGION: Initialize host setup
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostAutomationState.psm1') -Force -DisableNameChecking
-Import-Module (Join-Path $RepoRoot 'test/modules/Test.StatusFirewall.psm1')      -Force -DisableNameChecking
+Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostServiceFirewall.psm1')      -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostMetricsExporter.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.Config.psm1')              -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
@@ -76,7 +76,7 @@ if ($queue.Status -notin $journalReadable) {
     exit 1
 }
 if ($queue.Claimed) {
-    Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_update_claimed' -Arguments @{ requestId = "$($queue.Claimed['requestId'])" })
+    Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_update_claimed' -Arguments @{ requestID = "$($queue.Claimed['requestId'])" })
     exit 1
 }
 
@@ -97,15 +97,15 @@ $skipped  = [System.Collections.Generic.List[string]]::new()
 # Pass the script's bound cmdlet: WhatIf preferences do not cross module scope.
 $Script:DisableCmdlet = $PSCmdlet
 
-# --- REGION: Restore-Knob
-function Restore-Knob {
+# --- REGION: Restore-CapturedSetting
+function Restore-CapturedSetting {
     param(
         [Parameter(Mandatory)][string]$Name,
         [Parameter(Mandatory)][string]$Description,
         [Parameter(Mandatory)][scriptblock]$Apply,
         [scriptblock]$Absent
     )
-    Invoke-HostKnobRestore -State $state -Name $Name -Description $Description `
+    Restore-HostAutomationSetting -State $state -Name $Name -Description $Description `
         -Apply $Apply -Absent $Absent -Cmdlet $Script:DisableCmdlet -Restored $restored -Skipped $skipped
 }
 
@@ -122,12 +122,12 @@ switch ($task.Outcome) {
     'removed' { $restored.Add((Format-YurunaOperatorMessage -Key 'host.host_controller_task_removed')) }
     'failed' { $skipped.Add((Format-YurunaOperatorMessage -Key 'host.host_controller_task_not_removed' -Arguments @{ detail = "$($task.Detail)" })) }
     'claimed' {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_update_claimed' -Arguments @{ requestId = "$($task.RequestId)" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_update_claimed' -Arguments @{ requestID = "$($task.RequestID)" })
         exit 1
     }
     'claimed-not-restarted' {
         $skipped.Add((Format-YurunaOperatorMessage -Key 'host.host_controller_task_claimed_not_restarted' -Arguments @{
-                    requestId = "$($task.RequestId)"; detail = "$($task.Detail)" }))
+                    requestID = "$($task.RequestID)"; detail = "$($task.Detail)" }))
     }
     'unknown' {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_update_unknown' -Arguments @{ status = "$($task.Status)" })
@@ -160,11 +160,11 @@ if (-not $keepController -and $controllerRoot -and [System.IO.Directory]::Exists
 # --- REGION: Power settings
 foreach ($scheme in @('AC', 'DC')) {
     $flag = if ($scheme -eq 'AC') { '/SETACVALUEINDEX' } else { '/SETDCVALUEINDEX' }
-    Restore-Knob -Name "powercfg/monitor-timeout-$scheme" -Description "Monitor timeout ($scheme)" -Apply {
+    Restore-CapturedSetting -Name "powercfg/monitor-timeout-$scheme" -Description "Monitor timeout ($scheme)" -Apply {
         param($v)
         & powercfg $flag SCHEME_CURRENT SUB_VIDEO VIDEOIDLE ([int]$v)
     }.GetNewClosure()
-    Restore-Knob -Name "powercfg/CONSOLELOCK-$scheme" -Description "Console lock on resume ($scheme)" -Apply {
+    Restore-CapturedSetting -Name "powercfg/CONSOLELOCK-$scheme" -Description "Console lock on resume ($scheme)" -Apply {
         param($v)
         & powercfg $flag SCHEME_CURRENT SUB_NONE CONSOLELOCK ([int]$v)
     }.GetNewClosure()
@@ -177,7 +177,7 @@ if ($restored.Count -gt 0 -and $PSCmdlet.ShouldProcess((Format-YurunaOperatorMes
 }
 
 # --- REGION: Inactivity policy
-Restore-Knob -Name 'policy/InactivityTimeoutSecs' -Description 'InactivityTimeoutSecs policy' -Apply {
+Restore-CapturedSetting -Name 'policy/InactivityTimeoutSecs' -Description 'InactivityTimeoutSecs policy' -Apply {
     param($v)
     Set-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' `
         -Name 'InactivityTimeoutSecs' -Value ([int]$v) -Type DWord
@@ -187,7 +187,7 @@ Restore-Knob -Name 'policy/InactivityTimeoutSecs' -Description 'InactivityTimeou
 }
 
 # --- REGION: Display scaling
-$dpiKnob = Get-HostAutomationKnob -State $state -Name 'dpi/perMonitor'
+$dpiKnob = Get-HostAutomationSetting -State $state -Name 'dpi/perMonitor'
 if ($dpiKnob -and $dpiKnob.present) {
     $root = 'HKCU:\Control Panel\Desktop\PerMonitorSettings'
     foreach ($prop in $dpiKnob.value.PSObject.Properties) {
@@ -222,7 +222,7 @@ foreach ($spec in @(
     @{ Name = 'dpi/TextScaleFactor'; Path = 'HKCU:\Software\Microsoft\Accessibility' ; Prop = 'TextScaleFactor'; Desc = 'Text scale factor' }
 )) {
     $path = $spec.Path; $prop = $spec.Prop
-    Restore-Knob -Name $spec.Name -Description $spec.Desc -Apply {
+    Restore-CapturedSetting -Name $spec.Name -Description $spec.Desc -Apply {
         param($v)
         if (-not (Test-Path -LiteralPath $path)) { New-Item -Path $path -Force | Out-Null }
         Set-ItemProperty -LiteralPath $path -Name $prop -Value ([int]$v) -Type DWord
@@ -257,7 +257,7 @@ foreach ($ruleName in @($statusRuleName, $metricsRuleName, 'Yuruna: Allow ICMPv4
 # Built-in ICMPv4 rules: only the ones Enable switched ON go back off. A rule
 # that was already enabled before automation stays enabled -- it was not ours to
 # change, and disabling it would break whatever else relies on it.
-$icmpKnob = Get-HostAutomationKnob -State $state -Name 'firewall/icmpv4BuiltIn'
+$icmpKnob = Get-HostAutomationSetting -State $state -Name 'firewall/icmpv4BuiltIn'
 if ($icmpKnob -and $icmpKnob.present) {
     foreach ($prop in $icmpKnob.value.PSObject.Properties) {
         if ([string]$prop.Value -eq 'True') { continue }
@@ -274,7 +274,7 @@ if ($icmpKnob -and $icmpKnob.present) {
 }
 
 # --- REGION: Host clock
-Restore-Knob -Name 'service/W32Time' -Description (Format-YurunaOperatorMessage -Key 'host.clock_service_description') -Apply {
+Restore-CapturedSetting -Name 'service/W32Time' -Description (Format-YurunaOperatorMessage -Key 'host.clock_service_description') -Apply {
     param($v)
     $svc = Get-Service -Name 'W32Time' -ErrorAction SilentlyContinue
     if (-not $svc) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_a64eb0bfe41b92f6') }

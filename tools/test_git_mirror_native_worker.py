@@ -49,7 +49,7 @@ class WorkerFaultTests(unittest.TestCase):
             unrelated.write_text("preserved")
             (directory / "state.json").write_text(json.dumps({"dropin": str(owned)}))
             with patch.object(worker, "UNIT_DROPINS", dropins), patch.object(worker, "command") as command, patch.object(worker, "worker_pid", return_value=123):
-                result = worker.restore({"runId": run_id}, directory)
+                result = worker.restore({"runID": run_id}, directory)
             self.assertTrue(result["restored"])
             self.assertFalse(owned.exists())
             self.assertFalse(directory.exists())
@@ -63,7 +63,7 @@ class WorkerFaultTests(unittest.TestCase):
             unrelated.write_text("preserved")
             (directory / "state.json").write_text(json.dumps({"dropin": str(unrelated)}))
             with self.assertRaisesRegex(RuntimeError, "unowned"):
-                worker.restore({"runId": "a" * 32}, directory)
+                worker.restore({"runID": "a" * 32}, directory)
             self.assertEqual(unrelated.read_text(), "preserved")
 
     def test_failed_restart_keeps_recovery_state_but_removes_fault(self):
@@ -81,7 +81,7 @@ class WorkerFaultTests(unittest.TestCase):
                     raise RuntimeError("service restart failed")
             with patch.object(worker, "UNIT_DROPINS", dropins), patch.object(worker, "command", side_effect=fail_restart):
                 with self.assertRaisesRegex(RuntimeError, "restart failed"):
-                    worker.restore({"runId": run_id}, directory)
+                    worker.restore({"runID": run_id}, directory)
             self.assertFalse(owned.exists())
             self.assertTrue((directory / "state.json").exists())
 

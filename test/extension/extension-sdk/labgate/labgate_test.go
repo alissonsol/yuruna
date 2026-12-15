@@ -21,8 +21,8 @@ import (
 	"yuruna.com/test/extension/extension-sdk/controlproof"
 )
 
-// labCode is a code shaped exactly like one the dashboard tile shows.
-const labCode = "k3f9qz"
+// labToken is a code shaped exactly like one the dashboard tile shows.
+const labToken = "k3f9qz"
 
 type refusalBody struct {
 	OK      bool   `json:"ok"`
@@ -250,13 +250,13 @@ func mutate(t *testing.T, srv *httptest.Server, path string, cookies []*http.Coo
 }
 
 func TestAValidLabTokenGrantsASessionForTheGatedRoutes(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
+	agg := newFakeAggregator(t, labToken)
 	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL})
 
 	if r := mutate(t, srv, "/api/mutate", nil, ""); r.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("no session = %d, want 401", r.StatusCode)
 	}
-	resp := login(t, srv, labCode)
+	resp := login(t, srv, labToken)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("login with the displayed code = %d, want 200", resp.StatusCode)
 	}
@@ -264,8 +264,8 @@ func TestAValidLabTokenGrantsASessionForTheGatedRoutes(t *testing.T) {
 	if len(cookies) == 0 {
 		t.Fatal("login minted no session cookie")
 	}
-	if got := agg.calls(); len(got) != 1 || got[0] != labCode {
-		t.Fatalf("aggregator was asked %v, want exactly [%s]", got, labCode)
+	if got := agg.calls(); len(got) != 1 || got[0] != labToken {
+		t.Fatalf("aggregator was asked %v, want exactly [%s]", got, labToken)
 	}
 	if r := mutate(t, srv, "/api/mutate", cookies, ""); r.StatusCode != http.StatusOK {
 		t.Fatalf("with the session = %d, want 200", r.StatusCode)
@@ -273,22 +273,22 @@ func TestAValidLabTokenGrantsASessionForTheGatedRoutes(t *testing.T) {
 }
 
 // --- REGION: Control proof
-// labAuthToken stands for the pool-wide shared secret the aggregator mints
+// internalAuthenticationKey stands for the pool-wide shared secret the aggregator mints
 // proofs with. Only the aggregator is assumed to hold it; a service VM normally
 // does not.
-const labAuthToken = "lab-auth-token-for-the-whole-pool"
+const internalAuthenticationKey = "lab-auth-token-for-the-whole-pool"
 
 func TestAControlProofFromTheDashboardGrantsASession(t *testing.T) {
 	// The service holds no lab auth token, which is the ordinary shape of a
 	// service VM: nothing bakes that file into its seed.
-	agg := newFakeAggregator(t, labCode)
-	agg.verifiesProofsFor(labAuthToken)
+	agg := newFakeAggregator(t, labToken)
+	agg.verifiesProofsFor(internalAuthenticationKey)
 	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL})
 
 	if r := mutate(t, srv, "/api/mutate", nil, ""); r.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("no session = %d, want 401", r.StatusCode)
 	}
-	proof := mintProof(labAuthToken, time.Now().Add(15*time.Minute).Unix())
+	proof := mintProof(internalAuthenticationKey, time.Now().Add(15*time.Minute).Unix())
 	resp := unlockProof(t, srv, proof)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("unlock with a fresh proof = %d, want 200", resp.StatusCode)
@@ -306,11 +306,11 @@ func TestAControlProofFromTheDashboardGrantsASession(t *testing.T) {
 }
 
 func TestAServiceHoldingTheTokenJudgesAProofWithoutARoundTrip(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
-	agg.verifiesProofsFor(labAuthToken)
-	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL, BearerToken: labAuthToken})
+	agg := newFakeAggregator(t, labToken)
+	agg.verifiesProofsFor(internalAuthenticationKey)
+	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL, BearerToken: internalAuthenticationKey})
 
-	if r := unlockProof(t, srv, mintProof(labAuthToken, time.Now().Add(time.Minute).Unix())); r.StatusCode != http.StatusOK {
+	if r := unlockProof(t, srv, mintProof(internalAuthenticationKey, time.Now().Add(time.Minute).Unix())); r.StatusCode != http.StatusOK {
 		t.Fatalf("unlock = %d, want 200", r.StatusCode)
 	}
 	if got := agg.proofCalls(); len(got) != 0 {
@@ -323,9 +323,9 @@ func TestAServiceHoldingTheTokenJudgesAProofWithoutARoundTrip(t *testing.T) {
 // on which door minted the cookie -- otherwise this configuration reports a
 // successful unlock and then ignores it on every request that follows.
 func TestAProofSessionIsHonoredWithNoAggregatorConfigured(t *testing.T) {
-	srv, _ := gated(t, Options{BearerToken: labAuthToken})
+	srv, _ := gated(t, Options{BearerToken: internalAuthenticationKey})
 
-	resp := unlockProof(t, srv, mintProof(labAuthToken, time.Now().Add(time.Minute).Unix()))
+	resp := unlockProof(t, srv, mintProof(internalAuthenticationKey, time.Now().Add(time.Minute).Unix()))
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("unlock = %d, want 200", resp.StatusCode)
 	}
@@ -335,8 +335,8 @@ func TestAProofSessionIsHonoredWithNoAggregatorConfigured(t *testing.T) {
 }
 
 func TestAProofFromAnotherPoolIsRefused(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
-	agg.verifiesProofsFor(labAuthToken)
+	agg := newFakeAggregator(t, labToken)
+	agg.verifiesProofsFor(internalAuthenticationKey)
 	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL})
 
 	resp := unlockProof(t, srv, mintProof("some-other-lab", time.Now().Add(time.Minute).Unix()))
@@ -351,11 +351,11 @@ func TestAProofFromAnotherPoolIsRefused(t *testing.T) {
 // An expired proof is the everyday failure here -- a tab left open, a link
 // followed an hour late -- and it must land as a refusal, not an unlock.
 func TestAnExpiredProofIsRefused(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
-	agg.verifiesProofsFor(labAuthToken)
-	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL, BearerToken: labAuthToken})
+	agg := newFakeAggregator(t, labToken)
+	agg.verifiesProofsFor(internalAuthenticationKey)
+	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL, BearerToken: internalAuthenticationKey})
 
-	if r := unlockProof(t, srv, mintProof(labAuthToken, time.Now().Add(-time.Second).Unix())); r.StatusCode != http.StatusUnauthorized {
+	if r := unlockProof(t, srv, mintProof(internalAuthenticationKey, time.Now().Add(-time.Second).Unix())); r.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("an expired proof = %d, want 401", r.StatusCode)
 	}
 }
@@ -363,19 +363,19 @@ func TestAnExpiredProofIsRefused(t *testing.T) {
 // The ceiling is what stops a captured lab auth token minting an eternal pass:
 // a proof whose expiry sits beyond it is refused however well it is signed.
 func TestAFarFutureProofIsRefused(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
-	agg.verifiesProofsFor(labAuthToken)
-	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL, BearerToken: labAuthToken})
+	agg := newFakeAggregator(t, labToken)
+	agg.verifiesProofsFor(internalAuthenticationKey)
+	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL, BearerToken: internalAuthenticationKey})
 
 	beyond := time.Now().Add(ControlProofMaxTTL + time.Minute).Unix()
-	if r := unlockProof(t, srv, mintProof(labAuthToken, beyond)); r.StatusCode != http.StatusUnauthorized {
+	if r := unlockProof(t, srv, mintProof(internalAuthenticationKey, beyond)); r.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("a proof expiring past the ceiling = %d, want 401", r.StatusCode)
 	}
 }
 
 func TestAMalformedProofNeverReachesTheAggregator(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
-	agg.verifiesProofsFor(labAuthToken)
+	agg := newFakeAggregator(t, labToken)
+	agg.verifiesProofsFor(internalAuthenticationKey)
 	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL})
 
 	for _, bad := range []string{"", "not-a-proof", "abc.def", ".AAAA", "123."} {
@@ -391,12 +391,12 @@ func TestAMalformedProofNeverReachesTheAggregator(t *testing.T) {
 // "Could not check it" is never "not valid": the gate stays shut and says which
 // one it was, so an operator is not left retyping against a dead validator.
 func TestAnUnavailableAggregatorLeavesAProofUnjudged(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
-	agg.verifiesProofsFor(labAuthToken)
+	agg := newFakeAggregator(t, labToken)
+	agg.verifiesProofsFor(internalAuthenticationKey)
 	agg.force(http.StatusBadGateway)
 	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL})
 
-	resp := unlockProof(t, srv, mintProof(labAuthToken, time.Now().Add(time.Minute).Unix()))
+	resp := unlockProof(t, srv, mintProof(internalAuthenticationKey, time.Now().Add(time.Minute).Unix()))
 	if resp.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("unreachable validator = %d, want 503", resp.StatusCode)
 	}
@@ -409,7 +409,7 @@ func TestAnUnavailableAggregatorLeavesAProofUnjudged(t *testing.T) {
 // judge a proof at all, and says so rather than opening.
 func TestAnUnconfiguredGateRefusesAProof(t *testing.T) {
 	srv, _ := gated(t, Options{})
-	if r := unlockProof(t, srv, mintProof(labAuthToken, time.Now().Add(time.Minute).Unix())); r.StatusCode != http.StatusServiceUnavailable {
+	if r := unlockProof(t, srv, mintProof(internalAuthenticationKey, time.Now().Add(time.Minute).Unix())); r.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("unconfigured gate = %d, want 503", r.StatusCode)
 	}
 }
@@ -418,35 +418,35 @@ func TestAnUnconfiguredGateRefusesAProof(t *testing.T) {
 // against the same gate, and separate counters would hand a guesser a second
 // allowance.
 func TestProofsAndCodesShareOneThrottleBucket(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
-	agg.verifiesProofsFor(labAuthToken)
-	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL, BearerToken: labAuthToken})
+	agg := newFakeAggregator(t, labToken)
+	agg.verifiesProofsFor(internalAuthenticationKey)
+	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL, BearerToken: internalAuthenticationKey})
 
 	for i := 0; i < MaxFailedAttempts; i++ {
 		if r := unlockProof(t, srv, mintProof("wrong-token", time.Now().Add(time.Minute).Unix())); r.StatusCode != http.StatusUnauthorized {
 			t.Fatalf("attempt %d = %d, want 401", i, r.StatusCode)
 		}
 	}
-	if r := login(t, srv, labCode); r.StatusCode != http.StatusTooManyRequests {
+	if r := login(t, srv, labToken); r.StatusCode != http.StatusTooManyRequests {
 		t.Fatalf("lab-token login after the proof attempts = %d, want 429", r.StatusCode)
 	}
 }
 
 func TestTheSubmittedCodeIsNormalizedBeforeItLeaves(t *testing.T) {
 	// An operator reading the tile types what they see, including its case.
-	agg := newFakeAggregator(t, labCode)
+	agg := newFakeAggregator(t, labToken)
 	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL})
 
-	if r := login(t, srv, "  "+strings.ToUpper(labCode)+" \n"); r.StatusCode != http.StatusOK {
+	if r := login(t, srv, "  "+strings.ToUpper(labToken)+" \n"); r.StatusCode != http.StatusOK {
 		t.Fatalf("login with an upper-cased, padded code = %d, want 200", r.StatusCode)
 	}
-	if got := agg.calls(); len(got) != 1 || got[0] != labCode {
-		t.Fatalf("aggregator was asked %v, want the normalized [%s]", got, labCode)
+	if got := agg.calls(); len(got) != 1 || got[0] != labToken {
+		t.Fatalf("aggregator was asked %v, want the normalized [%s]", got, labToken)
 	}
 }
 
 func TestARejectedLabTokenAnswers401(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
+	agg := newFakeAggregator(t, labToken)
 	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL})
 
 	resp := login(t, srv, "zzzzzz")
@@ -461,11 +461,11 @@ func TestARejectedLabTokenAnswers401(t *testing.T) {
 // "Could not check" is not "wrong code": the gate stays shut either way, but the
 // answer says which, or an operator retypes a correct code until they give up.
 func TestAnUnavailableAggregatorFailsClosedNamingTheReason(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
+	agg := newFakeAggregator(t, labToken)
 	agg.force(http.StatusServiceUnavailable)
 	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL})
 
-	resp := login(t, srv, labCode)
+	resp := login(t, srv, labToken)
 	if resp.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("login against a broken validator = %d, want 503", resp.StatusCode)
 	}
@@ -475,7 +475,7 @@ func TestAnUnavailableAggregatorFailsClosedNamingTheReason(t *testing.T) {
 }
 
 func TestAMalformedLabTokenNeverReachesTheAggregator(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
+	agg := newFakeAggregator(t, labToken)
 	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL})
 
 	if r := login(t, srv, "not-a-code"); r.StatusCode != http.StatusBadRequest {
@@ -487,7 +487,7 @@ func TestAMalformedLabTokenNeverReachesTheAggregator(t *testing.T) {
 }
 
 func TestTheServiceThrottlesPerClientRatherThanLeaningOnTheAggregator(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
+	agg := newFakeAggregator(t, labToken)
 	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL})
 
 	for i := 0; i < MaxFailedAttempts; i++ {
@@ -495,7 +495,7 @@ func TestTheServiceThrottlesPerClientRatherThanLeaningOnTheAggregator(t *testing
 			t.Fatalf("attempt %d = %d, want 401", i, r.StatusCode)
 		}
 	}
-	if r := login(t, srv, labCode); r.StatusCode != http.StatusTooManyRequests {
+	if r := login(t, srv, labToken); r.StatusCode != http.StatusTooManyRequests {
 		t.Fatalf("attempt past the cap = %d, want 429 even for the correct code", r.StatusCode)
 	}
 }
@@ -550,10 +550,10 @@ func TestTheBearerOpensTheSameRoutes(t *testing.T) {
 // A pool-wide route takes the bearer alone: one unlocked phone must not be able
 // to start work on every host in the lab.
 func TestRequireBearerRefusesASession(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
+	agg := newFakeAggregator(t, labToken)
 	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL, BearerToken: "shared-lab-auth-token"})
 
-	cookies := login(t, srv, labCode).Cookies()
+	cookies := login(t, srv, labToken).Cookies()
 	if r := mutate(t, srv, "/api/mutate", cookies, ""); r.StatusCode != http.StatusOK {
 		t.Fatalf("session on the per-service route = %d, want 200", r.StatusCode)
 	}
@@ -637,7 +637,7 @@ func TestClientIPUnwrapsTheSourceAddress(t *testing.T) {
 }
 
 func TestAuditSeesEveryUnlockAttempt(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
+	agg := newFakeAggregator(t, labToken)
 	var mu sync.Mutex
 	var outcomes []string
 	srv, _ := gated(t, Options{
@@ -650,7 +650,7 @@ func TestAuditSeesEveryUnlockAttempt(t *testing.T) {
 	})
 
 	login(t, srv, "zzzzzz")
-	login(t, srv, labCode)
+	login(t, srv, labToken)
 
 	mu.Lock()
 	defer mu.Unlock()
@@ -663,8 +663,8 @@ func TestAuditSeesEveryUnlockAttempt(t *testing.T) {
 // audit line each: the refusals that reached the cap already record the burst,
 // and one line per retry would let an anonymous caller grow the audit at will.
 func TestAThrottledSourceIsNotAuditedForEveryRetry(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
-	agg.verifiesProofsFor(labAuthToken)
+	agg := newFakeAggregator(t, labToken)
+	agg.verifiesProofsFor(internalAuthenticationKey)
 	var mu sync.Mutex
 	var outcomes []string
 	srv, _ := gated(t, Options{
@@ -697,8 +697,8 @@ func TestAThrottledSourceIsNotAuditedForEveryRetry(t *testing.T) {
 // keep forwarding guesses -- each a call out and an audit line -- while the
 // aggregator refuses this service's address.
 func TestAnUnjudgedAttemptCountsTowardTheThrottle(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
-	agg.verifiesProofsFor(labAuthToken)
+	agg := newFakeAggregator(t, labToken)
+	agg.verifiesProofsFor(internalAuthenticationKey)
 	agg.force(http.StatusTooManyRequests)
 	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL})
 	for i := 0; i < MaxFailedAttempts; i++ {
@@ -706,7 +706,7 @@ func TestAnUnjudgedAttemptCountsTowardTheThrottle(t *testing.T) {
 		if i%2 == 0 {
 			r = login(t, srv, "zzzzzz")
 		} else {
-			r = unlockProof(t, srv, mintProof(labAuthToken, time.Now().Add(time.Minute).Unix()))
+			r = unlockProof(t, srv, mintProof(internalAuthenticationKey, time.Now().Add(time.Minute).Unix()))
 		}
 		if r.StatusCode != http.StatusServiceUnavailable {
 			t.Fatalf("attempt %d against a refusing aggregator = %d, want 503", i+1, r.StatusCode)
@@ -726,17 +726,17 @@ func TestAnUnjudgedAttemptCountsTowardTheThrottle(t *testing.T) {
 // so the binding is what keeps a proof lifted from one UI's address bar from
 // unlocking every other service and host for its lifetime.
 func TestABoundProofOpensOnlyItsOwnService(t *testing.T) {
-	srv, _ := gated(t, Options{BearerToken: labAuthToken, ProofAudience: "svc-stash-service"})
+	srv, _ := gated(t, Options{BearerToken: internalAuthenticationKey, ProofAudience: "svc-stash-service"})
 	expiry := time.Now().Add(time.Minute).Unix()
 	for _, tc := range []struct {
 		name  string
 		proof string
 		want  int
 	}{
-		{"its own service", controlproof.ProofFor(labAuthToken, "svc-stash-service", expiry), http.StatusOK},
-		{"another service", controlproof.ProofFor(labAuthToken, "svc-pool-control-service", expiry), http.StatusUnauthorized},
-		{"a host", controlproof.ProofFor(labAuthToken, "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", expiry), http.StatusUnauthorized},
-		{"an unbound proof", unboundProof(labAuthToken, expiry), http.StatusBadRequest},
+		{"its own service", controlproof.ProofFor(internalAuthenticationKey, "svc-stash-service", expiry), http.StatusOK},
+		{"another service", controlproof.ProofFor(internalAuthenticationKey, "svc-pool-control-service", expiry), http.StatusUnauthorized},
+		{"a host", controlproof.ProofFor(internalAuthenticationKey, "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", expiry), http.StatusUnauthorized},
+		{"an unbound proof", unboundProof(internalAuthenticationKey, expiry), http.StatusBadRequest},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if r := unlockProof(t, srv, tc.proof); r.StatusCode != tc.want {
@@ -747,14 +747,14 @@ func TestABoundProofOpensOnlyItsOwnService(t *testing.T) {
 }
 
 func TestTheGateAsksTheAggregatorAboutItsOwnAudience(t *testing.T) {
-	agg := newFakeAggregator(t, labCode)
-	agg.verifiesProofsFor(labAuthToken)
+	agg := newFakeAggregator(t, labToken)
+	agg.verifiesProofsFor(internalAuthenticationKey)
 	srv, _ := gated(t, Options{AggregatorURL: agg.srv.URL, ProofAudience: "svc-stash-service"})
 	expiry := time.Now().Add(time.Minute).Unix()
-	if r := unlockProof(t, srv, controlproof.ProofFor(labAuthToken, "svc-stash-service", expiry)); r.StatusCode != http.StatusOK {
+	if r := unlockProof(t, srv, controlproof.ProofFor(internalAuthenticationKey, "svc-stash-service", expiry)); r.StatusCode != http.StatusOK {
 		t.Fatalf("own audience = %d, want 200", r.StatusCode)
 	}
-	if r := unlockProof(t, srv, controlproof.ProofFor(labAuthToken, "svc-download-agent-service", expiry)); r.StatusCode != http.StatusUnauthorized {
+	if r := unlockProof(t, srv, controlproof.ProofFor(internalAuthenticationKey, "svc-download-agent-service", expiry)); r.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("other audience = %d, want 401", r.StatusCode)
 	}
 	agg.mu.Lock()

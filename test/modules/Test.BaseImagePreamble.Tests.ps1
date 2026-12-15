@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 421ce51f-cd50-4db0-a15a-54de5b80a7ab
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Every New-VM.ps1 reaches its base image through one shared gate, and that
+    Every New-GuestVM.ps1 reaches its base image through one shared gate, and that
     gate behaves the way the guests assume it does.
 .DESCRIPTION
     Each guest needs its base artifact on disk before it touches the
@@ -28,7 +28,7 @@
     on paths containing glob characters, and one of which reported an IPSW as
     a missing "base image".
 
-    Two rules keep that from regrowing. A guest must not run Get-Image.ps1
+    Two rules keep that from regrowing. A guest must not run Initialize-GuestImage.ps1
     itself -- that is what makes the shared gate the only fetch path -- and a
     guest that calls the gate must import the module defining it, because a
     missing import fails at VM-creation time on a host that may be the only
@@ -50,7 +50,7 @@ BeforeAll {
 
     $script:RepoRoot = $repoRoot
     $script:NewVMScripts = @(
-        Get-ChildItem -Path (Join-Path $repoRoot 'host') -Recurse -Filter 'New-VM.ps1' |
+        Get-ChildItem -Path (Join-Path $repoRoot 'host') -Recurse -Filter 'New-GuestVM.ps1' |
             Sort-Object FullName)
 
     function Get-NewVMAst {
@@ -71,11 +71,11 @@ AfterAll {
 }
 
 Describe 'the base-image gate is the only fetch path' {
-    It 'finds the guest New-VM.ps1 set' {
+    It 'finds the guest New-GuestVM.ps1 set' {
         Assert-True ($script:NewVMScripts.Count -ge 20)             "expected the full guest set, found $($script:NewVMScripts.Count)"
     }
 
-    It 'runs Get-Image.ps1 from no guest directly' {
+    It 'runs Initialize-GuestImage.ps1 from no guest directly' {
         $offenders = [Collections.Generic.List[string]]::new()
         foreach ($s in $script:NewVMScripts) {
             $ast = Get-NewVMAst -Path $s.FullName
@@ -89,7 +89,7 @@ Describe 'the base-image gate is the only fetch path' {
             }
         }
         Assert-True ($offenders.Count -eq 0) @"
-these guests resolve Get-Image.ps1 themselves instead of calling
+these guests resolve Initialize-GuestImage.ps1 themselves instead of calling
 Assert-YurunaBaseImage, so their fetch behavior can drift from every
 other guest:
 $($offenders -join "`n")
@@ -144,42 +144,42 @@ Describe 'the gate returns what its call sites read' {
         Assert-True (Assert-YurunaBaseImage -BaseImageFile $script:Present -GuestFolder $script:GuestDir)
     }
 
-    It 'rejects a missing artifact when the guest has no Get-Image.ps1' {
+    It 'rejects a missing artifact when the guest has no Initialize-GuestImage.ps1' {
         $r = Assert-YurunaBaseImage -BaseImageFile (Join-Path $script:TempRoot 'absent.qcow2')                 -GuestFolder $script:GuestDir -ErrorAction SilentlyContinue
         Assert-False $r
     }
 
-    It 'accepts an artifact that Get-Image.ps1 produces' {
+    It 'accepts an artifact that Initialize-GuestImage.ps1 produces' {
         $made = Join-Path $script:TempRoot 'fetched.qcow2'
-        Set-Content -LiteralPath (Join-Path $script:GuestDir 'Get-Image.ps1')             -Value "Write-Output 'fetch progress'; Write-Host 'fetch complete'; Set-Content -LiteralPath '$made' -Value 'fetched'"
+        Set-Content -LiteralPath (Join-Path $script:GuestDir 'Initialize-GuestImage.ps1')             -Value "Write-Output 'fetch progress'; Write-Host 'fetch complete'; Set-Content -LiteralPath '$made' -Value 'fetched'"
         try {
             $r = Assert-YurunaBaseImage -BaseImageFile $made -GuestFolder $script:GuestDir
             Assert-StringEqual 'Boolean' $r.GetType().Name 'child stdout must not join the return value'
             Assert-True $r
         } finally {
-            Remove-Item -LiteralPath (Join-Path $script:GuestDir 'Get-Image.ps1') -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath (Join-Path $script:GuestDir 'Initialize-GuestImage.ps1') -Force -ErrorAction SilentlyContinue
         }
     }
 
-    It 'rejects when Get-Image.ps1 exits non-zero' {
-        Set-Content -LiteralPath (Join-Path $script:GuestDir 'Get-Image.ps1') -Value "Write-Output 'fetch progress'; Write-Warning 'mirror failed'; Write-Host 'manual download required'; exit 3"
+    It 'rejects when Initialize-GuestImage.ps1 exits non-zero' {
+        Set-Content -LiteralPath (Join-Path $script:GuestDir 'Initialize-GuestImage.ps1') -Value "Write-Output 'fetch progress'; Write-Warning 'mirror failed'; Write-Host 'manual download required'; exit 3"
         try {
             $r = Assert-YurunaBaseImage -BaseImageFile (Join-Path $script:TempRoot 'never.qcow2')                     -GuestFolder $script:GuestDir -ErrorAction SilentlyContinue
             Assert-StringEqual 'Boolean' $r.GetType().Name 'child stdout must not make a failed fetch truthy'
             Assert-False $r
         } finally {
-            Remove-Item -LiteralPath (Join-Path $script:GuestDir 'Get-Image.ps1') -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath (Join-Path $script:GuestDir 'Initialize-GuestImage.ps1') -Force -ErrorAction SilentlyContinue
         }
     }
 
     It 'rejects a noisy successful child that did not produce the image' {
-        Set-Content -LiteralPath (Join-Path $script:GuestDir 'Get-Image.ps1') -Value "Write-Output 'manual download required'; exit 0"
+        Set-Content -LiteralPath (Join-Path $script:GuestDir 'Initialize-GuestImage.ps1') -Value "Write-Output 'manual download required'; exit 0"
         try {
             $r = Assert-YurunaBaseImage -BaseImageFile (Join-Path $script:TempRoot 'not-produced.qcow2') -GuestFolder $script:GuestDir -ErrorAction SilentlyContinue
             Assert-StringEqual 'Boolean' $r.GetType().Name
             Assert-False $r 'exit zero without the required artifact must still block the VM build'
         } finally {
-            Remove-Item -LiteralPath (Join-Path $script:GuestDir 'Get-Image.ps1') -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath (Join-Path $script:GuestDir 'Initialize-GuestImage.ps1') -Force -ErrorAction SilentlyContinue
         }
     }
 

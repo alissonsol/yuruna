@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4218a8b5-0788-4d72-b8ee-d63d1a86be71
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,7 +21,7 @@
     Test.OuterLog's Write-OuterLog: the timestamped line lands in
     $env:YURUNA_RUNTIME_DIR/outer.log; an unset runtime directory or an
     unwritable log never throws and warns once; a fresh -NoProfile process
-    resolves the writer from this module alone; and Test.RunnerOuterLoop,
+    resolves the writer from this module alone; and Test.OuterRunner,
     which existing callers and mocks name, still exposes it.
 #>
 
@@ -32,7 +32,7 @@ BeforeAll {
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $here 'Test.OuterLog.psm1') -Force -DisableNameChecking
     $script:ModulePath = Join-Path $here 'Test.OuterLog.psm1'
-    $script:OuterLoopPath = Join-Path $here 'Test.RunnerOuterLoop.psm1'
+    $script:OuterLoopPath = Join-Path $here 'Test.OuterRunner.psm1'
     $script:Pwsh = (Get-Process -ID $PID).Path
     if (-not $script:Pwsh) { $script:Pwsh = 'pwsh' }
     $script:SavedRuntimeDir = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
@@ -145,18 +145,18 @@ Describe 'Write-OuterLog' {
     }
 }
 
-Describe 'Test.RunnerOuterLoop keeps exposing Write-OuterLog' {
+Describe 'Test.OuterRunner keeps exposing Write-OuterLog' {
     AfterEach { Restore-RuntimeDir }
 
     It 'resolves Write-OuterLog and lets a module-scoped mock intercept calls made inside that module' {
         Import-Module $script:OuterLoopPath -Force -DisableNameChecking
-        (Get-Command -Module Test.RunnerOuterLoop -Name Write-OuterLog -ErrorAction SilentlyContinue) | Should -Not -BeNullOrEmpty
-        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { }
-        & (Get-Module Test.RunnerOuterLoop) { Write-OuterLog -Message 'intercepted' }
-        Should -Invoke -ModuleName Test.RunnerOuterLoop Write-OuterLog -Times 1 -Exactly -ParameterFilter { $Message -eq 'intercepted' }
+        (Get-Command -Module Test.OuterRunner -Name Write-OuterLog -ErrorAction SilentlyContinue) | Should -Not -BeNullOrEmpty
+        Mock -ModuleName Test.OuterRunner Write-OuterLog { }
+        & (Get-Module Test.OuterRunner) { Write-OuterLog -Message 'intercepted' }
+        Should -Invoke -ModuleName Test.OuterRunner Write-OuterLog -Times 1 -Exactly -ParameterFilter { $Message -eq 'intercepted' }
     }
 
-    It 'serves the Test.OuterLog definition to a fresh process that imports only Test.RunnerOuterLoop' {
+    It 'serves the Test.OuterLog definition to a fresh process that imports only Test.OuterRunner' {
         $path = $script:OuterLoopPath -replace "'", "''"
         $r = Invoke-BoundedNativeCommand -FilePath $script:Pwsh -TimeoutSeconds 90 `
             -ArgumentList @('-NoProfile', '-NonInteractive', '-Command',
@@ -164,6 +164,6 @@ Describe 'Test.RunnerOuterLoop keeps exposing Write-OuterLog' {
         $r.ExitCode | Should -Be 0
         $line = @(Get-BoundedNativeOutputLine -Result $r | Where-Object { $_ -like 'FILE=*' })
         $line.Count | Should -Be 1
-        $line[0] | Should -Match 'Test\.OuterLog\.psm1$' -Because 'the outer loop re-exports the shared writer instead of carrying its own copy'
+        $line[0] | Should -Match 'Test\.OuterLog\.psm1$' -Because 'the outer runner re-exports the shared writer instead of carrying its own copy'
     }
 }

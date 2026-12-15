@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42424ce3-9435-4785-bfcc-3963c111d3a3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,8 +17,8 @@
 #requires -version 7
 
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Globalization.psm1') -DisableNameChecking
-$yuruna_root = Resolve-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath "..")
-$modulePath = Join-Path -Path $yuruna_root -ChildPath "automation/Import.Yaml.psm1"
+$yurunaRoot = Resolve-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath "..")
+$modulePath = Join-Path -Path $yurunaRoot -ChildPath "automation/Yuruna.Yaml.psm1"
 Import-Module -Name $modulePath
 # Set-ExpandedResourcesOutput is the single source of the resources.output
 # env-push walk; the validator reuses it so its env state can't diverge
@@ -43,18 +43,18 @@ Import-Module (Join-Path $PSScriptRoot 'Yuruna.Retry.psm1') -Global -Force
 
 function Confirm-FolderList {
     param (
-        $project_root,
-        $config_subfolder
+        $ProjectRoot,
+        $ConfigSubfolder
     )
-    if ([string]::IsNullOrEmpty($project_root)) { $r = "Project path is null or empty"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
-    if ([string]::IsNullOrEmpty($config_subfolder)) { $r = "Configuration subfolder is null or empty"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
+    if ([string]::IsNullOrEmpty($ProjectRoot)) { $r = "Project path is null or empty"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
+    if ([string]::IsNullOrEmpty($ConfigSubfolder)) { $r = "Configuration subfolder is null or empty"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
 
-    $config_relative = Join-Path -Path $project_root -ChildPath "config/$config_subfolder"
-    $config_root = Resolve-Path -Path $config_relative -ErrorAction SilentlyContinue
-    if ([string]::IsNullOrEmpty($config_root)) { $r = "Configuration subfolder not found: $config_relative"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
+    $configRelativePath = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder"
+    $configRoot = Resolve-Path -Path $configRelativePath -ErrorAction SilentlyContinue
+    if ([string]::IsNullOrEmpty($configRoot)) { $r = "Configuration subfolder not found: $configRelativePath"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
 
-    if (-Not (Test-Path -Path $project_root)) { $r = "Project path not found: $project_root"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
-    if (-Not (Test-Path -Path $config_root)) { $r = "Config path not found: $config_root"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
+    if (-Not (Test-Path -Path $ProjectRoot)) { $r = "Project path not found: $ProjectRoot"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
+    if (-Not (Test-Path -Path $configRoot)) { $r = "Config path not found: $configRoot"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
 
     return (New-YurunaValidationResult $true);
 }
@@ -109,16 +109,16 @@ function Invoke-SecretFolderValidation {
 
 function Confirm-ResourceList {
     param (
-        $project_root,
-        $config_subfolder
+        $ProjectRoot,
+        $ConfigSubfolder
     )
     Write-Debug "---- Validating Resources"
-    $folderResult = Confirm-FolderList $project_root $config_subfolder
+    $folderResult = Confirm-FolderList $ProjectRoot $ConfigSubfolder
     if (!($folderResult)) { return (New-YurunaValidationResult $false $folderResult.Reason); }
 
-    $resourcesFile = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/resources.yml"
+    $resourcesFile = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/resources.yml"
     if (-Not (Test-Path -Path $resourcesFile)) { $r = "File not found: $resourcesFile"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
-    $yaml = ConvertFrom-File $resourcesFile
+    $yaml = Read-YamlFile $resourcesFile
 
     $globalResult = Confirm-GlobalVariableList $yaml $resourcesFile
     if (!($globalResult)) { return (New-YurunaValidationResult $false $globalResult.Reason); }
@@ -129,7 +129,7 @@ function Confirm-ResourceList {
     # first's template and carried-over state -- one resource is silently
     # never created while the manifest reports only the last apply. Reject
     # raw duplicates (copy-paste) and post-expansion collisions (distinct
-    # names that resolve to the same string). Ordinal because Set-Resource
+    # names that resolve to the same string). Ordinal because Deploy-Resource
     # uses the expanded name verbatim as the path segment.
     $seenResourceNames = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
     $seenResourceNamesExpanded = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
@@ -141,9 +141,9 @@ function Confirm-ResourceList {
         if ([string]::IsNullOrEmpty($resourceNameExpanded)) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_0feb9b01ffd492f4' -Arguments @{ resourceName = "$resourceName"; resourcesFile = "$resourcesFile" }); }
         elseif (-not $seenResourceNamesExpanded.Add($resourceNameExpanded)) { $r = "Duplicate resource name '$resourceNameExpanded' (expanded from '$resourceName') in file: $resourcesFile"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
         $resourceTemplate = $resource['template']
-        $templateProjectFolder = Join-Path -Path $project_root -ChildPath "resources/$resourceTemplate" -ErrorAction SilentlyContinue
+        $templateProjectFolder = Join-Path -Path $ProjectRoot -ChildPath "resources/$resourceTemplate" -ErrorAction SilentlyContinue
         if (($null -eq $templateProjectFolder) -or (-Not (Test-Path -Path $templateProjectFolder))) {
-            $templateGlobalFolder = Join-Path -Path $yuruna_root  -ChildPath "global/resources/$resourceTemplate" -ErrorAction SilentlyContinue
+            $templateGlobalFolder = Join-Path -Path $yurunaRoot  -ChildPath "global/resources/$resourceTemplate" -ErrorAction SilentlyContinue
             if (($null -eq $templateGlobalFolder) -or (-Not (Test-Path -Path $templateGlobalFolder))) {
                 $r = "Resources template not found locally or globally: $resourceTemplate`nUsed in file: $resourcesFile";
                 Write-Information $r;
@@ -161,22 +161,22 @@ function Confirm-ResourceList {
     }
 
     # Nonempty secrets are informational for resources -- creation proceeds.
-    $secrets_folder = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/secrets"
-    $null = Invoke-SecretFolderValidation -SecretsFolder $secrets_folder
+    $secretsFolder = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/secrets"
+    $null = Invoke-SecretFolderValidation -SecretsFolder $secretsFolder
 
     return (New-YurunaValidationResult $true);
 }
 
 function Confirm-ResourceOutputList {
     param (
-        $project_root,
-        $config_subfolder
+        $ProjectRoot,
+        $ConfigSubfolder
     )
 
-    $resourcesOutputFile = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/resources.output.yml"
+    $resourcesOutputFile = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/resources.output.yml"
     # Valid for the resources output not to exist yet
     if (-Not (Test-Path -Path $resourcesOutputFile)) { Write-Verbose "Resources output file not found: $resourcesOutputFile"; return (New-YurunaValidationResult $true); }
-    $resourcesOutputYaml = ConvertFrom-File $resourcesOutputFile
+    $resourcesOutputYaml = Read-YamlFile $resourcesOutputFile
 
     if ($null -eq $resourcesOutputYaml) { $r = "resources output cannot be null or empty in file: $resourcesOutputFile"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
     # Validation is read-only: push RAW values (-NoExpand). Variable expansion
@@ -189,18 +189,18 @@ function Confirm-ResourceOutputList {
 
 function Confirm-ComponentList {
     param (
-        $project_root,
-        $config_subfolder
+        $ProjectRoot,
+        $ConfigSubfolder
     )
     Write-Debug "---- Validating Components"
-    $folderResult = Confirm-FolderList $project_root $config_subfolder
+    $folderResult = Confirm-FolderList $ProjectRoot $ConfigSubfolder
     if (!($folderResult)) { return (New-YurunaValidationResult $false $folderResult.Reason); }
-    $outputResult = Confirm-ResourceOutputList $project_root $config_subfolder
+    $outputResult = Confirm-ResourceOutputList $ProjectRoot $ConfigSubfolder
     if (!($outputResult)) { return (New-YurunaValidationResult $false $outputResult.Reason); }
 
-    $componentsFile = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/components.yml"
+    $componentsFile = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/components.yml"
     if (-Not (Test-Path -Path $componentsFile)) { $r = "File not found: $componentsFile"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
-    $yaml = ConvertFrom-File $componentsFile
+    $yaml = Read-YamlFile $componentsFile
 
     $globalResult = Confirm-GlobalVariableList $yaml $componentsFile
     if (!($globalResult)) { return (New-YurunaValidationResult $false $globalResult.Reason); }
@@ -232,7 +232,7 @@ function Confirm-ComponentList {
         if ([string]::IsNullOrEmpty($pushCommand)) { $pushCommand = $yaml.globalVariables['pushCommand']; }
         if ([string]::IsNullOrEmpty($pushCommand)) { $r = "pushCommand cannot be null or empty in file (both globalVariables and component level): $componentsFile"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
 
-        $buildFolder = Resolve-Path -Path (Join-Path -Path $project_root -ChildPath "components/$buildPath") -ErrorAction SilentlyContinue
+        $buildFolder = Resolve-Path -Path (Join-Path -Path $ProjectRoot -ChildPath "components/$buildPath") -ErrorAction SilentlyContinue
         if (($null -eq $buildFolder) -or (-Not (Test-Path -Path $buildFolder))) { $r = "Components folder not found: $buildPath`nUsed in file: $componentsFile"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
     }
 
@@ -241,18 +241,18 @@ function Confirm-ComponentList {
 
 function Confirm-WorkloadList {
     param (
-        $project_root,
-        $config_subfolder
+        $ProjectRoot,
+        $ConfigSubfolder
     )
     Write-Debug "---- Validating Workloads"
-    $folderResult = Confirm-FolderList $project_root $config_subfolder
+    $folderResult = Confirm-FolderList $ProjectRoot $ConfigSubfolder
     if (!($folderResult)) { return (New-YurunaValidationResult $false $folderResult.Reason); }
-    $outputResult = Confirm-ResourceOutputList $project_root $config_subfolder
+    $outputResult = Confirm-ResourceOutputList $ProjectRoot $ConfigSubfolder
     if (!($outputResult)) { return (New-YurunaValidationResult $false $outputResult.Reason); }
 
-    $workloadsFile = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/workloads.yml"
+    $workloadsFile = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/workloads.yml"
     if (-Not (Test-Path -Path $workloadsFile)) { $r = "File not found: $workloadsFile"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
-    $yaml = ConvertFrom-File $workloadsFile
+    $yaml = Read-YamlFile $workloadsFile
 
     $globalResult = Confirm-GlobalVariableList $yaml $workloadsFile
     if (!($globalResult)) { return (New-YurunaValidationResult $false $globalResult.Reason); }
@@ -287,7 +287,7 @@ function Confirm-WorkloadList {
             if ($kind.IsChart) {
                 $chartName = $deployment['chart'];
                 if ([string]::IsNullOrEmpty($chartName)) { $r = "context.chart cannot be null or empty in file: $workloadsFile"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
-                $chartFolder = Resolve-Path -Path (Join-Path -Path $project_root -ChildPath "workloads/$chartName") -ErrorAction SilentlyContinue
+                $chartFolder = Resolve-Path -Path (Join-Path -Path $ProjectRoot -ChildPath "workloads/$chartName") -ErrorAction SilentlyContinue
                 if (($null -eq $chartFolder) -or (-Not (Test-Path -Path $chartFolder))) { $r = "workload[$contextName]chart[$chartName] folder not found: $chartFolder"; Write-Information $r; return (New-YurunaValidationResult $false $r); }
                 foreach ($key in $deployment.variables.Keys) {
                     $value = $deployment.variables[$key]
@@ -303,14 +303,14 @@ function Confirm-WorkloadList {
     }
 
     # Nonempty secrets are required -- missing content blocks workload execution.
-    $secrets_folder = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/secrets"
-    $secretsResult = Invoke-SecretFolderValidation -SecretsFolder $secrets_folder -RequireNonEmpty
+    $secretsFolder = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/secrets"
+    $secretsResult = Invoke-SecretFolderValidation -SecretsFolder $secretsFolder -RequireNonEmpty
     if (-not ($secretsResult)) { return (New-YurunaValidationResult $false $secretsResult.Reason) }
     # Peer folder accommodates workloads that share a parent-level vault
     # across multiple config subfolders (a single set of credentials feeds
     # several deployment configs without duplicating the .txt files).
-    $secrets_folder = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/../secrets"
-    $peerSecretsResult = Invoke-SecretFolderValidation -SecretsFolder $secrets_folder -RequireNonEmpty
+    $secretsFolder = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/../secrets"
+    $peerSecretsResult = Invoke-SecretFolderValidation -SecretsFolder $secretsFolder -RequireNonEmpty
     if (-not ($peerSecretsResult)) { return (New-YurunaValidationResult $false $peerSecretsResult.Reason) }
 
     return (New-YurunaValidationResult $true);
@@ -318,15 +318,15 @@ function Confirm-WorkloadList {
 
 function Confirm-Configuration {
     param (
-        $project_root,
-        $config_subfolder
+        $ProjectRoot,
+        $ConfigSubfolder
     )
 
-    $resourceResult = Confirm-ResourceList $project_root $config_subfolder
+    $resourceResult = Confirm-ResourceList $ProjectRoot $ConfigSubfolder
     if (!($resourceResult)) { return (New-YurunaValidationResult $false $resourceResult.Reason); }
-    $componentResult = Confirm-ComponentList $project_root $config_subfolder
+    $componentResult = Confirm-ComponentList $ProjectRoot $ConfigSubfolder
     if (!($componentResult)) { return (New-YurunaValidationResult $false $componentResult.Reason); }
-    $workloadResult = Confirm-WorkloadList $project_root $config_subfolder
+    $workloadResult = Confirm-WorkloadList $ProjectRoot $ConfigSubfolder
     if (!($workloadResult)) { return (New-YurunaValidationResult $false $workloadResult.Reason); }
 
     return (New-YurunaValidationResult $true);

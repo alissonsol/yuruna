@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42797929-4086-43ea-846a-16a46da5c267
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -108,7 +108,7 @@ Describe 'KVM storage is deleted only when no defined domain uses it' {
     }
 
     It 'finishes the interrupted rename instead of deleting the promoted domain''s disks' {
-        $removed = InModuleScope Yuruna.Host { Remove-VM -VMName 'test-01' -Confirm:$false }
+        $removed = InModuleScope Yuruna.Host { Remove-YurunaVM -VMName 'test-01' -Confirm:$false }
         $removed | Should -BeTrue
         Test-Path -LiteralPath (Join-Path $script:Vms 'snap-base/snap-base.qcow2') | Should -BeTrue -Because 'the baseline moved under its own name'
         Get-Content -Raw -LiteralPath (Join-Path $script:Vms 'snap-base/snap-base.qcow2') | Should -Match 'baseline disk'
@@ -128,20 +128,20 @@ Describe 'KVM storage is deleted only when no defined domain uses it' {
     }
     It 'keeps the directory when the domains'' disks cannot be read' {
         $script:BlockListFails = $true
-        $removed = InModuleScope Yuruna.Host { Remove-VM -VMName 'test-01' -Confirm:$false }
+        $removed = InModuleScope Yuruna.Host { Remove-YurunaVM -VMName 'test-01' -Confirm:$false }
         $removed | Should -BeFalse
         Test-Path -LiteralPath (Join-Path $script:Vms 'test-01/test-01.qcow2') | Should -BeTrue
     }
     It 'deletes a directory no domain uses' {
         $script:Domain = @{}
-        $removed = InModuleScope Yuruna.Host { Remove-VM -VMName 'test-01' -Confirm:$false }
+        $removed = InModuleScope Yuruna.Host { Remove-YurunaVM -VMName 'test-01' -Confirm:$false }
         $removed | Should -BeTrue
         Test-Path -LiteralPath (Join-Path $script:Vms 'test-01') | Should -BeFalse
     }
     It 'refuses a rename into an existing directory before it renames anything' {
         $null = New-Item -ItemType Directory -Path (Join-Path $script:Vms 'snap-next') -Force
         Mock -ModuleName Yuruna.Host Get-VMState { 'absent' }
-        $renamed = InModuleScope Yuruna.Host { Rename-VM -VMName 'test-01' -NewName 'snap-next' -Confirm:$false }
+        $renamed = InModuleScope Yuruna.Host { Rename-YurunaVM -VMName 'test-01' -NewName 'snap-next' -Confirm:$false }
         $renamed | Should -BeFalse
         Should -Invoke -ModuleName Yuruna.Host Invoke-Virsh -Times 0 -ParameterFilter { $VirshArgs[0] -eq 'domrename' }
     }
@@ -266,7 +266,7 @@ Describe 'Hyper-V storage is deleted only when no registered VM uses it' {
         $hostFile = Join-Path $script:RepoRoot 'host/windows.hyper-v/modules/Yuruna.Host.psm1'
         $ast = Get-YurunaTestFileAst -Path $hostFile
         $script:HyperVHelpers = (@('Get-HyperVDirectoryDiskOwner', 'Repair-HyperVVMStorageLocation', 'Test-HyperVDirectoryFreeToDelete',
-                'Repair-VMStorageLocation', 'Remove-HyperVGuestDefinition', 'Rename-VM', 'Invoke-HyperVLifecycleCmdlet') |
+                'Repair-VMStorageLocation', 'Remove-HyperVGuestDefinition', 'Rename-YurunaVM', 'Invoke-HyperVLifecycleCmdlet') |
             ForEach-Object { (Get-YurunaTestFunctionAst -Ast $ast -FunctionName $_).Extent.Text }) -join "`n"
         # A lifecycle cmdlet runs in a child pwsh on a host; here it runs in
         # this runspace, where the stand-in Hyper-V module answers it.
@@ -390,14 +390,14 @@ function Invoke-HyperVBoundedCall {
         It 'refuses a rename into a directory that already holds files, before the registration moves' {
             $global:__HyperV.Present = @('test-01')
             $global:__HyperV.Dirs['C:\VHD\snap-next'] = @('test-01.vhdx')
-            Rename-VM -VMName 'test-01' -NewName 'snap-next' -Confirm:$false | Should -BeFalse
+            Rename-YurunaVM -VMName 'test-01' -NewName 'snap-next' -Confirm:$false | Should -BeFalse
             $global:__HyperV.Renames.Count | Should -Be 0
             $global:__HyperV.Moves.Count | Should -Be 0
         }
         It 'renames into an empty or missing destination directory' {
             $global:__HyperV.Present = @('test-01')
             $global:__HyperV.Dirs['C:\VHD\snap-next'] = @()
-            Rename-VM -VMName 'test-01' -NewName 'snap-next' -Confirm:$false | Should -BeTrue
+            Rename-YurunaVM -VMName 'test-01' -NewName 'snap-next' -Confirm:$false | Should -BeTrue
             @($global:__HyperV.Renames) | Should -Be @('test-01->snap-next')
         }
     }
@@ -405,7 +405,7 @@ function Invoke-HyperVBoundedCall {
 
 Describe 'the KVM orphan sweep keeps a directory a defined domain still uses' {
     BeforeAll {
-        $source = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'host/ubuntu.kvm/Remove-OrphanedVMFiles.ps1')
+        $source = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'host/ubuntu.kvm/Remove-OrphanedVMArtifact.ps1')
         $script:SweepTail = $source.Substring($source.IndexOf('# --- REGION: Collect the disks registered domains use', [StringComparison]::Ordinal))
     }
     It 'deletes only the unreferenced orphan when <Case>' -ForEach @(

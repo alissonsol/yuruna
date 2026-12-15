@@ -27,7 +27,7 @@ Adding a new entry:
 
 1. Pick the source comment block.
 2. Add a `### Why <topic>?` heading here with the migrated content.
-3. Run `tools/Invoke-DocAnchor.ps1 -Update -Path docs/memory.md` to assign the
+3. Run `tools/Sync-DocumentAnchor.ps1 -Update -Path docs/memory.md` to assign the
    heading's permanent anchor.
 4. Replace the source comment with a single `# --- REGION:` line using that
    semi-GUID (or `// --- REGION: ...` for Go, etc.).
@@ -59,7 +59,7 @@ specific virt-install behavior:
   takes one path.
 - **`--wait 0` is critical.** With `--cdrom`, virt-install blocks by
   default until the install completes (~5-10 min). The test runner
-  expects `New-VM.ps1` to return promptly so the GUI sequence can pick
+  expects `New-GuestVM.ps1` to return promptly so the GUI sequence can pick
   up at "Continue with autoinstall?". `--wait 0` returns immediately
   after defining + starting the domain.
 - **UEFI on x86_64** matches the macOS UTM and Hyper-V variants, both
@@ -100,7 +100,7 @@ console attach); they're omitted from the `--print-xml` call because
 some virt-install versions warn about the combination.
 
 Source:
-[`host/ubuntu.kvm/guest.ubuntu.server.24/New-VM.ps1`](../host/ubuntu.kvm/guest.ubuntu.server.24/New-VM.ps1).
+[`host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1`](../host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1).
 
 <a id="42d69dfa-0004"></a>
 
@@ -147,17 +147,17 @@ virt-install format change surfaces as a noisy failure rather than a
 silent regression back into the `virsh screenshot failed` reboot loop.
 
 Source:
-[`host/ubuntu.kvm/guest.ubuntu.server.24/New-VM.ps1`](../host/ubuntu.kvm/guest.ubuntu.server.24/New-VM.ps1).
+[`host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1`](../host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1).
 
 <a id="42d69dfa-0005"></a>
 
 ### Why the bootstrap installer must stay ASCII-only?
 
-`install/windows.hyper-v.ps1` is invoked from a fresh Windows where
+`install/Install-YurunaHyperVHost.ps1` is invoked from a fresh Windows where
 `pwsh.exe` does not yet exist, via the one-liner
 
 ```
-irm https://...windows.hyper-v.ps1 | iex
+irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/Install-YurunaHyperVHost.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)" | iex
 ```
 
 from the only shell that ships in-box: Windows PowerShell 5.1. PS 5.1's
@@ -168,7 +168,7 @@ parse stream and PS 5.1 fails the first line with "Unexpected
 token at the beginning of the script." Direct invocation as a file
 works either way -- both PS 5.1 and pwsh handle BOM-prefixed files on
 disk -- but the `irm | iex` path is the documented installer entry
-point (see `.EXAMPLE` in the script header) and MUST work.
+point (see the [installation guide](../install/README.md)) and MUST work.
 
 Consequence: every comment, string, here-doc, and identifier in the
 installer file MUST stay plain 7-bit ASCII. No em-dashes, no smart
@@ -177,7 +177,7 @@ non-ASCII content, replace it with an ASCII equivalent (e.g. `--`
 instead of an em-dash) rather than adding a BOM.
 
 Source:
-[`install/windows.hyper-v.ps1`](../install/windows.hyper-v.ps1).
+[`install/Install-YurunaHyperVHost.ps1`](../install/Install-YurunaHyperVHost.ps1).
 
 <a id="42d69dfa-0006"></a>
 
@@ -223,7 +223,7 @@ consumes in `update_link -> _send_update`. Pinning `primary` +
 disabling `geoip` makes the mirror election succeed on the first try.
 
 Source:
-[`host/macos.utm/guest.ubuntu.server.24/New-VM.ps1`](../host/macos.utm/guest.ubuntu.server.24/New-VM.ps1).
+[`host/macos.utm/guest.ubuntu.server.24/New-GuestVM.ps1`](../host/macos.utm/guest.ubuntu.server.24/New-GuestVM.ps1).
 
 <a id="42d69dfa-0007"></a>
 
@@ -263,11 +263,11 @@ Source:
 ### Why osinfo-db variant detection parses canonical-token-first?
 
 Ubuntu 24.04 may not be in the host's `osinfo-db` yet (the shipped
-package can predate the release). The KVM `New-VM.ps1` probes
+package can predate the release). The KVM `New-GuestVM.ps1` probes
 `virt-install --osinfo list` and falls back through `ubuntu22.04` ->
 `linux2022` generic so a fresh host doesn't fail at VM-create time
 with "Unknown OS name 'ubuntu24.04'". Same pattern as
-`guest.amazon.linux.2023/New-VM.ps1`.
+`guest.amazon.linux.2023/New-GuestVM.ps1`.
 
 Each line of `virt-install --osinfo list` is `<canonical>, <aliases>`
 (e.g. `ubuntu24.04, ubuntunoble`), NOT one short-id per line. The
@@ -276,7 +276,7 @@ token, trailing comma removed) before equality-checking, otherwise the
 lookup never matches even when the variant is present.
 
 Source:
-[`host/ubuntu.kvm/guest.ubuntu.server.24/New-VM.ps1`](../host/ubuntu.kvm/guest.ubuntu.server.24/New-VM.ps1).
+[`host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1`](../host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1).
 
 <a id="42d69dfa-0009"></a>
 
@@ -288,12 +288,12 @@ scripts` stall broke fresh boots with "No bootable option or device
 was found", because the AL2023 KVM cloud image's EFI System Partition
 only carries `\EFI\amazon\grubx64.efi` -- it does NOT ship the fallback
 `\EFI\BOOT\BOOTX64.EFI` that OVMF requires when the NVRAM has no boot
-entries. `New-VM.ps1` calls `virsh undefine --nvram` every cycle, so
+entries. `New-GuestVM.ps1` calls `virsh undefine --nvram` every cycle, so
 the NVRAM is always fresh on first boot and OVMF has nothing to load.
 SeaBIOS reads the hybrid GRUB MBR directly and boots cleanly.
 
 That stall under SeaBIOS+i440fx was disk-size truncation (now fixed:
-`qemu-img create` with a SIZE smaller than the backing image clips
+`qemu-img create` with a SIZE smaller than the backing file clips
 visible partitions and dracut waits forever for a rootfs device that
 never enumerates). If it resurfaces, the next suspects are missing
 virtio modules in the initramfs or a stale `root=` on the kernel
@@ -302,7 +302,7 @@ cmdline -- root-cause those rather than re-disabling boot entirely.
 aarch64 has no BIOS option in QEMU, so UEFI is mandatory there.
 
 Source:
-[`host/ubuntu.kvm/guest.amazon.linux.2023/New-VM.ps1`](../host/ubuntu.kvm/guest.amazon.linux.2023/New-VM.ps1).
+[`host/ubuntu.kvm/guest.amazon.linux.2023/New-GuestVM.ps1`](../host/ubuntu.kvm/guest.amazon.linux.2023/New-GuestVM.ps1).
 
 <a id="42d69dfa-000a"></a>
 
@@ -316,7 +316,7 @@ run on a different host (Hyper-V on Windows ships nested virt for Linux
 guests).
 
 Source:
-[`host/macos.utm/guest.ubuntu.server.24/New-VM.ps1`](../host/macos.utm/guest.ubuntu.server.24/New-VM.ps1).
+[`host/macos.utm/guest.ubuntu.server.24/New-GuestVM.ps1`](../host/macos.utm/guest.ubuntu.server.24/New-GuestVM.ps1).
 
 <a id="42d69dfa-000b"></a>
 
@@ -355,7 +355,7 @@ too, as long as `-UseNewEnvironment` is not passed -- so anything in
 inheritance breaks down quietly when a long-running outer is mutated
 mid-run (a module unset / overwrite, or a `Remove-Item Env:X` slipping
 through), and the operator only finds out cycles later when the inner
-says "no caching-proxy service". The snapshot in
+says "no caching proxy". The snapshot in
 `Start-TestRunner.ps1` makes the contract explicit:
 
 - Captured ONCE at outer startup (from whatever shell launched us).
@@ -376,7 +376,7 @@ $env:YURUNA_CACHING_PROXY_SERVICE_IP = '192.168.7.223'
 silently wins in the child even when the operator cleared the var in
 the outer shell -- the inner inherited the cleared state but then ran
 profile and re-wrote it. That produced a cycle pointing at an external
-(stale) cache while `Test-CachingProxyService` reported the local
+(stale) cache while `Test-CachingProxy` reported the local
 cache correctly. (With config-first resolution, a profile-injected env
 value decides a cycle only when `vmStart.cachingProxyIPAddress` is empty or
 fails its probe, but the `-NoProfile` snapshot guard still protects
@@ -398,7 +398,7 @@ The recurring runner's cycle worker launches the inner `pwsh` through
 that process and reads its exit code. Its native stdout remains attached to the
 console even when a caller captures the cycle function's typed result, so
 descendant services do not inherit a PowerShell success-stream pipe. The
-standalone `Invoke-TestProject.ps1` entry point runs its one cycle through the
+standalone `Invoke-ProjectCycle.ps1` entry point runs its one cycle through the
 same dispatcher and cycle worker.
 
 An earlier `Start-Process -NoNewWindow -Wait -PassThru` launch was observed
@@ -409,8 +409,8 @@ avoids that descendant-lifetime wait; service launchers must also keep
 long-lived descendants from holding callers' redirected streams open.
 
 Sources:
-[`test/modules/Test.RunnerOuterLoop.psm1`](../test/modules/Test.RunnerOuterLoop.psm1),
-[`test/Invoke-TestProject.ps1`](../test/Invoke-TestProject.ps1), and
+[`test/modules/Test.OuterRunner.psm1`](../test/modules/Test.OuterRunner.psm1),
+[`test/Invoke-ProjectCycle.ps1`](../test/Invoke-ProjectCycle.ps1), and
 [host service launch constraints](https://yuruna.link/42aaf735-0005).
 
 <a id="42d69dfa-000f"></a>
@@ -419,7 +419,7 @@ Sources:
 
 The yuruna runner streams its real-time log to a transcript in the
 bounded `yuruna-transcripts` temp folder, OUTSIDE the project tree
-(`Resolve-YurunaTranscriptPath`, called by `Set-Resource.ps1` and `Set-Workload.ps1`), so the diagnostic
+(`Resolve-YurunaTranscriptPath`, called by `Deploy-Resource.ps1` and `Deploy-Workload.ps1`), so the diagnostic
 dump can't reach it from the project root. What it CAN show is which
 files the last cycle wrote: the top-N most-recently-modified files
 under any `.yuruna/` working folder, with mtime and size. On an
@@ -440,7 +440,7 @@ Source:
 
 An install is a "return-to-baseline" operation. Host service +
 runner processes are killed earlier (`Stop-YurunaProcess`); their VMs
-are not. `Remove-TestVMFiles.ps1` enumerates Hyper-V VMs matching the
+are not. `Remove-TestVM.ps1` enumerates Hyper-V VMs matching the
 `test-` prefix and stops + removes each. `yuruna-caching-proxy-service`
 does NOT match this prefix and is preserved.
 
@@ -452,7 +452,7 @@ wedged `vmms`) is non-fatal; a try/catch keeps the cleanup going for
 the remaining VMs.
 
 Source:
-[`install/windows.hyper-v.ps1`](../install/windows.hyper-v.ps1).
+[`install/Install-YurunaHyperVHost.ps1`](../install/Install-YurunaHyperVHost.ps1).
 
 <a id="42d69dfa-0011"></a>
 
@@ -544,7 +544,7 @@ sequence from its last-good step on the SAME live VM, instead of tearing
 the guest down and redoing the whole (~40-minute) install from step 0.
 `Test.WarmResume.psm1` is only the pure decision core, the checkpoint
 reader, and the `warm_resume` event builder; the retry loops live in
-the runner (`Test.RunnerInnerLoop`, for a guest's workload sequences) and
+the runner (`Test.InnerRunner`, for a guest's workload sequences) and
 the orchestrator (`Test.Orchestrator`, for a failed guest entry of an
 orchestration chain), and the re-invocation in the engine
 (`Invoke-Sequence`'s `-StartStep`, `Invoke-GuestSequenceList`'s
@@ -552,7 +552,7 @@ orchestration chain), and the re-invocation in the engine
 
 Two constraints make it sound. First, resume is attempted only for
 genuinely transient failure classes -- the same allow-list the outer
-loop's gated auto-remediation uses. A hard, deterministic failure would
+runner's gated automatic repair uses. A hard, deterministic failure would
 redo the install and fail again: nothing to gain, a cycle of wall-clock
 to lose.
 
@@ -664,7 +664,7 @@ Source:
 
 ### Why the guest SSH-user overrides are anchored in the global scope?
 
-`$GuestSshUserOverrides` holds per-cycle overrides for `Get-GuestSshUser`, populated by the runner (`Invoke-TestRunnerInnerLoop` / `Debug-TestSequence`) from the cycle plan's `effectiveUsername`. That is how a workload's `variables.username:` cascade reaches every SSH call site routed through `Get-GuestSshUser`: `Wait-SshReady`, `Invoke-GuestSsh`, `Save-GuestDiagnostic`, the host driver `Send-Text` / `Send-Key` SSH-mode dispatchers, and the inner runner's fetchAndExecute SSH path. The alternative -- a `-Username` parameter threaded through every public signature -- would touch every call site and the host contract for the same outcome.
+`$GuestSshUserOverrides` holds per-cycle overrides for `Get-GuestSshUser`, populated by the runner (`Invoke-InnerRunner` / `Debug-TestSequence`) from the cycle plan's `effectiveUsername`. That is how a workload's `variables.username:` cascade reaches every SSH call site routed through `Get-GuestSshUser`: `Wait-SshReady`, `Invoke-GuestSsh`, `Save-GuestDiagnostic`, the host driver `Send-VMText` / `Send-VMKey` SSH-mode dispatchers, and the inner runner's fetchAndExecute SSH path. The alternative -- a `-Username` parameter threaded through every public signature -- would touch every call site and the host contract for the same outcome.
 
 The table is anchored in the GLOBAL scope because `Save-GuestDiagnostic` and several host drivers `-Force` re-import `Test.Ssh` defensively. A module-scoped `$script:GuestSshUserOverrides = @{}` would be re-initialized on every re-import, wiping the cascade value registered at plan-resolution time and falling SSH auth back to the per-guest default (e.g. `yauser1`) -- breaking exactly the workloads `variables.username:` was meant to serve. This is the same eviction-safe pattern `Test.Output` and the `Test.Registry`-based registries already use. `Set-Variable` / `Get-Variable -Scope Global` is used instead of `$global:` so PSSA's `PSAvoidGlobalVars` stays quiet for the rest of that large module.
 
@@ -796,7 +796,7 @@ VM-data subtree is `Virtual Machines\`; that stays in scope along with
 all of `VirtualHardDiskPath`.
 
 Source:
-[`host/windows.hyper-v/Remove-OrphanedVMFiles.ps1`](../host/windows.hyper-v/Remove-OrphanedVMFiles.ps1).
+[`host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1`](../host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1).
 
 <a id="42d69dfa-001d"></a>
 
@@ -810,16 +810,18 @@ is exactly ONE space: a `-split '\s{2,}'` parser sees only two tokens
 -- `<uuid> <status>` and `<name>` -- and the UUID regex check on
 `parts[0]` (44 chars) always fails. `$registeredVMs` then stays empty
 and every bundle looks orphaned (the UUID-keyed orphan dedupe path
-still works by accident through `Get-UTMBundleUUID`, but the
+still works by accident through `Get-UtmBundleUuid`, but the
 human-readable "registered VMs" listing is blank). A UUID-anchored
 regex avoids the spacing trap entirely.
 
 Source:
-[`host/macos.utm/Remove-OrphanedVMFiles.ps1`](../host/macos.utm/Remove-OrphanedVMFiles.ps1).
+[`host/macos.utm/Remove-OrphanedVMArtifact.ps1`](../host/macos.utm/Remove-OrphanedVMArtifact.ps1).
 
 <a id="42d69dfa-001e"></a>
 
-### Why Remove-VM on KVM omits remove-all-storage?
+<a id="why-remove-vm-on-kvm-omits-remove-all-storage"></a>
+
+### Why Remove-YurunaVM on KVM omits remove-all-storage?
 
 `libvirt` walks every `<disk>` entry in the domain XML and deletes
 the file at each path. For KVM guests in this repo that includes
@@ -833,7 +835,7 @@ tree:
   (`~/git/yuruna/host-data/image/ubuntu.env/...iso`).
 
 So `--remove-all-storage` silently deletes the shared install image on each
-cycle. For Windows 11, `Get-Image` can adopt an existing local ISO or restore
+cycle. For Windows 11, `Save-YurunaVMImage` can adopt an existing local ISO or restore
 it from the download agent. If neither supplies the ISO, download it from
 Microsoft and place it in the image directory. The per-VM `Remove-Item` call
 cleans up everything we created under `~/git/yuruna/host-data/vms/<vmname>/`, so
@@ -852,7 +854,7 @@ activate the matching `bridge-slave`, leaving the bridge interface up
 with only tap ports (`vnetN`) attached and no LAN uplink. In that
 state DHCP loops forever on the bridge,
 any guest on this libvirt network stays stranded with no IP, and
-`Start-CachingProxyServiceVM.ps1` times out at `Get-VMIP`.
+`Start-CacheVM.ps1` times out at `Get-VMIP`.
 
 - **Detection:** the bridge's `/sys/class/net/<br>/brif` directory
   lists only `vnet*` / `tap*` ports.
@@ -962,7 +964,7 @@ Source:
 ### Why stash-service bring-up waits for the daemon, not just the VM?
 
 Returning as soon as the VM is registered used to end
-`Start-StashServiceVM.ps1` roughly 15-30 minutes before the
+`Start-StashVM.ps1` roughly 15-30 minutes before the
 service existed: a first boot installs a Go toolchain and compiles the
 daemon, and until that finishes there is nothing listening. Everything
 downstream inherited that gap. The dashboard's Extension cell has no
@@ -986,8 +988,8 @@ script's whole purpose was achieved. A host that could not open its
 runtime dir must still be told its daemon never started.
 
 Source:
-[`test/service/Start-ExtensionService.stash.ps1`](../test/service/Start-ExtensionService.stash.ps1),
-the stash part of the shared start that `Start-StashServiceVM.ps1` runs.
+[`test/service/Invoke-StashService.ps1`](../test/service/Invoke-StashService.ps1),
+the stash part of the shared start that `Start-StashVM.ps1` runs.
 
 <a id="42d69dfa-0025"></a>
 
@@ -1041,7 +1043,7 @@ Source:
 
 ### Why the stash guest masks the OS sshd instead of disabling it
 
-The stash daemon IS the guest's SSH endpoint: it speaks the SCP/SFTP
+The stash service IS the guest's SSH endpoint: it speaks the SCP/SFTP
 protocol itself so runners can push cycle output at it with an ordinary
 `scp`, which means it must own `:22`. Stock Ubuntu already has OpenSSH
 listening there, so one of the two has to go, and the deploy is
@@ -1104,14 +1106,14 @@ Source:
 
 ### Why the networkStorage vault sync probes before prompting, and rewrites on drift?
 
-`Sync-ConfigSyncVaultCredential` converges every networkStorage user's vault entry onto the credential the REFERENCE host holds, fetched over the token-gated, encrypted endpoint, prompting the operator only for what the reference cannot supply. Two rules earn their keep:
+`Sync-StorageCredential` converges every networkStorage user's vault entry onto the credential the REFERENCE host holds, fetched over the token-gated, encrypted endpoint, prompting the operator only for what the reference cannot supply. Two rules earn their keep:
 
 - **Ask the reference what it can do BEFORE asking the operator for anything.** The internal authentication key unlocks the fetch, but a reference host with no key of its own can never serve a credential, whatever the operator types. Prompting for the key, then for every password once the operator skips it, demands by hand precisely the values this sync exists to copy. The capability probe needs no key and turns that into one sentence naming the fix.
 - **An existing vault entry is not a reason to stop.** Skipping every user who already had one makes the sync a one-shot bootstrap: a NAS password rotated on the reference never reaches a host holding the old one, and the mount fails with a credential the sync was staring right at. The fetched value is compared against the stored one and written only when they differ, so a re-run converges and a no-op run writes nothing.
 
 Requires the authentication extension; degrades to warnings when it cannot be loaded.
 
-Source: [`test/modules/Test.ConfigServiceSync.psm1`](../test/modules/Test.ConfigServiceSync.psm1).
+Source: [`test/modules/Test.HostConfigSync.psm1`](../test/modules/Test.HostConfigSync.psm1).
 
 ---
 
@@ -1268,7 +1270,9 @@ Source:
 
 <a id="42d69dfa-0032"></a>
 
-### Why Set-Resource fails fast on empty tofu outputs?
+<a id="why-set-resource-fails-fast-on-empty-tofu-outputs"></a>
+
+### Why Deploy-Resource fails fast on empty tofu outputs?
 
 `tofu output -json` returning `'{}'` means apply ran but every `output`
 block evaluated to nothing. The cause is always an upstream silent
@@ -1319,7 +1323,9 @@ Source:
 
 <a id="42d69dfa-0034"></a>
 
-### Why Set-Resource uses a saved planfile for apply?
+<a id="why-set-resource-uses-a-saved-planfile-for-apply"></a>
+
+### Why Deploy-Resource uses a saved planfile for apply?
 
 Default `tofu apply` re-runs refresh before applying, which
 re-evaluates every `data` source and re-invokes any provisioner
@@ -1347,7 +1353,7 @@ Source:
 
 ### Why tofu failure throws include the stderr tail?
 
-The per-resource `tofu.stderr.log` lives inside the guest VM and gets
+The per-resource `tofu.stderr.log` lives inside the guest and gets
 cleaned up after a failed cycle, so "Inspect $tofuLogFile" alone
 forces the operator to SSH into a VM that may no longer exist.
 Appending the last 30 lines of that log to every throw makes the
@@ -1432,7 +1438,7 @@ Source:
 [`guest/ubuntu.server.24/ubuntu.server.24.update.sh`](../guest/ubuntu.server.24/ubuntu.server.24.update.sh),
 [`guest/ubuntu.server.26/ubuntu.server.26.update.sh`](../guest/ubuntu.server.26/ubuntu.server.26.update.sh),
 [`guest/amazon.linux.2023/amazon.linux.2023.update.sh`](../guest/amazon.linux.2023/amazon.linux.2023.update.sh),
-[`guest/windows.11/windows.11.update.ps1`](../guest/windows.11/windows.11.update.ps1).
+[`guest/windows.11/Update-WindowsGuest.ps1`](../guest/windows.11/Update-WindowsGuest.ps1).
 
 ---
 
@@ -1560,7 +1566,7 @@ Every key is always present so callers can branch on values without
 | Key            | Type            | Meaning                                                                   |
 |----------------|-----------------|---------------------------------------------------------------------------|
 | `success`      | `[bool]`        | `$true` iff the operation completed without error.                        |
-| `skipped`      | `[bool]`        | `$true` iff the operation was a soft no-op (precondition not met, or the [deploy phase ledger](architecture.md#42e568c8-0010) reused an earlier pass). |
+| `skipped`      | `[bool]`        | `$true` iff the operation was a soft no-op (precondition not met, or the [deployment phase ledger](architecture.md#42e568c8-0010) reused an earlier pass). |
 | `errorMessage` | `[string]`      | Short human reason on failure, `''` on success.                           |
 | `failureClass` | `[string]`      | One of `ok`, `config_error`, `cluster_unreachable`, `chart_invalid`, `tool_failed`, `tool_timeout`, `unknown`. |
 | `exitCode`     | `[int]`         | External-tool exit code (kubectl/helm/tofu/docker/etc) or `0` on no-tool failure. |
@@ -1580,7 +1586,9 @@ Source:
 
 <a id="42d69dfa-003c"></a>
 
-### Why Set-Resource pre-seeds TF_PLUGIN_CACHE_DIR?
+<a id="why-set-resource-pre-seeds-tf_plugin_cache_dir"></a>
+
+### Why Deploy-Resource pre-seeds TF_PLUGIN_CACHE_DIR?
 
 `Publish-ResourceList` points `TF_PLUGIN_CACHE_DIR` at an on-disk
 provider cache shared across resources and cycles. Once `tofu init`
@@ -1693,7 +1701,7 @@ so a template the chart dropped is not installed again from an earlier copy,
 and a copy that fails stops the deployment. A failed lint, install or tool
 deployment puts the last lines of the tool's output into the result's
 `errorMessage` (`Get-YurunaOutputTail`, redacted and bounded): the entry
-points run at `-logLevel Error` by default, which drops the lines they print,
+points run at `-LogLevel Error` by default, which drops the lines they print,
 and the `YURUNA_RESULT` line is what reaches the host.
 
 Source:
@@ -1785,7 +1793,7 @@ limits once many guests share one NAT egress IP. A guest that already has the
 pinned version runnable skips the download.
 
 The post-install version check aborts the script when the pinned version is
-not runnable, because every downstream `Set-Resource` step needs `tofu`; a
+not runnable, because every downstream `Deploy-Resource` step needs `tofu`; a
 missing binary otherwise surfaces far away as an HTTP 503 at the ingress.
 
 Source:
@@ -1797,6 +1805,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

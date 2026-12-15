@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 420c75e4-0495-40be-af73-bb59295bcb3b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -113,7 +113,7 @@ Describe 'The committed frame matches its word list' {
 # failure is the host's instrumentation, never a guest's.
 Describe 'The cycle reads the known answer before any guest' {
     It 'fails the cycle as the host''s instrumentation_failure, after the control gate and before the host service' {
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1'), [ref]$null, [ref]$null)
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'Test.InnerRunner.psm1'), [ref]$null, [ref]$null)
         $cycle = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-RunnerInnerCycle' }, $true)
         $commands = @($cycle.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true))
         $check = @($commands | Where-Object { $_.GetCommandName() -eq 'Test-OcrKnownAnswer' })

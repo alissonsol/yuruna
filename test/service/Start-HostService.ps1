@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42fba995-7607-4a66-acfd-0149a2a9f06a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -128,7 +128,7 @@ Initialize-YurunaEntryPointModuleSet -For HostService -ModulesDir $ModulesDir
 # that process already holds.
 Import-Module (Join-Path $ModulesDir 'Test.StateFile.psm1') -Global -DisableNameChecking
 Import-Module (Join-Path $ModulesDir 'Test.SingleFlightLock.psm1') -Global -DisableNameChecking
-Import-Module (Join-Path $ModulesDir 'Test.StatusControlRoute.psm1') -Global -DisableNameChecking
+Import-Module (Join-Path $ModulesDir 'Test.HostControlRoute.psm1') -Global -DisableNameChecking
 Import-Module (Join-Path $ModulesDir 'Test.PrivateStateRepair.psm1') -DisableNameChecking
 
 # --- REGION: Startup serialization and the non-destructive outcome
@@ -419,7 +419,7 @@ if ($NonDestructive) {
             Import-Module (Join-Path $ModulesDir 'Test.SingleInstance.psm1') -Global -DisableNameChecking -ErrorAction Stop
         } catch { Write-Verbose "process-identity classifier unavailable: $($_.Exception.Message)" }
     }
-    $ownership = Get-StatusServerOwnership -PidFile $PidFile -ExpectedScriptPath (Join-Path $StateDir ".$ServiceName.ps1")
+    $ownership = Get-HostServiceOwnership -PidFile $PidFile -ExpectedScriptPath (Join-Path $StateDir ".$ServiceName.ps1")
     switch -CaseSensitive ($ownership.State) {
         'AliveOwned' {
             $answers = $false
@@ -694,14 +694,14 @@ try {
     # Best-effort: leave a previous file intact.
 }
 
-# --- REGION: Detect host type
-# The detached runtime receives the detected type via -ServerHostType so
+# --- REGION: Detect host platform
+# The detached runtime receives the detected type via -ServerHostPlatform so
 # /control/guest-folders can find host/<short>/guest.*.
 $detectedHost = ''
 try {
-    # Test.HostContract imported by the HostService kind at file top; Get-HostType
+    # Test.HostContract imported by the HostService kind at file top; Get-HostPlatform
     # is resolvable here without a redundant Import-Module call.
-    $detectedHost = Get-HostType
+    $detectedHost = Get-HostPlatform
 } catch {
     Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_8028cfa409a3186a' -Arguments @{ value = "$_" })
 }
@@ -753,22 +753,22 @@ try {
         # service start maintains its own port map.
         Write-Verbose 'Syzygy service start: caching proxy probe left to the host service.'
     } elseif ($detectedHost) {
-        # -Global: this script is &-invoked from the inner cycle runner (a module
+        # -Global: this script is &-invoked from the inner runner (a module
         # context), where a -Force import without -Global pulls the host contract
         # out of the global table for foreign modules (the legacy-eviction
         # regression class) -- a contract call made later from Invoke-Sequence
         # would then fail to resolve.
         Import-Module (Join-Path $ModulesDir 'Test.HostContract.psm1') -Force -Global
-        [void](Initialize-YurunaHost -RepoRoot (Split-Path -Parent $TestRoot) -HostType $detectedHost)
-        # Re-import: Initialize-YurunaHost evicts this script's view of Test.CachingProxyService.
+        [void](Initialize-YurunaHost -RepoRoot (Split-Path -Parent $TestRoot) -HostPlatform $detectedHost)
+        # Re-import: Initialize-YurunaHost evicts this script's view of Test.CachingProxy.
         # See https://yuruna.link/42aaf735-0006
-        Import-Module (Join-Path $ModulesDir 'Test.CachingProxyService.psm1') -Global -Force -DisableNameChecking -Verbose:$false
+        Import-Module (Join-Path $ModulesDir 'Test.CachingProxy.psm1') -Global -Force -DisableNameChecking -Verbose:$false
         # The port-map block below writes the same host-wide netsh/forwarder
         # state the runner and a caching-proxy-service bring-up write, so it
         # must take the same lock they take. Not part of the HostService
         # entry-point module set (that set covers the probe, not the write),
         # so it is imported here next to its only consumer.
-        Import-Module (Join-Path $ModulesDir 'Test.CachingProxyServiceLock.psm1') -Global -Force -DisableNameChecking -Verbose:$false
+        Import-Module (Join-Path $ModulesDir 'Test.CachingProxyLock.psm1') -Global -Force -DisableNameChecking -Verbose:$false
         # See https://yuruna.link/42e5cdfd-0044
         $configuredCacheIP = ''
         if (-not $Env:YURUNA_CACHING_PROXY_SERVICE_IP) {
@@ -778,16 +778,16 @@ try {
                     $configuredCacheIP = "$($proxyConfig.vmStart.cachingProxyIPAddress)".Trim()
                 }
             } catch { Write-Verbose "Could not read vmStart.cachingProxyIPAddress for the caching proxy banner: $_" }
-            if ($configuredCacheIP -and (Get-Command Resolve-CachingProxyServiceEndpoint -ErrorAction SilentlyContinue)) {
+            if ($configuredCacheIP -and (Get-Command Resolve-CachingProxyEndpoint -ErrorAction SilentlyContinue)) {
                 try {
-                    $resolvedCacheEndpoint = Resolve-CachingProxyServiceEndpoint -EnvIP '' -ConfigIP $configuredCacheIP
-                    if ($resolvedCacheEndpoint.EffectiveIp) {
-                        $Env:YURUNA_CACHING_PROXY_SERVICE_IP = $resolvedCacheEndpoint.EffectiveIp
+                    $resolvedCacheEndpoint = Resolve-CachingProxyEndpoint -EnvIP '' -ConfigIP $configuredCacheIP
+                    if ($resolvedCacheEndpoint.EffectiveIP) {
+                        $Env:YURUNA_CACHING_PROXY_SERVICE_IP = $resolvedCacheEndpoint.EffectiveIP
                     }
                 } catch { Write-Verbose "Caching proxy endpoint resolution failed for the banner: $_" }
             }
         }
-        $cachingProxyUrl = Test-CachingProxyServiceAvailable -Quiet
+        $cachingProxyUrl = Resolve-CachingProxyUrl -Quiet
         if ($cachingProxyUrl) {
             # See https://yuruna.link/42e5cdfd-0044
             $cachingProxyContent = $null
@@ -803,8 +803,8 @@ try {
             }
             # See https://yuruna.link/42e5cdfd-0044
             $portMapDeferred = $false
-            $cpPortLock = if (Get-Command Enter-CachingProxyServiceLock -ErrorAction SilentlyContinue) {
-                Enter-CachingProxyServiceLock -RuntimeDir $RuntimeDir -Role 'portmap' -TimeoutSeconds 0
+            $cpPortLock = if (Get-Command Enter-CachingProxyLock -ErrorAction SilentlyContinue) {
+                Enter-CachingProxyLock -RuntimeDir $RuntimeDir -Role 'portmap' -TimeoutSeconds 0
             } else { @{ Acquired = $true; PidPath = $null } }
             if (-not $cpPortLock.Acquired) {
                 $portMapDeferred = $true
@@ -815,14 +815,14 @@ try {
                     # Remote serves its own ports; surface the remote IP
                     # in the dashboard link. Clear any stale local
                     # mapping from a prior local-cache cycle.
-                    [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
+                    [void](Remove-PortForwarding -Owner 'caching-proxy-service' -Confirm:$false)
                     $bestIP = if ($cachingProxyUrl -match '^http://([0-9.]+):') { $matches[1] } else { $null }
                     $mapOk = [bool]$bestIP
                 } else {
                     # See https://yuruna.link/42e5cdfd-0044
                     if ($IsMacOS) {
                         $vmIP = $null
-                        $candidate = (Read-CachingProxyServiceState).ipAddress
+                        $candidate = (Read-CachingProxyState).ipAddress
                         if ($candidate -and (Test-IPAddress $candidate)) { $vmIP = $candidate }
                     } else {
                         $vmIP = if ($cachingProxyUrl -match '^http://([0-9.]+):') { $matches[1] } else { $null }
@@ -831,14 +831,14 @@ try {
                             # by this host's forwarders): the port-map
                             # target must be the cache VM's real IP, never
                             # the host address fronting it (self-loop).
-                            $stateVMIP = Get-CachingProxyServiceVMIP
+                            $stateVMIP = Get-CacheVMIP
                             if ($stateVMIP) { $vmIP = $stateVMIP }
                         }
                     }
                     # See https://yuruna.link/42e5cdfd-0044
-                    $cacheOnExternalSwitch = [bool](Test-CacheVMOnExternalNetwork -VMName (Get-CachingProxyServiceVMName))
+                    $cacheOnExternalSwitch = [bool](Test-CacheVMOnExternalNetwork -VMName (Get-CacheVMName))
                     if ($cacheOnExternalSwitch) {
-                        [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
+                        [void](Remove-PortForwarding -Owner 'caching-proxy-service' -Confirm:$false)
                         $mapOk = $true
                         $bestIP = $vmIP
                     } elseif ($vmIP -and (Test-HostOwnIPAddress -IPAddress $vmIP)) {
@@ -867,7 +867,7 @@ try {
                                 $portMapArgs.PortRemap[$cacheHttpsPort] = 3139
                                 $portMapArgs.ProxyProtocolPort          = @($cacheHttpPort, $cacheHttpsPort)
                             }
-                            $mapResult = Add-PortMap -Owner 'caching-proxy-service' @portMapArgs -Confirm:$false
+                            $mapResult = Add-PortForwarding -Owner 'caching-proxy-service' @portMapArgs -Confirm:$false
                             $mapOk = [bool]$mapResult
                         }
                         if ($mapOk) {
@@ -877,7 +877,7 @@ try {
                     }
                 }
                 } finally {
-                    if (Get-Command Exit-CachingProxyServiceLock -ErrorAction SilentlyContinue) { [void](Exit-CachingProxyServiceLock -Handle $cpPortLock) }
+                    if (Get-Command Exit-CachingProxyLock -ErrorAction SilentlyContinue) { [void](Exit-CachingProxyLock -Handle $cpPortLock) }
                 }
             }
             if ($portMapDeferred) {
@@ -919,17 +919,17 @@ try {
 # See https://yuruna.link/42e5cdfd-0044
 
 # --- REGION: Launch the server as a detached process
-# The runtime is Invoke-HostServiceRuntime.ps1 beside this script. The
+# The runtime is Start-HostServiceListener.ps1 beside this script. The
 # launcher written below calls it with this start's values, and its path on
 # the server's command line is what identifies the server process.
 # Where the detached workers' entry points resolve from: always the
 # repository in production.
 $StatusWorkerRoot = $RepoRoot
-$serverRuntimeFile = Join-Path $PSScriptRoot 'Invoke-HostServiceRuntime.ps1'
+$serverRuntimeFile = Join-Path $PSScriptRoot 'Start-HostServiceListener.ps1'
 $quoteLiteral = { param([string]$Value) "'" + ($Value -replace "'", "''") + "'" }
 $serverScript = "& $(& $quoteLiteral $serverRuntimeFile) -Port $Port -StatusDir $(& $quoteLiteral $StatusDir) " +
     "-RuntimeDir $(& $quoteLiteral $RuntimeDir) -LogDir $(& $quoteLiteral $LogDir) -RepoRoot $(& $quoteLiteral $RepoRoot) " +
-    "-ServerHostType $(& $quoteLiteral $detectedHost) -ServerConfigPath $(& $quoteLiteral $ServerConfigPath) " +
+    "-ServerHostPlatform $(& $quoteLiteral $detectedHost) -ServerConfigPath $(& $quoteLiteral $ServerConfigPath) " +
     "-WorkerRoot $(& $quoteLiteral $StatusWorkerRoot) -Role $Role -StateDir $(& $quoteLiteral $StateDir)`n"
 
 # See https://yuruna.link/42e5cdfd-0045
@@ -1029,7 +1029,7 @@ if (-not $serverReady) {
 # not one.
 if ($serverReady -and -not $SyzygyRole) {
     try {
-        $beaconScript = Join-Path $RepoRoot 'test/modules/Invoke-HostAddressBeacon.ps1'
+        $beaconScript = Join-Path $RepoRoot 'test/modules/Start-HostAddressBeacon.ps1'
         if (Test-Path -LiteralPath $beaconScript) {
             $beaconErr = Join-Path $RuntimeDir 'hostaddress.beacon.err'
             # See https://yuruna.link/42e5cdfd-0047
@@ -1118,10 +1118,10 @@ try {
     Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_79a383bb842b92af' -Arguments @{ message = "$($_.Exception.Message)" })
 }
 
-# --- REGION: LAN reachability self-heal (all host types)
+# --- REGION: LAN reachability self-heal (all host platforms)
 # See https://yuruna.link/42e5cdfd-0049
 if (-not $NonDestructive) {
-    Import-Module (Join-Path $ModulesDir 'Test.StatusFirewall.psm1') -Force
+    Import-Module (Join-Path $ModulesDir 'Test.HostServiceFirewall.psm1') -Force
     $fw = Set-YurunaStatusFirewallRule -Port $Port -Service $(if ($SyzygyRole) { 'Syzygy' } else { 'Host' }) -NonInteractive
     if ($fw.Changed) {
         Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_be11a610adef5489' -Arguments @{ message = "$($fw.Message)" })

@@ -16,7 +16,7 @@ import (
 )
 
 // The cycle index is the backfill's record of every cycle folder a host holds,
-// kept on this machine as <state-dir>/index/<hostId>.json. It answers two
+// kept on this machine as <state-dir>/index/<hostID>.json. It answers two
 // questions without asking anyone else:
 //
 //   - "which folder holds this host's cycle at time t?" -- for a timeline click
@@ -39,7 +39,7 @@ const (
 // cycleIndex is one host's index file.
 type cycleIndex struct {
 	Version int               `json:"version"`
-	HostID  string            `json:"hostId"`
+	HostID  string            `json:"hostID"`
 	Cycles  []cycleIndexEntry `json:"cycles"` // oldest first
 }
 
@@ -53,6 +53,7 @@ type cycleIndexEntry struct {
 	CycleStartTimeUTC string `json:"cycleStartTimeUtc,omitempty"`
 	EndUtc            string `json:"endUtc,omitempty"`
 	Status            string `json:"status,omitempty"`
+	Degraded          bool   `json:"degraded,omitempty"`
 	FailureClass      string `json:"failureClass,omitempty"`
 }
 
@@ -89,7 +90,7 @@ func loadCycleOutcomes(stateDir, hostID string) map[string]cycleOutcome {
 		if e.Status == "" || !okStart || !okEnd {
 			continue
 		}
-		out[e.Identity] = cycleOutcome{CycleStartTimeUTC: e.CycleStartTimeUTC, Start: start, End: end, Status: e.Status, FailureClass: e.FailureClass}
+		out[e.Identity] = cycleOutcome{CycleStartTimeUTC: e.CycleStartTimeUTC, Start: start, End: end, Status: e.Status, Degraded: e.Degraded, FailureClass: e.FailureClass}
 	}
 	return out
 }
@@ -128,6 +129,7 @@ func writeCycleIndex(stateDir, hostID string, folders map[string]cycleFolder, ou
 	for _, cf := range folders {
 		e := cycleIndexEntry{Identity: cf.Identity, StartUtc: formatUTC(cf.Start), RelDir: cf.RelDir}
 		if o, ok := outcomes[cf.Identity]; ok {
+			e.Degraded = o.Degraded
 			e.CycleStartTimeUTC, e.EndUtc, e.Status, e.FailureClass = o.CycleStartTimeUTC, formatUTC(o.End), o.Status, o.FailureClass
 		}
 		idx.Cycles = append(idx.Cycles, e)

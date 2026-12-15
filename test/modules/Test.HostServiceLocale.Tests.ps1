@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d1c86a-7fb3-4e59-90a2-63b4e0d7185f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,7 +20,7 @@
 .SYNOPSIS
     Exercise language negotiation in the shipped host-service runtime.
 .DESCRIPTION
-    Extract the locale resolver from Invoke-HostServiceRuntime.ps1 so the
+    Extract the locale resolver from Start-HostServiceListener.ps1 so the
     tests execute the production function without starting a listener. The
     runtime also supplies the startup imports replayed in a fresh runspace.
 
@@ -40,7 +40,7 @@ Import-Module (Join-Path $here 'Test.Catalog.psm1') -Force -Global -DisableNameC
 Import-Module (Join-Path $here 'Test.Locale.psm1') -Force -Global -DisableNameChecking
 
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
-$script:RuntimePath = Join-Path $script:RepoRoot 'test/service/Invoke-HostServiceRuntime.ps1'
+$script:RuntimePath = Join-Path $script:RepoRoot 'test/service/Start-HostServiceListener.ps1'
 
 $script:ServerText = [IO.File]::ReadAllText($script:RuntimePath)
 

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 424757c6-0173-447c-a3d1-c814f73109f8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,7 +30,7 @@
       * the startup recovery -- it clears control.step-pause / control.cycle-pause,
         so an operator's pause would be dropped at every cycle boundary and the
         status-UI pause buttons would appear to do nothing;
-      * runner-state initialization -- a fresh runId per cycle breaks run continuity
+      * runner-state initialization -- a fresh runID per cycle breaks run continuity
         on the event stream.
 
     These assert the boundary from the source AST, so a later edit that moves one of
@@ -46,7 +46,7 @@ $ErrorActionPreference = 'Stop'
 $testRoot   = Split-Path -Parent $PSScriptRoot
 $script:cycleFile  = Join-Path $PSScriptRoot 'Invoke-CycleWorker.ps1'
 $script:outerFile  = Join-Path $testRoot 'Start-TestRunner.ps1'
-$loopModule = Join-Path $PSScriptRoot 'Test.RunnerOuterLoop.psm1'
+$loopModule = Join-Path $PSScriptRoot 'Test.OuterRunner.psm1'
 
 Import-Module $loopModule -Force -DisableNameChecking
 
@@ -61,7 +61,7 @@ function Get-CommandNameList {
 
 AfterAll { Exit-YurunaTestHome $script:TestHome }
 
-Describe 'Per-cycle runner never performs once-per-runner startup' {
+Describe 'Cycle worker never performs once-per-runner startup' {
     BeforeAll {
     $script:cycleCommands = Get-CommandNameList -Path $script:cycleFile
     $script:outerCommands = Get-CommandNameList -Path $script:outerFile
@@ -72,10 +72,10 @@ Describe 'Per-cycle runner never performs once-per-runner startup' {
         ($cycleCommands -contains 'Write-RunnerPidFile')     | Should -Be $false
         ($cycleCommands -contains 'Stop-StaleRunner')        | Should -Be $false
     }
-    It 'does not run boot recovery (it would clear the operator pause flags every cycle)' {
-        ($cycleCommands -contains 'Invoke-YurunaBootRecovery') | Should -Be $false
+    It 'does not run startup recovery (it would clear the operator pause flags every cycle)' {
+        ($cycleCommands -contains 'Invoke-RunnerRecovery') | Should -Be $false
     }
-    It 'does not re-initialize runner state (it would mint a new runId per cycle)' {
+    It 'does not re-initialize runner state (it would mint a new runID per cycle)' {
         ($cycleCommands -contains 'Initialize-RunnerState') | Should -Be $false
     }
     It 'never removes a runner record or writes the runner gate (only the runner and the repair do)' {
@@ -88,10 +88,10 @@ Describe 'Per-cycle runner never performs once-per-runner startup' {
     }
     It 'leaves all three with the long-lived runner' {
         ($outerCommands -contains 'Get-RunnerInstanceState')   | Should -Be $true
-        ($outerCommands -contains 'Invoke-YurunaBootRecovery')  | Should -Be $true
+        ($outerCommands -contains 'Invoke-RunnerRecovery')  | Should -Be $true
         ($outerCommands -contains 'Initialize-RunnerState')     | Should -Be $true
     }
-    It 'spawns the cycle runner rather than the inner runner directly' {
+    It 'spawns the cycle worker rather than the inner runner directly' {
         (Get-Content $script:outerFile -Raw) | Should -Match 'Invoke-CycleWorker\.ps1'
     }
 }
@@ -100,7 +100,7 @@ Describe 'Cycle outcomes are reported, not acted on, inside the cycle' {
     BeforeAll {
     # The exported function only wraps the body to release the pool share, so
     # the cycle's code is the text of both.
-    $outerModule = Get-Module Test.RunnerOuterLoop
+    $outerModule = Get-Module Test.OuterRunner
     $script:cycleFnText = (Get-Command Invoke-RunnerOuterCycle).Definition + "`n" +
         (& $outerModule { (Get-Command Invoke-RunnerOuterCycleBody).Definition })
     }
@@ -148,7 +148,7 @@ Describe 'The cycle process keeps its console clean' {
     }
     }
 
-    It 'leaves no state-writer boolean on the cycle runner''s success stream' {
+    It 'leaves no state-writer boolean on the cycle worker''s success stream' {
         $leaks = Get-UncapturedCall -Path $script:cycleFile -Name $boolReturningWriter
         $leaks -join '; ' | Should -Be ''
     }
@@ -179,28 +179,28 @@ Describe 'Wait-OuterInterruptible' {
 
 Describe 'The resident delivers pool alerts between cycles' {
     BeforeEach {
-        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { }
+        Mock -ModuleName Test.OuterRunner Write-OuterLog { }
         $script:StartedJobs = 0
         # A real job, so Receive-Job binds it; it sleeps until a test stops it.
         $script:SleepingJob = Start-ThreadJob -ScriptBlock { Start-Sleep -Seconds 60 }
-        Mock -ModuleName Test.RunnerOuterLoop Start-ThreadJob { $script:StartedJobs++; $script:SleepingJob }
-        Mock -ModuleName Test.RunnerOuterLoop Receive-Job { @{ ran = $true; enqueued = 1; delivered = 1; failed = 0; retried = 0 } }
-        Mock -ModuleName Test.RunnerOuterLoop Remove-Job { }
+        Mock -ModuleName Test.OuterRunner Start-ThreadJob { $script:StartedJobs++; $script:SleepingJob }
+        Mock -ModuleName Test.OuterRunner Receive-Job { @{ ran = $true; enqueued = 1; delivered = 1; failed = 0; retried = 0 } }
+        Mock -ModuleName Test.OuterRunner Remove-Job { }
     }
     AfterEach {
-        & (Get-Module Test.RunnerOuterLoop) { $script:OuterWaitTickState = $null }
+        & (Get-Module Test.OuterRunner) { $script:OuterWaitTickState = $null }
         Stop-Job -Job $script:SleepingJob -ErrorAction SilentlyContinue
         Microsoft.PowerShell.Core\Remove-Job -Job $script:SleepingJob -Force -ErrorAction SilentlyContinue
     }
 
     It 'ticks from each wait slice while the resident has registered its state, and not otherwise' {
-        Mock -ModuleName Test.RunnerOuterLoop Invoke-OuterPoolNotifierTick { }
-        & (Get-Module Test.RunnerOuterLoop) { $script:OuterWaitTickState = @{ ConfigPath = 'c' } }
+        Mock -ModuleName Test.OuterRunner Invoke-OuterPoolNotifierTick { }
+        & (Get-Module Test.OuterRunner) { $script:OuterWaitTickState = @{ ConfigPath = 'c' } }
         $null = Wait-OuterInterruptible -Seconds 2 -ShutdownState @{ Requested = $false } -SliceSeconds 1
-        Should -Invoke -ModuleName Test.RunnerOuterLoop Invoke-OuterPoolNotifierTick -Times 2 -Exactly -Scope It
-        & (Get-Module Test.RunnerOuterLoop) { $script:OuterWaitTickState = $null }
+        Should -Invoke -ModuleName Test.OuterRunner Invoke-OuterPoolNotifierTick -Times 2 -Exactly -Scope It
+        & (Get-Module Test.OuterRunner) { $script:OuterWaitTickState = $null }
         $null = Wait-OuterInterruptible -Seconds 1 -ShutdownState @{ Requested = $false } -SliceSeconds 1
-        Should -Invoke -ModuleName Test.RunnerOuterLoop Invoke-OuterPoolNotifierTick -Times 2 -Exactly -Scope It
+        Should -Invoke -ModuleName Test.OuterRunner Invoke-OuterPoolNotifierTick -Times 2 -Exactly -Scope It
     }
     It 'starts at most one run a minute, never waits on it, and collects it once it ends' {
         $state = @{ ConfigPath = 'c' }
@@ -210,7 +210,7 @@ Describe 'The resident delivers pool alerts between cycles' {
         $script:StartedJobs | Should -Be 1 -Because 'the run it started is still going'
         Stop-Job -Job $script:SleepingJob
         Invoke-OuterPoolNotifierTick -State $state
-        Should -Invoke -ModuleName Test.RunnerOuterLoop Receive-Job -Times 1 -Exactly -Scope It
+        Should -Invoke -ModuleName Test.OuterRunner Receive-Job -Times 1 -Exactly -Scope It
         $state['PoolNotifierJob'] | Should -BeNullOrEmpty
         $script:StartedJobs | Should -Be 1 -Because 'a minute has not passed'
         $state['PoolNotifierTickMs'] = [Environment]::TickCount64 - 61000
@@ -325,7 +325,7 @@ if ($Capture) { $result = Invoke-Cycle; $null = $result } else { Invoke-Cycle }
 Describe 'The cycle result travels out of band' {
     # Self-contained Its (paths re-derived here, no Describe-scope fixture) so they
     # share no mutable fixtures with the spaced-path test below.
-    It 'never assigns or pipes Invoke-RunnerOuterCycle in the cycle runner' {
+    It 'never assigns or pipes Invoke-RunnerOuterCycle in the cycle worker' {
         # Guards the fix for the wedge above from the source: the call has to sit
         # bare in a statement block. An assignment, a pipe, a return, or a
         # [void](...) around it all re-create the pipe and re-wedge every Hyper-V
@@ -361,7 +361,7 @@ Describe 'The cycle result travels out of band' {
             StepTimeoutSecondsDefault = 1; WatchdogPollSeconds = 1
         }
         # A failed pull is the cheapest real return path -- no spawn, no watchdog.
-        Mock -CommandName Invoke-OuterGitPull -MockWith { $false } -ModuleName Test.RunnerOuterLoop
+        Mock -CommandName Invoke-OuterGitPull -MockWith { $false } -ModuleName Test.OuterRunner
         $returned = Invoke-RunnerOuterCycle -State $state -Cycle 1
         $recorded = Get-LastOuterCycleResult
         $recorded.Outcome  | Should -Be $returned.Outcome
@@ -382,7 +382,7 @@ Describe 'Cycle dispatch' {
         }
         Mock -CommandName Invoke-RunnerOuterCycle -MockWith {
             [pscustomobject]@{ Outcome = 'completed'; ExitCode = 7 }
-        } -ModuleName Test.RunnerOuterLoop
+        } -ModuleName Test.OuterRunner
         $r = Invoke-OuterCycleDispatch -State $state -Cycle 1
         $r.Outcome  | Should -Be 'completed'
         $r.ExitCode | Should -Be 7
@@ -406,7 +406,7 @@ Describe 'Cycle dispatch' {
                 Set-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'runner.cycle.outcome.json') `
                     -Value '{"outcome":"completed","exitCode":0,"cycleGeneration":null}' -Encoding utf8
                 [pscustomobject]@{ Id = $PID; HasExited = $true; ExitCode = 0 }
-            } -ModuleName Test.RunnerOuterLoop
+            } -ModuleName Test.OuterRunner
             $state = @{
                 CycleScript = $spacedScript
                 PwshExe     = 'pwsh'
@@ -415,7 +415,7 @@ Describe 'Cycle dispatch' {
             $r = Invoke-OuterCycleDispatch -State $state -Cycle 3
             $r.Outcome | Should -Be 'completed'
             $r.ExitCode | Should -Be 0
-            Should -Invoke -CommandName Start-Process -ModuleName Test.RunnerOuterLoop -Exactly -Times 1 -Scope It -ParameterFilter {
+            Should -Invoke -CommandName Start-Process -ModuleName Test.OuterRunner -Exactly -Times 1 -Scope It -ParameterFilter {
                 $i = [array]::IndexOf([object[]]$ArgumentList, '-File')
                 $i -ge 0 -and ([string]$ArgumentList[$i + 1]) -like '"* *"'
             }

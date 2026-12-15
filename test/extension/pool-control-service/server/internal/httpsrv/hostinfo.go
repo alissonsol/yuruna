@@ -38,7 +38,7 @@ func (s *Server) handleHostInfo(w http.ResponseWriter, _ *http.Request) {
 		"localHostId": s.opts.HostID,
 		"version":     s.opts.Version,
 		"serverIps":   hostinfo.IPLines(),
-		"hostName":    hostinfo.HostName(),
+		"hostName":    hostinfo.Hostname(),
 		"goBaseUrl":   goBaseURL(s.opts.AggregatorURL),
 		"hostUpdate":  s.updateEnabled(),
 		// The pool a joining host is added to when it has none. Empty when the

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 424bfe15-8ad8-42d2-a867-c5ab398deded
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    install/setup.ps1's service-VM adoption: a state that could not be
+    install/Invoke-YurunaSetup.ps1's service-VM adoption: a state that could not be
     confirmed, or a service another start or stop is working on, is
     preserved -- the step fails and nothing is torn down.
 .DESCRIPTION
@@ -36,11 +36,11 @@ BeforeAll {
     $here = Split-Path -Parent $PSCommandPath
     $repoRoot = Split-Path -Parent (Split-Path -Parent $here)
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -DisableNameChecking -Global
-    $setupAst = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'install/setup.ps1')
+    $setupAst = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'install/Invoke-YurunaSetup.ps1')
     foreach ($name in @('Test-ServiceVMAdoptable', 'Invoke-ServiceVMEnsure', 'Invoke-SetupStep')) {
         $wanted = $name
         $definition = $setupAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $wanted }.GetNewClosure(), $true) | Select-Object -First 1
-        if (-not $definition) { throw "install/setup.ps1 no longer defines $name" }
+        if (-not $definition) { throw "install/Invoke-YurunaSetup.ps1 no longer defines $name" }
         . ([scriptblock]::Create($definition.Extent.Text))
     }
 
@@ -52,7 +52,7 @@ BeforeAll {
         $parts -join '|'
     }
     function Import-SetupModule { param([string]$Path) $null = $Path }
-    function Initialize-YurunaHost { param([string]$RepoRoot, [string]$HostType) $null = $RepoRoot, $HostType; $true }
+    function Initialize-YurunaHost { param([string]$RepoRoot, [string]$HostPlatform) $null = $RepoRoot, $HostPlatform; $true }
     function Restore-YurunaServiceVM {
         # No [CmdletBinding()]: the caller's -Confirm:$false lands in $args.
         param([string[]]$Key, [switch]$ProbeRunning)
@@ -91,7 +91,7 @@ BeforeAll {
         $script:Rebuild = $false
         $script:TestRoot = Join-Path $TestDrive 'test'
         $script:RepoRoot = $TestDrive
-        $script:HostType = 'host.macos.utm'
+        $script:HostPlatform = 'host.macos.utm'
     }
     function New-RestoreRecord {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds an in-memory record only.')]
@@ -161,8 +161,8 @@ Describe 'Invoke-ServiceVMEnsure fails the step and tears nothing down on a pres
 
     It 'fails a critical start step without a teardown, and ends the run' {
         $script:NextRestore = New-RestoreRecord -Outcome 'state-unknown' -ProbeReason 'timeout' -StateBefore 'unknown'
-        { Invoke-ServiceVMEnsure -Service 'cache' -RosterKey 'caching-proxy' -StopScript 'Stop-CachingProxyServiceVM.ps1' `
-                -StartScript 'Start-CachingProxyServiceVM.ps1' -Critical } | Should -Throw 'setup-exit-1'
+        { Invoke-ServiceVMEnsure -Service 'cache' -RosterKey 'caching-proxy' -StopScript 'Stop-CacheVM.ps1' `
+                -StartScript 'Start-CacheVM.ps1' -Critical } | Should -Throw 'setup-exit-1'
         $script:Log.Reset.Count | Should -Be 0 -Because 'nothing is stopped, removed or rebuilt'
         $script:Log.Run.Count | Should -Be 0 -Because 'the start script is not run either'
         $script:Facts['caching-proxy'] | Should -Be 'failed' -Because 'dependents must block'
@@ -180,7 +180,7 @@ Describe 'Invoke-ServiceVMEnsure fails the step and tears nothing down on a pres
     ) {
         param($Outcome, $ReasonKey)
         $script:NextRestore = New-RestoreRecord -Outcome $Outcome
-        $null = Invoke-ServiceVMEnsure -Service 'stash' -RosterKey 'stash' -StopScript 'Stop-StashServiceVM.ps1' -StartScript 'Start-StashServiceVM.ps1'
+        $null = Invoke-ServiceVMEnsure -Service 'stash' -RosterKey 'stash' -StopScript 'Stop-StashVM.ps1' -StartScript 'Start-StashVM.ps1'
         $script:Log.Reset.Count | Should -Be 0
         $script:Log.Run.Count | Should -Be 0
         $script:Facts['stash'] | Should -Be 'failed'
@@ -193,16 +193,16 @@ Describe 'Invoke-ServiceVMEnsure fails the step and tears nothing down on a pres
 
     It 'rebuilds a service stopped on purpose: teardown, then the start' {
         $script:NextRestore = New-RestoreRecord -Outcome 'intended-stopped' -StateBefore 'stopped'
-        $null = Invoke-ServiceVMEnsure -Service 'stash' -RosterKey 'stash' -StopScript 'Stop-StashServiceVM.ps1' -StartScript 'Start-StashServiceVM.ps1'
+        $null = Invoke-ServiceVMEnsure -Service 'stash' -RosterKey 'stash' -StopScript 'Stop-StashVM.ps1' -StartScript 'Start-StashVM.ps1'
         $script:Log.Reset | Should -Be @('stash')
         $script:Log.Run.Count | Should -Be 1
-        $script:Log.Run[0] | Should -BeLike '*Start-StashServiceVM.ps1'
+        $script:Log.Run[0] | Should -BeLike '*Start-StashVM.ps1'
         $script:Facts['stash'] | Should -Be 'ok'
     }
 
     It 'still adopts a healthy service with no step at all' {
         $script:NextRestore = New-RestoreRecord -Outcome 'running' -Healthy $true
-        $null = Invoke-ServiceVMEnsure -Service 'stash' -RosterKey 'stash' -StopScript 'Stop-StashServiceVM.ps1' -StartScript 'Start-StashServiceVM.ps1'
+        $null = Invoke-ServiceVMEnsure -Service 'stash' -RosterKey 'stash' -StopScript 'Stop-StashVM.ps1' -StartScript 'Start-StashVM.ps1'
         $script:Log.Reset.Count | Should -Be 0
         $script:Log.Run.Count | Should -Be 0
         $script:Facts['stash'] | Should -Be 'ok'
@@ -212,7 +212,7 @@ Describe 'Invoke-ServiceVMEnsure fails the step and tears nothing down on a pres
     It 'plans the rebuild, and runs nothing, under -WhatIf' {
         $WhatIfPreference = $true
         try {
-            $null = Invoke-ServiceVMEnsure -Service 'stash' -RosterKey 'stash' -StopScript 'Stop-StashServiceVM.ps1' -StartScript 'Start-StashServiceVM.ps1'
+            $null = Invoke-ServiceVMEnsure -Service 'stash' -RosterKey 'stash' -StopScript 'Stop-StashVM.ps1' -StartScript 'Start-StashVM.ps1'
         } finally { $WhatIfPreference = $false }
         $script:Log.Restore.Count | Should -Be 0
         $script:Log.Run.Count | Should -Be 0
@@ -256,7 +256,7 @@ Describe 'setup reports what host automation could not apply' {
         $script:ChildLogRoot = Join-Path $TestDrive 'setup.children'
         $script:ChildLogSeq = 0
         $script:LogFile = Join-Path $TestDrive 'setup.log'
-        $script:HostType = 'host.windows.hyper-v'
+        $script:HostPlatform = 'host.windows.hyper-v'
         $null = [IO.Directory]::CreateDirectory((Join-Path $script:TestRoot 'lab'))
     }
 

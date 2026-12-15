@@ -38,10 +38,10 @@ const (
 // activeHost is one host the collector reaches right now, as its pool-status
 // document reports it.
 type activeHost struct {
-	HostID   string
-	BaseURL  string
-	Pool     string
-	HostType string
+	HostID       string
+	BaseURL      string
+	Pool         string
+	HostPlatform string
 	// CurrentStart is the start of the cycle the host is running, or last ran.
 	// That cycle belongs to the collector, which is following it live.
 	CurrentStart time.Time
@@ -56,10 +56,10 @@ type activeHost struct {
 type poolStatusDoc struct {
 	Pool  string `json:"pool"`
 	Hosts []struct {
-		HostID    string      `json:"hostId"`
+		HostID    string      `json:"hostID"`
 		BaseURL   string      `json:"baseUrl"`
 		Reachable bool        `json:"reachable"`
-		PoolID    string      `json:"poolId"`
+		PoolID    string      `json:"poolID"`
 		Status    *hostStatus `json:"status"`
 	} `json:"hosts"`
 }
@@ -108,7 +108,7 @@ func parsePoolStatus(body []byte) ([]activeHost, error) {
 		if pool == "" {
 			pool = fallbackPool
 		}
-		ah := activeHost{HostID: id, BaseURL: base, Pool: pool, HostType: h.Status.Host, CurrentStatus: h.Status.OverallStatus, History: h.Status.History}
+		ah := activeHost{HostID: id, BaseURL: base, Pool: pool, HostPlatform: h.Status.Host, CurrentStatus: h.Status.OverallStatus, History: h.Status.History}
 		if t, ok := parseUTC(h.Status.CycleStartTimeUTC); ok {
 			ah.CurrentStart = t
 		}
@@ -121,7 +121,7 @@ func parsePoolStatus(body []byte) ([]activeHost, error) {
 var (
 	listingHrefRE = regexp.MustCompile(`href="([^"]+)"`)
 	// A cycle folder as it sits on a host: the identity, then ".incomplete" while
-	// the cycle runs, or ".aborted.<UTC>" once boot recovery has closed a killed one.
+	// the cycle runs, or ".aborted.<UTC>" once startup recovery has closed a killed one.
 	cycleLeafRE     = regexp.MustCompile(`^(\d{6})\.(\d{4}-\d{2}-\d{2})\.(\d{2}-\d{2}-\d{2})\.([0-9a-f]{32})(\.incomplete|\.aborted\.\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)?$`)
 	historyBucketRE = regexp.MustCompile(`^history\.\d{4}-\d{2}-\d{2}$`)
 )
@@ -163,7 +163,7 @@ func parseListing(body string) (leaves, buckets []string) {
 
 // cycleFolder is one cycle of one host, wherever a readable copy of it is.
 type cycleFolder struct {
-	Identity string    // NNNNNN.YYYY-MM-DD.HH-MM-SS.<hostId>, with no suffix
+	Identity string    // NNNNNN.YYYY-MM-DD.HH-MM-SS.<hostID>, with no suffix
 	Start    time.Time // UTC, from the folder name
 	// RelDir is the folder under the host's status root, e.g.
 	// "log/history.2026-08-05/<leaf>/". Empty when only the archive has it.
@@ -204,7 +204,7 @@ func mergeFolder(into map[string]cycleFolder, cf cycleFolder) {
 }
 
 // archiveFolders lists the committed copies of a host's cycles on the pool share:
-// <root>/<hostId>/cycles/<identity>/ with the .yuruna-complete sentinel the
+// <root>/<hostID>/cycles/<identity>/ with the .yuruna-complete sentinel the
 // archiver writes last. A folder without it may still be copying. The boolean
 // reports whether the archive directory and its completion markers could be
 // checked, so an I/O or permission failure preserves the host's merged listing.

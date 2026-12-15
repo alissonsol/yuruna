@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c57683-d950-42e5-b4d6-4ab0ea4adc92
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,12 +18,12 @@
 
 <#
 .SYNOPSIS
-    Structural Pester guard: the failure-reporting tail of the Set-Resource /
-    Set-Component / Set-Workload entrypoints is centralized in one
+    Structural Pester guard: the failure-reporting tail of the Deploy-Resource /
+    Publish-Component / Deploy-Workload entrypoints is centralized in one
     Complete-YurunaRun helper, not copy-pasted.
 .DESCRIPTION
-    Structural Pester guard: the failure-reporting tail of the Set-Resource /
-    Set-Component / Set-Workload entrypoints is centralized in one
+    Structural Pester guard: the failure-reporting tail of the Deploy-Resource /
+    Publish-Component / Deploy-Workload entrypoints is centralized in one
     Complete-YurunaRun helper, not copy-pasted. These guards assert the helper exists +
     is exported, all three entrypoints delegate to it, none of them still
     open-codes the failure-report JSON, and the tail emits the transcript before the
@@ -35,7 +35,7 @@ $here     = Split-Path -Parent $PSCommandPath
 $repoRoot = (Resolve-Path (Join-Path -Path $here -ChildPath '..' -AdditionalChildPath '..')).Path
 $autoDir  = Join-Path $repoRoot 'automation'
 $script:resultMod = Join-Path $autoDir 'Yuruna.Result.psm1'
-$script:entrypoints = 'Set-Component','Set-Resource','Set-Workload'
+$script:entrypoints = 'Publish-Component','Deploy-Resource','Deploy-Workload'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
@@ -102,7 +102,7 @@ Describe 'The failure tail ends with the record the runner reads' {
     }
 }
 
-Describe 'Invoke-YurunaEntrypoint' {
+Describe 'Invoke-YurunaEntryPoint' {
     BeforeAll {
         Import-Module $script:resultMod -Force -DisableNameChecking
         $script:entryDir = New-YurunaTestTempDir -Prefix 'yuruna-entry'
@@ -113,11 +113,11 @@ Describe 'Invoke-YurunaEntrypoint' {
         Remove-YurunaTestTempDir $script:entryDir
     }
     It 'passes an operation''s own result through' {
-        $result = Invoke-YurunaEntrypoint -TranscriptFile $script:entryTranscript -Operation { New-YurunaResultManifest -Success $true }
+        $result = Invoke-YurunaEntryPoint -TranscriptFile $script:entryTranscript -Operation { New-YurunaResultManifest -Success $true }
         $result.success | Should -BeTrue
     }
     It 'turns a throw into a failure manifest that names it, and still stops the transcript' {
-        $result = Invoke-YurunaEntrypoint -TranscriptFile $script:entryTranscript -Operation { throw 'Resource output manifest must be a nonempty mapping' }
+        $result = Invoke-YurunaEntryPoint -TranscriptFile $script:entryTranscript -Operation { throw 'Resource output manifest must be a nonempty mapping' }
         $result.success | Should -BeFalse
         $result.failureClass | Should -Be 'unknown'
         $result.exitCode | Should -Be 1
@@ -125,17 +125,17 @@ Describe 'Invoke-YurunaEntrypoint' {
         { Stop-Transcript -ErrorAction Stop } | Should -Throw -Because 'the harness already stopped it'
     }
     It 'turns a throw into a false result for a yes-or-no entry point' {
-        $result = Invoke-YurunaEntrypoint -TranscriptFile $script:entryTranscript -BooleanResult -Operation { throw 'validation blew up' }
+        $result = Invoke-YurunaEntryPoint -TranscriptFile $script:entryTranscript -BooleanResult -Operation { throw 'validation blew up' }
         [bool]$result | Should -BeFalse -Because 'the entry point''s bool tail must take its failure branch'
         $result.Reason | Should -Match 'validation blew up'
     }
     It 'runs every entry point''s operation through it' -TestCases @(
-        @{ Entry = 'Set-Resource' }, @{ Entry = 'Set-Component' }, @{ Entry = 'Set-Workload' }, @{ Entry = 'yuruna' },
-        @{ Entry = 'Invoke-Clear' }, @{ Entry = 'Test-Configuration' }, @{ Entry = 'Test-Requirement' }) {
+        @{ Entry = 'Deploy-Resource' }, @{ Entry = 'Publish-Component' }, @{ Entry = 'Deploy-Workload' }, @{ Entry = 'Invoke-Yuruna' },
+        @{ Entry = 'Remove-DeploymentResource' }, @{ Entry = 'Test-DeploymentConfig' }, @{ Entry = 'Test-Requirement' }) {
         param($Entry)
         $src = Get-Content -Raw -LiteralPath (Join-Path $autoDir "$Entry.ps1")
-        $src | Should -Match 'Invoke-YurunaEntrypoint -TranscriptFile \$transcriptFileName'
+        $src | Should -Match 'Invoke-YurunaEntryPoint -TranscriptFile \$transcriptFileName'
         $starts = ([regex]::Matches($src, '(?m)^\s*\$null = Start-Transcript')).Count
-        $starts | Should -BeLessOrEqual $(if ($Entry -eq 'yuruna') { 1 } else { 0 }) -Because 'only the usage text of yuruna.ps1 keeps its own transcript'
+        $starts | Should -BeLessOrEqual $(if ($Entry -eq 'Invoke-Yuruna') { 1 } else { 0 }) -Because 'only the usage text of Invoke-Yuruna.ps1 keeps its own transcript'
     }
 }

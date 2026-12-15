@@ -80,12 +80,12 @@ func (f *boardConfiguration) ClearPoolRepositories(_ context.Context, pool strin
 }
 
 const configurationTwoPools = `{"ok":true,
- "autoEnrollment":{"enabled":true,"targetPoolId":"default","excluded":["42ex"]},
+ "autoEnrollment":{"enabled":true,"targetPoolID":"default","excluded":["42ex"]},
  "pools":[
-  {"poolId":"default","poolGuid":"42d","members":["42aa","42bb"]},
-  {"poolId":"lab","poolGuid":"42l","displayName":"Lab pool","members":["42cc"],
+  {"poolID":"default","poolGuid":"42d","members":["42aa","42bb"]},
+  {"poolID":"lab","poolGuid":"42l","displayName":"Lab pool","members":["42cc"],
    "repositories":{"frameworkUrl":"https://f","projectUrl":"https://p"}},
-  {"poolId":"silent","poolGuid":"42s","members":["42zz"]}
+  {"poolID":"silent","poolGuid":"42s","members":["42zz"]}
  ]}`
 
 // aggStub serves pool-status and pool-stats.
@@ -122,7 +122,7 @@ func cardsByID(t *testing.T, payload map[string]any) map[string]map[string]any {
 	out := map[string]map[string]any{}
 	for _, c := range payload["cards"].([]any) {
 		m := c.(map[string]any)
-		out[m["poolId"].(string)] = m
+		out[m["poolID"].(string)] = m
 	}
 	return out
 }
@@ -132,19 +132,22 @@ func TestBoardJoinsStatsOntoMembers(t *testing.T) {
 	// must land in no card at all -- attributing by the Loki `pool` label would
 	// have folded it into "default", which is exactly the bug this avoids.
 	agg := aggStub(t,
-		`{"hosts":[{"hostId":"42aa","control":"ready"},{"hostId":"42bb","control":"ready"},
-                    {"hostId":"42cc","control":"ready"},{"hostId":"42no","control":"ready"}]}`,
+		`{"hosts":[{"hostID":"42aa","control":"ready"},{"hostID":"42bb","control":"ready"},
+                    {"hostID":"42cc","control":"ready"},{"hostID":"42no","control":"ready"}]}`,
 		`{"range":"24h","hosts":[
-            {"hostId":"42aa","passed":10,"failed":0},
-            {"hostId":"42bb","passed":5,"failed":5},
-            {"hostId":"42cc","passed":99,"failed":1},
-            {"hostId":"42no","passed":1000,"failed":1000}]}`)
+            {"hostID":"42aa","passed":10,"failed":0,"degraded":2,"quarantinedGuestCount":4},
+            {"hostID":"42bb","passed":5,"failed":5,"degraded":3,"quarantinedGuestCount":3},
+            {"hostID":"42cc","passed":99,"failed":1},
+            {"hostID":"42no","passed":1000,"failed":1000,"degraded":99,"quarantinedGuestCount":99}]}`)
 	defer agg.Close()
 	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AggregatorURL: agg.URL})
 
 	cards := cardsByID(t, boardPayload(t, s, "?range=24h"))
 
 	def := cards["default"]
+	if def["degraded"] != float64(5) || def["quarantinedGuestCount"] != float64(7) {
+		t.Errorf("member coverage not reported: %v", def)
+	}
 	if def["total"].(float64) != 20 || def["failed"].(float64) != 5 {
 		t.Errorf("default totals = %v/%v, want 20/5 (members only)", def["total"], def["failed"])
 	}
@@ -193,14 +196,14 @@ func accessAggStub(t *testing.T) *httptest.Server {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/pool-status"):
 			_, _ = w.Write([]byte(`{"hosts":[
-                {"hostId":"42cc","control":"ready","baseUrl":"` + base + `/42cc"},
-                {"hostId":"42dd","control":"ready","baseUrl":"` + base + `/42dd"}]}`))
+                {"hostID":"42cc","control":"ready","baseUrl":"` + base + `/42cc"},
+                {"hostID":"42dd","control":"ready","baseUrl":"` + base + `/42dd"}]}`))
 		case strings.HasSuffix(r.URL.Path, "/pool-stats"):
 			_, _ = w.Write([]byte(`{"range":"24h","hosts":[]}`))
 		case r.URL.Path == "/42cc/runtime/host.registration.json":
-			_, _ = w.Write([]byte(`{"hostId":"42cc","projectAccess":{"url":"https://example.test/yuruna-project","status":"denied","detail":"repository not found"}}`))
+			_, _ = w.Write([]byte(`{"hostID":"42cc","projectAccess":{"url":"https://example.test/yuruna-project","status":"denied","detail":"repository not found"}}`))
 		case r.URL.Path == "/42dd/runtime/host.registration.json":
-			_, _ = w.Write([]byte(`{"hostId":"42dd","projectAccess":{"url":"https://example.test/yuruna-project","status":"ok"}}`))
+			_, _ = w.Write([]byte(`{"hostID":"42dd","projectAccess":{"url":"https://example.test/yuruna-project","status":"ok"}}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -219,13 +222,13 @@ func accessAggStub(t *testing.T) *httptest.Server {
 // contract unnoticed.
 func TestBoardCardCarriesThePoolRepositories(t *testing.T) {
 	const doc = `{"ok":true,
- "autoEnrollment":{"enabled":true,"targetPoolId":"default","excluded":[]},
+ "autoEnrollment":{"enabled":true,"targetPoolID":"default","excluded":[]},
  "pools":[
-  {"poolId":"default","poolGuid":"42d","members":["42aa"],
+  {"poolID":"default","poolGuid":"42d","members":["42aa"],
    "repositories":{"frameworkUrl":"https://example.test/stray-framework","projectUrl":"https://example.test/stray-project"}},
-  {"poolId":"lab","poolGuid":"42l","members":["42cc","42dd"],
+  {"poolID":"lab","poolGuid":"42l","members":["42cc","42dd"],
    "repositories":{"frameworkUrl":"https://example.test/yuruna","projectUrl":"https://example.test/yuruna-project"}},
-  {"poolId":"plain","poolGuid":"42p","members":["42ee"]}
+  {"poolID":"plain","poolGuid":"42p","members":["42ee"]}
  ]}`
 	agg := accessAggStub(t)
 	s := New(&boardConfiguration{doc: doc}, Options{AggregatorURL: agg.URL})
@@ -235,8 +238,8 @@ func TestBoardCardCarriesThePoolRepositories(t *testing.T) {
 		t.Errorf("payload keys = %v, want %v", got, want)
 	}
 	cards := cardsByID(t, payload)
-	wantCard := []string{"blocked", "displayName", "failed", "frameworkUrl", "hostsReporting", "hostsTotal",
-		"passed", "poolGuid", "poolId", "projectUrl", "successPct", "total"}
+	wantCard := []string{"blocked", "degraded", "displayName", "failed", "frameworkUrl", "hostsReporting", "hostsTotal",
+		"passed", "poolGuid", "poolID", "projectUrl", "quarantinedGuestCount", "successPct", "total"}
 	for id, card := range cards {
 		if got := sortedKeys(card); !reflect.DeepEqual(got, wantCard) {
 			t.Errorf("%s card keys = %v, want %v", id, got, wantCard)
@@ -309,12 +312,12 @@ func hostsAggStub(t *testing.T) *httptest.Server {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/pool-status"):
 			_, _ = w.Write([]byte(`{"hosts":[
-                {"hostId":"42aa","control":"ready","baseUrl":"` + base + `/42aa","status":{"host":"host.ubuntu.kvm"}},
-                {"hostId":"42bb","control":"none","baseUrl":"` + base + `/42bb"}]}`))
+                {"hostID":"42aa","control":"ready","baseUrl":"` + base + `/42aa","status":{"host":"host.ubuntu.kvm"}},
+                {"hostID":"42bb","control":"none","baseUrl":"` + base + `/42bb"}]}`))
 		case r.URL.Path == "/42aa/runtime/host.registration.json":
-			_, _ = w.Write([]byte(`{"hostname":"syzor202607a","hostType":"host.ubuntu.kvm","projectAccess":{"status":"granted"}}`))
+			_, _ = w.Write([]byte(`{"hostname":"syzor202607a","hostPlatform":"host.ubuntu.kvm","projectAccess":{"status":"granted"}}`))
 		case r.URL.Path == "/42bb/runtime/host.registration.json":
-			_, _ = w.Write([]byte(`{"hostname":"syzor202607b","hostType":"host.windows.hyper-v"}`))
+			_, _ = w.Write([]byte(`{"hostname":"syzor202607b","hostPlatform":"host.windows.hyper-v"}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -345,7 +348,7 @@ func hostsPayload(t *testing.T, s *Server, bearer string) (map[string]any, map[s
 	rows := map[string]map[string]any{}
 	for _, h := range out["hosts"].([]any) {
 		m := h.(map[string]any)
-		rows[m["hostId"].(string)] = m
+		rows[m["hostID"].(string)] = m
 	}
 	return out, rows
 }
@@ -357,7 +360,7 @@ func hostsPayload(t *testing.T, s *Server, bearer string) (map[string]any, map[s
 func TestHostsCarryTheHostnameOnlyToAnUnlockedRead(t *testing.T) {
 	const internalAuthKey = "shared-internal-auth-key"
 	agg := hostsAggStub(t)
-	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AggregatorURL: agg.URL, AuthToken: internalAuthKey})
+	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AggregatorURL: agg.URL, InternalAuthenticationKey: internalAuthKey})
 
 	openRead, openRows := hostsPayload(t, s, "")
 	if openRead["hostnamesVisible"] != false {
@@ -410,7 +413,7 @@ func TestHostsTypeDropsThePrefixAndFallsBackToTheHostsOwnRecord(t *testing.T) {
 // configuration, and nothing else.
 
 func TestReadsAreOpenAndPoolConfigWritesAreNot(t *testing.T) {
-	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AuthToken: "shared-internal-auth-key"})
+	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{InternalAuthenticationKey: "shared-internal-auth-key"})
 
 	// Reads render on a wall display with no credential, matching the
 	// aggregator's own pool-status posture.
@@ -442,7 +445,7 @@ func TestReadsAreOpenAndPoolConfigWritesAreNot(t *testing.T) {
 }
 
 func TestTheBearerOpensThePoolConfigWrites(t *testing.T) {
-	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AuthToken: "shared-internal-auth-key"})
+	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{InternalAuthenticationKey: "shared-internal-auth-key"})
 
 	req := httptest.NewRequest(http.MethodPost, "/api/pool/move-host", strings.NewReader("{}"))
 	req.Header.Set("Authorization", "Bearer wrong")
@@ -469,7 +472,7 @@ func TestTheBearerOpensThePoolConfigWrites(t *testing.T) {
 // proof's own rules (window, ceiling, forgery, who verifies it) live in the SDK.
 func TestAControlProofFromTheDashboardOpensThePoolConfigWrites(t *testing.T) {
 	const internalAuthKey = "shared-internal-auth-key"
-	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AuthToken: internalAuthKey})
+	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{InternalAuthenticationKey: internalAuthKey})
 
 	sign := func(data string) string {
 		mac := hmac.New(sha256.New, []byte(internalAuthKey))
@@ -525,7 +528,7 @@ func TestAnUnconfiguredGateRefusesPoolConfigWrites(t *testing.T) {
 // The session route tells the UI which prompt to render; it must answer without
 // a credential, or the prompt could never appear.
 func TestSessionReportsTheWaysIn(t *testing.T) {
-	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AggregatorURL: "http://aggregator.invalid", AuthToken: "t"})
+	s := New(&boardConfiguration{doc: configurationTwoPools}, Options{AggregatorURL: "http://aggregator.invalid", InternalAuthenticationKey: "t"})
 	rec := httptest.NewRecorder()
 	s.routes().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/session", nil))
 	if rec.Code != http.StatusOK {
@@ -548,13 +551,13 @@ func TestSessionReportsTheWaysIn(t *testing.T) {
 // --- REGION: Auto-enrollment sweep
 func TestSweepOnlyEnrollsReadyUnpooledHosts(t *testing.T) {
 	agg := aggStub(t, `{"hosts":[
-        {"hostId":"42aa","control":"ready"},
-        {"hostId":"42new","control":"ready"},
-        {"hostId":"42ex","control":"ready"},
-        {"hostId":"42skew","control":"skew"},
-        {"hostId":"42mis","control":"mismatch"},
-        {"hostId":"42none","control":"none"},
-        {"hostId":"42blank"}]}`, `{}`)
+        {"hostID":"42aa","control":"ready"},
+        {"hostID":"42new","control":"ready"},
+        {"hostID":"42ex","control":"ready"},
+        {"hostID":"42skew","control":"skew"},
+        {"hostID":"42mis","control":"mismatch"},
+        {"hostID":"42none","control":"none"},
+        {"hostID":"42blank"}]}`, `{}`)
 	defer agg.Close()
 	f := &boardConfiguration{doc: configurationTwoPools}
 	s := New(f, Options{AggregatorURL: agg.URL})
@@ -575,7 +578,7 @@ func TestSweepOnlyEnrollsReadyUnpooledHosts(t *testing.T) {
 }
 
 func TestSweepDoesNothingWhenNoCandidates(t *testing.T) {
-	agg := aggStub(t, `{"hosts":[{"hostId":"42aa","control":"ready"}]}`, `{}`)
+	agg := aggStub(t, `{"hosts":[{"hostID":"42aa","control":"ready"}]}`, `{}`)
 	defer agg.Close()
 	f := &boardConfiguration{doc: configurationTwoPools}
 	s := New(f, Options{AggregatorURL: agg.URL})
@@ -590,7 +593,7 @@ func TestSweepDoesNothingWhenNoCandidates(t *testing.T) {
 func TestSweepInertWhenNotOptedIn(t *testing.T) {
 	// enabled:false must make the sweep a complete no-op even with candidates.
 	doc := strings.Replace(configurationTwoPools, `"enabled":true`, `"enabled":false`, 1)
-	agg := aggStub(t, `{"hosts":[{"hostId":"42new","control":"ready"}]}`, `{}`)
+	agg := aggStub(t, `{"hosts":[{"hostID":"42new","control":"ready"}]}`, `{}`)
 	defer agg.Close()
 	f := &boardConfiguration{doc: doc}
 	s := New(f, Options{AggregatorURL: agg.URL})
@@ -618,7 +621,7 @@ func TestMoveToNonePersistsExclusionEvenWhenAlreadyUnpooled(t *testing.T) {
 			}
 			s := New(f, Options{})
 			w := httptest.NewRecorder()
-			s.handleMoveHost(w, httptest.NewRequest(http.MethodPost, "/api/pool/move-host", strings.NewReader(`{"hostId":"`+host+`","poolId":""}`)))
+			s.handleMoveHost(w, httptest.NewRequest(http.MethodPost, "/api/pool/move-host", strings.NewReader(`{"hostID":"`+host+`","poolID":""}`)))
 			want := http.StatusOK
 			if fail {
 				want = http.StatusInternalServerError
@@ -641,7 +644,7 @@ func TestMoveHostUsesOnePublicationEvenWhenAddFails(t *testing.T) {
 		}
 		s := New(f, Options{})
 		w := httptest.NewRecorder()
-		s.handleMoveHost(w, httptest.NewRequest(http.MethodPost, "/api/pool/move-host", strings.NewReader(`{"hostId":"42aa","poolId":"target"}`)))
+		s.handleMoveHost(w, httptest.NewRequest(http.MethodPost, "/api/pool/move-host", strings.NewReader(`{"hostID":"42aa","poolID":"target"}`)))
 		if len(f.calls) != 1 || f.calls[0] != "MoveHost:target:42aa" {
 			t.Fatalf("move published a separate removal: %v", f.calls)
 		}

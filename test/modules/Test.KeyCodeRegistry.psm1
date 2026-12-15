@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42db3d20-ddd1-4aab-b78d-7c8fd9fd6f28
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@
     table (macOS UTM virtual key codes, PS/2 Set 1 scan codes for
     Hyper-V/QEMU, X11 keysyms for VNC/RFB, libvirt KEY_* names for
     KVM, plus character->code maps for each). The tables live here, owned by one module, rather than
-    inline alongside the Send-Key / Send-Text / Send-Click backends in
+    inline alongside the Send-VMKey / Send-VMText / Send-VMClick backends in
     Test.Transport.psm1 that consume them. Keeping the data here:
 
       * Keeps Test.Transport focused on backend logic, not lookup data.
@@ -50,7 +50,7 @@ $script:UtmNamedKeyMap = @{
 }
 
 # macOS UTM character->virtual-key-code map (US layout). Entries are
-# [keyCode, needsShift]. Used by Send-TextUTM when AppleScript's
+# [keyCode, needsShift]. Used by Send-TextUtm when AppleScript's
 # keystroke command would misinterpret a sequence (e.g. "2-" -> Enter).
 $script:UtmCharKeyMap = [System.Collections.Generic.Dictionary[string,object[]]]::new()
 $script:UtmCharKeyMap['a']=@(0,$false);  $script:UtmCharKeyMap['b']=@(11,$false)

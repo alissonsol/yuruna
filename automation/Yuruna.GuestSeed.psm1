@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 428d485e-047b-4cc1-8ed5-93ab18e050f7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -67,9 +67,9 @@ function New-AptProxyBlock {
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][string]$PrimaryUri,
-        [Parameter()][AllowNull()][AllowEmptyString()][string]$CachingProxyServiceUrl
+        [Parameter()][AllowNull()][AllowEmptyString()][string]$CachingProxyUrl
     )
-    $AptProxyLine = if ($CachingProxyServiceUrl) { "`n    proxy: $CachingProxyServiceUrl" } else { "" }
+    $AptProxyLine = if ($CachingProxyUrl) { "`n    proxy: $CachingProxyUrl" } else { "" }
     # --- REGION: https://yuruna.link/42d69dfa-0007
     # The closing "@ must stay on its own line at column 0; inlining $(...)"@
     # raises "The string is missing the terminator" (PowerShell here-string rule).
@@ -96,14 +96,14 @@ function New-WindowsGuestBootstrap {
         Builds trusted seed media for host discovery and optional Git credentials.
         See https://yuruna.link/4220a755-002d and https://yuruna.link/42e220c4-0006.
     .PARAMETER RepoRoot
-        Absolute path to the repository root; windows-guest-bootstrap.ps1 and
-        yuruna-host-locate.ps1 are read from $RepoRoot/automation.
+        Absolute path to the repository root; Initialize-WindowsGuest.ps1 and
+        Resolve-YurunaHostAddress.ps1 are read from $RepoRoot/automation.
     .PARAMETER HostServiceIP
         Best-known host address at seed time. A hint; may be empty.
     .PARAMETER HostServicePort
         The port the host's host service listens on.
     .PARAMETER HostID
-        The host's stable hostId. Defaults to $env:YURUNA_RUNTIME_DIR/host.uuid.
+        The host's stable hostID. Defaults to $env:YURUNA_RUNTIME_DIR/host.uuid.
     .PARAMETER CachingProxyIP
         The pool directory's address. Defaults to
         $env:YURUNA_CACHING_PROXY_SERVICE_IP. Empty means no directory in this
@@ -112,7 +112,7 @@ function New-WindowsGuestBootstrap {
         Configured framework repository URL, retained when the host is unavailable.
     .PARAMETER ProjectUrl
         Configured project repository URL, retained when the host is unavailable.
-    .PARAMETER GhToken
+    .PARAMETER GitHubToken
         repositories.gitHubToken, or empty to skip the credential half entirely.
     .OUTPUTS
         [pscustomobject] Files maps seed filenames to script text; EncodedCommand
@@ -133,7 +133,7 @@ function New-WindowsGuestBootstrap {
         [Parameter()][AllowEmptyString()][string]$CachingProxyIP = '',
         [Parameter()][AllowEmptyString()][string]$FrameworkUrl = '',
         [Parameter()][AllowEmptyString()][string]$ProjectUrl = '',
-        [Parameter()][AllowEmptyString()][string]$GhToken = '',
+        [Parameter()][AllowEmptyString()][string]$GitHubToken = '',
         # This host's guest-channel key; resolved (and created on first use) when
         # not given, so the guest accepts only a host service that proves it.
         [Parameter()][AllowEmptyString()][string]$GuestChannelKey = ''
@@ -156,7 +156,7 @@ function New-WindowsGuestBootstrap {
     # Seeded, never fetched. This script decides WHERE the guest fetches from,
     # so it has to arrive over the same trusted channel as the answer file
     # rather than over the network it exists to repair.
-    $locatePath = Join-Path $RepoRoot 'automation' | Join-Path -ChildPath 'yuruna-host-locate.ps1'
+    $locatePath = Join-Path $RepoRoot 'automation' | Join-Path -ChildPath 'Resolve-YurunaHostAddress.ps1'
     if (-not (Test-Path -LiteralPath $locatePath -PathType Leaf)) {
         throw (Format-YurunaOperatorMessage -Key 'automation.operator_0b62c1c9d3cf7476' -Arguments @{ locatePath = "$locatePath" })
     }
@@ -165,7 +165,7 @@ function New-WindowsGuestBootstrap {
     # here-strings of its own, and a here-string containing here-strings ends
     # at the first inner terminator at column zero. As a file it also parses
     # and lints like any other script instead of being opaque text.
-    $templatePath = Join-Path $RepoRoot 'automation' | Join-Path -ChildPath 'windows-guest-bootstrap.ps1'
+    $templatePath = Join-Path $RepoRoot 'automation' | Join-Path -ChildPath 'Initialize-WindowsGuest.ps1'
     if (-not (Test-Path -LiteralPath $templatePath -PathType Leaf)) {
         throw (Format-YurunaOperatorMessage -Key 'automation.operator_fac07c9b40638bff' -Arguments @{ templatePath = "$templatePath" })
     }
@@ -195,7 +195,7 @@ function New-WindowsGuestBootstrap {
                       Replace('__FRAMEWORK_URL__', $FrameworkUrl).
                       Replace('__PROJECT_URL__', $ProjectUrl).
                       Replace('__GUEST_CHANNEL_KEY__', $GuestChannelKey).
-                      Replace("`$token = '__TOKEN__'", "`$token = '$GhToken'")
+                      Replace("`$token = '__TOKEN__'", "`$token = '$GitHubToken'")
 
     # Setup's command-line field is small. Keep only CD discovery here; the
     # trusted seed media carries both full scripts, independent of networking.
@@ -204,7 +204,7 @@ function New-WindowsGuestBootstrap {
         EncodedCommand = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($launcher))
         Files = [ordered]@{
             'yuruna-bootstrap.ps1' = $script
-            'yuruna-host-locate.ps1' = [System.IO.File]::ReadAllText($locatePath)
+            'Resolve-YurunaHostAddress.ps1' = [System.IO.File]::ReadAllText($locatePath)
         }
     }
 }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4276cc15-f279-45c9-88c0-ffee0bd5b030
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -84,7 +84,7 @@ BeforeAll {
             and what it opens with instead.
         .DESCRIPTION
             Scoped to sequences that are not start sequences: start.* files
-            run before the removed boot delay, through New-VM.Resource's own
+            run before the removed boot delay, through New-YurunaVM.Resource's own
             Wait-VMRunning poll, so they are not what made the delay
             redundant. Get-CyclePlanSequencesForGuest draws the same line by
             the same test (`$s -match '^start\.'`), not by a file's own
@@ -163,7 +163,7 @@ Describe 'every workload sequence opens by waiting for the guest' {
 
 Describe 'the provisioning iteration does not sleep on a running guest' {
     BeforeAll {
-        $script:StartWaitAst = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1') -FunctionName 'Invoke-GuestProvisionIteration'
+        $script:StartWaitAst = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.InnerRunner.psm1') -FunctionName 'Invoke-GuestProvisionIteration'
     }
     It 'binds the one-probe Wait-VMIP call' {
         $calls = @($script:StartWaitAst.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Wait-VMIP' }, $true))
@@ -180,20 +180,20 @@ Describe 'the provisioning iteration does not sleep on a running guest' {
     }
 }
 
-Describe 'Invoke-WaitVMIP calls its resolver only as often as the one-probe arguments allow' {
+Describe 'Wait-StableVMIP calls its resolver only as often as the one-probe arguments allow' {
     BeforeAll {
         Import-Module (Join-Path $script:RepoRoot 'host/modules/Yuruna.HostProvision.psm1') -Force -DisableNameChecking
     }
     It 'calls the resolver once when the address answers, and at most twice when it does not' {
         $state = [pscustomobject]@{ Calls = 0 }
         $answers = { $state.Calls++; '192.0.2.9' }.GetNewClosure()
-        $answered = Invoke-WaitVMIP -VMName 'vm-fixture' -TimeoutSeconds 1 -PollSeconds 1 -StableForSeconds 0 -ResolveVMIP $answers
+        $answered = Wait-StableVMIP -VMName 'vm-fixture' -TimeoutSeconds 1 -PollSeconds 1 -StableForSeconds 0 -ResolveVMIP $answers
         $answered | Should -Be '192.0.2.9'
         $state.Calls | Should -Be 1
 
         $state.Calls = 0
         $silent = { $state.Calls++; '' }.GetNewClosure()
-        $unanswered = Invoke-WaitVMIP -VMName 'vm-fixture' -TimeoutSeconds 1 -PollSeconds 1 -StableForSeconds 0 -ResolveVMIP $silent
+        $unanswered = Wait-StableVMIP -VMName 'vm-fixture' -TimeoutSeconds 1 -PollSeconds 1 -StableForSeconds 0 -ResolveVMIP $silent
         $unanswered | Should -BeNullOrEmpty
         $state.Calls | Should -BeLessOrEqual 2
     }

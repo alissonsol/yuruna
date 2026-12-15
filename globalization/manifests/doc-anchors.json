@@ -671,8 +671,8 @@
         },
         {
           "id": "42f6b05f-002e",
-          "heading": "Windows: External vSwitch (bridged cache VM)",
-          "slug": "windows-external-vswitch-bridged-cache-vm"
+          "heading": "Windows: Hyper-V external switch (bridged cache VM)",
+          "slug": "windows-hyper-v-external-switch-bridged-cache-vm"
         },
         {
           "id": "42f6b05f-002f",
@@ -1217,8 +1217,8 @@
         },
         {
           "id": "42fa6f45-002d",
-          "heading": "Defining the boot-recovery folder rename",
-          "slug": "defining-the-boot-recovery-folder-rename"
+          "heading": "Defining the startup recovery folder rename",
+          "slug": "defining-the-startup-recovery-folder-rename"
         },
         {
           "id": "42fa6f45-002e",
@@ -1838,8 +1838,8 @@
         },
         {
           "id": "4213a0b3-0002",
-          "heading": "automation/Check-DependencyVersion.ps1: Host-tool floors from Yuruna.Requirement.yml",
-          "slug": "automationcheck-dependencyversionps1-host-tool-floors-from-yurunarequirementyml"
+          "heading": "automation/Compare-DependencyVersion.ps1: Host-tool floors from Yuruna.Requirement.yml",
+          "slug": "automationcompare-dependencyversionps1-host-tool-floors-from-yurunarequirementyml"
         },
         {
           "id": "4213a0b3-0003",
@@ -1848,18 +1848,18 @@
         },
         {
           "id": "4213a0b3-0004",
-          "heading": "automation/windows-guest-bootstrap.ps1: git does NOT read GH_TOKEN -- that name is a gh(1) convention -- so the token",
-          "slug": "automationwindows-guest-bootstrapps1-git-does-not-read-gh_token----that-name-is-a-gh1-convention----so-the-token"
+          "heading": "automation/Initialize-WindowsGuest.ps1: git does NOT read GH_TOKEN -- that name is a gh(1) convention -- so the token",
+          "slug": "automationinitialize-windowsguestps1-git-does-not-read-gh_token----that-name-is-a-gh1-convention----so-the-token"
         },
         {
           "id": "4213a0b3-0005",
-          "heading": "automation/yuruna-host-locate.ps1: How hard to press the directory once the baked coordinate is dead",
-          "slug": "automationyuruna-host-locateps1-how-hard-to-press-the-directory-once-the-baked-coordinate-is-dead"
+          "heading": "automation/Resolve-YurunaHostAddress.ps1: How hard to press the directory once the baked coordinate is dead",
+          "slug": "automationresolve-yurunahostaddressps1-how-hard-to-press-the-directory-once-the-baked-coordinate-is-dead"
         },
         {
           "id": "4213a0b3-0006",
-          "heading": "automation/yuruna-host-locate.ps1: Invoke-YurunaHostLocate",
-          "slug": "automationyuruna-host-locateps1-invoke-yurunahostlocate"
+          "heading": "automation/Resolve-YurunaHostAddress.ps1: Invoke-YurunaHostLocate",
+          "slug": "automationresolve-yurunahostaddressps1-invoke-yurunahostlocate"
         },
         {
           "id": "4213a0b3-0007",
@@ -1918,8 +1918,8 @@
         },
         {
           "id": "4213a0b3-0012",
-          "heading": "test/modules/Invoke-PoolStorageDrain.ps1: Manual pool storage replication",
-          "slug": "testmodulesinvoke-poolstoragedrainps1-manual-pool-storage-replication"
+          "heading": "test/modules/Invoke-PoolReplicationWorker.ps1: Manual pool storage replication",
+          "slug": "testmodulesinvoke-poolreplicationworkerps1-manual-pool-storage-replication"
         },
         {
           "id": "4213a0b3-0013",
@@ -1928,128 +1928,128 @@
         },
         {
           "id": "4213a0b3-0014",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Resolve paths",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-resolve-paths"
+          "heading": "test/modules/Invoke-InnerRunner.ps1: Resolve paths",
+          "slug": "testmodulesinvoke-innerrunnerps1-resolve-paths"
         },
         {
           "id": "4213a0b3-0015",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Single-instance check",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-single-instance-check"
+          "heading": "test/modules/Invoke-InnerRunner.ps1: Single-instance check",
+          "slug": "testmodulesinvoke-innerrunnerps1-single-instance-check"
         },
         {
           "id": "4213a0b3-0016",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Inner PID + heartbeat",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-inner-pid--heartbeat"
+          "heading": "test/modules/Invoke-InnerRunner.ps1: Inner PID + heartbeat",
+          "slug": "testmodulesinvoke-innerrunnerps1-inner-pid--heartbeat"
         },
         {
           "id": "4213a0b3-0017",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Inner PID + heartbeat",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-inner-pid--heartbeat"
+          "heading": "test/modules/Invoke-InnerRunner.ps1: Inner PID + heartbeat",
+          "slug": "testmodulesinvoke-innerrunnerps1-inner-pid--heartbeat"
         },
         {
           "id": "4213a0b3-0018",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Unattended contract",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-unattended-contract"
+          "heading": "test/modules/Invoke-InnerRunner.ps1: Unattended contract",
+          "slug": "testmodulesinvoke-innerrunnerps1-unattended-contract"
         },
         {
           "id": "4213a0b3-0019",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: The Inner kind import set covers Test.HostContract, Test.Status, Test.Notify,",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-the-inner-kind-import-set-covers-testhostcontract-teststatus-testnotify"
+          "heading": "test/modules/Invoke-InnerRunner.ps1: The Inner kind import set covers Test.HostContract, Test.Status, Test.Notify,",
+          "slug": "testmodulesinvoke-innerrunnerps1-the-inner-kind-import-set-covers-testhostcontract-teststatus-testnotify"
         },
         {
           "id": "4213a0b3-001a",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Pre-cycle configuration check",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-pre-cycle-configuration-check"
+          "heading": "test/modules/Invoke-InnerRunner.ps1: Pre-cycle configuration check",
+          "slug": "testmodulesinvoke-innerrunnerps1-pre-cycle-configuration-check"
         },
         {
           "id": "4213a0b3-001b",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Concurrent-VM admission",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-concurrent-vm-admission"
+          "heading": "test/modules/Invoke-InnerRunner.ps1: Concurrent-VM admission",
+          "slug": "testmodulesinvoke-innerrunnerps1-concurrent-vm-admission"
         },
         {
           "id": "4213a0b3-001c",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Cycle-start host guest-network gate",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-cycle-start-host-guest-network-gate"
+          "heading": "test/modules/Invoke-InnerRunner.ps1: Cycle-start host guest-network gate",
+          "slug": "testmodulesinvoke-innerrunnerps1-cycle-start-host-guest-network-gate"
         },
         {
           "id": "4213a0b3-001d",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Degraded-host pair -> runtime/host-network.txt + host-network.json",
-          "slug": "testmodulestestrunnerinnerlooppsm1-degraded-host-pair---runtimehost-networktxt--host-networkjson"
+          "heading": "test/modules/Test.InnerRunner.psm1: Degraded-host pair -> runtime/host-network.txt + host-network.json",
+          "slug": "testmodulestestinnerrunnerpsm1-degraded-host-pair---runtimehost-networktxt--host-networkjson"
         },
         {
           "id": "4213a0b3-001e",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Stale cycle-restart flag sweep",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-stale-cycle-restart-flag-sweep"
+          "heading": "test/modules/Invoke-InnerRunner.ps1: Stale cycle-restart flag sweep",
+          "slug": "testmodulesinvoke-innerrunnerps1-stale-cycle-restart-flag-sweep"
         },
         {
           "id": "4213a0b3-001f",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Stale cycle-restart flag sweep",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-stale-cycle-restart-flag-sweep"
+          "heading": "test/modules/Invoke-InnerRunner.ps1: Stale cycle-restart flag sweep",
+          "slug": "testmodulesinvoke-innerrunnerps1-stale-cycle-restart-flag-sweep"
         },
         {
           "id": "4213a0b3-0020",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Cycle-start service-VM restore",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-cycle-start-service-vm-restore"
+          "heading": "test/modules/Invoke-InnerRunner.ps1: Cycle-start service-VM restore",
+          "slug": "testmodulesinvoke-innerrunnerps1-cycle-start-service-vm-restore"
         },
         {
           "id": "4213a0b3-0021",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Cycle-start External vSwitch repair (Hyper-V only)",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-cycle-start-external-vswitch-repair-hyper-v-only"
+          "heading": "test/modules/Invoke-InnerRunner.ps1: Cycle-start Hyper-V external switch repair (Hyper-V only)",
+          "slug": "testmodulesinvoke-innerrunnerps1-cycle-start-hyper-v-external-switch-repair-hyper-v-only"
         },
         {
           "id": "4213a0b3-0022",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-CycleExternalSwitchRepair",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-cycleexternalswitchrepair"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-CycleExternalSwitchRepair",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-cycleexternalswitchrepair"
         },
         {
           "id": "4213a0b3-0023",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Cycle-start caching proxy gate",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-cycle-start-caching-proxy-gate"
+          "heading": "test/modules/Invoke-InnerRunner.ps1: Cycle-start caching proxy gate",
+          "slug": "testmodulesinvoke-innerrunnerps1-cycle-start-caching-proxy-gate"
         },
         {
           "id": "4213a0b3-0024",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-CycleCachingProxyGate",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-cyclecachingproxygate"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-CycleCachingProxyGate",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-cyclecachingproxygate"
         },
         {
           "id": "4213a0b3-0025",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-CycleCachingProxyGate",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-cyclecachingproxygate"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-CycleCachingProxyGate",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-cyclecachingproxygate"
         },
         {
           "id": "4213a0b3-0026",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-CycleCachingProxyGate",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-cyclecachingproxygate"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-CycleCachingProxyGate",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-cyclecachingproxygate"
         },
         {
           "id": "4213a0b3-0027",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-CycleCachingProxyGate",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-cyclecachingproxygate"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-CycleCachingProxyGate",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-cyclecachingproxygate"
         },
         {
           "id": "4213a0b3-0028",
-          "heading": "test/modules/Test.CachingProxyService.psm1: Invoke-CachingProxyServiceProbe",
-          "slug": "testmodulestestcachingproxyservicepsm1-invoke-cachingproxyserviceprobe"
+          "heading": "test/modules/Test.CachingProxy.psm1: Invoke-CachingProxyServiceProbe",
+          "slug": "testmodulestestcachingproxypsm1-invoke-cachingproxyserviceprobe"
         },
         {
           "id": "4213a0b3-0029",
-          "heading": "test/modules/Test.CachingProxyService.psm1: Get-PoolAggregatorServiceSeedUrl",
-          "slug": "testmodulestestcachingproxyservicepsm1-get-poolaggregatorserviceseedurl"
+          "heading": "test/modules/Test.CachingProxy.psm1: Get-PoolAggregatorSeedUrl",
+          "slug": "testmodulestestcachingproxypsm1-get-poolaggregatorseedurl"
         },
         {
           "id": "4213a0b3-002a",
-          "heading": "test/modules/Test.CachingProxyServiceLock.psm1: Caching proxy serialization lock + adopt-if-healthy decision.",
-          "slug": "testmodulestestcachingproxyservicelockpsm1-caching-proxy-serialization-lock--adopt-if-healthy-decision"
+          "heading": "test/modules/Test.CachingProxyLock.psm1: Caching proxy serialization lock + adopt-if-healthy decision.",
+          "slug": "testmodulestestcachingproxylockpsm1-caching-proxy-serialization-lock--adopt-if-healthy-decision"
         },
         {
           "id": "4213a0b3-002b",
-          "heading": "test/modules/Test.CachingProxyServiceLock.psm1: Age past which a recorded lock is ABANDONED rather than slow, so it is drained",
-          "slug": "testmodulestestcachingproxyservicelockpsm1-age-past-which-a-recorded-lock-is-abandoned-rather-than-slow-so-it-is-drained"
+          "heading": "test/modules/Test.CachingProxyLock.psm1: Age past which a recorded lock is ABANDONED rather than slow, so it is drained",
+          "slug": "testmodulestestcachingproxylockpsm1-age-past-which-a-recorded-lock-is-abandoned-rather-than-slow-so-it-is-drained"
         },
         {
           "id": "4213a0b3-002c",
-          "heading": "test/modules/Test.CachingProxyServiceLock.psm1: Enter-CachingProxyServiceLock",
-          "slug": "testmodulestestcachingproxyservicelockpsm1-enter-cachingproxyservicelock"
+          "heading": "test/modules/Test.CachingProxyLock.psm1: Enter-CachingProxyLock",
+          "slug": "testmodulestestcachingproxylockpsm1-enter-cachingproxylock"
         },
         {
           "id": "4213a0b3-002d",
@@ -2088,93 +2088,93 @@
         },
         {
           "id": "4213a0b3-0035",
-          "heading": "test/modules/Test.ConfigPreflight.psm1: Pre-cycle configuration check: spawn Test-Config.ps1 in a fresh pwsh so an",
-          "slug": "testmodulestestconfigpreflightpsm1-pre-cycle-configuration-check-spawn-test-configps1-in-a-fresh-pwsh-so-an"
+          "heading": "test/modules/Test.ConfigPreflight.psm1: Pre-cycle configuration check: spawn Test-RunnerConfig.ps1 in a fresh pwsh so an",
+          "slug": "testmodulestestconfigpreflightpsm1-pre-cycle-configuration-check-spawn-test-runnerconfigps1-in-a-fresh-pwsh-so-an"
         },
         {
           "id": "4213a0b3-0036",
-          "heading": "test/modules/Test.ConfigPreflight.psm1: Invoke-ConfigGate",
-          "slug": "testmodulestestconfigpreflightpsm1-invoke-configgate"
+          "heading": "test/modules/Test.ConfigPreflight.psm1: Invoke-PreCycleConfigCheck",
+          "slug": "testmodulestestconfigpreflightpsm1-invoke-precycleconfigcheck"
         },
         {
           "id": "4213a0b3-0037",
-          "heading": "test/modules/Test.ConfigPreflight.psm1: Invoke-ConfigGate",
-          "slug": "testmodulestestconfigpreflightpsm1-invoke-configgate"
+          "heading": "test/modules/Test.ConfigPreflight.psm1: Invoke-PreCycleConfigCheck",
+          "slug": "testmodulestestconfigpreflightpsm1-invoke-precycleconfigcheck"
         },
         {
           "id": "4213a0b3-0038",
-          "heading": "test/modules/Test.ConfigServiceCA.psm1: Per-host Config CA backing the configuration service (mTLS): one SERVER leaf",
-          "slug": "testmodulestestconfigservicecapsm1-per-host-config-ca-backing-the-configuration-service-mtls-one-server-leaf"
+          "heading": "test/modules/Test.ConfigurationServiceCA.psm1: Per-host configuration service CA backing the configuration service (mTLS): one SERVER leaf",
+          "slug": "testmodulestestconfigurationservicecapsm1-per-host-configuration-service-ca-backing-the-configuration-service-mtls-one-server-leaf"
         },
         {
           "id": "4213a0b3-0039",
-          "heading": "test/modules/Test.ConfigServiceCA.psm1: X509 key-storage flags for loading the CA signing material (ca.pfx)",
-          "slug": "testmodulestestconfigservicecapsm1-x509-key-storage-flags-for-loading-the-ca-signing-material-capfx"
+          "heading": "test/modules/Test.ConfigurationServiceCA.psm1: X509 key-storage flags for loading the CA signing material (ca.pfx)",
+          "slug": "testmodulestestconfigurationservicecapsm1-x509-key-storage-flags-for-loading-the-ca-signing-material-capfx"
         },
         {
           "id": "4213a0b3-003a",
-          "heading": "test/modules/Test.ConfigServiceCA.psm1: Get-YurunaConfigCAPublicCertificate",
-          "slug": "testmodulestestconfigservicecapsm1-get-yurunaconfigcapubliccertificate"
+          "heading": "test/modules/Test.ConfigurationServiceCA.psm1: Get-ConfigurationServiceCAPublicCertificate",
+          "slug": "testmodulestestconfigurationservicecapsm1-get-configurationservicecapubliccertificate"
         },
         {
           "id": "4213a0b3-003b",
-          "heading": "test/modules/Test.ConfigServiceSync.psm1: Shared-token credential envelope (client + server sides)",
-          "slug": "testmodulestestconfigservicesyncpsm1-shared-token-credential-envelope-client--server-sides"
+          "heading": "test/modules/Test.HostConfigSync.psm1: Shared-token credential envelope (client + server sides)",
+          "slug": "testmodulestesthostconfigsyncpsm1-shared-token-credential-envelope-client--server-sides"
         },
         {
           "id": "4213a0b3-003c",
-          "heading": "test/modules/Test.ConfigServiceSync.psm1: Get-ConfigSyncHmac",
-          "slug": "testmodulestestconfigservicesyncpsm1-get-configsynchmac"
+          "heading": "test/modules/Test.HostConfigSync.psm1: Get-ConfigSyncHmac",
+          "slug": "testmodulestesthostconfigsyncpsm1-get-configsynchmac"
         },
         {
           "id": "4213a0b3-003d",
-          "heading": "test/modules/Test.ConfigServiceSync.psm1: Invoke-ConfigSyncHostAlias",
-          "slug": "testmodulestestconfigservicesyncpsm1-invoke-configsynchostalias"
+          "heading": "test/modules/Test.HostConfigSync.psm1: Invoke-ConfigSyncHostAlias",
+          "slug": "testmodulestesthostconfigsyncpsm1-invoke-configsynchostalias"
         },
         {
           "id": "4213a0b3-003e",
-          "heading": "test/modules/Test.ConfigServiceSync.psm1: Side-channel reconciliation (hosts file + vault)",
-          "slug": "testmodulestestconfigservicesyncpsm1-side-channel-reconciliation-hosts-file--vault"
+          "heading": "test/modules/Test.HostConfigSync.psm1: Side-channel reconciliation (hosts file + vault)",
+          "slug": "testmodulestesthostconfigsyncpsm1-side-channel-reconciliation-hosts-file--vault"
         },
         {
           "id": "4213a0b3-003f",
-          "heading": "test/modules/Test.ConfigServiceSync.psm1: Sync-ConfigSyncHostAlias",
-          "slug": "testmodulestestconfigservicesyncpsm1-sync-configsynchostalias"
+          "heading": "test/modules/Test.HostConfigSync.psm1: Sync-ConfigSyncHostAlias",
+          "slug": "testmodulestesthostconfigsyncpsm1-sync-configsynchostalias"
         },
         {
           "id": "4213a0b3-0040",
-          "heading": "test/modules/Test.ConfigServiceSync.psm1: Sync-ConfigSyncVaultCredential",
-          "slug": "testmodulestestconfigservicesyncpsm1-sync-configsyncvaultcredential"
+          "heading": "test/modules/Test.HostConfigSync.psm1: Sync-StorageCredential",
+          "slug": "testmodulestesthostconfigsyncpsm1-sync-storagecredential"
         },
         {
           "id": "4213a0b3-0041",
-          "heading": "test/modules/Test.ConfigServiceSync.psm1: Retired key spellings on the reference",
-          "slug": "testmodulestestconfigservicesyncpsm1-retired-key-spellings-on-the-reference"
+          "heading": "test/modules/Test.HostConfigSync.psm1: Retired key spellings on the reference",
+          "slug": "testmodulestesthostconfigsyncpsm1-retired-key-spellings-on-the-reference"
         },
         {
           "id": "4213a0b3-0042",
-          "heading": "test/modules/Test.ConfigServiceSync.psm1: Sync-HostConfiguration",
-          "slug": "testmodulestestconfigservicesyncpsm1-sync-hostconfiguration"
+          "heading": "test/modules/Test.HostConfigSync.psm1: Sync-HostConfiguration",
+          "slug": "testmodulestesthostconfigsyncpsm1-sync-hostconfiguration"
         },
         {
           "id": "4213a0b3-0043",
-          "heading": "test/modules/Test.ConfigServiceSync.psm1: Reference freshness gate",
-          "slug": "testmodulestestconfigservicesyncpsm1-reference-freshness-gate"
+          "heading": "test/modules/Test.HostConfigSync.psm1: Reference freshness gate",
+          "slug": "testmodulestesthostconfigsyncpsm1-reference-freshness-gate"
         },
         {
           "id": "4213a0b3-0044",
-          "heading": "test/modules/Test.ConfigSync.psm1: Test configuration reconciliation",
-          "slug": "testmodulestestconfigsyncpsm1-test-configuration-reconciliation"
+          "heading": "test/modules/Test.TemplateReconciliation.psm1: Test configuration reconciliation",
+          "slug": "testmodulestesttemplatereconciliationpsm1-test-configuration-reconciliation"
         },
         {
           "id": "4213a0b3-0045",
-          "heading": "test/modules/Invoke-TestRunnerInnerLoop.ps1: Reconciliation with populated removed settings",
-          "slug": "testmodulesinvoke-testrunnerinnerloopps1-reconciliation-with-populated-removed-settings"
+          "heading": "test/modules/Invoke-InnerRunner.ps1: Reconciliation with populated removed settings",
+          "slug": "testmodulesinvoke-innerrunnerps1-reconciliation-with-populated-removed-settings"
         },
         {
           "id": "4213a0b3-0046",
-          "heading": "test/modules/Test.ConfigSync.psm1: Rendering from the template",
-          "slug": "testmodulestestconfigsyncpsm1-rendering-from-the-template"
+          "heading": "test/modules/Test.TemplateReconciliation.psm1: Rendering from the template",
+          "slug": "testmodulestesttemplatereconciliationpsm1-rendering-from-the-template"
         },
         {
           "id": "4213a0b3-0047",
@@ -2223,8 +2223,8 @@
         },
         {
           "id": "4213a0b3-0050",
-          "heading": "test/modules/Test.Diagnostic.psm1: Select-MoreInformativeDiagResult",
-          "slug": "testmodulestestdiagnosticpsm1-select-moreinformativediagresult"
+          "heading": "test/modules/Test.Diagnostic.psm1: Select-LongestDiagnosticOutput",
+          "slug": "testmodulestestdiagnosticpsm1-select-longestdiagnosticoutput"
         },
         {
           "id": "4213a0b3-0051",
@@ -2238,13 +2238,13 @@
         },
         {
           "id": "4213a0b3-0053",
-          "heading": "test/modules/Test.DownloadAgentService.psm1: A first boot installs the Go toolchain, builds the daemon, and mounts the pool",
-          "slug": "testmodulestestdownloadagentservicepsm1-a-first-boot-installs-the-go-toolchain-builds-the-daemon-and-mounts-the-pool"
+          "heading": "test/modules/Test.DownloadAgent.psm1: A first boot installs the Go toolchain, builds the daemon, and mounts the pool",
+          "slug": "testmodulestestdownloadagentpsm1-a-first-boot-installs-the-go-toolchain-builds-the-daemon-and-mounts-the-pool"
         },
         {
           "id": "4213a0b3-0054",
-          "heading": "test/modules/Test.EventSchema.psm1: Test-CycleEventSchema",
-          "slug": "testmodulestesteventschemapsm1-test-cycleeventschema"
+          "heading": "test/modules/Test.EventSchema.psm1: Get-CycleEventSchemaViolation",
+          "slug": "testmodulestesteventschemapsm1-get-cycleeventschemaviolation"
         },
         {
           "id": "4213a0b3-0055",
@@ -2488,8 +2488,8 @@
         },
         {
           "id": "4213a0b3-0085",
-          "heading": "test/modules/Test.HostIO.psm1: Two-level table: { HostType -> { Action -> script block } }",
-          "slug": "testmodulestesthostiopsm1-two-level-table--hosttype----action---script-block--"
+          "heading": "test/modules/Test.HostIO.psm1: Two-level table: { HostPlatform -> { Action -> script block } }",
+          "slug": "testmodulestesthostiopsm1-two-level-table--hostplatform----action---script-block--"
         },
         {
           "id": "4213a0b3-0086",
@@ -2518,8 +2518,8 @@
         },
         {
           "id": "4213a0b3-008b",
-          "heading": "test/modules/Test.HostRepairAuth.psm1: Write-HostRepairSecretFile",
-          "slug": "testmodulestesthostrepairauthpsm1-write-hostrepairsecretfile"
+          "heading": "test/modules/Test.HostOperationAuthorization.psm1: Write-HostRepairSecretFile",
+          "slug": "testmodulestesthostoperationauthorizationpsm1-write-hostrepairsecretfile"
         },
         {
           "id": "4213a0b3-008c",
@@ -2838,8 +2838,8 @@
         },
         {
           "id": "4213a0b3-00cb",
-          "heading": "test/modules/Test.PoolStorage.psm1: Get-PoolStorageDrainOrder",
-          "slug": "testmodulestestpoolstoragepsm1-get-poolstoragedrainorder"
+          "heading": "test/modules/Test.PoolStorage.psm1: Get-PoolStorageReplicationOrder",
+          "slug": "testmodulestestpoolstoragepsm1-get-poolstoragereplicationorder"
         },
         {
           "id": "4213a0b3-00cc",
@@ -2913,8 +2913,8 @@
         },
         {
           "id": "4213a0b3-00da",
-          "heading": "test/modules/Test.Remediation.psm1: Auto-remediation policy",
-          "slug": "testmodulestestremediationpsm1-auto-remediation-policy"
+          "heading": "test/modules/Test.Remediation.psm1: Automatic repair policy",
+          "slug": "testmodulestestremediationpsm1-automatic-repair-policy"
         },
         {
           "id": "4213a0b3-00db",
@@ -2948,293 +2948,293 @@
         },
         {
           "id": "4213a0b3-00e1",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Cycle-start guard: warn on working-tree drift vs HEAD",
-          "slug": "testmodulestestrunnerinnerlooppsm1-cycle-start-guard-warn-on-working-tree-drift-vs-head"
+          "heading": "test/modules/Test.InnerRunner.psm1: Cycle-start guard: warn on working-tree drift vs HEAD",
+          "slug": "testmodulestestinnerrunnerpsm1-cycle-start-guard-warn-on-working-tree-drift-vs-head"
         },
         {
           "id": "4213a0b3-00e2",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Helper: pre-step caching proxy reachability check",
-          "slug": "testmodulestestrunnerinnerlooppsm1-helper-pre-step-caching-proxy-reachability-check"
+          "heading": "test/modules/Test.InnerRunner.psm1: Helper: pre-step caching proxy reachability check",
+          "slug": "testmodulestestinnerrunnerpsm1-helper-pre-step-caching-proxy-reachability-check"
         },
         {
           "id": "4213a0b3-00e3",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Per-cycle config reload",
-          "slug": "testmodulestestrunnerinnerlooppsm1-per-cycle-config-reload"
+          "heading": "test/modules/Test.InnerRunner.psm1: Per-cycle config reload",
+          "slug": "testmodulestestinnerrunnerpsm1-per-cycle-config-reload"
         },
         {
           "id": "4213a0b3-00e4",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Copy-FailureArtifactsToStatusLog",
-          "slug": "testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog"
+          "heading": "test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog",
+          "slug": "testmodulestestinnerrunnerpsm1-copy-failureartifactstostatuslog"
         },
         {
           "id": "4213a0b3-00e5",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Copy-FailureArtifactsToStatusLog",
-          "slug": "testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog"
+          "heading": "test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog",
+          "slug": "testmodulestestinnerrunnerpsm1-copy-failureartifactstostatuslog"
         },
         {
           "id": "4213a0b3-00e6",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Copy-FailureArtifactsToStatusLog",
-          "slug": "testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog"
+          "heading": "test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog",
+          "slug": "testmodulestestinnerrunnerpsm1-copy-failureartifactstostatuslog"
         },
         {
           "id": "4213a0b3-00e7",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Copy-FailureArtifactsToStatusLog",
-          "slug": "testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog"
+          "heading": "test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog",
+          "slug": "testmodulestestinnerrunnerpsm1-copy-failureartifactstostatuslog"
         },
         {
           "id": "4213a0b3-00e8",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Copy-FailureArtifactsToStatusLog",
-          "slug": "testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog"
+          "heading": "test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog",
+          "slug": "testmodulestestinnerrunnerpsm1-copy-failureartifactstostatuslog"
         },
         {
           "id": "4213a0b3-00e9",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Copy-FailureArtifactsToStatusLog",
-          "slug": "testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog"
+          "heading": "test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog",
+          "slug": "testmodulestestinnerrunnerpsm1-copy-failureartifactstostatuslog"
         },
         {
           "id": "4213a0b3-00ea",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Update-CycleModuleImport",
-          "slug": "testmodulestestrunnerinnerlooppsm1-update-cyclemoduleimport"
+          "heading": "test/modules/Test.InnerRunner.psm1: Update-CycleModuleImport",
+          "slug": "testmodulestestinnerrunnerpsm1-update-cyclemoduleimport"
         },
         {
           "id": "4213a0b3-00eb",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Complete-CycleRun",
-          "slug": "testmodulestestrunnerinnerlooppsm1-complete-cyclerun"
+          "heading": "test/modules/Test.InnerRunner.psm1: Complete-CycleRun",
+          "slug": "testmodulestestinnerrunnerpsm1-complete-cyclerun"
         },
         {
           "id": "4213a0b3-00ec",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Get-CycleGuestAndSequenceList",
-          "slug": "testmodulestestrunnerinnerlooppsm1-get-cycleguestandsequencelist"
+          "heading": "test/modules/Test.InnerRunner.psm1: Get-CycleGuestAndSequenceList",
+          "slug": "testmodulestestinnerrunnerpsm1-get-cycleguestandsequencelist"
         },
         {
           "id": "4213a0b3-00ed",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Save-CycleHostDiagnostic",
-          "slug": "testmodulestestrunnerinnerlooppsm1-save-cyclehostdiagnostic"
+          "heading": "test/modules/Test.InnerRunner.psm1: Save-CycleHostDiagnostic",
+          "slug": "testmodulestestinnerrunnerpsm1-save-cyclehostdiagnostic"
         },
         {
           "id": "4213a0b3-00ee",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Wait-CyclePauseFlag",
-          "slug": "testmodulestestrunnerinnerlooppsm1-wait-cyclepauseflag"
+          "heading": "test/modules/Test.InnerRunner.psm1: Wait-CyclePauseFlag",
+          "slug": "testmodulestestinnerrunnerpsm1-wait-cyclepauseflag"
         },
         {
           "id": "4213a0b3-00ef",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-runnerinnercycle"
         },
         {
           "id": "4213a0b3-00f0",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-runnerinnercycle"
         },
         {
           "id": "4213a0b3-00f1",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-runnerinnercycle"
         },
         {
           "id": "4213a0b3-00f2",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Pooled repos override",
-          "slug": "testmodulestestrunnerinnerlooppsm1-pooled-repos-override"
+          "heading": "test/modules/Test.InnerRunner.psm1: Pooled repos override",
+          "slug": "testmodulestestinnerrunnerpsm1-pooled-repos-override"
         },
         {
           "id": "4213a0b3-00f3",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Assigned-project access probe",
-          "slug": "testmodulestestrunnerinnerlooppsm1-assigned-project-access-probe"
+          "heading": "test/modules/Test.InnerRunner.psm1: Assigned-project access probe",
+          "slug": "testmodulestestinnerrunnerpsm1-assigned-project-access-probe"
         },
         {
           "id": "4213a0b3-00f4",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-runnerinnercycle"
         },
         {
           "id": "4213a0b3-00f5",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-runnerinnercycle"
         },
         {
           "id": "4213a0b3-00f6",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-runnerinnercycle"
         },
         {
           "id": "4213a0b3-00f7",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Orchestration top-level (InvokeTestSequence playbook)",
-          "slug": "testmodulestestrunnerinnerlooppsm1-orchestration-top-level-invoketestsequence-playbook"
+          "heading": "test/modules/Test.InnerRunner.psm1: Orchestration top-level (InvokeTestSequence playbook)",
+          "slug": "testmodulestestinnerrunnerpsm1-orchestration-top-level-invoketestsequence-playbook"
         },
         {
           "id": "4213a0b3-00f8",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Initialize status for this cycle",
-          "slug": "testmodulestestrunnerinnerlooppsm1-initialize-status-for-this-cycle"
+          "heading": "test/modules/Test.InnerRunner.psm1: Initialize status for this cycle",
+          "slug": "testmodulestestinnerrunnerpsm1-initialize-status-for-this-cycle"
         },
         {
           "id": "4213a0b3-00f9",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Start log file (transcript captures all console output)",
-          "slug": "testmodulestestrunnerinnerlooppsm1-start-log-file-transcript-captures-all-console-output"
+          "heading": "test/modules/Test.InnerRunner.psm1: Start log file (transcript captures all console output)",
+          "slug": "testmodulestestinnerrunnerpsm1-start-log-file-transcript-captures-all-console-output"
         },
         {
           "id": "4213a0b3-00fa",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-runnerinnercycle"
         },
         {
           "id": "4213a0b3-00fb",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-runnerinnercycle"
         },
         {
           "id": "4213a0b3-00fc",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-runnerinnercycle"
         },
         {
           "id": "4213a0b3-00fd",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Cycle-restart abort (expected)",
-          "slug": "testmodulestestrunnerinnerlooppsm1-cycle-restart-abort-expected"
+          "heading": "test/modules/Test.InnerRunner.psm1: Cycle-restart abort (expected)",
+          "slug": "testmodulestestinnerrunnerpsm1-cycle-restart-abort-expected"
         },
         {
           "id": "4213a0b3-00fe",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-runnerinnercycle"
         },
         {
           "id": "4213a0b3-00ff",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-runnerinnercycle"
         },
         {
           "id": "4213a0b3-0100",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-runnerinnercycle"
         },
         {
           "id": "4213a0b3-0101",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-GuestProvisionIteration",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-guestprovisioniteration"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-guestprovisioniteration"
         },
         {
           "id": "4213a0b3-0102",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Clean up stale per-VM failure artifacts from prior cycles",
-          "slug": "testmodulestestrunnerinnerlooppsm1-clean-up-stale-per-vm-failure-artifacts-from-prior-cycles"
+          "heading": "test/modules/Test.InnerRunner.psm1: Clean up stale per-VM failure artifacts from prior cycles",
+          "slug": "testmodulestestinnerrunnerpsm1-clean-up-stale-per-vm-failure-artifacts-from-prior-cycles"
         },
         {
           "id": "4213a0b3-0103",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Constrained-host guest serialization",
-          "slug": "testmodulestestrunnerinnerlooppsm1-constrained-host-guest-serialization"
+          "heading": "test/modules/Test.InnerRunner.psm1: Constrained-host guest serialization",
+          "slug": "testmodulestestinnerrunnerpsm1-constrained-host-guest-serialization"
         },
         {
           "id": "4213a0b3-0104",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-GuestProvisionIteration",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-guestprovisioniteration"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-guestprovisioniteration"
         },
         {
           "id": "4213a0b3-0105",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-GuestProvisionIteration",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-guestprovisioniteration"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-guestprovisioniteration"
         },
         {
           "id": "4213a0b3-0106",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-GuestProvisionIteration",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-guestprovisioniteration"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-guestprovisioniteration"
         },
         {
           "id": "4213a0b3-0107",
-          "heading": "test/modules/Test.RunnerInnerLoop.psm1: Invoke-GuestProvisionIteration",
-          "slug": "testmodulestestrunnerinnerlooppsm1-invoke-guestprovisioniteration"
+          "heading": "test/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration",
+          "slug": "testmodulestestinnerrunnerpsm1-invoke-guestprovisioniteration"
         },
         {
           "id": "4213a0b3-0108",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Main loop",
-          "slug": "testmodulestestrunnerouterlooppsm1-main-loop"
+          "heading": "test/modules/Test.OuterRunner.psm1: Main loop",
+          "slug": "testmodulestestouterrunnerpsm1-main-loop"
         },
         {
           "id": "4213a0b3-0109",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterCycle",
-          "slug": "testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle"
+          "heading": "test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle",
+          "slug": "testmodulestestouterrunnerpsm1-invoke-runneroutercycle"
         },
         {
           "id": "4213a0b3-010a",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterCycle",
-          "slug": "testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle"
+          "heading": "test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle",
+          "slug": "testmodulestestouterrunnerpsm1-invoke-runneroutercycle"
         },
         {
           "id": "4213a0b3-010b",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterCycle",
-          "slug": "testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle"
+          "heading": "test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle",
+          "slug": "testmodulestestouterrunnerpsm1-invoke-runneroutercycle"
         },
         {
           "id": "4213a0b3-010c",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Pre-spawn pool-storage space check (move mode only)",
-          "slug": "testmodulestestrunnerouterlooppsm1-pre-spawn-pool-storage-space-check-move-mode-only"
+          "heading": "test/modules/Test.OuterRunner.psm1: Pre-spawn pool-storage space check (move mode only)",
+          "slug": "testmodulestestouterrunnerpsm1-pre-spawn-pool-storage-space-check-move-mode-only"
         },
         {
           "id": "4213a0b3-010d",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterCycle",
-          "slug": "testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle"
+          "heading": "test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle",
+          "slug": "testmodulestestouterrunnerpsm1-invoke-runneroutercycle"
         },
         {
           "id": "4213a0b3-010e",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterCycle",
-          "slug": "testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle"
+          "heading": "test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle",
+          "slug": "testmodulestestouterrunnerpsm1-invoke-runneroutercycle"
         },
         {
           "id": "4213a0b3-010f",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Pool-storage archiving, COPY mode (SYNCHRONOUS, time-bounded)",
-          "slug": "testmodulestestrunnerouterlooppsm1-pool-storage-archiving-copy-mode-synchronous-time-bounded"
+          "heading": "test/modules/Test.OuterRunner.psm1: Pool-storage archiving, COPY mode (SYNCHRONOUS, time-bounded)",
+          "slug": "testmodulestestouterrunnerpsm1-pool-storage-archiving-copy-mode-synchronous-time-bounded"
         },
         {
           "id": "4213a0b3-0110",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Move mode: let the forwarder finish reading before anything is deleted",
-          "slug": "testmodulestestrunnerouterlooppsm1-move-mode-let-the-forwarder-finish-reading-before-anything-is-deleted"
+          "heading": "test/modules/Test.OuterRunner.psm1: Move mode: let the forwarder finish reading before anything is deleted",
+          "slug": "testmodulestestouterrunnerpsm1-move-mode-let-the-forwarder-finish-reading-before-anything-is-deleted"
         },
         {
           "id": "4213a0b3-0111",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Pool alert notifier (best-effort, BOUNDED cycle-end hook)",
-          "slug": "testmodulestestrunnerouterlooppsm1-pool-alert-notifier-best-effort-bounded-cycle-end-hook"
+          "heading": "test/modules/Test.OuterRunner.psm1: Pool alert notifier (best-effort, BOUNDED cycle-end hook)",
+          "slug": "testmodulestestouterrunnerpsm1-pool-alert-notifier-best-effort-bounded-cycle-end-hook"
         },
         {
           "id": "4213a0b3-0112",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterCycle",
-          "slug": "testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle"
+          "heading": "test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle",
+          "slug": "testmodulestestouterrunnerpsm1-invoke-runneroutercycle"
         },
         {
           "id": "4213a0b3-0113",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterCycle",
-          "slug": "testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle"
+          "heading": "test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle",
+          "slug": "testmodulestestouterrunnerpsm1-invoke-runneroutercycle"
         },
         {
           "id": "4213a0b3-0114",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Invoke-OuterCycleDispatch",
-          "slug": "testmodulestestrunnerouterlooppsm1-invoke-outercycledispatch"
+          "heading": "test/modules/Test.OuterRunner.psm1: Invoke-OuterCycleDispatch",
+          "slug": "testmodulestestouterrunnerpsm1-invoke-outercycledispatch"
         },
         {
           "id": "4213a0b3-0115",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Invoke-OuterCycleDispatch",
-          "slug": "testmodulestestrunnerouterlooppsm1-invoke-outercycledispatch"
+          "heading": "test/modules/Test.OuterRunner.psm1: Invoke-OuterCycleDispatch",
+          "slug": "testmodulestestouterrunnerpsm1-invoke-outercycledispatch"
         },
         {
           "id": "4213a0b3-0116",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Invoke-OuterCycleDispatch",
-          "slug": "testmodulestestrunnerouterlooppsm1-invoke-outercycledispatch"
+          "heading": "test/modules/Test.OuterRunner.psm1: Invoke-OuterCycleDispatch",
+          "slug": "testmodulestestouterrunnerpsm1-invoke-outercycledispatch"
         },
         {
           "id": "4213a0b3-0117",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterLoop",
-          "slug": "testmodulestestrunnerouterlooppsm1-invoke-runnerouterloop"
+          "heading": "test/modules/Test.OuterRunner.psm1: Start-OuterRunner",
+          "slug": "testmodulestestouterrunnerpsm1-start-outerrunner"
         },
         {
           "id": "4213a0b3-0118",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterLoop",
-          "slug": "testmodulestestrunnerouterlooppsm1-invoke-runnerouterloop"
+          "heading": "test/modules/Test.OuterRunner.psm1: Start-OuterRunner",
+          "slug": "testmodulestestouterrunnerpsm1-start-outerrunner"
         },
         {
           "id": "4213a0b3-0119",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterLoop",
-          "slug": "testmodulestestrunnerouterlooppsm1-invoke-runnerouterloop"
+          "heading": "test/modules/Test.OuterRunner.psm1: Start-OuterRunner",
+          "slug": "testmodulestestouterrunnerpsm1-start-outerrunner"
         },
         {
           "id": "4213a0b3-011a",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterLoop",
-          "slug": "testmodulestestrunnerouterlooppsm1-invoke-runnerouterloop"
+          "heading": "test/modules/Test.OuterRunner.psm1: Start-OuterRunner",
+          "slug": "testmodulestestouterrunnerpsm1-start-outerrunner"
         },
         {
           "id": "4213a0b3-011b",
@@ -3488,8 +3488,8 @@
         },
         {
           "id": "4213a0b3-014d",
-          "heading": "test/modules/Test.SequenceEngine.psm1: Sequence action metadata registrations",
-          "slug": "testmodulestestsequenceenginepsm1-sequence-action-metadata-registrations"
+          "heading": "test/modules/Test.SequenceEngine.psm1: Action metadata registrations",
+          "slug": "testmodulestestsequenceenginepsm1-action-metadata-registrations"
         },
         {
           "id": "4213a0b3-014e",
@@ -3713,13 +3713,13 @@
         },
         {
           "id": "4213a0b3-017a",
-          "heading": "test/modules/Test.Start-GuestOS.psm1: Start-GuestOS dispatcher",
-          "slug": "testmodulesteststart-guestospsm1-start-guestos-dispatcher"
+          "heading": "test/modules/Test.GuestStartup.psm1: Invoke-GuestOSSequence dispatcher",
+          "slug": "testmodulestestgueststartuppsm1-invoke-guestossequence-dispatcher"
         },
         {
           "id": "4213a0b3-017b",
-          "heading": "test/modules/Test.Start-GuestOS.psm1: Start-GuestOS",
-          "slug": "testmodulesteststart-guestospsm1-start-guestos"
+          "heading": "test/modules/Test.GuestStartup.psm1: Invoke-GuestOSSequence",
+          "slug": "testmodulestestgueststartuppsm1-invoke-guestossequence"
         },
         {
           "id": "4213a0b3-017c",
@@ -3783,13 +3783,13 @@
         },
         {
           "id": "4213a0b3-0188",
-          "heading": "test/modules/Test.Transport.psm1: Send-TextUTM",
+          "heading": "test/modules/Test.Transport.psm1: Send-TextUtm",
           "slug": "testmodulestesttransportpsm1-send-textutm"
         },
         {
           "id": "4213a0b3-0189",
-          "heading": "test/modules/Test.VMUtility.psm1: Test.YurunaDir.psm1 owns $env:YURUNA_RUNTIME_DIR + Initialize-YurunaRuntimeDir;",
-          "slug": "testmodulestestvmutilitypsm1-testyurunadirpsm1-owns-envyuruna_runtime_dir--initialize-yurunaruntimedir"
+          "heading": "test/modules/Test.VMUtility.psm1: Test.YurunaDirectory.psm1 owns $env:YURUNA_RUNTIME_DIR + Initialize-YurunaRuntimeDir;",
+          "slug": "testmodulestestvmutilitypsm1-testyurunadirectorypsm1-owns-envyuruna_runtime_dir--initialize-yurunaruntimedir"
         },
         {
           "id": "4213a0b3-018a",
@@ -3838,8 +3838,8 @@
         },
         {
           "id": "4213a0b3-0193",
-          "heading": "test/modules/Test.YurunaDir.psm1: Get-YurunaHostID",
-          "slug": "testmodulestestyurunadirpsm1-get-yurunahostid"
+          "heading": "test/modules/Test.YurunaDirectory.psm1: Get-YurunaHostID",
+          "slug": "testmodulestestyurunadirectorypsm1-get-yurunahostid"
         },
         {
           "id": "4213a0b3-0194",
@@ -3888,103 +3888,103 @@
         },
         {
           "id": "4213a0b3-019d",
-          "heading": "install/setup.ps1: Log level from environment",
-          "slug": "installsetupps1-log-level-from-environment"
+          "heading": "install/Invoke-YurunaSetup.ps1: Log level from environment",
+          "slug": "installinvoke-yurunasetupps1-log-level-from-environment"
         },
         {
           "id": "4213a0b3-019e",
-          "heading": "install/setup.ps1: Run log",
-          "slug": "installsetupps1-run-log"
+          "heading": "install/Invoke-YurunaSetup.ps1: Run log",
+          "slug": "installinvoke-yurunasetupps1-run-log"
         },
         {
           "id": "4213a0b3-019f",
-          "heading": "install/setup.ps1: Stripping terminal control sequences from child output",
-          "slug": "installsetupps1-stripping-terminal-control-sequences-from-child-output"
+          "heading": "install/Invoke-YurunaSetup.ps1: Stripping terminal control sequences from child output",
+          "slug": "installinvoke-yurunasetupps1-stripping-terminal-control-sequences-from-child-output"
         },
         {
           "id": "4213a0b3-01a0",
-          "heading": "install/setup.ps1: Filing the information stream of an in-process step",
-          "slug": "installsetupps1-filing-the-information-stream-of-an-in-process-step"
+          "heading": "install/Invoke-YurunaSetup.ps1: Filing the information stream of an in-process step",
+          "slug": "installinvoke-yurunasetupps1-filing-the-information-stream-of-an-in-process-step"
         },
         {
           "id": "4213a0b3-01a1",
-          "heading": "install/setup.ps1: Naming the sudo prompt before it appears",
-          "slug": "installsetupps1-naming-the-sudo-prompt-before-it-appears"
+          "heading": "install/Invoke-YurunaSetup.ps1: Naming the sudo prompt before it appears",
+          "slug": "installinvoke-yurunasetupps1-naming-the-sudo-prompt-before-it-appears"
         },
         {
           "id": "4213a0b3-01a2",
-          "heading": "install/setup.ps1: Filtering null elements out of a child argument list",
-          "slug": "installsetupps1-filtering-null-elements-out-of-a-child-argument-list"
+          "heading": "install/Invoke-YurunaSetup.ps1: Filtering null elements out of a child argument list",
+          "slug": "installinvoke-yurunasetupps1-filtering-null-elements-out-of-a-child-argument-list"
         },
         {
           "id": "4213a0b3-01a3",
-          "heading": "install/setup.ps1: Draining child output through event subscriptions",
-          "slug": "installsetupps1-draining-child-output-through-event-subscriptions"
+          "heading": "install/Invoke-YurunaSetup.ps1: Draining child output through event subscriptions",
+          "slug": "installinvoke-yurunasetupps1-draining-child-output-through-event-subscriptions"
         },
         {
           "id": "4213a0b3-01a4",
-          "heading": "install/setup.ps1: Adopting a service VM that is already running",
-          "slug": "installsetupps1-adopting-a-service-vm-that-is-already-running"
+          "heading": "install/Invoke-YurunaSetup.ps1: Adopting a service VM that is already running",
+          "slug": "installinvoke-yurunasetupps1-adopting-a-service-vm-that-is-already-running"
         },
         {
           "id": "4213a0b3-01a5",
-          "heading": "install/setup.ps1: A running service VM that is silent or unnameable is rebuilt",
-          "slug": "installsetupps1-a-running-service-vm-that-is-silent-or-unnameable-is-rebuilt"
+          "heading": "install/Invoke-YurunaSetup.ps1: A running service VM that is silent or unnameable is rebuilt",
+          "slug": "installinvoke-yurunasetupps1-a-running-service-vm-that-is-silent-or-unnameable-is-rebuilt"
         },
         {
           "id": "4213a0b3-01a6",
-          "heading": "install/setup.ps1: The lab pool is derived, not asked",
-          "slug": "installsetupps1-the-lab-pool-is-derived-not-asked"
+          "heading": "install/Invoke-YurunaSetup.ps1: The lab pool is derived, not asked",
+          "slug": "installinvoke-yurunasetupps1-the-lab-pool-is-derived-not-asked"
         },
         {
           "id": "4213a0b3-01a7",
-          "heading": "install/setup.ps1: Root-artifact scan",
-          "slug": "installsetupps1-root-artifact-scan"
+          "heading": "install/Invoke-YurunaSetup.ps1: Root-artifact scan",
+          "slug": "installinvoke-yurunasetupps1-root-artifact-scan"
         },
         {
           "id": "4213a0b3-01a8",
-          "heading": "install/setup.ps1: 1b. Root-artifact clearing",
-          "slug": "installsetupps1-1b-root-artifact-clearing"
+          "heading": "install/Invoke-YurunaSetup.ps1: 1b. Root-artifact clearing",
+          "slug": "installinvoke-yurunasetupps1-1b-root-artifact-clearing"
         },
         {
           "id": "4213a0b3-01a9",
-          "heading": "install/setup.ps1: Enable-TestAutomation outcomes during setup",
-          "slug": "installsetupps1-enable-testautomation-outcomes-during-setup"
+          "heading": "install/Invoke-YurunaSetup.ps1: Enable-TestAutomation outcomes during setup",
+          "slug": "installinvoke-yurunasetupps1-enable-testautomation-outcomes-during-setup"
         },
         {
           "id": "4213a0b3-01aa",
-          "heading": "install/setup.ps1: 5. Storage",
-          "slug": "installsetupps1-5-storage"
+          "heading": "install/Invoke-YurunaSetup.ps1: 5. Storage",
+          "slug": "installinvoke-yurunasetupps1-5-storage"
         },
         {
           "id": "4213a0b3-01ab",
-          "heading": "install/setup.ps1: What proves this machine already serves its own shares",
-          "slug": "installsetupps1-what-proves-this-machine-already-serves-its-own-shares"
+          "heading": "install/Invoke-YurunaSetup.ps1: What proves this machine already serves its own shares",
+          "slug": "installinvoke-yurunasetupps1-what-proves-this-machine-already-serves-its-own-shares"
         },
         {
           "id": "4213a0b3-01ac",
-          "heading": "install/setup.ps1: 5b. Hosts aliases -- standalone",
-          "slug": "installsetupps1-5b-hosts-aliases----standalone"
+          "heading": "install/Invoke-YurunaSetup.ps1: 5b. Hosts aliases -- standalone",
+          "slug": "installinvoke-yurunasetupps1-5b-hosts-aliases----standalone"
         },
         {
           "id": "4213a0b3-01ad",
-          "heading": "install/setup.ps1: Tearing the caching proxy down only when it is not worth keeping",
-          "slug": "installsetupps1-tearing-the-caching-proxy-down-only-when-it-is-not-worth-keeping"
+          "heading": "install/Invoke-YurunaSetup.ps1: Tearing the caching proxy down only when it is not worth keeping",
+          "slug": "installinvoke-yurunasetupps1-tearing-the-caching-proxy-down-only-when-it-is-not-worth-keeping"
         },
         {
           "id": "4213a0b3-01ae",
-          "heading": "install/setup.ps1: 8b. Dashboard alias -- standalone",
-          "slug": "installsetupps1-8b-dashboard-alias----standalone"
+          "heading": "install/Invoke-YurunaSetup.ps1: 8b. Dashboard alias -- standalone",
+          "slug": "installinvoke-yurunasetupps1-8b-dashboard-alias----standalone"
         },
         {
           "id": "4213a0b3-01af",
-          "heading": "install/setup.ps1: Folding the configuration gate's transcript into the log",
-          "slug": "installsetupps1-folding-the-configuration-gates-transcript-into-the-log"
+          "heading": "install/Invoke-YurunaSetup.ps1: Folding the configuration gate's transcript into the log",
+          "slug": "installinvoke-yurunasetupps1-folding-the-configuration-gates-transcript-into-the-log"
         },
         {
           "id": "4213a0b3-01b0",
-          "heading": "install/setup.ps1: Naming the switches to drop on a re-run",
-          "slug": "installsetupps1-naming-the-switches-to-drop-on-a-re-run"
+          "heading": "install/Invoke-YurunaSetup.ps1: Naming the switches to drop on a re-run",
+          "slug": "installinvoke-yurunasetupps1-naming-the-switches-to-drop-on-a-re-run"
         },
         {
           "id": "4213a0b3-01b1",
@@ -4008,8 +4008,8 @@
         },
         {
           "id": "4213a0b3-01b5",
-          "heading": "install/setup.ps1: Refusing to run as root",
-          "slug": "installsetupps1-refusing-to-run-as-root"
+          "heading": "install/Invoke-YurunaSetup.ps1: Refusing to run as root",
+          "slug": "installinvoke-yurunasetupps1-refusing-to-run-as-root"
         },
         {
           "id": "4213a0b3-01b6",
@@ -4028,8 +4028,8 @@
         },
         {
           "id": "4213a0b3-01b9",
-          "heading": "install/windows.hyper-v.ps1: Installation summary",
-          "slug": "installwindowshyper-vps1-installation-summary"
+          "heading": "install/Install-YurunaHyperVHost.ps1: Installation summary",
+          "slug": "installinstall-yurunahypervhostps1-installation-summary"
         }
       ],
       "retiredAnchorIds": [
@@ -4265,8 +4265,8 @@
         },
         {
           "id": "42dc5bb9-0014",
-          "heading": "ARM64 Hyper-V host: guest kernel wedges and counter-offset jumps",
-          "slug": "arm64-hyper-v-host-guest-kernel-wedges-and-counter-offset-jumps"
+          "heading": "ARM64 Hyper-V host: guest kernel stalls and counter-offset jumps",
+          "slug": "arm64-hyper-v-host-guest-kernel-stalls-and-counter-offset-jumps"
         },
         {
           "id": "42dc5bb9-0008",
@@ -4345,18 +4345,18 @@
         },
         {
           "id": "42e5cdfd-0003",
-          "heading": "host/macos.utm/modules/Yuruna.Host.LifecycleHelpers.ps1: Start-UtmVM",
-          "slug": "hostmacosutmmodulesyurunahostlifecyclehelpersps1-start-utmvm"
+          "heading": "host/macos.utm/modules/Import-LifecycleHelper.ps1: Start-UtmVM",
+          "slug": "hostmacosutmmodulesimport-lifecyclehelperps1-start-utmvm"
         },
         {
           "id": "42e5cdfd-0004",
-          "heading": "host/macos.utm/modules/Yuruna.Host.LifecycleHelpers.ps1: Assert-NoConcurrentUtmVM",
-          "slug": "hostmacosutmmodulesyurunahostlifecyclehelpersps1-assert-noconcurrentutmvm"
+          "heading": "host/macos.utm/modules/Import-LifecycleHelper.ps1: Assert-NoConcurrentUtmVM",
+          "slug": "hostmacosutmmodulesimport-lifecyclehelperps1-assert-noconcurrentutmvm"
         },
         {
           "id": "42e5cdfd-0005",
-          "heading": "host/macos.utm/modules/Yuruna.Host.Screenshot.ps1: Get-VncScreenshot",
-          "slug": "hostmacosutmmodulesyurunahostscreenshotps1-get-vncscreenshot"
+          "heading": "host/macos.utm/modules/Import-ScreenshotHelper.ps1: Get-VncScreenshot",
+          "slug": "hostmacosutmmodulesimport-screenshothelperps1-get-vncscreenshot"
         },
         {
           "id": "42e5cdfd-0006",
@@ -4365,8 +4365,8 @@
         },
         {
           "id": "42e5cdfd-0007",
-          "heading": "host/macos.utm/modules/Yuruna.Host.psm1: Rename-VM",
-          "slug": "hostmacosutmmodulesyurunahostpsm1-rename-vm"
+          "heading": "host/macos.utm/modules/Yuruna.Host.psm1: Rename-YurunaVM",
+          "slug": "hostmacosutmmodulesyurunahostpsm1-rename-yurunavm"
         },
         {
           "id": "42e5cdfd-0008",
@@ -4375,13 +4375,13 @@
         },
         {
           "id": "42e5cdfd-0009",
-          "heading": "host/macos.utm/modules/Yuruna.Host.psm1: Send-Text",
-          "slug": "hostmacosutmmodulesyurunahostpsm1-send-text"
+          "heading": "host/macos.utm/modules/Yuruna.Host.psm1: Send-VMText",
+          "slug": "hostmacosutmmodulesyurunahostpsm1-send-vmtext"
         },
         {
           "id": "42e5cdfd-000a",
-          "heading": "host/macos.utm/modules/Yuruna.Host.psm1: Send-Key",
-          "slug": "hostmacosutmmodulesyurunahostpsm1-send-key"
+          "heading": "host/macos.utm/modules/Yuruna.Host.psm1: Send-VMKey",
+          "slug": "hostmacosutmmodulesyurunahostpsm1-send-vmkey"
         },
         {
           "id": "42e5cdfd-000b",
@@ -4390,13 +4390,13 @@
         },
         {
           "id": "42e5cdfd-000c",
-          "heading": "host/macos.utm/Remove-OrphanedVMFiles.ps1: Enumerate registered VMs",
-          "slug": "hostmacosutmremove-orphanedvmfilesps1-enumerate-registered-vms"
+          "heading": "host/macos.utm/Remove-OrphanedVMArtifact.ps1: Enumerate registered VMs",
+          "slug": "hostmacosutmremove-orphanedvmartifactps1-enumerate-registered-vms"
         },
         {
           "id": "42e5cdfd-000d",
-          "heading": "host/macos.utm/Remove-OrphanedVMFiles.ps1: Why utmctl list needs a UUID-anchored parser?",
-          "slug": "hostmacosutmremove-orphanedvmfilesps1-why-utmctl-list-needs-a-uuid-anchored-parser"
+          "heading": "host/macos.utm/Remove-OrphanedVMArtifact.ps1: Why utmctl list needs a UUID-anchored parser?",
+          "slug": "hostmacosutmremove-orphanedvmartifactps1-why-utmctl-list-needs-a-uuid-anchored-parser"
         },
         {
           "id": "42e5cdfd-000e",
@@ -4410,18 +4410,18 @@
         },
         {
           "id": "42e5cdfd-0010",
-          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.psm1: New-VM",
-          "slug": "hostubuntukvmmodulesyurunahostpsm1-new-vm"
+          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.psm1: New-YurunaVM",
+          "slug": "hostubuntukvmmodulesyurunahostpsm1-new-yurunavm"
         },
         {
           "id": "42e5cdfd-0011",
-          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.psm1: Start-VM",
-          "slug": "hostubuntukvmmodulesyurunahostpsm1-start-vm"
+          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.psm1: Start-YurunaVM",
+          "slug": "hostubuntukvmmodulesyurunahostpsm1-start-yurunavm"
         },
         {
           "id": "42e5cdfd-0012",
-          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.psm1: Remove-VM",
-          "slug": "hostubuntukvmmodulesyurunahostpsm1-remove-vm"
+          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.psm1: Remove-YurunaVM",
+          "slug": "hostubuntukvmmodulesyurunahostpsm1-remove-yurunavm"
         },
         {
           "id": "42e5cdfd-0013",
@@ -4445,33 +4445,33 @@
         },
         {
           "id": "42e5cdfd-0017",
-          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.ExternalNetwork.ps1: External network helpers",
-          "slug": "hostubuntukvmmodulesyurunahostexternalnetworkps1-external-network-helpers"
+          "heading": "host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: External network helpers",
+          "slug": "hostubuntukvmmodulesimport-bridgehelperps1-external-network-helpers"
         },
         {
           "id": "42e5cdfd-0018",
-          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.ExternalNetwork.ps1: Clear-YurunaExternalBridgeResidue",
-          "slug": "hostubuntukvmmodulesyurunahostexternalnetworkps1-clear-yurunaexternalbridgeresidue"
+          "heading": "host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: Clear-YurunaExternalBridgeResidue",
+          "slug": "hostubuntukvmmodulesimport-bridgehelperps1-clear-yurunaexternalbridgeresidue"
         },
         {
           "id": "42e5cdfd-0019",
-          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.ExternalNetwork.ps1: New-YurunaExternalNetwork",
-          "slug": "hostubuntukvmmodulesyurunahostexternalnetworkps1-new-yurunaexternalnetwork"
+          "heading": "host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: New-YurunaExternalNetwork",
+          "slug": "hostubuntukvmmodulesimport-bridgehelperps1-new-yurunaexternalnetwork"
         },
         {
           "id": "42e5cdfd-001a",
-          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.ExternalNetwork.ps1: Step 4: Build the bridge",
-          "slug": "hostubuntukvmmodulesyurunahostexternalnetworkps1-step-4-build-the-bridge"
+          "heading": "host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: Step 4: Build the bridge",
+          "slug": "hostubuntukvmmodulesimport-bridgehelperps1-step-4-build-the-bridge"
         },
         {
           "id": "42e5cdfd-001b",
-          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.ExternalNetwork.ps1: New-YurunaBridgeViaNmcli",
-          "slug": "hostubuntukvmmodulesyurunahostexternalnetworkps1-new-yurunabridgevianmcli"
+          "heading": "host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: New-YurunaBridgeViaNmcli",
+          "slug": "hostubuntukvmmodulesimport-bridgehelperps1-new-yurunabridgevianmcli"
         },
         {
           "id": "42e5cdfd-001c",
-          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.ExternalNetwork.ps1: New-YurunaBridgeViaNetplan",
-          "slug": "hostubuntukvmmodulesyurunahostexternalnetworkps1-new-yurunabridgevianetplan"
+          "heading": "host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: New-YurunaBridgeViaNetplan",
+          "slug": "hostubuntukvmmodulesimport-bridgehelperps1-new-yurunabridgevianetplan"
         },
         {
           "id": "42e5cdfd-001d",
@@ -4485,8 +4485,8 @@
         },
         {
           "id": "42e5cdfd-001f",
-          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.Capture.ps1: DHCP evidence capture",
-          "slug": "hostubuntukvmmodulesyurunahostcaptureps1-dhcp-evidence-capture"
+          "heading": "host/ubuntu.kvm/modules/Import-CaptureHelper.ps1: DHCP evidence capture",
+          "slug": "hostubuntukvmmodulesimport-capturehelperps1-dhcp-evidence-capture"
         },
         {
           "id": "42e5cdfd-0020",
@@ -4510,8 +4510,8 @@
         },
         {
           "id": "42e5cdfd-0024",
-          "heading": "host/ubuntu.kvm/Remove-OrphanedVMFiles.ps1: Delete orphaned VM artifacts",
-          "slug": "hostubuntukvmremove-orphanedvmfilesps1-delete-orphaned-vm-artifacts"
+          "heading": "host/ubuntu.kvm/Remove-OrphanedVMArtifact.ps1: Delete orphaned VM artifacts",
+          "slug": "hostubuntukvmremove-orphanedvmartifactps1-delete-orphaned-vm-artifacts"
         },
         {
           "id": "42e5cdfd-0025",
@@ -4530,33 +4530,33 @@
         },
         {
           "id": "42e5cdfd-0028",
-          "heading": "host/windows.hyper-v/modules/Yuruna.Host.CacheDiscovery.ps1: Caching proxy IP discovery",
-          "slug": "hostwindowshyper-vmodulesyurunahostcachediscoveryps1-caching-proxy-ip-discovery"
+          "heading": "host/windows.hyper-v/modules/Import-CacheVMHelper.ps1: Caching proxy IP discovery",
+          "slug": "hostwindowshyper-vmodulesimport-cachevmhelperps1-caching-proxy-ip-discovery"
         },
         {
           "id": "42e5cdfd-0029",
-          "heading": "host/windows.hyper-v/modules/Yuruna.Host.CacheDiscovery.ps1: Get-OrCreateYurunaExternalSwitch",
-          "slug": "hostwindowshyper-vmodulesyurunahostcachediscoveryps1-get-orcreateyurunaexternalswitch"
+          "heading": "host/windows.hyper-v/modules/Import-CacheVMHelper.ps1: Initialize-YurunaExternalSwitch",
+          "slug": "hostwindowshyper-vmodulesimport-cachevmhelperps1-initialize-yurunaexternalswitch"
         },
         {
           "id": "42e5cdfd-002a",
-          "heading": "host/windows.hyper-v/modules/Yuruna.Host.ProxyAndPortMap.ps1: Start-WindowsCachingProxyServiceForwarder",
-          "slug": "hostwindowshyper-vmodulesyurunahostproxyandportmapps1-start-windowscachingproxyserviceforwarder"
+          "heading": "host/windows.hyper-v/modules/Import-ProxyHelper.ps1: Start-WindowsCachingProxyForwarder",
+          "slug": "hostwindowshyper-vmodulesimport-proxyhelperps1-start-windowscachingproxyforwarder"
         },
         {
           "id": "42e5cdfd-002b",
-          "heading": "host/windows.hyper-v/modules/Yuruna.Host.Screenshot.ps1: Get-HyperVScreenshot",
-          "slug": "hostwindowshyper-vmodulesyurunahostscreenshotps1-get-hypervscreenshot"
+          "heading": "host/windows.hyper-v/modules/Import-ScreenshotHelper.ps1: Get-HyperVScreenshot",
+          "slug": "hostwindowshyper-vmodulesimport-screenshothelperps1-get-hypervscreenshot"
         },
         {
           "id": "42e5cdfd-002c",
-          "heading": "host/windows.hyper-v/modules/Yuruna.Host.psm1: Rename-VM",
-          "slug": "hostwindowshyper-vmodulesyurunahostpsm1-rename-vm"
+          "heading": "host/windows.hyper-v/modules/Yuruna.Host.psm1: Rename-YurunaVM",
+          "slug": "hostwindowshyper-vmodulesyurunahostpsm1-rename-yurunavm"
         },
         {
           "id": "42e5cdfd-002d",
-          "heading": "host/windows.hyper-v/modules/Yuruna.Host.Capture.ps1: DHCP evidence capture",
-          "slug": "hostwindowshyper-vmodulesyurunahostcaptureps1-dhcp-evidence-capture"
+          "heading": "host/windows.hyper-v/modules/Import-CaptureHelper.ps1: DHCP evidence capture",
+          "slug": "hostwindowshyper-vmodulesimport-capturehelperps1-dhcp-evidence-capture"
         },
         {
           "id": "42e5cdfd-002e",
@@ -4565,8 +4565,8 @@
         },
         {
           "id": "42e5cdfd-002f",
-          "heading": "host/windows.hyper-v/Remove-OrphanedVMFiles.ps1: Elevation check",
-          "slug": "hostwindowshyper-vremove-orphanedvmfilesps1-elevation-check"
+          "heading": "host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1: Elevation check",
+          "slug": "hostwindowshyper-vremove-orphanedvmartifactps1-elevation-check"
         },
         {
           "id": "42e5cdfd-0030",
@@ -4575,63 +4575,63 @@
         },
         {
           "id": "42e5cdfd-0031",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Preflight",
-          "slug": "testservicestart-cachingproxyservicevmps1-preflight"
+          "heading": "test/service/Start-CacheVM.ps1: Preflight",
+          "slug": "testservicestart-cachevmps1-preflight"
         },
         {
           "id": "42e5cdfd-0032",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Bridge plan -- does the bridge step perturb host networking?",
-          "slug": "testservicestart-cachingproxyservicevmps1-bridge-plan----does-the-bridge-step-perturb-host-networking"
+          "heading": "test/service/Start-CacheVM.ps1: Bridge plan -- does the bridge step perturb host networking?",
+          "slug": "testservicestart-cachevmps1-bridge-plan----does-the-bridge-step-perturb-host-networking"
         },
         {
           "id": "42e5cdfd-0033",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Remove existing VM",
-          "slug": "testservicestart-cachingproxyservicevmps1-remove-existing-vm"
+          "heading": "test/service/Start-CacheVM.ps1: Remove existing VM",
+          "slug": "testservicestart-cachevmps1-remove-existing-vm"
         },
         {
           "id": "42e5cdfd-0034",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Start the Syzygy service",
-          "slug": "testservicestart-cachingproxyservicevmps1-start-the-syzygy-service"
+          "heading": "test/service/Start-CacheVM.ps1: Start the Syzygy service",
+          "slug": "testservicestart-cachevmps1-start-the-syzygy-service"
         },
         {
           "id": "42e5cdfd-0035",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Start the configuration service",
-          "slug": "testservicestart-cachingproxyservicevmps1-start-the-configuration-service"
+          "heading": "test/service/Start-CacheVM.ps1: Start the configuration service",
+          "slug": "testservicestart-cachevmps1-start-the-configuration-service"
         },
         {
           "id": "42e5cdfd-0036",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Start the configuration service",
-          "slug": "testservicestart-cachingproxyservicevmps1-start-the-configuration-service"
+          "heading": "test/service/Start-CacheVM.ps1: Start the configuration service",
+          "slug": "testservicestart-cachevmps1-start-the-configuration-service"
         },
         {
           "id": "42e5cdfd-0037",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Register and start the UTM VM",
-          "slug": "testservicestart-cachingproxyservicevmps1-register-and-start-the-utm-vm"
+          "heading": "test/service/Start-CacheVM.ps1: Register and start the UTM VM",
+          "slug": "testservicestart-cachevmps1-register-and-start-the-utm-vm"
         },
         {
           "id": "42e5cdfd-0038",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Resolve the VM address",
-          "slug": "testservicestart-cachingproxyservicevmps1-resolve-the-vm-address"
+          "heading": "test/service/Start-CacheVM.ps1: Resolve the VM address",
+          "slug": "testservicestart-cachevmps1-resolve-the-vm-address"
         },
         {
           "id": "42e5cdfd-0039",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Remove legacy host-side forwarders",
-          "slug": "testservicestart-cachingproxyservicevmps1-remove-legacy-host-side-forwarders"
+          "heading": "test/service/Start-CacheVM.ps1: Remove legacy host-side forwarders",
+          "slug": "testservicestart-cachevmps1-remove-legacy-host-side-forwarders"
         },
         {
           "id": "42e5cdfd-003a",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Configure port forwarding",
-          "slug": "testservicestart-cachingproxyservicevmps1-configure-port-forwarding"
+          "heading": "test/service/Start-CacheVM.ps1: Configure port forwarding",
+          "slug": "testservicestart-cachevmps1-configure-port-forwarding"
         },
         {
           "id": "42e5cdfd-003b",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Windows -- discover the cache VM and expose its ports to the LAN",
-          "slug": "testservicestart-cachingproxyservicevmps1-windows----discover-the-cache-vm-and-expose-its-ports-to-the-lan"
+          "heading": "test/service/Start-CacheVM.ps1: Windows -- discover the cache VM and expose its ports to the LAN",
+          "slug": "testservicestart-cachevmps1-windows----discover-the-cache-vm-and-expose-its-ports-to-the-lan"
         },
         {
           "id": "42e5cdfd-003c",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Report the service state",
-          "slug": "testservicestart-cachingproxyservicevmps1-report-the-service-state"
+          "heading": "test/service/Start-CacheVM.ps1: Report the service state",
+          "slug": "testservicestart-cachevmps1-report-the-service-state"
         },
         {
           "id": "42e5cdfd-003d",
@@ -4695,18 +4695,18 @@
         },
         {
           "id": "42e5cdfd-0049",
-          "heading": "test/service/Start-HostService.ps1: LAN reachability self-heal (all host types)",
-          "slug": "testservicestart-hostserviceps1-lan-reachability-self-heal-all-host-types"
+          "heading": "test/service/Start-HostService.ps1: LAN reachability self-heal (all host platforms)",
+          "slug": "testservicestart-hostserviceps1-lan-reachability-self-heal-all-host-platforms"
         },
         {
           "id": "42e5cdfd-004a",
-          "heading": "test/service/Stop-CachingProxyServiceVM.ps1: Clear an abandoned caching proxy bring-up lock",
-          "slug": "testservicestop-cachingproxyservicevmps1-clear-an-abandoned-caching-proxy-bring-up-lock"
+          "heading": "test/service/Stop-CacheVM.ps1: Clear an abandoned caching proxy bring-up lock",
+          "slug": "testservicestop-cachevmps1-clear-an-abandoned-caching-proxy-bring-up-lock"
         },
         {
           "id": "42e5cdfd-004b",
-          "heading": "test/service/Stop-CachingProxyServiceVM.ps1: Clear the host proxy",
-          "slug": "testservicestop-cachingproxyservicevmps1-clear-the-host-proxy"
+          "heading": "test/service/Stop-CacheVM.ps1: Clear the host proxy",
+          "slug": "testservicestop-cachevmps1-clear-the-host-proxy"
         }
       ]
     },
@@ -4909,18 +4909,18 @@
         },
         {
           "id": "42f52e37-0003",
-          "heading": "host/macos.utm/modules/Yuruna.Host.psm1: Rename-VM",
-          "slug": "hostmacosutmmodulesyurunahostpsm1-rename-vm"
+          "heading": "host/macos.utm/modules/Yuruna.Host.psm1: Rename-YurunaVM",
+          "slug": "hostmacosutmmodulesyurunahostpsm1-rename-yurunavm"
         },
         {
           "id": "42f52e37-001d",
-          "heading": "host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1: Validate the resolved libvirt network",
-          "slug": "hostubuntukvmguestcaching-proxy-servicenew-vmps1-validate-the-resolved-libvirt-network"
+          "heading": "host/ubuntu.kvm/guest.caching-proxy-service/New-GuestVM.ps1: Validate the resolved libvirt network",
+          "slug": "hostubuntukvmguestcaching-proxy-servicenew-guestvmps1-validate-the-resolved-libvirt-network"
         },
         {
           "id": "42f52e37-0004",
-          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.psm1: Remove-VM",
-          "slug": "hostubuntukvmmodulesyurunahostpsm1-remove-vm"
+          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.psm1: Remove-YurunaVM",
+          "slug": "hostubuntukvmmodulesyurunahostpsm1-remove-yurunavm"
         },
         {
           "id": "42f52e37-0005",
@@ -4954,13 +4954,13 @@
         },
         {
           "id": "42f52e37-000b",
-          "heading": "host/ubuntu.kvm/modules/Yuruna.Host.Capture.ps1: DHCP evidence capture",
-          "slug": "hostubuntukvmmodulesyurunahostcaptureps1-dhcp-evidence-capture"
+          "heading": "host/ubuntu.kvm/modules/Import-CaptureHelper.ps1: DHCP evidence capture",
+          "slug": "hostubuntukvmmodulesimport-capturehelperps1-dhcp-evidence-capture"
         },
         {
           "id": "42f52e37-001a",
-          "heading": "host/ubuntu.kvm/Remove-OrphanedVMFiles.ps1: Scan for VM artifacts",
-          "slug": "hostubuntukvmremove-orphanedvmfilesps1-scan-for-vm-artifacts"
+          "heading": "host/ubuntu.kvm/Remove-OrphanedVMArtifact.ps1: Scan for VM artifacts",
+          "slug": "hostubuntukvmremove-orphanedvmartifactps1-scan-for-vm-artifacts"
         },
         {
           "id": "42f52e37-000c",
@@ -4994,38 +4994,38 @@
         },
         {
           "id": "42f52e37-001c",
-          "heading": "test/lab/Remove-OrphanedVMFiles.ps1: Shared bootstrap",
-          "slug": "testlabremove-orphanedvmfilesps1-shared-bootstrap"
+          "heading": "test/lab/Remove-OrphanedVMArtifact.ps1: Shared bootstrap",
+          "slug": "testlabremove-orphanedvmartifactps1-shared-bootstrap"
         },
         {
           "id": "42f52e37-000f",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Remove existing VM",
-          "slug": "testservicestart-cachingproxyservicevmps1-remove-existing-vm"
+          "heading": "test/service/Start-CacheVM.ps1: Remove existing VM",
+          "slug": "testservicestart-cachevmps1-remove-existing-vm"
         },
         {
           "id": "42f52e37-0010",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Start the configuration service",
-          "slug": "testservicestart-cachingproxyservicevmps1-start-the-configuration-service"
+          "heading": "test/service/Start-CacheVM.ps1: Start the configuration service",
+          "slug": "testservicestart-cachevmps1-start-the-configuration-service"
         },
         {
           "id": "42f52e37-0011",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Register and start the UTM VM",
-          "slug": "testservicestart-cachingproxyservicevmps1-register-and-start-the-utm-vm"
+          "heading": "test/service/Start-CacheVM.ps1: Register and start the UTM VM",
+          "slug": "testservicestart-cachevmps1-register-and-start-the-utm-vm"
         },
         {
           "id": "42f52e37-0012",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Step 6: macOS bridged -- tear down legacy host-side forwarders",
-          "slug": "testservicestart-cachingproxyservicevmps1-step-6-macos-bridged----tear-down-legacy-host-side-forwarders"
+          "heading": "test/service/Start-CacheVM.ps1: Step 6: macOS bridged -- tear down legacy host-side forwarders",
+          "slug": "testservicestart-cachevmps1-step-6-macos-bridged----tear-down-legacy-host-side-forwarders"
         },
         {
           "id": "42f52e37-0013",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Windows -- discover the cache VM and expose its ports to the LAN",
-          "slug": "testservicestart-cachingproxyservicevmps1-windows----discover-the-cache-vm-and-expose-its-ports-to-the-lan"
+          "heading": "test/service/Start-CacheVM.ps1: Windows -- discover the cache VM and expose its ports to the LAN",
+          "slug": "testservicestart-cachevmps1-windows----discover-the-cache-vm-and-expose-its-ports-to-the-lan"
         },
         {
           "id": "42f52e37-0014",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Report the service state",
-          "slug": "testservicestart-cachingproxyservicevmps1-report-the-service-state"
+          "heading": "test/service/Start-CacheVM.ps1: Report the service state",
+          "slug": "testservicestart-cachevmps1-report-the-service-state"
         },
         {
           "id": "42f52e37-0015",
@@ -5054,8 +5054,8 @@
         },
         {
           "id": "42f52e37-0021",
-          "heading": "host/windows.hyper-v/modules/Yuruna.Host.psm1: Rename-VM destination check",
-          "slug": "hostwindowshyper-vmodulesyurunahostpsm1-rename-vm-destination-check"
+          "heading": "host/windows.hyper-v/modules/Yuruna.Host.psm1: Rename-YurunaVM destination check",
+          "slug": "hostwindowshyper-vmodulesyurunahostpsm1-rename-yurunavm-destination-check"
         },
         {
           "id": "42f52e37-0020",
@@ -5279,8 +5279,8 @@
         },
         {
           "id": "429fb30b-0029",
-          "heading": "Version floors are repaired, not reported",
-          "slug": "version-floors-are-repaired-not-reported"
+          "heading": "Minimum versions are repaired, not reported",
+          "slug": "minimum-versions-are-repaired-not-reported"
         },
         {
           "id": "429fb30b-003c",
@@ -5349,8 +5349,8 @@
         },
         {
           "id": "429fb30b-0035",
-          "heading": "Version floors on an Ubuntu host",
-          "slug": "version-floors-on-an-ubuntu-host"
+          "heading": "Minimum versions on an Ubuntu host",
+          "slug": "minimum-versions-on-an-ubuntu-host"
         },
         {
           "id": "429fb30b-0036",
@@ -5853,8 +5853,8 @@
         },
         {
           "id": "42d69dfa-001e",
-          "heading": "Why Remove-VM on KVM omits remove-all-storage?",
-          "slug": "why-remove-vm-on-kvm-omits-remove-all-storage"
+          "heading": "Why Remove-YurunaVM on KVM omits remove-all-storage?",
+          "slug": "why-remove-yurunavm-on-kvm-omits-remove-all-storage"
         },
         {
           "id": "42d69dfa-001f",
@@ -5953,8 +5953,8 @@
         },
         {
           "id": "42d69dfa-0032",
-          "heading": "Why Set-Resource fails fast on empty tofu outputs?",
-          "slug": "why-set-resource-fails-fast-on-empty-tofu-outputs"
+          "heading": "Why Deploy-Resource fails fast on empty tofu outputs?",
+          "slug": "why-deploy-resource-fails-fast-on-empty-tofu-outputs"
         },
         {
           "id": "42d69dfa-0033",
@@ -5963,8 +5963,8 @@
         },
         {
           "id": "42d69dfa-0034",
-          "heading": "Why Set-Resource uses a saved planfile for apply?",
-          "slug": "why-set-resource-uses-a-saved-planfile-for-apply"
+          "heading": "Why Deploy-Resource uses a saved planfile for apply?",
+          "slug": "why-deploy-resource-uses-a-saved-planfile-for-apply"
         },
         {
           "id": "42d69dfa-0035",
@@ -6003,8 +6003,8 @@
         },
         {
           "id": "42d69dfa-003c",
-          "heading": "Why Set-Resource pre-seeds TF_PLUGIN_CACHE_DIR?",
-          "slug": "why-set-resource-pre-seeds-tf_plugin_cache_dir"
+          "heading": "Why Deploy-Resource pre-seeds TF_PLUGIN_CACHE_DIR?",
+          "slug": "why-deploy-resource-pre-seeds-tf_plugin_cache_dir"
         },
         {
           "id": "42d69dfa-003d",
@@ -6221,8 +6221,8 @@
         },
         {
           "id": "4220a755-0021",
-          "heading": "Why a reused External vSwitch is validated before it is handed out",
-          "slug": "why-a-reused-external-vswitch-is-validated-before-it-is-handed-out"
+          "heading": "Why a reused Hyper-V external switch is validated before it is handed out",
+          "slug": "why-a-reused-hyper-v-external-switch-is-validated-before-it-is-handed-out"
         },
         {
           "id": "4220a755-0022",
@@ -7512,13 +7512,13 @@
         },
         {
           "id": "42010605-0307",
-          "heading": "Forward -Username / -Hostname when the sequence declares them. Mirrors Invoke-TestRunnerInnerLoop's",
-          "slug": "forward--username---hostname-when-the-sequence-declares-them-mirrors-invoke-testrunnerinnerloops"
+          "heading": "Forward -Username / -Hostname when the sequence declares them. Mirrors Invoke-InnerRunner's",
+          "slug": "forward--username---hostname-when-the-sequence-declares-them-mirrors-invoke-innerrunners"
         },
         {
           "id": "42010605-0308",
-          "heading": "Reuse skips the entire New-VM path, so the switch selection that runs there never runs: the VM keeps",
-          "slug": "reuse-skips-the-entire-new-vm-path-so-the-switch-selection-that-runs-there-never-runs-the-vm-keeps"
+          "heading": "Reuse skips the entire New-YurunaVM path, so the switch selection that runs there never runs: the VM keeps",
+          "slug": "reuse-skips-the-entire-new-yurunavm-path-so-the-switch-selection-that-runs-there-never-runs-the-vm-keeps"
         },
         {
           "id": "42010605-0309",
@@ -7607,8 +7607,8 @@
         },
         {
           "id": "42010605-001a",
-          "heading": "The cycle state Invoke-TestProject hands the runner's dispatcher",
-          "slug": "the-cycle-state-invoke-testproject-hands-the-runners-dispatcher"
+          "heading": "The cycle state Invoke-ProjectCycle hands the runner's dispatcher",
+          "slug": "the-cycle-state-invoke-projectcycle-hands-the-runners-dispatcher"
         },
         {
           "id": "42010605-001b",
@@ -7717,7 +7717,7 @@
         },
         {
           "id": "42010605-0030",
-          "heading": "Resolve $Prefix: explicit -Prefix wins, then test.config.yml's vmStart.cleanupVmNamePrefixes, then v",
+          "heading": "Resolve $Prefix: explicit -Prefix wins, then test.config.yml's vmStart.cleanupVMNamePrefixes, then v",
           "slug": "resolve-prefix-explicit--prefix-wins-then-testconfigymls-vmstartcleanupvmnameprefixes-then-v"
         },
         {
@@ -7737,8 +7737,8 @@
         },
         {
           "id": "42010605-0034",
-          "heading": "Every switch here forwards, -NoConfigGate included: the inner gates each cycle it runs, so an operat",
-          "slug": "every-switch-here-forwards--noconfiggate-included-the-inner-gates-each-cycle-it-runs-so-an-operat"
+          "heading": "Every switch here forwards, -SkipPreCycleConfigCheck included: the inner gates each cycle it runs, so an operat",
+          "slug": "every-switch-here-forwards--skipprecycleconfigcheck-included-the-inner-gates-each-cycle-it-runs-so-an-operat"
         },
         {
           "id": "42010605-0035",
@@ -7747,8 +7747,8 @@
         },
         {
           "id": "42010605-0036",
-          "heading": "Sync-ForwardEnv lives in Test.RunnerOuterLoop and Write-OuterLog in Test.OuterLog",
-          "slug": "sync-forwardenv-lives-in-testrunnerouterloop-and-write-outerlog-in-testouterlog"
+          "heading": "Sync-ForwardEnv lives in Test.OuterRunner and Write-OuterLog in Test.OuterLog",
+          "slug": "sync-forwardenv-lives-in-testouterrunner-and-write-outerlog-in-testouterlog"
         },
         {
           "id": "42010605-0037",
@@ -8162,8 +8162,8 @@
         },
         {
           "id": "42010605-0089",
-          "heading": "The sync runs in THIS session and re-imports Test.ConfigServiceSync with -Force, which unloads the T",
-          "slug": "the-sync-runs-in-this-session-and-re-imports-testconfigservicesync-with--force-which-unloads-the-t"
+          "heading": "The sync runs in THIS session and re-imports Test.HostConfigSync with -Force, which unloads the T",
+          "slug": "the-sync-runs-in-this-session-and-re-imports-testhostconfigsync-with--force-which-unloads-the-t"
         },
         {
           "id": "42010605-008a",
@@ -8322,8 +8322,8 @@
         },
         {
           "id": "42010605-00a9",
-          "heading": "Shared host-portability helpers for the AmisAd host-action scripts (Clear-Lab",
-          "slug": "shared-host-portability-helpers-for-the-amisad-host-action-scripts-clear-lab"
+          "heading": "Shared host-portability helpers for the AmisAd host-action scripts (Clear-AmisAdLab",
+          "slug": "shared-host-portability-helpers-for-the-amisad-host-action-scripts-clear-amisadlab"
         },
         {
           "id": "42010605-00aa",
@@ -8662,8 +8662,8 @@
       "anchors": [
         {
           "id": "42f909ad-0001",
-          "heading": "Test runner setup and outer loop",
-          "slug": "test-runner-setup-and-outer-loop"
+          "heading": "Test runner setup and outer runner",
+          "slug": "test-runner-setup-and-outer-runner"
         },
         {
           "id": "42f909ad-0002",
@@ -9457,7 +9457,7 @@
         },
         {
           "id": "42b11c32-0015",
-          "heading": "vmStart.serviceHostNames -- names the service VMs answer to",
+          "heading": "vmStart.serviceHostnames -- names the service VMs answer to",
           "slug": "vmstartservicehostnames----names-the-service-vms-answer-to"
         },
         {
@@ -9763,8 +9763,8 @@
       "anchors": [
         {
           "id": "428e4df6-0001",
-          "heading": "Sequence actions and host contracts",
-          "slug": "sequence-actions-and-host-contracts"
+          "heading": "Actions and host contracts",
+          "slug": "actions-and-host-contracts"
         },
         {
           "id": "428e4df6-0002",
@@ -9788,8 +9788,8 @@
         },
         {
           "id": "428e4df6-0006",
-          "heading": "New-VM-consumed variables",
-          "slug": "new-vm-consumed-variables"
+          "heading": "New-YurunaVM-consumed variables",
+          "slug": "new-yurunavm-consumed-variables"
         },
         {
           "id": "428e4df6-0007",
@@ -9923,7 +9923,7 @@
         },
         {
           "id": "428e4df6-0039",
-          "heading": "startVm",
+          "heading": "startVM",
           "slug": "startvm"
         },
         {
@@ -9933,7 +9933,7 @@
         },
         {
           "id": "428e4df6-003b",
-          "heading": "stopVm",
+          "heading": "stopVM",
           "slug": "stopvm"
         },
         {
@@ -10078,8 +10078,8 @@
         },
         {
           "id": "428e4df6-0030",
-          "heading": "`Save-VMDiskSnapshot` + `Rename-VM`",
-          "slug": "save-vmdisksnapshot--rename-vm"
+          "heading": "`Save-VMDiskSnapshot` + `Rename-YurunaVM`",
+          "slug": "save-vmdisksnapshot--rename-yurunavm"
         },
         {
           "id": "428e4df6-0031",
@@ -10108,8 +10108,8 @@
         },
         {
           "id": "428e4df6-0036",
-          "heading": "`Send-Text`, `Send-Key`, `Send-Click`",
-          "slug": "send-text-send-key-send-click"
+          "heading": "`Send-VMText`, `Send-VMKey`, `Send-VMClick`",
+          "slug": "send-vmtext-send-vmkey-send-vmclick"
         },
         {
           "id": "428e4df6-0037",
@@ -10658,8 +10658,8 @@
         },
         {
           "id": "429f3d06-0068",
-          "heading": "Publish pool CA cert",
-          "slug": "publish-pool-ca-cert"
+          "heading": "Publish the proxy CA for pool clients",
+          "slug": "publish-the-proxy-ca-for-pool-clients"
         },
         {
           "id": "429f3d06-0069",
@@ -10993,8 +10993,8 @@
       "anchors": [
         {
           "id": "420f54a5-0001",
-          "heading": "Install scripts",
-          "slug": "install-scripts"
+          "heading": "Host installation scripts",
+          "slug": "host-installation-scripts"
         },
         {
           "id": "420f54a5-0002",

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d2ed87-fda6-40a4-8e87-7605f8be0616
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -140,8 +140,8 @@ function Start-YurunaChildTranscript {
         answer, every prompt.
 
         One file per process, named for the script and its pid. A child that
-        spawns pwsh grandchildren of its own -- a Start-*ServiceVM delegating to
-        a per-host New-VM.ps1 -- would otherwise have two processes writing one
+        spawns pwsh grandchildren of its own -- a Start-*VM delegating to
+        a per-host New-GuestVM.ps1 -- would otherwise have two processes writing one
         file. Each generation lands in the shared directory under a name of its
         own, and the parent reads whichever ones exist.
 

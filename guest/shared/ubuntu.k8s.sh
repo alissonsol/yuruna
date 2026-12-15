@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.13
+# Version: 2026.12.14
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42e147b6-3807-47cd-b9b8-01e8085703d7
@@ -437,7 +437,7 @@ HOSTSEOF
                     echo "       within ${cache_wait}s (${cache_class}): ${cache_verdict}" >&2
                     echo "       containerd is configured to pull only from it -- reaching the" >&2
                     echo "       upstreams directly from a guest is rate limited and fails anyway." >&2
-                    echo "       Check that the caching proxy VM is up and zot is serving:" >&2
+                    echo "       Check that the cache VM is up and zot is serving:" >&2
                     echo "           curl -fsS http://${CACHE_HOST}:5000/v2/" >&2
                     ;;
             esac
@@ -801,7 +801,7 @@ fi
 rm -rf "$HELM_WORK"
 hash -r
 if ! assert_tool_runnable helm version --short; then
-    echo "ERROR: Helm install failed; downstream chart-based workloads (helm repo add / upgrade) will fail at Set-Workload." >&2
+    echo "ERROR: Helm install failed; downstream chart-based workloads (helm repo add / upgrade) will fail at Deploy-Workload." >&2
     exit 1
 fi
 
@@ -878,7 +878,7 @@ if [ -n "$MKCERT_ARCH" ]; then
         exit 1
     fi
     if ! assert_tool_runnable mkcert -version; then
-        echo "ERROR: mkcert installed but is not runnable; Set-Resource/Set-Workload's runtime pre-flight will refuse to deploy." >&2
+        echo "ERROR: mkcert installed but is not runnable; Deploy-Resource/Deploy-Workload's runtime pre-flight will refuse to deploy." >&2
         exit 1
     fi
     # See https://yuruna.link/42e220c4-0005

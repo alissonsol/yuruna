@@ -15,18 +15,18 @@ Cross-host concepts: [Hosts -- ...](../../README.md).
 ## One-time
 
 ```
-pwsh ./Get-Image.ps1                        # download / refresh live-server ISO
+pwsh ./Initialize-GuestImage.ps1                        # download / refresh live-server ISO
 ```
 
 ## For each VM
 
 ```
-pwsh ./New-VM.ps1                           # default name: ubuntu-server01
-pwsh ./New-VM.ps1 -VMName myhost            # custom name
-pwsh ./New-VM.ps1 -CachingProxyServiceUrl http://192.168.122.10:3128
+pwsh ./New-GuestVM.ps1                           # default name: ubuntu-server01
+pwsh ./New-GuestVM.ps1 -VMName myhost            # custom name
+pwsh ./New-GuestVM.ps1 -CachingProxyUrl http://192.168.122.10:3128
 ```
 
-`New-VM.ps1` renders the shared cloud-init base and overlay, builds a
+`New-GuestVM.ps1` renders the shared cloud-init base and overlay, builds a
 seed ISO, creates the install target, and defines the domain via
 `virt-install`. Read the script for the steps and the defaults it applies:
 restating them here only guarantees they drift, and the overrides that are
@@ -60,6 +60,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../README.md)

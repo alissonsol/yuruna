@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f3d4d7-d8b5-4931-a70a-4825cc9dc2b2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -71,7 +71,7 @@ function New-CrashedCycleFixture {
 
 }
 
-Describe 'Boot recovery detects a crashed cycle through its hidden marker' {
+Describe 'Startup recovery detects a crashed cycle through its hidden marker' {
     It 'finds the .incomplete marker file inside a suffixed cycle folder' {
         $fx = New-CrashedCycleFixture
         try {
@@ -104,7 +104,7 @@ Describe 'Boot recovery detects a crashed cycle through its hidden marker' {
     }
 }
 
-Describe 'Boot recovery archives what it detects (a second sweep is a no-op)' {
+Describe 'Startup recovery archives what it detects (a second sweep is a no-op)' {
     It 'renames the folder away from .incomplete and replaces the marker with an .aborted archive' {
         $fx = New-CrashedCycleFixture
         try {
@@ -162,13 +162,13 @@ Describe 'Boot recovery archives what it detects (a second sweep is a no-op)' {
 # A pause left from an operator's maintenance window and one set seconds before
 # the runner died are both just "a pause flag" once cleared; only their times
 # tell them apart, so the sweep's event carries each flag's time.
-Describe 'Boot recovery names each pause flag it clears, with when it was set' {
+Describe 'Startup recovery names each pause flag it clears, with when it was set' {
     BeforeAll {
         Import-Module (Join-Path $here 'Test.EventSchema.psm1') -Force -Global -DisableNameChecking
     }
     BeforeEach {
         $script:BootEvents = [System.Collections.Generic.List[hashtable]]::new()
-        Mock -ModuleName Test.Recovery Send-BootRecoveryEvent { $script:BootEvents.Add($EventRecord) }
+        Mock -ModuleName Test.Recovery Send-StartupRecoveryEvent { $script:BootEvents.Add($EventRecord) }
         Mock -ModuleName Test.Recovery Write-Information { }
     }
 
@@ -185,7 +185,7 @@ Describe 'Boot recovery names each pause flag it clears, with when it was set' {
             $holdWritten = [datetime]::new(2026, 11, 8, 16, 31, 5, [DateTimeKind]::Utc)
             (Get-Item -LiteralPath (Join-Path $runtime 'control.lab-hold')).LastWriteTimeUtc = $holdWritten
 
-            $summary = Invoke-YurunaBootRecovery -RuntimeDir $runtime -LogDir $log -Confirm:$false
+            $summary = Invoke-RunnerRecovery -RuntimeDir $runtime -LogDir $log -Confirm:$false
 
             Assert-Equal -Expected 3 -Actual @($summary.ClearedPauseFlags).Count -Because 'the three flags present are cleared'
             Assert-Equal -Expected 0 -Actual @(Get-ChildItem -LiteralPath $runtime -Force).Count -Because 'the sweep still removes what it read'
@@ -202,7 +202,7 @@ Describe 'Boot recovery names each pause flag it clears, with when it was set' {
             foreach ($name in $flags.Keys) {
                 Assert-True ([string]$flags[$name].fileWrittenAtUtc -match 'Z$') "$name keeps its file time in UTC"
             }
-            $violations = @(Test-CycleEventSchema -Record $completed)
+            $violations = @(Get-CycleEventSchemaViolation -Record $completed)
             Assert-Equal -Expected 0 -Actual $violations.Count -Because "schema violations: $($violations -join '; ')"
         } finally { Remove-YurunaTestTempDir $root }
     }
@@ -214,7 +214,7 @@ Describe 'Boot recovery names each pause flag it clears, with when it was set' {
             $log = Join-Path $root 'log'
             $null = New-Item -ItemType Directory -Path $runtime, $log -Force
             Set-Content -LiteralPath (Join-Path $runtime 'inner.pid') -Value 'not-a-pid'
-            $null = Invoke-YurunaBootRecovery -RuntimeDir $runtime -LogDir $log -Confirm:$false
+            $null = Invoke-RunnerRecovery -RuntimeDir $runtime -LogDir $log -Confirm:$false
             Assert-Equal -Expected 1 -Actual $script:BootEvents.Count
             Assert-Equal -Expected 0 -Actual $script:BootEvents[0].clearedPauseFlagCount
             Assert-True ($script:BootEvents[0].ContainsKey('clearedPauseFlags')) 'the list is always there'

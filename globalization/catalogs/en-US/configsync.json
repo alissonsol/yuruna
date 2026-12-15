@@ -134,7 +134,7 @@
       }
     },
     "configsync.operator_0bda1d154849ebae": {
-      "message": "Set-InternalAuthKey requires the authentication extension: '{fn}' is not available. Import test/extension/authentication/default.psm1 first.",
+      "message": "Set-InternalAuthenticationKey requires the authentication extension: '{fn}' is not available. Import test/extension/authentication/default.psm1 first.",
       "description": "Host configuration and credential setup guidance. Preserve command syntax, configuration keys, and external values.",
       "lifecycle": "active",
       "placeholders": {
@@ -197,7 +197,7 @@
       }
     },
     "configsync.operator_202dc5f92e411bb6": {
-      "message": "Reference host {referenceHost} is NOT up to date with this host's test.config.yml.template:\n{detail}\n  Fix at the source: run 'pwsh tools/Update-TestConfigNaming.ps1' then 'pwsh test/Test-Config.ps1' on {referenceHost}, then re-run this sync.",
+      "message": "Reference host {referenceHost} is NOT up to date with this host's test.config.yml.template:\n{detail}\n  Fix at the source: run 'pwsh tools/Convert-RunnerConfig.ps1' then 'pwsh test/Test-RunnerConfig.ps1' on {referenceHost}, then re-run this sync.",
       "description": "Host configuration and credential setup guidance. Preserve command syntax, configuration keys, and external values.",
       "lifecycle": "active",
       "placeholders": {
@@ -214,7 +214,7 @@
       }
     },
     "configsync.operator_21a32e8df2354bc6": {
-      "message": "A Lab token was entered, but no caching proxy this host names answered on :9400, so it cannot be redeemed here. Enroll separately and re-run this sync: pwsh test/lab/Set-LabToken.ps1 -LabToken {code} -CachingProxyService <proxy-address> -BounceHostService",
+      "message": "A Lab token was entered, but no caching proxy this host names answered on :9400, so it cannot be redeemed here. Enroll separately and re-run this sync: pwsh test/lab/Register-LabHost.ps1 -LabToken {code} -CachingProxyAddress <proxy-address> -RestartHostService",
       "description": "Host configuration and credential setup guidance. Preserve command syntax, configuration keys, and external values.",
       "lifecycle": "active",
       "placeholders": {
@@ -226,7 +226,7 @@
       }
     },
     "configsync.operator_21d662e284475037": {
-      "message": "sudo Set-HostAlias for '{name}' exited {lASTEXITCODE}; add '{iPAddress}  {name}' to /etc/hosts manually.",
+      "message": "sudo Set-HostAlias for '{name}' exited {lastExitCode}; add '{ipAddress}  {name}' to /etc/hosts manually.",
       "description": "Host configuration and credential setup guidance. Preserve command syntax, configuration keys, and external values.",
       "lifecycle": "active",
       "placeholders": {
@@ -235,12 +235,12 @@
           "trust": "external",
           "example": "$Name"
         },
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
         },
-        "iPAddress": {
+        "ipAddress": {
           "type": "detail",
           "trust": "external",
           "example": "$IPAddress"
@@ -352,7 +352,7 @@
       }
     },
     "configsync.operator_562b56f7b48a5230": {
-      "message": "Test-Config.ps1 reported failures (exit {validationExit}); review its output above.",
+      "message": "Test-RunnerConfig.ps1 reported failures (exit {validationExit}); review its output above.",
       "description": "Host configuration and credential setup guidance. Preserve command syntax, configuration keys, and external values.",
       "lifecycle": "active",
       "placeholders": {
@@ -364,7 +364,7 @@
       }
     },
     "configsync.operator_67b60623c8140b5b": {
-      "message": "{referenceHost} has no internal authentication key configured, so it cannot serve credentials to a peer. Enroll BOTH hosts with the Lab token shown on the Yuruna hosts dashboard (on {referenceHost2}: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceHostService), then re-run this sync.",
+      "message": "{referenceHost} has no internal authentication key configured, so it cannot serve credentials to a peer. Enroll BOTH hosts with the Lab token shown on the Yuruna hosts dashboard (on {referenceHost2}: pwsh test/lab/Register-LabHost.ps1 -LabToken <dashboard-code> -RestartHostService), then re-run this sync.",
       "description": "Host configuration and credential setup guidance. Preserve command syntax, configuration keys, and external values.",
       "lifecycle": "active",
       "placeholders": {
@@ -434,7 +434,7 @@
       }
     },
     "configsync.operator_7e06c62add5ec176": {
-      "message": "Set-HostAlias.ps1 not found at {aliasScript}; add '{iPAddress}  {name}' to the hosts file manually.",
+      "message": "Set-HostAlias.ps1 not found at {aliasScript}; add '{ipAddress}  {name}' to the hosts file manually.",
       "description": "Host configuration and credential setup guidance. Preserve command syntax, configuration keys, and external values.",
       "lifecycle": "active",
       "placeholders": {
@@ -443,7 +443,7 @@
           "trust": "external",
           "example": "$aliasScript"
         },
-        "iPAddress": {
+        "ipAddress": {
           "type": "detail",
           "trust": "external",
           "example": "$IPAddress"
@@ -532,11 +532,11 @@
       "lifecycle": "active"
     },
     "configsync.operator_9d03f7dc75755f81": {
-      "message": "This host's runtime has no AES-GCM (PowerShell {pSVersion} on {trim}), so it can neither open a credential envelope nor seal one. Every Lab token enrollment and every config-sync credential exchange fails here until PowerShell is upgraded. Nothing about the code, the proxy or the vault is at fault. Confirm with test/lab/Lab-Diag.ps1, whose AesGcm line reports the same thing.",
+      "message": "This host's runtime has no AES-GCM (PowerShell {psVersion} on {trim}), so it can neither open a credential envelope nor seal one. Every Lab token enrollment and every config-sync credential exchange fails here until PowerShell is upgraded. Nothing about the code, the proxy or the vault is at fault. Confirm with test/lab/Trace-LabTokenExchange.ps1, whose AesGcm line reports the same thing.",
       "description": "Host configuration and credential setup guidance. Preserve command syntax, configuration keys, and external values.",
       "lifecycle": "active",
       "placeholders": {
-        "pSVersion": {
+        "psVersion": {
           "type": "detail",
           "trust": "external",
           "example": "$($PSVersionTable.PSVersion)"

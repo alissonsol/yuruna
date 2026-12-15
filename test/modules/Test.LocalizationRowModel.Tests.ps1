@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4248723f-4da9-4aa4-932f-35e16aecf9b0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -167,7 +167,7 @@ function New-RowModelFixture {
     $root = Join-Path $Base 'framework'
     $project = Join-Path $Base 'project'
     $globalization = Join-Path $root 'globalization'
-    foreach ($relative in @('tools/Invoke-CatalogCompile.ps1', 'globalization/schema/catalog.schema.json', 'test/modules/Test.LocalizationExchange.psm1', 'test/modules/Test.CanonicalJson.psm1')) {
+    foreach ($relative in @('tools/Build-MessageCatalog.ps1', 'globalization/schema/catalog.schema.json', 'test/modules/Test.LocalizationExchange.psm1', 'test/modules/Test.CanonicalJson.psm1')) {
         $target = Join-Path $root $relative
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $target))
         [IO.File]::Copy((Join-Path $script:RepoRoot $relative), $target)
@@ -234,7 +234,7 @@ function New-RowModelFixture {
         Root = $root
         ProjectRoot = $project
         Globalization = $globalization
-        Compiler = Join-Path $root 'tools/Invoke-CatalogCompile.ps1'
+        Compiler = Join-Path $root 'tools/Build-MessageCatalog.ps1'
     }
 }
 

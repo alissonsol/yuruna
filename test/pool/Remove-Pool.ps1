@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 422d18ba-e16c-4e00-929c-adfa86bc8abe
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -74,16 +74,16 @@ if (-not $open.Ok) { Write-Error $open.Error -ErrorAction Continue; exit $ExitFa
 $doc  = Read-YurunaPoolsDoc -ConfigurationDir $t.ConfigurationDir
 $pool = Get-YurunaPoolFromDoc -Doc $doc -PoolID $PoolID
 if (-not $pool) {
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_9dad0192303cf1bf' -Arguments @{ poolId = "$PoolID" }) -InformationAction Continue
+    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_9dad0192303cf1bf' -Arguments @{ poolID = "$PoolID" }) -InformationAction Continue
     exit $ExitOk
 }
 $members = @($pool['members'])
 if ($members.Count -gt 0 -and -not $Force) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_72dd796e6196e3b1' -Arguments @{ poolId = "$PoolID"; count = "$($members.Count)" }) -ErrorAction Continue
+    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_72dd796e6196e3b1' -Arguments @{ poolID = "$PoolID"; count = "$($members.Count)" }) -ErrorAction Continue
     exit $ExitFailure
 }
 
-$doc['pools'] = @(@($doc['pools']) | Where-Object { -not (($_ -is [System.Collections.IDictionary]) -and ([string]$_['poolId'] -eq $PoolID)) })
+$doc['pools'] = @(@($doc['pools']) | Where-Object { -not (($_ -is [System.Collections.IDictionary]) -and ([string]$_['poolID'] -eq $PoolID)) })
 
 # --- REGION: Save, commit and push
 $pub = Publish-YurunaPoolDocChange -ConfigurationDir $t.ConfigurationDir -RelPath 'pools.yml' -Doc $doc -SchemaName 'pools.schema.yml' -Message "pool: delete $PoolID" -Confirm:$false

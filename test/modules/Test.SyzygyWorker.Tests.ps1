@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 423fa2cf-8cb7-4089-aefb-b4a549083ecb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 BeforeAll {
     Import-Module powershell-yaml -ErrorAction Stop
     Import-Module (Join-Path $PSScriptRoot 'Test.SyzygyWorker.psm1') -Force -DisableNameChecking
-    Import-Module (Join-Path $PSScriptRoot 'Test.ConfigServiceSync.psm1') -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot 'Test.HostConfigSync.psm1') -DisableNameChecking
 }
 
 Describe 'Syzygy worker enrollment and conversion consent' {
@@ -30,7 +30,7 @@ Describe 'Syzygy worker enrollment and conversion consent' {
         }
         $root = Join-Path $TestDrive ([guid]::NewGuid().ToString())
         $testRoot = Join-Path $root 'test'
-        $convert = Join-Path $testRoot 'pool/Convert-ToPoolWorker.ps1'
+        $convert = Join-Path $testRoot 'pool/ConvertTo-PoolWorker.ps1'
         [void](New-Item -Path (Split-Path $convert) -ItemType Directory -Force)
         $config = Get-YurunaConfigPath -ID test-config -Default -RepoRoot $root
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $config))
@@ -41,26 +41,26 @@ param($ReferenceHost, $ReferencePort, $SyzygyProxyBaseUrl, [switch]$RetireLocalS
 $PSBoundParameters | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $PSScriptRoot 'converted.json')
 exit 0
 '@
-        Mock -ModuleName Test.SyzygyWorker Get-HostType { 'host.ubuntu.kvm' }
+        Mock -ModuleName Test.SyzygyWorker Get-HostPlatform { 'host.ubuntu.kvm' }
         Mock -ModuleName Test.SyzygyWorker Get-YurunaSyzygyConversionState { @{ RequiresConsent = $false } }
         Mock -ModuleName Test.SyzygyWorker Import-Module {} -ParameterFilter { $Name -like '*/extension/authentication/default.psm1' -or $Name -like '*\extension\authentication\default.psm1' }
         Mock -ModuleName Test.SyzygyWorker Get-YurunaSyzygyLabToken { 'ab12cd' }
         Mock -ModuleName Test.SyzygyWorker Request-LabTokenExchange { @{ Ok = $true; Token = 'fixture-key' } }
-        Mock -ModuleName Test.SyzygyWorker Set-InternalAuthKey { @{ ok = $true } }
+        Mock -ModuleName Test.SyzygyWorker Set-InternalAuthenticationKey { @{ ok = $true } }
         Mock -ModuleName Test.SyzygyWorker Get-YurunaHostID { '42000000000000000000000000000001' }
-        Mock -ModuleName Test.SyzygyWorker Invoke-HostServiceBounce { throw 'A disabled status listener must stay disabled.' }
-        Mock -ModuleName Test.SyzygyWorker Add-YurunaSyzygyDefaultMembership { [pscustomobject]@{ PoolId = 'default'; Added = $true } }
+        Mock -ModuleName Test.SyzygyWorker Restart-HostService { throw 'A disabled status listener must stay disabled.' }
+        Mock -ModuleName Test.SyzygyWorker Add-YurunaSyzygyDefaultMembership { [pscustomobject]@{ PoolID = 'default'; Added = $true } }
     }
 
     It 'enrolls, configures and assigns a fresh worker without giving the converter a secret' {
         $result = Join-YurunaSyzygy -RepoRoot $root -Lab $lab -Confirm:$false
-        $result.PoolId | Should -Be 'default'
+        $result.PoolID | Should -Be 'default'
         $bound = Get-Content -LiteralPath (Join-Path $testRoot 'pool/converted.json') -Raw | ConvertFrom-Json -AsHashtable
         $bound.ReferenceHost | Should -Be $lab.ReferenceHost
         $bound.SyzygyProxyBaseUrl | Should -Be $lab.ProxyBaseUrl
         $bound.RetireLocalServices.IsPresent | Should -BeFalse
         ($bound | ConvertTo-Json) | Should -Not -Match 'fixture-key|ab12cd'
-        Should -Invoke -ModuleName Test.SyzygyWorker Set-InternalAuthKey -Exactly -Times 1 -ParameterFilter { $Token -eq 'fixture-key' }
+        Should -Invoke -ModuleName Test.SyzygyWorker Set-InternalAuthenticationKey -Exactly -Times 1 -ParameterFilter { $InternalAuthenticationKey -eq 'fixture-key' }
         Should -Invoke -ModuleName Test.SyzygyWorker Get-YurunaSyzygyLabToken -Exactly -Times 2
         Should -Invoke -ModuleName Test.SyzygyWorker Add-YurunaSyzygyDefaultMembership -Exactly -Times 1 -ParameterFilter {
             $LabToken -eq 'ab12cd' -and $PoolControlBaseUrl -eq 'http://192.0.2.43' -and $HostID -eq '42000000000000000000000000000001'
@@ -84,7 +84,7 @@ exit 0
     It 'does not display the exchange failure body or write the vault on a rejected token' {
         Mock -ModuleName Test.SyzygyWorker Request-LabTokenExchange { @{ Ok = $false; Status = 403; Error = 'ab12cd' } }
         { Join-YurunaSyzygy -RepoRoot $root -Lab $lab -Confirm:$false } | Should -Throw '*status 403*'
-        Should -Invoke -ModuleName Test.SyzygyWorker Set-InternalAuthKey -Exactly -Times 0
+        Should -Invoke -ModuleName Test.SyzygyWorker Set-InternalAuthenticationKey -Exactly -Times 0
         Should -Invoke -ModuleName Test.SyzygyWorker Add-YurunaSyzygyDefaultMembership -Exactly -Times 0
         Test-Path -LiteralPath (Join-Path $testRoot 'pool/converted.json') | Should -BeFalse
     }
@@ -122,23 +122,23 @@ guestSequence:
   - guest.ubuntu.server.26
   - guest.windows.11
 '@ | Set-Content -LiteralPath $configPath
-        Mock -ModuleName Test.ConfigServiceSync Get-HostType { 'host.ubuntu.kvm' }
-        Mock -ModuleName Test.ConfigServiceSync Get-ConfigSyncReferenceConfig {
+        Mock -ModuleName Test.HostConfigSync Get-HostPlatform { 'host.ubuntu.kvm' }
+        Mock -ModuleName Test.HostConfigSync Get-ConfigSyncReferenceConfig {
             @{
                 repositories = @{ projectUrl = 'https://example.test/project'; mirror = @{ verificationPublicKeys = @($mirrorKey) } }
                 downloadAgentService = @{ imageStorageMode = 'nas' }
                 networkStorage = @{
                     poolStorageNetworkPath = '//lab/pool'; poolStorageSmbAccount = 'lab-pool'
                     stashStorageNetworkPath = '//lab/stash'; stashStorageSmbAccount = 'lab-stash'
-                    imagesStorageNetworkPath = '//lab/media/yuruna.images'; imagesStorageNetworkUser = 'private-images'
+                    imageStorageNetworkPath = '//lab/media/yuruna.images'; imageStorageSmbAccount = 'private-images'
                 }
             }
         }
-        Mock -ModuleName Test.ConfigServiceSync Sync-ConfigSyncHostAlias {}
-        Mock -ModuleName Test.ConfigServiceSync Sync-ConfigSyncVaultCredential {
+        Mock -ModuleName Test.HostConfigSync Sync-ConfigSyncHostAlias {}
+        Mock -ModuleName Test.HostConfigSync Sync-StorageCredential {
             foreach ($user in 'lab-pool', 'lab-stash') { [pscustomobject]@{ User = $user; Converged = $true } }
         }
-        Mock -ModuleName Test.ConfigServiceSync Set-PoolStorageSudoers { @{ Action = 'present'; Message = 'fixture' } }
+        Mock -ModuleName Test.HostConfigSync Set-PoolStorageSudoers { @{ Action = 'present'; Message = 'fixture' } }
         $arguments = @{
             RepoRoot = $TestDrive; ReferenceHost = 'reference'; SyzygyProxyBaseUrl = 'http://192.0.2.42'
             NonInteractive = $true; AcceptMirrorKey = $true; RequireReferenceCredential = $true; SkipValidation = $true; Confirm = $false
@@ -162,11 +162,11 @@ guestSequence:
         $config.vmStart.cachingProxyIPAddress | Should -Be '192.0.2.42'
         $config.pool.enabled | Should -BeTrue
         $config.downloadAgentService.imageStorageMode | Should -BeExactly 'nas'
-        $config.networkStorage.Contains('imagesStorageNetworkPath') | Should -BeFalse
-        $config.networkStorage.Contains('imagesStorageNetworkUser') | Should -BeFalse
-        Should -Invoke -ModuleName Test.ConfigServiceSync Get-ConfigSyncReferenceConfig -Exactly -Times 2 -ParameterFilter { $Direct }
-        Should -Invoke -ModuleName Test.ConfigServiceSync Sync-ConfigSyncHostAlias -Exactly -Times 2 -ParameterFilter { $Direct }
-        Should -Invoke -ModuleName Test.ConfigServiceSync Sync-ConfigSyncVaultCredential -Exactly -Times 2 -ParameterFilter { $Direct }
+        $config.networkStorage.Contains('imageStorageNetworkPath') | Should -BeFalse
+        $config.networkStorage.Contains('imageStorageSmbAccount') | Should -BeFalse
+        Should -Invoke -ModuleName Test.HostConfigSync Get-ConfigSyncReferenceConfig -Exactly -Times 2 -ParameterFilter { $Direct }
+        Should -Invoke -ModuleName Test.HostConfigSync Sync-ConfigSyncHostAlias -Exactly -Times 2 -ParameterFilter { $Direct }
+        Should -Invoke -ModuleName Test.HostConfigSync Sync-StorageCredential -Exactly -Times 2 -ParameterFilter { $Direct }
     }
 
     It 'joins with a warning, copying no key, when the Syzygy offers no valid mirror key' {
@@ -176,8 +176,8 @@ guestSequence:
             [void](New-Item -ItemType Directory -Path (Split-Path $configPath) -Force)
             Set-Content -LiteralPath $configPath -Value 'repositories: {projectUrl: "file:///operator/custom-project"}'
             $script:offeredKeys = $offered
-            Mock -ModuleName Test.ConfigServiceSync Get-HostType { 'host.ubuntu.kvm' }
-            Mock -ModuleName Test.ConfigServiceSync Get-ConfigSyncReferenceConfig {
+            Mock -ModuleName Test.HostConfigSync Get-HostPlatform { 'host.ubuntu.kvm' }
+            Mock -ModuleName Test.HostConfigSync Get-ConfigSyncReferenceConfig {
                 @{
                     repositories = @{ mirror = @{ verificationPublicKeys = @($script:offeredKeys) } }
                     networkStorage = @{
@@ -186,11 +186,11 @@ guestSequence:
                     }
                 }
             }
-            Mock -ModuleName Test.ConfigServiceSync Sync-ConfigSyncHostAlias {}
-            Mock -ModuleName Test.ConfigServiceSync Sync-ConfigSyncVaultCredential {
+            Mock -ModuleName Test.HostConfigSync Sync-ConfigSyncHostAlias {}
+            Mock -ModuleName Test.HostConfigSync Sync-StorageCredential {
                 foreach ($user in 'lab-pool', 'lab-stash') { [pscustomobject]@{ User = $user; Converged = $true } }
             }
-            Mock -ModuleName Test.ConfigServiceSync Set-PoolStorageSudoers { @{ Action = 'present'; Message = 'fixture' } }
+            Mock -ModuleName Test.HostConfigSync Set-PoolStorageSudoers { @{ Action = 'present'; Message = 'fixture' } }
             $warnings = $null
             $null = Sync-HostConfiguration -RepoRoot $root -ReferenceHost reference -SyzygyProxyBaseUrl 'http://192.0.2.42' `
                 -NonInteractive -AcceptMirrorKey -RequireReferenceCredential -SkipValidation -Confirm:$false `
@@ -209,8 +209,8 @@ guestSequence:
         [void](New-Item -ItemType Directory -Path (Split-Path $configPath) -Force)
         Set-Content -LiteralPath $configPath -Value 'repositories: {projectUrl: "file:///operator/custom-project"}'
         $before = Get-Content -LiteralPath $configPath -Raw
-        Mock -ModuleName Test.ConfigServiceSync Get-HostType { 'host.ubuntu.kvm' }
-        Mock -ModuleName Test.ConfigServiceSync Get-ConfigSyncReferenceConfig {
+        Mock -ModuleName Test.HostConfigSync Get-HostPlatform { 'host.ubuntu.kvm' }
+        Mock -ModuleName Test.HostConfigSync Get-ConfigSyncReferenceConfig {
             @{
                 repositories = @{ mirror = @{ verificationPublicKeys = @($mirrorKey) } }
                 networkStorage = @{
@@ -219,7 +219,7 @@ guestSequence:
                 }
             }
         }
-        Mock -ModuleName Test.ConfigServiceSync Sync-ConfigSyncVaultCredential {
+        Mock -ModuleName Test.HostConfigSync Sync-StorageCredential {
             [pscustomobject]@{ User = 'lab-pool'; Converged = $true }
         }
         {
@@ -234,7 +234,7 @@ guestSequence:
 
 Describe 'Syzygy reference transport' {
     It 'bypasses proxies and redirects for reference aliases and NAS credential reads' {
-        Mock -ModuleName Test.ConfigServiceSync Invoke-WebRequest {
+        Mock -ModuleName Test.HostConfigSync Invoke-WebRequest {
             [pscustomobject]@{ StatusCode = 404; Content = '{"ok":false,"error":"fixture-secret"}' }
         }
         $aliases = @(Get-ConfigSyncReferenceAliasMap -ReferenceHost reference -Direct 3>&1)
@@ -243,12 +243,12 @@ Describe 'Syzygy reference transport' {
         $probe.Ready | Should -BeFalse
         $credential.Ok | Should -BeFalse
         "$aliases $($probe.Error) $($credential.Error)" | Should -Not -Match 'fixture-secret|fixture-key'
-        Should -Invoke -ModuleName Test.ConfigServiceSync Invoke-WebRequest -Exactly -Times 3 -ParameterFilter {
+        Should -Invoke -ModuleName Test.HostConfigSync Invoke-WebRequest -Exactly -Times 3 -ParameterFilter {
             $NoProxy -and $MaximumRedirection -eq 0 -and ([uri]$Uri).Host -eq 'reference'
         }
 
         $legacy = Request-ConfigSyncVaultCredential -ReferenceHost reference -User 'lab-pool' -Token 'fixture-key'
         $legacy.Error | Should -Match 'fixture-secret'
-        Should -Invoke -ModuleName Test.ConfigServiceSync Invoke-WebRequest -Exactly -Times 1 -ParameterFilter { -not $NoProxy }
+        Should -Invoke -ModuleName Test.HostConfigSync Invoke-WebRequest -Exactly -Times 1 -ParameterFilter { -not $NoProxy }
     }
 }

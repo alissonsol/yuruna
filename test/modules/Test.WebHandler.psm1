@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4282f2f0-9e32-4d56-aee8-eebcf054b7a1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@
 # step ends in one account (Set-StepWebFailure) and a $false return; an
 # exception that left a handler would be filed as a thrown handler instead.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
-Import-Module (Join-Path $PSScriptRoot 'Test.SequenceAction.psm1') -Force -DisableNameChecking -Global
+Import-Module (Join-Path $PSScriptRoot 'Test.Action.psm1') -Force -DisableNameChecking -Global
 Import-Module (Join-Path $PSScriptRoot 'Test.SequenceFailureState.psm1') -Force -Global
 
 # --- REGION: Shared handler steps
@@ -152,7 +152,7 @@ function Complete-WebVerbFailure {
     if ($kind -eq 'transport') {
         $entry = Get-GuestWebSession -VMName $Context.VMName
         if ($null -ne $entry) {
-            $health = Test-GuestWebSession -Session $entry
+            $health = Get-GuestWebSessionStatus -Session $entry
             if ($health.Code -eq 'browser-exited') { $detail = "browser exited: $detail" }
         }
     }
@@ -222,7 +222,7 @@ Register-SequenceAction -Name 'webOpen' -ReplaySafety 'state-changing' -HostIORe
             }
             Write-Debug "      webOpen: $url"
             $entry = Get-GuestWebSession -VMName $c.VMName
-            if ($null -eq $entry -or -not (Test-GuestWebSession -Session $entry).Alive) {
+            if ($null -eq $entry -or -not (Get-GuestWebSessionStatus -Session $entry).Alive) {
                 $open = Open-GuestWebSession -VMName $c.VMName -GuestKey $c.GuestKey -OwnerID ([string]$c.SequenceInvocationId) -DeadlineUtc $deadline -Effect $effect
                 if (-not $open.Ok) { throw (New-WebFailureException -Kind $open.Kind -Detail $open.Detail) }
                 $entry = $open.Session
@@ -401,5 +401,5 @@ Register-SequenceAction -Name 'webClose' -ReplaySafety 'state-changing' -HostIOR
     }
 
 # No Export-ModuleMember: the public surface of this module is the
-# Register-SequenceAction calls above, which write into the Test.SequenceAction
+# Register-SequenceAction calls above, which write into the Test.Action
 # registry the engine reads.

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ef1927-b8ef-4eaa-b7e6-2dd5a5a5af5f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -66,7 +66,7 @@ function Test-PoolControlServiceHost {
         have a caching proxy in its environment that would neither reach
         it nor be meant to.
     .PARAMETER Address
-        Host name, IP literal, or host:port authority of the pool control
+        Hostname, IP literal, or host:port authority of the pool control
         service. A bare address is probed on the daemon's default port (80); an
         authority that already carries a port -- the UTM Shared-NAT forward, for
         instance -- is used verbatim.

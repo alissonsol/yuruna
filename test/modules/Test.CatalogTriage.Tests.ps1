@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ca1dd9-3a18-467e-94a5-26a3b73501e2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -50,7 +50,7 @@ Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameCh
 
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
 $script:Tool = Join-Path $script:RepoRoot 'tools/Invoke-CatalogTriage.ps1'
-$script:InventoryTool = Join-Path $script:RepoRoot 'tools/Invoke-DomainInventory.ps1'
+$script:InventoryTool = Join-Path $script:RepoRoot 'tools/Get-TranslationInventory.ps1'
 $script:InventoryPath = Join-Path $script:RepoRoot 'globalization/manifests/domain-inventory.json'
 
 # The fixture sources. Each literal below is here for one verdict, so a rule
@@ -391,7 +391,7 @@ Describe 'the candidate set is the inventory set' {
         Assert-NoFinding $findings 'the candidate definition has forked'
 
         $source = [IO.File]::ReadAllText($script:Tool)
-        Assert-Match -Pattern 'Invoke-DomainInventory\.ps1' -Actual $source `
+        Assert-Match -Pattern 'Get-TranslationInventory\.ps1' -Actual $source `
             'the triage does not read the inventory it must agree with'
     }
 

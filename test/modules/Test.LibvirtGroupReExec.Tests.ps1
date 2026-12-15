@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 423d18da-7e97-4117-9ac0-6c6e5a592415
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -55,7 +55,7 @@ BeforeAll {
             ExitCode = if ($TimedOut) { 124 } elseif ($NotStarted) { -1 } else { $ExitCode }
             StdOut = $StdOut; StdErr = ''; TimedOut = [bool]$TimedOut; Started = -not $NotStarted
             DrainTimedOut = [bool]$DrainTimedOut; KillFailed = [bool]$KillFailed; OutputTruncated = [bool]$OutputTruncated
-            ElapsedMs = 1; DeadlineExhausted = $false; ProcessId = 1
+            ElapsedMs = 1; DeadlineExhausted = $false; ProcessID = 1
         }
     }
 
@@ -92,8 +92,8 @@ Describe 'Test-LibvirtGroupReExecNeeded -- a decision with no side effects' {
 
     It 'needs nothing, and probes nothing, off Ubuntu KVM' {
         Mock -ModuleName Test.HostDetection Invoke-BoundedNativeCommand { throw 'no probe expected' }
-        foreach ($hostType in @('host.macos.utm', 'host.windows.hyper-v')) {
-            $d = Test-LibvirtGroupReExecNeeded -HostType $hostType
+        foreach ($hostPlatform in @('host.macos.utm', 'host.windows.hyper-v')) {
+            $d = Test-LibvirtGroupReExecNeeded -HostPlatform $hostPlatform
             $d.Needed | Should -Be $false
             $d.Reason | Should -Be 'not-kvm'
         }
@@ -103,20 +103,20 @@ Describe 'Test-LibvirtGroupReExecNeeded -- a decision with no side effects' {
     It 'needs nothing inside an existing relaunch' {
         Mock -ModuleName Test.HostDetection Invoke-BoundedNativeCommand { throw 'no probe expected' }
         $env:YURUNA_SG_RELAUNCH = '1'
-        $d = Test-LibvirtGroupReExecNeeded -HostType 'host.ubuntu.kvm'
+        $d = Test-LibvirtGroupReExecNeeded -HostPlatform 'host.ubuntu.kvm'
         $d.Reason | Should -Be 'already-relaunched'
     }
 
     It 'reports probe-failed, never a guess, when the group probe does not answer' {
         foreach ($idResult in @((Get-FakeBoundedResult -TimedOut), (Get-FakeBoundedResult -NotStarted), (Get-FakeBoundedResult -ExitCode 1))) {
             Mock -ModuleName Test.HostDetection Invoke-BoundedNativeCommand { $idResult }.GetNewClosure() -ParameterFilter { $FilePath -eq 'id' }
-            $d = Test-LibvirtGroupReExecNeeded -HostType 'host.ubuntu.kvm'
+            $d = Test-LibvirtGroupReExecNeeded -HostPlatform 'host.ubuntu.kvm'
             $d.Needed | Should -Be $false
             $d.Reason | Should -Be 'probe-failed'
         }
         Mock -ModuleName Test.HostDetection Invoke-BoundedNativeCommand { Get-FakeBoundedResult -StdOut 'users kvm' } -ParameterFilter { $FilePath -eq 'id' }
         Mock -ModuleName Test.HostDetection Invoke-BoundedNativeCommand { Get-FakeBoundedResult -TimedOut } -ParameterFilter { $FilePath -eq 'getent' }
-        (Test-LibvirtGroupReExecNeeded -HostType 'host.ubuntu.kvm').Reason | Should -Be 'probe-failed'
+        (Test-LibvirtGroupReExecNeeded -HostPlatform 'host.ubuntu.kvm').Reason | Should -Be 'probe-failed'
     }
 
     It 'reports probe-failed for partial output, even with a clean exit code' {
@@ -129,7 +129,7 @@ Describe 'Test-LibvirtGroupReExecNeeded -- a decision with no side effects' {
         )
         foreach ($idResult in $partialID) {
             Mock -ModuleName Test.HostDetection Invoke-BoundedNativeCommand { $idResult }.GetNewClosure() -ParameterFilter { $FilePath -eq 'id' }
-            (Test-LibvirtGroupReExecNeeded -HostType 'host.ubuntu.kvm').Reason | Should -Be 'probe-failed'
+            (Test-LibvirtGroupReExecNeeded -HostPlatform 'host.ubuntu.kvm').Reason | Should -Be 'probe-failed'
         }
         Mock -ModuleName Test.HostDetection Invoke-BoundedNativeCommand { Get-FakeBoundedResult -StdOut 'users kvm' } -ParameterFilter { $FilePath -eq 'id' }
         $member = "libvirt:x:973:$($script:User)"
@@ -141,21 +141,21 @@ Describe 'Test-LibvirtGroupReExecNeeded -- a decision with no side effects' {
         )
         foreach ($getentResult in $partialGetent) {
             Mock -ModuleName Test.HostDetection Invoke-BoundedNativeCommand { $getentResult }.GetNewClosure() -ParameterFilter { $FilePath -eq 'getent' }
-            (Test-LibvirtGroupReExecNeeded -HostType 'host.ubuntu.kvm').Reason | Should -Be 'probe-failed'
+            (Test-LibvirtGroupReExecNeeded -HostPlatform 'host.ubuntu.kvm').Reason | Should -Be 'probe-failed'
         }
     }
 
     It 'needs nothing when libvirt is already in the running group set' {
         Mock -ModuleName Test.HostDetection Invoke-BoundedNativeCommand { Get-FakeBoundedResult -StdOut "users libvirt kvm`n" } -ParameterFilter { $FilePath -eq 'id' }
-        (Test-LibvirtGroupReExecNeeded -HostType 'host.ubuntu.kvm').Reason | Should -Be 'in-active-set'
+        (Test-LibvirtGroupReExecNeeded -HostPlatform 'host.ubuntu.kvm').Reason | Should -Be 'in-active-set'
     }
 
     It 'needs nothing when the user is not a libvirt member or the group does not exist' {
         Mock -ModuleName Test.HostDetection Invoke-BoundedNativeCommand { Get-FakeBoundedResult -StdOut 'users kvm' } -ParameterFilter { $FilePath -eq 'id' }
         Mock -ModuleName Test.HostDetection Invoke-BoundedNativeCommand { Get-FakeBoundedResult -StdOut 'libvirt:x:973:someone,other' } -ParameterFilter { $FilePath -eq 'getent' }
-        (Test-LibvirtGroupReExecNeeded -HostType 'host.ubuntu.kvm').Reason | Should -Be 'not-member'
+        (Test-LibvirtGroupReExecNeeded -HostPlatform 'host.ubuntu.kvm').Reason | Should -Be 'not-member'
         Mock -ModuleName Test.HostDetection Invoke-BoundedNativeCommand { Get-FakeBoundedResult -ExitCode 2 } -ParameterFilter { $FilePath -eq 'getent' }
-        (Test-LibvirtGroupReExecNeeded -HostType 'host.ubuntu.kvm').Reason | Should -Be 'not-member'
+        (Test-LibvirtGroupReExecNeeded -HostPlatform 'host.ubuntu.kvm').Reason | Should -Be 'not-member'
     }
 
     It 'needs a relaunch for a member whose shell predates the membership, when sg exists' {
@@ -164,11 +164,11 @@ Describe 'Test-LibvirtGroupReExecNeeded -- a decision with no side effects' {
         Mock -ModuleName Test.HostDetection Invoke-BoundedNativeCommand { Get-FakeBoundedResult -StdOut 'users kvm' } -ParameterFilter { $FilePath -eq 'id' }
         Mock -ModuleName Test.HostDetection Invoke-BoundedNativeCommand { $getentResult }.GetNewClosure() -ParameterFilter { $FilePath -eq 'getent' }
         Mock -ModuleName Test.HostDetection Get-Command { [pscustomobject]@{ Name = 'sg'; Source = '/usr/bin/sg' } } -ParameterFilter { $Name -eq 'sg' }
-        $d = Test-LibvirtGroupReExecNeeded -HostType 'host.ubuntu.kvm'
+        $d = Test-LibvirtGroupReExecNeeded -HostPlatform 'host.ubuntu.kvm'
         $d.Needed | Should -Be $true
         $d.Reason | Should -Be 'relaunch-required'
         Mock -ModuleName Test.HostDetection Get-Command { $null } -ParameterFilter { $Name -eq 'sg' }
-        (Test-LibvirtGroupReExecNeeded -HostType 'host.ubuntu.kvm').Reason | Should -Be 'no-sg'
+        (Test-LibvirtGroupReExecNeeded -HostPlatform 'host.ubuntu.kvm').Reason | Should -Be 'no-sg'
     }
 }
 
@@ -211,7 +211,7 @@ Describe 'ConvertTo-LibvirtRelaunchArgument -- parameters as command text' {
 
 Describe 'Invoke-LibvirtGroupReExecIfNeeded -- relaunch round trip' {
     It 'returns silently when no relaunch is needed' {
-        $output = @(Invoke-LibvirtGroupReExecIfNeeded -HostType 'host.macos.utm' -ScriptPath $PSCommandPath -BoundParameters @{ Name = 'x' })
+        $output = @(Invoke-LibvirtGroupReExecIfNeeded -HostPlatform 'host.macos.utm' -ScriptPath $PSCommandPath -BoundParameters @{ Name = 'x' })
         $output.Count | Should -Be 0
     }
 
@@ -236,7 +236,7 @@ if (-not `$env:YURUNA_SG_RELAUNCH) {
     # A computed value is added to a copy; assigning it in the script
     # would not put it in `$PSBoundParameters.
     `$forward['DeadlineTickMs'] = [long]3000000123
-    Invoke-LibvirtGroupReExecIfNeeded -HostType 'host.ubuntu.kvm' -ScriptPath `$PSCommandPath -BoundParameters `$forward
+    Invoke-LibvirtGroupReExecIfNeeded -HostPlatform 'host.ubuntu.kvm' -ScriptPath `$PSCommandPath -BoundParameters `$forward
     Write-Output 'NOT-RELAUNCHED'
     exit 3
 }
@@ -305,7 +305,7 @@ Import-Module '$commonPath' -DisableNameChecking
 if (-not `$env:YURUNA_SG_RELAUNCH) {
     [IO.File]::WriteAllText('$($parentRecord -replace "'", "''")', [string](Test-YurunaCanPrompt))
     Import-Module '$modulePath' -DisableNameChecking
-    Invoke-LibvirtGroupReExecIfNeeded -HostType 'host.ubuntu.kvm' -ScriptPath `$PSCommandPath -BoundParameters @{}
+    Invoke-LibvirtGroupReExecIfNeeded -HostPlatform 'host.ubuntu.kvm' -ScriptPath `$PSCommandPath -BoundParameters @{}
     exit 3
 }
 [IO.File]::WriteAllText('$($childRecord -replace "'", "''")', [string](Test-YurunaCanPrompt))
@@ -347,7 +347,7 @@ exit 7
             }
             $trace = Join-Path $dir 'sg.trace'
             $modulePath = $script:ModulePath -replace "'", "''"
-            $command = "Import-Module '$modulePath' -DisableNameChecking; Invoke-LibvirtGroupReExecIfNeeded -HostType 'host.ubuntu.kvm' -ScriptPath '/nonexistent/x.ps1' -BoundParameters @{ Policy = @{ tier = 'restart' } }; exit 0"
+            $command = "Import-Module '$modulePath' -DisableNameChecking; Invoke-LibvirtGroupReExecIfNeeded -HostPlatform 'host.ubuntu.kvm' -ScriptPath '/nonexistent/x.ps1' -BoundParameters @{ Policy = @{ tier = 'restart' } }; exit 0"
             $r = Invoke-BoundedNativeCommand -FilePath $script:Pwsh -TimeoutSeconds 90 `
                 -Environment @{ PATH = "${bin}:$($env:PATH)"; SG_TRACE = $trace; USER = $script:User } `
                 -ArgumentList @('-NoProfile', '-NonInteractive', '-Command', $command)

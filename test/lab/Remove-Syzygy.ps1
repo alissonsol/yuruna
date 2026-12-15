@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c44c90-c97c-4429-b655-9325c8a6aa34
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -60,10 +60,11 @@ function Get-SyzygyRemovalTier {
         [string]$LocalParent)
 
     $kinds = @('pool', 'stash')
-    if ($LocalParent -and $Storage['imagesStorageNetworkPath']) { $kinds += 'images' }
+    if ($LocalParent -and $Storage['imageStorageNetworkPath']) { $kinds += 'images' }
     foreach ($kind in $kinds) {
         $leaf = "yuruna.$kind"
-        $raw = ([string]$Storage["${kind}StorageNetworkPath"]).Trim()
+        $prefix = if ($kind -eq 'images') { 'imageStorage' } else { "${kind}Storage" }
+        $raw = ([string]$Storage["${prefix}NetworkPath"]).Trim()
         if ($LocalParent) {
             $lab = [IO.Path]::GetFullPath([IO.Path]::Combine($LocalParent, $Folder))
             [pscustomobject]@{ Kind = $kind; Leaf = $leaf; Parent = $LocalParent; LabTarget = $lab
@@ -80,8 +81,7 @@ function Get-SyzygyRemovalTier {
         }
         $parent = $target.Substring(0, $target.Length - $suffix.Length)
         if ($parent -notmatch '^//[^/@]+/[^/]+(?:/[^/]+)*$') { throw "The saved $kind NAS path has no parent share before '$suffix'." }
-        $accountKey = if ($kind -eq 'images') { 'imagesStorageNetworkUser' } else { "${kind}StorageSmbAccount" }
-        $user = ([string]$Storage[$accountKey]).Trim()
+        $user = ([string]$Storage["${prefix}SmbAccount"]).Trim()
         if (-not $user) { throw "The saved $kind NAS account is missing. Configure the account before running Remove-Syzygy.ps1." }
         $parts = $parent.TrimStart('/').Split('/', 3)
         [pscustomobject]@{ Kind = $kind; Leaf = $leaf; Parent = $parent; LabTarget = "$parent/$Folder"; Target = $target
@@ -249,14 +249,14 @@ function Get-SyzygyRemovalState {
     $tree = Join-Path $lab $Entry.Leaf
     $treeExists = $labExists -and (Test-SyzygyDirectoryComponent -Path $tree)
     if ($Entry.Kind -eq 'images') {
-        $platform = Get-LocalLabStoragePlatform
+        $platform = Get-LocalLabStorageOS
         if ((Get-LocalLabStorageShareName -NetworkPath $Entry.PublishedPath) -ine $Entry.Leaf) {
             throw "The saved local images path '$($Entry.PublishedPath)' does not name the $($Entry.Leaf) share."
         }
         $published = Get-LocalLabStorageSharePath -ShareName $Entry.Leaf -Platform $platform
         $comparison = if ($platform -eq 'windows') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
         if ($published -and -not [string]::Equals($published, $Entry.Target, $comparison)) {
-            throw "Local images share '$($Entry.PublishedPath)' publishes '$published' instead of the approved path '$($Entry.Target)'."
+            throw "Local image storage '$($Entry.PublishedPath)' publishes '$published' instead of the approved path '$($Entry.Target)'."
         }
     }
     $tag = if ($treeExists) { Get-SyzygyVerifiedTag -Path $tree }
@@ -269,9 +269,9 @@ function Get-SyzygyRemovalState {
 
 function Assert-SyzygyGuestsStopped {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$RepoRoot, [Parameter(Mandatory)][string]$HostType)
+    param([Parameter(Mandatory)][string]$RepoRoot, [Parameter(Mandatory)][string]$HostPlatform)
 
-    $active = @(Get-SyzygyActiveServiceVM -RepoRoot $RepoRoot -HostType $HostType)
+    $active = @(Get-SyzygyActiveServiceVM -RepoRoot $RepoRoot -HostPlatform $HostPlatform)
     if ($active.Count) {
         throw "Syzygy service VMs are still active: $($active.VMName -join ', '). No LabFolder was removed."
     }
@@ -425,7 +425,7 @@ function Get-SyzygyRecentPoolHost {
     <# .SYNOPSIS
     The Pool hosts whose identity record in the approved pool tier was recently refreshed.
     .DESCRIPTION
-    A Pool host rewrites <tier>/hosts/info.<hostId>.yml after each cycle it
+    A Pool host rewrites <tier>/hosts/info.<hostID>.yml after each cycle it
     copies to the share. Best-effort: a record that cannot be read is skipped.
     #>
     [CmdletBinding()]
@@ -448,7 +448,7 @@ function Get-SyzygyRecentPoolHost {
         if (($NowUtc - $seen).TotalHours -gt $Hours) { continue }
         $id = if ($value.hostUuid) { $value.hostUuid } else { [IO.Path]::GetFileName($record) -replace '^info\.|\.yml$', '' }
         if (-not $found.ContainsKey($id) -or $found[$id].LastSeenUtc -lt $seen) {
-            $found[$id] = [pscustomobject]@{ HostId = $id; Hostname = $value.hostname; LastSeenUtc = $seen }
+            $found[$id] = [pscustomobject]@{ HostID = $id; Hostname = $value.hostname; LastSeenUtc = $seen }
         }
     }
     return @($found.Values | Sort-Object LastSeenUtc -Descending)
@@ -577,7 +577,7 @@ function Assert-SyzygySavedStorage {
     if ($current['networkStorage'] -isnot [Collections.IDictionary]) { throw 'The saved Syzygy storage settings changed during removal.' }
     foreach ($key in 'labFolder', 'labStorageRoot', 'poolStorageNetworkPath', 'poolStorageSmbAccount', 'poolStorageMountPoint',
         'stashStorageNetworkPath', 'stashStorageSmbAccount', 'stashStorageMountPoint',
-        'imagesStorageNetworkPath', 'imagesStorageNetworkUser', 'imagesStorageLocalPath') {
+        'imageStorageNetworkPath', 'imageStorageSmbAccount', 'imageStorageMountPoint') {
         if ([string]$current['networkStorage'][$key] -cne [string]$Storage[$key]) {
             throw "The saved Syzygy storage setting networkStorage.$key changed during removal. Review the settings and rerun Remove-Syzygy.ps1."
         }
@@ -605,7 +605,7 @@ if ($localParent) {
     if (-not $IsWindows -and $localParent.Contains('\')) { throw 'The saved local lab storage parent cannot contain a backslash on this platform.' }
     $localParent = [IO.Path]::GetFullPath($localParent)
 }
-$sharedImages = if (-not $localParent) { ([string]$storage['imagesStorageNetworkPath']).Trim() }
+$sharedImages = if (-not $localParent) { ([string]$storage['imageStorageNetworkPath']).Trim() }
 if ($sharedImages) {
     Assert-YurunaImagesNasPath -NetworkPath $sharedImages -Storage $storage
 }
@@ -632,15 +632,15 @@ if ($WhatIfPreference) {
 # --- REGION: Elevation check
 if (-not (Test-YurunaCanPrompt)) { throw 'Removing Syzygy storage requires an interactive terminal.' }
 if ($IsWindows) {
-    if (-not (Yuruna.Common\Test-IsAdministrator)) { throw 'Remove-Syzygy.ps1 requires Administrator rights on Windows. Open PowerShell with Run as Administrator and rerun the command.' }
+    if (-not (Yuruna.Common\Test-AdministratorAccess)) { throw 'Remove-Syzygy.ps1 requires Administrator rights on Windows. Open PowerShell with Run as Administrator and rerun the command.' }
 } elseif (-not (Initialize-SudoCache -ShowWhenAuthorized -Reasons @('stop the Syzygy service VMs, mount lab storage, and remove local LabFolder trees'))) {
     throw 'Sudo authorization is required for Syzygy teardown.'
 }
 
 # --- REGION: Confirm removal
 # An unattended libvirt group relaunch cannot collect the destructive confirmation.
-$hostType = Get-HostType
-$active = @(Get-SyzygyActiveServiceVM -RepoRoot $repoRoot -HostType $hostType)
+$hostPlatform = Get-HostPlatform
+$active = @(Get-SyzygyActiveServiceVM -RepoRoot $repoRoot -HostPlatform $hostPlatform)
 if ($active.Count) {
     Write-Information 'Active Syzygy service VMs and their files to remove:' -InformationAction Continue
     foreach ($vm in $active) { Write-Information "  $($vm.VMName)" -InformationAction Continue }
@@ -703,7 +703,7 @@ try {
             Write-Warning ('These Pool hosts used this LabFolder in the last 24 hours. A host that still has the pool share mounted ' +
                 'keeps the pool folder on the storage server until it releases the mount, so unmount the share on them first:')
             foreach ($poolHost in $poolHosts) {
-                Write-Information ("  {0} ({1}), last seen {2:yyyy-MM-dd HH:mm} UTC" -f $poolHost.Hostname, $poolHost.HostId, $poolHost.LastSeenUtc) -InformationAction Continue
+                Write-Information ("  {0} ({1}), last seen {2:yyyy-MM-dd HH:mm} UTC" -f $poolHost.Hostname, $poolHost.HostID, $poolHost.LastSeenUtc) -InformationAction Continue
             }
         }
     }
@@ -732,15 +732,15 @@ try {
     # --- REGION: Stop the active Syzygy service VMs
     Assert-SyzygySavedStorage -RepoRoot $repoRoot -Path $configPath -Storage $storage
     foreach ($entry in $tiers) { $null = Get-SyzygyRemovalState -Entry $entry -Folder $folder -Revalidate }
-    $currentActive = @(Get-SyzygyActiveServiceVM -RepoRoot $repoRoot -HostType $hostType)
+    $currentActive = @(Get-SyzygyActiveServiceVM -RepoRoot $repoRoot -HostPlatform $hostPlatform)
     $unapproved = @($currentActive | Where-Object { $_.VMName -cnotin $active.VMName })
     if ($unapproved.Count) {
         throw "Unapproved Syzygy service VMs became active during confirmation: $($unapproved.VMName -join ', '). No Syzygy VMs or storage were removed."
     }
     if ($currentActive.Count) {
-        Invoke-SyzygyServiceVMStop -RepoRoot $repoRoot -Target $currentActive -StopParameters @{ Confirm = $false }
+        Remove-SyzygyServiceVM -RepoRoot $repoRoot -Target $currentActive -StopParameters @{ Confirm = $false }
     }
-    Assert-SyzygyGuestsStopped -RepoRoot $repoRoot -HostType $hostType
+    Assert-SyzygyGuestsStopped -RepoRoot $repoRoot -HostPlatform $hostPlatform
     if ($active.Count) { Stop-SyzygyLocalService -RepoRoot $repoRoot -StopParameters @{ Confirm = $false } }
 
     # --- REGION: Release the affected mounts
@@ -761,7 +761,7 @@ try {
     $elevated = (-not $IsWindows -and [bool]$localParent)
     foreach ($entry in $tiers) {
         Assert-SyzygySavedStorage -RepoRoot $repoRoot -Path $configPath -Storage $storage
-        Assert-SyzygyGuestsStopped -RepoRoot $repoRoot -HostType $hostType
+        Assert-SyzygyGuestsStopped -RepoRoot $repoRoot -HostPlatform $hostPlatform
         $state = Get-SyzygyRemovalState -Entry $entry -Folder $folder -Revalidate
         try {
             if ($entry.Kind -eq 'images') {
@@ -784,7 +784,7 @@ try {
     foreach ($labTarget in $labTargets) {
         $entry = $tiers | Where-Object { $_.LabTarget -ceq $labTarget -and $_.ApprovedState.TreeExists } | Select-Object -First 1
         if (-not $entry) { continue }
-        Assert-SyzygyGuestsStopped -RepoRoot $repoRoot -HostType $hostType
+        Assert-SyzygyGuestsStopped -RepoRoot $repoRoot -HostPlatform $hostPlatform
         try {
             $lab = Resolve-SyzygyRemovalLabPath -Entry $entry -Folder $folder
             if (Test-SyzygyDirectoryComponent -Path $lab) {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e9bd8a-5257-4459-82a4-765455c96fe3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,7 +20,7 @@
 .SYNOPSIS
     CI gate: verify a target file is pure 7-bit ASCII with no UTF-8 BOM.
 .DESCRIPTION
-    The bootstrap installer `install/windows.hyper-v.ps1` runs through
+    The bootstrap installer `install/Install-YurunaHyperVHost.ps1` runs through
     PS 5.1's `irm | iex` pipeline, which parses byte-for-byte: a UTF-8
     BOM or any non-ASCII byte aborts at line 1 before the param block
     is reached.
@@ -38,7 +38,7 @@
 .PARAMETER Path
     One or more file paths to check. Wildcards allowed. Default: the
     canonical bootstrap installer
-    (`install/windows.hyper-v.ps1`, resolved relative to this script's
+    (`install/Install-YurunaHyperVHost.ps1`, resolved relative to this script's
     repo root).
 .PARAMETER Quiet
     Suppress per-file PASS lines; only failures and the final summary
@@ -53,7 +53,7 @@
 
 .EXAMPLE
     pwsh tools/Test-AsciiNoBom.ps1
-    # Checks install/windows.hyper-v.ps1; exits 0 / 1.
+    # Checks install/Install-YurunaHyperVHost.ps1; exits 0 / 1.
 
 .EXAMPLE
     pwsh tools/Test-AsciiNoBom.ps1 -Path 'install/*.ps1' -Quiet
@@ -95,7 +95,7 @@ if ($Bootstrap) {
     # as a separate positional value, so `-Path a b c` does not bind and a
     # caller that tried would silently check NOTHING and pass.
     $Path = @(
-        (Join-Path $RepoRoot 'install/windows.hyper-v.ps1'),
+        (Join-Path $RepoRoot 'install/Install-YurunaHyperVHost.ps1'),
         (Join-Path $RepoRoot 'install/ubuntu.kvm.sh'),
         (Join-Path $RepoRoot 'install/macos.utm.sh'),
         (Join-Path $RepoRoot 'guest/windows.11/*.ps1')
@@ -139,7 +139,7 @@ if (-not $Path -or $Path.Count -eq 0) {
     # bootstrap set the gate started with rather than checking nothing.
     if (-not $Path -or $Path.Count -eq 0) {
         $Path = @(
-            (Join-Path $RepoRoot 'install/windows.hyper-v.ps1'),
+            (Join-Path $RepoRoot 'install/Install-YurunaHyperVHost.ps1'),
             (Join-Path $RepoRoot 'install/ubuntu.kvm.sh'),
             (Join-Path $RepoRoot 'install/macos.utm.sh'),
             (Join-Path $RepoRoot 'guest/windows.11/*.ps1')

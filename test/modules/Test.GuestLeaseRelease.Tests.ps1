@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 421af4b2-1e1d-4a6c-80fe-e53a2fb240b8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -173,9 +173,9 @@ Describe 'the release itself survives running as root at shutdown' {
     }
 
     It 'is still callable the two ways it already had callers' {
-        # The sequence action invokes it by path with a verb; fetch-and-execute
+        # The action invokes it by path with a verb; fetch-and-execute
         # sources the file for network_diag. Neither may regress.
-        $script:NetLib | Should -Match '(?m)^\s*release\)\s*network_release' -Because 'the CLI verb is how the sequence action calls it'
+        $script:NetLib | Should -Match '(?m)^\s*release\)\s*network_release' -Because 'the CLI verb is how the action calls it'
         $script:NetLib | Should -Match '(?m)^\s*diag\)\s*network_diag'
     }
 }
@@ -184,7 +184,7 @@ Describe 'the host-side release, for the kills no shutdown unit sees' {
 
     BeforeAll {
         Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.VMUtility.psm1') -Force -DisableNameChecking
-        $script:InnerLoop = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'test/modules/Test.RunnerInnerLoop.psm1')
+        $script:InnerLoop = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'test/modules/Test.InnerRunner.psm1')
     }
 
     It 'counts an attempt that could not even start' {
@@ -213,10 +213,10 @@ Describe 'the host-side release, for the kills no shutdown unit sees' {
         # a clean cycle recycles the most addresses. It force-stops, so the
         # guest's own shutdown unit never runs and cannot stand in for this.
         $body = [regex]::Match($script:InnerLoop,
-            '(?s)# --- REGION: Stop and remove this guest VM before starting the next.*?(?=\n\})').Value
+            '(?s)# --- REGION: Stop and remove this guest before starting the next.*?(?=\n\})').Value
         $body | Should -Not -BeNullOrEmpty -Because 'the passing-guest teardown region must be findable'
         $releaseAt = $body.IndexOf('Invoke-GuestDhcpRelease')
-        $stopAt    = $body.IndexOf('Stop-VM -VMName $VMName -Force')
+        $stopAt    = $body.IndexOf('Stop-YurunaVM -VMName $VMName -Force')
         $releaseAt | Should -BeGreaterThan -1 -Because 'a passing guest must be asked for its lease'
         $stopAt    | Should -BeGreaterThan $releaseAt -Because 'asked while it is still running, not after the power is cut'
     }

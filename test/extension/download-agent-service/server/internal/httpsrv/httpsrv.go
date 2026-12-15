@@ -51,20 +51,20 @@ type Options struct {
 	// Images is the pool engine; nil leaves every image route answering 503.
 	Images ImageAPI
 
-	// AuthToken is the internal authentication key the mutating routes accept as
+	// InternalAuthenticationKey is the internal authentication key the mutating routes accept as
 	// a bearer for automation. The interactive way through the same gate is the
 	// dashboard's rotating lab token, which AggregatorURL validates. Neither
 	// configured means no mutation can be authorized, and the routes answer 503
 	// rather than running ungated.
-	AuthToken string
+	InternalAuthenticationKey string
 
 	// AggregatorURL validates a submitted lab token (and is reported by the
 	// status route). Empty leaves the bearer as the only way through the gate.
 	AggregatorURL string
 
-	// AllowedHostNames are the names, besides its addresses, host name and
+	// AllowedHostnames are the names, besides its addresses, hostname and
 	// localhost, that requests may carry in Host to reach this service.
-	AllowedHostNames []string
+	AllowedHostnames []string
 
 	// Carried for the status report only; the engine holds its own copies.
 	HostID   string
@@ -94,12 +94,12 @@ func New(opts Options) *Server {
 	s.pages = prepareLocalizedPages(opts.Language, opts.AllowPseudoLocale)
 	s.hostCheck = hostcheck.New(hostcheck.Options{
 		Language: opts.Language, AllowPseudoLocale: opts.AllowPseudoLocale,
-		Names: opts.AllowedHostNames,
+		Names: opts.AllowedHostnames,
 	})
 	s.gate = labgate.New(labgate.Options{
 		Language: opts.Language, AllowPseudoLocale: opts.AllowPseudoLocale,
 		AggregatorURL: opts.AggregatorURL,
-		BearerToken:   opts.AuthToken,
+		BearerToken:   opts.InternalAuthenticationKey,
 		ProofAudience: "svc-download-agent-service",
 		CookieName:    sessionCookie,
 		Audit:         s.auditUnlock,

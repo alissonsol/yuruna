@@ -58,7 +58,7 @@ func TestSeedHostStubLocked(t *testing.T) {
 	}
 
 	// (b) never clobbers an existing (possibly live) entry.
-	s.view().Hosts["42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] = &hostView{HostId: "42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", CurrentIP: "1.2.3.4", Reachable: true}
+	s.view().Hosts["42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] = &hostView{HostID: "42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", CurrentIP: "1.2.3.4", Reachable: true}
 	if s.seedHostStubLocked(s.view(), "42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "http://9.9.9.9:8080", now) {
 		t.Error("(b) seed must not overwrite an existing host")
 	}
@@ -66,12 +66,12 @@ func TestSeedHostStubLocked(t *testing.T) {
 		t.Errorf("(b) existing host mutated: %+v", got)
 	}
 
-	// (c) rejects empty hostId / unparseable-or-hostless baseURL.
+	// (c) rejects empty hostID / unparseable-or-hostless baseURL.
 	if s.seedHostStubLocked(s.view(), "42cccccccccccccccccccccccccccccc", "", now) {
 		t.Error("(c) empty baseURL must not seed")
 	}
 	if s.seedHostStubLocked(s.view(), "", "http://1.1.1.1:8080", now) {
-		t.Error("(c) empty hostId must not seed")
+		t.Error("(c) empty hostID must not seed")
 	}
 }
 
@@ -79,14 +79,14 @@ func TestApplyPresenceLines(t *testing.T) {
 	s := newPoolState("default", 8080)
 	now := time.Now().UTC()
 	// A live host already in the view must NOT be reseeded (seed never clobbers).
-	s.view().Hosts["42live1111111111111111111111111"] = &hostView{HostId: "42live1111111111111111111111111", CurrentIP: "1.1.1.1", Reachable: true}
+	s.view().Hosts["42live1111111111111111111111111"] = &hostView{HostID: "42live1111111111111111111111111", CurrentIP: "1.1.1.1", Reachable: true}
 
 	hostA := [][2]string{ // newest-first within a stream: the first line wins
-		{"200", `{"hostId":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","baseUrl":"http://10.0.0.9:8080"}`},
-		{"100", `{"hostId":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","baseUrl":"http://10.0.0.1:8080"}`},
+		{"200", `{"hostID":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","baseUrl":"http://10.0.0.9:8080"}`},
+		{"100", `{"hostID":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","baseUrl":"http://10.0.0.1:8080"}`},
 	}
-	hostLive := [][2]string{{"150", `{"hostId":"42live1111111111111111111111111","baseUrl":"http://2.2.2.2:8080"}`}}
-	junk := [][2]string{{"50", `not-json`}, {"60", `{"hostId":"","baseUrl":"http://3.3.3.3:8080"}`}}
+	hostLive := [][2]string{{"150", `{"hostID":"42live1111111111111111111111111","baseUrl":"http://2.2.2.2:8080"}`}}
+	junk := [][2]string{{"50", `not-json`}, {"60", `{"hostID":"","baseUrl":"http://3.3.3.3:8080"}`}}
 
 	if n := s.applyPresenceLines([][][2]string{hostA, hostLive, junk}, now); n != 1 {
 		t.Fatalf("seeded = %d, want 1 (only hostA is new + valid)", n)
@@ -114,7 +114,7 @@ func TestPushPresence(t *testing.T) {
 	}
 	// Stream labels are unescaped; the line body is a JSON-escaped string, so assert
 	// the baseUrl by its (escape-agnostic) value.
-	for _, want := range []string{`"src":"presence"`, `"pool":"default"`, `"hostId":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"`, `192.168.7.13:8080`} {
+	for _, want := range []string{`"src":"presence"`, `"pool":"default"`, `"hostID":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"`, `192.168.7.13:8080`} {
 		if !strings.Contains(got[0], want) {
 			t.Errorf("presence push body missing %s\nbody: %s", want, got[0])
 		}
@@ -149,7 +149,7 @@ func TestRehydrateFromLokiSeedsHostIPs(t *testing.T) {
 	const hid = "42512149e3dc437ca677a40828382528"
 	ts := fmt.Sprintf("%d", time.Now().Add(-time.Hour).UnixNano())
 	srv := fakeLokiQuery([][2]string{
-		{ts, `{"hostId":"` + hid + `","cycleStartTimeUtc":"c1","overallStatus":"pass","baseUrl":"http://192.168.7.13:8080"}`},
+		{ts, `{"hostID":"` + hid + `","cycleStartTimeUtc":"c1","overallStatus":"pass","baseUrl":"http://192.168.7.13:8080"}`},
 	})
 	defer srv.Close()
 
@@ -175,7 +175,7 @@ func TestRehydrateHostPresenceFromLokiSeeds(t *testing.T) {
 	const hid = "4253419c1f0b45a08260f36a1521a857"
 	ts := fmt.Sprintf("%d", time.Now().Add(-2*time.Hour).UnixNano())
 	srv := fakeLokiQuery([][2]string{
-		{ts, `{"hostId":"` + hid + `","baseUrl":"http://192.168.7.42:8080"}`},
+		{ts, `{"hostID":"` + hid + `","baseUrl":"http://192.168.7.42:8080"}`},
 	})
 	defer srv.Close()
 

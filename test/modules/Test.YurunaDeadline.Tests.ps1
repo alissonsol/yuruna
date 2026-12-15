@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4283b84a-0c5e-4ccf-8c92-c06369c4060f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -39,7 +39,7 @@ Describe 'New-YurunaDeadline / Get-YurunaDeadlineRemainingMs -- injected clock' 
     It 'reports the full budget at tick zero and counts down exactly as the injected clock advances' {
         $tick  = [ref]1000L
         $clock = { $tick.Value }.GetNewClosure()
-        $d = New-YurunaDeadline -TotalMilliseconds 1000 -ClockTicks $clock
+        $d = New-YurunaDeadline -TotalMs 1000 -ClockTicks $clock
         (Get-YurunaDeadlineRemainingMs -Deadline $d) | Should -Be 1000
 
         $tick.Value = 1500L
@@ -53,13 +53,13 @@ Describe 'New-YurunaDeadline / Get-YurunaDeadlineRemainingMs -- injected clock' 
     It 'floors remaining at zero rather than going negative once past expiry' {
         $tick  = [ref]0L
         $clock = { $tick.Value }.GetNewClosure()
-        $d = New-YurunaDeadline -TotalMilliseconds 1000 -ClockTicks $clock
+        $d = New-YurunaDeadline -TotalMs 1000 -ClockTicks $clock
         $tick.Value = 50000L
         (Get-YurunaDeadlineRemainingMs -Deadline $d) | Should -Be 0
     }
 
     It 'accepts a zero budget as already expired, not an error' {
-        $d = New-YurunaDeadline -TotalMilliseconds 0
+        $d = New-YurunaDeadline -TotalMs 0
         (Test-YurunaDeadlineExpired -Deadline $d) | Should -Be $true
     }
 }
@@ -68,7 +68,7 @@ Describe 'New-YurunaDeadlineFromExpiry -- cross-process reconstruction' {
     It 'reconstructs the same remaining time from the plain ExpiryTick a process boundary would carry' {
         $tick  = [ref]10000L
         $clock = { $tick.Value }.GetNewClosure()
-        $original = New-YurunaDeadline -TotalMilliseconds 5000 -ClockTicks $clock
+        $original = New-YurunaDeadline -TotalMs 5000 -ClockTicks $clock
 
         # This is the one value allowed to cross a process boundary.
         $wireValue = $original.ExpiryTick
@@ -80,7 +80,7 @@ Describe 'New-YurunaDeadlineFromExpiry -- cross-process reconstruction' {
     }
 
     It 'defaults to the real boot-relative clock when no clock is injected' {
-        $d = New-YurunaDeadline -TotalMilliseconds 60000
+        $d = New-YurunaDeadline -TotalMs 60000
         $remaining = Get-YurunaDeadlineRemainingMs -Deadline $d
         $remaining | Should -BeGreaterThan 55000
         $remaining | Should -BeLessOrEqual 60000
@@ -91,21 +91,21 @@ Describe 'Get-YurunaDeadlineBoundedSeconds -- never hands a native call 0 or a f
     It 'returns $null once less than one full second remains' {
         $tick  = [ref]0L
         $clock = { $tick.Value }.GetNewClosure()
-        $d = New-YurunaDeadline -TotalMilliseconds 800 -ClockTicks $clock
+        $d = New-YurunaDeadline -TotalMs 800 -ClockTicks $clock
         (Get-YurunaDeadlineBoundedSeconds -Deadline $d) | Should -BeNullOrEmpty
     }
 
     It 'floors a fractional remainder down rather than rounding up past the real deadline' {
         $tick  = [ref]0L
         $clock = { $tick.Value }.GetNewClosure()
-        $d = New-YurunaDeadline -TotalMilliseconds 2900 -ClockTicks $clock
+        $d = New-YurunaDeadline -TotalMs 2900 -ClockTicks $clock
         (Get-YurunaDeadlineBoundedSeconds -Deadline $d) | Should -Be 2
     }
 
     It 'clamps to a caller ceiling of 600s or 3600s' {
         $tick  = [ref]0L
         $clock = { $tick.Value }.GetNewClosure()
-        $d = New-YurunaDeadline -TotalMilliseconds 900000 -ClockTicks $clock   # 900s
+        $d = New-YurunaDeadline -TotalMs 900000 -ClockTicks $clock   # 900s
         (Get-YurunaDeadlineBoundedSeconds -Deadline $d -Ceiling 600)  | Should -Be 600
         (Get-YurunaDeadlineBoundedSeconds -Deadline $d -Ceiling 3600) | Should -Be 900
     }
@@ -113,7 +113,7 @@ Describe 'Get-YurunaDeadlineBoundedSeconds -- never hands a native call 0 or a f
     It 'feeds directly into Invoke-BoundedNativeCommand without ever tripping its ValidateRange floor' {
         $tick  = [ref]0L
         $clock = { $tick.Value }.GetNewClosure()
-        $d = New-YurunaDeadline -TotalMilliseconds 3000 -ClockTicks $clock
+        $d = New-YurunaDeadline -TotalMs 3000 -ClockTicks $clock
         $seconds = Get-YurunaDeadlineBoundedSeconds -Deadline $d -Ceiling 3600
         { Invoke-BoundedNativeCommand -FilePath 'bash' -ArgumentList @('-c', 'exit 0') -TimeoutSeconds $seconds } |
             Should -Not -Throw
@@ -122,7 +122,7 @@ Describe 'Get-YurunaDeadlineBoundedSeconds -- never hands a native call 0 or a f
     It 'keeps a reserve back before counting whole seconds' {
         $tick  = [ref]0L
         $clock = { $tick.Value }.GetNewClosure()
-        $d = New-YurunaDeadline -TotalMilliseconds 10000 -ClockTicks $clock
+        $d = New-YurunaDeadline -TotalMs 10000 -ClockTicks $clock
         (Get-YurunaDeadlineBoundedSeconds -Deadline $d -ReserveMilliseconds 2500) | Should -Be 7
         (Get-YurunaDeadlineBoundedSeconds -Deadline $d -ReserveMilliseconds 9500) | Should -BeNullOrEmpty
         (Get-YurunaDeadlineBoundedSeconds -Deadline $d -ReserveMilliseconds 60000) | Should -BeNullOrEmpty -Because 'a reserve larger than the remainder leaves no usable time, never a negative count'
@@ -133,7 +133,7 @@ Describe 'New-YurunaDeadline -Parent -- phases carved from one budget' {
     It 'expires the reserve before its parent and inherits the parent''s clock' {
         $tick  = [ref]1000L
         $clock = { $tick.Value }.GetNewClosure()
-        $parent = New-YurunaDeadline -TotalMilliseconds 100000 -ClockTicks $clock
+        $parent = New-YurunaDeadline -TotalMs 100000 -ClockTicks $clock
         $child = New-YurunaDeadline -Parent $parent -ReserveMilliseconds 30000
         $child.ExpiryTick | Should -Be ($parent.ExpiryTick - 30000)
         (Get-YurunaDeadlineRemainingMs -Deadline $child) | Should -Be 70000
@@ -141,29 +141,29 @@ Describe 'New-YurunaDeadline -Parent -- phases carved from one budget' {
         (Get-YurunaDeadlineRemainingMs -Deadline $child) | Should -Be 10000 -Because 'the child reads the injected clock it inherited'
     }
 
-    It 'caps the child at TotalMilliseconds from now, never later than the parent' {
+    It 'caps the child at TotalMs from now, never later than the parent' {
         $tick  = [ref]0L
         $clock = { $tick.Value }.GetNewClosure()
-        $parent = New-YurunaDeadline -TotalMilliseconds 100000 -ClockTicks $clock
-        $short = New-YurunaDeadline -Parent $parent -TotalMilliseconds 20000
+        $parent = New-YurunaDeadline -TotalMs 100000 -ClockTicks $clock
+        $short = New-YurunaDeadline -Parent $parent -TotalMs 20000
         $short.ExpiryTick | Should -Be 20000
-        $long = New-YurunaDeadline -Parent $parent -TotalMilliseconds 500000
+        $long = New-YurunaDeadline -Parent $parent -TotalMs 500000
         $long.ExpiryTick | Should -Be $parent.ExpiryTick -Because 'a child can shorten its parent, never outlive it'
-        $both = New-YurunaDeadline -Parent $parent -ReserveMilliseconds 90000 -TotalMilliseconds 20000
+        $both = New-YurunaDeadline -Parent $parent -ReserveMilliseconds 90000 -TotalMs 20000
         $both.ExpiryTick | Should -Be 10000
     }
 
     It 'is already expired, not an error, when the parent is inside the reserve' {
         $tick  = [ref]0L
         $clock = { $tick.Value }.GetNewClosure()
-        $parent = New-YurunaDeadline -TotalMilliseconds 5000 -ClockTicks $clock
+        $parent = New-YurunaDeadline -TotalMs 5000 -ClockTicks $clock
         $child = New-YurunaDeadline -Parent $parent -ReserveMilliseconds 15000
         (Get-YurunaDeadlineRemainingMs -Deadline $child) | Should -Be 0
         (Test-YurunaDeadlineExpired -Deadline $child) | Should -Be $true
     }
 
     It 'saturates instead of overflowing on extreme budgets' {
-        $huge = New-YurunaDeadline -TotalMilliseconds ([long]::MaxValue)
+        $huge = New-YurunaDeadline -TotalMs ([long]::MaxValue)
         $huge.ExpiryTick | Should -Be ([long]::MaxValue)
         $child = New-YurunaDeadline -Parent $huge -ReserveMilliseconds ([long]::MaxValue)
         (Get-YurunaDeadlineRemainingMs -Deadline $child) | Should -BeGreaterOrEqual 0
@@ -176,17 +176,17 @@ Describe 'New-YurunaDeadline -Parent -- phases carved from one budget' {
         # the reconstruction clamps it to the 915-second total.
         $total = New-YurunaDeadlineFromExpiry -ExpiryTick 99999999 -MaximumMilliseconds 915000 -ClockTicks $clock
         $total.ExpiryTick | Should -Be 916000
-        $preAdmission = New-YurunaDeadline -Parent $total -TotalMilliseconds 60000
+        $preAdmission = New-YurunaDeadline -Parent $total -TotalMs 60000
         $preAdmission.ExpiryTick | Should -Be 61000
 
         # Admission at the latest moment pre-admission allows.
         $tick.Value = 61000L
         (Get-YurunaDeadlineRemainingMs -Deadline $preAdmission) | Should -Be 0
-        $ladder = New-YurunaDeadline -Parent $total -ReserveMilliseconds 255000 -TotalMilliseconds 600000
+        $ladder = New-YurunaDeadline -Parent $total -ReserveMilliseconds 255000 -TotalMs 600000
         $ladder.ExpiryTick | Should -Be 661000 -Because 'the ladder never eats into the convergence and reporting reserves'
 
         $tick.Value = $ladder.ExpiryTick
-        $convergence = New-YurunaDeadline -Parent $total -ReserveMilliseconds 15000 -TotalMilliseconds 240000
+        $convergence = New-YurunaDeadline -Parent $total -ReserveMilliseconds 15000 -TotalMs 240000
         $convergence.ExpiryTick | Should -Be 901000
 
         $tick.Value = $convergence.ExpiryTick
@@ -195,7 +195,7 @@ Describe 'New-YurunaDeadline -Parent -- phases carved from one budget' {
 
         # An early admission ends the ladder at its own 600-second cap instead.
         $tick.Value = 21000L
-        $earlyLadder = New-YurunaDeadline -Parent $total -ReserveMilliseconds 255000 -TotalMilliseconds 600000
+        $earlyLadder = New-YurunaDeadline -Parent $total -ReserveMilliseconds 255000 -TotalMs 600000
         $earlyLadder.ExpiryTick | Should -Be 621000
     }
 }
@@ -230,7 +230,7 @@ Describe 'Wait-YurunaDeadlineInterval -- never sleeps past the deadline' {
         $clock = { $tick.Value }.GetNewClosure()
         $slept = [System.Collections.Generic.List[int]]::new()
         $sleeper = { param($ms) $slept.Add($ms); $tick.Value += $ms }.GetNewClosure()
-        $d = New-YurunaDeadline -TotalMilliseconds 1200 -ClockTicks $clock
+        $d = New-YurunaDeadline -TotalMs 1200 -ClockTicks $clock
 
         (Wait-YurunaDeadlineInterval -Deadline $d -Milliseconds 500 -Sleep $sleeper) | Should -Be $true
         (Wait-YurunaDeadlineInterval -Deadline $d -Milliseconds 500 -Sleep $sleeper) | Should -Be $true
@@ -243,7 +243,7 @@ Describe 'Wait-YurunaDeadlineInterval -- never sleeps past the deadline' {
         $clock = { $tick.Value }.GetNewClosure()
         $calls = [ref]0
         $sleeper = { param($ms) $null = $ms; $calls.Value++ }.GetNewClosure()
-        $d = New-YurunaDeadline -TotalMilliseconds 1000 -ClockTicks $clock
+        $d = New-YurunaDeadline -TotalMs 1000 -ClockTicks $clock
         (Wait-YurunaDeadlineInterval -Deadline $d -Milliseconds 0 -Sleep $sleeper) | Should -Be $true
         $tick.Value = 5000L
         (Wait-YurunaDeadlineInterval -Deadline $d -Milliseconds 300 -Sleep $sleeper) | Should -Be $false
@@ -251,7 +251,7 @@ Describe 'Wait-YurunaDeadlineInterval -- never sleeps past the deadline' {
     }
 
     It 'waits for real when no sleeper is injected' {
-        $d = New-YurunaDeadline -TotalMilliseconds 60000
+        $d = New-YurunaDeadline -TotalMs 60000
         $sw = [Diagnostics.Stopwatch]::StartNew()
         (Wait-YurunaDeadlineInterval -Deadline $d -Milliseconds 150) | Should -Be $true
         $sw.ElapsedMilliseconds | Should -BeGreaterOrEqual 140

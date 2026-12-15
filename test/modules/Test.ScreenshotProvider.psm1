@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 424e571a-0f6b-4eef-b112-0794f8d85952
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,24 +34,24 @@ $script:Reg = New-YurunaRegistry -Name 'ScreenshotProvider' -AnchorVar 'YurunaSc
 function Register-ScreenshotProvider {
     <#
     .SYNOPSIS
-        Register a screenshot capturer script block for $HostType.
+        Register a screenshot capturer script block for $HostPlatform.
     .DESCRIPTION
         Stores the Capturer in the cross-module-eviction-safe global
-        registry so Invoke-ScreenshotProvider can dispatch by HostType
+        registry so Invoke-ScreenshotProvider can dispatch by HostPlatform
         without re-importing Test.Transport's per-host backend.
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][scriptblock]$Capturer
     )
-    & $script:Reg.Register $HostType $Capturer
+    & $script:Reg.Register $HostPlatform $Capturer
 }
 
 function Test-ScreenshotProviderAvailable {
     <#
     .SYNOPSIS
-        Returns $true when a screenshot provider is registered for $HostType.
+        Returns $true when a screenshot provider is registered for $HostPlatform.
     .DESCRIPTION
         Lets the startup capability matrix flag a gap before Wait-ForText
         falls back to Get-VMScreenshot's legacy contract for a host that
@@ -59,34 +59,34 @@ function Test-ScreenshotProviderAvailable {
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([Parameter(Mandatory)][string]$HostType)
-    return [bool](& $script:Reg.Has $HostType)
+    param([Parameter(Mandatory)][string]$HostPlatform)
+    return [bool](& $script:Reg.Has $HostPlatform)
 }
 
 function Invoke-ScreenshotProvider {
     <#
     .SYNOPSIS
         Dispatch a screenshot capture to the registered provider for
-        $HostType. Throws when unregistered; callers fall back to
+        $HostPlatform. Throws when unregistered; callers fall back to
         Get-VMScreenshot (the legacy contract).
     #>
     [CmdletBinding()]
     [OutputType([bool])]
     param(
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][hashtable]$Arguments
     )
-    if (-not (& $script:Reg.Has $HostType)) {
-        throw "Screenshot provider not registered for '$HostType'."
+    if (-not (& $script:Reg.Has $HostPlatform)) {
+        throw "Screenshot provider not registered for '$HostPlatform'."
     }
-    return [bool](& (& $script:Reg.Get $HostType) $Arguments)
+    return [bool](& (& $script:Reg.Get $HostPlatform) $Arguments)
 }
 
 function Get-ScreenshotProviderMatrix {
     <#
     .SYNOPSIS
         Snapshot of registered screenshot providers as an ordered
-        dictionary keyed by host type.
+        dictionary keyed by host platform.
     .DESCRIPTION
         Used by the startup capability matrix to render which hosts
         have a fast-path screenshot capturer wired in.

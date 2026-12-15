@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4241b748-d045-41cb-81f6-f42876137267
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -170,7 +170,7 @@ Describe 'KVM screenshot fallback behavior' {
             Get-NativeResultFixture
         } -ParameterFilter { $FilePath -eq 'convert' }
         $capture = Get-VMScreenshot -VMName 'vm' -Source window -OutFile $script:OutFile
-        ($capture -is [hashtable]) | Should -BeTrue -Because 'Send-Click binds -Capture as [hashtable]; an ordered dictionary does not bind'
+        ($capture -is [hashtable]) | Should -BeTrue -Because 'Send-VMClick binds -Capture as [hashtable]; an ordered dictionary does not bind'
         $capture.ImagePath | Should -BeExactly $script:OutFile
         $capture.Width | Should -Be 1280
         $capture.Height | Should -Be 800
@@ -297,7 +297,7 @@ Describe 'KVM stable PNG conversion with actual ImageMagick' {
         }
         (Get-FileHash -LiteralPath ($original + '.rgb')).Hash | Should -BeExactly (Get-FileHash -LiteralPath ($frameA + '.rgb')).Hash
         $counter = @{ Count = 0 }
-        Register-OcrProvider -Name 'stable-kvm-frame-fixture' -Invoke { param($ImagePath); $null = $ImagePath; $counter.Count++; return 'unchanged screen' }.GetNewClosure() -IsAvailable { $true }
+        Register-OcrProvider -Name 'stable-kvm-frame-fixture' -Invoke { param($ImagePath); $null = $ImagePath; $counter.Count++; return 'unchanged screen' }.GetNewClosure() -AvailabilityProbe { $true }
         Clear-OcrResultCache
         Invoke-OcrProvider -Name 'stable-kvm-frame-fixture' -ImagePath $frameA | Should -BeExactly 'unchanged screen'
         Invoke-OcrProvider -Name 'stable-kvm-frame-fixture' -ImagePath $frameB | Should -BeExactly 'unchanged screen'

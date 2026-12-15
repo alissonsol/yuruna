@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42cf1a35-c982-4816-bdc9-94893388e752
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,7 +33,7 @@
     So the evidence has to come from somewhere neither the config nor the hosts
     file can reach: the OS share table (what this machine will actually serve)
     and the live session (who is actually answering). These tests pin both, and
-    the wiring in install/setup.ps1 that makes the storage step ask.
+    the wiring in install/Invoke-YurunaSetup.ps1 that makes the storage step ask.
 
     Assertions are plain throws and the Pester harness is shimmed when Pester is
     absent, so this runs either way.
@@ -108,7 +108,7 @@ $script:ProcMountsLines = @(
 
 $script:ThisMachine = @('127.0.0.1', '::1', '192.168.7.207')
 
-# --- REGION: How install/setup.ps1 wires the steps
+# --- REGION: How install/Invoke-YurunaSetup.ps1 wires the steps
 # Read from the source rather than re-stated here: the property under test is
 # that the STEP asks the share table, and a copy of the rule in a test file would
 # go on passing after the step stopped asking.
@@ -150,7 +150,7 @@ function Get-SetupStepCall {
     return $out
 }
 
-$SetupSteps    = @(Get-SetupStepCall -Path (Join-Path $repoRoot 'install/setup.ps1'))
+$SetupSteps    = @(Get-SetupStepCall -Path (Join-Path $repoRoot 'install/Invoke-YurunaSetup.ps1'))
 $script:StorageStep   = @($SetupSteps | Where-Object { $_.Name -like 'Stand up local pool and stash shares*' })
 $script:TakeoverStep  = @($SetupSteps | Where-Object { $_.Name -like 'Stop using storage served by another machine*' })
 
@@ -210,7 +210,7 @@ Describe 'already done means this machine serves the share' {
             'an unrelated share of the same name must not contribute its parent'
         Assert-Equal -Expected '' `
             -Actual (Get-LocalLabStorageShareRoot -SharePath '/yuruna.pool' -ShareName 'yuruna.pool' -Platform 'macos') `
-            'a share at a filesystem root leaves no parent to be the storage root'
+            'a share at a file system root leaves no parent to be the storage root'
         Assert-Equal -Expected '' -Actual (Get-LocalLabStorageShareRoot -SharePath '' -ShareName 'yuruna.pool' -Platform 'macos') 'nothing resolved'
     }
 
@@ -351,7 +351,7 @@ Describe 'the mounts a storage tier is carried by' {
     }
 }
 
-Describe 'the storage steps as install/setup.ps1 wires them' {
+Describe 'the storage steps as install/Invoke-YurunaSetup.ps1 wires them' {
     It 'has exactly one local-storage step and one takeover step' {
         Assert-Equal -Expected 1 -Actual $script:StorageStep.Count 'the local-storage step'
         Assert-Equal -Expected 1 -Actual $script:TakeoverStep.Count 'the takeover step'

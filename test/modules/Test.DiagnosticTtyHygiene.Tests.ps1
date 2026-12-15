@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4277d76d-71f9-4057-a9d2-4d6341c5dd2d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -29,7 +29,7 @@
     swallowed as arguments to a command still sitting unsubmitted.
 
     Keystroke injection and the host service are stubbed, so these run
-    with no host, no VM and no network: Send-Text / Send-Key record into a
+    with no host, no VM and no network: Send-VMText / Send-VMKey record into a
     file-scope log, and the module-private endpoint resolver is replaced in
     module scope. The rung's failure paths are then driven for real
     (injection throw, upload timeout) and the recorded key order asserted.
@@ -83,10 +83,10 @@ $TtyStub = [pscustomobject]@{
 # resolves through the global command table. They assert the call shape the
 # rung is contractually required to use -- a hygiene key sent over anything
 # but the gui mechanism would never reach the guest console.
-function global:Send-Key {
+function global:Send-VMKey {
     param([string]$VMName, [string]$Key, [string]$Mechanism = 'gui')
-    if (-not $VMName) { throw 'Send-Key stub: called without -VMName' }
-    if ($Mechanism -ne 'gui') { throw "Send-Key stub: tty hygiene must use the gui mechanism, got '$Mechanism'" }
+    if (-not $VMName) { throw 'Send-VMKey stub: called without -VMName' }
+    if ($Mechanism -ne 'gui') { throw "Send-VMKey stub: tty hygiene must use the gui mechanism, got '$Mechanism'" }
     $TtyStub.Log.Add("key:$Key")
     if ($TtyStub.ThrowOnKey) { throw 'simulated keystroke failure' }
     if ($TtyStub.ThrowOnKeyName -eq $Key) { throw "simulated keystroke failure for '$Key'" }
@@ -96,11 +96,11 @@ function global:Send-Key {
     }
     return $true
 }
-function global:Send-Text {
+function global:Send-VMText {
     param([string]$VMName, [string]$Text, [string]$Mechanism = 'gui')
-    if (-not $VMName) { throw 'Send-Text stub: called without -VMName' }
-    if ($Mechanism -ne 'gui') { throw "Send-Text stub: expected the gui mechanism, got '$Mechanism'" }
-    if ($Text -notmatch 'curl') { throw 'Send-Text stub: expected the diagnostics one-liner' }
+    if (-not $VMName) { throw 'Send-VMText stub: called without -VMName' }
+    if ($Mechanism -ne 'gui') { throw "Send-VMText stub: expected the gui mechanism, got '$Mechanism'" }
+    if ($Text -notmatch 'curl') { throw 'Send-VMText stub: expected the diagnostics one-liner' }
     $TtyStub.Log.Add('text')
     if ($TtyStub.ThrowOnText) { throw 'simulated keystroke injection failure' }
     if ($TtyStub.FalseOnText) { return $false }
@@ -195,33 +195,33 @@ Describe 'Clear-GuestTtyLine' {
 
 Describe 'Host facade resolution' {
     It 'keys the host driver even when a same-named dispatcher was imported after it' {
-        # Test.SequenceEngine exports a non-advanced Send-Key/Send-Text taking
-        # -HostType and -KeyName; whichever module was imported last owns the
+        # Test.SequenceEngine exports a non-advanced Send-VMKey/Send-VMText taking
+        # -HostPlatform and -KeyName; whichever module was imported last owns the
         # bare name. Importing these stand-ins replaces the file's global stubs,
         # so those are put back afterwards for the cases that follow.
-        $savedKey  = (Get-Command -Name Send-Key -CommandType Function).ScriptBlock
-        $savedText = (Get-Command -Name Send-Text -CommandType Function).ScriptBlock
+        $savedKey  = (Get-Command -Name Send-VMKey -CommandType Function).ScriptBlock
+        $savedText = (Get-Command -Name Send-VMText -CommandType Function).ScriptBlock
         $driver = New-Module -Name Yuruna.Host -ScriptBlock {
             $script:Calls = [System.Collections.Generic.List[string]]::new()
-            function Send-Key { param([string]$VMName, [string]$Key, [string]$Mechanism = 'gui') $script:Calls.Add("key:${VMName}:${Key}:$Mechanism"); return $true }
-            function Send-Text { param([string]$VMName, [string]$Text, [string]$Mechanism = 'gui') $script:Calls.Add("text:${VMName}:$($Text.Length):$Mechanism"); return $true }
+            function Send-VMKey { param([string]$VMName, [string]$Key, [string]$Mechanism = 'gui') $script:Calls.Add("key:${VMName}:${Key}:$Mechanism"); return $true }
+            function Send-VMText { param([string]$VMName, [string]$Text, [string]$Mechanism = 'gui') $script:Calls.Add("text:${VMName}:$($Text.Length):$Mechanism"); return $true }
         } | Import-Module -Global -PassThru
         $dispatcher = New-Module -Name Yuruna.TestDispatcherStandIn -ScriptBlock {
             $script:Calls = [System.Collections.Generic.List[string]]::new()
-            function Send-Key { param([string]$HostType, [string]$VMName, [string]$KeyName) $script:Calls.Add("key:${HostType}:${VMName}:$KeyName"); return $false }
-            function Send-Text { param([string]$HostType, [string]$VMName, [string]$Text) $script:Calls.Add("text:${HostType}:${VMName}:$($Text.Length)"); return $false }
+            function Send-VMKey { param([string]$HostPlatform, [string]$VMName, [string]$KeyName) $script:Calls.Add("key:${HostPlatform}:${VMName}:$KeyName"); return $false }
+            function Send-VMText { param([string]$HostPlatform, [string]$VMName, [string]$Text) $script:Calls.Add("text:${HostPlatform}:${VMName}:$($Text.Length)"); return $false }
         } | Import-Module -Global -PassThru
         try {
-            Assert-Equal -Expected 'Yuruna.TestDispatcherStandIn' -Actual (Get-Command -Name Send-Key).Source -Because 'the later import owns the bare name'
+            Assert-Equal -Expected 'Yuruna.TestDispatcherStandIn' -Actual (Get-Command -Name Send-VMKey).Source -Because 'the later import owns the bare name'
             Assert-True (Invoke-TtyHelper -Name 'Clear-GuestTtyLine') 'the clear reached the guest'
             Assert-Equal -Expected 'key:vm1:CtrlU:gui' -Actual ((& $driver { $script:Calls }) -join ',')
             Assert-Equal -Expected 0 -Actual @(& $dispatcher { $script:Calls }).Count -Because 'the dispatcher never sees a console keystroke'
-            $text = & (Get-Module Test.Diagnostic) { Resolve-DiagnosticHostCommand -Name Send-Text }
+            $text = & (Get-Module Test.Diagnostic) { Resolve-DiagnosticHostCommand -Name Send-VMText }
             Assert-Equal -Expected 'Yuruna.Host' -Actual $text.Source
         } finally {
             Remove-Module -ModuleInfo $dispatcher, $driver -Force
-            ${function:global:Send-Key} = $savedKey
-            ${function:global:Send-Text} = $savedText
+            ${function:global:Send-VMKey} = $savedKey
+            ${function:global:Send-VMText} = $savedText
         }
     }
 }
@@ -258,7 +258,7 @@ Describe 'Reset-GuestTtyPrompt' {
         }
     }
     It 'reports failure when a chord is refused rather than thrown' {
-        # Send-Key reports transport failure by returning $false, not by
+        # Send-VMKey reports transport failure by returning $false, not by
         # throwing. A restore that reads only the exception path calls that a
         # success and the caller never learns the tty is still dirty.
         $TtyStub.FalseOnKeyName = 'CtrlC'
@@ -293,7 +293,7 @@ Describe 'Console rung tty bracket' {
             -Because 'the timeout path must leave the guest on a clean prompt'
     }
     It 'restores the prompt when keystroke injection throws' {
-        # The throw happens part-way through Send-Text, so characters may
+        # The throw happens part-way through Send-VMText, so characters may
         # already have reached the tty -- that half-line is exactly what has
         # to be cleared.
         $TtyStub.ThrowOnText = $true
@@ -428,6 +428,6 @@ AfterAll {
     # discovery, before any It, so a trailing Remove-Item would delete the
     # folder the tests are about to use.
     Remove-YurunaTestTempDir $TtyTestRoot
-    Remove-Item -LiteralPath Function:\Send-Key  -ErrorAction SilentlyContinue
-    Remove-Item -LiteralPath Function:\Send-Text -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath Function:\Send-VMKey  -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath Function:\Send-VMText -ErrorAction SilentlyContinue
 }

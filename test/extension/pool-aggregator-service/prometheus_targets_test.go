@@ -35,15 +35,15 @@ func promTargetsFor(t *testing.T, s *poolState) []promTargetGroup {
 func TestPrometheusTargetsListsOnlyScrapableHosts(t *testing.T) {
 	s := newPoolState("default", defaultHostServicePort)
 	s.view().Hosts["42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"] = &hostView{
-		HostId: "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", CurrentIP: "10.0.0.5", Reachable: true,
+		HostID: "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", CurrentIP: "10.0.0.5", Reachable: true,
 		Status: &hostStatus{Host: "host.windows.hyper-v"},
 	}
 	s.view().Hosts["42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] = &hostView{
-		HostId: "42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", CurrentIP: "10.0.0.6", Reachable: true,
+		HostID: "42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", CurrentIP: "10.0.0.6", Reachable: true,
 		Status: &hostStatus{Host: "host.unsupported.vm"},
 	}
 	s.view().Hosts["42cccccccccccccccccccccccccccccc"] = &hostView{
-		HostId: "42cccccccccccccccccccccccccccccc", CurrentIP: "10.0.0.7", Reachable: false,
+		HostID: "42cccccccccccccccccccccccccccccc", CurrentIP: "10.0.0.7", Reachable: false,
 		Status: &hostStatus{Host: "host.windows.hyper-v"},
 	}
 
@@ -56,9 +56,9 @@ func TestPrometheusTargetsListsOnlyScrapableHosts(t *testing.T) {
 	}
 	want := map[string]string{
 		"pool":         "default",
-		"hostId":       "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		"hostID":       "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		"hostIdDashed": "42aaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-		"hostType":     "host.windows.hyper-v",
+		"hostPlatform": "host.windows.hyper-v",
 	}
 	for k, v := range want {
 		if got[0].Labels[k] != v {
@@ -77,23 +77,23 @@ func TestPrometheusTargetsListsOnlyScrapableHosts(t *testing.T) {
 func TestPrometheusTargetsUnixUsesConfirmedStatusEndpoint(t *testing.T) {
 	s := newPoolState("default", 18080)
 	s.hostMetricsPort = 19182
-	for _, hostType := range []string{"host.ubuntu.kvm", "host.macos.utm"} {
-		t.Run(hostType, func(t *testing.T) {
+	for _, hostPlatform := range []string{"host.ubuntu.kvm", "host.macos.utm"} {
+		t.Run(hostPlatform, func(t *testing.T) {
 			hv := &hostView{
-				HostId: "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", CurrentIP: "10.0.0.6", Reachable: true,
-				BaseURL: "http://10.0.0.6:28080", Status: &hostStatus{Host: hostType},
+				HostID: "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", CurrentIP: "10.0.0.6", Reachable: true,
+				BaseURL: "http://10.0.0.6:28080", Status: &hostStatus{Host: hostPlatform},
 			}
-			s.view().Hosts[hv.HostId] = hv
+			s.view().Hosts[hv.HostID] = hv
 			got := promTargetsFor(t, s)
 			if len(got) != 1 || len(got[0].Targets) != 1 || got[0].Targets[0] != "10.0.0.6:28080" {
 				t.Fatalf("target groups %+v, want the confirmed Unix status endpoint", got)
 			}
-			if got[0].Labels["hostId"] != hv.HostId || got[0].Labels["hostType"] != hostType {
+			if got[0].Labels["hostID"] != hv.HostID || got[0].Labels["hostPlatform"] != hostPlatform {
 				t.Fatalf("labels %v do not preserve the host identity and platform", got[0].Labels)
 			}
 			hv.CurrentIP, hv.BaseURL = "10.0.0.9", "http://10.0.0.9:38080"
 			got = promTargetsFor(t, s)
-			if got[0].Targets[0] != "10.0.0.9:38080" || got[0].Labels["hostId"] != hv.HostId {
+			if got[0].Targets[0] != "10.0.0.9:38080" || got[0].Labels["hostID"] != hv.HostID {
 				t.Fatalf("target groups %+v do not follow the Unix endpoint with stable identity", got)
 			}
 			hv.Reachable = false
@@ -112,10 +112,10 @@ func TestPrometheusTargetsFollowsTheAddressAndThePort(t *testing.T) {
 	s := newPoolState("default", defaultHostServicePort)
 	s.hostMetricsPort = 19182
 	hv := &hostView{
-		HostId: "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", CurrentIP: "10.0.0.5", Reachable: true,
+		HostID: "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", CurrentIP: "10.0.0.5", Reachable: true,
 		Status: &hostStatus{Host: "host.windows.hyper-v"},
 	}
-	s.view().Hosts[hv.HostId] = hv
+	s.view().Hosts[hv.HostID] = hv
 	if got := promTargetsFor(t, s); got[0].Targets[0] != "10.0.0.5:19182" {
 		t.Fatalf("target %q, want the configured exporter port", got[0].Targets[0])
 	}
@@ -123,8 +123,8 @@ func TestPrometheusTargetsFollowsTheAddressAndThePort(t *testing.T) {
 	if got := promTargetsFor(t, s); got[0].Targets[0] != "10.0.0.9:19182" {
 		t.Fatalf("target %q, want the host's new address", got[0].Targets[0])
 	}
-	if got := promTargetsFor(t, s); got[0].Labels["hostId"] != hv.HostId {
-		t.Fatalf("hostId label changed with the address: %v", got[0].Labels)
+	if got := promTargetsFor(t, s); got[0].Labels["hostID"] != hv.HostID {
+		t.Fatalf("hostID label changed with the address: %v", got[0].Labels)
 	}
 }
 

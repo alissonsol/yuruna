@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4233bb36-0ed5-4529-acff-23258b23fec0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,7 +33,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.Config.psm1') -Global -Force
 # Get-YurunaJsonSchemaError names the violation Test-Json reports without a record.
 Import-Module (Join-Path $PSScriptRoot 'Test.LocalizationExchange.psm1') -DisableNameChecking
 
-function Test-IsSet {
+function Test-NonBlankValue {
     <#
     .SYNOPSIS
         $true when $Value is a nonempty string (after trim). Used as a
@@ -79,7 +79,7 @@ function Test-AgainstSchema {
     )
     $YamlFull = try { [System.IO.Path]::GetFullPath($YamlPath) } catch { $YamlPath }
     if (-not (Test-Path $YamlPath))   { Write-Fail (Format-YurunaOperatorMessage -Key 'runner.operator_8e99318e4c9efaea' -Arguments @{ label = "${Label}"; yamlFull = "$YamlFull" }) -FullPath $YamlFull; return }
-    if (-not (Test-Path $SchemaPath)) { Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_a355b1e1a1867c72' -Arguments @{ label = "${Label}"; schemaPath = "$SchemaPath" }); return }
+    if (-not (Test-Path $SchemaPath)) { Write-InstallerWarning (Format-YurunaOperatorMessage -Key 'runner.operator_a355b1e1a1867c72' -Arguments @{ label = "${Label}"; schemaPath = "$SchemaPath" }); return }
     try {
         $doc = if ($ConfigID) {
             Get-YurunaConfigContent -ID $ConfigID -Path $YamlPath -RepoRoot (Join-Path $PSScriptRoot '../..') -ThrowOnError
@@ -129,7 +129,7 @@ function Test-RepoFreshness {
         [Parameter(Mandatory)][string]$Path
     )
     if (-not (Test-Path (Join-Path $Path '.git'))) {
-        Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_34ae6df2f15089e2' -Arguments @{ label = "${Label}"; path = "$Path" })
+        Write-InstallerWarning (Format-YurunaOperatorMessage -Key 'runner.operator_34ae6df2f15089e2' -Arguments @{ label = "${Label}"; path = "$Path" })
         return
     }
     # Fetch through the shared network-git helper: it neutralizes every
@@ -150,9 +150,9 @@ function Test-RepoFreshness {
                 # than leaving a reader to guess which half of an either/or they
                 # are in.
                 $remedy = (@(Get-GitAuthRefreshRemedy) -join '; ')
-                Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_e4106fbdb61cf353' -Arguments @{ label = "${Label}"; remedy = "$remedy"; output = "$(Get-GitFirstOutputLine -Output $fetch.Output)" })
+                Write-InstallerWarning (Format-YurunaOperatorMessage -Key 'runner.operator_e4106fbdb61cf353' -Arguments @{ label = "${Label}"; remedy = "$remedy"; output = "$(Get-GitFirstOutputLine -Output $fetch.Output)" })
             } else {
-                Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_ee4f9562277e1df3' -Arguments @{ label = "${Label}" })
+                Write-InstallerWarning (Format-YurunaOperatorMessage -Key 'runner.operator_ee4f9562277e1df3' -Arguments @{ label = "${Label}" })
             }
             return
         }
@@ -160,12 +160,12 @@ function Test-RepoFreshness {
         switch ($st.State) {
             'no-upstream' { Write-Info (Format-YurunaOperatorMessage -Key 'runner.operator_683bf2c36f24325c' -Arguments @{ label = "${Label}" }) }
             'up-to-date'  { Write-Pass (Format-YurunaOperatorMessage -Key 'runner.operator_d6f51da4e1e89388' -Arguments @{ label = "${Label}"; remote = "$($st.Remote)" }) }
-            'behind'      { Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_e6cadf29b3937ddf' -Arguments @{ label = "${Label}"; behind = "$($st.Behind)" }) }
+            'behind'      { Write-InstallerWarning (Format-YurunaOperatorMessage -Key 'runner.operator_e6cadf29b3937ddf' -Arguments @{ label = "${Label}"; behind = "$($st.Behind)" }) }
             'ahead'       { Write-Pass (Format-YurunaOperatorMessage -Key 'runner.operator_317c6bd9520041bd' -Arguments @{ label = "${Label}"; ahead = "$($st.Ahead)" }) }
-            default       { Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_6ca71048f9914bc3' -Arguments @{ label = "${Label}"; ahead = "$($st.Ahead)"; behind = "$($st.Behind)" }) }
+            default       { Write-InstallerWarning (Format-YurunaOperatorMessage -Key 'runner.operator_6ca71048f9914bc3' -Arguments @{ label = "${Label}"; ahead = "$($st.Ahead)"; behind = "$($st.Behind)" }) }
         }
     } catch {
-        Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_5e66ae4d5f5ea1e5' -Arguments @{ label = "${Label}"; message = "$($_.Exception.Message)" })
+        Write-InstallerWarning (Format-YurunaOperatorMessage -Key 'runner.operator_5e66ae4d5f5ea1e5' -Arguments @{ label = "${Label}"; message = "$($_.Exception.Message)" })
     }
 }
 
@@ -181,7 +181,7 @@ function Test-ProjectHostStorage {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$ProjectRoot,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [string]$RepoRoot
     )
     $path = Join-Path $ProjectRoot 'test/host-storage.requirements.json'
@@ -191,8 +191,8 @@ function Test-ProjectHostStorage {
         if ((Get-Item -LiteralPath $path).Length -gt 65536) { throw 'The storage declaration exceeds 64 KiB.' }
         $policy = Get-Content -Raw -LiteralPath $path | ConvertFrom-Json -AsHashtable -Depth 12 -ErrorAction Stop
         if ($policy -isnot [System.Collections.IDictionary] -or $policy.schemaVersion -ne 1) { throw 'Expected storage schemaVersion 1.' }
-        if ($policy.hostType -notin @('host.windows.hyper-v', 'host.ubuntu.kvm', 'host.macos.utm')) { throw 'A supported hostType is required.' }
-        if ($policy.hostType -ne $HostType) { return $result }
+        if ($policy.hostPlatform -notin @('host.windows.hyper-v', 'host.ubuntu.kvm', 'host.macos.utm')) { throw 'A supported hostPlatform is required.' }
+        if ($policy.hostPlatform -ne $HostPlatform) { return $result }
         $readBytes = {
             param($Value)
             if (($Value -isnot [long] -and $Value -isnot [int]) -or $Value -lt 0) { throw 'Storage byte counts must be nonnegative Int64 integers.' }
@@ -222,7 +222,7 @@ function Test-ProjectHostStorage {
     }
     try {
         if (-not (Get-Command Test-VMStorageCapacity -ErrorAction SilentlyContinue) -and $RepoRoot) {
-            $null = Initialize-YurunaHost -RepoRoot $RepoRoot -HostType $HostType
+            $null = Initialize-YurunaHost -RepoRoot $RepoRoot -HostPlatform $HostPlatform
         }
         $capacityCommand = Get-Command Test-VMStorageCapacity -ErrorAction SilentlyContinue
         if (-not $capacityCommand) { throw 'The host driver does not provide storage capacity measurements.' }
@@ -245,4 +245,4 @@ function Test-ProjectHostStorage {
     return $result
 }
 
-Export-ModuleMember -Function Test-IsSet, Test-AgainstSchema, Test-RepoFreshness, Test-ProjectHostStorage
+Export-ModuleMember -Function Test-NonBlankValue, Test-AgainstSchema, Test-RepoFreshness, Test-ProjectHostStorage

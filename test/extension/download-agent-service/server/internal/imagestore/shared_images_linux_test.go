@@ -23,6 +23,57 @@ import (
 
 const sharedFixtureBytes = "publisher-verified shared image"
 
+func TestSharedWindowsManualRecoveryDuringRefusal(t *testing.T) {
+	for _, trigger := range []string{"scan", "ensure"} {
+		t.Run(trigger, func(t *testing.T) {
+			dir := t.TempDir()
+			now := fixedNow
+			opts := Options{ImagesDir: dir, ImagesMode: "nas", HostID: "lab-a", ImagesNetworkPath: "//nas/media",
+				Fido: newFidoStub(t, stubSentinel).cfg, Now: func() time.Time { return now },
+				imagesMountCheck: func() bool { return true }, Transport: refusingTransport{}}
+			a := newTestAgent(t, opts)
+			id := ImageID{HostPlatform: HostPlatformUTM, ImageKey: KeyWindows11, Arch: ArchARM64, Variant: VariantStable}
+			flight, _ := a.startRefresh(id, false)
+			<-flight.Done()
+			if flight.Err() == nil {
+				t.Fatal("expected a refused refresh")
+			}
+			row, _ := a.Entry(now, id)
+			if row.ManualFallback == nil || row.ManualFallback.Folder != "//nas/media/macos.utm/guest.windows.11/manual/arm64.stable" {
+				t.Fatalf("manual folder = %+v", row.ManualFallback)
+			}
+			body := testISO(t, 300, "ARM64")
+			dropFile(t, a.store, id, "Win11_ARM64.iso", body, 0)
+			if a.manualPass([]string{HostPlatformUTM}) != 0 {
+				t.Fatal("an unsettled copy was adopted")
+			}
+			now = now.Add(manualSettle)
+			if trigger == "scan" {
+				if a.manualPass([]string{HostPlatformUTM}) != 1 {
+					t.Fatal("the resolver cooldown blocked a settled manual drop")
+				}
+			} else if got := a.Ensure(now, id, Fingerprint{}); got.State != StateDownloading && got.State != StateReady {
+				t.Fatalf("a settled manual drop should be adopted immediately: %+v", got)
+			}
+			if f, ok := a.flights.Lookup(a.flightKey(id)); ok {
+				<-f.Done()
+				if err := f.Err(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := a.Ensure(now, id, Fingerprint{}); got.State != StateReady || got.Image.SHA256 != sha256Hex(body) || got.Image.ManualFallback != nil {
+				t.Fatalf("the adopted ISO is not servable during the refusal: %+v", got)
+			}
+			opts.HostID = "lab-b"
+			peer := newTestAgent(t, opts)
+			entry, _, _, err := peer.shared.entry(id, false)
+			if err != nil || entry.Sidecar == nil || entry.Sidecar.SHA256 != sha256Hex(body) {
+				t.Fatalf("peer cannot verify the published NAS image: %+v, %v", entry, err)
+			}
+		})
+	}
+}
+
 type sharedFixture struct {
 	active atomic.Int32
 	peak   atomic.Int32
@@ -146,8 +197,8 @@ func exerciseSharedClients(t *testing.T, stores [3]string, ready [3]func() bool,
 	for _, agent := range agents {
 		agent.opts.SingleDownloadLimit = headStart
 	}
-	kvm := ImageID{HostTypeKVM, KeyUbuntuExtension, ArchAMD64, VariantStable}
-	hyperv := ImageID{HostTypeHyperV, KeyUbuntuExtension, ArchAMD64, VariantStable}
+	kvm := ImageID{HostPlatformKVM, KeyUbuntuExtension, ArchAMD64, VariantStable}
+	hyperv := ImageID{HostPlatformHyperV, KeyUbuntuExtension, ArchAMD64, VariantStable}
 	first, _ := agents[0].startRefresh(kvm, false)
 	primary := sharedBody(t, source)
 	t.Log("primary started")
@@ -234,7 +285,7 @@ func exerciseSharedClients(t *testing.T, stores [3]string, ready [3]func() bool,
 	}
 }
 
-func TestSharedImagesHedgeAndReuseAcrossHostTypes(t *testing.T) {
+func TestSharedImagesHedgeAndReuseAcrossHostPlatforms(t *testing.T) {
 	root := t.TempDir()
 	check := func() bool { return true }
 	exerciseSharedClients(t, [3]string{root, root, root}, [3]func() bool{check, check, check}, time.Second)
@@ -286,7 +337,7 @@ func TestSharedCatalogKeepsHostURLsAndVariantFallback(t *testing.T) {
 		ImagesDir: root, ImagesMode: "nas", HostID: "lab-a", imagesMountCheck: func() bool { return true },
 		Transport: ubuntuFixture(t, []byte(sharedFixtureBytes), false, 0), Now: time.Now,
 	})
-	id := ImageID{HostTypeKVM, KeyUbuntuServer26, ArchAMD64, VariantStable}
+	id := ImageID{HostPlatformKVM, KeyUbuntuServer26, ArchAMD64, VariantStable}
 	if err := writer.refreshNow(t.Context(), id, &Progress{}); err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +358,7 @@ func TestSharedCatalogKeepsHostURLsAndVariantFallback(t *testing.T) {
 	if _, found := reader.Entry(time.Now(), id); !found || probes.Load() != 2 {
 		t.Errorf("expected one directory probe and one payload probe, found=%t probes=%d", found, probes.Load())
 	}
-	// The next stable group has a claim but no result. Both host types and
+	// The next stable group has a claim but no result. Both host platforms and
 	// the daily fallback must still see the older verified generation.
 	key := acquisitionKey(id, id.Variant)
 	latest, err := writer.shared.snapshot(key)
@@ -323,14 +374,14 @@ func TestSharedCatalogKeepsHostURLsAndVariantFallback(t *testing.T) {
 		if row.ImageKey != id.ImageKey || row.Arch != id.Arch {
 			continue
 		}
-		request := ImageID{row.HostType, row.ImageKey, row.Arch, row.Variant}
+		request := ImageID{row.HostPlatform, row.ImageKey, row.Arch, row.Variant}
 		seen[request] = true
 		if row.ResolvedVariant != VariantStable || row.Generation != current.Image.Generation || row.FileURL != FileURL(request, current.Image.Generation) ||
 			!row.RefreshInFlight || row.BackupEligibleAt == "" {
 			t.Errorf("incorrect shared row: %+v", row)
 		}
 	}
-	for _, host := range []string{HostTypeKVM, HostTypeHyperV} {
+	for _, host := range []string{HostPlatformKVM, HostPlatformHyperV} {
 		for _, variant := range []string{VariantStable, VariantDaily} {
 			if !seen[ImageID{host, id.ImageKey, id.Arch, variant}] {
 				t.Errorf("missing %s %s row", host, variant)
@@ -405,7 +456,7 @@ func TestSharedImagesReplacesOnlyAClosedFailure(t *testing.T) {
 	check := func() bool { return true }
 	a := newSharedAgent(t, root, "lab-a", check, source, 10*time.Millisecond)
 	b := newSharedAgent(t, root, "lab-b", check, source, 10*time.Millisecond)
-	id := ImageID{HostTypeKVM, KeyUbuntuExtension, ArchAMD64, VariantStable}
+	id := ImageID{HostPlatformKVM, KeyUbuntuExtension, ArchAMD64, VariantStable}
 	first, _ := a.startRefresh(id, false)
 	original := sharedBody(t, source)
 	original.release <- errors.New("publisher failure")
@@ -434,7 +485,7 @@ func TestSharedImagesUncertainClaimIsRetained(t *testing.T) {
 	mounted.Store(true)
 	a := newSharedAgent(t, root, "lab-a", mounted.Load, source, 5*time.Millisecond)
 	b := newSharedAgent(t, root, "lab-a", func() bool { return true }, source, 5*time.Millisecond)
-	id := ImageID{HostTypeKVM, KeyUbuntuExtension, ArchAMD64, VariantStable}
+	id := ImageID{HostPlatformKVM, KeyUbuntuExtension, ArchAMD64, VariantStable}
 	first, _ := a.startRefresh(id, false)
 	body := sharedBody(t, source)
 	mounted.Store(false)
@@ -473,7 +524,7 @@ func TestSharedImagesDoesNotGiveUpForCorruptPeerBytes(t *testing.T) {
 			}
 		}
 	}
-	id := ImageID{HostTypeKVM, KeyUbuntuExtension, ArchAMD64, VariantStable}
+	id := ImageID{HostPlatformKVM, KeyUbuntuExtension, ArchAMD64, VariantStable}
 	key := acquisitionKey(id, VariantStable)
 	first, _ := a.startRefresh(id, false)
 	primary := sharedBody(t, source)
@@ -549,7 +600,7 @@ func TestSharedImagesDoesNotIgnoreIncompleteReservation(t *testing.T) {
 	root := t.TempDir()
 	source := &sharedFixture{open: make(chan *sharedFixtureBody, 4)}
 	a := newSharedAgent(t, root, "lab-a", func() bool { return true }, source, 10*time.Millisecond)
-	id := ImageID{HostTypeKVM, KeyUbuntuExtension, ArchAMD64, VariantStable}
+	id := ImageID{HostPlatformKVM, KeyUbuntuExtension, ArchAMD64, VariantStable}
 	group := filepath.Join(a.shared.dir(acquisitionKey(id, VariantStable)), sharedRecord("group-", 1, ""))
 	if err := os.MkdirAll(group, 0o755); err != nil {
 		t.Fatal(err)
@@ -601,7 +652,7 @@ func TestLocalModeUsesTheImagesMountAndRefusesAnUnmountedDirectory(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := ImageID{HostTypeKVM, KeyUbuntuExtension, ArchAMD64, VariantStable}
+	id := ImageID{HostPlatformKVM, KeyUbuntuExtension, ArchAMD64, VariantStable}
 	if answer := a.Ensure(time.Now(), id, Fingerprint{}); answer.HTTPStatus != 503 || answer.Reason != ReasonImagesUnavailable {
 		t.Fatalf("bare image mountpoint accepted: %+v", answer)
 	}
@@ -618,7 +669,7 @@ func TestLocalModeUsesTheImagesMountAndRefusesAnUnmountedDirectory(t *testing.T)
 	if entries, err := os.ReadDir(legacy); err != nil || len(entries) != 0 {
 		t.Fatalf("legacy pool path has image writes: %v %v", entries, err)
 	}
-	if _, err := os.Stat(filepath.Join(images, id.HostType, id.ImageKey)); err != nil {
+	if _, err := os.Stat(filepath.Join(images, id.HostPlatform, id.ImageKey)); err != nil {
 		t.Fatal(err)
 	}
 	mounted.Store(false)

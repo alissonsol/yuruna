@@ -35,13 +35,13 @@ than duplicating it.
 ```
 host/
 +-- macos.utm/         Host setup for macOS + UTM
-|   +-- guest.<name>/  Per-guest Get-Image.ps1 + New-VM.ps1
+|   +-- guest.<name>/  Per-guest Initialize-GuestImage.ps1 + New-GuestVM.ps1
 |   +-- guest.caching-proxy-service/  Optional cache VM
 +-- windows.hyper-v/   Host setup for Windows + Hyper-V
 |   +-- guest.<name>/
 |   +-- guest.caching-proxy-service/
 +-- ubuntu.kvm/        Host setup for Ubuntu + KVM/libvirt
-    +-- guest.<name>/  Per-guest Get-Image.ps1 + New-VM.ps1
+    +-- guest.<name>/  Per-guest Initialize-GuestImage.ps1 + New-GuestVM.ps1
     +-- guest.caching-proxy-service/  Optional cache VM
 ```
 
@@ -52,7 +52,7 @@ hypervisor call -- see
 
 ## Test-VM names
 
-A test VM is named `<testVmNamePrefix><guestKey>[-<hostId8>]-<NN>` -- with the
+A test VM is named `<testVMNamePrefix><guestKey>[-<hostId8>]-<NN>` -- with the
 default prefix and no pool, `guest.ubuntu.server.24` runs as
 `test-guest.ubuntu.server.24-01`. The guest key rides through **verbatim**, so
 the VM name identifies its guest folder with nothing to decode; the optional
@@ -110,7 +110,7 @@ KVM's host-side guidance lives directly in
 ## Optional cache VM
 
 Each host has a `guest.caching-proxy-service/` folder that creates a small
-Ubuntu Server VM running Squid. Run `Get-Image.ps1` then `New-VM.ps1`
+Ubuntu Server VM running Squid. Run `Initialize-GuestImage.ps1` then `New-GuestVM.ps1`
 once; later guest installs pull cacheable content (kernels, firmware,
 `.deb`) from the LAN instead of Ubuntu's CDN, cutting install times from
 ~30 min to ~2 min and eliminating the `429 Too Many Requests` failures
@@ -118,7 +118,7 @@ that hit back-to-back cycles. The harness works without it.
 
 Full setup, monitoring (Grafana on :3000), HTTPS/SSL-bump, and offline
 replay live in [Caching](../docs/caching.md). Test-harness
-wrappers (`Start-CachingProxyServiceVM.ps1`, `Test-CachingProxyService.ps1`,
+wrappers (`Start-CacheVM.ps1`, `Test-CachingProxy.ps1`,
 `YURUNA_CACHING_PROXY_SERVICE_IP`):
 [Caching proxy operator guide](../docs/caching.md#42f6b05f-003c).
 
@@ -127,14 +127,14 @@ wrappers (`Start-CachingProxyServiceVM.ps1`, `Test-CachingProxyService.ps1`,
 VM size varies by guest and hypervisor; all disks are dynamic/thin
 (qcow2 sparse or Dynamic VHDX). Most guests get **12 GB RAM, 4 vCPU**;
 the exceptions are macOS 26 (defaults to 8 GB RAM, configurable via
-`-MemoryMb`), the stash, pool control and download agent VMs (**2 GB RAM** each), and the KVM guests,
+`-MemoryMiB`), the stash, pool control and download agent VMs (**2 GB RAM** each), and the KVM guests,
 which are sized down to the minimum that carries the workload (8 GB,
 or 4 GB for Amazon Linux 2023). Disk sizes:
 Ubuntu Server 24/26 are **64 GB** on every host; Windows 11 is
 **512 GB** on macOS UTM and Hyper-V but **64 GB** on KVM; Amazon
 Linux 2023 is **128 GB** on macOS UTM and sized to the base image
 (>=16 GB) on KVM; macOS 26 defaults to **128 GB** (configurable via
-`-DiskSizeGb`). Resize new VMs by editing `New-VM.ps1`; resize an
+`-DiskSizeGiB`). Resize new VMs by editing `New-GuestVM.ps1`; resize an
 existing VM via the hypervisor UI or `Set-VM` cmdlet. Find a guest's IP
 with `Get-VM` on Hyper-V, by reading `/var/db/dhcpd_leases` on macOS, or
 with `virsh -c qemu:///system domifaddr --source agent <vm>` on Ubuntu
@@ -163,6 +163,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d5c8e4-fc67-48d0-a8eb-71baa6f478be
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@ BeforeAll {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Returns only a mock response record.')]
         param([int]$ExitCode = 0, [string]$StdOut = '', [string]$StdErr = '')
         @{ ExitCode = $ExitCode; StdOut = $StdOut; StdErr = $StdErr; TimedOut = $false; Started = $true
-            DrainTimedOut = $false; KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessId = 1 }
+            DrainTimedOut = $false; KillFailed = $false; OutputTruncated = $false; ElapsedMs = 1; DeadlineExhausted = $false; ProcessID = 1 }
     }
 
     function Set-RootAnswer {
@@ -143,7 +143,7 @@ Describe 'Startup private-state permission recovery' {
         Should -Invoke -ModuleName Test.PrivateStateRepair Get-YurunaPrivateStateRoot -Times 3 -Exactly -ParameterFilter { $VerifyHome -and $ServedRoot.Count -eq 1 -and $ServedRoot[0] -eq $served }
         Should -Invoke -ModuleName Test.PrivateStateRepair Invoke-BoundedNativeCommand -Times 1 -Exactly -ParameterFilter {
             $FilePath -eq $script:PythonPath -and $TimeoutSeconds -eq 30 -and
-            $ArgumentList[0] -like '*Repair-PrivateState.py' -and $ArgumentList[1] -eq '--home' -and $ArgumentList[2] -eq $script:FixtureHome -and
+            $ArgumentList[0] -like '*private_state_repair.py' -and $ArgumentList[1] -eq '--home' -and $ArgumentList[2] -eq $script:FixtureHome -and
             $ArgumentList[3] -eq '--uid' -and $ArgumentList[4] -eq '1001' -and $ArgumentList[5] -eq '--gid' -and $ArgumentList[6] -eq '1002'
         }
     }
@@ -277,7 +277,7 @@ Describe 'Startup private-state permission recovery' {
         Should -Invoke -ModuleName Test.PrivateStateRepair Invoke-BoundedNativeCommand -Times 0 -Exactly
     }
 
-    It 'refuses unknown or network home filesystems before running any helper' -ForEach @(
+    It 'refuses unknown or network home file systems before running any helper' -ForEach @(
         @{ Resolved = $false; DriveType = 'Unknown' }
         @{ Resolved = $true; DriveType = 'Network' }
     ) {
@@ -475,8 +475,8 @@ Describe 'Startup lock metadata inspection' {
     }
 }
 
-Describe 'Private-state filesystem repair helper' {
-    It 'passes the Python filesystem and privilege-boundary regressions' -Skip:$IsWindows {
+Describe 'Private-state file system repair helper' {
+    It 'passes the Python file system and privilege-boundary regressions' -Skip:$IsWindows {
         $python = Get-Command python3 -CommandType Application -ErrorAction Stop | Select-Object -First 1
         $suite = Join-Path $PSScriptRoot '../service/test_private_state_repair.py'
         $result = Yuruna.Common\Invoke-BoundedNativeCommand -FilePath $python.Source -ArgumentList @('-B', $suite) -TimeoutSeconds 30

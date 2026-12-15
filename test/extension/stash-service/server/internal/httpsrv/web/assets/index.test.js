@@ -172,8 +172,8 @@ function fakeFetch(p, o) {
   }
   if (p === '/api/stashes/delete') {
     const results = body.stashes.map((s) => (s.id === refuse
-      ? { id: s.id, hostId: s.hostId, ok: false, error: 'stash not found' }
-      : { id: s.id, hostId: s.hostId, ok: true }));
+      ? { id: s.id, hostID: s.hostID, ok: false, error: 'stash not found' }
+      : { id: s.id, hostID: s.hostID, ok: true }));
     corpus = corpus.filter((s) => !results.some((r) => r.ok && r.id === s.id));
     return respond({ ok: true, requested: results.length, deleted: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results });
   }
@@ -203,9 +203,9 @@ function bootPage(sess, localized) {
   // Server-side corpus the stub serves and deletes from, so a reload after a bulk
   // delete returns what actually survived rather than a canned response.
   corpus = [
-    { id: 'aaa', local: true, hostId: 'h1', permalink: '/s/h1/2026/07/06/aaa', originalFilename: 'a.txt', username: 'u', sizeBytes: 10, createdAt: '2026-07-06T00:00:00Z', status: 'complete', contentClass: 'text' },
-    { id: 'bbb', local: true, hostId: 'h1', permalink: '/s/h1/2026/07/06/bbb', originalFilename: 'b.txt', username: 'u', sizeBytes: 20, createdAt: '2026-07-06T00:00:00Z', status: 'complete', contentClass: 'text' },
-    { id: 'ccc', local: false, hostId: 'h2', permalink: '/s/h2/2026/07/06/ccc', originalFilename: 'c.txt', username: 'u', sizeBytes: 30, createdAt: '2026-07-06T00:00:00Z', status: 'complete', contentClass: 'text' },
+    { id: 'aaa', local: true, hostID: 'h1', permalink: '/s/h1/2026/07/06/aaa', originalFilename: 'a.txt', username: 'u', sizeBytes: 10, createdAt: '2026-07-06T00:00:00Z', status: 'complete', contentClass: 'text' },
+    { id: 'bbb', local: true, hostID: 'h1', permalink: '/s/h1/2026/07/06/bbb', originalFilename: 'b.txt', username: 'u', sizeBytes: 20, createdAt: '2026-07-06T00:00:00Z', status: 'complete', contentClass: 'text' },
+    { id: 'ccc', local: false, hostID: 'h2', permalink: '/s/h2/2026/07/06/ccc', originalFilename: 'c.txt', username: 'u', sizeBytes: 30, createdAt: '2026-07-06T00:00:00Z', status: 'complete', contentClass: 'text' },
   ];
 
   const sandbox = {
@@ -363,8 +363,8 @@ const bulkCalls = () => calls.filter((c) => c.path === '/api/stashes/delete');
   await settle();
   assert.strictEqual(bulkCalls().length, 1, 'the whole selection goes in one request');
   assert.deepStrictEqual(bulkCalls()[0].body.stashes, [
-    { hostId: 'h1', year: '2026', month: '07', day: '06', id: 'bbb' },
-    { hostId: 'h2', year: '2026', month: '07', day: '06', id: 'ccc' },
+    { hostID: 'h1', year: '2026', month: '07', day: '06', id: 'bbb' },
+    { hostID: 'h2', year: '2026', month: '07', day: '06', id: 'ccc' },
   ], 'every selected stash is named by host and date, the remote one included');
   assert.strictEqual(listLoads(), loadsBefore + 1, 'a bulk delete reloads the list afterward');
   assert.strictEqual(rowsOf().length, 0, 'nothing remains');

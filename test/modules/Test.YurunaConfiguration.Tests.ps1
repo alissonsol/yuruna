@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 424af90f-0493-4e12-badc-35ef158c7076
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -342,15 +342,15 @@ Describe 'Configuration documents at an isolated checkout root' {
         $default = Get-YurunaConfigValue -ID 'test-config' -Key 'repositories.projectUrl'
         $default.Source | Should -BeExactly 'template'
         $default.Value | Should -BeExactly 'file:///template/project'
-        $users = "users:`n  operator.example:`n    localOsUser: previous-user`n  other:`n    localOsUser: preserved-user`n"
+        $users = "users:`n  operator.example:`n    localOSUser: previous-user`n  other:`n    localOSUser: preserved-user`n"
         $null = New-YurunaConfigDocument -ID 'users' -Text $users -Writer 'fixture' -Confirm:$false
-        $key = @('users', 'operator.example', 'localOsUser')
+        $key = @('users', 'operator.example', 'localOSUser')
         $null = Set-YurunaConfigValue -ID 'users' -Key $key -Value 'changed-user' -Writer 'change-key' -Confirm:$false
 
         $current = Get-YurunaConfigValue -ID 'users' -Key $key
         $current.Source | Should -BeExactly 'current'
         $current.Value | Should -BeExactly 'changed-user'
-        (Get-YurunaConfigValue -ID 'users' -Key 'users.other.localOsUser').Value | Should -BeExactly 'preserved-user'
+        (Get-YurunaConfigValue -ID 'users' -Key 'users.other.localOSUser').Value | Should -BeExactly 'preserved-user'
     }
 
     It 'reports the launch-record log level and a complete pool repository assignment' {
@@ -362,7 +362,7 @@ Describe 'Configuration documents at an isolated checkout root' {
         $null = [IO.Directory]::CreateDirectory($private)
         $launchArguments = @{
             ScriptPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../Start-TestRunner.ps1'))
-            BoundParameters = @{ logLevel = 'Debug' }
+            BoundParameters = @{ LogLevel = 'Debug' }
             ResolvedConfigPath = [IO.Path]::GetRelativePath($script:FixtureRoot, $script:CurrentPath)
             RuntimeDir = $runtime
             RepoRoot = $script:FixtureRoot
@@ -385,6 +385,7 @@ Describe 'Configuration documents at an isolated checkout root' {
 
         $overrides = Get-YurunaConfigOverride -ID 'test-config' -RuntimeDir $runtime -PrivateRoot $private
         $overrides.Count | Should -Be 3
+        ($overrides.Keys -ccontains 'logLevel') | Should -BeTrue
         $overrides.logLevel.source | Should -BeExactly 'launch-record'
         $overrides.logLevel.value | Should -BeExactly 'Debug'
         $overrides['repositories.frameworkUrl'].value | Should -BeExactly 'https://example.org/framework.git'

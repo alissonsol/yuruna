@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ade151-5e4e-4637-bbf8-67abbffea511
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -265,7 +265,7 @@ if ($Action -eq 'Diverge') {
 }
 
 Import-Module (Join-Path $candidateRoot 'test/modules/Test.SingleInstance.psm1') -Force -DisableNameChecking
-Import-Module (Join-Path $candidateRoot 'test/modules/Test.ConfigSync.psm1') -DisableNameChecking
+Import-Module (Join-Path $candidateRoot 'test/modules/Test.TemplateReconciliation.psm1') -DisableNameChecking
 Import-Module (Join-Path $candidateRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
 $ConfigPath = Get-YurunaConfigPath -ID test-config -RepoRoot $TargetRoot -Path $ConfigPath
 # These variables are scoped to this short-lived adapter process. Production
@@ -350,7 +350,7 @@ if ($Action -eq 'RunGate') {
     $before = [IO.File]::ReadAllBytes($ConfigPath)
     $oldConfig = [Text.Encoding]::UTF8.GetString($before) | ConvertFrom-Yaml -Ordered
     $gate = Invoke-BoundedNativeCommand -FilePath (Get-Process -ID $PID).Path `
-        -ArgumentList @('-NoProfile', '-NonInteractive', '-File', (Join-Path $TargetRoot 'test/Test-Config.ps1'), '-ConfigPath', $ConfigPath) `
+        -ArgumentList @('-NoProfile', '-NonInteractive', '-File', (Join-Path $TargetRoot 'test/Test-RunnerConfig.ps1'), '-ConfigPath', $ConfigPath) `
         -TimeoutSeconds 1200 -MaxCapturedChars 1048576
     [IO.File]::WriteAllText((Join-Path $StatePath "gate-$GateExpectation.log"), [string]$gate.Output)
     if ($gate.TimedOut -or $gate.ExitCode -ne 0) { throw "The installed configuration gate failed: $GateExpectation (exit $($gate.ExitCode))." }
@@ -400,7 +400,7 @@ if ($Action -eq 'Drain') {
     $poolRoot = Join-Path $StatePath drain-origin
     if (Test-Path -LiteralPath $poolRoot) { throw 'Clean-stop origin already exists.' }
     $null = New-Item -ItemType Directory -Path $poolRoot
-    @{ schemaVersion=4; pools=@(@{poolId='qualification'; poolGuid=[guid]::NewGuid().ToString(); configuredState='drain'; members=@($hostID)}) } |
+    @{ schemaVersion=4; pools=@(@{poolID='qualification'; poolGuid=[guid]::NewGuid().ToString(); configuredState='drain'; members=@($hostID)}) } |
         ConvertTo-Yaml | Set-Content -LiteralPath (Join-Path $poolRoot pools.yml)
     & git init -q $poolRoot
     & git -C $poolRoot add pools.yml
@@ -525,7 +525,7 @@ if ($Action -eq 'WaitAdoption') {
 }
 if ($Action -eq 'StopFixture') {
     Import-Module (Join-Path $candidateRoot 'automation/Yuruna.Common.psm1') -DisableNameChecking
-    $stopDeadline = New-YurunaDeadline -TotalMilliseconds ($TimeoutSeconds * 1000)
+    $stopDeadline = New-YurunaDeadline -TotalMs ($TimeoutSeconds * 1000)
     $snapshot = Get-YurunaRunnerSnapshot -RepoRoot $TargetRoot -RuntimeDir $RuntimeDir -WorkerPid $PID -Deadline $stopDeadline
     $plan = New-YurunaRunnerReclaimPlan -Snapshot $snapshot -WorkerPid $PID
     if (-not $plan.Reclaimable) { throw 'Fixture cleanup could not prove runner process ownership.' }

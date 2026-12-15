@@ -34,7 +34,7 @@ It fails when the VM is started, as a guest that never boots.
 ## ARM64 hosts: Amazon Linux 2023 needs qemu-img
 
 Amazon publishes its `hyperv` platform (a zipped VHDX) for x86-64 only.
-`guest.amazon.linux.2023/Get-Image.ps1` therefore pulls the ARM64 KVM
+`guest.amazon.linux.2023/Initialize-GuestImage.ps1` therefore pulls the ARM64 KVM
 qcow2 on an ARM64 host and converts it locally, so `qemu-img` has to be on
 the machine -- `winget install SoftwareFreedomConservancy.QEMU`. Without it
 the script stops with a conversion error after a successful download.
@@ -169,7 +169,7 @@ failed cycle gets blamed on were still reachable from the host: the caching prox
 or an `-unknown` side when there was no address to probe -- also travels on
 the `failure_diagnostic` cycle event as `networkCrossCheck`, so a failure
 record can name the end that went silent instead of the one the console
-happened to mention. The cross-check runs on every host type; the
+happened to mention. The cross-check runs on every host platform; the
 `vm-network.state` and `vm-storage.state` files are Hyper-V only.
 
 Separate `cacheHttpTcp` and `cacheHttpsTcp` records check the web proxy's
@@ -246,7 +246,7 @@ as a diagnostic lead, not a reproducible
 measurement or proof of a particular cause. Repeat the sample on the current
 host and workload before attributing a slow step. Compare package download
 time with unpacking time, and check the storage filter stack with
-`Test-Config.ps1` when investigating disk overhead.
+`Test-RunnerConfig.ps1` when investigating disk overhead.
 
 **How to read it.** Sample these while a guest is under load; the instances
 do not exist until the VM is running, so expand the wildcard per sample
@@ -291,7 +291,7 @@ soft-lockup stack in interrupt handling establishes a guest kernel symptom;
 it does not identify a specific host device, timer, driver, or firmware defect.
 A clock jump the size of the partition's counter offset is the one link to the
 host the recordings can check; see
-[guest kernel wedges and counter-offset jumps](#42dc5bb9-0014).
+[guest kernel stalls and counter-offset jumps](#42dc5bb9-0014).
 Host external-interrupt rates and guest cumulative IRQ counts measure different
 things and must not be treated as the same counter. The
 [guest evidence recorder](system-diagnostic.md#423ef7f5-0014) preserves the first
@@ -339,7 +339,9 @@ nothing, rather than a failure naming the step.
 
 <a id="42dc5bb9-0014"></a>
 
-## ARM64 Hyper-V host: guest kernel wedges and counter-offset jumps
+<a id="arm64-hyper-v-host-guest-kernel-wedges-and-counter-offset-jumps"></a>
+
+## ARM64 Hyper-V host: guest kernel stalls and counter-offset jumps
 
 **Symptom:** a Linux guest that has worked for many minutes stops in the middle
 of a step -- on this lab's ARM64 host, while a Kubernetes workload builds or
@@ -564,7 +566,7 @@ modifier-release burst is swallowed. All three return success.
 
 ## Cleaning up old files
 
-Run `Remove-OrphanedVMFiles.ps1`. It removes per-VM artifacts (VHDX, seed ISOs, NVRAM, etc.) for any VM that no longer exists in Hyper-V. Downloaded base images (named `host.windows.hyper-v.guest.<name>.*`) are KEPT so later `Get-Image.ps1` runs don't re-download them; refresh a base image with the matching `Get-Image.ps1`.
+Run `Remove-OrphanedVMArtifact.ps1`. It removes per-VM artifacts (VHDX, seed ISOs, NVRAM, etc.) for any VM that no longer exists in Hyper-V. Downloaded base images (named `host.windows.hyper-v.guest.<name>.*`) are KEPT so later `Initialize-GuestImage.ps1` runs don't re-download them; refresh a base image with the matching `Initialize-GuestImage.ps1`.
 
 <a id="42dc5bb9-0013"></a>
 
@@ -644,7 +646,7 @@ The attach is a **per-cycle** step, not an enable-time one, because the
 physical monitor can come and go between cycles. The inner runner re-runs
 `Initialize-HostDisplay` (-> `Install-YurunaVirtualDisplay`) at the start
 of every cycle (idempotent),
-and `Remove-TestVMFiles.ps1` tears it down via `Remove-HostDisplay`
+and `Remove-TestVM.ps1` tears it down via `Remove-HostDisplay`
 (-> `Remove-YurunaVirtualDisplay`, a `deviceinstaller64 enableidd 0`) when
 a machine stops running tests, so a stale/duplicate monitor left by a
 mid-cycle KVM switch does not linger. `Enable-TestAutomation.ps1` does not
@@ -753,9 +755,9 @@ method only appears in a fresh process.
 
 ## Add-VMDvdDrive fails: "service account does not have permission to open attachment"
 
-`New-VM.ps1` fails attaching the base ISO with `0x8007053C` / `0x80070005`,
+`New-GuestVM.ps1` fails attaching the base ISO with `0x8007053C` / `0x80070005`,
 even when elevated. This is **ACL bloat**, not a permissions problem: each
-VM adds a per-VM ACE to the shared base image and `Remove-VM` never removes
+VM adds a per-VM ACE to the shared base image and `Remove-YurunaVM` never removes
 it, so the file's DACL eventually hits the ~64 KB limit and Hyper-V can no
 longer add the next VM's ACE. The harness prunes stale per-VM ACEs
 before each attach and during cleanup. Full explanation, manual
@@ -825,7 +827,7 @@ server (`Get-HostClockSkew`, direct UDP -- the Windows Time service is
 exactly what is broken on a drifting host) and warns once per cycle past
 120s of skew. The cycle runs on. Repair needs an Administrator shell no
 unattended loop has, so it lives where someone can authorize it:
-`Test-Config.ps1` reports the skew and offers the fix.
+`Test-RunnerConfig.ps1` reports the skew and offers the fix.
 
 `Sync-WindowsHostClock` -- reached from `Set-WindowsHostConditionSet`, so
 `Enable-TestAutomation.ps1` applies it -- fixes the underlying state: W32Time
@@ -854,14 +856,14 @@ checks the volume that holds its configuration/runtime state, credits only
 physically allocated `.vmrs` bytes, and reserves 2 GiB of headroom. A sparse
 file's logical length is not reusable capacity. Volume identity follows mount
 points and junctions, and available bytes honor the caller's storage quota.
-Known shortages stop before `Start-VM`; an unavailable probe is reported as
+Known shortages stop before `Start-YurunaVM`; an unavailable probe is reported as
 unknown and leaves the normal startup attempt in place. Numeric disk-full
 errors are retained even if capacity recovers before a later reading.
 
 A project can declare topology-wide requirements in
 `test/host-storage.requirements.json` (schema version 1). Each `virtualMachines`
 entry supplies `name`, `startupMemoryBytes`, and `additionalStorageBytes`;
-the policy also supplies `hostType` and `reserveBytes`. Optional
+the policy also supplies `hostPlatform` and `reserveBytes`. Optional
 `provisioningMemoryBytes` describes the peak sequential provisioning VM on
 Hyper-V's default configuration volume before its storage is moved. On a shared
 volume, the larger of that peak and the final topology's runtime requirement is
@@ -999,7 +1001,7 @@ a measured claim that the overhead is negligible.
 For an operator capture during a slow phase, run from the repository root:
 
 ```powershell
-pwsh automation/Collect-HostPerformance.ps1 -Phase prerequisite-packages
+pwsh automation/Export-HostPerformanceEvidence.ps1 -Phase prerequisite-packages
 ```
 
 The default records host evidence for 60 seconds at two-second intervals and
@@ -1060,6 +1062,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

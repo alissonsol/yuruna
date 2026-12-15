@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4284e886-4b60-4b77-815f-041d9206d0dc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@
     build guests on NAT (Default Switch), never on a bridged External
     vSwitch.
 .DESCRIPTION
-    An External vSwitch L2-bridges the guest's MAC onto the uplink. Two
+    A Hyper-V external switch L2-bridges the guest's MAC onto the uplink. Two
     uplink classes cannot forward frames for that guest MAC: Wi-Fi (802.11
     refuses a MAC the AP never authenticated) and USB Ethernet adapters
     (the miniport lacks the promiscuous/MAC-spoofing support bridging
@@ -30,8 +30,8 @@
     with eth0 DOWN -- the fetch-and-execute step then fails and the runner
     faults. host.macos.utm keys UTM's Shared(NAT)-vs-Bridged choice on
     Test-MacUplinkNotBridgeable; the Windows analog is
-    Test-WindowsUplinkNotBridgeable diverting Get-OrCreateYurunaExternalSwitch
-    to return $null (whereupon New-VM.ps1 falls back to the Default Switch).
+    Test-WindowsUplinkNotBridgeable diverting Initialize-YurunaExternalSwitch
+    to return $null (whereupon New-GuestVM.ps1 falls back to the Default Switch).
 
     Source-level (AST) guards: the real paths need a live hypervisor plus a
     Wi-Fi radio or USB NIC to exercise, and the regression they protect
@@ -71,7 +71,7 @@ Describe 'hyper-v-wifi-nat-divert' {
     }
 
     It 'Test-WindowsUplinkNotBridgeable also rejects a USB-attached uplink' {
-        # A Hyper-V External vSwitch can't carry a bridged guest MAC over a
+        # A Hyper-V external switch can't carry a bridged guest MAC over a
         # USB NIC (the miniport lacks promiscuous/MAC-spoof support), so the
         # detector must consult the PnP bus, not just the media type.
         $fn = Get-FunctionAst -Name 'Test-WindowsUplinkNotBridgeable'
@@ -89,8 +89,8 @@ Describe 'hyper-v-wifi-nat-divert' {
         Assert-True ($route.Extent.Text -match 'Get-YurunaSwitchUplinkDescription') 'must follow the vSwitch to its physical adapter'
     }
 
-    It 'Get-OrCreateYurunaExternalSwitch diverts a not-bridgeable host to NAT before creating a bridge' {
-        $fn = Get-FunctionAst -Name 'Get-OrCreateYurunaExternalSwitch'
+    It 'Initialize-YurunaExternalSwitch diverts a not-bridgeable host to NAT before creating a bridge' {
+        $fn = Get-FunctionAst -Name 'Initialize-YurunaExternalSwitch'
         Assert-True ($null -ne $fn) 'the switch resolver must exist'
 
         # The not-bridgeable check must be called...

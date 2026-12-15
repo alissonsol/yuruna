@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d98439-243f-4c94-a7cc-22b4d65803d8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -29,7 +29,7 @@ function Resolve-SeededHostID {
     [OutputType([string])]
     param()
     if ($env:YURUNA_HOST_ID_SEED -eq 'random') { return '' }
-    if (-not (Get-Command Get-HostIdentitySeedUuid -ErrorAction SilentlyContinue)) {
+    if (-not (Get-Command Get-SeededHostID -ErrorAction SilentlyContinue)) {
         $module = Join-Path $PSScriptRoot 'Test.HostIdentity.psm1'
         if (-not (Test-Path -LiteralPath $module)) { return '' }
         # A forced reload would evict the module from callers that already hold it.
@@ -39,7 +39,7 @@ function Resolve-SeededHostID {
         }
     }
     # Hardware keys may require the primed sudo cache; sudo -n never prompts.
-    try { return [string](Get-HostIdentitySeedUuid -AllowSudo) } catch {
+    try { return [string](Get-SeededHostID -AllowSudo) } catch {
         Write-Verbose "Resolve-SeededHostID: derivation failed: $($_.Exception.Message)"
         return ''
     }

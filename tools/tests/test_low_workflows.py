@@ -180,18 +180,18 @@ sleep() { [ "$1" = 1 ]; sleeps=$((sleeps+1)); }
             self.assertEqual(result.returncode == 0, expected == 0, result.stderr)
 
     def test_guest_wrappers_and_pins(self):
-        subprocess.run([sys.executable, str(ROOT / 'tools/Sync-GuestWorkflows.py'), '--check'], check=True)
+        subprocess.run([sys.executable, str(ROOT / 'tools/sync_release_wrappers.py'), '--check'], check=True)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / 'tools').mkdir()
-            shutil.copy(ROOT / 'tools/Sync-GuestWorkflows.py', root / 'tools')
+            shutil.copy(ROOT / 'tools/sync_release_wrappers.py', root / 'tools')
             (root / 'VERSION').write_text('2026.09.30\n', newline='')
             (root / 'guest/shared').mkdir(parents=True)
             for release in ('24', '26'):
                 (root / f'guest/ubuntu.server.{release}').mkdir()
             for name in ('update', 'code', 'k8s', 'n8n', 'openclaw', 'postgresql'):
                 (root / f'guest/shared/ubuntu.{name}.sh').write_text('#!/bin/bash\nprintf "%s\\n" "$@"\nexit 17\n', newline='')
-            subprocess.run([sys.executable, str(root / 'tools/Sync-GuestWorkflows.py')], check=True)
+            subprocess.run([sys.executable, str(root / 'tools/sync_release_wrappers.py')], check=True)
             for release in ('24', '26'):
                 for name in ('update', 'code', 'k8s', 'n8n', 'openclaw', 'postgresql'):
                     path = root / f'guest/ubuntu.server.{release}/ubuntu.server.{release}.{name}.sh'
@@ -214,7 +214,7 @@ sleep() { [ "$1" = 1 ]; sleeps=$((sleeps+1)); }
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / 'tools').mkdir()
-            shutil.copy(ROOT / 'tools/Sync-GuestWorkflows.py', root / 'tools')
+            shutil.copy(ROOT / 'tools/sync_release_wrappers.py', root / 'tools')
             (root / 'guest/shared').mkdir(parents=True)
             for release in ('24', '26'):
                 (root / f'guest/ubuntu.server.{release}').mkdir()
@@ -222,22 +222,22 @@ sleep() { [ "$1" = 1 ]; sleeps=$((sleeps+1)); }
                 shared = root / f'guest/shared/ubuntu.{name}.sh'
                 shared.write_bytes(b'#!/bin/bash\n# Version: 2026.09.30\nexit 17\n')
             (root / 'VERSION').write_text('2026.09.30\n')
-            subprocess.run([sys.executable, str(root / 'tools/Sync-GuestWorkflows.py')], check=True)
+            subprocess.run([sys.executable, str(root / 'tools/sync_release_wrappers.py')], check=True)
 
-            (root / 'VERSION').write_text('2026.12.13\n')
+            (root / 'VERSION').write_text('2026.12.14\n')
             for name in ('update', 'code', 'k8s', 'n8n', 'openclaw', 'postgresql'):
                 shared = root / f'guest/shared/ubuntu.{name}.sh'
-                shared.write_bytes(b'#!/bin/bash\n# Version: 2026.12.13\nexit 17\n')
-            stale = subprocess.run([sys.executable, str(root / 'tools/Sync-GuestWorkflows.py'), '--check'], capture_output=True, text=True)
+                shared.write_bytes(b'#!/bin/bash\n# Version: 2026.12.14\nexit 17\n')
+            stale = subprocess.run([sys.executable, str(root / 'tools/sync_release_wrappers.py'), '--check'], capture_output=True, text=True)
             self.assertNotEqual(stale.returncode, 0)
             self.assertEqual(len(stale.stderr.splitlines()) - 1, 12)
-            subprocess.run([sys.executable, str(root / 'tools/Sync-GuestWorkflows.py')], check=True)
-            subprocess.run([sys.executable, str(root / 'tools/Sync-GuestWorkflows.py'), '--check'], check=True)
+            subprocess.run([sys.executable, str(root / 'tools/sync_release_wrappers.py')], check=True)
+            subprocess.run([sys.executable, str(root / 'tools/sync_release_wrappers.py'), '--check'], check=True)
             for release in ('24', '26'):
                 for name in ('update', 'code', 'k8s', 'n8n', 'openclaw', 'postgresql'):
                     wrapper = (root / f'guest/ubuntu.server.{release}/ubuntu.server.{release}.{name}.sh').read_text()
                     digest = hashlib.sha256((root / f'guest/shared/ubuntu.{name}.sh').read_bytes()).hexdigest()
-                    self.assertIn('# Version: 2026.12.13\n', wrapper)
+                    self.assertIn('# Version: 2026.12.14\n', wrapper)
                     self.assertIn(f'expected="{digest}"', wrapper)
 
     def test_guest_workflow_pre_commit_stages_pins(self):
@@ -250,7 +250,7 @@ sleep() { [ "$1" = 1 ]; sleeps=$((sleeps+1)); }
             hook = root / 'tools/githooks/pre-commit'
             shutil.copy(ROOT / 'tools/githooks/pre-commit', hook)
             hook.chmod(0o755)
-            shutil.copy(ROOT / 'tools/Sync-GuestWorkflows.py', root / 'tools')
+            shutil.copy(ROOT / 'tools/sync_release_wrappers.py', root / 'tools')
             # SBOM content is covered separately; this fixture checks workflow pins.
             (root / 'tools/Sync-Sbom.py').write_text('raise SystemExit(0)\n')
             (root / 'tools/Test-AsciiNoBom.ps1').write_text('')
@@ -258,7 +258,7 @@ sleep() { [ "$1" = 1 ]; sleeps=$((sleeps+1)); }
             for name in ('update', 'code', 'k8s', 'n8n', 'openclaw', 'postgresql'):
                 (root / f'guest/shared/ubuntu.{name}.sh').write_bytes(
                     b'#!/bin/bash\n# Version: 2026.09.30\nexit 0\n')
-            subprocess.run([sys.executable, str(root / 'tools/Sync-GuestWorkflows.py')], check=True)
+            subprocess.run([sys.executable, str(root / 'tools/sync_release_wrappers.py')], check=True)
 
             env = os.environ.copy()
             env['GIT_CONFIG_GLOBAL'] = os.devnull
@@ -280,15 +280,15 @@ sleep() { [ "$1" = 1 ]; sleeps=$((sleeps+1)); }
             git('-c', 'core.hooksPath=', 'commit', '-q', '-m', 'seed')
             git('config', 'core.hooksPath', 'tools/githooks')
 
-            (root / 'VERSION').write_text('2026.12.13\n')
+            (root / 'VERSION').write_text('2026.12.14\n')
             for name in ('update', 'code', 'k8s', 'n8n', 'openclaw', 'postgresql'):
                 (root / f'guest/shared/ubuntu.{name}.sh').write_bytes(
-                    b'#!/bin/bash\n# Version: 2026.12.13\nexit 0\n')
+                    b'#!/bin/bash\n# Version: 2026.12.14\nexit 0\n')
             git('add', 'VERSION', 'guest/shared')
             committed = git('commit', '-q', '-m', 'version stamp')
             self.assertIn('regenerated and staged Ubuntu workflow checksum pins', committed.stderr)
             self.assertEqual(git('status', '--porcelain').stdout, '')
-            subprocess.run([sys.executable, str(root / 'tools/Sync-GuestWorkflows.py'), '--check'], check=True)
+            subprocess.run([sys.executable, str(root / 'tools/sync_release_wrappers.py'), '--check'], check=True)
             for release in ('24', '26'):
                 for name in ('update', 'code', 'k8s', 'n8n', 'openclaw', 'postgresql'):
                     path = f'guest/ubuntu.server.{release}/ubuntu.server.{release}.{name}.sh'
@@ -296,7 +296,7 @@ sleep() { [ "$1" = 1 ]; sleeps=$((sleeps+1)); }
                     digest = hashlib.sha256(
                         (root / f'guest/shared/ubuntu.{name}.sh').read_bytes()).hexdigest()
                     self.assertIn(f'expected="{digest}"', wrapper)
-                    self.assertIn('# Version: 2026.12.13', wrapper)
+                    self.assertIn('# Version: 2026.12.14', wrapper)
 
             # A staged version with an unstaged workflow edit must not pin
             # bytes that the proposed commit does not contain.
@@ -363,7 +363,7 @@ case "$name:$1" in
  docker:push) [ "$MODE" != push ] ;;
  pwsh:*)
    case "$1:$MODE" in
-     *Set-Resource.ps1:resource|*Set-Component.ps1:component|*Set-Workload.ps1:workload) exit 1 ;;
+     *Deploy-Resource.ps1:resource|*Publish-Component.ps1:component|*Deploy-Workload.ps1:workload) exit 1 ;;
    esac ;;
  kubectl:wait) [ "$MODE" != readiness ] ;;
  curl:*) printf '200 0' ;;
@@ -389,12 +389,12 @@ esac
                     commands = log.read_text()
                     if mode == 'hit':
                         self.assertNotIn('docker pull', commands)
-                        phases = ['Set-Resource.ps1', 'Set-Component.ps1', 'Set-Workload.ps1', 'kubectl wait']
+                        phases = ['Deploy-Resource.ps1', 'Publish-Component.ps1', 'Deploy-Workload.ps1', 'kubectl wait']
                         positions = [commands.index(phase) for phase in phases]
                         self.assertEqual(positions, sorted(positions))
                         self.assertNotIn('docker build --progress=plain', commands)
                     elif mode in ('registry', 'pull', 'resource', 'component'):
-                        self.assertNotIn('Set-Workload.ps1', commands)
+                        self.assertNotIn('Deploy-Workload.ps1', commands)
                         if mode == 'registry':
                             self.assertIn('--name registry ' + registry_image, commands)
                             self.assertNotIn('docker pull', commands)

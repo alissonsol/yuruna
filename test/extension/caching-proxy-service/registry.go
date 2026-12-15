@@ -24,18 +24,17 @@ import (
 // The three parts come from three different places on purpose, and the split is
 // what makes remote mode possible at all: the catalog is zot's own API, the
 // canary verdict is already published as Prometheus text on the VM's :80, and
-// the prewarm record is a pair of files under the state dir. Only the last one
-// needs the box -- so a remote reader loses the prewarm detail and keeps
-// everything else, rather than losing the lot.
+// the cache warming records are two files in the local state directory.
+// A remote reader can still report the catalog and canary verdict.
 type RegistryState struct {
-	Reachable      bool    `json:"reachable"`
-	Repositories   int     `json:"repositories"`
-	CanaryOk       bool    `json:"canaryOk"`
-	CanaryLatency  float64 `json:"canaryLatencySeconds,omitempty"`
-	PrewarmLastRun string  `json:"prewarmLastRun,omitempty"`
-	PrewarmHeld    int     `json:"prewarmHeld,omitempty"`
-	PrewarmTotal   int     `json:"prewarmTotal,omitempty"`
-	Error          string  `json:"error,omitempty"`
+	Reachable            bool    `json:"reachable"`
+	Repositories         int     `json:"repositories"`
+	CanaryPassed         bool    `json:"canaryOk"`
+	CanaryLatencySeconds float64 `json:"canaryLatencySeconds,omitempty"`
+	LastCacheWarmingRun  string  `json:"prewarmLastRun,omitempty"`
+	CachedImages         int     `json:"prewarmHeld,omitempty"`
+	CacheWarmingTargets  int     `json:"prewarmTotal,omitempty"`
+	Error                string  `json:"error,omitempty"`
 }
 
 // zotCatalog is the standard OCI distribution catalog response. Only the names
@@ -93,7 +92,7 @@ func (r *registryReader) state(locales ...i18n.Context) RegistryState {
 	out.Reachable = true
 	out.Repositories = len(cat.Repositories)
 	r.readCanary(&out)
-	r.readPrewarm(&out)
+	r.readCacheWarming(&out)
 	return out
 }
 
@@ -128,20 +127,20 @@ func (r *registryReader) readCanary(out *RegistryState) {
 		}
 		switch {
 		case name == "yuruna_zot_manifest_ok":
-			out.CanaryOk = strings.TrimSpace(value) == "1"
+			out.CanaryPassed = strings.TrimSpace(value) == "1"
 		case strings.HasPrefix(name, "yuruna_zot_manifest_latency_seconds"):
 			if f, err := strconv.ParseFloat(strings.TrimSpace(value), 64); err == nil {
-				out.CanaryLatency = f
+				out.CanaryLatencySeconds = f
 			}
 		}
 	}
 }
 
-// readPrewarm folds in the two files zot-prewarm.sh writes. Both are
-// best-effort: a proxy that has never prewarmed is new, not broken, and
+// readCacheWarming folds in the two files zot-prewarm.sh writes. Both are
+// best-effort: a proxy that has never warmed its cache is new, not broken, and
 // reporting the absence as an error would make every fresh VM look sick. A
 // remote reader simply has neither, and says nothing rather than guessing.
-func (r *registryReader) readPrewarm(out *RegistryState) {
+func (r *registryReader) readCacheWarming(out *RegistryState) {
 	if r.stateRoot == "" {
 		return
 	}
@@ -151,7 +150,7 @@ func (r *registryReader) readPrewarm(out *RegistryState) {
 		for scanner.Scan() {
 			key, value, ok := strings.Cut(scanner.Text(), "=")
 			if ok && strings.TrimSpace(key) == "YURUNA_PREWARM_LAST_RUN" {
-				out.PrewarmLastRun = strings.Trim(strings.TrimSpace(value), `"'`)
+				out.LastCacheWarmingRun = strings.Trim(strings.TrimSpace(value), `"'`)
 			}
 		}
 	}
@@ -170,9 +169,9 @@ func (r *registryReader) readPrewarm(out *RegistryState) {
 		if len(fields) < 5 {
 			continue
 		}
-		out.PrewarmTotal++
+		out.CacheWarmingTargets++
 		if fields[4] == "resident" || fields[4] == "cold" {
-			out.PrewarmHeld++
+			out.CachedImages++
 		}
 	}
 }

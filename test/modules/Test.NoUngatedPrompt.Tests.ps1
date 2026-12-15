@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42281767-d625-4032-8afb-cbb95e2cfc40
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -103,20 +103,20 @@ the caller's body like Read-Host itself.
         Reason = 'The helpers'' own suite: every call runs with Read-Host mocked inside Yuruna.Globalization, so no console is ever asked.'
     }
     @{
-        File = 'install/setup.ps1'; Function = 'Read-Choice'; Max = 1
+        File = 'install/Invoke-YurunaSetup.ps1'; Function = 'Read-Choice'; Max = 1
         Reason = @'
-setup.ps1 owns the terminal for its questionnaire and its final host-settings
+Invoke-YurunaSetup.ps1 owns the terminal for its questionnaire and its final host-settings
 choice. The final choice restores the caller's prompt environment only for the
 question. Child commands keep the noninteractive contract. With an answer file
 Read-Choice uses its resolved default without reading from the terminal.
 '@
     }
     @{
-        File = 'install/setup.ps1'; Function = 'Read-Text'; Max = 1
+        File = 'install/Invoke-YurunaSetup.ps1'; Function = 'Read-Text'; Max = 1
         Reason = 'The free-text half of the same questionnaire; see the Read-Choice entry.'
     }
     @{
-        File = 'install/windows.hyper-v.ps1'; Function = 'Test-SystemRequirement'; Max = 1
+        File = 'install/Install-YurunaHyperVHost.ps1'; Function = 'Test-SystemRequirement'; Max = 1
         Reason = @'
 The Windows bootstrap an operator runs by hand before any of this exists, so
 there is no parent that could have taken the authorization. The question it asks
@@ -125,19 +125,19 @@ either direction.
 '@
     }
     @{
-        File = 'host/macos.utm/Remove-OrphanedVMFiles.ps1'; Function = ''; Max = 1
+        File = 'host/macos.utm/Remove-OrphanedVMArtifact.ps1'; Function = ''; Max = 1
         Reason = 'Interactive-by-design operator tool: it deletes VM disk images and asks per file. Nothing in the harness starts it.'
     }
     @{
-        File = 'host/ubuntu.kvm/Remove-OrphanedVMFiles.ps1'; Function = ''; Max = 1
+        File = 'host/ubuntu.kvm/Remove-OrphanedVMArtifact.ps1'; Function = ''; Max = 1
         Reason = 'Interactive-by-design operator tool: it deletes VM disk images and asks per file. Nothing in the harness starts it.'
     }
     @{
-        File = 'host/windows.hyper-v/Remove-OrphanedVMFiles.ps1'; Function = ''; Max = 1
+        File = 'host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1'; Function = ''; Max = 1
         Reason = 'Interactive-by-design operator tool: it deletes VM disk images and asks per file. Nothing in the harness starts it.'
     }
     @{
-        File = 'test/service/Move-CachingProxyService.ps1'; Function = ''; Max = 2
+        File = 'test/service/Move-SquidCache.ps1'; Function = ''; Max = 2
         Reason = 'Interactive-by-design operator tool for moving a service between addresses; it is invoked by hand and by nothing else.'
     }
     @{
@@ -163,12 +163,12 @@ same narrower spelling as above.
         Reason = @'
 The interactive NAS/identity questionnaire an operator reaches by running
 Enable-TestAutomation.ps1 by hand. The function returns early on
-Test-HostIdentityInteractive before any of these reads, and setup.ps1 keeps it
+Test-HostIdentityInteractive before any of these reads, and Invoke-YurunaSetup.ps1 keeps it
 out of its own run entirely by passing -SkipPoolStorage.
 '@
     }
     @{
-        File = 'test/modules/Test.ConfigServiceSync.psm1'; Function = 'Sync-ConfigSyncHostAlias'; Max = 1
+        File = 'test/modules/Test.HostConfigSync.psm1'; Function = 'Sync-ConfigSyncHostAlias'; Max = 1
         Reason = @'
 Suppressed by the module's own -NonInteractive parameter, checked two lines
 above the read, and every unattended caller passes it. The parameter is a
@@ -177,7 +177,7 @@ long as each caller keeps its half.
 '@
     }
     @{
-        File = 'test/modules/Test.ConfigServiceSync.psm1'; Function = 'Read-ConfigSyncSecret'; Max = 1
+        File = 'test/modules/Test.HostConfigSync.psm1'; Function = 'Read-ConfigSyncSecret'; Max = 1
         Reason = 'The secret-reading helper for the same flow; its callers make the same -NonInteractive decision before reaching it.'
     }
     @{
@@ -189,10 +189,10 @@ long as each caller keeps its half.
         Reason = 'The password pair for the same tool, reached only when no password was supplied on the command line.'
     }
     @{
-        File = 'test/lab/Set-LabToken.ps1'; Function = ''; Max = 1
+        File = 'test/lab/Register-LabHost.ps1'; Function = ''; Max = 1
         Reason = @'
 Suppressed by the script's own -NonInteractive switch, checked immediately above
-the read, and setup.ps1 passes it. Same call-site-contract caveat as the config
+the read, and Invoke-YurunaSetup.ps1 passes it. Same call-site-contract caveat as the config
 sync helpers.
 '@
     }

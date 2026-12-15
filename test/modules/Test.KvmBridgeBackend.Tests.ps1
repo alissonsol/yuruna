@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b1ac37-5615-4bfc-a3de-731b717694e9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -66,7 +66,7 @@ function Invoke-NetplanYaml {
 function Invoke-BridgeBlocker {
     param([string]$Iface)
     $mod = Get-Module Yuruna.Host
-    & $mod { param($i) Get-YurunaIfaceBridgeBlocker -Iface $i } $Iface
+    & $mod { param($i) Get-YurunaInterfaceBridgeBlocker -Iface $i } $Iface
 }
 
 }
@@ -245,8 +245,8 @@ Describe 'Ubuntu-KVM bridge lifecycle: half-built-state source guards' {
         $src = Get-YurunaTestSourceText -Path $modulePath
         Assert-True ($src -match '\$active\s+= Invoke-Virsh -VirshArgs @\(''net-list'', ''--name''\)') 'a defined-but-stopped network must never be handed to virt-install'
     }
-    It 'caching-proxy-service New-VM refuses to create a VM on an uplink-less bridge -- but only for bridge-mode networks' {
-        $newVMPath = Join-Path $repo 'host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1'
+    It 'caching-proxy-service New-YurunaVM refuses to create a VM on an uplink-less bridge -- but only for bridge-mode networks' {
+        $newVMPath = Join-Path $repo 'host/ubuntu.kvm/guest.caching-proxy-service/New-GuestVM.ps1'
         $src = Get-Content -Raw -LiteralPath $newVMPath
         Assert-True ($src.Contains('/brif')) 'the 20-minute IP wait must be preempted by a bridge-uplink probe'
         Assert-True ($src -match "<forward\\s\+mode='bridge'") 'NAT/routed networks own a virbr bridge with no uplink by design; probing it would veto a working network'

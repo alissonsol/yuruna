@@ -24,9 +24,9 @@ import (
 // gateHost registers a pool member with a fixed reachability + overall status so a
 // pool-gate test can drive the healthy fraction deterministically.
 func gateHost(s *poolState, hid, pool, status string, reachable bool) {
-	hv := &hostView{HostId: hid, PoolId: pool, Reachable: reachable}
+	hv := &hostView{HostID: hid, PoolID: pool, Reachable: reachable}
 	if status != "" {
-		hv.Status = &hostStatus{HostId: hid, OverallStatus: status}
+		hv.Status = &hostStatus{HostID: hid, OverallStatus: status}
 	}
 	s.view().Hosts[hid] = hv
 }
@@ -283,11 +283,11 @@ func TestApplyIncidentLines(t *testing.T) {
 		{"2", mk(map[string]any{"event": "pool_incident_resolved", "incidentId": "inc-pool-1", "startedAt": "2026-06-10T10:00:00Z"})},
 	}
 	hostA := [][2]string{ // latest is OPEN -> restore
-		{"3", mk(map[string]any{"event": "incident_open", "incidentId": "inc-A-9", "hostId": "hostA", "startedAt": "2026-06-10T11:00:00Z", "failCount": 3})},
+		{"3", mk(map[string]any{"event": "incident_open", "incidentId": "inc-A-9", "hostID": "hostA", "startedAt": "2026-06-10T11:00:00Z", "failCount": 3})},
 	}
 	hostB := [][2]string{ // latest is RESOLVED -> do not restore
-		{"3", mk(map[string]any{"event": "incident_resolved", "incidentId": "inc-B-1", "hostId": "hostB", "startedAt": "2026-06-10T09:00:00Z"})},
-		{"2", mk(map[string]any{"event": "incident_open", "incidentId": "inc-B-1", "hostId": "hostB", "startedAt": "2026-06-10T09:00:00Z", "failCount": 3})},
+		{"3", mk(map[string]any{"event": "incident_resolved", "incidentId": "inc-B-1", "hostID": "hostB", "startedAt": "2026-06-10T09:00:00Z"})},
+		{"2", mk(map[string]any{"event": "incident_open", "incidentId": "inc-B-1", "hostID": "hostB", "startedAt": "2026-06-10T09:00:00Z", "failCount": 3})},
 	}
 	s := newPoolState("test", 8080)
 	if n := s.applyIncidentLines([][][2]string{poolStream, hostA, hostB}, now); n != 2 {
@@ -410,10 +410,10 @@ func TestApplyIncidentLinesClass(t *testing.T) {
 		{"1", mk(map[string]any{"event": "pool_incident_open", "incidentId": "inc-pool-7", "startedAt": "2026-06-10T11:30:00Z", "affectedHostCount": 3, "scope": "pool", "class": "network_timeout"})},
 	}
 	hostA := [][2]string{
-		{"1", mk(map[string]any{"event": "incident_open", "incidentId": "inc-A-1", "hostId": "hostA", "startedAt": "2026-06-10T11:00:00Z", "failCount": 3, "dominantClass": "script_error", "classHistogram": map[string]int{"script_error": 3}})},
+		{"1", mk(map[string]any{"event": "incident_open", "incidentId": "inc-A-1", "hostID": "hostA", "startedAt": "2026-06-10T11:00:00Z", "failCount": 3, "dominantClass": "script_error", "classHistogram": map[string]int{"script_error": 3}})},
 	}
 	hostLegacy := [][2]string{ // legacy open line: no class fields
-		{"1", mk(map[string]any{"event": "incident_open", "incidentId": "inc-L-1", "hostId": "hostL", "startedAt": "2026-06-10T11:00:00Z", "failCount": 3})},
+		{"1", mk(map[string]any{"event": "incident_open", "incidentId": "inc-L-1", "hostID": "hostL", "startedAt": "2026-06-10T11:00:00Z", "failCount": 3})},
 	}
 	s := newPoolState("test", 8080)
 	if n := s.applyIncidentLines([][][2]string{poolStream, hostA, hostLegacy}, now); n != 3 {
@@ -449,7 +449,7 @@ func TestApplyIncidentLinesReconcile(t *testing.T) {
 	}
 	// Restored open line is an older, smaller snapshot dominated by alpha.
 	hostA := [][2]string{
-		{"1", mk(map[string]any{"event": "incident_open", "incidentId": "inc-A-1", "hostId": "hostA", "startedAt": "2026-06-10T11:00:00Z", "failCount": 2, "dominantClass": "alpha", "classHistogram": map[string]int{"alpha": 2}})},
+		{"1", mk(map[string]any{"event": "incident_open", "incidentId": "inc-A-1", "hostID": "hostA", "startedAt": "2026-06-10T11:00:00Z", "failCount": 2, "dominantClass": "alpha", "classHistogram": map[string]int{"alpha": 2}})},
 	}
 	if n := s.applyIncidentLines([][][2]string{hostA}, now); n != 1 {
 		t.Fatalf("expected 1 restored; got %d", n)
@@ -504,7 +504,7 @@ func TestEventStamps(t *testing.T) {
 // field survives, that lines without those keys pass through byte-for-byte, and
 // that the redaction is deterministic (so re-forwarding dedups idempotently).
 func TestRedactEventLine(t *testing.T) {
-	in := `{"cycleNumber":658,"hostname":"Alius202605a","event":"cycle_start","hostId":"4253419c","cycleStartTimeUtc":"2026-06-10T15:44:32Z","cycleFolder":"000658.2026-06-10.15-44-31.Alius202605a","runId":"ce338d4c"}`
+	in := `{"cycleNumber":658,"hostname":"Alius202605a","event":"cycle_start","hostID":"4253419c","cycleStartTimeUtc":"2026-06-10T15:44:32Z","cycleFolder":"000658.2026-06-10.15-44-31.Alius202605a","runID":"ce338d4c"}`
 	out := redactEventLine(in)
 	var m map[string]any
 	if err := json.Unmarshal([]byte(out), &m); err != nil {
@@ -516,7 +516,7 @@ func TestRedactEventLine(t *testing.T) {
 	if _, ok := m["cycleFolder"]; ok {
 		t.Fatalf("cycleFolder (embeds hostname) must be removed: %s", out)
 	}
-	for _, k := range []string{"cycleNumber", "event", "hostId", "cycleStartTimeUtc", "runId"} {
+	for _, k := range []string{"cycleNumber", "event", "hostID", "cycleStartTimeUtc", "runID"} {
 		if _, ok := m[k]; !ok {
 			t.Fatalf("non-hostname field %q must survive: %s", k, out)
 		}
@@ -525,7 +525,7 @@ func TestRedactEventLine(t *testing.T) {
 		t.Fatalf("redaction must be deterministic (idempotent dedup): %q != %q", out, out2)
 	}
 	// A line carrying none of the keys is forwarded unchanged (byte-for-byte).
-	clean := `{"event":"step_end","hostId":"4253419c","ok":true}`
+	clean := `{"event":"step_end","hostID":"4253419c","ok":true}`
 	if got := redactEventLine(clean); got != clean {
 		t.Fatalf("clean line must pass through unchanged: %q", got)
 	}
@@ -668,7 +668,7 @@ func TestGitSourceProvenanceRoundTrip(t *testing.T) {
 func TestGitCommitsTolerantDecode(t *testing.T) {
 	// Flat (correct) shape.
 	var flat hostStatus
-	if err := json.Unmarshal([]byte(`{"hostId":"h1","overallStatus":"pass","gitCommits":[{"sha":"aa","repoUrl":"https://x/y"},{"sha":"bb","repoUrl":"https://x/z"}]}`), &flat); err != nil {
+	if err := json.Unmarshal([]byte(`{"hostID":"h1","overallStatus":"pass","gitCommits":[{"sha":"aa","repoUrl":"https://x/y"},{"sha":"bb","repoUrl":"https://x/z"}]}`), &flat); err != nil {
 		t.Fatalf("flat gitCommits should parse: %v", err)
 	}
 	if len(flat.GitCommits) != 2 || flat.GitCommits[0].Sha != "aa" || flat.GitCommits[1].Sha != "bb" {
@@ -677,10 +677,10 @@ func TestGitCommitsTolerantDecode(t *testing.T) {
 
 	// Double-wrapped shape: the whole doc must still parse AND the commits flatten.
 	var dbl hostStatus
-	if err := json.Unmarshal([]byte(`{"hostId":"h2","overallStatus":"pass","gitCommits":[[{"sha":"aa","repoUrl":"https://x/y"},{"sha":"bb","repoUrl":"https://x/z"}]]}`), &dbl); err != nil {
+	if err := json.Unmarshal([]byte(`{"hostID":"h2","overallStatus":"pass","gitCommits":[[{"sha":"aa","repoUrl":"https://x/y"},{"sha":"bb","repoUrl":"https://x/z"}]]}`), &dbl); err != nil {
 		t.Fatalf("double-wrapped gitCommits must NOT fail the status.json parse: %v", err)
 	}
-	if dbl.HostId != "h2" || dbl.OverallStatus != "pass" {
+	if dbl.HostID != "h2" || dbl.OverallStatus != "pass" {
 		t.Fatalf("host fields lost on double-wrap: %+v", dbl)
 	}
 	if len(dbl.GitCommits) != 2 || dbl.GitCommits[0].Sha != "aa" || dbl.GitCommits[1].Sha != "bb" {
@@ -689,11 +689,11 @@ func TestGitCommitsTolerantDecode(t *testing.T) {
 
 	// Garbage gitCommits: still parse the doc (host stays reachable), empty commits.
 	var bad hostStatus
-	if err := json.Unmarshal([]byte(`{"hostId":"h3","overallStatus":"fail","gitCommits":"nope"}`), &bad); err != nil {
+	if err := json.Unmarshal([]byte(`{"hostID":"h3","overallStatus":"fail","gitCommits":"nope"}`), &bad); err != nil {
 		t.Fatalf("garbage gitCommits must NOT fail the status.json parse: %v", err)
 	}
-	if bad.HostId != "h3" || len(bad.GitCommits) != 0 {
-		t.Fatalf("garbage gitCommits: hostId=%q commits=%d", bad.HostId, len(bad.GitCommits))
+	if bad.HostID != "h3" || len(bad.GitCommits) != 0 {
+		t.Fatalf("garbage gitCommits: hostID=%q commits=%d", bad.HostID, len(bad.GitCommits))
 	}
 }
 
@@ -702,11 +702,11 @@ func TestGitCommitsTolerantDecode(t *testing.T) {
 // two deep-links resolve.
 func TestHostInfoCommitLabels(t *testing.T) {
 	s := newPoolState("default", 8080)
-	hv := &hostView{HostId: "4253419c", BaseURL: "http://192.168.7.13:8080", Reachable: true, Version: "2026.10.30", PoolId: "lab", PoolGuid: "42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071"}
-	hv.Status = &hostStatus{HostId: "4253419c", Host: "host.windows.hyper-v", CycleStartTimeUTC: "c1", OverallStatus: "pass"}
+	hv := &hostView{HostID: "4253419c", BaseURL: "http://192.168.7.13:8080", Reachable: true, Version: "2026.10.30", PoolID: "lab", PoolGuid: "42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071"}
+	hv.Status = &hostStatus{HostID: "4253419c", Host: "host.windows.hyper-v", CycleStartTimeUTC: "c1", OverallStatus: "pass"}
 	hv.Status.GitCommits = append(hv.Status.GitCommits,
 		gitCommitRef{Sha: "1583275bcafef00d", RepoURL: "https://github.com/org/yuruna"})
-	s.view().Hosts[hv.HostId] = hv
+	s.view().Hosts[hv.HostID] = hv
 
 	req := metricsRequest()
 	w := httptest.NewRecorder()
@@ -752,14 +752,14 @@ func TestHostIDDashedLabels(t *testing.T) {
 	const hid = "426d17ef0b88426b922180dad1a9e921"
 	const dashed = "426d17ef-0b88-426b-9221-80dad1a9e921"
 	s := newPoolState("default", 8080)
-	hv := &hostView{HostId: hid, BaseURL: "http://192.168.7.13:8080", Reachable: true}
-	hv.Status = &hostStatus{HostId: hid, Host: "host.ubuntu.kvm", OverallStatus: "pass"}
+	hv := &hostView{HostID: hid, BaseURL: "http://192.168.7.13:8080", Reachable: true}
+	hv.Status = &hostStatus{HostID: hid, Host: "host.ubuntu.kvm", OverallStatus: "pass"}
 	s.view().Hosts[hid] = hv
 
 	w := httptest.NewRecorder()
 	s.handleMetrics(w, metricsRequest())
 	body := w.Body.String()
-	pair := `hostId="` + hid + `",hostIdDashed="` + dashed + `"`
+	pair := `hostID="` + hid + `",hostIdDashed="` + dashed + `"`
 	for _, metric := range []string{"yuruna_pool_host_info{", "yuruna_pool_host_status{"} {
 		found := false
 		for _, line := range strings.Split(body, "\n") {
@@ -780,9 +780,9 @@ func TestHostIDDashedLabels(t *testing.T) {
 // json:"-". Guards the hostname-leak regression class on this endpoint.
 func TestHostViewJSONHostnameFree(t *testing.T) {
 	hv := &hostView{
-		HostId: "4253419c", BaseURL: "http://192.168.7.13:8080", Reachable: true,
+		HostID: "4253419c", BaseURL: "http://192.168.7.13:8080", Reachable: true,
 		Status: &hostStatus{
-			HostId: "4253419c", Host: "host.windows.hyper-v",
+			HostID: "4253419c", Host: "host.windows.hyper-v",
 			Hostname: "SECRET-HOSTNAME-MUST-NOT-LEAK", CycleStartTimeUTC: "2026-06-10T15:44:32Z",
 			OverallStatus: "fail",
 		},
@@ -813,14 +813,14 @@ func TestHostViewJSONHostnameFree(t *testing.T) {
 
 func TestPoolFor(t *testing.T) {
 	s := newPoolState("default", 8080)
-	s.view().Hosts["42aaa"] = &hostView{HostId: "42aaa", PoolId: "lab"} // advertised pool
-	s.view().Hosts["42bbb"] = &hostView{HostId: "42bbb", PoolId: ""}    // unpooled host
+	s.view().Hosts["42aaa"] = &hostView{HostID: "42aaa", PoolID: "lab"} // advertised pool
+	s.view().Hosts["42bbb"] = &hostView{HostID: "42bbb", PoolID: ""}    // unpooled host
 	// 42ccc not present at all (never probed)
 	cases := []struct {
 		host, want string
 	}{
-		{"42aaa", "lab"},     // advertised poolId wins
-		{"42bbb", "default"}, // empty poolId -> flag fallback
+		{"42aaa", "lab"},     // advertised poolID wins
+		{"42bbb", "default"}, // empty poolID -> flag fallback
 		{"42ccc", "default"}, // unknown host -> flag fallback
 	}
 	for _, c := range cases {
@@ -831,7 +831,7 @@ func TestPoolFor(t *testing.T) {
 }
 
 func TestFetchRegistration(t *testing.T) {
-	// poolId present, absent (unpooled -> ""), and a non-200 (error) are the three
+	// poolID present, absent (unpooled -> ""), and a non-200 (error) are the three
 	// shapes the poll must tolerate without ever wiping a known pool on a miss; plus
 	// the gating block (present/full, present/partial -> default-filled, absent -> nil).
 	client := &http.Client{}
@@ -849,13 +849,13 @@ func TestFetchRegistration(t *testing.T) {
 		}))
 	}
 
-	pooled := serve(http.StatusOK, `{"schemaVersion":1,"hostId":"42aaa","poolId":"lab","poolGuid":"42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071"}`)
+	pooled := serve(http.StatusOK, `{"schemaVersion":1,"hostID":"42aaa","poolID":"lab","poolGuid":"42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071"}`)
 	defer pooled.Close()
 	if pid, pguid, g, _, _, err := fetchRegistration(client, pooled.URL); err != nil || pid != "lab" || pguid != "42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071" || g != nil {
 		t.Fatalf("pooled: got (%q,%q,%v,%v), want (lab,42a1b2c3-...,nil,nil)", pid, pguid, g, err)
 	}
 
-	unpooled := serve(http.StatusOK, `{"schemaVersion":1,"hostId":"42bbb","poolId":null}`)
+	unpooled := serve(http.StatusOK, `{"schemaVersion":1,"hostID":"42bbb","poolID":null}`)
 	defer unpooled.Close()
 	if pid, _, g, _, _, err := fetchRegistration(client, unpooled.URL); err != nil || pid != "" || g != nil {
 		t.Fatalf("unpooled: got (%q,%v,%v), want ('',nil,nil)", pid, g, err)
@@ -868,7 +868,7 @@ func TestFetchRegistration(t *testing.T) {
 	}
 
 	// Full gating block parses verbatim.
-	full := serve(http.StatusOK, `{"poolId":"lab","gating":{"failuresBeforeAlert":5,"successesBeforeRearm":4,"quorum":{"healthyThreshold":0.75,"degradedAfterSeconds":600}}}`)
+	full := serve(http.StatusOK, `{"poolID":"lab","gating":{"failuresBeforeAlert":5,"successesBeforeRearm":4,"quorum":{"healthyThreshold":0.75,"degradedAfterSeconds":600}}}`)
 	defer full.Close()
 	if pid, _, g, _, _, err := fetchRegistration(client, full.URL); err != nil || pid != "lab" || g == nil ||
 		g.FailuresBeforeAlert != 5 || g.SuccessesBeforeRearm != 4 || g.HealthyThreshold != 0.75 || g.DegradedAfter != 600*time.Second {
@@ -876,7 +876,7 @@ func TestFetchRegistration(t *testing.T) {
 	}
 
 	// Partial gating block fills the missing knobs from the schema defaults.
-	partial := serve(http.StatusOK, `{"poolId":"lab","gating":{"quorum":{"healthyThreshold":0.9}}}`)
+	partial := serve(http.StatusOK, `{"poolID":"lab","gating":{"quorum":{"healthyThreshold":0.9}}}`)
 	defer partial.Close()
 	if _, _, g, _, _, err := fetchRegistration(client, partial.URL); err != nil || g == nil ||
 		g.FailuresBeforeAlert != incident.DefaultFailuresBeforeAlert || g.SuccessesBeforeRearm != incident.DefaultSuccessesBeforeRearm ||
@@ -1030,17 +1030,17 @@ func TestFileReadable(t *testing.T) {
 }
 
 // TestHandleIngest exercises the push-ingest security gates: disabled-without-token,
-// method, bearer, source-IP identity binding, body-hostId forgery rejection, redaction
+// method, bearer, source-IP identity binding, body-hostID forgery rejection, redaction
 // parity, the line cap, and a clean accepted push.
 func TestHandleIngest(t *testing.T) {
 	const hid = "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	newState := func(token string) *poolState {
 		s := newPoolState("default", 8080)
-		s.authToken = token
+		s.internalAuthenticationKey = token
 		s.httpClient = &http.Client{}
 		return s
 	}
-	addHost := func(s *poolState) { s.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: "10.0.0.5", PoolId: "lab"} }
+	addHost := func(s *poolState) { s.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: "10.0.0.5", PoolID: "lab"} }
 	post := func(s *poolState, remoteAddr, auth, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/ingest", strings.NewReader(body))
 		req.RemoteAddr = remoteAddr
@@ -1080,26 +1080,26 @@ func TestHandleIngest(t *testing.T) {
 	{
 		s := newState("secret")
 		addHost(s)
-		if w := post(s, "10.9.9.9:1", "Bearer secret", `{"hostId":"x"}`); w.Code != http.StatusForbidden {
+		if w := post(s, "10.9.9.9:1", "Bearer secret", `{"hostID":"x"}`); w.Code != http.StatusForbidden {
 			t.Fatalf("(d) undiscovered IP want 403, got %d", w.Code)
 		}
 	}
-	// (e) body hostId disagrees with the IP-bound identity -> 403 (forgery).
+	// (e) body hostID disagrees with the IP-bound identity -> 403 (forgery).
 	{
 		s := newState("secret")
 		addHost(s)
-		if w := post(s, "10.0.0.5:1", "Bearer secret", `{"hostId":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}`); w.Code != http.StatusForbidden {
-			t.Fatalf("(e) forged hostId want 403, got %d", w.Code)
+		if w := post(s, "10.0.0.5:1", "Bearer secret", `{"hostID":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}`); w.Code != http.StatusForbidden {
+			t.Fatalf("(e) forged hostID want 403, got %d", w.Code)
 		}
 	}
-	// (f) valid push -> 202; Loki gets {pool:lab,hostId,src:event} with hostname/cycleFolder redacted.
+	// (f) valid push -> 202; Loki gets {pool:lab,hostID,src:event} with hostname/cycleFolder redacted.
 	{
 		loki, bodies, mu := captureLoki()
 		defer loki.Close()
 		s := newState("secret")
 		addHost(s)
 		s.lokiURL = loki.URL
-		body := `{"hostId":"` + hid + `","event":"step_end","hostname":"SECRET-PC","cycleFolder":"x","timestamp":"2026-01-01T00:00:00Z"}` + "\n"
+		body := `{"hostID":"` + hid + `","event":"step_end","hostname":"SECRET-PC","cycleFolder":"x","timestamp":"2026-01-01T00:00:00Z"}` + "\n"
 		if w := post(s, "10.0.0.5:1", "Bearer secret", body); w.Code != http.StatusAccepted {
 			t.Fatalf("(f) valid push want 202, got %d", w.Code)
 		}
@@ -1109,7 +1109,7 @@ func TestHandleIngest(t *testing.T) {
 			t.Fatalf("(f) expected 1 loki push, got %d", len(*bodies))
 		}
 		got := (*bodies)[0]
-		if !strings.Contains(got, `"hostId":"`+hid+`"`) || !strings.Contains(got, `"pool":"lab"`) || !strings.Contains(got, `"src":"event"`) {
+		if !strings.Contains(got, `"hostID":"`+hid+`"`) || !strings.Contains(got, `"pool":"lab"`) || !strings.Contains(got, `"src":"event"`) {
 			t.Fatalf("(f) loki stream labels wrong: %s", got)
 		}
 		if strings.Contains(got, "SECRET-PC") || strings.Contains(got, "hostname") || strings.Contains(got, "cycleFolder") {
@@ -1122,7 +1122,7 @@ func TestHandleIngest(t *testing.T) {
 		addHost(s)
 		var sb strings.Builder
 		for i := 0; i < maxEventPush+2; i++ {
-			sb.WriteString(`{"hostId":"` + hid + `"}` + "\n")
+			sb.WriteString(`{"hostID":"` + hid + `"}` + "\n")
 		}
 		if w := post(s, "10.0.0.5:1", "Bearer secret", sb.String()); w.Code != http.StatusRequestEntityTooLarge {
 			t.Fatalf("(g) too many lines want 413, got %d", w.Code)
@@ -1132,12 +1132,12 @@ func TestHandleIngest(t *testing.T) {
 	{
 		s := newState("secret")
 		addHost(s)
-		body := `{"hostId":"` + hid + `"}` + "\n" + `{"hostId":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}` + "\n"
+		body := `{"hostID":"` + hid + `"}` + "\n" + `{"hostID":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}` + "\n"
 		if w := post(s, "10.0.0.5:1", "Bearer secret", body); w.Code != http.StatusForbidden {
-			t.Fatalf("(h) mixed-hostId batch want 403, got %d", w.Code)
+			t.Fatalf("(h) mixed-hostID batch want 403, got %d", w.Code)
 		}
 	}
-	// (i) no body hostId + a UNIQUE host at the source IP -> bound to it, 202.
+	// (i) no body hostID + a UNIQUE host at the source IP -> bound to it, 202.
 	{
 		loki, _, _ := captureLoki()
 		defer loki.Close()
@@ -1145,16 +1145,16 @@ func TestHandleIngest(t *testing.T) {
 		addHost(s)
 		s.lokiURL = loki.URL
 		if w := post(s, "10.0.0.5:1", "Bearer secret", `{"event":"step_end"}`+"\n"); w.Code != http.StatusAccepted {
-			t.Fatalf("(i) hostId-less line + unique IP want 202, got %d", w.Code)
+			t.Fatalf("(i) hostID-less line + unique IP want 202, got %d", w.Code)
 		}
 	}
-	// (j) no body hostId + AMBIGUOUS source IP (two hosts share it) -> 403.
+	// (j) no body hostID + AMBIGUOUS source IP (two hosts share it) -> 403.
 	{
 		s := newState("secret")
 		addHost(s)
-		s.view().Hosts["42cccccccccccccccccccccccccccccc"] = &hostView{HostId: "42cccccccccccccccccccccccccccccc", CurrentIP: "10.0.0.5", PoolId: "lab"}
+		s.view().Hosts["42cccccccccccccccccccccccccccccc"] = &hostView{HostID: "42cccccccccccccccccccccccccccccc", CurrentIP: "10.0.0.5", PoolID: "lab"}
 		if w := post(s, "10.0.0.5:1", "Bearer secret", `{"event":"x"}`+"\n"); w.Code != http.StatusForbidden {
-			t.Fatalf("(j) hostId-less line + ambiguous IP want 403, got %d", w.Code)
+			t.Fatalf("(j) hostID-less line + ambiguous IP want 403, got %d", w.Code)
 		}
 	}
 }
@@ -1207,7 +1207,7 @@ func TestHandleGoCycle(t *testing.T) {
 	// (c) current-cycle fast path (no t): 302 to the LIVE base + current folder.
 	{
 		s := newPoolState("default", 8080)
-		s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: "http://10.0.0.5:8080",
+		s.view().Hosts[hid] = &hostView{HostID: hid, BaseURL: "http://10.0.0.5:8080",
 			Status: &hostStatus{CycleStartTimeUTC: "c1", CycleFolderUrl: folder, StartedAt: "2026-06-12T10:48:00Z"}}
 		w := get(s, "host="+hid)
 		want := "http://10.0.0.5:8080/" + folder
@@ -1220,7 +1220,7 @@ func TestHandleGoCycle(t *testing.T) {
 	// guarantee), only the per-cycle folder degrades.
 	{
 		s := newPoolState("default", 8080)
-		s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: "http://10.0.0.9:8080"}
+		s.view().Hosts[hid] = &hostView{HostID: hid, BaseURL: "http://10.0.0.9:8080"}
 		w := get(s, "host="+hid+"&t=1000")
 		if w.Code != http.StatusFound || w.Header().Get("Location") != "http://10.0.0.9:8080" {
 			t.Fatalf("(d) degrade-to-root: code=%d loc=%q", w.Code, w.Header().Get("Location"))
@@ -1254,7 +1254,7 @@ func TestHandleGoCycleShare(t *testing.T) {
 	// dropped here rather than at each of them.
 	{
 		s := newPoolState("default", 8080)
-		s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: "http://10.0.0.5:8080",
+		s.view().Hosts[hid] = &hostView{HostID: hid, BaseURL: "http://10.0.0.5:8080",
 			Status: &hostStatus{CycleStartTimeUTC: "c1", CycleFolderUrl: "log/" + leaf + "/", StartedAt: "2026-06-12T10:48:00Z"}}
 		w := get(s, "host="+hid)
 		want := "http://10.0.0.5:8080/share-cycle.html?cycle=" + leaf
@@ -1266,7 +1266,7 @@ func TestHandleGoCycleShare(t *testing.T) {
 	// carries it, so an archive URL built without it would 404 on the host.
 	{
 		s := newPoolState("default", 8080)
-		s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: "http://10.0.0.5:8080",
+		s.view().Hosts[hid] = &hostView{HostID: hid, BaseURL: "http://10.0.0.5:8080",
 			Status: &hostStatus{CycleStartTimeUTC: "c1", CycleFolderUrl: "log/" + leaf + ".incomplete/", StartedAt: "2026-06-12T10:48:00Z"}}
 		w := get(s, "host="+hid)
 		want := "http://10.0.0.5:8080/share-cycle.html?cycle=" + leaf + ".incomplete"
@@ -1279,7 +1279,7 @@ func TestHandleGoCycleShare(t *testing.T) {
 	// failure to a button.
 	{
 		s := newPoolState("default", 8080)
-		s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: "http://10.0.0.9:8080"}
+		s.view().Hosts[hid] = &hostView{HostID: hid, BaseURL: "http://10.0.0.9:8080"}
 		if w := get(s, "host="+hid+"&t=1000"); w.Code != http.StatusNotFound {
 			t.Fatalf("(d) unresolved folder want 404, got %d", w.Code)
 		}
@@ -1306,7 +1306,7 @@ func TestHandleGoHost(t *testing.T) {
 	// always lands on the status page, never a cycle folder (the /go/cycle distinction).
 	{
 		s := newPoolState("default", 8080)
-		s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: "http://10.0.0.5:8080/",
+		s.view().Hosts[hid] = &hostView{HostID: hid, BaseURL: "http://10.0.0.5:8080/",
 			Status: &hostStatus{CycleStartTimeUTC: "c1", CycleFolderUrl: "status/log/000001." + hid + "/"}}
 		w := get(s, "host="+hid)
 		if w.Code != http.StatusFound || w.Header().Get("Location") != "http://10.0.0.5:8080" {
@@ -1317,7 +1317,7 @@ func TestHandleGoHost(t *testing.T) {
 	// built from hostIdDashed, and an operator pastes an id in the form they were shown.
 	{
 		s := newPoolState("default", 8080)
-		s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: "http://10.0.0.5:8080"}
+		s.view().Hosts[hid] = &hostView{HostID: hid, BaseURL: "http://10.0.0.5:8080"}
 		w := get(s, "host=4253419c-1f0b-45a0-8260-f36a1521a857")
 		if w.Code != http.StatusFound || w.Header().Get("Location") != "http://10.0.0.5:8080" {
 			t.Fatalf("(d) dashed id: code=%d loc=%q", w.Code, w.Header().Get("Location"))

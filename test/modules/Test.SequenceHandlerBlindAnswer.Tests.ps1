@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d9a6c1-58b7-4f0e-9a2e-7c1f6b0d4e33
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -58,7 +58,7 @@ Import-Module (Join-Path $here 'Test.SequenceHandler.psm1') -Force -DisableNameC
     function Wait-ForConsoleChange {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
             Justification = 'Stub: the signature has to match the real function so the caller binds; only BaselineText is recorded.')]
-        param($VMName, $HostType, $BaselineText, $TimeoutSeconds, $PollSeconds)
+        param($VMName, $HostPlatform, $BaselineText, $TimeoutSeconds, $PollSeconds)
         $script:BlindStub.ChangeBaseline = [string]$BaselineText
         $script:BlindStub.ChangeCalls++
         return $script:BlindStub.ChangeOk
@@ -69,7 +69,7 @@ Import-Module (Join-Path $here 'Test.SequenceHandler.psm1') -Force -DisableNameC
     function Wait-ForText {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
             Justification = 'Stub: the signature has to match the real function so the caller binds; only Pattern, TimeoutSeconds and the livelock bound are recorded.')]
-        param($HostType, $VMName, $Pattern, $TimeoutSeconds, $PollSeconds, $FreshMatch,
+        param($HostPlatform, $VMName, $Pattern, $TimeoutSeconds, $PollSeconds, $FreshMatch,
               $FreshMatchTailLines, $FailurePattern, [bool]$SinceStepStart, [switch]$NoSegmentMatch,
               $NudgeKey, $NudgeIntervalSeconds, [switch]$EndOnGuestLivelock, $GuestLivelockSinceUtc)
         $script:BlindStub.WaitPatterns += @(,@($Pattern))
@@ -142,7 +142,7 @@ function Get-BlindContext {
         Vars               = @{}
         ExpandVariable     = { param($Value, $Vars) $null = $Vars; $Value }
         ShowSensitive      = $true
-        HostType           = 'host.windows.hyper-v'
+        HostPlatform           = 'host.windows.hyper-v'
         VMName             = 'test-guest.ubuntu.server.24-01'
         GuestKey           = 'guest.ubuntu.server.24'
         DefaultCharDelayMs = 10
@@ -169,7 +169,7 @@ Describe 'Prompt handlers use bounded OCR matching' {
         $stub = Reset-BlindState
         $stub.WaitText = "passwd --expire amisad-core-admin`nsed -i ... /target/etc/login.defs"
         $context = Get-BlindContext -Step @{ pattern = 'amisad-core login:'; text = 'amisad-core-admin' }
-        $context.HostType = $HostKind
+        $context.HostPlatform = $HostKind
         $handler = (Get-SequenceAction -Name 'passwdPrompt').Handler
         Assert-False (& $handler $context)
         Assert-Equal -Expected 0 -Actual $stub.Typed.Count -Because 'the installer has no username prompt'

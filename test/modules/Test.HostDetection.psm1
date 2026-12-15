@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a15892-c9f1-4438-9c35-d19e6ba7c2cc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@ if (Test-Path $vmCommonPath) {
     Import-Module $vmCommonPath -Force -DisableNameChecking -Global -ErrorAction SilentlyContinue
 }
 
-function Get-HostType {
+function Get-HostPlatform {
     <#
     .SYNOPSIS
     Returns "host.macos.utm", "host.windows.hyper-v", or "host.ubuntu.kvm"
@@ -35,49 +35,49 @@ function Get-HostType {
     # detection so the per-cycle ~7+ callers don't each pay the
     # Get-Service vmms / Test-Path /dev/kvm cost. As a side benefit the
     # warning fires at most once per process instead of per call.
-    if ($script:CachedHostType) { return $script:CachedHostType }
+    if ($script:CachedHostPlatform) { return $script:CachedHostPlatform }
     if ($IsMacOS) {
         if (-not (Test-Path "/Applications/UTM.app")) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_2fce8fc42e5b8f1f')
         }
-        $script:CachedHostType = "host.macos.utm"
-        return $script:CachedHostType
+        $script:CachedHostPlatform = "host.macos.utm"
+        return $script:CachedHostPlatform
     }
     if ($IsWindows) {
         $svc = Get-Service -Name vmms -ErrorAction SilentlyContinue
         if (-not $svc) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_8790664687f108a2')
         }
-        $script:CachedHostType = "host.windows.hyper-v"
-        return $script:CachedHostType
+        $script:CachedHostPlatform = "host.windows.hyper-v"
+        return $script:CachedHostPlatform
     }
     if ($IsLinux) {
         # Ubuntu / Debian + KVM/libvirt is the only Linux flavor wired into
         # the harness today. Warn (don't fail) if libvirt isn't installed
         # yet -- the installer (install/ubuntu.kvm.sh) creates the missing
-        # bits and a fresh install legitimately runs Get-HostType before
+        # bits and a fresh install legitimately runs Get-HostPlatform before
         # libvirtd is up.
         if (-not (Test-Path '/dev/kvm')) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_b6ebfede650f03bc')
         }
-        $script:CachedHostType = "host.ubuntu.kvm"
-        return $script:CachedHostType
+        $script:CachedHostPlatform = "host.ubuntu.kvm"
+        return $script:CachedHostPlatform
     }
     Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_ddf3d89de65f28bb')
     return $null
 }
 
-function Get-HostFolder {
+function Get-HostDriverPath {
     <#
     .SYNOPSIS
-    Maps a HostType identifier to its repo-relative folder path.
+    Maps a HostPlatform identifier to its repo-relative folder path.
     .DESCRIPTION
-    HostType is the stable identifier (e.g. "host.windows.hyper-v") used by
+    HostPlatform is the stable identifier (e.g. "host.windows.hyper-v") used by
     test sequences and extension scripts. The on-disk layout is
     "host/<short-name>/" -- strip the "host." prefix and join under "host/".
     #>
-    param([Parameter(Mandatory)] [string]$HostType)
-    return "host/$($HostType -replace '^host\.','')"
+    param([Parameter(Mandatory)] [string]$HostPlatform)
+    return "host/$($HostPlatform -replace '^host\.','')"
 }
 
 function Test-LibvirtGroupReExecNeeded {
@@ -101,8 +101,8 @@ function Test-LibvirtGroupReExecNeeded {
     NIS, sssd) that hang on a wedged directory service, and this runs
     before any caller has had a chance to place a deadline around it. A
     probe that does not answer is 'probe-failed', never a guess.
-    .PARAMETER HostType
-    Result of Get-HostType (long form, e.g. host.ubuntu.kvm).
+    .PARAMETER HostPlatform
+    Result of Get-HostPlatform (long form, e.g. host.ubuntu.kvm).
     .PARAMETER TimeoutSeconds
     Cap for each group probe.
     .OUTPUTS
@@ -112,11 +112,11 @@ function Test-LibvirtGroupReExecNeeded {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [ValidateRange(1, 60)][int]$TimeoutSeconds = 5
     )
     $verdict = { param([bool]$Needed, [string]$Reason) [pscustomobject]@{ Needed = $Needed; Reason = $Reason } }
-    if ($HostType -ne 'host.ubuntu.kvm') { return (& $verdict $false 'not-kvm') }
+    if ($HostPlatform -ne 'host.ubuntu.kvm') { return (& $verdict $false 'not-kvm') }
     if ($env:YURUNA_SG_RELAUNCH) { return (& $verdict $false 'already-relaunched') }
     # Partial output (truncated, drained short, or from a child whose kill
     # was not confirmed) is not an answer: a group list cut before 'libvirt'
@@ -214,9 +214,9 @@ function Invoke-LibvirtGroupReExecIfNeeded {
     /var/run/libvirt/libvirt-sock. `sg libvirt -c "..."` spawns a
     subshell that calls initgroups() fresh -- libvirt is then in the
     effective set, and any pwsh child processes (Start-Process pwsh in
-    Start-TestRunner, virt-install in New-VM, etc.) inherit it
+    Start-TestRunner, virt-install in New-YurunaVM, etc.) inherit it
     naturally. install/ubuntu.kvm.sh uses the same trick when invoking
-    Remove-TestVMFiles.ps1 from the installer; this function brings
+    Remove-TestVM.ps1 from the installer; this function brings
     the same recovery to standalone operator invocations of every
     libvirt-touching script. Test-LibvirtGroupReExecNeeded makes the
     decision; this function only acts on it.
@@ -243,8 +243,8 @@ function Invoke-LibvirtGroupReExecIfNeeded {
     $PSCommandPath is the module file and $PSBoundParameters that
     function's, so nothing of the script would be forwarded.
 
-    .PARAMETER HostType
-        Result of Get-HostType. Helper short-circuits when not Ubuntu KVM.
+    .PARAMETER HostPlatform
+        Result of Get-HostPlatform. Helper short-circuits when not Ubuntu KVM.
 
     .PARAMETER ScriptPath
         Full path to the running script -- caller passes $PSCommandPath
@@ -257,18 +257,18 @@ function Invoke-LibvirtGroupReExecIfNeeded {
         command text so explicit args survive the relaunch: strings,
         numbers including [long] values above the Int32 range, [bool],
         [switch] and string arrays (multi-value parameters such as
-        Remove-TestVMFiles' -Prefix keep their element boundaries). A
+        Remove-TestVM' -Prefix keep their element boundaries). A
         hashtable or other object value is refused with an error before
         anything is relaunched.
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][string]$ScriptPath,
         [System.Collections.IDictionary]$BoundParameters = @{}
     )
 
-    $decision = Test-LibvirtGroupReExecNeeded -HostType $HostType
+    $decision = Test-LibvirtGroupReExecNeeded -HostPlatform $HostPlatform
     if (-not $decision.Needed) {
         Write-Verbose "Invoke-LibvirtGroupReExecIfNeeded: no relaunch ($($decision.Reason))."
         return
@@ -327,18 +327,18 @@ function Test-GuestFolder {
     .SYNOPSIS
     Returns $true when the guest's scripts folder exists for a host.
     .DESCRIPTION
-    Layout: <repo>/host/<short-host>/<guestKey>/ holds Get-Image.ps1 and
-    New-VM.ps1 for that host+guest. Guest is available on a host iff
+    Layout: <repo>/host/<short-host>/<guestKey>/ holds Initialize-GuestImage.ps1 and
+    New-GuestVM.ps1 for that host+guest. Guest is available on a host iff
     the folder exists. guestSequence can legitimately name host-specific
     guests; callers treat missing folder as a per-guest failure, not a
     config error.
     #>
     param(
         [Parameter(Mandatory)] [string]$RepoRoot,
-        [Parameter(Mandatory)] [string]$HostType,
+        [Parameter(Mandatory)] [string]$HostPlatform,
         [Parameter(Mandatory)] [string]$GuestKey
     )
-    $folder = Join-Path $RepoRoot (Join-Path (Get-HostFolder $HostType) $GuestKey)
+    $folder = Join-Path $RepoRoot (Join-Path (Get-HostDriverPath $HostPlatform) $GuestKey)
     return (Test-Path -Path $folder -PathType Container)
 }
 
@@ -364,10 +364,10 @@ function Get-TestVMName {
         [string]$HostID
     )
     $stem = $GuestKey
-    # Pool: an 8-hex HostId segment scopes the VM name to this host so
+    # Pool: an 8-hex HostID segment scopes the VM name to this host so
     # multiple pool members on a SHARED store never collide. ABSENT (legacy /
     # single-host) -> byte-identical to the old name. The segment is alphanumeric,
-    # satisfying the per-host New-VM.ps1 name validator.
+    # satisfying the per-host New-GuestVM.ps1 name validator.
     if ([string]::IsNullOrWhiteSpace($HostID)) {
         $vmName = "${Prefix}${stem}-01"
     }
@@ -386,7 +386,7 @@ function Get-TestVMName {
 function Test-ElevationRequired {
     <#
     .SYNOPSIS
-    Returns $true if the host type requires Administrator / root
+    Returns $true if the host platform requires Administrator / root
     elevation. Reads the RequiresElevation flag from the host-condition
     registry (Test.HostCondition.psm1).
     .DESCRIPTION
@@ -394,11 +394,11 @@ function Test-ElevationRequired {
     -- the runner imports Test.HostCondition before this is meaningfully
     queried, so the early-call window is small.
     #>
-    param([string]$HostType)
+    param([string]$HostPlatform)
     if (-not (Get-Command Get-HostConditionProvider -ErrorAction SilentlyContinue)) {
         return $false
     }
-    $provider = Get-HostConditionProvider -HostType $HostType
+    $provider = Get-HostConditionProvider -HostPlatform $HostPlatform
     if (-not $provider) { return $false }
     return [bool]$provider.RequiresElevation
 }
@@ -408,8 +408,8 @@ function Assert-Elevation {
     .SYNOPSIS
     Checks elevation if required. Returns $false and writes an error if elevation is needed but absent.
     #>
-    param([string]$HostType)
-    if (-not (Test-ElevationRequired -HostType $HostType)) { return $true }
+    param([string]$HostPlatform)
+    if (-not (Test-ElevationRequired -HostPlatform $HostPlatform)) { return $true }
     $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]"Administrator")
     if (-not $isAdmin) {
         # Non-terminating: under a script launched with pwsh -File, its Stop preference
@@ -429,14 +429,14 @@ function Test-HostRequirement {
         on Ubuntu, utmctl + UTM.app on macOS). On failure, prints
         Write-Warning lines explaining what is missing and how to fix
         it, and ALWAYS surfaces a Write-Information pointer to
-        Test-Config.ps1 for a deeper host-health report.
+        Test-RunnerConfig.ps1 for a deeper host-health report.
     .DESCRIPTION
         Called at the top of every operator-facing helper that touches
-        host VMs (Remove-TestVMFiles.ps1, ...) so an elevation-missing
+        host VMs (Remove-TestVM.ps1, ...) so an elevation-missing
         run on Hyper-V fails fast with an actionable message instead of
         dying inside the first cmdlet with the bare "You do not have
         the required permission..." that Hyper-V\Get-VM emits: in a
-        non-elevated run of Remove-TestVMFiles.ps1, Hyper-V\Get-VM
+        non-elevated run of Remove-TestVM.ps1, Hyper-V\Get-VM
         throws before any user-friendly check is reached.
         Intentionally lighter than Assert-HostConditionSet (which also
         fails on display-sleep / screen-lock settings); those checks
@@ -450,7 +450,7 @@ function Test-HostRequirement {
     [CmdletBinding()]
     [OutputType([bool])]
     param(
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         # See https://yuruna.link/4213a0b3-0080
         [switch]$Quiet
     )
@@ -463,11 +463,11 @@ function Test-HostRequirement {
     # Adding a new host is one Register-HostConditionProvider call;
     # nothing here changes.
     if (-not (Get-Command Get-HostConditionProvider -ErrorAction SilentlyContinue)) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_f8d1cb83d65d4046' -Arguments @{ hostType = "$HostType" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_f8d1cb83d65d4046' -Arguments @{ hostPlatform = "$HostPlatform" })
     } else {
-        $provider = Get-HostConditionProvider -HostType $HostType
+        $provider = Get-HostConditionProvider -HostPlatform $HostPlatform
         if (-not $provider) {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_dc293f36919f189f' -Arguments @{ hostType = "$HostType" })
+            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_dc293f36919f189f' -Arguments @{ hostPlatform = "$HostPlatform" })
         } elseif ($provider.AssertMinimum) {
             $ok = [bool](& $provider.AssertMinimum)
         }
@@ -478,7 +478,7 @@ function Test-HostRequirement {
     # check just passed. -InformationAction Continue so the line shows
     # without the caller having to set $InformationPreference. -Quiet
     # skips the pointer entirely so the cycle-teardown sweep (called via
-    # Remove-TestVMFiles.ps1 -Quiet) doesn't repeat this advice every
+    # Remove-TestVM.ps1 -Quiet) doesn't repeat this advice every
     # cycle.
     if (-not $Quiet) {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_0761d2ab1dce11c3') -InformationAction Continue
@@ -487,4 +487,4 @@ function Test-HostRequirement {
     return $ok
 }
 
-Export-ModuleMember -Function Get-HostType, Get-HostFolder, Test-LibvirtGroupReExecNeeded, ConvertTo-LibvirtRelaunchArgument, Invoke-LibvirtGroupReExecIfNeeded, Get-GuestList, Test-GuestFolder, Get-TestVMName, Test-ElevationRequired, Assert-Elevation, Test-HostRequirement
+Export-ModuleMember -Function Get-HostPlatform, Get-HostDriverPath, Test-LibvirtGroupReExecNeeded, ConvertTo-LibvirtRelaunchArgument, Invoke-LibvirtGroupReExecIfNeeded, Get-GuestList, Test-GuestFolder, Get-TestVMName, Test-ElevationRequired, Assert-Elevation, Test-HostRequirement

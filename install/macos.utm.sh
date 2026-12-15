@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.13
+# Version: 2026.12.14
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42f9c4ac-c6ad-4def-81e6-8822c5a6abdb
@@ -502,7 +502,7 @@ pid_file_owner_ok() {
 # PowerShell process runs one of its scripts.
 yuruna_runner_alive() {
   local runtime_dir="${YURUNA_RUNTIME_DIR:-$YURUNA_DIR/test/status/runtime}" pidname raw pat p pcomm
-  local -a patterns=("Start-TestRunner.ps1" "Invoke-TestRunnerInnerLoop.ps1" "Debug-TestSequence.ps1")
+  local -a patterns=("Start-TestRunner.ps1" "Invoke-InnerRunner.ps1" "Debug-TestSequence.ps1")
   for pidname in runner.pid inner.pid; do
     [[ -f "$runtime_dir/$pidname" ]] || continue
     raw=$(tr -dc '0-9' < "$runtime_dir/$pidname" 2>/dev/null || true)
@@ -965,7 +965,7 @@ function Invoke-YurunaInstallerState {
                 $Launch.explicitlyBound = @(@($Launch.explicitlyBound) | ForEach-Object { if ($_ -ceq 'NoStatusService') { 'NoHostService' } else { $_ } })
             }
         }
-        $names = @('ConfigPath', 'NoGitPull', 'NoHostService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')
+        $names = @('ConfigPath', 'NoGitPull', 'NoHostService', 'SkipPreCycleConfigCheck', 'CycleDelaySeconds', 'LogLevel')
         if ($Launch.parameters.Count -ne $names.Count) { throw 'Installer launch record has an incomplete option set.' }
         $command = Get-Command -Name $scriptPath -CommandType ExternalScript -ErrorAction Stop
         foreach ($name in $names) {
@@ -1253,7 +1253,7 @@ restore_installer_state() {
     fi
   elif [[ -f "$YURUNA_INSTALLER_STATE_DIR/state.json" ]]; then
     invoke_yuruna_installer_state Restore || die "Cannot verify restored configuration and launch options; setup stopped. Recovery snapshot: $YURUNA_INSTALLER_STATE_DIR/state.json"
-    log "Recorded runner options retained. To explicitly start this runner after setup, run: pwsh '$YURUNA_DIR/test/lab/Start-RecordedTestRunner.ps1' -SnapshotPath '$YURUNA_INSTALLER_STATE_DIR/state.json'"
+    log "Recorded runner options retained. To explicitly start this runner after setup, run: pwsh '$YURUNA_DIR/test/lab/Start-CapturedRunner.ps1' -SnapshotPath '$YURUNA_INSTALLER_STATE_DIR/state.json'"
   fi
 }
 
@@ -1266,14 +1266,14 @@ stop_yuruna_processes() {
 
   local -a patterns=(
     "Start-TestRunner.ps1"
-    "Invoke-TestRunnerInnerLoop.ps1"
+    "Invoke-InnerRunner.ps1"
     "Debug-TestSequence.ps1"
     "Start-HostService.ps1"
     ".host-service.ps1"
     "Start-SyzygyService.ps1"
     ".syzygy-service.ps1"
-    "Invoke-HostAddressBeacon.ps1"
-    "Start-ConfigService.ps1"
+    "Start-HostAddressBeacon.ps1"
+    "Start-ConfigurationService.ps1"
   )
 
   # (1) PID files count only while the recorded process still owns the PID.
@@ -1498,7 +1498,7 @@ elif is_service_vm_running; then
   warn "  every running service VM -- guests that consume the caching proxy, the stash"
   warn "  service or the pool control service then fail -- and it would also let the orphaned-bundle"
   warn "  sweep delete the cache VM's multi-GB squid spool. To upgrade UTM later: stop"
-  warn "  the services (pwsh test/service/Stop-CachingProxyServiceVM.ps1, test/service/Stop-StashServiceVM.ps1)"
+  warn "  the services (pwsh test/service/Stop-CacheVM.ps1, test/service/Stop-StashVM.ps1)"
   warn "  or quit UTM manually, then re-run this installer."
   PRESERVE_SERVICE_VM=1
 fi
@@ -1793,7 +1793,7 @@ YURUNA_MODULE_VERSION="$POWERSHELL_YAML_VERSION" YURUNA_MODULE_SHA512="$POWERSHE
         } catch {
             if ($staging) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
             Write-Warning "  installing powershell-yaml $version failed: $($_.Exception.Message)"
-            Write-Warning "  Invoke-TestProject.ps1 will refuse to run until this is fixed."
+            Write-Warning "  Invoke-ProjectCycle.ps1 will refuse to run until this is fixed."
             exit 1
         } finally {
             Remove-Item -LiteralPath $package -Force -ErrorAction SilentlyContinue
@@ -2023,15 +2023,15 @@ yuruna_require_install_mode
 # Unattended, skipped: a cycle that ended has removed its VMs, a VM kept for
 # diagnosis must stay, and the VMs of a cycle the update ended are the next
 # cycle's to remove.
-REMOVE_TEST_VMS="$YURUNA_DIR/test/Remove-TestVMFiles.ps1"
+REMOVE_TEST_VMS="$YURUNA_DIR/test/Remove-TestVM.ps1"
 if (( YURUNA_UNATTENDED )); then
   log "Leaving test-* VMs to the next cycle (unattended)"
 elif [[ -f "$REMOVE_TEST_VMS" ]]; then
   log "Removing test-* VMs left over from previous cycles (cache VM preserved)"
   pwsh -NoLogo -NoProfile -File "$REMOVE_TEST_VMS" || \
-    warn "Remove-TestVMFiles.ps1 exited non-zero; continuing install."
+    warn "Remove-TestVM.ps1 exited non-zero; continuing install."
 else
-  warn "Remove-TestVMFiles.ps1 not found at $REMOVE_TEST_VMS -- skipping test-VM cleanup."
+  warn "Remove-TestVM.ps1 not found at $REMOVE_TEST_VMS -- skipping test-VM cleanup."
 fi
 
 # --- REGION: Test modules
@@ -2059,7 +2059,7 @@ install_test_modules() {
 }
 install_test_modules
 
-# --- REGION: Version floor repair
+# --- REGION: Minimum version repair
 # See https://yuruna.link/429fb30b-0029
 # Repair managed tools in up to two passes before reporting remaining issues.
 FLOOR_TOOL_LIST="PowerShell,git,qemu-img,wget,tesseract,curl,python3,node,npm"
@@ -2290,7 +2290,7 @@ bring_tools_to_required_versions() {
     if (( floor_rc != 0 )); then
       # Printed whole: a last line cut from pwsh's wrapped error names nothing.
       printf '%s\n' "$floor_out" >&2
-      note_issue "The version floors could not be checked: automation/Test-Requirement.ps1 exited $floor_rc, with its output printed above. A missing powershell-yaml module is the usual cause; install it with: pwsh -Command 'Install-Module powershell-yaml -RequiredVersion $POWERSHELL_YAML_VERSION -Scope CurrentUser', then re-run this installer."
+      note_issue "The minimum versions could not be checked: automation/Test-Requirement.ps1 exited $floor_rc, with its output printed above. A missing powershell-yaml module is the usual cause; install it with: pwsh -Command 'Install-Module powershell-yaml -RequiredVersion $POWERSHELL_YAML_VERSION -Scope CurrentUser', then re-run this installer."
       return 0
     fi
     while IFS= read -r floor_line; do
@@ -2532,7 +2532,7 @@ else
     case "$HOST_SETUP_RC" in
       0) log "  Host settings applied." ;;
       2) note_issue "Host settings were applied, but some still need an operator (listed above). Re-run when you can answer them: pwsh '$HOST_SETUP'" ;;
-      *) note_issue "Host setup exited $HOST_SETUP_RC. The host-setting sections of 'pwsh $TEST_DIR/Test-Config.ps1' name what is still missing; re-run: pwsh '$HOST_SETUP'" ;;
+      *) note_issue "Host setup exited $HOST_SETUP_RC. The host-setting sections of 'pwsh $TEST_DIR/Test-RunnerConfig.ps1' name what is still missing; re-run: pwsh '$HOST_SETUP'" ;;
     esac
     # UTM reads its App Nap and last-window-closed preferences at launch, so a UTM
     # that was already up when they were written keeps its old behavior until it
@@ -2584,7 +2584,7 @@ Next steps (in order):
   6. Confirm the host is ready. This is the same gate Start-TestRunner runs
      before every cycle, and it names each thing that is missing plus the
      command that fixes it:
-       pwsh $TEST_DIR/Test-Config.ps1
+       pwsh $TEST_DIR/Test-RunnerConfig.ps1
 
   7. Run the test runner:
        cd $TEST_DIR && pwsh ./Start-TestRunner.ps1

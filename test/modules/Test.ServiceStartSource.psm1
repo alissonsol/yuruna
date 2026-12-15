@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4227c856-a95f-4a92-aad7-e9c25f3fbe58
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,10 +16,10 @@
 
 #requires -version 7
 
-# Start-StashServiceVM.ps1, Start-PoolControlServiceVM.ps1 and
-# Start-DownloadAgentServiceVM.ps1 name their service and run the shared
+# Start-StashVM.ps1, Start-PoolControlVM.ps1 and
+# Start-DownloadAgentVM.ps1 name their service and run the shared
 # test/service/Start-ExtensionService.ps1, which runs the service's readiness
-# part, Start-ExtensionService.<key>.ps1, in place. A suite that reads what one
+# part, Invoke-*Service.ps1, in place. A suite that reads what one
 # of those starts runs (to order its calls, find a banner or scan for an exit)
 # reads it through these functions: the shared script with that service's part
 # where the script loads it.
@@ -29,13 +29,36 @@
 $script:PartLinePattern = '^\. \(Get-Command -CommandType ExternalScript -Name \$startPart\)\.ScriptBlock\s*$'
 $script:ServiceKeyPattern = "-ServiceKey '(stash|pool-control|download-agent)'"
 
+function Get-YurunaServiceStartPartPath {
+    <#
+    .SYNOPSIS
+        Resolve the expected readiness script for a service without running the launcher.
+    .PARAMETER Directory
+        Folder containing the shared launcher and its service scripts.
+    .PARAMETER ServiceKey
+        Roster key forwarded by a service VM entry point.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][string]$Directory,
+        [Parameter(Mandatory)][ValidateSet('stash', 'pool-control', 'download-agent')][string]$ServiceKey
+    )
+    $name = @{
+        'stash'          = 'Invoke-StashService.ps1'
+        'pool-control'   = 'Invoke-PoolControlService.ps1'
+        'download-agent' = 'Invoke-DownloadAgentService.ps1'
+    }[$ServiceKey]
+    Join-Path $Directory $name
+}
+
 function Get-YurunaServiceStartFile {
     <#
     .SYNOPSIS
         The files one service Start runs: its entry script, the shared
         pipeline and the service's readiness part, with the service key.
     .PARAMETER Path
-        A Start-<Service>ServiceVM.ps1 entry script that forwards to the
+        A Start-<Service>VM.ps1 entry script that forwards to the
         shared pipeline.
     #>
     [CmdletBinding()]
@@ -48,7 +71,7 @@ function Get-YurunaServiceStartFile {
     $key = $Matches[1]
     $folder = Split-Path -Parent $wrapper
     $shared = Join-Path $folder 'Start-ExtensionService.ps1'
-    $part = Join-Path $folder "Start-ExtensionService.$key.ps1"
+    $part = Get-YurunaServiceStartPartPath -Directory $folder -ServiceKey $key
     foreach ($file in $shared, $part) {
         if (-not [IO.File]::Exists($file)) { throw "Start pipeline file not found: $file" }
     }
@@ -117,4 +140,4 @@ function Get-YurunaServiceStartAst {
     return $ast
 }
 
-Export-ModuleMember -Function Get-YurunaServiceStartFile, Get-YurunaServiceStartPartBody, Get-YurunaServiceStartText, Get-YurunaServiceStartAst
+Export-ModuleMember -Function Get-YurunaServiceStartFile, Get-YurunaServiceStartPartPath, Get-YurunaServiceStartPartBody, Get-YurunaServiceStartText, Get-YurunaServiceStartAst

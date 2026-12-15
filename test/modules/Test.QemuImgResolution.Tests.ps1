@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d1e8b3-6c4f-4a29-8e5b-3f7a9c0d2b61
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -133,8 +133,8 @@ BeforeAll {
         return (Invoke-Expression $Text)
     }
 
-    $installerAst = Get-YurunaTestFunctionAst -Path (Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1') -FunctionName 'Get-QemuImgPrecedenceNote'
-    if (-not $installerAst) { throw 'install/windows.hyper-v.ps1 no longer defines Get-QemuImgPrecedenceNote.' }
+    $installerAst = Get-YurunaTestFunctionAst -Path (Join-Path $script:RepoRoot 'install/Install-YurunaHyperVHost.ps1') -FunctionName 'Get-QemuImgPrecedenceNote'
+    if (-not $installerAst) { throw 'install/Install-YurunaHyperVHost.ps1 no longer defines Get-QemuImgPrecedenceNote.' }
     . ([scriptblock]::Create($installerAst.Extent.Text))
 }
 
@@ -287,7 +287,7 @@ Describe 'Resolve-QemuImgCommand' -Tag 'Host:linux,macos' {
     }
 }
 
-Describe 'The version floor probe ranks the copies the same way' -Tag 'Host:linux,macos' {
+Describe 'The minimum version probe ranks the copies the same way' -Tag 'Host:linux,macos' {
     AfterEach { Exit-FakeHost }
 
     It 'reports the newest copy on Windows, not the one first on PATH' {
@@ -402,7 +402,7 @@ Describe 'Get-QemuImgPrecedenceNote (Windows installer)' {
 
     It 'is fed by the child command the installer runs, with the fields it reads' -Tag 'Host:linux,macos' {
         if (-not $script:CanFake) { Set-ItResult -Skipped -Because $script:Skip; return }
-        $installer = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1'), [ref]$null, [ref]$null)
+        $installer = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:RepoRoot 'install/Install-YurunaHyperVHost.ps1'), [ref]$null, [ref]$null)
         $command = $installer.Find({ param($node)
                 $node -is [System.Management.Automation.Language.StringConstantExpressionAst] -and $node.Value -match 'Resolve-QemuImgCommand -Detailed' }, $true)
         Assert-NotNull $command 'the installer still asks the resolver in a child pwsh'

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e8a9c1-7b3d-4f5a-8e12-9c4b0d6a3e71
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -49,7 +49,7 @@ $repoRoot = $paths.RepoRoot
 Initialize-YurunaEntryPointModuleSet -For CachingProxyService -ModulesDir $paths.ModulesDir
 
 # --- REGION: Elevation check
-if (-not (Assert-Elevation -HostType (Get-HostType))) { exit 1 }
+if (-not (Assert-Elevation -HostPlatform (Get-HostPlatform))) { exit 1 }
 
 # --- REGION: Take the start's authorization before the wait
 # Resolve authorization and settings before the operator leaves the console.
@@ -59,7 +59,7 @@ if (-not (Initialize-SudoCache -ShowWhenAuthorized -Reasons @('mount lab storage
     exit 1
 }
 Import-Module (Join-Path $paths.ModulesDir 'Test.LabStorageSetup.psm1') -Global -Force -DisableNameChecking
-$null = Initialize-SyzygyConfiguration -RepoRoot $repoRoot -HostType (Get-HostType) -Confirm:$false
+$null = Initialize-SyzygyConfiguration -RepoRoot $repoRoot -HostPlatform (Get-HostPlatform) -Confirm:$false
 $refreshSudo = ($IsLinux -or $IsMacOS) -and "$(& /usr/bin/id -u)".Trim() -ne '0'
 
 # --- REGION: Wait for an upstream commit

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42faa836-16da-4910-b038-e5e248e152f1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -100,7 +100,7 @@ BeforeAll {
         $script:SessionCount++
         $folder = Join-Path (Join-Path $script:Root 'session') ('case-{0:D4}' -f $script:SessionCount)
         $null = New-Item -ItemType Directory -Path $folder -Force
-        $script:Session = @{ HostType = 'host.fixture'; GuestKey = 'guest.fixture'; OsKey = 'fixture'; VMName = 'never-a-real-vm'; Folder = $folder
+        $script:Session = @{ HostPlatform = 'host.fixture'; GuestKey = 'guest.fixture'; OSKey = 'fixture'; VMName = 'never-a-real-vm'; Folder = $folder
             RepoRoot = $script:Root; SequencesDir = (Join-Path $script:Root 'sequences'); SourceSequence = ''
             SourceSequencePath = ''; State = 'attached'; DetachReason = '' }
         $script:Worker = @{ Session = $script:Session
@@ -175,7 +175,7 @@ BeforeAll {
             @{ description = 'replay'; steps = $script:ReplaySteps; variables = [ordered]@{ username = 'u1'; loginUser = 'u1' } }
         }
         $script:Events.Clear()
-        $null = Invoke-Sequence -HostType host.fixture -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $replayPath
+        $null = Invoke-Sequence -HostPlatform host.fixture -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $replayPath
         $recordPath = Join-Path $env:YURUNA_LOG_DIR 'last_failure.json'
         $record = $null
         if (Test-Path -LiteralPath $recordPath -PathType Leaf) {
@@ -217,10 +217,10 @@ param(
     [string]$VMName = $null,
     [string]$GuestKey = $null,
     [switch]$ShowSensitive,
-    [switch]$NoConfigGate,
+    [switch]$SkipPreCycleConfigCheck,
     [switch]$NoHostService,
     [switch]$NoProjectClone,
-    [string]$logLevel
+    [string]$LogLevel
 )
 $ErrorActionPreference = 'Stop'
 $instructions = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'standin.json'))) -AsHashtable -DateKind String
@@ -479,7 +479,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             $script:SessionCount++
             $folder = Join-Path (Join-Path $script:Root 'session') ('bare-{0:D4}' -f $script:SessionCount)
             $null = New-Item -ItemType Directory -Path $folder -Force
-            return @{ HostType = 'host.fixture'; GuestKey = 'guest.fixture'; OsKey = 'fixture'; VMName = 'never-a-real-vm'; Folder = $folder
+            return @{ HostPlatform = 'host.fixture'; GuestKey = 'guest.fixture'; OSKey = 'fixture'; VMName = 'never-a-real-vm'; Folder = $folder
                 RepoRoot = $script:Root; SequencesDir = (Join-Path $script:Root 'sequences'); SourceSequence = ''
                 SourceSequencePath = ''; State = 'attached'; DetachReason = '' }
         }
@@ -661,12 +661,12 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
 
         It 'lets a client variable win over the chain value and keeps its position' {
             $script:ChainPath = Join-Path $script:Root 'sequences/chain-fixture.yml'
-            Mock Resolve-NamedSequenceChain -ModuleName Test.WorkloadSession { @{ effectiveVariables = [ordered]@{ a = '1'; b = '2' } } }
+            Mock Resolve-SequenceDependencyChain -ModuleName Test.WorkloadSession { @{ effectiveVariables = [ordered]@{ a = '1'; b = '2' } } }
             Initialize-WorkloadTestSession -Sequence $script:ChainPath -Variables ([ordered]@{ b = '3' })
             Assert-Equal 'a,b' (@($script:Session.RawVariables.Keys) -join ',')
             Assert-True ([string]$script:Session.RawVariables['b'] -ceq '3') "b was $($script:Session.RawVariables['b'])"
             Assert-True ([string]$script:Session.RawVariables['a'] -ceq '1') "a was $($script:Session.RawVariables['a'])"
-            Should -Invoke Resolve-NamedSequenceChain -ModuleName Test.WorkloadSession -Times 1 -Exactly -ParameterFilter {
+            Should -Invoke Resolve-SequenceDependencyChain -ModuleName Test.WorkloadSession -Times 1 -Exactly -ParameterFilter {
                 $TopLevelPath -eq $script:ChainPath -and $SequenceName -ceq 'chain-fixture'
             }
         }
@@ -674,13 +674,13 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         It 'asks the chain resolver and never the planner that can remove a VM' {
             $script:ChainPath = Join-Path $script:Root 'sequences/chain-fixture.yml'
             Mock Resolve-TestSequencePlan -ModuleName Test.WorkloadSession { throw 'the planner must not run' }
-            Mock Resolve-NamedSequenceChain -ModuleName Test.WorkloadSession { @{ effectiveVariables = [ordered]@{ a = '1'; b = '2' } } }
+            Mock Resolve-SequenceDependencyChain -ModuleName Test.WorkloadSession { @{ effectiveVariables = [ordered]@{ a = '1'; b = '2' } } }
             Initialize-WorkloadTestSession -Sequence $script:ChainPath
             $first = Invoke-WorkloadTestStep -OperationID 'op-1' -Primitive @(Get-WorkloadTestPrimitive)
             $second = Invoke-WorkloadTestStep -OperationID 'op-2' -Primitive @(Get-WorkloadTestPrimitive)
             Assert-Equal 'succeeded' $first.state
             Assert-Equal 'succeeded' $second.state
-            Should -Invoke Resolve-NamedSequenceChain -ModuleName Test.WorkloadSession -Times 1 -Exactly
+            Should -Invoke Resolve-SequenceDependencyChain -ModuleName Test.WorkloadSession -Times 1 -Exactly
             Should -Invoke Resolve-TestSequencePlan -ModuleName Test.WorkloadSession -Times 0 -Exactly
         }
 
@@ -859,8 +859,8 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         }
 
         It 'refuses <Verb> with <Code>' -ForEach @(
-            @{ Verb = 'startVm'; Code = 'workload_verb_denied_vm_state' }
-            @{ Verb = 'stopVm'; Code = 'workload_verb_denied_vm_state' }
+            @{ Verb = 'startVM'; Code = 'workload_verb_denied_vm_state' }
+            @{ Verb = 'stopVM'; Code = 'workload_verb_denied_vm_state' }
             @{ Verb = 'saveDiskSnapshot'; Code = 'workload_verb_denied_vm_state' }
             @{ Verb = 'loadDiskSnapshot'; Code = 'workload_verb_denied_vm_state' }
             @{ Verb = 'recoverFromSnapshot'; Code = 'workload_verb_denied_vm_state' }
@@ -899,7 +899,7 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
         }
 
         It 'validates the optional <Field> for <Action>' -ForEach @(
-            @{ Action = 'startVm'; Field = 'frameIntervalSeconds'; BaseFields = @{} }
+            @{ Action = 'startVM'; Field = 'frameIntervalSeconds'; BaseFields = @{} }
             @{ Action = 'typeTextAndPressEnter'; Field = 'acknowledgeWithinSeconds'; BaseFields = @{ text = 'fixture' } }
             @{ Action = 'typeTextAndPressEnter'; Field = 'charDelayMs'; BaseFields = @{ text = 'fixture' } }
         ) {
@@ -1317,25 +1317,25 @@ Describe 'the runtime, the replays and the saving of a session' {
         # put back in AfterAll.
         $script:VMVerbCalls = [System.Collections.Generic.List[string]]::new()
         $script:SavedVMVerb = @{}
-        foreach ($verbName in @('Stop-VMForce', 'Start-VM')) {
+        foreach ($verbName in @('Stop-YurunaVMForce', 'Start-YurunaVM')) {
             $existing = Get-Item -LiteralPath "function:\$verbName" -ErrorAction SilentlyContinue
             $script:SavedVMVerb[$verbName] = if ($existing) { $existing.ScriptBlock } else { $null }
         }
-        function global:Stop-VMForce {
+        function global:Stop-YurunaVMForce {
             <#
             .SYNOPSIS
                 Fixture: records a call that would stop a VM.
             #>
             param([Parameter(ValueFromRemainingArguments)][object[]]$Rest)
-            $script:VMVerbCalls.Add("Stop-VMForce $($Rest -join ' ')")
+            $script:VMVerbCalls.Add("Stop-YurunaVMForce $($Rest -join ' ')")
         }
-        function global:Start-VM {
+        function global:Start-YurunaVM {
             <#
             .SYNOPSIS
                 Fixture: records a call that would start a VM.
             #>
             param([Parameter(ValueFromRemainingArguments)][object[]]$Rest)
-            $script:VMVerbCalls.Add("Start-VM $($Rest -join ' ')")
+            $script:VMVerbCalls.Add("Start-YurunaVM $($Rest -join ' ')")
         }
 
         # A child that claims the runtime the way a session does, once the go
@@ -1345,11 +1345,11 @@ param([string]$ModulesDir, [string]$GoFile, [string]$ResultFile, [string]$DoneFi
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $ModulesDir '../../automation/Yuruna.Common.psm1') -Global -DisableNameChecking
 Import-Module (Join-Path $ModulesDir 'Test.SingleInstance.psm1') -Global -DisableNameChecking
-Import-Module (Join-Path $ModulesDir 'Test.YurunaDir.psm1') -Global -DisableNameChecking
+Import-Module (Join-Path $ModulesDir 'Test.YurunaDirectory.psm1') -Global -DisableNameChecking
 Import-Module (Join-Path $ModulesDir 'Test.Prelude.psm1') -Global -DisableNameChecking
 $limit = [DateTime]::UtcNow.AddSeconds(120)
 while (-not (Test-Path -LiteralPath $GoFile) -and [DateTime]::UtcNow -lt $limit) { Start-Sleep -Milliseconds 10 }
-$claimed = Initialize-YurunaOneShotEntryPoint -CallerName 'Invoke-WorkloadSession' -Confirm:$false 6>$null
+$claimed = Initialize-YurunaOneShotEntryPoint -CallerName 'Start-WorkloadSessionWorker' -Confirm:$false 6>$null
 [IO.File]::WriteAllText("$ResultFile.tmp", [string]$claimed)
 Move-Item -LiteralPath "$ResultFile.tmp" -Destination $ResultFile -Force
 while (-not (Test-Path -LiteralPath $DoneFile) -and [DateTime]::UtcNow -lt $limit) { Start-Sleep -Milliseconds 20 }
@@ -1559,7 +1559,7 @@ Write-Output ([string]$claimed)
     }
 
     AfterAll {
-        foreach ($verbName in @('Stop-VMForce', 'Start-VM')) {
+        foreach ($verbName in @('Stop-YurunaVMForce', 'Start-YurunaVM')) {
             Remove-Item -LiteralPath "function:\$verbName" -ErrorAction SilentlyContinue
             if ($null -ne $script:SavedVMVerb[$verbName]) { Set-Item -LiteralPath "function:global:$verbName" -Value $script:SavedVMVerb[$verbName] }
         }
@@ -1582,7 +1582,7 @@ Write-Output ([string]$claimed)
         $script:Session = $null
         $script:Worker = $null
 
-        Mock Get-HostType -ModuleName Test.WorkloadRuntime { 'host.ubuntu.kvm' }
+        Mock Get-HostPlatform -ModuleName Test.WorkloadRuntime { 'host.ubuntu.kvm' }
         Mock Initialize-YurunaHost -ModuleName Test.WorkloadRuntime { $true }
         Mock Get-HostConditionVerdict -ModuleName Test.WorkloadRuntime { [pscustomobject]@{ Passed = $true; Condition = ''; Detail = '' } }
         Mock Test-ElevationRequired -ModuleName Test.WorkloadRuntime { $false }
@@ -1593,10 +1593,10 @@ Write-Output ([string]$claimed)
         }
         Mock Reset-WorkloadSurface -ModuleName Test.WorkloadRuntime { $script:SurfaceResets.Add([string]$Reason) }
         Mock Register-WorkloadOwnedProcess -ModuleName Test.WorkloadRuntime {
-            $script:OwnedCalls.Add([ordered]@{ Verb = 'register'; ProcessId = $ProcessID; StartTicks = $StartTicks; Role = $Role })
+            $script:OwnedCalls.Add([ordered]@{ Verb = 'register'; ProcessID = $ProcessID; StartTicks = $StartTicks; Role = $Role })
         }
         Mock Unregister-WorkloadOwnedProcess -ModuleName Test.WorkloadRuntime {
-            $script:OwnedCalls.Add([ordered]@{ Verb = 'unregister'; ProcessId = $ProcessID })
+            $script:OwnedCalls.Add([ordered]@{ Verb = 'unregister'; ProcessID = $ProcessID })
         }
         # The real function would resolve the authentication extension of the
         # copied sequences; this one gives a new session the keys the executor
@@ -1670,7 +1670,7 @@ Write-Output ([string]$claimed)
                 }
                 'empty' { [IO.File]::WriteAllText((Join-Path $runtimeDir 'oneshot.pid'), '') }
                 'gate' {
-                    Mock Get-YurunaRunnerGateState -ModuleName Test.Prelude { [pscustomobject]@{ SpawnAllowed = $false; State = 'closed'; RequestId = 'r' } }
+                    Mock Get-YurunaRunnerGateState -ModuleName Test.Prelude { [pscustomobject]@{ SpawnAllowed = $false; State = 'closed'; RequestID = 'r' } }
                 }
             }
             $before = @{}
@@ -1791,15 +1791,15 @@ Write-Output ([string]$claimed)
             $s = $r['Session']
             Assert-True ($s -is [hashtable]) "the session is a $($s.GetType().FullName)"
             Assert-False ($s -is [System.Collections.Specialized.OrderedDictionary]) 'the session is not an ordered dictionary'
-            foreach ($key in @('SessionId', 'Folder', 'HostType', 'GuestKey', 'OsKey', 'VMName', 'RepoRoot', 'TestRoot', 'SequencesDir', 'ConfigPath',
+            foreach ($key in @('SessionId', 'Folder', 'HostPlatform', 'GuestKey', 'OSKey', 'VMName', 'RepoRoot', 'TestRoot', 'SequencesDir', 'ConfigPath',
                     'Config', 'RuntimeDir', 'StatusPath', 'CycleStartTimeUtc', 'CycleNumber', 'CycleFolder', 'SourceSequence', 'SourceSequencePath',
                     'SourceVariables', 'OverrideVariables', 'State', 'DetachReason', 'ReplayCounter', 'ActiveReplay')) {
                 Assert-True $s.ContainsKey($key) "the session has no key '$key'"
             }
             Assert-Equal -Expected 'attached' -Actual $s.State
             Assert-Equal -Expected 'test-guest.ubuntu.server.24-01' -Actual $s.VMName
-            Assert-Equal -Expected 'ubuntu.server.24' -Actual $s.OsKey
-            Assert-Equal -Expected 'host.ubuntu.kvm' -Actual $s.HostType
+            Assert-Equal -Expected 'ubuntu.server.24' -Actual $s.OSKey
+            Assert-Equal -Expected 'host.ubuntu.kvm' -Actual $s.HostPlatform
             Assert-Equal -Expected (Join-Path $env:YURUNA_RUNTIME_DIR 'status.json') -Actual $s.StatusPath
             Assert-True ([string]$s.CycleFolder -and (Test-Path -LiteralPath $s.CycleFolder -PathType Container)) "the cycle folder '$($s.CycleFolder)' exists"
             Assert-NotNull $s.CycleStartTimeUtc 'the cycle start is stored'
@@ -1822,7 +1822,7 @@ Write-Output ([string]$claimed)
             $null = New-Item -ItemType Directory -Path $folder -Force
             $refusedWorker = New-WorkloadTestWorker
             $script:VMState['test-guest.ubuntu.server.24-01'] = 'stopped'
-            $refused = Invoke-WorkloadSessionStartRequest -Call @{ Id = 'r1'; Method = 'session.start'; SessionId = 'test'; SessionDir = $folder; RefBase = 0
+            $refused = Open-WorkloadSession -Call @{ Id = 'r1'; Method = 'session.start'; SessionId = 'test'; SessionDir = $folder; RefBase = 0
                 ConfigPath = $script:Paths.ConfigPath; Worker = $refusedWorker; ShouldStop = { $false }; Progress = { }
                 Params = [ordered]@{ guestKey = 'guest.ubuntu.server.24'; vmName = 'test-guest.ubuntu.server.24-01' } }
             Assert-Equal -Expected 'workload_vm_stopped' -Actual $refused['error']['code']
@@ -1830,11 +1830,11 @@ Write-Output ([string]$claimed)
 
             $script:VMState['test-guest.ubuntu.server.24-01'] = 'running'
             $worker = New-WorkloadTestWorker
-            $reply = Invoke-WorkloadSessionStartRequest -Call @{ Id = 'r2'; Method = 'session.start'; SessionId = 'test'; SessionDir = $folder; RefBase = 0
+            $reply = Open-WorkloadSession -Call @{ Id = 'r2'; Method = 'session.start'; SessionId = 'test'; SessionDir = $folder; RefBase = 0
                 ConfigPath = $script:Paths.ConfigPath; Worker = $worker; ShouldStop = { $false }; Progress = { }
                 Params = [ordered]@{ guestKey = 'guest.ubuntu.server.24'; vmName = 'test-guest.ubuntu.server.24-01' } }
             if ($null -ne $worker.Session) { $script:OpenSessions.Add($worker.Session) }
-            Assert-StringEqual -Expected 'ok,vmName,guestKey,hostType,defaultSurface,variables,otherRunningVms' -Actual (@($reply.Keys) -join ',')
+            Assert-StringEqual -Expected 'ok,vmName,guestKey,hostPlatform,defaultSurface,variables,otherRunningVms' -Actual (@($reply.Keys) -join ',')
             Assert-True ($reply['ok'] -eq $true) 'the start is answered ok'
             Assert-Equal -Expected 'screen' -Actual $reply['defaultSurface']
             Assert-False $reply.Contains('runtimeDir') 'the reply names no runtime folder'
@@ -1903,7 +1903,7 @@ Write-Output ([string]$claimed)
             $r = Open-WorkloadTestRuntime -GuestKey 'guest.no.folder'
             Assert-Equal -Expected 'workload_guest_unknown' -Actual $r['error']['code']
             Mock Test-ElevationRequired -ModuleName Test.WorkloadRuntime { $true }
-            Mock Test-IsAdministrator -ModuleName Test.WorkloadRuntime { $false }
+            Mock Test-AdministratorAccess -ModuleName Test.WorkloadRuntime { $false }
             $r = Open-WorkloadTestRuntime
             Assert-Equal -Expected 'workload_elevation_required' -Actual $r['error']['code']
             Mock Test-ElevationRequired -ModuleName Test.WorkloadRuntime { $false }
@@ -1998,7 +1998,7 @@ Write-Output ([string]$claimed)
             Assert-Equal -Expected 'workload_vm_stopped' -Actual $refused['error']['code']
             $worker = New-WorkloadTestWorker
             foreach ($attempt in 1..2) {
-                $reply = Invoke-WorkloadSessionEndRequest -Call @{ Params = @{ reason = 'client-request' }; Worker = $worker }
+                $reply = Close-WorkloadSession -Call @{ Params = @{ reason = 'client-request' }; Worker = $worker }
                 Assert-True ($reply['ok'] -eq $true) "end $attempt is answered ok"
                 Assert-False $reply['released'] "end $attempt released nothing"
                 Assert-Equal -Expected '' -Actual $reply['cycleFolder']
@@ -2020,7 +2020,7 @@ Write-Output ([string]$claimed)
                 $worker = New-WorkloadTestWorker
                 $worker.Session = @{ State = 'attached' }
                 $params = if ($null -eq $case.Sent) { @{} } else { @{ reason = $case.Sent } }
-                $reply = Invoke-WorkloadSessionEndRequest -Call @{ Params = $params; Worker = $worker }
+                $reply = Close-WorkloadSession -Call @{ Params = $params; Worker = $worker }
                 Assert-Equal -Expected $case.Mapped -Actual $script:EndReasons[$script:EndReasons.Count - 1] -Because "the reason '$($case.Sent)'"
                 Assert-True $reply['released'] 'the reply carries released'
                 Assert-Equal -Expected 'c' -Actual $reply['cycleFolder']
@@ -2114,11 +2114,11 @@ Write-Output ([string]$claimed)
             $registered = @($script:OwnedCalls | Where-Object { $_.Verb -eq 'register' })
             $unregistered = @($script:OwnedCalls | Where-Object { $_.Verb -eq 'unregister' })
             Assert-Equal -Expected 1 -Actual $registered.Count
-            Assert-Equal -Expected $childPid -Actual $registered[0].ProcessId
+            Assert-Equal -Expected $childPid -Actual $registered[0].ProcessID
             Assert-True ([long]$registered[0].StartTicks -gt 0) 'the start ticks were recorded'
             Assert-Equal -Expected 'replay' -Actual $registered[0].Role
             Assert-Equal -Expected 1 -Actual $unregistered.Count
-            Assert-Equal -Expected $childPid -Actual $unregistered[0].ProcessId
+            Assert-Equal -Expected $childPid -Actual $unregistered[0].ProcessID
         }
 
         It 'writes the replay files under the owner cycle folder' {
@@ -2456,7 +2456,7 @@ Write-Output ([string]$claimed)
                 'Invoke-HostVMAdmission', 'Start-PerfCycle', 'Save-RecoveryResult')
             $moduleSetCalls = 0
             foreach ($path in @((Join-Path $PSScriptRoot 'Test.WorkloadSession.psm1'), (Join-Path $PSScriptRoot 'Test.WorkloadRuntime.psm1'),
-                    (Join-Path (Split-Path -Parent $PSScriptRoot) 'service/Invoke-WorkloadSession.ps1'))) {
+                    (Join-Path (Split-Path -Parent $PSScriptRoot) 'service/Start-WorkloadSessionWorker.ps1'))) {
                 $ast = Get-YurunaTestFileAst -Path $path
                 $commands = @($ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true))
                 foreach ($command in $commands) {
@@ -2555,7 +2555,7 @@ Write-Output ([string]$claimed)
             Mock Stop-YurunaProcessTree -ModuleName Test.WorkloadRuntime { $script:Stopped = $ProcessID; & $script:RealStop @PesterBoundParameters }
             Mock Register-WorkloadOwnedProcess -ModuleName Test.WorkloadRuntime {
                 if ($script:FailOwnedRegister) { throw 'disk' }
-                $script:OwnedCalls.Add([ordered]@{ Verb = 'register'; ProcessId = $ProcessID; StartTicks = $StartTicks; Role = $Role })
+                $script:OwnedCalls.Add([ordered]@{ Verb = 'register'; ProcessID = $ProcessID; StartTicks = $StartTicks; Role = $Role })
             }
             Write-WorkloadTestStandIn -Setting @{ sleepSeconds = 60 }
             $s = $script:Session
@@ -2895,7 +2895,7 @@ Describe 'the reply line of the worker shell' {
     BeforeAll {
         # The functions are lifted from the shell, which cannot be imported:
         # it opens pipes and serves a session when it runs.
-        $shellPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'service/Invoke-WorkloadSession.ps1'
+        $shellPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'service/Start-WorkloadSessionWorker.ps1'
         $shellAst = Get-YurunaTestFileAst -Path $shellPath
         $liftedText = foreach ($functionName in @('ConvertTo-WorkloadReplyLine', 'ConvertTo-WorkloadResultFileText', 'ConvertTo-WorkloadProgressLine',
                 'Read-WorkloadControlFrame', 'Get-WorkloadOperationMember', 'Write-WorkloadResultFile')) {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42154628-5182-4e24-a0c2-c2fc54dcc1d2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,7 +26,7 @@ $script:YurunaConfigRegistry = [ordered]@{
     'test-config' = @{
         Store = 'config'; FileName = 'test.config.yml'; Current = 'config/current/test.config.yml'
         Template = 'config/template/test.config.yml.template'; Seed = 'copy'; Merge = 'allow-list'
-        Renderer = 'documented'; Policy = 'test/modules/Test.ConfigSync.psm1'; Lock = 'document'
+        Renderer = 'documented'; Policy = 'test/modules/Test.TemplateReconciliation.psm1'; Lock = 'document'
         SecretPaths = @(
             @{ Segments = @('repositories', 'gitHubToken'); Shareable = $true; VaultKey = 'github-token' }
             @{ Segments = @('secrets'); Shareable = $false }
@@ -39,7 +39,7 @@ $script:YurunaConfigRegistry = [ordered]@{
         Schema = 'users.schema.yml'
         HostOnlyPaths = @(
             @{ Segments = @('users', '*', 'vaultKey') }
-            @{ Segments = @('users', '*', 'localOsPasswordRef') }
+            @{ Segments = @('users', '*', 'localOSPasswordRef') }
         )
     }
     transports = @{
@@ -1548,7 +1548,7 @@ function Get-YurunaConfigOverride {
             Import-Module (Join-Path $modulesDir 'Test.SingleInstance.psm1') -DisableNameChecking -ErrorAction Stop
         }
         $launch = Read-YurunaRunnerLaunchRecord -RuntimeDir $RuntimeDir -PrivateRoot $PrivateRoot -ErrorAction Stop
-        if ($launch.Valid -and -not $launch.Record.endedUtc -and $launch.Record.parameters.logLevel -and $launch.Record.parameters.ConfigPath) {
+        if ($launch.Valid -and -not $launch.Record.endedUtc -and $launch.Record.parameters.LogLevel -and $launch.Record.parameters.ConfigPath) {
             $recordedPath = [string]$launch.Record.parameters.ConfigPath
             $workingDirectory = [string]$launch.Record.workingDirectory
             if (-not [IO.Path]::IsPathRooted($recordedPath) -and [IO.Path]::IsPathFullyQualified($workingDirectory)) {
@@ -1559,7 +1559,7 @@ function Get-YurunaConfigOverride {
             $currentConfig = Resolve-YurunaCanonicalPath -Path $location.Path
             $comparison = if ([OperatingSystem]::IsLinux()) { [StringComparison]::Ordinal } else { [StringComparison]::OrdinalIgnoreCase }
             if ($recordedConfig.Resolved -and $currentConfig.Resolved -and [string]::Equals($recordedConfig.Path, $currentConfig.Path, $comparison)) {
-                $overrides['logLevel'] = @{ source = 'launch-record'; value = [string]$launch.Record.parameters.logLevel }
+                $overrides['logLevel'] = @{ source = 'launch-record'; value = [string]$launch.Record.parameters.LogLevel }
             }
         }
     } catch {

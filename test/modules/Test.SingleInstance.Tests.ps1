@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42645f00-faa2-428e-bbc3-6249194cf5b0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -131,7 +131,7 @@ $script:WritePidFile = Join-Path $WriteDir 'runner.pid'
 $script:WriteStartFile = Join-Path $WriteDir 'runner.start'
 
 $StopDir = Join-Path $TempRoot 'stop'
-$script:StopCleanupScript = Join-Path $StopDir 'Remove-TestVMFiles.ps1'
+$script:StopCleanupScript = Join-Path $StopDir 'Remove-TestVM.ps1'
 $script:StopCleanupMarker = Join-Path $StopDir 'cleanup-ran.txt'
 $script:StopEmptyDir = Join-Path $TempRoot 'empty'
 
@@ -199,8 +199,8 @@ Describe 'Get-RunnerInstanceState' {
     }
     It 'takes over a stranded inner runner with the default identity regex' {
         # The default regex matches Start-TestRunner.ps1 AND
-        # Invoke-TestRunnerInnerLoop.ps1, so an orphaned inner is reclaimed too.
-        $inner = Start-TestChildProcess -Command 'Start-Sleep -Seconds 90 # Invoke-TestRunnerInnerLoop.ps1'
+        # Invoke-InnerRunner.ps1, so an orphaned inner is reclaimed too.
+        $inner = Start-TestChildProcess -Command 'Start-Sleep -Seconds 90 # Invoke-InnerRunner.ps1'
         try {
             Set-Content -LiteralPath $script:StatePidFile -Value "$($inner.Id)" -Encoding utf8NoBOM
             $s = Get-RunnerInstanceState -RunnerPidFile $script:StatePidFile -RunnerStartFile $script:StateStartFile
@@ -305,7 +305,7 @@ Describe 'Stop-StaleRunner' {
     BeforeAll {
         $null = New-Item -ItemType Directory -Path $StopDir -Force
         $null = New-Item -ItemType Directory -Path $script:StopEmptyDir -Force
-        # Stand-in for Remove-TestVMFiles.ps1: records the -Prefix it was
+        # Stand-in for Remove-TestVM.ps1: records the -Prefix it was
         # handed, so the takeover's orphan-VM sweep is observable.
         @(
             "param([string]`$Prefix = '(none)')"
@@ -617,7 +617,7 @@ Describe 'Get-YurunaRunnerRecordState and Remove-YurunaRunnerRecordGeneration (r
     }
 }
 
-# Invoke-TestProject and Debug-TestSequence published no ownership, so a
+# Invoke-ProjectCycle and Debug-TestSequence published no ownership, so a
 # Start-TestRunner or a second one-shot run started beside them took over, or
 # raced, the runtime they were using.
 Describe 'One-shot runtime lease' {

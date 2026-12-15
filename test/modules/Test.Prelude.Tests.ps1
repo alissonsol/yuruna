@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 423c8376-a989-4f09-aa00-2e5a728ffa76
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -106,7 +106,7 @@ Describe 'Start-YurunaSyzygyService' {
 Describe 'Resolve-ConfigServiceStart' {
     It 'defaults to ENABLED on port 8443 when the node/flag is absent' {
         # Backward-compatible: existing configs without configurationService still serve
-        # NAS creds (matches Start-ConfigService.ps1's in-code defaults).
+        # NAS creds (matches Start-ConfigurationService.ps1's in-code defaults).
         $d = Resolve-ConfigServiceStart -Config @{}
         Assert-True $d.ShouldStart 'absent node -> enabled by default'
         Assert-Equal -Expected 8443 -Actual $d.Port -Because 'default config port'
@@ -248,7 +248,7 @@ Describe 'entry-point Ctrl+C handlers delegate to the shared helper' {
     It "<Entry> delegates to the shared cancel handler with no inline CancelKeyPress registration" -TestCases @(
         @{ Entry = 'Start-TestRunner.ps1' }
         @{ Entry = 'Debug-TestSequence.ps1' }
-        @{ Entry = 'Invoke-TestProject.ps1' }
+        @{ Entry = 'Invoke-ProjectCycle.ps1' }
     ) {
         param($Entry)
         $path = Join-Path $script:EntryPointDir $Entry
@@ -267,7 +267,7 @@ Describe 'Assert-NoOtherRunner returns exactly one boolean' {
     }
     BeforeEach {
         $script:NoOtherDir = New-YurunaTestTempDir -Prefix 'yrn-noother'
-        Mock -ModuleName Test.Prelude Get-YurunaRunnerGateState { [pscustomobject]@{ SpawnAllowed = $true; State = 'open'; RequestId = $null } }
+        Mock -ModuleName Test.Prelude Get-YurunaRunnerGateState { [pscustomobject]@{ SpawnAllowed = $true; State = 'open'; RequestID = $null } }
     }
     AfterEach { Remove-YurunaTestTempDir $script:NoOtherDir }
 
@@ -292,7 +292,7 @@ Describe 'Assert-NoOtherRunner returns exactly one boolean' {
         }
     }
     It 'is a single $false while a host operation holds the runner, even with no runner record' {
-        Mock -ModuleName Test.Prelude Get-YurunaRunnerGateState { [pscustomobject]@{ SpawnAllowed = $false; State = 'closed'; RequestId = 'r' } }
+        Mock -ModuleName Test.Prelude Get-YurunaRunnerGateState { [pscustomobject]@{ SpawnAllowed = $false; State = 'closed'; RequestID = 'r' } }
         $out = @(Assert-NoOtherRunner -RuntimeDir $script:NoOtherDir -CallerName 'unit' 6>$null)
         Assert-Equal -Expected 1 -Actual $out.Count
         Assert-True ($out[0] -is [bool] -and -not $out[0]) 'a single $false'
@@ -320,7 +320,7 @@ Describe 'Initialize-YurunaOneShotEntryPoint' {
     BeforeAll {
         Import-Module (Join-Path $here '../../automation/Yuruna.Common.psm1') -Force -Global -DisableNameChecking
         Import-Module (Join-Path $here 'Test.SingleInstance.psm1') -Force -Global -DisableNameChecking
-        Import-Module (Join-Path $here 'Test.YurunaDir.psm1') -Force -Global -DisableNameChecking
+        Import-Module (Join-Path $here 'Test.YurunaDirectory.psm1') -Force -Global -DisableNameChecking
         $script:SavedRuntimeEnv = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR', 'YURUNA_LOG_DIR'
     }
     AfterAll { Restore-YurunaTestEnvironment -Saved $script:SavedRuntimeEnv }
@@ -328,7 +328,7 @@ Describe 'Initialize-YurunaOneShotEntryPoint' {
         $script:OneShotDir = New-YurunaTestTempDir -Prefix 'yrn-oneshot'
         $env:YURUNA_RUNTIME_DIR = Join-Path $script:OneShotDir 'runtime'
         $env:YURUNA_LOG_DIR = Join-Path $script:OneShotDir 'log'
-        Mock -ModuleName Test.Prelude Get-YurunaRunnerGateState { [pscustomobject]@{ SpawnAllowed = $true; State = 'open'; RequestId = $null } }
+        Mock -ModuleName Test.Prelude Get-YurunaRunnerGateState { [pscustomobject]@{ SpawnAllowed = $true; State = 'open'; RequestID = $null } }
     }
     AfterEach {
         $null = Exit-YurunaOneShotLease -RuntimeDir $env:YURUNA_RUNTIME_DIR -Confirm:$false
@@ -371,7 +371,7 @@ Describe 'Initialize-YurunaOneShotEntryPoint' {
     }
     It '<Script> claims the runtime before its first side effect, and every later exit releases the lease' -TestCases @(
         @{ Script = 'Debug-TestSequence.ps1' }
-        @{ Script = 'Invoke-TestProject.ps1' }
+        @{ Script = 'Invoke-ProjectCycle.ps1' }
     ) {
         param($Script)
         $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:EntryPointDir $Script), [ref]$null, [ref]$null)
@@ -412,7 +412,7 @@ Describe 'Initialize-YurunaOneShotEntryPoint' {
         $pidAt = $text.IndexOf('$pidWritten = Write-RunnerPidFile')
         Assert-True ($refusalsAt -gt 0 -and $pidAt -gt 0) 'fixture sanity: the startup refusals and the pidfile write are where this test looks'
         $inRefusals = $text.IndexOf('& $refuseOneShot', $refusalsAt)
-        Assert-True ($inRefusals -gt $refusalsAt -and $inRefusals -lt $freshCallAt) 'the startup refusals, which run before boot recovery and the takeover, read the lease'
+        Assert-True ($inRefusals -gt $refusalsAt -and $inRefusals -lt $freshCallAt) 'the startup refusals, which run before startup recovery and the takeover, read the lease'
         $afterPid = $text.IndexOf('& $refuseOneShot', $pidAt)
         $resumeRecoveryAt = $text.IndexOf('if ($HandoffResume) { & $runStartupRecovery }')
         Assert-True ($pidAt -gt 0 -and $afterPid -gt $pidAt -and $afterPid -lt $resumeRecoveryAt) 'the lease is read again after runner.pid is published'
@@ -432,21 +432,21 @@ Describe 'Initialize-YurunaEntryPointModuleSet -- the Repair set' {
         $script:ForParam = @($fn.Body.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'For' })[0]
     }
     It 'lists the host-repair closure in dependency order' {
-        $expected = @('Test.HostContract.psm1', 'Test.YurunaDir.psm1', 'Test.Config.psm1', 'Test.StateFile.psm1', 'Test.OuterLog.psm1',
+        $expected = @('Test.HostContract.psm1', 'Test.YurunaDirectory.psm1', 'Test.Config.psm1', 'Test.StateFile.psm1', 'Test.OuterLog.psm1',
             'Test.SingleFlightLock.psm1', 'Test.CriticalRecord.psm1', 'Test.SingleInstance.psm1', 'Test.InnerSpawn.psm1',
-            'Test.Recovery.psm1', 'Test.ServiceCensus.psm1', 'Test.ServiceVm.psm1', 'Test.HostOperationJournal.psm1', 'Test.HostRepair.psm1')
+            'Test.Recovery.psm1', 'Test.ServiceCensus.psm1', 'Test.ServiceGuest.psm1', 'Test.HostOperationJournal.psm1', 'Test.HostRepair.psm1')
         Assert-Equal -Expected ($expected -join ',') -Actual ($script:Sets['Repair'] -join ',')
-        foreach ($excluded in @('Test.RunnerOuterLoop.psm1', 'Test.Log.psm1', 'Test.EventSchema.psm1', 'Test.SequenceFailureState.psm1')) {
+        foreach ($excluded in @('Test.OuterRunner.psm1', 'Test.Log.psm1', 'Test.EventSchema.psm1', 'Test.SequenceFailureState.psm1')) {
             Assert-False ($script:Sets['Repair'] -contains $excluded) "$excluded stays out of the Repair set"
         }
         $validate = @($script:ForParam.Attributes | Where-Object { $_.TypeName.Name -eq 'ValidateSet' })[0]
         Assert-True (@($validate.PositionalArguments | ForEach-Object { $_.Value }) -contains 'Repair') '-For accepts Repair'
     }
-    It 'lists the host controller closure with no host driver and no outer loop, and the host-update set as Repair plus three' {
-        $expected = @('Test.YurunaDir.psm1', 'Test.StateFile.psm1', 'Test.SingleFlightLock.psm1', 'Test.CriticalRecord.psm1', 'Test.InnerSpawn.psm1',
+    It 'lists the host controller closure with no host driver and no outer runner, and the host-update set as Repair plus three' {
+        $expected = @('Test.YurunaDirectory.psm1', 'Test.StateFile.psm1', 'Test.SingleFlightLock.psm1', 'Test.CriticalRecord.psm1', 'Test.InnerSpawn.psm1',
             'Test.SingleInstance.psm1', 'Test.DiagnosticPreservation.psm1', 'Test.HostOperationJournal.psm1', 'Test.HostUpdate.psm1')
         Assert-Equal -Expected ($expected -join ',') -Actual ($script:Sets['HostUpdateController'] -join ',')
-        foreach ($excluded in @('Test.HostContract.psm1', 'Test.RunnerOuterLoop.psm1')) {
+        foreach ($excluded in @('Test.HostContract.psm1', 'Test.OuterRunner.psm1')) {
             Assert-False ($script:Sets['HostUpdateController'] -contains $excluded) "$excluded stays out of the controller's set: its snapshot holds no host driver"
         }
         $repairPlus = @($script:Sets['Repair']) + @('Test.RunnerElevation.psm1', 'Test.DiagnosticPreservation.psm1', 'Test.HostUpdate.psm1')
@@ -455,20 +455,20 @@ Describe 'Initialize-YurunaEntryPointModuleSet -- the Repair set' {
         $values = @($validate.PositionalArguments | ForEach-Object { $_.Value })
         Assert-True ($values -contains 'HostUpdateController' -and $values -contains 'HostUpdate') '-For accepts both host-update sets'
     }
-    It 'loads the outer.log writer before the outer loop in the Outer set' {
+    It 'loads the outer.log writer before the outer runner in the Outer set' {
         $outer = [string[]]$script:Sets['Outer']
         $i = [array]::IndexOf($outer, 'Test.OuterLog.psm1')
         Assert-True ($i -ge 0) 'Test.OuterLog is in the Outer set'
         Assert-Equal -Expected 'Test.RunnerWatchdog.psm1' -Actual $outer[$i + 1]
-        $loop = [array]::IndexOf($outer, 'Test.RunnerOuterLoop.psm1')
-        Assert-True ($loop -gt $i + 1) 'the outer loop loads after the outer.log writer and the watchdog'
+        $loop = [array]::IndexOf($outer, 'Test.OuterRunner.psm1')
+        Assert-True ($loop -gt $i + 1) 'the outer runner loads after the outer.log writer and the watchdog'
     }
-    It 'loads the recovery contract, the ledger and the repairs, in that order, before the outer loop that calls them' {
+    It 'loads the recovery contract, the ledger and the repairs, in that order, before the outer runner that calls them' {
         $outer = [string[]]$script:Sets['Outer']
         $contract = [array]::IndexOf($outer, 'Test.RecoveryContract.psm1')
         $ledger   = [array]::IndexOf($outer, 'Test.RecoveryLedger.psm1')
         $actions  = [array]::IndexOf($outer, 'Test.RecoveryActions.psm1')
-        $loop     = [array]::IndexOf($outer, 'Test.RunnerOuterLoop.psm1')
+        $loop     = [array]::IndexOf($outer, 'Test.OuterRunner.psm1')
         Assert-True ($contract -ge 0 -and $contract -lt $ledger -and $ledger -lt $actions -and $actions -lt $loop) `
             "the Outer set must list the contract, the ledger, the repairs and then the loop (found $contract, $ledger, $actions, $loop)"
     }

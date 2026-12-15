@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e7a0f2-fce5-47f4-aa02-059ecae18abf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,7 +20,7 @@
 .SYNOPSIS
     Pester guard for the canonical FailureClass/Severity taxonomy: the three
     sources (Test.FailureTaxonomy canonical arrays, Test.EventSchema validator
-    enum, Test.SequenceAction Register-SequenceAction ValidateSet) must stay
+    enum, Test.Action Register-SequenceAction ValidateSet) must stay
     identical, so a future class can never silently drift between them.
 .DESCRIPTION
     Throw-based assertions (Pester 5+).
@@ -30,7 +30,7 @@ BeforeAll {
 $here = Split-Path -Parent $PSCommandPath
 Import-Module (Join-Path $here 'Test.FailureTaxonomy.psm1') -Force -DisableNameChecking -Global -ErrorAction SilentlyContinue
 Import-Module (Join-Path $here 'Test.EventSchema.psm1')     -Force -DisableNameChecking -Global -ErrorAction SilentlyContinue
-Import-Module (Join-Path $here 'Test.SequenceAction.psm1')  -Force -DisableNameChecking -Global -ErrorAction SilentlyContinue
+Import-Module (Join-Path $here 'Test.Action.psm1')  -Force -DisableNameChecking -Global -ErrorAction SilentlyContinue
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
@@ -88,7 +88,7 @@ Describe 'Assert-FailureTaxonomyInSync' {
 
 Describe 'taxonomy single-source invariant (the three lists are identical)' {
     It 'imports the sequence registry repeatedly without a false taxonomy warning' {
-        $path = (Join-Path $PSScriptRoot 'Test.SequenceAction.psm1').Replace("'", "''")
+        $path = (Join-Path $PSScriptRoot 'Test.Action.psm1').Replace("'", "''")
         $command = "foreach (`$attempt in 1..3) { Import-Module '$path' -Force -DisableNameChecking }"
         $output = & ([Environment]::ProcessPath) -NoProfile -NonInteractive -Command $command *>&1 | Out-String
         $LASTEXITCODE | Should -Be 0 -Because $output
@@ -183,7 +183,7 @@ Describe 'The class routing table is the one place a class is routed' {
         Assert-True ((Get-FailureClassDocUrl -FailureClass 'web_step_failed').EndsWith('#failure-class-web_step_failed', [StringComparison]::Ordinal)) 'the class links its own anchor'
     }
     It 'is what the unattended-retry allow-list admits, each with its reason' {
-        $allowList = Get-AutoRemediationAllowList
+        $allowList = Get-AutomaticRepairAllowList
         Assert-Equal -Expected ((Get-FailureClassByRoute -Route UnattendedRetry) -join ',') -Actual (@($allowList.Keys) -join ',')
         foreach ($class in @($allowList.Keys)) {
             Assert-False ([string]::IsNullOrWhiteSpace([string]$allowList[$class])) "$class records why it qualifies"

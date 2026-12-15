@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b82fc3-4953-421c-ba0f-6771b3725fe1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Guards on the inner loop's per-step config resync: the reload is driven through
+    Guards on the inner runner's per-step config resync: the reload is driven through
     the single Sync-RunnerStepConfig hook, and that hook surfaces a sustained
     config-reload outage exactly once.
 .DESCRIPTION
@@ -41,7 +41,7 @@
 BeforeAll {
 Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Global -DisableNameChecking
 $here    = Split-Path -Parent $PSCommandPath
-$modPath = Join-Path $here 'Test.RunnerInnerLoop.psm1'
+$modPath = Join-Path $here 'Test.InnerRunner.psm1'
 Import-Module $modPath -Force
 
 # --- REGION: https://yuruna.link/42d69dfa-0015
@@ -71,7 +71,7 @@ function Test-CapturesNonNullResult {
 
 }
 
-Describe 'Inner loop resyncs config through the single Sync-RunnerStepConfig hook' {
+Describe 'Inner runner resyncs config through the single Sync-RunnerStepConfig hook' {
     It 'invokes Sync-RunnerCycleConfig from exactly one place, not inline per step' {
         $ast = Get-ModuleAst
         (Get-CommandInvokeCount -Ast $ast -Name 'Sync-RunnerCycleConfig') | Should -Be 1
@@ -95,8 +95,8 @@ Describe 'Sync-RunnerStepConfig surfaces a sustained config-reload outage once' 
         $st.SyncFailureWarned | Should -Be $false
     }
     It 'stays silent below the threshold, warns once at it, and latches past it' {
-        Mock -ModuleName Test.RunnerInnerLoop Sync-RunnerCycleConfig { 'failed' }
-        Mock -ModuleName Test.RunnerInnerLoop Resolve-RunnerLogLevel { }
+        Mock -ModuleName Test.InnerRunner Sync-RunnerCycleConfig { 'failed' }
+        Mock -ModuleName Test.InnerRunner Resolve-RunnerLogLevel { }
         $st = New-RunnerConfigState -CmdLineLogLevel $null -CycleDelaySecondsFallback 30
         # Sync-RunnerCycleConfig is mocked to a bare status and emits no warning of
         # its own, so any warning captured here is Sync-RunnerStepConfig's louder
@@ -129,8 +129,8 @@ Describe 'Sync-RunnerStepConfig surfaces a sustained config-reload outage once' 
         $st.SyncFailureWarned | Should -Be $true
     }
     It 'resets the streak and the one-shot latch on a resolved reload' {
-        Mock -ModuleName Test.RunnerInnerLoop Sync-RunnerCycleConfig { 'resolved' }
-        Mock -ModuleName Test.RunnerInnerLoop Resolve-RunnerLogLevel { }
+        Mock -ModuleName Test.InnerRunner Sync-RunnerCycleConfig { 'resolved' }
+        Mock -ModuleName Test.InnerRunner Resolve-RunnerLogLevel { }
         $st = New-RunnerConfigState -CmdLineLogLevel $null -CycleDelaySecondsFallback 30
         $st.SyncFailedStreak = 5; $st.SyncFailureWarned = $true
         Sync-RunnerStepConfig -State $st -ConfigPath 'x' -WarningAction SilentlyContinue
@@ -138,8 +138,8 @@ Describe 'Sync-RunnerStepConfig surfaces a sustained config-reload outage once' 
         $st.SyncFailureWarned | Should -Be $false
     }
     It 'resets the streak on a non-dictionary reload too (any non-failed result)' {
-        Mock -ModuleName Test.RunnerInnerLoop Sync-RunnerCycleConfig { 'nondict' }
-        Mock -ModuleName Test.RunnerInnerLoop Resolve-RunnerLogLevel { }
+        Mock -ModuleName Test.InnerRunner Sync-RunnerCycleConfig { 'nondict' }
+        Mock -ModuleName Test.InnerRunner Resolve-RunnerLogLevel { }
         $st = New-RunnerConfigState -CmdLineLogLevel $null -CycleDelaySecondsFallback 30
         $st.SyncFailedStreak = 4; $st.SyncFailureWarned = $true
         Sync-RunnerStepConfig -State $st -ConfigPath 'x' -WarningAction SilentlyContinue

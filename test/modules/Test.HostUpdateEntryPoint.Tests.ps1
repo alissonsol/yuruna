@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e90f6c-0b72-4240-a71f-926777e3e0da
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,9 +24,9 @@
     and scope refusals, and the three release paths (refused while a
     controller runs the update, marked while it recovers, done by the
     command when no controller runs, which first waits out a live step child
-    or PowerShell upgrade and ends the elevated units and the sudo rule
+    or PowerShell upgrade and ends the elevated units and the sudoers rule
     through a stand-in sudo before it opens the gate; on macOS, taken from
-    the update's host type, it ends the update's installer, found by its
+    the update's host platform, it ends the update's installer, found by its
     arguments, and removes the rule with the one rm the permanent entry
     allows). Also the capability
     the listener and
@@ -63,7 +63,7 @@ BeforeAll {
     ${function:global:Get-YurunaRunnerGateState} = {
         param([string]$RuntimeDir, [string]$TokenID, [string]$PrivateRoot)
         $null = $RuntimeDir, $TokenID, $PrivateRoot
-        [pscustomobject]@{ State = 'open'; RequestId = $null; Generation = ''; Reason = 'test' }
+        [pscustomobject]@{ State = 'open'; RequestID = $null; Generation = ''; Reason = 'test' }
     }
 
     function New-EntryEnvironment {
@@ -144,17 +144,17 @@ BeforeAll {
 
     function Add-TestUpdate {
         param([Parameter(Mandatory)]$Fixture, [string]$Channel = 'listener', [string]$Scope = 'restart',
-            [string]$HostType = $(if ($IsWindows) { 'host.windows.hyper-v' } else { 'host.ubuntu.kvm' }))
+            [string]$HostPlatform = $(if ($IsWindows) { 'host.windows.hyper-v' } else { 'host.ubuntu.kvm' }))
         $id = New-YurunaHostOperationRequestID
-        $admission = Request-HostUpdateAdmission -RequestID $id -Channel $Channel -Scope $Scope -RuntimeDir $Fixture.Runtime -HostType $HostType -Confirm:$false
+        $admission = Request-HostUpdateAdmission -RequestID $id -Channel $Channel -Scope $Scope -RuntimeDir $Fixture.Runtime -HostPlatform $HostPlatform -Confirm:$false
         Assert-Equal 'queued' $admission.Decision $admission.Reason
         $id
     }
 
     function Add-TestClaim {
         param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)][int]$ControllerPid, [long]$StartTimeUnixMs = 1, [string]$Scope = 'restart',
-            [string]$HostType = $(if ($IsWindows) { 'host.windows.hyper-v' } else { 'host.ubuntu.kvm' }))
-        $id = Add-TestUpdate -Fixture $Fixture -Scope $Scope -HostType $HostType
+            [string]$HostPlatform = $(if ($IsWindows) { 'host.windows.hyper-v' } else { 'host.ubuntu.kvm' }))
+        $id = Add-TestUpdate -Fixture $Fixture -Scope $Scope -HostPlatform $HostPlatform
         $lifetime = Enter-YurunaSingleFlightLock -Path (Get-YurunaHostOperationLockPath) -Rank (Get-YurunaLockRank -Name HostOperation) -WaitMilliseconds 2000
         try {
             $claim = Confirm-HostUpdateClaim -RequestID $id -LifetimeLock $lifetime -ControllerPid $ControllerPid -ControllerStartTimeUnixMs $StartTimeUnixMs `
@@ -254,8 +254,8 @@ exit 1
 
     function Add-TestElevatedClaim {
         param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)][int]$ControllerPid, [string[]]$Obligation = @('gate', 'runner', 'elevation'),
-            [string]$HostType = $(if ($IsWindows) { 'host.windows.hyper-v' } else { 'host.ubuntu.kvm' }))
-        $id = Add-TestClaim -Fixture $Fixture -ControllerPid $ControllerPid -Scope full -HostType $HostType
+            [string]$HostPlatform = $(if ($IsWindows) { 'host.windows.hyper-v' } else { 'host.ubuntu.kvm' }))
+        $id = Add-TestClaim -Fixture $Fixture -ControllerPid $ControllerPid -Scope full -HostPlatform $HostPlatform
         foreach ($name in $Obligation) {
             $armed = Set-HostUpdateObligation -RequestID $id -ControllerPid $ControllerPid -ObligationID $name -State armed -Confirm:$false
             Assert-True $armed.Written "$name armed: $($armed.Reason)"
@@ -461,7 +461,7 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         $loaded = @($run.Output -split "`n" | Where-Object { $_ -like 'MOD:*' } | ForEach-Object { $_.Substring(4).Trim() })
         Assert-True ($loaded.Count -ge $set.Count) "loaded $($loaded -join ', ')"
         Assert-NoFinding @($loaded | Where-Object { -not $closure.Contains($_) } | ForEach-Object { "$_ is loaded but not in the set or imported by it" }) 'the module closure'
-        Assert-True ($loaded -notcontains 'Test.RunnerOuterLoop') 'the outer loop and its tree kills are never loaded'
+        Assert-True ($loaded -notcontains 'Test.OuterRunner') 'the outer runner and its tree kills are never loaded'
     }
 
     It 'refuses controller_absent with nobody on the lock, and creates no private root' {
@@ -649,7 +649,7 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         Assert-Equal 0 (Get-TestSudoCall -Stub $sudo).Count 'nothing is elevated while the elevation obligation is not armed'
     }
 
-    It 'ends the units of a privileged phase and removes the sudo rule before it opens the gate' {
+    It 'ends the units of a privileged phase and removes the sudoers rule before it opens the gate' {
         $fixture = New-EntryEnvironment
         $sudo = New-TestSudoStub -Fixture $fixture
         $gone = 2147480000
@@ -671,7 +671,7 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         Assert-Equal 'open' (Get-TestGateState -Fixture $fixture)
     }
 
-    It 'ends the units and removes the sudo rule even when the gate cannot be opened' {
+    It 'ends the units and removes the sudoers rule even when the gate cannot be opened' {
         $fixture = New-EntryEnvironment
         $sudo = New-TestSudoStub -Fixture $fixture
         $gone = 2147480000
@@ -689,7 +689,7 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         Assert-Equal 'running' (Get-TestRow -RequestID $id)['state'] 'a refused release writes no verdict'
     }
 
-    It 'removes the sudo rule when a unit does not stop, and leaves the elevation as debt' {
+    It 'removes the sudoers rule when a unit does not stop, and leaves the elevation as debt' {
         $fixture = New-EntryEnvironment
         $sudo = New-TestSudoStub -Fixture $fixture -UnitStopExit 1
         $gone = 2147480000
@@ -707,14 +707,14 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         Assert-Equal 'open' (Get-TestGateState -Fixture $fixture)
     }
 
-    # The host type comes from the update's row, so these run the macOS
+    # The host platform comes from the update's row, so these run the macOS
     # release on either POSIX host. The release gets a stand-in process table,
     # process stop calls, and sudo. The suite reads the decoy's own identity.
     It 'on macOS ends the update''s installer, then removes the rule with the one rm the entry allows, before it opens the gate' {
         $fixture = New-EntryEnvironment
         $sudo = New-TestMacSudoStub -Fixture $fixture
         $gone = 2147480000
-        $id = Add-TestElevatedClaim -Fixture $fixture -ControllerPid $gone -HostType 'host.macos.utm'
+        $id = Add-TestElevatedClaim -Fixture $fixture -ControllerPid $gone -HostPlatform 'host.macos.utm'
         Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestID $id -OwnerPid $gone) 'the fixture gate is closed under the update'
         $seam = New-TestMacProcessSeam -Fixture $fixture -RequestID $id
         $decoy = Start-TestEnableDecoy -Fixture $fixture
@@ -739,7 +739,7 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         $fixture = New-EntryEnvironment
         $sudo = New-TestMacSudoStub -Fixture $fixture -RuleExit 1
         $gone = 2147480000
-        $id = Add-TestElevatedClaim -Fixture $fixture -ControllerPid $gone -HostType 'host.macos.utm'
+        $id = Add-TestElevatedClaim -Fixture $fixture -ControllerPid $gone -HostPlatform 'host.macos.utm'
         Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestID $id -OwnerPid $gone)
         $seam = New-TestMacProcessSeam -Fixture $fixture
         $run = Invoke-TestMacRelease -Fixture $fixture -Seam $seam -RequestID $id
@@ -761,7 +761,7 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
         $fixture = New-EntryEnvironment
         $null = New-TestMacSudoStub -Fixture $fixture
         $gone = 2147480000
-        $id = Add-TestElevatedClaim -Fixture $fixture -ControllerPid $gone -HostType 'host.macos.utm'
+        $id = Add-TestElevatedClaim -Fixture $fixture -ControllerPid $gone -HostPlatform 'host.macos.utm'
         Assert-Equal 'True|closed' (Close-TestGate -Fixture $fixture -RequestID $id -OwnerPid $gone)
         if ($Names -eq 'controller') {
             $controllerRoot = Get-HostUpdateControllerRoot

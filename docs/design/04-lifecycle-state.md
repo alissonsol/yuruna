@@ -1,33 +1,30 @@
 # Runner lifecycle state
 
-Trace the resident runner, a guest VM and the recovery decisions that determine what runs next.
+Trace a cycle from dispatch through guest provisioning and cleanup to the decision to retry, pause, or stop.
 
-| What happened? | Follow the decision |
+| What do you see? | Where to look |
 | --- | --- |
-| A worker exited | [Persistent states](#persistent-outer-lifecycle) / [Cycle outcome](#cycle-outcome) |
-| A guest restarted | [Provisioning](#vm-provisioning) / [Login retry](#startup-login-retry) / [Warm resume](#warm-resume) |
-| A VM remains | [Cleanup](#validation-and-cleanup) / [Diagnostic hold](#durable-diagnostic-preservation) |
-| Progress stopped | [Operator controls](#pause-restart-and-cancellation) / [Watchdog](#watchdog) / [Cycle guard](#resident-cycle-guard) |
-| The host needs attention | [Recovery and repair](#recovery-and-host-repair) / [Host update](#host-update) |
+| A worker exited | [Persistent states](#persistent-outer-lifecycle) and [cycle outcome](#cycle-outcome) |
+| A VM restarted | [Provisioning](#vm-provisioning), [login retry](#startup-login-retry), or [warm resume](#warm-resume) |
+| A VM remains | [Cleanup](#validation-and-cleanup) and [diagnostic hold](#durable-diagnostic-preservation) |
+| Progress stopped | [Controls](#pause-restart-and-cancellation), [watchdog](#watchdog), and [cycle guard](#resident-cycle-guard) |
+| The host needs attention | [Recovery and repair](#recovery-and-host-repair) and [host update](#host-update) |
 
 ## Persistent outer lifecycle
 
-[Start-Runner](../../test/Start-Runner.ps1) launches
-[Start-TestRunner](../../test/Start-TestRunner.ps1) in a separate PowerShell
-process. After admission and configuration checks the resident supervisor
-initializes `runner.state.json`. Each ordinary dispatch starts a
-[cycle worker](../../test/modules/Invoke-CycleWorker.ps1), which arms the
-[watchdog](#watchdog) and launches an
-[inner runner](../../test/modules/Invoke-TestRunnerInnerLoop.ps1) for guest work.
-The three processes share the [runtime directory](../../test/modules/Test.YurunaDir.psm1)
+[Start-RunnerConsole](../../test/Start-RunnerConsole.ps1) can launch
+[Start-TestRunner](../../test/Start-TestRunner.ps1) in a separate process.
+The resident [outer runner](../../test/modules/Test.OuterRunner.psm1)
+dispatches a [cycle worker](../../test/modules/Invoke-CycleWorker.ps1).
+The worker arms the [watchdog](#watchdog) and starts an
+[inner runner](../../test/modules/Invoke-InnerRunner.ps1) for guest work.
+All three processes use the [runtime directory](../../test/modules/Test.YurunaDirectory.psm1)
 named by `YURUNA_RUNTIME_DIR`.
 
-Only the six states in the [transition table](../../test/modules/Test.RunnerState.psm1)
-persist. The arrows show all permitted pairs with examples from the
-[outer loop](../../test/modules/Test.RunnerOuterLoop.psm1) and
-[diagnostic hold](#durable-diagnostic-preservation). Later diagrams expand
-individual decisions. State IDs use underscores so Mermaid can
-parse the transitions. Labels preserve the on-disk spelling.
+Only this diagram shows the six states written to `runner.state.json`.
+Each arrow represents an allowed pair in the [transition table](../../test/modules/Test.RunnerState.psm1).
+The labels use the on-disk spelling. Mermaid state IDs use underscores.
+The remaining diagrams expand decisions within or between dispatches.
 
 ```mermaid
 stateDiagram-v2
@@ -38,9 +35,9 @@ stateDiagram-v2
     idle --> cycle_start: Dispatch
     idle --> fault: Preserved guest
     cycle_start --> in_cycle: Launch inner
-    cycle_start --> paused: Pool, gate, pull
-    cycle_start --> fault: Archive full
-    in_cycle --> cycle_end: Pass, degraded, held
+    cycle_start --> paused: Pool or host hold
+    cycle_start --> fault: Pool storage full
+    in_cycle --> cycle_end: Completed or held
     in_cycle --> fault: Failure or timeout
     cycle_end --> idle: Close cycle
     fault --> paused: Backoff or inspection
@@ -49,243 +46,223 @@ stateDiagram-v2
     paused --> cycle_start: Recheck pool
 ```
 
-The state writer records each transition and emits a
-`runner_state_transition` event for [pool telemetry](03-data-flows.md#pool-telemetry).
-An unexpected pair produces a warning but still reaches disk. At startup,
-an unfinished run can produce synthetic transitions through `fault` to
-`idle`. [Session and exit records](../../test/modules/Test.SingleInstance.psm1)
-preserve process, signal and boot evidence separately.
+The state writer emits `runner_state_transition` for
+[pool telemetry](03-data-flows.md#pool-telemetry). It warns on an unexpected
+pair and still records the transition. At startup it can close an interrupted
+run through `fault` and `idle`. [Session records](../../test/modules/Test.SingleInstance.psm1)
+preserve process and boot evidence.
 
-The supervisor handles an exception escaping the outer loop as `script_error`.
-It stops an owned orphan worker and retries after 30 seconds. Further escapes
-within an hour double the delay up to 15 minutes. See the
-[runner operating guide](../runner-outer-loop.md).
+If an exception escapes the outer loop, `Invoke-RunnerOuterSupervisor`
+stops any worker it can prove it owns and reenters the loop after 30 seconds.
+Consecutive escapes within an hour double the delay up to 15 minutes.
+See the [runner operating guide](../runner-outer-loop.md).
 
 ## Cycle outcome
 
-The [worker](../../test/modules/Invoke-CycleWorker.ps1) publishes
-`runner.cycle.outcome.json` before it exits. The
-[resident](../../test/modules/Test.RunnerOuterLoop.psm1) then checks the
-[record](../../test/modules/Test.RecoveryContract.psm1) against the generation
-it assigned to this dispatch. A zero process exit alone cannot establish a
-pass. This diagram follows an ordinary worker exit. The [resident cycle guard](#resident-cycle-guard)
-can also stop the worker itself.
+The [worker](../../test/modules/Invoke-CycleWorker.ps1) writes
+`runner.cycle.outcome.json` before exiting. On ordinary worker exit, the
+[resident](../../test/modules/Test.OuterRunner.psm1) uses the
+[record reader](../../test/modules/Test.RecoveryContract.psm1) to check the
+outcome, integer exit code, and generation assigned to this dispatch.
+A zero process exit alone cannot establish a pass.
 
 ```mermaid
 stateDiagram-v2
     state "Validate record" as read_cycle_outcome_record
-    state "Use recorded outcome" as from_record
+    state "Use recorded outcome" as cycle_outcome
     state "Check early exit" as test_yuruna_cycle_aborted
     state "cycle-aborted" as cycle_aborted
     state "outcome-unrecorded" as outcome_unrecorded
     [*] --> read_cycle_outcome_record: Worker exited
-    read_cycle_outcome_record --> from_record: Valid and current
+    read_cycle_outcome_record --> cycle_outcome: Valid and current
     read_cycle_outcome_record --> test_yuruna_cycle_aborted: Missing, malformed, stale
-    from_record --> [*]: Apply recorded result
+    cycle_outcome --> [*]: Apply recorded result
     test_yuruna_cycle_aborted --> cycle_aborted: Early nonzero exit
     test_yuruna_cycle_aborted --> outcome_unrecorded: Other exit
     cycle_aborted --> [*]: Retry after delay
     outcome_unrecorded --> [*]: Record infrastructure fault
 ```
 
-- A valid record supplies `outcome`, integer `exitCode` and matching
-  `cycleGeneration`. A completed cycle with a skipped guest and no failures
-  exits `75`. This degraded result returns to `idle` without a failure
-  pause and leaves recovery budgets unchanged.
-- Without a valid record, a nonzero exit in under 30 seconds counts as an
-  aborted cycle. Otherwise the resident reports an unrecorded outcome,
-  keeping a nonzero exit code or replacing zero with `70`. It tries to keep
-  a rejected file as `runner.cycle.outcome.rejected.json` for diagnosis.
-- Two consecutive unrecorded or aborted attempts on the same revision can
-  trigger a framework update by the resident.
-- A pool drain stops dispatch. [Invoke-TestProject](../../test/Invoke-TestProject.ps1) uses the same
-  dispatch once with framework pulls disabled and returns `2` when controls
-  prevent a verdict.
+| Evidence | Resident decision |
+| --- | --- |
+| Completed cycle with a skipped guest and no failures | Exit `75` means degraded. Return to `idle` without changing recovery budgets. |
+| No valid record, nonzero exit in under 30 seconds | Treat as an aborted attempt. |
+| Any other exit without a valid record | Keep a nonzero code or replace zero with `70`. Try to retain the rejected file as `runner.cycle.outcome.rejected.json`. |
+| Two consecutive aborted or unrecorded attempts on one revision | The resident can attempt a framework update. |
+
+A pool drain stops dispatch. [Invoke-ProjectCycle](../../test/Invoke-ProjectCycle.ps1)
+uses a single dispatch with framework pulls disabled and returns `2` if
+controls prevent a verdict.
 
 ## VM provisioning
 
-The [inner entry point](../../test/modules/Invoke-TestRunnerInnerLoop.ps1)
-checks admission, networking and cache availability. The
-[cycle body](../../test/modules/Test.RunnerInnerLoop.psm1) checks hypervisor
-control and [OCR readiness](../../test/modules/Test.OcrEngine.psm1).
-The [planner](../../test/modules/Test.SequencePlanner.psm1) expands each
-supported guest's prerequisites into startup and workload sequences.
-A plan error records `plan_invalid` before any guest starts.
-
-[Quarantine](../../test/modules/Test.GuestQuarantine.psm1) can exclude a guest
-before [image preparation](03-data-flows.md#download-agent-and-shared-images).
-A failed refresh can use an existing image. A guest without a usable image
-records a `GetImage` failure.
+The [inner entry point](../../test/modules/Invoke-InnerRunner.ps1) and
+[cycle body](../../test/modules/Test.InnerRunner.psm1) check admission,
+networking, the cache, hypervisor control, and [OCR](../../test/modules/Test.OcrEngine.psm1).
+The [planner](../../test/modules/Test.SequencePlanner.psm1) expands startup
+and workload prerequisites. An invalid plan can fail as `plan_invalid`
+before a guest starts. [Quarantine](../../test/modules/Test.GuestQuarantine.psm1)
+can exclude a guest before [image preparation](03-data-flows.md#download-agent-and-shared-images).
+If a refresh fails, the runner can use a cached image. Without a usable
+image it records a `GetImage` failure.
 
 For each admitted guest, `Invoke-GuestProvisionIteration` removes a
 same-name remnant and calls the [loaded driver](../../test/modules/Test.HostBootstrap.psm1)
 through the [host contract](../../host/Yuruna.Host.Contract.psm1).
-[Start-GuestOS](../../test/modules/Test.Start-GuestOS.psm1) runs the selected
-startup sequences. `New-VM.Resource` is the runner's `Wait-VMRunning` check.
+[Invoke-GuestOSSequence](../../test/modules/Test.GuestStartup.psm1) runs
+the selected startup sequences. The runner reports the final
+`Wait-VMRunning` check as `New-YurunaVM.Resource`.
 
 ```mermaid
 stateDiagram-v2
-    state "New-VM" as new_vm
-    state "Start-VM" as start_vm
-    state "Start-GuestOS" as start_guest_os
-    state "New-VM.Resource" as new_vm_resource
+    state "New-YurunaVM" as new_yuruna_vm
+    state "Start-YurunaVM" as start_yuruna_vm
+    state "Invoke-GuestOSSequence" as invoke_guest_os_sequence
+    state "New-YurunaVM.Resource" as new_yuruna_vm_resource
     state "Handle guest failure" as complete_guest_step_failure
-    [*] --> new_vm
-    new_vm --> start_vm: Created
-    start_vm --> start_guest_os: Boot initiated
-    start_guest_os --> new_vm_resource: Passed or skipped
-    new_vm_resource --> [*]: Begin validation
-    new_vm --> complete_guest_step_failure: Creation failed
-    start_vm --> complete_guest_step_failure: Boot failed
-    start_guest_os --> complete_guest_step_failure: Sequence failed
-    new_vm_resource --> complete_guest_step_failure: Readiness timeout
-    complete_guest_step_failure --> new_vm: Eligible kernel stall
+    [*] --> new_yuruna_vm
+    new_yuruna_vm --> start_yuruna_vm: Created
+    start_yuruna_vm --> invoke_guest_os_sequence: Boot initiated
+    invoke_guest_os_sequence --> new_yuruna_vm_resource: Passed or skipped
+    new_yuruna_vm_resource --> [*]: Begin validation
+    new_yuruna_vm --> complete_guest_step_failure: Creation failed
+    start_yuruna_vm --> complete_guest_step_failure: Boot failed
+    invoke_guest_os_sequence --> complete_guest_step_failure: Sequence failed
+    new_yuruna_vm_resource --> complete_guest_step_failure: Readiness timeout
+    complete_guest_step_failure --> new_yuruna_vm: Eligible kernel stall
     complete_guest_step_failure --> [*]: Apply failure policy
 ```
 
-A [`guest_kernel_stalled` result](../../test/modules/Test.FailureTaxonomy.psm1)
-during startup or workload execution permits **one fresh build per guest**
-if the cycle was otherwise passing and `stopOnFailure` is off. The handler
-copies evidence, removes the stalled VM and clears remembered addresses
-before repeating `New-VM`. A [login retry](#startup-login-retry) keeps the VM.
-A [warm resume](#warm-resume) repeats eligible workload steps.
+A fresh [`guest_kernel_stalled` result](../../test/modules/Test.FailureTaxonomy.psm1)
+during startup or workload execution permits **one rebuild per guest**
+when the cycle was otherwise passing and `stopOnFailure` is off.
+The handler saves evidence, removes the guest, and clears cached addresses,
+console frames, and failure records before recreating the VM.
 
-Three startup paths explain why a guest can appear to stop during boot.
-
-- If a guest ignores a requested shutdown and forced fallback is off,
-  `Start-GuestOS` fails as `vm_not_stopped`. With `forceOnTimeout` enabled,
-  the [handler](../../test/modules/Test.SequenceHandler.psm1) can force a
-  power-off, record a degradation and continue.
-- The UTM installer sequence for [Ubuntu 24](../../test/sequences/start.guest.ubuntu.server.24.macos.utm.yml)
-  and [Ubuntu 26](../../test/sequences/start.guest.ubuntu.server.26.macos.utm.yml)
-  expects the installer to power off on its own before a cold start.
-  Under `installPowerOff` a timeout is `provisioning_failure`. A recognized
-  installer error can fail sooner. See the [failure classification](../../test/modules/Test.SequenceFailureState.psm1).
-- SSH startup for [Ubuntu 24](../../test/sequences/start.guest.ubuntu.server.24.ssh.yml)
-  and [Ubuntu 26](../../test/sequences/start.guest.ubuntu.server.26.ssh.yml)
-  confirms autoinstall by keyboard, waits for SSH and handles the initial
-  password change. A shell command verifies the login before the sequence
-  saves the password.
+A power-off during installation can be expected. The UTM sequences for
+[Ubuntu 24](../../test/sequences/start.guest.ubuntu.server.24.macos.utm.yml)
+and [Ubuntu 26](../../test/sequences/start.guest.ubuntu.server.26.macos.utm.yml)
+wait for the installer to power off before a cold start. A timeout under
+`installPowerOff` is a [provisioning failure](../../test/modules/Test.SequenceFailureState.psm1).
+Later, a `stopVM` step with `forceOnTimeout` can force a power-off, record
+a degradation, and continue. Without it, a guest that ignores the requested
+shutdown stays running, and `Invoke-GuestOSSequence` fails as `vm_not_stopped`.
+The [SSH startup sequence](../../test/sequences/start.guest.ubuntu.server.26.ssh.yml)
+uses an SSH login and verifies the password change with a shell command.
 
 ## Startup login retry
 
-The [Ubuntu 24](../../test/sequences/start.guest.ubuntu.server.24.yml)
+The console sequences for [Ubuntu 24](../../test/sequences/start.guest.ubuntu.server.24.yml)
 and [Ubuntu 26](../../test/sequences/start.guest.ubuntu.server.26.yml)
-console sequences opt into `restartVmBeforeRetry: coldPowerCycle`.
-The [retry handler](../../test/modules/Test.SequenceHandler.psm1) checks
-the host and step shape first. It can restart the **same VM** only with
-attempts left, saved evidence and an eligible prompt wait.
+use `restartVMBeforeRetry: coldPowerCycle`. The [retry handler](../../test/modules/Test.SequenceHandler.psm1)
+validates the host and enclosed steps before attempting login. A cold
+restart keeps the **same VM**.
 
 ```mermaid
 stateDiagram-v2
     state "Check restart policy" as test_sequence_cold_power_cycle_policy
-    state "Run login attempt" as invoke_step_block
+    state "Attempt login" as invoke_step_block
     state "Save attempt evidence" as save_step_failure_evidence
     state "Cold power cycle" as invoke_sequence_cold_power_cycle
-    state "Optional recovery steps" as steps_after_vm_restart
+    state "Run recovery steps" as steps_after_vm_restart
     [*] --> test_sequence_cold_power_cycle_policy
     test_sequence_cold_power_cycle_policy --> [*]: Refused
     test_sequence_cold_power_cycle_policy --> invoke_step_block: Allowed
     invoke_step_block --> [*]: Passed
     invoke_step_block --> save_step_failure_evidence: Failed
     save_step_failure_evidence --> [*]: Suppressed or exhausted
-    save_step_failure_evidence --> invoke_sequence_cold_power_cycle: Restart permitted
+    save_step_failure_evidence --> invoke_sequence_cold_power_cycle: Eligible prompt timeout
     invoke_sequence_cold_power_cycle --> [*]: Restart unconfirmed
-    invoke_sequence_cold_power_cycle --> steps_after_vm_restart: Console refreshed
+    invoke_sequence_cold_power_cycle --> steps_after_vm_restart: Recovery steps configured
+    invoke_sequence_cold_power_cycle --> invoke_step_block: No recovery steps
     steps_after_vm_restart --> invoke_step_block: Ready
     steps_after_vm_restart --> [*]: Recovery failed
 ```
 
-A matched failure pattern or console flood suppresses this retry. The
-[power cycle](03-data-flows.md#startup-stall-cold-restart) must confirm
-stopped and running states and reconnect the console before
-`stepsAfterVmRestart` can run. See the
-[retry parameters](../test-sequences.md#428e4df6-001c).
+A retry requires remaining attempts and saved evidence. A matched failure
+pattern or console flood suppresses it. An active installer also requires
+support for selecting installation media. The [power cycle](03-data-flows.md#startup-stall-cold-restart)
+must confirm stopped and running states and reconnect the console before
+`stepsAfterVMRestart` can run. See the [retry parameters](../test-sequences.md#428e4df6-001c).
 
 ## Validation and cleanup
 
-The [guest iteration](../../test/modules/Test.RunnerInnerLoop.psm1) can
-compare screenshots and run [workload sequences](../../test/modules/Test.Start-GuestWorkload.psm1).
-Both checks are optional. The failure handler can return to
-[provisioning](#vm-provisioning), preserve the VM or continue to another
-guest. A passing guest must stop before the next one starts.
+The [guest iteration](../../test/modules/Test.InnerRunner.psm1) can compare
+screenshots and run [workload sequences](../../test/modules/Test.GuestWorkload.psm1).
+Both are optional. The failure handler copies evidence for all three
+paths, including when it [preserves a VM](#durable-diagnostic-preservation)
+for inspection.
 
 ```mermaid
 stateDiagram-v2
     state "Optional screenshots" as screenshots
-    state "Optional workload" as start_guest_workload
+    state "Optional workload" as invoke_guest_workload_sequence
     state "Handle guest failure" as complete_guest_step_failure
-    state "Stop and remove" as remove_vm
+    state "Stop and remove" as remove_yuruna_vm
     state "Record cleanup failure" as write_cycle_infra_failure
     [*] --> screenshots
-    screenshots --> start_guest_workload: Passed or skipped
+    screenshots --> invoke_guest_workload_sequence: Passed or skipped
     screenshots --> complete_guest_step_failure: Mismatch
-    start_guest_workload --> start_guest_workload: Optional warm resume
-    start_guest_workload --> complete_guest_step_failure: Failed
-    start_guest_workload --> remove_vm: Passed or skipped
+    invoke_guest_workload_sequence --> invoke_guest_workload_sequence: Optional warm resume
+    invoke_guest_workload_sequence --> complete_guest_step_failure: Failed
+    invoke_guest_workload_sequence --> remove_yuruna_vm: Passed or skipped
     complete_guest_step_failure --> [*]: Continue, rebuild, preserve
-    remove_vm --> [*]: Guest stopped
-    remove_vm --> write_cycle_infra_failure: Still running
+    remove_yuruna_vm --> [*]: Guest stopped
+    remove_yuruna_vm --> write_cycle_infra_failure: Still running
     write_cycle_infra_failure --> [*]: Stop guest loop
 ```
 
-On success the runner attempts DHCP release, calls `Stop-VM -Force` and
-removes the VM. It retries removal once if the VM still runs. A survivor
-ends the guest loop with `provisioning_failure` at `Cleanup`. On a step
-failure, `Complete-GuestStepFailure` copies artifacts before returning to
-the guest loop. By default it removes the guest and continues.
+After a pass the runner attempts DHCP release, calls `Stop-YurunaVM -Force`
+and then `Remove-YurunaVM`. It retries removal once if the VM still runs.
+A survivor stops the guest loop with `provisioning_failure` at `Cleanup`.
 
 ## Warm resume
 
-When a workload fails, the [inner runner](../../test/modules/Test.RunnerInnerLoop.psm1)
-checks for a host network fault before considering a retry. The
-[checkpoint reader](../../test/modules/Test.WarmResume.psm1) reads
-`last_failure.json`, rejects stale failures and checks that the recorded
-sequence belongs to this workload. The [class table](../../test/modules/Test.FailureTaxonomy.psm1)
-allows a transient `network_timeout`, for example, but excludes
-`host_network_degraded` and `web_step_failed`.
+After a workload failure, the [inner runner](../../test/modules/Test.InnerRunner.psm1)
+checks for a host network fault. The [checkpoint reader](../../test/modules/Test.WarmResume.psm1)
+rejects stale `last_failure.json` records and sequences outside this
+workload. The [failure class](../../test/modules/Test.FailureTaxonomy.psm1)
+can allow replay for `network_timeout` and refuse it for
+`host_network_degraded` or `web_step_failed`.
 
 ```mermaid
 stateDiagram-v2
     state "Check checkpoint" as get_warm_resume_decision
     state "Choose replay step" as resolve_warm_resume_replay_plan
-    state "Run workload" as start_guest_workload
+    state "Run workload" as invoke_guest_workload_sequence
     state "Keep failure" as complete_guest_step_failure
     [*] --> get_warm_resume_decision: Resume enabled
     get_warm_resume_decision --> complete_guest_step_failure: Ineligible or missing
     get_warm_resume_decision --> resolve_warm_resume_replay_plan: Eligible failure
     resolve_warm_resume_replay_plan --> complete_guest_step_failure: Unsafe replay
-    resolve_warm_resume_replay_plan --> start_guest_workload: Safe starting step
-    start_guest_workload --> get_warm_resume_decision: Failed, attempts remain
-    start_guest_workload --> complete_guest_step_failure: Attempts exhausted
-    start_guest_workload --> [*]: Passed
+    resolve_warm_resume_replay_plan --> invoke_guest_workload_sequence: Safe starting step
+    invoke_guest_workload_sequence --> get_warm_resume_decision: Failed, attempts remain
+    invoke_guest_workload_sequence --> complete_guest_step_failure: Attempts exhausted
+    invoke_guest_workload_sequence --> [*]: Passed
     complete_guest_step_failure --> [*]: Apply failure policy
 ```
 
 The [replay decision](../../test/modules/Test.RecoveryContract.psm1) can
-return to a preceding `loadDiskSnapshot`. Without a restore point the
-runner checks that repeating the step is safe. A handler can also prove it
-made no change with `stepEffect: none-proven`. A step that needs an expired
-[browser session](03-data-flows.md#page-steps) still cannot resume.
-The [configuration template](../../config/template/test.config.yml.template)
-allows two attempts. Cycle events distinguish `warm_resume` from
+rewind to a preceding `loadDiskSnapshot` or repeat a safe step. A handler
+can prove it made no change with `stepEffect: none-proven`. A step that
+requires a closed [browser session](03-data-flows.md#page-steps) still
+cannot resume. The [configuration template](../../config/template/test.config.yml.template)
+allows two replay attempts. Events distinguish `warm_resume` from
 `warm_resume_declined`.
 
 ### Selecting a baseline snapshot
 
-The [website orchestration](https://github.com/alissonsol/yuruna-project/blob/main/example/website/test/website.ubuntu26.warm.yml)
-illustrates a separate decision made **before** running a sequence.
-Its [workload](https://github.com/alissonsol/yuruna-project/blob/main/example/website/test/workload.guest.ubuntu.server.26.k8s.website.warm.ssh.yml)
-declares `requiresSnapshot.id` and a 24-hour age limit. The
-[sequence runner](../../test/modules/Test.SequenceRunner.psm1) probes the
-snapshot and checks its [manifest](../../test/modules/Test.SnapshotManifest.psm1)
-before deciding whether to run the [baseline prerequisite](https://github.com/alissonsol/yuruna-project/blob/main/example/website/test/workload.guest.ubuntu.server.26.k8s.website.baseline.ssh.yml).
+Before the [website orchestration](https://github.com/alissonsol/yuruna-project/blob/main/example/website/test/website.ubuntu26.warm.yml)
+runs its [warm workload](https://github.com/alissonsol/yuruna-project/blob/main/example/website/test/workload.guest.ubuntu.server.26.k8s.website.warm.ssh.yml),
+the [sequence runner](../../test/modules/Test.SequenceRunner.psm1) probes
+`requiresSnapshot.id` and checks the [snapshot manifest](../../test/modules/Test.SnapshotManifest.psm1).
+The workload sets a 24-hour age limit and enables `rebuildOnMismatch`.
 
 ```mermaid
 stateDiagram-v2
     state "Probe snapshot" as test_vm_disk_snapshot
     state "Check reuse policy" as test_snapshot_reuse_policy
-    state "Save baseline" as save_disk_snapshot
+    state "Build baseline" as save_disk_snapshot
     state "Load baseline" as load_disk_snapshot
     state "Reject plan" as resolve_failed
     [*] --> test_vm_disk_snapshot
@@ -301,16 +278,15 @@ stateDiagram-v2
     resolve_failed --> [*]: Stop sequence
 ```
 
-A reusable snapshot skips all prerequisites. When a stale managed snapshot
-can be removed under `rebuildOnMismatch`, the full chain builds a new one.
-An inconclusive probe stops the plan so the build cannot overwrite a
+A reusable snapshot skips the [baseline prerequisite](https://github.com/alissonsol/yuruna-project/blob/main/example/website/test/workload.guest.ubuntu.server.26.k8s.website.baseline.ssh.yml).
+An inconclusive probe stops the plan so a build cannot overwrite a
 snapshot whose presence the runner could not establish.
 
 ## Durable diagnostic preservation
 
-With `cycle.stopOnFailure` enabled the [failure handler](../../test/modules/Test.RunnerInnerLoop.psm1)
+With `cycle.stopOnFailure` enabled the [failure handler](../../test/modules/Test.InnerRunner.psm1)
 writes `diagnostic-preserve.json` **before** collecting diagnostics and
-leaves the guest available for inspection. The [outer loop](../../test/modules/Test.RunnerOuterLoop.psm1)
+leaves the guest available for inspection. The [outer runner](../../test/modules/Test.OuterRunner.psm1)
 checks the [durable hold](../../test/modules/Test.DiagnosticPreservation.psm1)
 before dispatch and again before recovery.
 
@@ -319,17 +295,17 @@ stateDiagram-v2
     state "Preserve failed VM" as set_diagnostic_vm_preservation
     state "Copy evidence" as copy_failure_artifacts_to_status_log
     state "Hold runner" as wait_diagnostic_vm_preservation
-    state "Resume supervision" as invoke_runner_outer_loop
+    state "Resume supervision" as start_outer_runner
     [*] --> set_diagnostic_vm_preservation: stopOnFailure enabled
     set_diagnostic_vm_preservation --> copy_failure_artifacts_to_status_log
     copy_failure_artifacts_to_status_log --> wait_diagnostic_vm_preservation: Inner exits
     wait_diagnostic_vm_preservation --> wait_diagnostic_vm_preservation: Marker remains
     wait_diagnostic_vm_preservation --> [*]: Shutdown
-    wait_diagnostic_vm_preservation --> invoke_runner_outer_loop: Operator releases
-    invoke_runner_outer_loop --> [*]: Apply outcome policy
+    wait_diagnostic_vm_preservation --> start_outer_runner: Operator releases
+    start_outer_runner --> [*]: Apply outcome policy
 ```
 
-Removing the marker or explicitly setting `stopOnFailure` to Boolean
+Removing the marker or explicitly setting `cycle.stopOnFailure` to Boolean
 `false` releases the hold. An unreadable configuration, corrupt marker,
 new commit or runner restart alone leaves it in place. A failed cycle
 missing its marker can receive an unknown-VM hold. If that fallback write
@@ -338,12 +314,12 @@ failure backoff.
 
 ## Pause, restart, and cancellation
 
-The [host service](../../test/service/Invoke-HostServiceRuntime.ps1)
-publishes control files. Its [start-cycle worker](../../test/modules/Invoke-StartCycleWorker.ps1)
+The [host service](../../test/service/Start-HostServiceListener.ps1)
+publishes control files. Its [start-cycle worker](../../test/modules/Invoke-CycleRequestWorker.ps1)
 clears pause and lab-hold controls under the host-operation lock and
 signals `control.cycle-restart`. The [sequence engine](../../test/modules/Test.SequenceEngine.psm1)
 checks for restart and step pause at action boundaries. The
-[inner cycle](../../test/modules/Test.RunnerInnerLoop.psm1) handles the
+[inner cycle](../../test/modules/Test.InnerRunner.psm1) handles the
 resulting abort separately from a crash.
 
 ```mermaid
@@ -376,14 +352,23 @@ and ends dispatch.
 
 ## Watchdog
 
-The [cycle worker's watchdog](../../test/modules/Test.RunnerWatchdog.psm1)
-runs in a separate PowerShell job. It waits up to 180 seconds for
+The [cycle worker](../../test/modules/Invoke-CycleWorker.ps1) starts the
+[watchdog](../../test/modules/Test.RunnerWatchdog.psm1) in a separate
+PowerShell job. The job waits up to 180 seconds for
 `inner.pid` and records the process start time to detect PID reuse.
 It watches `runner.stepHeartbeat` for progress independently of the
 [process heartbeat](../../test/modules/Test.RunnerHeartbeat.psm1).
-The [outer loop](../../test/modules/Test.RunnerOuterLoop.psm1) defaults to
-30-second polls, a 600-second preamble timeout when `runner.phase` names
-a phase and a 2,700-second step timeout otherwise.
+The [runner settings](../../test/modules/Test.OuterRunner.psm1) set a
+30-second poll interval. The [configuration template](../../config/template/test.config.yml.template)
+and the fallback values differ for ordinary steps.
+
+| Progress signal | Template | Fallback when unset |
+| --- | ---: | ---: |
+| `runner.phase` names a preamble phase | 600 seconds | 600 seconds |
+| Ordinary step | 3,600 seconds | 2,700 seconds |
+
+Setting `cycle.preambleTimeoutSeconds` to zero applies the step timeout
+during the preamble as well.
 
 ```mermaid
 stateDiagram-v2
@@ -404,13 +389,15 @@ stateDiagram-v2
     stop_watchdog --> [*]
 ```
 
-The watchdog attempts to write `runner.watchdog-kill.json` before stopping
-the inner runner and its descendants. The record names the attempt and
-distinguishes `preamble_stall` from `wait_timeout`.
+Before stopping the inner process tree, the watchdog tries to write
+`runner.watchdog-kill.json`. Its generation and process start time identify
+the attempt. The class distinguishes `preamble_stall` from `wait_timeout`.
+When an image operation stalls, the watchdog can include progress from
+`runner.image-progress.json` in the report.
 
 ### Resident cycle guard
 
-[`Invoke-OuterCycleDispatch`](../../test/modules/Test.RunnerOuterLoop.psm1)
+[`Invoke-OuterCycleDispatch`](../../test/modules/Test.OuterRunner.psm1)
 owns the cycle worker. A fresh `runner.watchdog.lapsed` file activates its
 backup step timer. Separately, the resident can enforce a working-time
 ceiling even when the inner watchdog is healthy.
@@ -442,7 +429,7 @@ heartbeat stop retains `preamble_stall` or `wait_timeout`. Either yields
 
 ## Recovery and host repair
 
-The [failure pause](../../test/modules/Test.RunnerOuterLoop.psm1) can end
+The [failure pause](../../test/modules/Test.OuterRunner.psm1) can end
 on a new revision, configuration change, operator restart or timeout.
 When enabled, [recovery probes](../../test/modules/Test.RecoveryProbe.psm1)
 run in a [bounded child process](../../test/modules/Invoke-RecoveryProbe.ps1).
@@ -455,15 +442,15 @@ stateDiagram-v2
     state "Failure pause" as failure_pause
     state "Run optional probe" as invoke_recovery_probe
     state "Check recovery budget" as invoke_recovery_action
-    state "Resume supervision" as invoke_runner_outer_loop
+    state "Resume supervision" as start_outer_runner
     [*] --> failure_pause
-    failure_pause --> invoke_runner_outer_loop: Trigger or timeout
+    failure_pause --> start_outer_runner: Trigger or timeout
     failure_pause --> invoke_recovery_probe: Probe due
     invoke_recovery_probe --> failure_pause: Unresolved or inconclusive
     invoke_recovery_probe --> invoke_recovery_action: Cleared
     invoke_recovery_action --> failure_pause: Refused or exhausted
-    invoke_recovery_action --> invoke_runner_outer_loop: Applied
-    invoke_runner_outer_loop --> [*]
+    invoke_recovery_action --> start_outer_runner: Applied
+    start_outer_runner --> [*]
 ```
 
 The network and hypervisor probes run at five-minute intervals and the
@@ -471,9 +458,9 @@ storage probe at ten-minute intervals. Each has a three-minute deadline.
 Only a completed exit zero confirms recovery.
 
 [Host repair](../../test/lab/Invoke-HostRepair.ps1) and host updates use
-a different path. The [outer gate](../../test/modules/Test.RunnerOuterLoop.psm1)
+a different path. The [outer gate](../../test/modules/Test.OuterRunner.psm1)
 selects dispatch mode. A valid handoff admits a restricted
-[preflight inner](../../test/modules/Invoke-TestRunnerInnerLoop.ps1)
+[preflight inner](../../test/modules/Invoke-InnerRunner.ps1)
 to prove readiness before ordinary VM operations resume.
 
 ```mermaid
@@ -496,20 +483,20 @@ stateDiagram-v2
     invoke_runner_inner_cycle --> [*]
 ```
 
-Preflight and the [held-control barrier](../../test/modules/Test.RunnerInnerLoop.psm1)
+Preflight and the [held-control barrier](../../test/modules/Test.InnerRunner.psm1)
 run in separate process chains. The first ordinary chain honors existing
 operator pauses before mutating VMs. The [qualification table](../../test/modules/Test.HostRepairTrigger.psm1)
 currently disables unattended host repair on all three providers.
 
 ## Host update
 
-The [host service](../../test/service/Invoke-HostServiceRuntime.ps1) and
+The [host service](../../test/service/Start-HostServiceListener.ps1) and
 [local update command](../../test/lab/Invoke-HostUpdate.ps1) queue requests
 in the [host operation journal](../../test/modules/Test.HostOperationJournal.psm1).
-A [controller](../../test/lab/Invoke-HostUpdateController.ps1) claims the
+A [controller](../../test/lab/Start-HostUpdateController.ps1) claims the
 request and follows the [phase table](../../test/modules/Test.HostUpdate.psm1).
-The diagram groups drain with stop, source with installation, and listener
-startup with runner startup.
+The diagram groups draining with stopping, source updates with installation,
+and listener startup with runner startup.
 
 ```mermaid
 stateDiagram-v2
@@ -523,9 +510,10 @@ stateDiagram-v2
     stop_runner --> update_source: Stopped
     update_source --> start_runner: Updated
     update_source --> restore: Update failed
+    update_source --> recover: Protocol mismatch
     restore --> [*]: Restored
     restore --> recover: Restore failed
-    start_runner --> [*]: Started or deferred
+    start_runner --> [*]: Started, deferred, reboot
     start_runner --> recover: Start failed
     recover --> recover: Retry after backoff
     recover --> [*]: Started, released, superseded
@@ -545,6 +533,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 [Architecture](../architecture.md) | [Design overview](README.md)

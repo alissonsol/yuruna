@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b8932c-aa15-4760-a06d-b3037804847c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 # See https://yuruna.link/4213a0b3-00bf
 
-# Map a host type to its hypervisor token (host.windows.hyper-v -> hyper-v,
+# Map a host platform to its hypervisor token (host.windows.hyper-v -> hyper-v,
 # host.ubuntu.kvm -> kvm, host.macos.utm -> utm) -- the same derivation the host
 # registration record uses, so guests.compatibility.yml rules and the registration
 # agree on the token.
@@ -26,12 +26,12 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.ps
 function Get-PoolHostHypervisor {
     <#
     .SYNOPSIS
-    Derives the hypervisor token (hyper-v, kvm, utm) from a host.<os>.<hv> host type string.
+    Derives the hypervisor token (hyper-v, kvm, utm) from a host.<os>.<hv> host platform string.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][string]$HostType)
-    return ($HostType -replace '^host\.[^.]+\.', '')
+    param([Parameter(Mandatory)][string]$HostPlatform)
+    return ($HostPlatform -replace '^host\.[^.]+\.', '')
 }
 
 # Get-CompatibleHypervisorList returns the hypervisor list a guest is allowed on per
@@ -70,11 +70,11 @@ function Test-GuestCompatibleWithHost {
     param(
         [Parameter()][AllowNull()]$Compatibility,
         [Parameter(Mandatory)][string]$GuestKey,
-        [Parameter(Mandatory)][string]$HostType
+        [Parameter(Mandatory)][string]$HostPlatform
     )
     $allowed = Get-CompatibleHypervisorList -Compatibility $Compatibility -GuestKey $GuestKey
     if ($null -eq $allowed) { return $true }   # advisory: no rule -> permit
-    $hv = Get-PoolHostHypervisor -HostType $HostType
+    $hv = Get-PoolHostHypervisor -HostPlatform $HostPlatform
     return ($allowed -contains $hv)
 }
 
@@ -95,13 +95,13 @@ function Select-RunnableGuestList {
         [Parameter(Mandatory)][hashtable]$FolderPresent,
         [Parameter(Mandatory)][hashtable]$CapabilitySupported,
         [Parameter()][AllowNull()]$Compatibility,
-        [Parameter(Mandatory)][string]$HostType
+        [Parameter(Mandatory)][string]$HostPlatform
     )
     $out = New-Object System.Collections.Generic.List[string]
     foreach ($g in $CandidateGuests) {
         if (-not ($FolderPresent.ContainsKey($g) -and $FolderPresent[$g]))         { continue }
         if (-not ($CapabilitySupported.ContainsKey($g) -and $CapabilitySupported[$g])) { continue }
-        if (-not (Test-GuestCompatibleWithHost -Compatibility $Compatibility -GuestKey $g -HostType $HostType)) { continue }
+        if (-not (Test-GuestCompatibleWithHost -Compatibility $Compatibility -GuestKey $g -HostPlatform $HostPlatform)) { continue }
         $out.Add($g)
     }
     # Unary comma so a single runnable guest stays a (one-element) array.

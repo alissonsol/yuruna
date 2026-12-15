@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e5dbd9-8c32-496e-ab48-855a0584ae9c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -307,7 +307,7 @@ Describe 'restore descriptions are separate from operating-system selectors' {
         $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $script:RestoreRepoRoot $Path), [ref]$null, [ref]$null)
         $calls = @($ast.FindAll({ param($node)
                     $node -is [Management.Automation.Language.CommandAst] -and
-                    $node.GetCommandName() -eq 'Restore-Knob' -and
+                    $node.GetCommandName() -eq 'Restore-CapturedSetting' -and
                     $node.Extent.Text.Contains("-Name '$Selector'")
                 }, $true))
         $calls.Count | Should -Be 1
@@ -329,7 +329,7 @@ Describe 'restore descriptions are separate from operating-system selectors' {
                 else { $description | Should -Not -BeExactly $English }
                 $restored = [Collections.Generic.List[string]]::new()
                 $skipped = [Collections.Generic.List[string]]::new()
-                Invoke-HostKnobRestore -State $null -Name $Selector -Description $description -Apply { throw 'An uncaptured knob must not be applied.' } -Cmdlet ([pscustomobject]@{}) -Restored $restored -Skipped $skipped
+                Restore-HostAutomationSetting -State $null -Name $Selector -Description $description -Apply { throw 'An uncaptured knob must not be applied.' } -Cmdlet ([pscustomobject]@{}) -Restored $restored -Skipped $skipped
                 $restored.Count | Should -Be 0
                 $skipped.Count | Should -Be 1
                 $skipped[0] | Should -BeExactly "$description (not captured)"
@@ -364,7 +364,7 @@ Describe 'the capture file contract' {
     It 'distinguishes "never captured" from "captured as absent"' {
         $state = Read-HostAutomationState
         $state | Should -Not -BeNullOrEmpty
-        Get-HostAutomationKnob -State $state -Name 'no/such/knob' | Should -BeNullOrEmpty
+        Get-HostAutomationSetting -State $state -Name 'no/such/knob' | Should -BeNullOrEmpty
     }
 
     It 'records the platform and a capture timestamp' {
@@ -386,7 +386,7 @@ Describe 'the capture file contract' {
 Describe 'the operating-system drift reading of a capture' {
     BeforeAll {
         Import-Module (Join-Path $PSScriptRoot 'Test.HostAutomationState.psm1') -Force -DisableNameChecking
-        $script:NowOs = Get-HostOsVersionStamp
+        $script:NowOs = Get-HostOSVersionStamp
         # Only the shape the reader consults; a capture carries more.
         function New-CaptureWithOsMajor {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -398,7 +398,7 @@ Describe 'the operating-system drift reading of a capture' {
 
     It 'says nothing when the major version has not moved' {
         if ($NowOs.Major -le 0) { Set-ItResult -Skipped -Because 'this host does not report a version to compare against'; return }
-        Get-HostAutomationOsDrift -State (New-CaptureWithOsMajor -Major $NowOs.Major) | Should -BeNullOrEmpty
+        Get-HostAutomationOSDrift -State (New-CaptureWithOsMajor -Major $NowOs.Major) | Should -BeNullOrEmpty
     }
 
     It 'names the upgrade, and the command that re-applies the settings, when it has' {
@@ -406,7 +406,7 @@ Describe 'the operating-system drift reading of a capture' {
         # A major of 0 means "cannot tell", so the fixture must stay positive: a host
         # on major 1 is compared against 2 rather than against an impossible 0.
         $wasMajor = if ($NowOs.Major -gt 1) { $NowOs.Major - 1 } else { $NowOs.Major + 1 }
-        $drift = Get-HostAutomationOsDrift -State (New-CaptureWithOsMajor -Major $wasMajor)
+        $drift = Get-HostAutomationOSDrift -State (New-CaptureWithOsMajor -Major $wasMajor)
         $drift | Should -Not -BeNullOrEmpty
         # The remedy travels inside the line: the pre-cycle gate re-emits only
         # its own findings to the console, so a fix written anywhere else never
@@ -418,8 +418,8 @@ Describe 'the operating-system drift reading of a capture' {
         # Silence from a capture with no opinion is not agreement. Reading it as
         # a change would warn every host set up before the field existed, once,
         # forever.
-        Get-HostAutomationOsDrift -State ([pscustomobject]@{ platform = 'macos.utm' }) | Should -BeNullOrEmpty
-        Get-HostAutomationOsDrift -State $null | Should -BeNullOrEmpty
+        Get-HostAutomationOSDrift -State ([pscustomobject]@{ platform = 'macos.utm' }) | Should -BeNullOrEmpty
+        Get-HostAutomationOSDrift -State $null | Should -BeNullOrEmpty
     }
 }
 
@@ -605,14 +605,14 @@ function Invoke-YurunaSudo {
             $run = Invoke-EnableGroupStep -ActiveGroups 'runner libvirt kvm' -Group ($script:MemberGroups + @{ 'systemd-journal' = 'systemd-journal:x:101:' })
             $run.ExitCode | Should -Be 0 -Because $run.Text
             @($run.Lines | Where-Object { $_ -like 'SUDO|*' }) | Should -Be @('SUDO|usermod -aG systemd-journal runner')
-            $run.Text | Should -Match ([regex]::Escape('MSG|host.operator_a5c2b328548a1dd1|grp=systemd-journal|uSER=runner'))
+            $run.Text | Should -Match ([regex]::Escape('MSG|host.operator_a5c2b328548a1dd1|grp=systemd-journal|user=runner'))
             $run.Lines | Should -Contain 'UNMET|'
         }
 
         It 'records an unmet condition when usermod is refused' {
             $run = Invoke-EnableGroupStep -ActiveGroups 'runner libvirt kvm' -SudoSucceeds $false -Group ($script:MemberGroups + @{ 'systemd-journal' = 'systemd-journal:x:101:other' })
             $run.ExitCode | Should -Be 0 -Because $run.Text
-            $run.Text | Should -Match ([regex]::Escape('MSG|host.operator_0a2c942a7a5d733a|grp=systemd-journal|uSER=runner'))
+            $run.Text | Should -Match ([regex]::Escape('MSG|host.operator_0a2c942a7a5d733a|grp=systemd-journal|user=runner'))
             $run.Lines | Should -Contain "UNMET|runner not in group 'systemd-journal'"
         }
 

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42539169-cf17-4eb5-b0d6-c972156d3841
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -671,13 +671,13 @@ DisableForwarding yes
                     -RedirectStandardError $log -PassThru
                 $deadline = (Get-Date).AddSeconds(5)
                 do {
-                    $script:PinSshReady = (Test-TcpConnectOutcome -IPAddress '127.0.0.1' -Port $script:PinPort -TimeoutMs 250).Reachable
+                    $script:PinSshReady = (Get-TcpConnectionOutcome -IPAddress '127.0.0.1' -Port $script:PinPort -TimeoutMs 250).Reachable
                     if ($script:PinSshReady -or $script:PinSshd.HasExited) { break }
                     Start-Sleep -Milliseconds 50
                 } until ((Get-Date) -ge $deadline)
                 if (-not $script:PinSshReady) { throw "The loopback SSH fixture did not start. $(Get-Content -LiteralPath $log -Raw)" }
             } else {
-                $script:PinSshReady = (Test-TcpConnectOutcome -IPAddress '127.0.0.1' -Port $script:PinPort -TimeoutMs 1000).Reachable
+                $script:PinSshReady = (Get-TcpConnectionOutcome -IPAddress '127.0.0.1' -Port $script:PinPort -TimeoutMs 1000).Reachable
             }
         }
         $script:PinSshArgs = @('-F', '/dev/null', '-p', $script:PinPort, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5',
@@ -797,19 +797,19 @@ DisableForwarding yes
 
     It 'forgets the pin wherever a guest is built' {
         $root = Split-Path -Parent (Split-Path -Parent $here)
-        foreach ($file in @('test/modules/Test.RunnerInnerLoop.psm1', 'test/modules/Test.Orchestrator.psm1', 'test/Debug-TestSequence.ps1')) {
+        foreach ($file in @('test/modules/Test.InnerRunner.psm1', 'test/modules/Test.Orchestrator.psm1', 'test/Debug-TestSequence.ps1')) {
             $text = Get-Content -LiteralPath (Join-Path $root $file) -Raw
-            $text | Should -Match ('Reset-GuestHostKeyPin -VMName \$newVMArgs\.VMName -Confirm:\$false \}\r?\n\s*\$r = New-VM @newVmArgs') -Because "$file builds a guest"
+            $text | Should -Match ('Reset-GuestHostKeyPin -VMName \$newVMArguments\.VMName -Confirm:\$false \}\r?\n\s*\$r = New-YurunaVM @newVMArguments') -Because "$file builds a guest"
         }
-        $builderFn = Get-YurunaTestFunctionAst -Path (Join-Path $root 'test/modules/Test.ServiceVm.psm1') -FunctionName 'Invoke-YurunaServiceVMBuild'
+        $builderFn = Get-YurunaTestFunctionAst -Path (Join-Path $root 'test/modules/Test.ServiceGuest.psm1') -FunctionName 'Invoke-YurunaServiceVMBuild'
         $builder = $builderFn.Extent.Text
         $builder.IndexOf('{ Reset-GuestHostKeyPin -VMName $VMName -Confirm:$false }') | Should -BeGreaterThan 0 -Because 'a rebuilt service guest has new host keys'
         $builder.IndexOf('{ Reset-GuestHostKeyPin -VMName $VMName -Confirm:$false }') | Should -BeLessThan $builder.IndexOf('Invoke-YurunaServiceVMBuilderRun')
         # Adoption keeps the running VM, and with it the pin: the reset lives only
         # on the rebuild path, never in the adoption decision.
-        $adoptFn = Get-YurunaTestFunctionAst -Path (Join-Path $root 'test/modules/Test.ServiceVm.psm1') -FunctionName 'Resolve-YurunaServiceVMAdoption'
+        $adoptFn = Get-YurunaTestFunctionAst -Path (Join-Path $root 'test/modules/Test.ServiceGuest.psm1') -FunctionName 'Resolve-YurunaServiceVMAdoption'
         $adoptFn.Extent.Text | Should -Not -Match 'Reset-GuestHostKeyPin'
-        foreach ($start in @('Start-StashServiceVM.ps1', 'Start-PoolControlServiceVM.ps1', 'Start-DownloadAgentServiceVM.ps1')) {
+        foreach ($start in @('Start-StashVM.ps1', 'Start-PoolControlVM.ps1', 'Start-DownloadAgentVM.ps1')) {
             # What the start runs: the shared pipeline with its service's readiness part.
             $startText = Get-YurunaServiceStartText -Path (Join-Path $root "test/service/$start")
             $startText | Should -Match 'Invoke-YurunaServiceVMBuild -BuilderPath' -Because "$start rebuilds only through the shared builder"
@@ -817,7 +817,7 @@ DisableForwarding yes
             $startText.IndexOf("'Test.Ssh.psm1'") | Should -BeGreaterThan 0
             $startText | Should -Not -Match 'Reset-GuestHostKeyPin' -Because "$start adopts without forgetting the pin"
         }
-        $proxy = Get-Content -LiteralPath (Join-Path $root 'test/service/Start-CachingProxyServiceVM.ps1') -Raw
+        $proxy = Get-Content -LiteralPath (Join-Path $root 'test/service/Start-CacheVM.ps1') -Raw
         $proxy.IndexOf('Reset-GuestHostKeyPin -VMName $VMName -Confirm:$false') | Should -BeLessThan $proxy.IndexOf('Invoke-YurunaServiceVMBuilderRun -BuilderPath $NewVMScript') -Because 'the cache forgets the pin right before its builder runs'
         $proxy.IndexOf('Reset-GuestHostKeyPin -VMName $VMName -Confirm:$false') | Should -BeGreaterThan $proxy.IndexOf('# --- REGION: Create the VM')
         $proxy.IndexOf('Reset-GuestHostKeyPin') | Should -BeGreaterThan $proxy.IndexOf('# --- REGION: Adopt a healthy VM') -Because 'the cache adopts first and forgets the pin only when it rebuilds'
@@ -867,31 +867,31 @@ Describe 'Invoke-GuestSshPasswordRotation' {
         Set-Content -LiteralPath $script:StandIn -Encoding utf8NoBOM -Value @'
 param([string]$Mode, [string]$AnswerFile)
 $out = [Console]::Out
-function Send-Text([string]$Text) { $out.Write($Text); $out.Flush() }
+function Send-VMText([string]$Text) { $out.Write($Text); $out.Flush() }
 function Read-Answer([string]$Prompt) {
-    Send-Text $Prompt
+    Send-VMText $Prompt
     $line = [Console]::In.ReadLine()
     # $null is the client closing its input, which is no answer.
     if ($null -ne $line) { Add-Content -LiteralPath $AnswerFile -Value $line }
-    Send-Text "`r`n"
+    Send-VMText "`r`n"
     return $line
 }
 $banner = "WARNING: Your password has expired.`r`nYou are required to change your password immediately (administrator enforced).`r`nChanging password for fixture.`r`n"
 switch ($Mode) {
     'ubuntu26' {
-        Send-Text $banner
+        Send-VMText $banner
         $null = Read-Answer 'Current password: '; $null = Read-Answer 'New password: '; $null = Read-Answer 'Retype new password: '
-        Send-Text "yuruna-ssh-rotated`r`n"
+        Send-VMText "yuruna-ssh-rotated`r`n"
     }
     'ubuntu24' {
-        Send-Text $banner
+        Send-VMText $banner
         $null = Read-Answer '(current) UNIX password: '; $null = Read-Answer 'Enter new UNIX password: '; $null = Read-Answer 'Retype new UNIX password: '
-        Send-Text "passwd: password updated successfully`r`n"
+        Send-VMText "passwd: password updated successfully`r`n"
         Start-Sleep -Seconds 60
     }
     'refused' {
         $null = Read-Answer 'Current password: '; $null = Read-Answer 'New password: '; $null = Read-Answer 'Retype new password: '
-        Send-Text "Sorry, passwords do not match.`r`npasswd: Authentication token manipulation error`r`n"
+        Send-VMText "Sorry, passwords do not match.`r`npasswd: Authentication token manipulation error`r`n"
         Start-Sleep -Seconds 60
     }
     'reprompt' {
@@ -899,12 +899,12 @@ switch ($Mode) {
         $null = Read-Answer 'New password: '
     }
     'newfirst' { $null = Read-Answer 'New password: ' }
-    'hang' { Send-Text 'Current password: '; Start-Sleep -Seconds 60 }
-    'nochange' { Send-Text "yuruna-ssh-rotated`r`n" }
+    'hang' { Send-VMText 'Current password: '; Start-Sleep -Seconds 60 }
+    'nochange' { Send-VMText "yuruna-ssh-rotated`r`n" }
     'silent' { $null = Read-Answer 'Current password: '; $null = Read-Answer 'New password: '; $null = Read-Answer 'Retype password: ' }
     'echo' {
-        foreach ($prompt in 'Current password: ', 'New password: ', 'Retype new password: ') { Send-Text ((Read-Answer $prompt) + "`r`n") }
-        Send-Text "yuruna-ssh-rotated`r`n"
+        foreach ($prompt in 'Current password: ', 'New password: ', 'Retype new password: ') { Send-VMText ((Read-Answer $prompt) + "`r`n") }
+        Send-VMText "yuruna-ssh-rotated`r`n"
     }
 }
 '@
@@ -1018,7 +1018,7 @@ switch ($Mode) {
         $script:Events[0].target | Should -BeExactly 'fixture@192.0.2.10'
         $script:Events[0].failureClass | Should -BeExactly 'credential_expired'
         $script:Events[0].severity | Should -BeExactly 'hard'
-        @(Test-CycleEventSchema -Record $script:Events[0]).Count | Should -Be 0
+        @(Get-CycleEventSchemaViolation -Record $script:Events[0]).Count | Should -Be 0
     }
 
     It 'judges a session that ends silently after the last answer by one probe that answers <Probe>' -TestCases @(
@@ -1053,7 +1053,7 @@ switch ($Mode) {
         $script:Events[0].event | Should -BeExactly 'ssh_password_rotation'
         $script:Events[0].ok | Should -BeTrue
         $script:Events[0].ContainsKey('failureClass') | Should -BeFalse
-        @(Test-CycleEventSchema -Record $script:Events[0]).Count | Should -Be 0
+        @(Get-CycleEventSchemaViolation -Record $script:Events[0]).Count | Should -Be 0
     }
 }
 
@@ -1137,7 +1137,7 @@ switch ($Mode) {
         $script:Events[0].event | Should -BeExactly 'ssh_password_set'
         $script:Events[0].ok | Should -BeTrue
         $script:Events[0].ContainsKey('failureClass') | Should -BeFalse
-        @(Test-CycleEventSchema -Record $script:Events[0]).Count | Should -Be 0
+        @(Get-CycleEventSchemaViolation -Record $script:Events[0]).Count | Should -Be 0
     }
 
     It 'fails with <Code> when the guest answers <Mode>' -TestCases @(
@@ -1157,7 +1157,7 @@ switch ($Mode) {
         $script:Events[0].ok | Should -BeFalse
         $script:Events[0].failureClass | Should -BeExactly 'provisioning_failure'
         $script:Events[0].severity | Should -BeExactly 'hard'
-        @(Test-CycleEventSchema -Record $script:Events[0]).Count | Should -Be 0
+        @(Get-CycleEventSchemaViolation -Record $script:Events[0]).Count | Should -Be 0
     }
 
     It 'ends a client that never finishes within the timeout' {
@@ -1205,7 +1205,7 @@ switch ($Mode) {
         $script:Events[0].target | Should -BeExactly 'fixture@192.0.2.10'
         $script:Events[0].failureClass | Should -BeExactly 'provisioning_failure'
         $script:Events[0].severity | Should -BeExactly 'hard'
-        @(Test-CycleEventSchema -Record $script:Events[0]).Count | Should -Be 0
+        @(Get-CycleEventSchemaViolation -Record $script:Events[0]).Count | Should -Be 0
     }
 }
 

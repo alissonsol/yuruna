@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42133455-646c-4f1b-a9ea-06827d9e94e1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,7 +21,7 @@
     The KVM registration of the host controller: the unit Enable renders and
     installs, the shim and snapshot it deploys, and what Disable removes; on
     macOS, what Disable removes: the controller's session, its files, a
-    temporary sudo rule and the sudoers entry.
+    temporary sudoers rule and the sudoers entry.
 .DESCRIPTION
     The unit text and the controller files are tested in process against a
     scratch home and a scratch checkout. Each script's host-controller step is
@@ -71,7 +71,7 @@ BeforeAll {
     $script:UnitLiteral = "'/etc/systemd/system/yuruna-host-controller.service'"
     # The shim Install-HostUpdateControllerFile deploys: the sh one, and on
     # Windows the PowerShell one the scheduled task runs.
-    $script:ShimSource = if ($IsWindows) { 'test/lab/yuruna-host-controller-shim.ps1' } else { 'test/lab/yuruna-host-controller-shim.sh' }
+    $script:ShimSource = if ($IsWindows) { 'test/lab/Start-HostUpdateSupervisor.ps1' } else { 'test/lab/yuruna-host-controller-shim.sh' }
     $script:ShimName = if ($IsWindows) { 'shim.ps1' } else { 'shim' }
     $script:HeldLocks = [System.Collections.Generic.List[object]]::new()
 
@@ -80,7 +80,7 @@ BeforeAll {
     ${function:global:Get-YurunaRunnerGateState} = {
         param([string]$RuntimeDir, [string]$TokenID, [string]$PrivateRoot)
         $null = $RuntimeDir, $TokenID, $PrivateRoot
-        [pscustomobject]@{ State = 'open'; RequestId = $null; Generation = ''; Reason = 'test' }
+        [pscustomobject]@{ State = 'open'; RequestID = $null; Generation = ''; Reason = 'test' }
     }
 
     function ConvertFrom-UnitText {
@@ -396,7 +396,7 @@ function Stop-HostUpdateControllerSession {
             Justification = 'Test fixture: queues, and optionally claims, a host update in the scratch journal.')]
         param([Parameter(Mandatory)][string]$HomePath, [switch]$Claim)
         $id = New-YurunaHostOperationRequestID
-        $admission = Request-HostUpdateAdmission -RequestID $id -Channel 'local' -RuntimeDir (Join-Path $HomePath 'runtime') -HostType 'host.ubuntu.kvm' -Confirm:$false
+        $admission = Request-HostUpdateAdmission -RequestID $id -Channel 'local' -RuntimeDir (Join-Path $HomePath 'runtime') -HostPlatform 'host.ubuntu.kvm' -Confirm:$false
         if ($admission.Decision -ne 'queued') { throw "fixture sanity: admission answered $($admission.Decision) ($($admission.Reason))" }
         if ($Claim) {
             $start = & (Get-Module Test.HostOperationJournal) { Get-HostOperationProcessStartTime -ProcessID $PID }
@@ -731,7 +731,7 @@ try {
         $null = Install-HostUpdateControllerFile -RepoRoot (New-ScratchCheckout) -Confirm:$false
         $result = Invoke-DisableStep -HomePath $homePath -Stub $stub
         $result.ExitCode | Should -Be 1
-        $result.Text | Should -Match "MSG\|host\.host_controller_update_claimed\|requestId=$id"
+        $result.Text | Should -Match "MSG\|host\.host_controller_update_claimed\|requestID=$id"
         Get-StubCall -Stub $stub | Should -BeNullOrEmpty -Because 'the refusal comes before any change'
         Test-Path -LiteralPath $stub.UnitPath | Should -BeTrue
         Test-Path -LiteralPath (Join-Path $homePath '.yuruna/host-repair/host-controller/shim') | Should -BeTrue
@@ -745,7 +745,7 @@ try {
         $null = Install-HostUpdateControllerFile -RepoRoot (New-ScratchCheckout) -Confirm:$false
         $result = Invoke-DisableStep -HomePath $homePath -Stub $stub -OnStop $script:ClaimOnStop
         $result.ExitCode | Should -Be 1 -Because $result.Text
-        $result.Text | Should -Match "MSG\|host\.host_controller_update_claimed\|requestId=$id"
+        $result.Text | Should -Match "MSG\|host\.host_controller_update_claimed\|requestID=$id"
         Get-StubCall -Stub $stub | Should -Be @("systemctl stop $script:UnitName", "systemctl start $script:UnitName") -Because 'the controller continues the claimed update'
         Test-Path -LiteralPath $stub.UnitPath | Should -BeTrue
         Test-Path -LiteralPath (Join-Path $homePath '.yuruna/host-repair/host-controller/shim') | Should -BeTrue
@@ -759,7 +759,7 @@ try {
         $null = Install-HostUpdateControllerFile -RepoRoot (New-ScratchCheckout) -Confirm:$false
         $result = Invoke-DisableStep -HomePath $homePath -Stub $stub -OnStop $script:ClaimOnStop
         $result.ExitCode | Should -Be 0 -Because $result.Text
-        $result.Text | Should -Match "SKIPPED\|MSG\|host\.host_controller_update_claimed_not_restarted\|detail=systemctl start $([regex]::Escape($script:UnitName)): stub output\|requestId=$id"
+        $result.Text | Should -Match "SKIPPED\|MSG\|host\.host_controller_update_claimed_not_restarted\|detail=systemctl start $([regex]::Escape($script:UnitName)): stub output\|requestID=$id"
         $result.Text | Should -Not -Match 'RESTORED\|'
         Get-StubCall -Stub $stub | Should -Be @("systemctl stop $script:UnitName", "systemctl start $script:UnitName")
         Test-Path -LiteralPath $stub.UnitPath | Should -BeTrue
@@ -808,7 +808,7 @@ try {
         $result.ExitCode | Should -Be 0 -Because $result.Text
         $result.Text | Should -Match "SKIPPED\|MSG\|host\.host_controller_update_unknown_not_restarted\|detail=systemctl start $([regex]::Escape($script:UnitName)): stub output\|status=corrupt"
         $result.Text | Should -Not -Match 'RESTORED\|'
-        Get-StubCall -Stub $stub | Should -Be @("systemctl stop $script:UnitName", "systemctl start $script:UnitName") -Because 'neither the unit nor a sudo rule an update may need is removed'
+        Get-StubCall -Stub $stub | Should -Be @("systemctl stop $script:UnitName", "systemctl start $script:UnitName") -Because 'neither the unit nor a sudoers rule an update may need is removed'
         Test-Path -LiteralPath $stub.UnitPath | Should -BeTrue
         Test-Path -LiteralPath (Join-Path $homePath '.yuruna/host-repair/host-controller/shim') | Should -BeTrue
     }
@@ -834,7 +834,7 @@ try {
         $result.ExitCode | Should -Be 0 -Because $result.Text
         Get-StubCall -Stub $stub | Should -Be @(
             "systemctl stop $script:UnitName", "systemctl disable $script:UnitName", "rm -f $($stub.UnitPath)", 'systemctl daemon-reload',
-            '-n rm -f /etc/sudoers.d/yuruna-host-update', '-n systemctl stop yuruna-host-update-expire.timer') -Because 'a sudo rule a host update left goes once the controller is gone'
+            '-n rm -f /etc/sudoers.d/yuruna-host-update', '-n systemctl stop yuruna-host-update-expire.timer') -Because 'a sudoers rule a host update left goes once the controller is gone'
         Test-Path -LiteralPath $stub.UnitPath | Should -BeFalse
         Test-Path -LiteralPath $root | Should -BeFalse
         $result.Text | Should -Match 'RESTORED\|MSG\|host\.host_controller_unit_removed'
@@ -1046,7 +1046,7 @@ Describe 'the host controller task on Windows' {
         $stop = Join-Path $root 'stop'
         $fake = New-FakeTaskService -State 'Running' -Lock @('free') -Claimed @{ requestId = '0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90' }
         $r = Unregister-HostUpdateControllerTask -TaskName 'T' -StopPath $stop -Service $fake.Service -Confirm:$false
-        Assert-Equal -Expected 'claimed|0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90' -Actual "$($r.Outcome)|$($r.RequestId)"
+        Assert-Equal -Expected 'claimed|0b6f3c2e-8a51-4d0e-9f4c-2d7a1e6b5c90' -Actual "$($r.Outcome)|$($r.RequestID)"
         Assert-False ($fake.Calls -contains 'unregister T')
         Assert-Equal -Expected 'start T' -Actual $fake.Calls[-1]
         Assert-False ([IO.File]::Exists($stop)) 'the restarted shim finds no stop file'
@@ -1134,7 +1134,7 @@ function Register-HostUpdateControllerTask { [Console]::Out.WriteLine('CALL|Regi
             $unregister = @"
 function Unregister-HostUpdateControllerTask {
     [CmdletBinding(SupportsShouldProcess)] param([string]`$TaskName, [string]`$StopPath)
-    [pscustomobject]@{ Outcome = '$Outcome'; RequestId = ''; Status = 'unreadable'; Detail = 'Start-ScheduledTask: Access is denied.' }
+    [pscustomobject]@{ Outcome = '$Outcome'; RequestID = ''; Status = 'unreadable'; Detail = 'Start-ScheduledTask: Access is denied.' }
 }
 "@
             Invoke-Child -HomePath $HomePath -Stub $Stub -Text @(
@@ -1200,7 +1200,7 @@ function Register-HostUpdateControllerTask { [pscustomobject]@{ Change = 'none';
         $id = Add-ScratchHostUpdate -HomePath $homePath -Claim
         $result = Invoke-WindowsDisableGuard -HomePath $homePath -Stub (New-StubBin)
         $result.ExitCode | Should -Be 1 -Because $result.Text
-        $result.Text | Should -Match "MSG\|host\.host_controller_update_claimed\|requestId=$id"
+        $result.Text | Should -Match "MSG\|host\.host_controller_update_claimed\|requestID=$id"
         $result.Text | Should -Not -Match '(?m)^PASSED$'
     }
 
@@ -1263,7 +1263,7 @@ try {
         $null = Install-HostUpdateControllerFile -RepoRoot (New-ScratchCheckout) -Confirm:$false
         $result = Invoke-MacDisableStep -HomePath $homePath -Stub $stub
         $result.ExitCode | Should -Be 1 -Because $result.Text
-        $result.Text | Should -Match "MSG\|host\.host_controller_update_claimed\|requestId=$id"
+        $result.Text | Should -Match "MSG\|host\.host_controller_update_claimed\|requestID=$id"
         foreach ($name in @('sudo', 'tmux', 'screen')) { Get-StubCall -Stub $stub -Name $name | Should -BeNullOrEmpty -Because "$name is not reached" }
         Test-Path -LiteralPath (Join-Path $homePath '.yuruna/host-repair/host-controller/shim') | Should -BeTrue
     }
@@ -1306,7 +1306,7 @@ try {
         $stub = New-MacStubBin -TmuxSession 'yes'
         $result = Invoke-MacDisableStep -HomePath $homePath -Stub $stub -OnEnd $script:ClaimOnEnd
         $result.ExitCode | Should -Be 1 -Because $result.Text
-        $result.Text | Should -Match "MSG\|host\.host_controller_update_claimed_session_ended\|requestId=$id"
+        $result.Text | Should -Match "MSG\|host\.host_controller_update_claimed_session_ended\|requestID=$id"
         Get-StubCall -Stub $stub -Name 'sudo' | Should -BeNullOrEmpty -Because 'the update may need the rule and the entry'
         Test-Path -LiteralPath (Join-Path $homePath '.yuruna/host-repair/host-controller/shim') | Should -BeTrue
     }

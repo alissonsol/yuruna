@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4206b90b-0499-4c5a-a0ea-3f4bfcca6942
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -153,7 +153,7 @@ function Open-GuestWebSession {
     if ($PSBoundParameters.ContainsKey('DeadlineUtc')) {
         $allowedMs = [Math]::Min($allowedMs, ($DeadlineUtc.ToUniversalTime() - [datetime]::UtcNow).TotalMilliseconds)
     }
-    $openDeadline = New-YurunaDeadline -TotalMilliseconds ([long][Math]::Max(0, [Math]::Floor($allowedMs)))
+    $openDeadline = New-YurunaDeadline -TotalMs ([long][Math]::Max(0, [Math]::Floor($allowedMs)))
     $secondsLeft = { [int][Math]::Floor((Get-YurunaDeadlineRemainingMs -Deadline $openDeadline) / 1000) }
     $failed = {
         param([string]$Kind, [string]$Code, [string]$Detail)
@@ -316,7 +316,7 @@ function Get-GuestWebSessionList {
     return ,@($script:WebSessionRegistry.Store[0].Values)
 }
 
-function Test-GuestWebSession {
+function Get-GuestWebSessionStatus {
     <#
     .SYNOPSIS
         Whether a web session is still open and its tunnel still runs, and if
@@ -1218,7 +1218,7 @@ function Get-WebCdpVersionDocument {
     .SYNOPSIS
         GET /json/version at 127.0.0.1 on a port, without any proxy.
     .DESCRIPTION
-        Always the literal 127.0.0.1, never a host name. A proxy named by the
+        Always the literal 127.0.0.1, never a hostname. A proxy named by the
         host's environment would otherwise receive the loopback request.
     .OUTPUTS
         System.Collections.Hashtable
@@ -2897,7 +2897,7 @@ function Invoke-WebPageExpect {
     }
 }
 
-Export-ModuleMember -Function Open-GuestWebSession, Get-GuestWebSession, Get-GuestWebSessionList, Test-GuestWebSession, Close-GuestWebSession,
+Export-ModuleMember -Function Open-GuestWebSession, Get-GuestWebSession, Get-GuestWebSessionList, Get-GuestWebSessionStatus, Close-GuestWebSession,
     Connect-WebCdp, Open-WebCdpPage, Close-WebCdp, Test-WebCdpOpen, Invoke-WebCdp, Get-WebCdpVersionDocument,
     New-WebFailureException, Get-WebFailureData, Read-WebPageForest, Find-WebElement, Test-WebPageText, ConvertTo-WebName, Get-WebLimit,
     Get-WebPageSnapshotEntry, Invoke-WebPageOpen, Invoke-WebPageClick, Invoke-WebPageFill, Invoke-WebPageSelect, Invoke-WebPagePress, Invoke-WebPageExpect

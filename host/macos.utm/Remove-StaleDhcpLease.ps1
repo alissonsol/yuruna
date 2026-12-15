@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4287fe47-ee43-47e6-b67f-e2fb5baf90c5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -120,7 +120,7 @@ function Test-AddressInUse {
         $true when something is using $Address right now.
     .DESCRIPTION
         ARP first, ICMP second. A guest that has talked to this host recently
-        is already in the neighbor table, so it is recognized without a packet
+        is already in the neighbor cache, so it is recognized without a packet
         being sent; anything not resolved there gets one ping, because a live
         but quiet guest may simply have aged out.
 

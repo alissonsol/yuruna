@@ -41,7 +41,7 @@ type fakeLoki struct {
 	streams map[string]*fakeLokiStream
 	pushes  int
 	queries []string
-	// cyclePushes records every accepted src=cycle push as "hostId|cycleStartTimeUtc",
+	// cyclePushes records every accepted src=cycle push as "hostID|cycleStartTimeUtc",
 	// in arrival order: the order the dashboard's history grows in.
 	cyclePushes []string
 	now         func() time.Time
@@ -265,7 +265,7 @@ func (f *fakeLoki) handlePush(w http.ResponseWriter, r *http.Request) {
 			f.insert(st.Stream, ns, v[1], f.lag && ns < old)
 		}
 		if st.Stream["src"] == "cycle" {
-			f.cyclePushes = append(f.cyclePushes, st.Stream["hostId"]+"|"+st.Stream["cycleStartTimeUtc"])
+			f.cyclePushes = append(f.cyclePushes, st.Stream["hostID"]+"|"+st.Stream["cycleStartTimeUtc"])
 		}
 	}
 	f.pushes++
@@ -489,7 +489,7 @@ func (p *fakeProm) add(labels map[string]string, ms int64, v float64, backfilled
 	return nil
 }
 
-var fakeCoverageRE = regexp.MustCompile(`^sum\(count_over_time\(yuruna_pool_host_status\{hostId="([0-9a-f]{32})"\}\[(\d+)s\]\)\)$`)
+var fakeCoverageRE = regexp.MustCompile(`^sum\(count_over_time\(yuruna_pool_host_status\{hostID="([0-9a-f]{32})"\}\[(\d+)s\]\)\)$`)
 
 func (p *fakeProm) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
@@ -542,7 +542,7 @@ func (p *fakeProm) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.mu.Lock()
 		var all []int64
 		for k, s := range p.samples {
-			if p.labels[k]["hostId"] != m[1] || p.labels[k]["__name__"] != "yuruna_pool_host_status" {
+			if p.labels[k]["hostID"] != m[1] || p.labels[k]["__name__"] != "yuruna_pool_host_status" {
 				continue
 			}
 			for ms := range s {
@@ -620,7 +620,7 @@ func (c fakeCycle) failClass() string {
 func (c fakeCycle) events(host string) string {
 	ts := func(t time.Time) string { return formatUTC(t) }
 	lines := []string{
-		fmt.Sprintf(`{"event":"cycle_start","timestamp":%q,"cycleStartTimeUtc":%q,"cycleNumber":%d,"hostname":"secret-host","cycleFolder":%q,"hostId":%q}`, ts(c.start), ts(c.start), c.number, c.identity(host), host),
+		fmt.Sprintf(`{"event":"cycle_start","timestamp":%q,"cycleStartTimeUtc":%q,"cycleNumber":%d,"hostname":"secret-host","cycleFolder":%q,"hostID":%q}`, ts(c.start), ts(c.start), c.number, c.identity(host), host),
 		`{"event":"step.start","name":"install"}`,
 		fmt.Sprintf(`{"event":"step_end","timestamp":%q,"cycleStartTimeUtc":%q,"step":"install"}`, ts(c.start.Add(time.Minute)), ts(c.start)),
 	}
@@ -742,7 +742,7 @@ func (h *fakeHost) eventFileHits() int {
 }
 
 func (h *fakeHost) statusOf(c fakeCycle, running bool) *hostStatus {
-	st := &hostStatus{HostId: h.id, Host: h.kind, CycleStartTimeUTC: formatUTC(c.start), StartedAt: formatUTC(c.start)}
+	st := &hostStatus{HostID: h.id, Host: h.kind, CycleStartTimeUTC: formatUTC(c.start), StartedAt: formatUTC(c.start)}
 	if running {
 		st.OverallStatus = "running"
 		st.CycleFolderUrl = "log/" + c.identity(h.id) + ".incomplete/"
@@ -777,8 +777,8 @@ func (h *fakeHost) seedLive(pushLoki func(map[string]any), writeProm func(map[st
 	const poll = 15 * time.Second
 	base := h.srv.URL
 	pushLoki(map[string]any{"streams": []map[string]any{{
-		"stream": map[string]string{"pool": h.pool, "hostId": h.id, "src": "presence"},
-		"values": [][]string{{strconv.FormatInt(h.watched.UnixNano(), 10), fmt.Sprintf(`{"hostId":%q,"baseUrl":%q}`, h.id, base)}},
+		"stream": map[string]string{"pool": h.pool, "hostID": h.id, "src": "presence"},
+		"values": [][]string{{strconv.FormatInt(h.watched.UnixNano(), 10), fmt.Sprintf(`{"hostID":%q,"baseUrl":%q}`, h.id, base)}},
 	}}})
 	for _, c := range h.cycles {
 		if !c.current && !c.end.After(h.watched) {
@@ -801,7 +801,7 @@ func (h *fakeHost) seedLive(pushLoki func(map[string]any), writeProm func(map[st
 		for i, ln := range rec.Lines {
 			values = append(values, []string{strconv.FormatInt(rec.Stamps[i], 10), ln})
 		}
-		pushLoki(map[string]any{"streams": []map[string]any{{"stream": map[string]string{"pool": h.pool, "hostId": h.id, "src": "event"}, "values": values}}})
+		pushLoki(map[string]any{"streams": []map[string]any{{"stream": map[string]string{"pool": h.pool, "hostID": h.id, "src": "event"}, "values": values}}})
 	}
 	labels := map[string]string{}
 	for _, l := range hostStatusLabels(h.pool, h.id) {
@@ -936,7 +936,7 @@ func newBackfillScenario(t *testing.T, now time.Time, idA, idB, poolA, poolB str
 		}
 		var hosts []map[string]any
 		for _, h := range []*fakeHost{hostA, hostB} {
-			hosts = append(hosts, map[string]any{"hostId": h.id, "baseUrl": h.srv.URL, "reachable": true, "poolId": h.pool, "status": h.statusOf(h.current(), true)})
+			hosts = append(hosts, map[string]any{"hostID": h.id, "baseUrl": h.srv.URL, "reachable": true, "poolID": h.pool, "status": h.statusOf(h.current(), true)})
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"pool": "default", "hosts": hosts})
 	}))
@@ -1042,7 +1042,7 @@ func TestBackfillSweepRestoresHistoryOnce(t *testing.T) {
 	// exactly as far as the cycles written so far, never further.
 	prom.mu.Lock()
 	for k, backfilled := range prom.backfilled {
-		if prom.labels[k]["hostId"] != hostB.id {
+		if prom.labels[k]["hostID"] != hostB.id {
 			continue
 		}
 		for ms := range backfilled {
@@ -1078,7 +1078,7 @@ func TestBackfillSweepRestoresHistoryOnce(t *testing.T) {
 				continue
 			}
 			key := formatUTC(c.start)
-			entries := loki.lines(map[string]string{"src": "cycle", "hostId": h.id, "cycleStartTimeUtc": key})
+			entries := loki.lines(map[string]string{"src": "cycle", "hostID": h.id, "cycleStartTimeUtc": key})
 			var finals, runnings []map[string]string
 			for _, e := range entries {
 				var body map[string]string
@@ -1102,13 +1102,13 @@ func TestBackfillSweepRestoresHistoryOnce(t *testing.T) {
 				continue
 			}
 			f := finals[0]
-			if f["overallStatus"] != c.status() || f["failureClass"] != c.failClass() || f["finishedAt"] != formatUTC(c.end) || f["hostType"] != h.kind {
+			if f["overallStatus"] != c.status() || f["failureClass"] != c.failClass() || f["finishedAt"] != formatUTC(c.end) || f["hostPlatform"] != h.kind {
 				t.Errorf("%s: final line %v does not match the cycle (%s %s)", c.identity(h.id), f, c.status(), c.failClass())
 			}
 		}
 	}
 
-	for _, e := range loki.lines(map[string]string{"src": "cycle", "hostId": hostB.id, "cycleStartTimeUtc": formatUTC(sc.pending.start)}) {
+	for _, e := range loki.lines(map[string]string{"src": "cycle", "hostID": hostB.id, "cycleStartTimeUtc": formatUTC(sc.pending.start)}) {
 		if !strings.Contains(e.line, `"overallStatus":"running"`) {
 			t.Errorf("a cycle that ended minutes ago is the collector's to record: %s", e.line)
 		}
@@ -1126,7 +1126,7 @@ func TestBackfillSweepRestoresHistoryOnce(t *testing.T) {
 			if !ok {
 				continue
 			}
-			if got := len(loki.lines(map[string]string{"src": "event", "hostId": h.id, "cycleStartTimeUtc": formatUTC(c.start)})); got != want {
+			if got := len(loki.lines(map[string]string{"src": "event", "hostID": h.id, "cycleStartTimeUtc": formatUTC(c.start)})); got != want {
 				t.Errorf("%s: %d backfilled event lines, want %d", c.identity(h.id), got, want)
 			}
 		}
@@ -1134,7 +1134,7 @@ func TestBackfillSweepRestoresHistoryOnce(t *testing.T) {
 
 	burst := sc.burst(t)
 	incidentStreams := map[string]bool{}
-	for _, e := range loki.lines(map[string]string{"src": "incident", "hostId": hostB.id}) {
+	for _, e := range loki.lines(map[string]string{"src": "incident", "hostID": hostB.id}) {
 		var body map[string]any
 		_ = json.Unmarshal([]byte(e.line), &body)
 		incidentStreams[fmt.Sprint(body["incidentId"])] = true
@@ -1143,12 +1143,12 @@ func TestBackfillSweepRestoresHistoryOnce(t *testing.T) {
 		t.Errorf("only the incident that was over before the collector arrived may be replayed: %v", incidentStreams)
 	}
 	incID := incident.ID(hostB.id, burst[0].end)
-	inc := loki.lines(map[string]string{"src": "incident", "hostId": hostB.id, "incidentId": incID})
+	inc := loki.lines(map[string]string{"src": "incident", "hostID": hostB.id, "incidentId": incID})
 	if len(inc) != 2 || !strings.Contains(inc[0].line, `"event":"incident_open"`) || !strings.Contains(inc[1].line, `"event":"incident_resolved"`) ||
 		inc[1].ns != burst[2].end.Add(defaultIncidentWin).UnixNano() {
 		t.Errorf("host B's incident was not replayed as the collector would have raised it: %+v", inc)
 	}
-	if got := loki.lines(map[string]string{"src": "incident", "hostId": hostA.id}); len(got) != 0 {
+	if got := loki.lines(map[string]string{"src": "incident", "hostID": hostA.id}); len(got) != 0 {
 		t.Errorf("host A's fails are six hours apart and raise no incident: %+v", got)
 	}
 
@@ -1163,7 +1163,7 @@ func TestBackfillSweepRestoresHistoryOnce(t *testing.T) {
 			}
 		}
 		host := hostA
-		if prom.labels[k]["hostId"] == hostB.id {
+		if prom.labels[k]["hostID"] == hostB.id {
 			host = hostB
 		}
 		for ms := range backfilled {
@@ -1182,7 +1182,7 @@ func TestBackfillSweepRestoresHistoryOnce(t *testing.T) {
 	countBackfilled := func(h *fakeHost, from, to time.Time) int {
 		n := 0
 		for k, backfilled := range prom.backfilled {
-			if prom.labels[k]["hostId"] != h.id {
+			if prom.labels[k]["hostID"] != h.id {
 				continue
 			}
 			for ms := range backfilled {
@@ -1308,7 +1308,7 @@ func newScenarioBackfiller(t *testing.T, sc *bfScenario, clock func() time.Time)
 
 // hasFinalLine reports whether Loki holds the cycle's final transition line.
 func hasFinalLine(loki *fakeLoki, h *fakeHost, c fakeCycle) bool {
-	for _, e := range loki.lines(map[string]string{"src": "cycle", "hostId": h.id, "cycleStartTimeUtc": formatUTC(c.start)}) {
+	for _, e := range loki.lines(map[string]string{"src": "cycle", "hostID": h.id, "cycleStartTimeUtc": formatUTC(c.start)}) {
 		if !strings.Contains(e.line, `"overallStatus":"running"`) {
 			return true
 		}

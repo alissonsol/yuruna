@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.13
+# Version: 2026.12.14
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42fc5df4-0209-487a-b39c-fe071ce51bbf
@@ -10,7 +10,7 @@
 # /var/log/yuruna/deep-diagnostics/boot-<yyyyMMddTHHmmssZ>-<boot id prefix>.txt
 # (directory 0750 and file 0640, group systemd-journal). A host that froze
 # wrote nothing about it at the time; this bundle is where the evidence
-# surfaces afterwards, and the runner's boot recovery copies it from here.
+# surfaces afterwards, and the runner's startup recovery copies it from here.
 #
 # Usage: yuruna-boot-evidence.sh [--output <file>]
 #   --output writes the bundle to that file, even when this boot has one.

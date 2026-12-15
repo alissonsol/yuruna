@@ -30,7 +30,7 @@ func (s *Server) handleHostInfo(w http.ResponseWriter, _ *http.Request) {
 		"localHostId": s.localHostID,
 		"version":     s.version,
 		"serverIps":   hostinfo.IPLines(),
-		"hostName":    hostinfo.HostName(),
+		"hostName":    hostinfo.Hostname(),
 	})
 }
 

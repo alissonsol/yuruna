@@ -19,9 +19,9 @@ is enumerable at startup.
 
 | Function   | Signature                                                          | Used by |
 |------------|--------------------------------------------------------------------|---------|
-| `Send-Key`   | `-HostType -VMName -KeyName`                                     | sequence engine, `Yuruna.Host\Send-Key` contract |
-| `Send-Text`  | `-HostType -VMName -Text -CharDelayMs [-ShellEscape]`            | sequence engine, `Yuruna.Host\Send-Text` contract |
-| `Send-Click` | `-HostType -VMName -X -Y [-Capture] [-Click]`                    | sequence engine, `Yuruna.Host\Send-Click` contract |
+| `Send-VMKey`   | `-HostPlatform -VMName -KeyName`                                     | sequence engine, `Yuruna.Host\Send-VMKey` contract |
+| `Send-VMText`  | `-HostPlatform -VMName -Text -CharDelayMs [-ShellEscape]`            | sequence engine, `Yuruna.Host\Send-VMText` contract |
+| `Send-VMClick` | `-HostPlatform -VMName -X -Y [-Capture] [-Click]`                    | sequence engine, `Yuruna.Host\Send-VMClick` contract |
 
 Each dispatcher is a five-line `try { Invoke-HostIOAction ... } catch
 { Write-Warning; return $false }` wrapper over `Test.HostIO`.
@@ -30,12 +30,12 @@ Each dispatcher is a five-line `try { Invoke-HostIOAction ... } catch
 
 ## Why the registry over inline dispatch
 
-The registry centralizes the `(HostType, Action)` binding in one
-lookup table. Adding a new host or a new action verb is a single
+The registry centralizes the `(HostPlatform, Action)` binding in one
+lookup table. Adding a new host or a new action is a single
 `Register-HostIOProvider` call; nothing in the dispatcher changes.
 Adding the same host across three separate `if/elseif` chains
-(one per action) invites "Send-Key works on the new host but
-Send-Text was forgotten" drift -- with every pair enumerable, the
+(one per action) invites "Send-VMKey works on the new host but
+Send-VMText was forgotten" drift -- with every pair enumerable, the
 [capability gate](test-harness.md#42d38664-000f) refuses cycles that reference
 an unwired backend rather than failing mid-step. The same pattern
 recurs across the workspace: [SequenceAction](test-sequences.md#428e4df6-0029)
@@ -55,7 +55,7 @@ eviction-safe global-anchor pattern but is hand-rolled in
 
 ## Backends today
 
-| Host                 | `Send-Key`        | `Send-Text`       | `Send-Click`     |
+| Host                 | `Send-VMKey`        | `Send-VMText`       | `Send-VMClick`     |
 |----------------------|-------------------|-------------------|------------------|
 | `host.windows.hyper-v` | `Send-KeyHyperV` (PS/2 scancodes via WMI Msvm_Keyboard) | `Send-TextHyperV` (per-char scancodes with modifier-reset prefix) | `Send-ClickHyperV` (SendInput) |
 | `host.macos.utm`     | VNC first, then AppleScript fallback | VNC first, then JXA/CGEvent | `Send-ClickUtm` (CGEvent in window coords) |
@@ -91,19 +91,19 @@ a press. A domain that has received a monitor command shows
 `tainted: custom monitor control commands issued` in `virsh dominfo` until it
 is shut off.
 
-The macOS Send-Key VNC-first / AppleScript-fallback decision lives in
+The macOS Send-VMKey VNC-first / AppleScript-fallback decision lives in
 the registered script block, in one place -- not a branch repeated across
 three dispatchers. VNC comes first because UTM's SwiftUI VM display
 does not route Accessibility keyboard events into the guest:
 `AXUIElementPostKeyboardEvent` reports success but the keys never reach
-the VM. `Send-Click` goes straight to
+the VM. `Send-VMClick` goes straight to
 the AppleScript/CGEvent backend: UTM's QEMU does not expose mouse-state
 changes on its VNC channel reliably enough for a VNC pointer path.
 
 `KeyName` also accepts a modifier chord (`CtrlU`, `CtrlC`) on every
 host. A chord is a named key rather than a separate modifier parameter
 so the dispatcher, the registry scriptblocks and the three
-`Yuruna.Host\Send-Key` facades keep forwarding one string. Chords
+`Yuruna.Host\Send-VMKey` facades keep forwarding one string. Chords
 resolve from their own `*-Chord` map family: the `*-Named` maps hold a
 single code per name and every backend dereferences them as a scalar,
 so a chord cannot live there. On macOS a chord takes the CGEvent path
@@ -112,7 +112,7 @@ a modifier down across the base key.
 
 **VNC connection caching and recovery.** `Test.Transport` caches a single VNC
 handle (`$script:CachedVnc`, `$script:CachedVncVM`) and reuses it across
-steps on macOS UTM -- fast (saves roughly 200 ms per VNC `Send-Key` call) but
+steps on macOS UTM -- fast (saves roughly 200 ms per VNC `Send-VMKey` call) but
 brittle: QEMU closes every client when its VM stops, so a guest reboot or a VNC
 server restart leaves the cached handle closed at the server's end while
 `TcpClient.Connected` still reports it open. A key written to such a handle
@@ -132,7 +132,7 @@ paid only when a frame captured afterward differs from the one the repair was
 made against; the console reconnect for a frozen feed works the same way. A
 feed the repair did not reach keeps its normal budget.
 
-**How a failed send failed.** Every `Send-Key*` and `Send-Text*` backend still
+**How a failed send failed.** Every `Send-VMKey*` and `Send-VMText*` backend still
 returns `[bool]`, and records why it returned `$false` with
 `Set-HostInputFault`: `deterministic` for a send every retry would repeat
 (text with a character the transport's key map lacks, a key name no map
@@ -141,7 +141,7 @@ write, an `osascript` that did not finish), with the count of characters
 written before the failure. A text backend checks the whole text against its map before it
 types anything, so a character with no key refuses the send instead of being
 dropped from it; the warning names characters by code point and position,
-never by value. A `Send-Click` provider receives the click kind as `Click`
+never by value. A `Send-VMClick` provider receives the click kind as `Click`
 (`left`, `right` or `double`); one that lacks the kind refuses it before
 anything is sent, as a deterministic fault with the reason
 `click-kind-unsupported` (the Hyper-V and UTM providers send `left` only).
@@ -154,7 +154,7 @@ have reached the guest unconfirmed. `send-failed` means the failing monitor
 call sent nothing, while `delivered` keeps the events acknowledged before it:
 a double click that fails at its second press reports `send-failed` with
 `delivered` 2.
-The `Send-Key` / `Send-Text` / `Send-Click` dispatchers in
+The `Send-VMKey` / `Send-VMText` / `Send-VMClick` dispatchers in
 `Test.SequenceEngine` copy the fault of a step's last failed send into its
 failure state, where it reclassifies a deterministic fault as `plan_invalid`
 and stops a `retry` around it (see `hostInputFault` in
@@ -162,7 +162,7 @@ and stops a `retry` around it (see `hostInputFault` in
 count when VNC fails part-way: the JXA path types only the characters VNC did
 not write, or, when the step asked for the shell escape, erases the partial
 line with Ctrl-U and types the whole text escaped, since the escape wrapper
-must start a line. With the escape, `Send-TextUTM` also spells a character its
+must start a line. With the escape, `Send-TextUtm` also spells a character its
 key map lacks, so text VNC refused can still reach a shell prompt.
 
 **Screenshot capture is the same shape**, in `Test.ScreenshotProvider`:
@@ -192,7 +192,7 @@ A different responder at the guest's address -- a stale lease handed to another
 machine, another host's guest on a bridged network -- is refused with "Host key
 verification failed" instead of receiving the command, and the result names the
 pin file. Yuruna recreates guests and reuses their names, so the pin is
-forgotten wherever a guest is built (the runner's and the orchestrator's New-VM
+forgotten wherever a guest is built (the runner's and the orchestrator's New-YurunaVM
 step, `Debug-TestSequence.ps1`, and the service VM builders); for a guest rebuilt
 by hand, `Reset-GuestHostKeyPin -VMName <name>` does the same. When
 `saveDiskSnapshot` renames a guest to its snapshot id, `Move-GuestHostKeyPin`
@@ -222,7 +222,7 @@ hardware and can be overridden with `vmCommunication.settleMs` in
 **Every send starts with a modifier-release prefix.** The controller keeps a
 flat "is key down" state per scancode, and the only thing that flips a key back
 to up is the matching break code. If a prior keyboard event left a modifier
-held -- a dropped LShift break from a canceled `Send-Text`, a make/break race
+held -- a dropped LShift break from a canceled `Send-VMText`, a make/break race
 during a VM reboot, an operator clicking the VMConnect window with Shift held,
 an IDE stealing focus mid-send -- every character sent afterward inherits that
 modifier and lands shifted. The recognizable symptom is the test user arriving
@@ -248,7 +248,7 @@ settle budget applied AFTER the batch, so an explicit non-zero value asks the
 guest to drain before the next action while the default is minimal pacing.
 
 **On ARM64 it must not.** An ARM64 Hyper-V guest receives *nothing* from a
-batched payload. `TypeScancodes` returns 0, `Send-Text` reports success, and the
+batched payload. `TypeScancodes` returns 0, `Send-VMText` reports success, and the
 guest's console shows an empty line -- so a username, a password and a command
 all arrive as a bare Enter, which reads downstream as a wrong credential or a
 prompt that would not advance. Single-key sends work on the same host and the
@@ -279,10 +279,10 @@ mid-payload and a latched modifier really would upshift the rest of it.
 ## The registry API
 
 ```
-Register-HostIOProvider   -HostType -Action -Implementation
-Test-HostIOActionAvailable -HostType -Action
-Invoke-HostIOAction        -HostType -Action -Arguments
-Get-HostIOProviderMatrix   # @{ host.X.Y = @('Send-Key','Send-Text',...) }
+Register-HostIOProvider   -HostPlatform -Action -Implementation
+Test-HostIOActionAvailable -HostPlatform -Action
+Invoke-HostIOAction        -HostPlatform -Action -Arguments
+Get-HostIOProviderMatrix   # @{ host.X.Y = @('Send-VMKey','Send-VMText',...) }
 Clear-HostIOProvider       # for tests
 ```
 
@@ -302,11 +302,11 @@ Each `Implementation` is a `param([hashtable]$a)` script block returning
    `Test.SequenceEngine.psm1`:
 
    ```powershell
-   Register-HostIOProvider -HostType 'host.your.new.host' -Action 'Send-Key' -Implementation {
+   Register-HostIOProvider -HostPlatform 'host.your.new.host' -Action 'Send-VMKey' -Implementation {
        param([hashtable]$a)
        return (Send-KeyYourNewHost -VMName $a.VMName -KeyName $a.KeyName)
    }
-   # ... and Send-Text, Send-Click as applicable
+   # ... and Send-VMText, Send-VMClick as applicable
    ```
 3. The startup capability matrix picks up the new registration;
    sequences referencing actions your backend does not implement
@@ -320,7 +320,7 @@ Each `Implementation` is a `param([hashtable]$a)` script block returning
 2. Implement per supported host.
 3. Register each implementation.
 4. Register the verb in
-   [`Test.SequenceAction`](../test/modules/Test.SequenceAction.psm1)
+   [`Test.Action`](../test/modules/Test.Action.psm1)
    with its `-HostIORequirement` so the
    [capability gate](test-harness.md#42d38664-000f) refuses cycles on hosts
    without a backend.
@@ -349,7 +349,7 @@ survive `-Force` re-imports and cross-module eviction.
 
 `New-YurunaRegistry` records each registry's name, anchor and live store in
 `$global:__YurunaRegistryDirectory`. An entry point such as
-`Invoke-TestProject -WhatIf` imports its modules before asking whether to act.
+`Invoke-ProjectCycle -WhatIf` imports its modules before asking whether to act.
 The directory and its anchors exist only in process memory, so their
 `Set-Variable` calls use `-WhatIf:$false`. Skipping those writes would leave
 later registrations without a store.
@@ -366,19 +366,19 @@ per-host I/O backends consumed by the registry:
 - **Cached connections** -- `Get-HyperVKeyboard` +
   `script:CachedKb`/`KbVM`; `Connect-Vnc` / `Disconnect-Vnc` + the
   cached VNC handle.
-- **Send-Key backends** -- `Send-KeyHyperV` / `Send-KeyVnc` /
-  `Send-KeyUTM` / `Send-KeyKvm` / `Send-KeyAXUI`, plus `Send-ChordUTM`
+- **Send-VMKey backends** -- `Send-KeyHyperV` / `Send-KeyVnc` /
+  `Send-KeyUtm` / `Send-KeyKvm` / `Send-KeyAXUI`, plus `Send-ChordUtm`
   for the macOS modifier-chord path.
-- **Send-Text backends** -- `Send-TextHyperV` / `Send-TextVnc` /
-  `Send-TextUTM` / `Send-TextKvm` / `Send-TextAXUI`, plus the
+- **Send-VMText backends** -- `Send-TextHyperV` / `Send-TextVnc` /
+  `Send-TextUtm` / `Send-TextKvm` / `Send-TextAXUI`, plus the
   `Test-HardCharsInText` + `ConvertTo-ShellEscapedText` helpers used
-  only by `Send-TextUTM`.
-- **Send-Click backends** -- `Initialize-HyperVMouseType`,
+  only by `Send-TextUtm`.
+- **Send-VMClick backends** -- `Initialize-HyperVMouseType`,
   `Send-ClickHyperV`, `Send-ClickUtm`, `Send-ClickKvm`.
 - **Send-ScanCode** -- Hyper-V PS/2 scancode-burst primitive.
 
-`Test.SequenceEngine.psm1` exports the three dispatchers (`Send-Key`,
-`Send-Text`, `Send-Click`) and routes them through `Test.HostIO`'s
+`Test.SequenceEngine.psm1` exports the three dispatchers (`Send-VMKey`,
+`Send-VMText`, `Send-VMClick`) and routes them through `Test.HostIO`'s
 registry; the registered scriptblocks in the per-host
 `Test.HostIO.<Host>.psm1` modules call the bare backend names above,
 which resolve via the global session table once `Test.Transport` is
@@ -427,6 +427,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

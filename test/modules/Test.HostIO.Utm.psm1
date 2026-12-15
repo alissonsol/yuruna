@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 426707af-05ab-4e6d-8121-412be356d73b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,16 +22,16 @@
 Import-Module (Join-Path $PSScriptRoot 'Test.HostIO.psm1')   -Force -DisableNameChecking -Global
 Import-Module (Join-Path $PSScriptRoot 'Test.Transport.psm1') -Force -DisableNameChecking -Global
 
-# --- REGION: Register Send-Key
-Register-HostIOProvider -HostType 'host.macos.utm' -Action 'Send-Key' -Implementation {
+# --- REGION: Register Send-VMKey
+Register-HostIOProvider -HostPlatform 'host.macos.utm' -Action 'Send-VMKey' -Implementation {
     param([hashtable]$a)
     $vncOk = Send-KeyVnc -VMName $a.VMName -KeyName $a.KeyName
     if ($vncOk) { return $true }
     Write-Debug "      VNC unavailable for key, falling back to AppleScript"
-    return (Send-KeyUTM -VMName $a.VMName -KeyName $a.KeyName)
+    return (Send-KeyUtm -VMName $a.VMName -KeyName $a.KeyName)
 }
-# --- REGION: Register Send-Text
-Register-HostIOProvider -HostType 'host.macos.utm' -Action 'Send-Text' -Implementation {
+# --- REGION: Register Send-VMText
+Register-HostIOProvider -HostPlatform 'host.macos.utm' -Action 'Send-VMText' -Implementation {
     param([hashtable]$a)
     $vncOk = Send-TextVnc -VMName $a.VMName -Text $a.Text -CharDelayMs $a.CharDelayMs
     if ($vncOk) { return $true }
@@ -42,21 +42,21 @@ Register-HostIOProvider -HostType 'host.macos.utm' -Action 'Send-Text' -Implemen
     if ($delivered -ge $a.Text.Length) { return $true }
     if ($delivered -eq 0) {
         Write-Debug "      VNC unavailable for text, falling back to JXA/CGEvent"
-        return (Send-TextUTM -VMName $a.VMName -Text $a.Text -CharDelayMs $a.CharDelayMs -ShellEscape:([bool]$a.ShellEscape))
+        return (Send-TextUtm -VMName $a.VMName -Text $a.Text -CharDelayMs $a.CharDelayMs -ShellEscape:([bool]$a.ShellEscape))
     }
     Write-Debug "      VNC failed after $delivered of $($a.Text.Length) characters, typing the rest via JXA/CGEvent"
     if (-not $a.ShellEscape) {
-        return (Send-TextUTM -VMName $a.VMName -Text $a.Text.Substring($delivered) -CharDelayMs $a.CharDelayMs)
+        return (Send-TextUtm -VMName $a.VMName -Text $a.Text.Substring($delivered) -CharDelayMs $a.CharDelayMs)
     }
     # The escape wrapper is a command of its own, so it can only start a line:
     # spliced after half a line it would join that half. The partial line is
     # erased with Ctrl-U and the text retyped from its start. VNC has no key
     # for a newline, so nothing it typed was submitted.
-    if (-not (Send-KeyUTM -VMName $a.VMName -KeyName 'CtrlU')) { return $false }
-    return (Send-TextUTM -VMName $a.VMName -Text $a.Text -CharDelayMs $a.CharDelayMs -ShellEscape)
+    if (-not (Send-KeyUtm -VMName $a.VMName -KeyName 'CtrlU')) { return $false }
+    return (Send-TextUtm -VMName $a.VMName -Text $a.Text -CharDelayMs $a.CharDelayMs -ShellEscape)
 }
-# --- REGION: Register Send-Click
-Register-HostIOProvider -HostType 'host.macos.utm' -Action 'Send-Click' -Implementation {
+# --- REGION: Register Send-VMClick
+Register-HostIOProvider -HostPlatform 'host.macos.utm' -Action 'Send-VMClick' -Implementation {
     param([hashtable]$a)
     # This backend presses and releases the left button only. Another kind is
     # refused before anything is sent, as a fault no retry can repair; the

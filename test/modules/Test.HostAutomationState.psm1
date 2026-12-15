@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4292f906-bf44-485f-9134-f35f5dced880
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -84,14 +84,14 @@ function Get-HostAutomationStatePath {
 
     if (-not $env:YURUNA_RUNTIME_DIR) {
         if (-not (Get-Command Initialize-YurunaRuntimeDir -ErrorAction SilentlyContinue)) {
-            Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDir.psm1') -Global -Force -DisableNameChecking -Verbose:$false
+            Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDirectory.psm1') -Global -Force -DisableNameChecking -Verbose:$false
         }
         [void](Initialize-YurunaRuntimeDir)
     }
     return (Join-Path $env:YURUNA_RUNTIME_DIR 'host.pre-automation.json')
 }
 
-function Get-HostOsVersionStamp {
+function Get-HostOSVersionStamp {
 <#
 .SYNOPSIS
     This host's operating-system identity, in the shape the capture records it.
@@ -202,7 +202,7 @@ function Read-HostAutomationState {
     }
 }
 
-function New-HostAutomationKnob {
+function New-HostAutomationSetting {
 <#
 .SYNOPSIS
     One captured knob: what it was, and whether it existed at all.
@@ -246,12 +246,12 @@ function Invoke-CaptureRead {
     try {
         $value = & $Reader
         if ($null -eq $value -or ($value -is [string] -and [string]::IsNullOrWhiteSpace($value))) {
-            return (New-HostAutomationKnob -Name $Name -Present $false)
+            return (New-HostAutomationSetting -Name $Name -Present $false)
         }
-        return (New-HostAutomationKnob -Name $Name -Value $value)
+        return (New-HostAutomationSetting -Name $Name -Value $value)
     } catch {
         Write-Verbose "capture '$Name': $($_.Exception.Message)"
-        return (New-HostAutomationKnob -Name $Name -Present $false -Note (Format-YurunaOperatorMessage -Key 'runner.operator_a26e642cab079303' -Arguments @{ message = "$($_.Exception.Message)" }))
+        return (New-HostAutomationSetting -Name $Name -Present $false -Note (Format-YurunaOperatorMessage -Key 'runner.operator_a26e642cab079303' -Arguments @{ message = "$($_.Exception.Message)" }))
     }
 }
 
@@ -590,7 +590,7 @@ function Get-WindowsPreAutomationState {
     $note = if ($resumeValues) { $resumeValues.Detail } else { $resumeLock['note'] }
     foreach ($scheme in @('AC', 'DC')) {
         $value = if ($resumeValues) { $resumeValues.$scheme }
-        $knobs["powercfg/CONSOLELOCK-$scheme"] = New-HostAutomationKnob -Name "powercfg CONSOLELOCK ($scheme)" `
+        $knobs["powercfg/CONSOLELOCK-$scheme"] = New-HostAutomationSetting -Name "powercfg CONSOLELOCK ($scheme)" `
             -Present ($null -ne $value) -Value $(if ($null -ne $value) { [string]$value }) -Note $note
     }
 
@@ -725,7 +725,7 @@ function Save-HostAutomationState {
     $doc = [ordered]@{
         schemaVersion = $script:HostAutomationStateSchemaVersion
         platform      = $Platform
-        os            = Get-HostOsVersionStamp
+        os            = Get-HostOSVersionStamp
         capturedUtc   = [datetime]::UtcNow.ToString('o')
         capturedBy    = $(if ($env:USER) { $env:USER } elseif ($env:USERNAME) { $env:USERNAME } else { 'unknown' })
         knobs         = $knobs
@@ -751,7 +751,7 @@ function Save-HostAutomationState {
     }
 }
 
-function Get-HostAutomationKnob {
+function Get-HostAutomationSetting {
 <#
 .SYNOPSIS
     One knob from a capture: @{ present; value }, or $null when the capture has
@@ -779,7 +779,7 @@ function Get-HostAutomationKnob {
     return $prop.Value
 }
 
-function Get-HostAutomationOsDrift {
+function Get-HostAutomationOSDrift {
 <#
 .SYNOPSIS
     One operator-readable line naming the operating-system change since this
@@ -818,7 +818,7 @@ function Get-HostAutomationOsDrift {
     try { $wasMajor = [int]$was.Major } catch { return $null }
     if ($wasMajor -le 0) { return $null }
 
-    $now = Get-HostOsVersionStamp
+    $now = Get-HostOSVersionStamp
     if ($now.Major -le 0)        { return $null }
     if ($now.Major -eq $wasMajor) { return $null }
 
@@ -854,7 +854,7 @@ function Assert-SafeToDisable {
     if (-not $RuntimeDir) {
         if (-not $env:YURUNA_RUNTIME_DIR) {
             if (-not (Get-Command Initialize-YurunaRuntimeDir -ErrorAction SilentlyContinue)) {
-                Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDir.psm1') -Global -Force -DisableNameChecking -Verbose:$false
+                Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDirectory.psm1') -Global -Force -DisableNameChecking -Verbose:$false
             }
             [void](Initialize-YurunaRuntimeDir)
         }
@@ -894,7 +894,7 @@ function Test-HostRestorePreviewOnly {
     try { return [bool]$Cmdlet.GetVariableValue('WhatIfPreference') } catch { return $false }
 }
 
-function Invoke-HostKnobRestore {
+function Restore-HostAutomationSetting {
 <#
 .SYNOPSIS
     Apply one captured knob, recording the outcome into the caller's restored /
@@ -934,7 +934,7 @@ function Invoke-HostKnobRestore {
         [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[string]]$Skipped
     )
 
-    $knob = Get-HostAutomationKnob -State $State -Name $Name
+    $knob = Get-HostAutomationSetting -State $State -Name $Name
     if (-not $knob) { $Skipped.Add("$Description (not captured)"); return }
 
     # ShouldProcess stays the primary gate -- it is what narrates a preview in
@@ -1117,7 +1117,7 @@ function Stop-YurunaServiceVMSet {
         [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[string]]$Restored,
         [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[string]]$Skipped
     )
-    foreach ($svc in @('CachingProxyService', 'StashService', 'PoolControlService', 'DownloadAgentService')) {
+    foreach ($svc in @('Cache', 'Stash', 'PoolControl', 'DownloadAgent')) {
         $relative = "test/service/Stop-${svc}VM.ps1"
         $script   = Join-Path $RepoRoot $relative
         if (-not (Test-Path -LiteralPath $script)) { $Skipped.Add("$relative not found"); continue }
@@ -1171,8 +1171,8 @@ function Write-DisableCommonEpilogue {
 
 Export-ModuleMember -Function ConvertFrom-YurunaPowerSettingIndex, Read-WindowsResumeLockSetting, Get-HostAutomationStatePath, Get-HostAutomationStateSchemaVersion,
     Test-HostRestorePreviewOnly, Read-HostAutomationState, Save-HostAutomationState,
-    Get-HostOsVersionStamp, Get-HostAutomationOsDrift,
+    Get-HostOSVersionStamp, Get-HostAutomationOSDrift,
     Get-LinuxPreAutomationState, Get-MacPreAutomationState, Get-WindowsPreAutomationState,
-    Get-LinuxAutomationGsetting, Get-HostAutomationKnob, Assert-SafeToDisable, Write-DisableManualStep,
-    Invoke-HostKnobRestore, Write-DisableReport, Get-PoolStorageManualTeardown,
+    Get-LinuxAutomationGsetting, Get-HostAutomationSetting, Assert-SafeToDisable, Write-DisableManualStep,
+    Restore-HostAutomationSetting, Write-DisableReport, Get-PoolStorageManualTeardown,
     Stop-YurunaServiceVMSet, Write-DisableCommonEpilogue

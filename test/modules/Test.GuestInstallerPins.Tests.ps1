@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 428b3db5-3681-402e-9563-08441a6397e3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -334,7 +334,7 @@ Describe 'The .NET installer runs only after it matches its digest on <Script>' 
 
 Describe 'The Windows .NET installer is the pinned commit, checked before it runs' {
     It 'uses the commit the manifest names and compares the digest before invoking the script' {
-        $win = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'guest/windows.11/windows.11.code.ps1'))
+        $win = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'guest/windows.11/Install-WindowsDevelopmentToolchain.ps1'))
         $commit = [regex]::Match($script:Versions, '(?m)^export YURUNA_DOTNET_INSTALL_COMMIT=([0-9a-f]{40})$').Groups[1].Value
         $commit | Should -Not -BeNullOrEmpty
         $win | Should -Match ([regex]::Escape("`$dotnetInstallCommit = '$commit'"))
@@ -389,7 +389,7 @@ Describe 'The version manifest carries a digest beside every downloaded artifact
         $script:Pins[$Name] | Should -MatchExactly '^[0-9a-f]{64}$'
     }
     It 'lists every version pin in the dependency checker, so a bump is reported' {
-        $checker = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'automation/Check-DependencyVersion.ps1'))
+        $checker = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'automation/Compare-DependencyVersion.ps1'))
         foreach ($key in @($script:Pins.Keys | Where-Object { $_ -match '_(VERSION|MINOR|MAJOR)$' })) {
             $checker | Should -Match ("Key = '" + [regex]::Escape($key) + "'") -Because "$key needs a pinned row"
         }

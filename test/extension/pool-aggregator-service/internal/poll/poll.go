@@ -189,7 +189,7 @@ type cycleTransition struct {
 // never stalls the handlers -- the same snapshot-then-push shape as evTarget.
 type presenceTarget struct{ hostID, baseURL, pool string }
 
-// PoolFor returns the host's advertised poolId (derived by the runner from
+// PoolFor returns the host's advertised poolID (derived by the runner from
 // pools.yml members[]) when known, else the aggregator's -pool flag default. This
 // is the per-host telemetry label, so each host's data accumulates under its real
 // pool from first probe. view is the locked pool view.
@@ -215,16 +215,16 @@ func (s *Poller) EvaluatePoolGate(view *poolstate.View, now time.Time) []inciden
 		healthy := false
 		if hv.Reachable {
 			switch hv.StatusCode() {
-			// running, pass, idle, pause-armed but still running, runner stopped,
+			// running, pass (including partial coverage), idle, pause-armed, stopped,
 			// runner lost mid-cycle. A stale fail behind a stopped or lost runner is
 			// not counted against the pool; a host that is genuinely failing is
 			// excluded by its open incident, which does not care what its current
 			// status reads.
-			case 1, 2, 4, 6, 7, 8, 10:
+			case 1, 2, 4, 6, 7, 8, 10, 11:
 				healthy = true
 			}
 		}
-		members = append(members, incident.Member{HostID: hv.HostId, Pool: s.PoolFor(view, hid), Healthy: healthy})
+		members = append(members, incident.Member{HostID: hv.HostID, Pool: s.PoolFor(view, hid), Healthy: healthy})
 	}
 	return view.EvaluateGate(members, now)
 }
@@ -330,7 +330,7 @@ func DistinctClientIPs(logPath string, window time.Duration, now time.Time, maxB
 // Once discovers + refreshes the pool. Candidate IPs = recent squid-log
 // client IPs UNION the last-known IP of every host already in the view (so an
 // idle host stays live). Each candidate is probed for /runtime/status.json;
-// responders are keyed by their stable hostId. Hosts not refreshed this tick are
+// responders are keyed by their stable hostID. Hosts not refreshed this tick are
 // marked unreachable but kept until hostTtl.
 func (s *Poller) Once(client *http.Client, squidLog, lokiURL string, now time.Time) {
 	cand := map[string]bool{}
@@ -363,7 +363,7 @@ func (s *Poller) Once(client *http.Client, squidLog, lokiURL string, now time.Ti
 		errMsg     string              // nonempty when the probe failed: the reason, keyed onto the unreachable host's LastError
 		version    string              // framework VERSION ("" = not fetched this poll; caller keeps prior)
 		regOK      bool                // host.registration.json was fetched + parsed this poll
-		poolID     string              // poolId from the registration record ("" = unpooled/not-yet-derived)
+		poolID     string              // poolID from the registration record ("" = unpooled/not-yet-derived)
 		poolGuid   string              // poolGuid from the registration record ("" = unpooled/not-yet-derived)
 		gating     *gatingPolicy       // authored gating policy from the record (nil = pool did not author one)
 		activeExt  []string            // extension areas the host is actively running (registration activeExtensions)
@@ -391,10 +391,10 @@ func (s *Poller) Once(client *http.Client, squidLog, lokiURL string, now time.Ti
 			sem <- struct{}{}
 			defer func() { <-sem }()
 			base := fmt.Sprintf("http://%s:%d", ip, s.hostServicePort)
-			if st, body, err := hostpoll.FetchStatus(client, base); err == nil && st != nil && st.HostId != "" {
-				pr := &probeResult{ip: ip, st: st, ring: s.ring.ReadRows(st.HostId, body)}
+			if st, body, err := hostpoll.FetchStatus(client, base); err == nil && st != nil && st.HostID != "" {
+				pr := &probeResult{ip: ip, st: st, ring: s.ring.ReadRows(st.HostID, body)}
 				// Best-effort: learn the host's pool + gating policy from its
-				// registration record. A transient miss keeps the prior poolId +
+				// registration record. A transient miss keeps the prior poolID +
 				// gating (handled at apply time).
 				if pid, pguid, g, ext, tgt, rerr := FetchRegistration(client, base); rerr == nil {
 					pr.regOK, pr.poolID, pr.poolGuid, pr.gating, pr.activeExt, pr.extTargets = true, pid, pguid, g, ext, tgt
@@ -438,8 +438,8 @@ func (s *Poller) Once(client *http.Client, squidLog, lokiURL string, now time.Ti
 			} else {
 				// Probe did not yield a usable status (st stays nil): record WHY so the
 				// unreachable pass can surface it on the host whose last-known IP this
-				// was. A 200 with no hostId is a probe failure too (not a pool member).
-				msg := "status probe returned no hostId"
+				// was. A 200 with no hostID is a probe failure too (not a pool member).
+				msg := "status probe returned no hostID"
 				if err != nil {
 					msg = err.Error()
 				}
@@ -483,14 +483,14 @@ func (s *Poller) Once(client *http.Client, squidLog, lokiURL string, now time.Ti
 				continue // slot never filled (should not happen: every candidate writes one)
 			}
 			if r.st == nil {
-				// Probe failed (or a 200 without a hostId): not a live member this tick.
+				// Probe failed (or a 200 without a hostID): not a live member this tick.
 				// Remember the reason for the unreachable pass; do not refresh.
 				if r.errMsg != "" {
 					ipErr[r.ip] = r.errMsg
 				}
 				continue
 			}
-			hid := r.st.HostId
+			hid := r.st.HostID
 			hv := view.EnsureHost(hid)
 			if hv == nil {
 				continue // a retired identity: it never regains a live row after handover
@@ -512,7 +512,7 @@ func (s *Poller) Once(client *http.Client, squidLog, lokiURL string, now time.Ti
 				ringChanged = true
 			}
 			// Keep the prior version on a transient VERSION miss (it is stable; a blank
-			// must not wipe a known value, the same shape as the poolId guard below).
+			// must not wipe a known value, the same shape as the poolID guard below).
 			if r.version != "" {
 				hv.Version = r.version
 			}
@@ -537,18 +537,18 @@ func (s *Poller) Once(client *http.Client, squidLog, lokiURL string, now time.Ti
 			} else if r.parkedOK {
 				hv.StepPauseReached = r.stepParked
 			}
-			// Update the advertised poolId only when the registration probe succeeded,
+			// Update the advertised poolID only when the registration probe succeeded,
 			// so a transient registration miss never wipes a known pool (and a host that
-			// genuinely left a pool clears it: its record now carries poolId="").
+			// genuinely left a pool clears it: its record now carries poolID="").
 			if r.regOK {
-				hv.PoolId = r.poolID
+				hv.PoolID = r.poolID
 				hv.PoolGuid = r.poolGuid
 				// Active extension areas this host runs (e.g. stash-service) -> the
 				// Extension hosts table. Refreshed from registration each successful poll;
 				// a transient registration miss keeps the prior set (handled by the regOK
-				// gate, same as poolId).
+				// gate, same as poolID).
 				hv.ActiveExtensions = r.activeExt
-				// Per-area deep-link URLs (e.g. the stash-service VM UI) the host advertises ->
+				// Per-area deep-link URLs (e.g. the stash VM UI) the host advertises ->
 				// the Extension cell's /go/stash. Same regOK gate as ActiveExtensions, so a
 				// transient registration miss keeps the prior set rather than blanking it.
 				hv.ExtensionTargets = r.extTargets
@@ -684,10 +684,10 @@ func (s *Poller) WithFreshConnections(squidLog, lokiURL string, now time.Time) {
 	s.Once(client, squidLog, lokiURL, now)
 }
 
-// FetchRegistration reads a host's poolId, poolGuid, optional gating policy,
+// FetchRegistration reads a host's poolID, poolGuid, optional gating policy,
 // active extension areas and per-area extension targets from
 // /runtime/host.registration.json. Any failure returns zero values and the
-// error; poolId "" is a successful read of an unpooled host. Gating is nil when
+// error; poolID "" is a successful read of an unpooled host. Gating is nil when
 // the pool authored none, and a partial block is completed with the schema
 // defaults.
 // See https://yuruna.link/42c29d04-0017.
@@ -719,7 +719,7 @@ func FetchRegistration(client *http.Client, base string) (string, string, *gatin
 // an address without one.
 const DefaultSyzygyServicePort = 8081
 
-// syzygyHostIDRE is the hostId spelling a Syzygy service must answer with:
+// syzygyHostIDRE is the hostID spelling a Syzygy service must answer with:
 // the undashed, lowercase 32-hex form every host identifier is keyed on.
 var syzygyHostIDRE = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
@@ -797,16 +797,16 @@ func ReadSyzygyHostEnv(path string) (addr SyzygyAddress, configured bool, err er
 }
 
 // syzygyIdentityProblem reports why id is not the Syzygy host.env expects,
-// or "" when it is: the Syzygy service, a well-formed hostId, and the
+// or "" when it is: the Syzygy service, a well-formed hostID, and the
 // builder's host ID when host.env names one.
 func syzygyIdentityProblem(id hostpoll.SyzygyIdentity, expectedHostID string) string {
 	switch {
 	case id.Service != hostpoll.SyzygyServiceName:
 		return fmt.Sprintf("syzygy.json names service %q, not %q", id.Service, hostpoll.SyzygyServiceName)
 	case !syzygyHostIDRE.MatchString(id.HostID):
-		return fmt.Sprintf("syzygy.json hostId %q is not 32 lowercase hex", id.HostID)
+		return fmt.Sprintf("syzygy.json hostID %q is not 32 lowercase hex", id.HostID)
 	case expectedHostID != "" && id.HostID != expectedHostID:
-		return fmt.Sprintf("syzygy.json hostId %s is not YURUNA_HOST_ID %s", id.HostID, expectedHostID)
+		return fmt.Sprintf("syzygy.json hostID %s is not YURUNA_HOST_ID %s", id.HostID, expectedHostID)
 	}
 	return ""
 }

@@ -6,7 +6,7 @@ Deployment Tools for `oscdimg.exe`), VM sizing, and connectivity.
 ## 1) Get the image
 
 The Windows 11 ISO has no stable direct download URL.
-[`Get-Image.ps1`](./Get-Image.ps1) first tries an automated download; if that fails, it prints instructions to download from
+[`Initialize-GuestImage.ps1`](./Initialize-GuestImage.ps1) first tries an automated download; if that fails, it prints instructions to download from
 [Microsoft](https://www.microsoft.com/software-download/windows11) into
 the Hyper-V default VHDX folder; any `Win11*.iso` there is renamed
 automatically. Microsoft publishes the two architectures on separate
@@ -15,12 +15,12 @@ prints the ARM64 page and its choices instead -- the file name it saves
 to is the same either way.
 
 ```
-.\Get-Image.ps1
+.\Initialize-GuestImage.ps1
 ```
 
 ## 2) Create the VM
 
-[`New-VM.ps1`](./New-VM.ps1) creates a Gen 2 VM (12 GB RAM, max(4, host
+[`New-GuestVM.ps1`](./New-GuestVM.ps1) creates a Gen 2 VM (12 GB RAM, max(4, host
 cores / 2) virtual processors (nested virtualization is opt-in), UEFI + Secure
 Boot with the Microsoft Windows template, Yuruna-External vSwitch when
 available -- falls back to the Hyper-V Default Switch, virtual TPM), mounts the
@@ -29,9 +29,14 @@ and enables Guest Service Interface. It then starts the VM and sends Space
 directly to its virtual keyboard during the initial DVD boot prompt. No
 manual keypress or test runner is required. Open VMConnect to view the install.
 
+The Windows seed DVD (`OEMDRV`) uses Joliet so the first-logon script can read
+`Resolve-YurunaHostAddress.ps1` by its full name. The name exceeds
+[Oscdimg's 30-character ISO 9660 limit](https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/oscdimg-command-line-options?view=windows-11).
+Linux cloud-init DVDs (`cidata`) keep their ISO 9660 names.
+
 ```
-.\New-VM.ps1                   # default hostname windows11-01
-.\New-VM.ps1 -VMName myhost
+.\New-GuestVM.ps1                   # default hostname windows11-01
+.\New-GuestVM.ps1 -VMName myhost
 ```
 
 The autounattend sets locale `en-US`, keyboard `en-US`, UEFI/GPT, and
@@ -52,6 +57,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../README.md)

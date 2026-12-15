@@ -12,7 +12,11 @@ consistência com o código-fonte ao alterar os blocos correspondentes.
 
 <a id="automationcheck-dependencyversionps1-host-tool-floors-from-yurunarequirementyml"></a>
 
-## automation/Check-DependencyVersion.ps1: Versões mínimas das ferramentas do hospedeiro em Yuruna.Requirement.yml
+<a id="automationcheck-dependencyversionps1-versões-mínimas-das-ferramentas-do-hospedeiro-em-yurunarequirementyml"></a>
+
+<a id="automationcompare-softwaredependencyversionps1-versões-mínimas-das-ferramentas-do-hospedeiro-em-yurunarequirementyml"></a>
+
+## automation/Compare-DependencyVersion.ps1: Versões mínimas das ferramentas do hospedeiro em Yuruna.Requirement.yml
 
 Versões mínimas das ferramentas do hospedeiro em Yuruna.Requirement.yml. São as
 versões usadas para verificar um hospedeiro, não as versões que algo instala;
@@ -55,7 +59,9 @@ foi concluída quando isto é executado, portanto nada aqui pode fazê-la falhar
 
 <a id="automationwindows-guest-bootstrapps1-git-does-not-read-gh_token----that-name-is-a-gh1-convention----so-the-token"></a>
 
-## automation/windows-guest-bootstrap.ps1: git NÃO lê GH_TOKEN -- esse nome é uma convenção de gh(1) -- portanto o token
+<a id="automationwindows-guest-bootstrapps1-git-não-lê-gh_token----esse-nome-é-uma-convenção-de-gh1----portanto-o-token"></a>
+
+## automation/Initialize-WindowsGuest.ps1: git NÃO lê GH_TOKEN -- esse nome é uma convenção de gh(1) -- portanto o token
 
 git NÃO lê GH_TOKEN -- esse nome é uma convenção de gh(1) -- portanto o token
 sozinho deixa um `git clone` de repositório privado solicitando um nome de
@@ -77,7 +83,11 @@ usada para o token abaixo: um comando SSH não interativo não lê nenhum perfil
 
 <a id="automationyuruna-host-locateps1-how-hard-to-press-the-directory-once-the-baked-coordinate-is-dead"></a>
 
-## automation/yuruna-host-locate.ps1: Quanto insistir no diretório depois que a coordenada incorporada deixa de funcionar
+<a id="automationyuruna-host-locateps1-quanto-insistir-no-diretório-depois-que-a-coordenada-incorporada-deixa-de-funcionar"></a>
+
+<a id="automationresolve-guestreachablehostaddressps1-quanto-insistir-no-diretório-depois-que-a-coordenada-incorporada-deixa-de-funcionar"></a>
+
+## automation/Resolve-YurunaHostAddress.ps1: Quanto insistir no diretório depois que a coordenada incorporada deixa de funcionar
 
 Quanto insistir no diretório depois que a coordenada incorporada deixa de
 funcionar. O diretório recebe o novo endereço do hospedeiro do próprio
@@ -91,7 +101,11 @@ uma exceção, porque nada neste arquivo pode lançar uma exceção para seu cha
 
 <a id="4213a0b3-0006"></a>
 
-## automation/yuruna-host-locate.ps1: Invoke-YurunaHostLocate
+<a id="automationyuruna-host-locateps1-invoke-yurunahostlocate"></a>
+
+<a id="automationresolve-guestreachablehostaddressps1-invoke-yurunahostlocate"></a>
+
+## automation/Resolve-YurunaHostAddress.ps1: Invoke-YurunaHostLocate
 
 O diretório recebe um novo endereço do hospedeiro; portanto, consultar no
 instante em que o hospedeiro é renumerado retorna o endereço que acabou de
@@ -122,7 +136,7 @@ condição de resources.output.yml abaixo é a verdadeira pré-condição.
 ## automation/Yuruna.Clear.psm1: Clear-Configuration
 
 Os nomes dos recursos implantados são as chaves de nível superior de
-resources.output.yml, exceto globalVariables: Set-Resource grava esse mapa e
+resources.output.yml, exceto globalVariables: Deploy-Resource grava esse mapa e
 um bloco `<resourceName>: <tofu outputs>` antes de aplicar cada recurso sob
 sua responsabilidade. Não existe uma lista `resources:` aqui -- esse formato
 pertence ao resources.yml de entrada, e lê-lo não encontraria nada
@@ -143,7 +157,7 @@ do hospedeiro. Os padrões são definidos aqui, em vez de por chamador, pela
 mesma razão dos corpos dos scripts: todo seed quer a mesma resposta, e uma
 cópia por chamador é uma oportunidade por chamador de gerar um convidado que
 não consegue encontrar o caminho de volta. Um chamador com uma resposta melhor
-ainda prevalece -- os seeds das VMs de serviço passam um hostId já resolvido.
+ainda prevalece -- os seeds das VMs de serviço passam um hostID já resolvido.
 
 Ambas são lidas do ambiente disponível, em vez de resolvidas pelos módulos
 do ambiente de testes que as detêm, mantendo esta dependência terminal livre
@@ -191,11 +205,11 @@ um pwsh filho cujo diretório de trabalho É essa pasta do hospedeiro -- o mesmo
 shell que um operador obtém ao usar cd para entrar nela e chamar ./<name>.ps1
 manualmente. A localização do próprio chamador é restaurada na saída.
 
-A detecção de hospedeiro NÃO é reimplementada aqui. Get-HostType / Get-HostFolder
+A detecção de hospedeiro NÃO é reimplementada aqui. Get-HostPlatform / Get-HostDriverPath
 (test/modules/Test.HostDetection.psm1) são a única definição usada na resolução
 por todo o ambiente de testes; este módulo os importa sob demanda e nunca
 mantém uma segunda cópia, porque uma segunda cópia é uma segunda resposta
-no dia em que um novo tipo de hospedeiro é adicionado.
+no dia em que uma nova plataforma de hospedeiro é adicionada.
 
 Nada aqui é específico dos quatro scripts que o usam hoje: -ScriptName aceita
 qualquer script existente em todas (ou algumas) das pastas de hospedeiro.
@@ -302,7 +316,9 @@ espelhando a deduplicação de resources.yml.
 
 <a id="testmodulesinvoke-poolstoragedrainps1-drenagem-única-de-poolstorage-executada-manualmente"></a>
 
-## test/modules/Invoke-PoolStorageDrain.ps1: Replicação manual para o armazenamento do grupo
+<a id="testmodulesinvoke-poolstoragedrainps1-replicação-manual-para-o-armazenamento-do-grupo"></a>
+
+## test/modules/Invoke-PoolReplicationWorker.ps1: Replicação manual para o armazenamento do grupo
 
 A replicação manual para o armazenamento do grupo copia a
 fila de pastas de ciclos ainda não arquivadas para o compartilhamento SMB opcional
@@ -311,7 +327,7 @@ ciclo, instância única por um arquivo de bloqueio adquirido pelo orquestrador.
 ambiente (YURUNA_CONFIG_PATH / YURUNA_RUNTIME_DIR / YURUNA_LOG_DIR) vem de quem a
 chama; HostID é passado (com uma alternativa).
 
-O executor não usa este script: ele chama Invoke-PoolStorageDrain no mesmo
+O executor não usa este script: ele chama Invoke-PoolStorageReplication no mesmo
 processo no fim do ciclo, nos dois modos, enquanto o ciclo mantém o
 compartilhamento montado. O script respeita o modo indicado pela configuração --
 -MoveLogs é resolvido da configuração aqui para que uma execução manual não
@@ -347,12 +363,14 @@ processo não depende de EOF no pipe.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-resolve-paths"></a>
 
-## test/modules/Invoke-TestRunnerInnerLoop.ps1: Resolução de caminhos
+<a id="testmodulesinvoke-testrunnerinnerloopps1-resolução-de-caminhos"></a>
 
-O conjunto de módulos do tipo Inner inclui Test.SingleInstance, Test.YurunaDir,
+## test/modules/Invoke-InnerRunner.ps1: Resolução de caminhos
+
+O conjunto de módulos do tipo Inner inclui Test.SingleInstance, Test.YurunaDirectory,
 Test.Extension, Test.HostContract, Test.Status, Test.Notify, Test.Provenance,
-Test.Start-GuestOS, Test.Start-GuestWorkload, Test.Log, Test.SequencePlanner,
-Test.CachingProxyService, Test.Perf, Test.HostIO, Test.Capability e Test.Transport.
+Test.GuestStartup, Test.GuestWorkload, Test.Log, Test.SequencePlanner,
+Test.CachingProxy, Test.Performance, Test.HostIO, Test.Capability e Test.Transport.
 Um auxiliar carrega tanto os módulos de bootstrap inicial quanto os módulos
 de trabalho por ciclo, substituindo listas inline de Import-Module em cada
 ponto. Test.Prelude.psm1 define o conjunto canônico; o executor interno o
@@ -364,13 +382,15 @@ atualização no meio do ciclo.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-resolve-paths-1"></a>
 
-## test/modules/Invoke-TestRunnerInnerLoop.ps1: Proteção de instância única
+<a id="testmodulesinvoke-testrunnerinnerloopps1-proteção-de-instância-única"></a>
+
+## test/modules/Invoke-InnerRunner.ps1: Proteção de instância única
 
 Defensivo: se outro Start-TestRunner.ps1 (o externo) estiver em execução,
 encerre-o e remova as VMs de teste abandonadas. O caminho normal de chamada é
 o executor externo iniciar ESTE interno com YURUNA_RUNNER_RELAUNCH=1 -- nesse
 caso, todo este bloco é ignorado (o externo detém o pidfile). Este ramo só é
-executado quando um operador invoca modules/Invoke-TestRunnerInnerLoop.ps1
+executado quando um operador invoca modules/Invoke-InnerRunner.ps1
 diretamente (o que não deveria fazer -- ele fica em modules/ por esse motivo,
 mas a proteção é a rede de segurança quando isso acontece).
 Implementação compartilhada em Test.SingleInstance.psm1 -- a mesma lógica de
@@ -382,7 +402,9 @@ interno). Importado pelo tipo Inner no início do arquivo.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-inner-pid--heartbeat"></a>
 
-## test/modules/Invoke-TestRunnerInnerLoop.ps1: PID interno + heartbeat
+<a id="testmodulesinvoke-testrunnerinnerloopps1-pid-interno--heartbeat"></a>
+
+## test/modules/Invoke-InnerRunner.ps1: PID interno + heartbeat
 
 Arquivo complementar de runner.heartbeat. O runner.heartbeat, acionado por
 um timer do pool de threads, comprova atividade no nível do processo, mas
@@ -398,7 +420,9 @@ da execução da primeira etapa da sequência.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-inner-pid--heartbeat-1"></a>
 
-## test/modules/Invoke-TestRunnerInnerLoop.ps1: PID interno + heartbeat
+<a id="testmodulesinvoke-testrunnerinnerloopps1-pid-interno--heartbeat-1"></a>
+
+## test/modules/Invoke-InnerRunner.ps1: PID interno + heartbeat
 
 inner.pid: arquivo temporário atômico + renomeação pelo auxiliar compartilhado
 de arquivos de estado, para que uma falha durante a gravação não deixe um PID
@@ -421,7 +445,9 @@ exata que um reparo do hospedeiro verifica antes de poder retomar este interno.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-inner-pid--heartbeat-2"></a>
 
-## test/modules/Invoke-TestRunnerInnerLoop.ps1: Contrato de execução autônoma
+<a id="testmodulesinvoke-testrunnerinnerloopps1-contrato-de-execução-autônoma"></a>
+
+## test/modules/Invoke-InnerRunner.ps1: Contrato de execução autônoma
 
 O processo de execução do ciclo inicia este interno com `Process.Start`, sem
 redirecionamento dos fluxos padrão; portanto, o interno herda o terminal de
@@ -439,18 +465,20 @@ o limite de runner.phase abaixo é o que converte esse bloqueio em um
 encerramento rápido e atribuível, em vez de 45 minutos de silêncio verde.
 
 YURUNA_NONINTERACTIVE normalmente é herdado do executor externo; defina-o aqui
-também para que um interno invocado diretamente (modules/Invoke-TestRunnerInnerLoop.ps1
+também para que um interno invocado diretamente (modules/Invoke-InnerRunner.ps1
 executado manualmente) receba o mesmo contrato, em vez de outro que possa travar.
 
 <a id="4213a0b3-0019"></a>
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-the-inner-kind-import-set-covers-testhostcontract-teststatus-testnotify"></a>
 
-## test/modules/Invoke-TestRunnerInnerLoop.ps1: O conjunto de importações do tipo Inner cobre Test.HostContract, Test.Status, Test.Notify,
+<a id="testmodulesinvoke-testrunnerinnerloopps1-o-conjunto-de-importações-do-tipo-inner-cobre-testhostcontract-teststatus-testnotify"></a>
+
+## test/modules/Invoke-InnerRunner.ps1: O conjunto de importações do tipo Inner cobre Test.HostContract, Test.Status, Test.Notify,
 
 O conjunto de importações do tipo Inner cobre Test.HostContract, Test.Status,
-Test.Notify, Test.Provenance, Test.Start-GuestOS, Test.Start-GuestWorkload, Test.Log,
-Test.SequencePlanner, Test.CachingProxyService, Test.Perf, Test.HostIO,
+Test.Notify, Test.Provenance, Test.GuestStartup, Test.GuestWorkload, Test.Log,
+Test.SequencePlanner, Test.CachingProxy, Test.Performance, Test.HostIO,
 Test.Capability, Test.Transport (mais as importações de bootstrap inicial).
 A passagem no início do arquivo por Initialize-YurunaEntryPointModuleSet -For
 Inner carrega esse conjunto uma vez. O executor externo despacha novos processos
@@ -462,14 +490,16 @@ um laço de atualização no mesmo processo.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-read-config-syncs-against-template-first"></a>
 
-## test/modules/Invoke-TestRunnerInnerLoop.ps1: Barreira de configuração antes do ciclo
+<a id="testmodulesinvoke-testrunnerinnerloopps1-barreira-de-configuração-antes-do-ciclo"></a>
+
+## test/modules/Invoke-InnerRunner.ps1: Verificação de configuração antes do ciclo
 
 Uma barreira, no início do ciclo, antes de qualquer trabalho no hospedeiro:
 o executor externo verifica uma vez na inicialização, mas depois executa
 ciclos por dias, portanto uma verificação apenas na inicialização não diz
 nada sobre uma configuração -- ou uma credencial GitHub -- que deixou de
 funcionar na nona hora. Validar aqui significa que um ciclo incapaz de ter
-sucesso é recusado nos primeiros segundos, com o bloco FAILURES de Test-Config
+sucesso é recusado nos primeiros segundos, com o bloco FAILURES de Test-RunnerConfig
 indicando o que corrigir, em vez de surgir depois como uma falha opaca de
 etapa no meio das construções de VMs do laboratório.
 
@@ -486,7 +516,9 @@ ciclo comum verifica novamente.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-held-control-barrier"></a>
 
-## test/modules/Invoke-TestRunnerInnerLoop.ps1: Admissão de VMs concorrentes
+<a id="testmodulesinvoke-testrunnerinnerloopps1-admissão-de-vms-concorrentes"></a>
+
+## test/modules/Invoke-InnerRunner.ps1: Admissão de VMs concorrentes
 
 Dois ciclos em um conjunto de VMs corrompem um ao outro, portanto um ciclo só
 inicia em um hospedeiro comprovadamente livre de outros convidados. Em algumas
@@ -508,7 +540,9 @@ saída "cannot run", com a razão em vm-admission.json para o executor externo i
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-barreira-de-rede-de-convidados-do-host-no-início-do-ciclo"></a>
 
-## test/modules/Invoke-TestRunnerInnerLoop.ps1: Barreira de rede de convidados do hospedeiro no início do ciclo
+<a id="testmodulesinvoke-testrunnerinnerloopps1-barreira-de-rede-de-convidados-do-hospedeiro-no-início-do-ciclo"></a>
+
+## test/modules/Invoke-InnerRunner.ps1: Barreira de rede de convidados do hospedeiro no início do ciclo
 
 Um objeto de switch virtual sobrevive à sua associação de uplink após uma
 reinicialização do hospedeiro, portanto a sobrevivência do objeto não comprova
@@ -520,7 +554,7 @@ informada aqui -- no início do ciclo --, em vez de ser deduzida de uma frota
 de falhas idênticas de convidados um quarto de hora depois.
 
 Informa; quase nunca recusa. Um hospedeiro que ainda tenha QUALQUER caminho
-utilizável (um vSwitch External funcional ou um endereço Default Switch --
+utilizável (um comutador externo do Hyper-V funcional ou um endereço Default Switch --
 NAT + DHCP, o estado estável permanente de todo hospedeiro Wi-Fi aqui) executa
 o ciclo inteiro pelo caminho disponível e PASSA; a barreira de notificações
 transforma uma degradação persistente em um alerta por sequência de ocorrências,
@@ -543,7 +577,9 @@ preâmbulo a encerre.
 
 <a id="testmodulestestrunnerinnerlooppsm1-par-de-host-degradado---runtimehost-networktxt--host-networkjson"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Par de hospedeiro degradado -> runtime/host-network.txt + host-network.json
+<a id="testmodulestestrunnerinnerlooppsm1-par-de-hospedeiro-degradado---runtimehost-networktxt--host-networkjson"></a>
+
+## test/modules/Test.InnerRunner.psm1: Par de hospedeiro degradado -> runtime/host-network.txt + host-network.json
 
 host-network.txt é HTML pronto para incorporar, anexado literalmente pela
 página de status; host-network.json é o equivalente legível por máquina que
@@ -561,7 +597,9 @@ um hospedeiro degradado para todo consumidor que só verifica a existência.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-degraded-host-pair---runtimehost-networktxt--host-networkjson"></a>
 
-## test/modules/Invoke-TestRunnerInnerLoop.ps1: Varredura do sinalizador obsoleto de reinício de ciclo
+<a id="testmodulesinvoke-testrunnerinnerloopps1-varredura-do-sinalizador-obsoleto-de-reinício-de-ciclo"></a>
+
+## test/modules/Invoke-InnerRunner.ps1: Varredura do sinalizador obsoleto de reinício de ciclo
 
 control.cycle-restart é gravado pelo worker por trás do endpoint
 /control/start-cycle do serviço do hospedeiro. O laço de espera entre ciclos o consome no próximo
@@ -576,7 +614,7 @@ o executor. A função do indicador é despertar um interno em execução, não
 insistir com um novo.
 -SkipInteractiveState: os indicadores break-active + pausa do interno são
 responsabilidade do pai para a varredura (a recuperação de inicialização do
-externo ou a transferência PreSpawn de Invoke-TestProject). Um interno
+externo ou a transferência PreSpawn de Invoke-ProjectCycle). Um interno
 invocado diretamente mantém uma pausa definida pelo operador aqui, portanto
 o interno nunca refaz a varredura dessa classe.
 
@@ -584,12 +622,14 @@ o interno nunca refaz a varredura dessa classe.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-stale-cycle-restart-flag-sweep"></a>
 
-## test/modules/Invoke-TestRunnerInnerLoop.ps1: Varredura de indicador cycle-restart obsoleto
+<a id="testmodulesinvoke-testrunnerinnerloopps1-varredura-de-indicador-cycle-restart-obsoleto"></a>
 
-Reimporte Test.CachingProxyService com -Global -Force APÓS Initialize-YurunaHost.
-Yuruna.Host.psm1 força a importação de Test.CachingProxyService durante seu
+## test/modules/Invoke-InnerRunner.ps1: Varredura de indicador cycle-restart obsoleto
+
+Reimporte Test.CachingProxy com -Global -Force APÓS Initialize-YurunaHost.
+Yuruna.Host.psm1 força a importação de Test.CachingProxy durante seu
 carregamento; conforme o padrão de remoção, esse -Force aninhado retira
-Test.CachingProxyService da sessão global, então Invoke-CachingProxyServiceProbe
+Test.CachingProxy da sessão global, então Invoke-CachingProxyServiceProbe
 deixa de ser resolvido a partir deste script, mesmo que a importação de
 bootstrap do tipo Inner acima tenha ocorrido primeiro. -Global -Force aqui
 o restaura; a mesma correção é usada por Start-HostService.ps1 imediatamente
@@ -599,7 +639,9 @@ após seu próprio Initialize-YurunaHost.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-stale-cycle-restart-flag-sweep-1"></a>
 
-## test/modules/Invoke-TestRunnerInnerLoop.ps1: Restauração das VMs de serviço no início do ciclo
+<a id="testmodulesinvoke-testrunnerinnerloopps1-restauração-das-vms-de-serviço-no-início-do-ciclo"></a>
+
+## test/modules/Invoke-InnerRunner.ps1: Restauração das VMs de serviço no início do ciclo
 
 Uma reinicialização do hospedeiro deixa toda VM de serviço registrada no
 hipervisor e DESLIGADA, e nada mais no ciclo as liga novamente. As duas falhas
@@ -622,7 +664,9 @@ leva ~15 minutos e descarta um cache squid aquecido; iniciar leva segundos e o p
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-cycle-start-service-vm-restore"></a>
 
-## test/modules/Invoke-TestRunnerInnerLoop.ps1: Reparo do vSwitch External no início do ciclo (somente Hyper-V)
+<a id="testmodulesinvoke-testrunnerinnerloopps1-reparo-do-vswitch-external-no-início-do-ciclo-somente-hyper-v"></a>
+
+## test/modules/Invoke-InnerRunner.ps1: Reparo do comutador externo do Hyper-V no início do ciclo (somente Hyper-V)
 
 AQUI, e em nenhum outro lugar do ciclo. Uma nova associação retira o sinal
 de todo convidado no switch e interrompe por um instante a rede do hospedeiro
@@ -644,7 +688,9 @@ já fazia; a correção apenas tenta recuperar o caminho em bridge.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-cycle-start-external-vswitch-repair-hyper-v-only"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-CycleExternalSwitchRepair
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-cycleexternalswitchrepair"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-CycleExternalSwitchRepair
 
 A barreira acima gravou o par degradado a partir de uma sondagem feita ANTES
 desta correção, portanto um switch corrigido aqui continuaria anunciando uma
@@ -663,12 +709,14 @@ hospedeiro já saudável não pague por uma segunda sondagem a cada ciclo.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-barreira-do-caching-proxy-service-no-início-do-ciclo"></a>
 
-## test/modules/Invoke-TestRunnerInnerLoop.ps1: Barreira do proxy de cache no início do ciclo
+<a id="testmodulesinvoke-testrunnerinnerloopps1-barreira-do-proxy-de-cache-no-início-do-ciclo"></a>
+
+## test/modules/Invoke-InnerRunner.ps1: Barreira do proxy de cache no início do ciclo
 
 Sonde as duas fontes do operador em ordem de prioridade (a chave persistente
 de configuração vmStart.cachingProxyIPAddress, depois a variável de ambiente da sessão)
 -- a prioridade das fontes e a política de sondagem estão documentadas em
-Resolve-CachingProxyServiceEndpoint (Test.CachingProxyService.psm1). A aceitação
+Resolve-CachingProxyEndpoint (Test.CachingProxy.psm1). A aceitação
 exige SOMENTE acessibilidade de :3128: usar Success da sondagem completa
 rejeitaria caches barebones-squid sem Grafana/ssl-bump e destruiria
 silenciosamente $env:YURUNA_CACHING_PROXY_SERVICE_IP para o código subsequente.
@@ -684,7 +732,9 @@ encerramento do watchdog.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-cycle-start-caching-proxy-service-gate"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-CycleCachingProxyGate
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-cyclecachingproxygate"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-CycleCachingProxyGate
 
 Despacho do mapa de portas (externo / caminho rápido Yuruna-External /
 alternativa Default-Switch) e o formato da lista de portas Windows-vs-macOS:
@@ -692,7 +742,7 @@ https://yuruna.link/42f6b05f-003c
 
 Serialize esta gravação do mapa de portas por ciclo em relação à inicialização
 de proxy de cache. Uma tentativa (não bloqueante): se
-Start-CachingProxyServiceVM detém o bloqueio (uma reconstrução), ignore o
+Start-CacheVM detém o bloqueio (uma reconstrução), ignore o
 mapa de portas deste ciclo -- a reconstrução detém os mapas, e o cache fica
 indisponível durante ela de qualquer forma; o próximo ciclo reaplica após a
 liberação. Protegido por Get-Command para que um executor de longa duração
@@ -703,7 +753,9 @@ em vez de gerar erro.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-cycle-start-caching-proxy-service-gate-1"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-CycleCachingProxyGate
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-cyclecachingproxygate-1"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-CycleCachingProxyGate
 
 Deliberadamente NÃO há mais preparação de sudo aqui. A elevação de um
 hospedeiro não supervisionado pertence à inicialização (Assert-RunnerElevation,
@@ -716,14 +768,16 @@ incorreta: ela pergunta "a VM de cache LOCAL está em bridge?" e retorna false
 TANTO para um cache local em NAT que precisa de encaminhadores QUANTO para
 um hospedeiro cujo cache está em outra máquina. Neste último, a preparação
 aconteceria a cada ciclo enquanto o despacho abaixo toma o ramo externo, em
-que Remove-PortMap não encontra unidades e não emite sudo algum: um prompt
+que Remove-PortForwarding não encontra unidades e não emite sudo algum: um prompt
 de senha a cada ciclo para trabalho que nunca acontece.
 
 <a id="4213a0b3-0026"></a>
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-cycle-start-caching-proxy-service-gate-2"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-CycleCachingProxyGate
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-cyclecachingproxygate-2"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-CycleCachingProxyGate
 
 O tratamento externo abaixo remove os encaminhadores deste hospedeiro,
 portanto só pode executar quando o endpoint é COMPROVADAMENTE outro hospedeiro.
@@ -739,11 +793,13 @@ reafirma um mapa de portas -- portanto unknown deve ficar no lado local.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-cycle-start-caching-proxy-service-gate-3"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-CycleCachingProxyGate
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-cyclecachingproxygate-3"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-CycleCachingProxyGate
 
 Get-CachingProxyServiceExposedPort fornece o conjunto compartilhado de
 portas, incluindo a 9302 para a visualização contínua de logs do parser
-e a 9400 para o agregador do grupo. No Windows, Add-PortMap substitui os
+e a 9400 para o agregador do grupo. No Windows, Add-PortForwarding substitui os
 encaminhadores do cache e remove as portas omitidas. Na alternativa do
 macOS, o executor conserva a porta 80 para o link Dashboards e a 3000
 para o Grafana, encaminha o SSH da porta 8022 para a 22 e direciona as
@@ -752,7 +808,9 @@ protocolo PROXY.
 
 <a id="4213a0b3-0028"></a>
 
-## test/modules/Test.CachingProxyService.psm1: Invoke-CachingProxyServiceProbe
+<a id="testmodulestestcachingproxyservicepsm1-invoke-cachingproxyserviceprobe"></a>
+
+## test/modules/Test.CachingProxy.psm1: Invoke-CachingProxyServiceProbe
 
 Política de conexão da sondagem compartilhada. 3 tentativas porque um único
 prazo faz FALHAR indevidamente um cache que está ativo: no Wi-Fi, um rádio
@@ -765,7 +823,9 @@ não custa nada a um cache local rápido -- connect retorna assim que a porta ac
 
 <a id="4213a0b3-0029"></a>
 
-## test/modules/Test.CachingProxyService.psm1: Get-PoolAggregatorServiceSeedUrl
+<a id="testmodulestestcachingproxyservicepsm1-get-poolaggregatorserviceseedurl"></a>
+
+## test/modules/Test.CachingProxy.psm1: Get-PoolAggregatorSeedUrl
 
 Corrija um endereço armazenado que perdeu para um ativo, para que a próxima
 chamada não pague por outra sondagem para refutá-lo. Só é regravado um endereço
@@ -785,7 +845,9 @@ precisa passar -WhatIf explicitamente, e esta condição é o que dá efeito ao 
 
 <a id="testmodulestestcachingproxyservicelockpsm1-bloqueio-de-serialização-de-caching-proxy--decisão-de-adotar-se-saudável"></a>
 
-## test/modules/Test.CachingProxyServiceLock.psm1: Bloqueio de serialização de proxy de cache + decisão de adotar se saudável.
+<a id="testmodulestestcachingproxyservicelockpsm1-bloqueio-de-serialização-de-proxy-de-cache--decisão-de-adotar-se-saudável"></a>
+
+## test/modules/Test.CachingProxyLock.psm1: Bloqueio de serialização de proxy de cache + decisão de adotar se saudável.
 
 Bloqueio de serialização de proxy de cache + decisão de adotar se saudável.
 
@@ -801,15 +863,17 @@ docs/caching.md#rebuild-adopt-if-healthy-and-the-bring-up-lock
 
 <a id="testmodulestestcachingproxyservicelockpsm1-age-past-which-a-recorded-lock-is-abandoned-rather-than-slow-so-it-is-drained"></a>
 
-## test/modules/Test.CachingProxyServiceLock.psm1: Idade após a qual um bloqueio registrado é ABANDONADO, não lento, portanto é drenado
+<a id="testmodulestestcachingproxyservicelockpsm1-idade-após-a-qual-um-bloqueio-registrado-é-abandonado-não-lento-portanto-é-drenado"></a>
+
+## test/modules/Test.CachingProxyLock.psm1: Idade após a qual um bloqueio registrado é ABANDONADO, não lento, portanto é drenado
 
 Idade após a qual um bloqueio registrado é ABANDONADO, não lento, portanto é
-drenado na aquisição (e por Clear-CachingProxyServiceLock). Drenar retira o
+drenado na aquisição (e por Clear-CachingProxyLock). Drenar retira o
 bloqueio de quem o registrou, portanto o limite é definido a partir do pior
 caso real da reconstrução e depois ampliado:
   * As fases LIMITADAS totalizam ~36 min -- host/ubuntu.kvm/guest.caching-proxy-service/
-    New-VM.ps1 espera até 20 min pelo IP da VM e 15 min por squid em :3128;
-    o caminho macOS UTM em Start-CachingProxyServiceVM.ps1 espera 15 min pela
+    New-GuestVM.ps1 espera até 20 min pelo IP da VM e 15 min por squid em :3128;
+    o caminho macOS UTM em Start-CacheVM.ps1 espera 15 min pela
     descoberta MAC/ARP mais ~1 min de tentativas de registrar + iniciar.
   * A busca da imagem base na Etapa 2 é a única fase SEM LIMITE (~600 MB, e
     nada em Yuruna.Image define um tempo limite de download). 6 h deixam >5 h
@@ -817,11 +881,13 @@ caso real da reconstrução e depois ampliado:
     hospedeiro de laboratório.
 Portanto, isso não pode ser acionado durante uma reconstrução lenta legítima.
 Também é o ÚLTIMO recurso de recuperação: uma sobra própria é retomada
-imediatamente na aquisição, e Stop-CachingProxyServiceVM.ps1 limpa um bloqueio
+imediatamente na aquisição, e Stop-CacheVM.ps1 limpa um bloqueio
 abandonado sob demanda.
 <a id="4213a0b3-002c"></a>
 
-## test/modules/Test.CachingProxyServiceLock.psm1: Enter-CachingProxyServiceLock
+<a id="testmodulestestcachingproxyservicelockpsm1-enter-cachingproxyservicelock"></a>
+
+## test/modules/Test.CachingProxyLock.psm1: Enter-CachingProxyLock
 
 NOSSA PRÓPRIA sobra de uma invocação anterior NESTE processo -- não um par
 ativo. Um .ps1 executa dentro do pwsh do chamador, portanto uma inicialização
@@ -829,9 +895,9 @@ que saiu sem liberar registrou o shell interativo duradouro do operador como
 detentor; esse shell permanece ativo, então a drenagem por atividade acima
 nunca ocorre e toda execução posterior é recusada. Seguro porque um processo
 pwsh nunca detém dois bloqueios de inicialização ao mesmo tempo: o único outro
-chamador (a retenção 'portmap' de Invoke-TestRunnerInnerLoop.ps1) tem escopo
+chamador (a retenção 'portmap' de Invoke-InnerRunner.ps1) tem escopo
 try/finally e nunca inicia uma inicialização dentro de sua janela, e
-Start-CachingProxyServiceVM.ps1 nunca é dot-sourced nem executado como job.
+Start-CacheVM.ps1 nunca é dot-sourced nem executado como job.
 Um bloqueio próprio é, portanto, obsoleto por definição. Avisado (não Verbose):
 significa que uma inicialização anterior neste shell morreu, algo que o operador deve saber.
 
@@ -839,18 +905,18 @@ significa que uma inicialização anterior neste shell morreu, algo que o operad
 
 ## test/modules/Test.Capability.psm1: Write-HostRegistrationRecord
 
-poolId: o grupo deste hospedeiro, DERIVADO pela sincronização de grupos do
-laço externo a partir de members[] de pools.yml (a única fonte de verdade) e
+poolID: o grupo deste hospedeiro, DERIVADO pela sincronização de grupos do
+executor externo a partir de members[] de pools.yml (a única fonte de verdade) e
 persistido em runtime/pool.state.json -- o canal entre processos, porque este
 gravador executa no processo interno NOVO, que não herda $global do externo.
 null quando não pertence a grupo ou a configuração ainda não foi obtida (o
 agregador então recorre ao próprio rótulo de grupo). Leia inline para que
 Test.Capability não mantenha dependência de Test.PoolSync.
-gating: a política consultiva de alertas do grupo, levada junto com poolId em
+gating: a política consultiva de alertas do grupo, levada junto com poolID em
 pool.state.json (null quando o grupo não definiu nenhuma). Repassada
 literalmente para que o agregador analise os limites; gating null/ausente
 informa que ele deve observar os indicadores do grupo, mas nunca emitir um alerta.
-poolGuid: o 42-GUID estável do grupo, levado junto com poolId em
+poolGuid: o 42-GUID estável do grupo, levado junto com poolID em
 pool.state.json. Anunciado para que o agregador possa usá-lo como rótulo de
 host_info. null quando não pertence a grupo.
 
@@ -864,8 +930,8 @@ PODERIA executar -- verdadeiro para todo hospedeiro). agregador do grupo
 lê isto para preencher a tabela Extension hosts do painel SEM montar
 ystash-nas (sem dependência de serviço de configuração entre hospedeiros /
 credenciais NAS). Controlado por marcadores de runtime por serviço, gravados
-por um hospedeiro quando inicia um serviço -- Start-StashServiceVM.ps1 grava
-runtime/stash-service.json; Stop-StashServiceVM.ps1 o remove.
+por um hospedeiro quando inicia um serviço -- Start-StashVM.ps1 grava
+runtime/stash-service.json; Stop-StashVM.ps1 o remove.
 extensionTargets contém o link direto por área que o hospedeiro anuncia para
 seu serviço (a URL base da interface da VM de serviço, resolvida pelo hospedeiro
 via Get-VMIP), para que o agregador redirecione sem armazenamento próprio de
@@ -975,25 +1041,29 @@ apagava a seção que deveria fornecer.
 
 <a id="testmodulestestconfigpreflightpsm1-pre-cycle-config-gate-spawn-test-configps1-in-a-fresh-pwsh-so-an"></a>
 
-## test/modules/Test.ConfigPreflight.psm1: Barreira de configuração antes do ciclo: inicia Test-Config.ps1 em um novo pwsh para que um
+<a id="testmodulestestconfigpreflightpsm1-barreira-de-configuração-antes-do-ciclo-inicia-test-configps1-em-um-novo-pwsh-para-que-um"></a>
 
-Barreira de configuração antes do ciclo: inicia Test-Config.ps1 em um novo
-pwsh para que um Out-Of-Order ::Stop / saída antecipada dentro de Test-Config
+## test/modules/Test.ConfigPreflight.psm1: Verificação de configuração antes do ciclo: inicia Test-RunnerConfig.ps1 em um novo pwsh para que um
+
+Verificação de configuração antes do ciclo: inicia Test-RunnerConfig.ps1 em um novo
+pwsh para que um Out-Of-Order ::Stop / saída antecipada dentro de Test-RunnerConfig
 não desfaça o laço eterno do chamador. -SkipSend é obrigatório neste contexto
-de barreira: o caminho de notificações dentro de Test-Config é um teste básico,
+de barreira: o caminho de notificações dentro de Test-RunnerConfig é um teste básico,
 e enviar um email a cada relançamento externo / iteração de desenvolvimento
 inundaria a lista subscribers["config.smoke"].
 
 Centralizar a barreira aqui mantém a inicialização externa de Start-TestRunner,
-Debug-TestSequence e Invoke-TestProject de acordo sobre sua semântica -- um
+Debug-TestSequence e Invoke-ProjectCycle de acordo sobre sua semântica -- um
 novo parâmetro de barreira alcança todo chamador a partir de um único lugar,
 em vez de divergir entre cópias quase idênticas.
 
 <a id="4213a0b3-0036"></a>
 
-## test/modules/Test.ConfigPreflight.psm1: Invoke-ConfigGate
+<a id="testmodulestestconfigpreflightpsm1-invoke-configgate"></a>
 
-Invocação em modo oculto: a transcrição de ~80 linhas de Test-Config é
+## test/modules/Test.ConfigPreflight.psm1: Invoke-PreCycleConfigCheck
+
+Invocação em modo oculto: a transcrição de ~80 linhas de Test-RunnerConfig é
 capturada silenciosamente e só chega ao CONSOLE quando a barreira falha (o
 bloco de falhas é reemitido sob o banner de falha da barreira abaixo), portanto
 uma barreira aprovada não mostra nada ao operador -- como toda outra
@@ -1001,7 +1071,7 @@ verificação prévia do ambiente de testes. É retornada ao chamador em ambos
 os casos; consulte .OUTPUTS.
 A captura inclui 2>&1 para que stderr do filho entre na mesma lista e o
 extrator do bloco FAILURES veja a transcrição completa, independentemente
-do fluxo usado por Test-Config.
+do fluxo usado por Test-RunnerConfig.
 Resolva o pwsh em execução pelo resolvedor compartilhado, reforçado para macOS:
 um (Get-Process -Id $PID).Path simples é null no macOS (sem /proc), e um
 caminho null de pwsh filho faz a inicialização abaixo lançar uma exceção.
@@ -1013,7 +1083,9 @@ Get-PwshExePath de mesmo nome com semântica diferente.
 
 <a id="4213a0b3-0037"></a>
 
-## test/modules/Test.ConfigPreflight.psm1: Invoke-ConfigGate
+<a id="testmodulestestconfigpreflightpsm1-invoke-configgate-1"></a>
+
+## test/modules/Test.ConfigPreflight.psm1: Invoke-PreCycleConfigCheck
 
 Extraia o bloco FAILURES (a seção entre o cabeçalho "FAILURES (N) --" e o
 rodapé correspondente "END OF FAILURES (N)", incluindo as linhas de banner
@@ -1027,7 +1099,9 @@ console mostrou não possam divergir.
 
 <a id="testmodulestestconfigservicecapsm1-per-host-config-ca-backing-the-config-service-mtls-one-server-leaf"></a>
 
-## test/modules/Test.ConfigServiceCA.psm1: CA de configuração por hospedeiro que sustenta o serviço de configuração (mTLS): um certificado folha SERVER
+<a id="testmodulestestconfigservicecapsm1-ca-de-configuração-por-hospedeiro-que-sustenta-o-serviço-de-configuração-mtls-um-certificado-folha-server"></a>
+
+## test/modules/Test.ConfigurationServiceCA.psm1: CA de configuração por hospedeiro que sustenta o serviço de configuração (mTLS): um certificado folha SERVER
 
 CA de configuração por hospedeiro que sustenta o serviço de configuração
 (mTLS): um certificado folha SERVER para o serviço, um certificado folha
@@ -1048,7 +1122,9 @@ busca de host-service já apresenta).
 
 <a id="testmodulestestconfigservicecapsm1-x509-key-storage-flags-for-loading-the-ca-signing-material-capfx"></a>
 
-## test/modules/Test.ConfigServiceCA.psm1: Flags de armazenamento de chaves X509 para carregar o material de assinatura da CA (ca.pfx)
+<a id="testmodulestestconfigservicecapsm1-flags-de-armazenamento-de-chaves-x509-para-carregar-o-material-de-assinatura-da-ca-capfx"></a>
+
+## test/modules/Test.ConfigurationServiceCA.psm1: Flags de armazenamento de chaves X509 para carregar o material de assinatura da CA (ca.pfx)
 
 Flags de armazenamento de chaves X509 para carregar o material de assinatura
 da CA (ca.pfx). No Windows e no Linux, EphemeralKeySet mantém a chave privada
@@ -1063,7 +1139,9 @@ igual em toda plataforma.
 
 <a id="4213a0b3-003a"></a>
 
-## test/modules/Test.ConfigServiceCA.psm1: Get-YurunaConfigCAPublicCertificate
+<a id="testmodulestestconfigservicecapsm1-get-yurunaconfigcapubliccertificate"></a>
+
+## test/modules/Test.ConfigurationServiceCA.psm1: Get-ConfigurationServiceCAPublicCertificate
 
 Carregue a partir dos bytes DER analisados do PEM, NÃO do construtor de arquivo
 X509Certificate2: esse construtor detecta automaticamente o formato do
@@ -1073,14 +1151,16 @@ desacoplado antes que pudesse escutar (o iniciador nunca carrega ca.crt como
 certificado, então a falha apareceu apenas no serviço). Bytes DER carregam
 de forma idêntica em toda plataforma. (CreateFromPem recebe um
 ReadOnlySpan<char> ao qual PowerShell não consegue vincular [string] de forma
-confiável entre versões -- consulte Test.ConfigServiceCA.Tests.ps1; o arquivo
+confiável entre versões -- consulte Test.ConfigurationServiceCA.Tests.ps1; o arquivo
 .Tests usa a mesma reconstrução remover cabeçalhos -> base64 -> DER.)
 
 <a id="4213a0b3-003b"></a>
 
 <a id="testmodulestestconfigservicesyncpsm1-pure-conversion-helpers-no-io-unit-tested-directly"></a>
 
-## test/modules/Test.ConfigServiceSync.psm1: Envelope de credencial com token compartilhado (lados cliente e servidor)
+<a id="testmodulestestconfigservicesyncpsm1-envelope-de-credencial-com-token-compartilhado-lados-cliente-e-servidor"></a>
+
+## test/modules/Test.HostConfigSync.psm1: Envelope de credencial com token compartilhado (lados cliente e servidor)
 
 Ambas as pontas possuem a chave de autenticação interna; nada mais é
 compartilhado. A requisição contém uma prova HMAC de conhecimento (o próprio
@@ -1093,7 +1173,9 @@ mantém o segredo confidencial em trânsito sem dependência de TLS.
 
 <a id="4213a0b3-003c"></a>
 
-## test/modules/Test.ConfigServiceSync.psm1: Get-ConfigSyncHmac
+<a id="testmodulestestconfigservicesyncpsm1-get-configsynchmac"></a>
+
+## test/modules/Test.HostConfigSync.psm1: Get-ConfigSyncHmac
 
 A vírgula unária é essencial. Um `return $bytes` simples grava o array no
 pipeline ELEMENTO POR ELEMENTO, e o chamador coleta os pedaços de volta em
@@ -1106,7 +1188,9 @@ object[]; portanto, a comparação lança uma exceção, em vez de retornar um r
 
 <a id="4213a0b3-003d"></a>
 
-## test/modules/Test.ConfigServiceSync.psm1: Invoke-ConfigSyncHostAlias
+<a id="testmodulestestconfigservicesyncpsm1-invoke-configsynchostalias"></a>
+
+## test/modules/Test.HostConfigSync.psm1: Invoke-ConfigSyncHostAlias
 
 -n (nunca bloquear em um prompt de senha) e, no macOS, -E: um PowerShell
 Homebrew não consegue iniciar sob o ambiente reduzido de sudo e sai com
@@ -1122,7 +1206,9 @@ prompt pode dizer isso.
 
 <a id="testmodulestestconfigservicesyncpsm1-side-channel-reconciliation-hosts-file--vault"></a>
 
-## test/modules/Test.ConfigServiceSync.psm1: Reconciliação por canal lateral (arquivo hosts + vault)
+<a id="testmodulestestconfigservicesyncpsm1-reconciliação-por-canal-lateral-arquivo-hosts--vault"></a>
+
+## test/modules/Test.HostConfigSync.psm1: Reconciliação por canal lateral (arquivo hosts + vault)
 
 Converge cada nome de servidor networkStorage na configuração convertida
 para o endereço em que o hospedeiro de REFERÊNCIA o resolve: a referência é
@@ -1137,7 +1223,9 @@ O prompt do operador continua sendo o último recurso.
 
 <a id="4213a0b3-003f"></a>
 
-## test/modules/Test.ConfigServiceSync.psm1: Sync-ConfigSyncHostAlias
+<a id="testmodulestestconfigservicesyncpsm1-sync-configsynchostalias"></a>
+
+## test/modules/Test.HostConfigSync.psm1: Sync-ConfigSyncHostAlias
 
 Travado na primeira elevação que este laço não consegue obter, para que o
 operador seja solicitado no máximo uma vez. sudo armazena em cache uma
@@ -1151,7 +1239,9 @@ a concluir que deve ser solicitada uma senha DIFERENTE.
 
 <a id="4213a0b3-0040"></a>
 
-## test/modules/Test.ConfigServiceSync.psm1: Sync-ConfigSyncVaultCredential
+<a id="testmodulestestconfigservicesyncpsm1-sync-configsyncvaultcredential"></a>
+
+## test/modules/Test.HostConfigSync.psm1: Sync-StorageCredential
 
 Não há chave de autenticação interna para obter um valor possivelmente
 rotacionado, e já existe uma entrada funcional aqui: mantenha-a, sem ida e
@@ -1167,7 +1257,9 @@ aqui, para um compartilhamento que este hospedeiro servia anteriormente.
 
 <a id="4213a0b3-0041"></a>
 
-## test/modules/Test.ConfigServiceSync.psm1: Grafias de chaves aposentadas na referência
+<a id="testmodulestestconfigservicesyncpsm1-grafias-de-chaves-aposentadas-na-referência"></a>
+
+## test/modules/Test.HostConfigSync.psm1: Grafias de chaves aposentadas na referência
 
 Reescreva-os nos caminhos atuais ANTES que algo leia a configuração. Todo
 consumidor subsequente procura apenas os nomes atuais, portanto um valor
@@ -1186,7 +1278,9 @@ referência continua servindo nomes antigos a todos os demais até ser reconcili
 
 <a id="4213a0b3-0042"></a>
 
-## test/modules/Test.ConfigServiceSync.psm1: Sync-HostConfiguration
+<a id="testmodulestestconfigservicesyncpsm1-sync-hostconfiguration"></a>
+
+## test/modules/Test.HostConfigSync.psm1: Sync-HostConfiguration
 
 No Linux, a montagem poolStorage executa `sudo -n mount/mkdir/umount`, que
 falha sem um arquivo drop-in em /etc/sudoers.d concedendo NOPASSWD exatamente
@@ -1202,7 +1296,9 @@ não precisam de sudo), e condicionado a uma montagem configurada.
 
 <a id="testmodulestestconfigservicesyncpsm1-reference-freshness-gate"></a>
 
-## test/modules/Test.ConfigServiceSync.psm1: Barreira de verificação da atualidade da referência
+<a id="testmodulestestconfigservicesyncpsm1-barreira-de-verificação-da-atualidade-da-referência"></a>
+
+## test/modules/Test.HostConfigSync.psm1: Barreira de verificação da atualidade da referência
 
 Execute Start-HostService.ps1 -Restart em um pwsh filho, transmitindo sua
 saída à medida que chega, SEM dar a esse filho -- nem ao serviço do hospedeiro que
@@ -1219,7 +1315,9 @@ docs/workarounds.md#a-detached-grandchild-pins-the-callers-pipe-on-windows
 
 <a id="testmodulestestconfigsyncpsm1-update-testconfigfromtemplate"></a>
 
-## test/modules/Test.ConfigSync.psm1: Reconciliação da configuração de testes
+<a id="testmodulestestconfigsyncpsm1-reconciliação-da-configuração-de-testes"></a>
+
+## test/modules/Test.TemplateReconciliation.psm1: Reconciliação da configuração de testes
 
 A configuração de notificações, incluindo credenciais, fica em
 `config/current/transports.yml`. O modelo rastreado é
@@ -1237,7 +1335,9 @@ alterar as credenciais entre documentos.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-reconciliation-with-populated-removed-settings"></a>
 
-## test/modules/Invoke-TestRunnerInnerLoop.ps1: Reconciliação com configurações preenchidas removidas
+<a id="testmodulesinvoke-testrunnerinnerloopps1-reconciliação-com-configurações-preenchidas-removidas"></a>
+
+## test/modules/Invoke-InnerRunner.ps1: Reconciliação com configurações preenchidas removidas
 
 O executor preenche os padrões ausentes e preserva todos os valores que
 ainda correspondem ao modelo atual. Uma gravação arquiva os bytes
@@ -1250,7 +1350,9 @@ podem prosseguir sem supervisão.
 
 <a id="testmodulestestconfigsyncpsm1-schema-migration-shape-departed"></a>
 
-## test/modules/Test.ConfigSync.psm1: Renderização a partir do modelo
+<a id="testmodulestestconfigsyncpsm1-renderização-a-partir-do-modelo"></a>
+
+## test/modules/Test.TemplateReconciliation.psm1: Renderização a partir do modelo
 
 O modelo fornece os comentários, as linhas em branco e a ordem dos
 mapeamentos do YAML reconciliado. O renderizador substitui os valores
@@ -1266,12 +1368,12 @@ esses comentários. O histórico preserva o arquivo anterior byte a byte.
 
 Primitivas reutilizáveis de validação -- validação de esquema, verificação
 de vazio, verificação da atualidade da árvore git -- que qualquer script de verificação
-(incluindo Test-Config.ps1) pode chamar sem reimplementar.
+(incluindo Test-RunnerConfig.ps1) pode chamar sem reimplementar.
 
-Todos os chamadores alcançam Write-Pass / Write-Fail / Write-Warn / Write-Info
+Todos os chamadores alcançam Write-Pass / Write-Fail / Write-InstallerWarning / Write-Info
 de Test.Output.psm1, importado por este módulo no carregamento. Os contadores
 PASS/FAIL sobrevivem na âncora $global: de Test.Output, portanto o resumo de
-Test-Config no fim da execução reflete toda chamada a Test-AgainstSchema
+Test-RunnerConfig no fim da execução reflete toda chamada a Test-AgainstSchema
 e Test-RepoFreshness, independentemente da ordem de importação.
 
 <a id="4213a0b3-0048"></a>
@@ -1424,7 +1526,9 @@ esgotado em uma linha corrigida com sucesso.
 
 <a id="4213a0b3-0050"></a>
 
-## test/modules/Test.Diagnostic.psm1: Select-MoreInformativeDiagResult
+<a id="testmodulestestdiagnosticpsm1-select-moreinformativediagresult"></a>
+
+## test/modules/Test.Diagnostic.psm1: Select-LongestDiagnosticOutput
 
 Seletor de alternativa para o manifesto em que todos os níveis falharam:
 mantenha o nível malsucedido que produziu o texto de erro capturado mais longo.
@@ -1447,7 +1551,7 @@ um candidato sem saída é ignorado, para que uma captura vazia nunca substitua 
 
 Verificação prévia: peça ao driver para aquecer o cache de vizinhos do hospedeiro
 antes de consultar qualquer endereço. Sempre que o hospedeiro não é o servidor
-DHCP da rede de convidados -- um vSwitch External, uma rede libvirt bridge-forward
+DHCP da rede de convidados -- um comutador externo do Hyper-V, uma rede libvirt bridge-forward
 -- não há fonte no próprio canal para consultar, e uma leitura passiva do
 cache só encontra o convidado enquanto ele estiver falando conosco. Sem isso,
 a resolução de endereço retorna o nome da VM, e Wait-SshReady gasta todo o
@@ -1476,7 +1580,9 @@ e o nível de console continua sendo a alternativa final.
 
 <a id="testmodulestestdownloadagentservicepsm1-a-first-boot-installs-the-go-toolchain-builds-the-daemon-and-mounts-the-pool"></a>
 
-## test/modules/Test.DownloadAgentService.psm1: A primeira inicialização instala a cadeia de ferramentas Go, constrói o daemon e monta o compartilhamento do grupo
+<a id="testmodulestestdownloadagentservicepsm1-a-primeira-inicialização-instala-a-cadeia-de-ferramentas-go-constrói-o-daemon-e-monta-o-compartilhamento-do-grupo"></a>
+
+## test/modules/Test.DownloadAgent.psm1: A primeira inicialização instala a cadeia de ferramentas Go, constrói o daemon e monta o compartilhamento do grupo
 
 A primeira inicialização instala a cadeia de ferramentas Go, constrói o
 daemon e monta o compartilhamento do grupo antes que algo se associe a :80.
@@ -1494,7 +1600,9 @@ o limite mínimo, não toda a situação.
 
 <a id="4213a0b3-0054"></a>
 
-## test/modules/Test.EventSchema.psm1: Test-CycleEventSchema
+<a id="testmodulestesteventschemapsm1-test-cycleeventschema"></a>
+
+## test/modules/Test.EventSchema.psm1: Get-CycleEventSchemaViolation
 
 $null é aceito como array vazio válido porque o if-pipeline do PowerShell
 achata tanto arrays de um elemento QUANTO vazios na saída de um if;
@@ -1550,10 +1658,10 @@ uma inicialização, desmontagem ou gravação de registro.
 ## test/modules/Test.FailureTaxonomy.psm1: Taxonomia canônica de FailureClass + Severity: a única fonte de verdade para
 
 Taxonomia canônica de FailureClass + Severity: a única fonte de verdade
-para o ValidateSet de Register-SequenceAction (Test.SequenceAction.psm1)
+para o ValidateSet de Register-SequenceAction (Test.Action.psm1)
 e a verificação de enum do validador de esquema (Test.EventSchema.psm1).
 Um argumento de ATRIBUTO ValidateSet deve ser uma expressão constante e
-não pode referenciar esses arrays, portanto Test.SequenceAction mantém uma
+não pode referenciar esses arrays, portanto Test.Action mantém uma
 cópia literal e chama Assert-FailureTaxonomyInSync no carregamento do módulo
 para detectar divergência silenciosa; todo OUTRO consumidor lê os arrays
 aqui. Módulo terminal: não importa nada, portanto pode ser carregado com
@@ -1587,7 +1695,7 @@ Este módulo torna isso visível nas duas pontas:
     cujo convidado não poderia alcançar o checkout deste hospedeiro. É uma
     parada antecipada barata -- economiza a construção de meia hora no
     convidado, nada mais. Não pode comprovar qual endereço o seed acabará
-    incorporando, porque isso é resolvido por tipo de hospedeiro em New-VM.ps1.
+    incorporando, porque isso é resolvido por plataforma de hospedeiro em New-GuestVM.ps1.
 
   * DEPOIS que o daemon atende, Assert-ServiceVMFrameworkSource lê o que o
     convidado REALMENTE fez (/etc/yuruna/framework-source, gravado pelo seed)
@@ -1719,7 +1827,7 @@ leitores. Incremente-a sempre que um leitor passar a ver algo que antes não
 via, porque "present = $false" é a resposta dada TANTO quando o controle
 realmente não estava definido QUANTO quando não pôde ser lido. Uma captura
 gravada por um leitor antigo é confiável sobre os valores que contém, mas
-não sobre aqueles que declara ausentes, e Invoke-HostKnobRestore é onde essa
+não sobre aqueles que declara ausentes, e Restore-HostAutomationSetting é onde essa
 distinção precisa ser aplicada -- remoção é o ramo em que cai um controle
 ilegível, e uma remoção não pode ser desfeita.
 
@@ -1809,7 +1917,7 @@ que retorna o hospedeiro ao estado anterior, não uma suposição de padrão.
 ## test/modules/Test.HostCondition.Mac.psm1: Initialize-SudoCache
 
 Um chamador já obteve a ÚNICA autorização desta execução e informou isso
-(install/<host>.sh, install/setup.ps1). Ainda assim, o timestamp está frio
+(install/<host>.sh, install/Invoke-YurunaSetup.ps1). Ainda assim, o timestamp está frio
 -- expirou, ou a pós-instalação de um cask brew executou `sudo -k` --, e
 perguntar novamente aqui quebraria a promessa "you will be prompted ONCE"
 impressa pelo chamador, para uma elevação de que esta própria função não
@@ -1845,7 +1953,7 @@ de sucesso -- um aviso Write-Output seria engolido, deixando o operador
 apenas com "[sudo] password for ..." e sem explicação. Isso também mantém
 correto o contrato [OutputType([bool])]: linhas da caixa no fluxo de sucesso
 transformam o retorno em ARRAY, e um array não vazio sempre é verdadeiro,
-portanto `if (-not (Initialize-SudoCache ...))` em test/Test-Config.ps1 nunca
+portanto `if (-not (Initialize-SudoCache ...))` em test/Test-RunnerConfig.ps1 nunca
 seria acionado no caminho frio.
 
 <a id="4213a0b3-0069"></a>
@@ -1993,7 +2101,7 @@ elevar, esconderia completamente o estado.
 ## test/modules/Test.HostCondition.Mac.psm1: Opção de Spaces "alternar para um Space com janelas abertas"
 
 Quando o ambiente de testes chama `tell application "UTM" to activate`
-(a alternativa de teclas de convidado AVF em Send-KeyUTM / Send-TextUTM),
+(a alternativa de teclas de convidado AVF em Send-KeyUtm / Send-TextUtm),
 macOS por padrão leva o operador através de Spaces para a janela UTM --
 uma interrupção indesejada quando ele mudou para VS Code em outro Space
 para investigar algo durante um teste longo.
@@ -2023,7 +2131,7 @@ ele realmente precisa habilitar e esperar que o faça, para que a resposta
 seja confirmada, não presumida.
 
 Um registro, porque as mesmas concessões são informadas em dois lugares
--- a barreira de configuração antes do ciclo e a asserção por ciclo.
+-- a verificação de configuração antes do ciclo e a asserção por ciclo.
 Instruções mantidas duas vezes divergem, e um operador que segue um conjunto
 e depois é recusado pelo outro não consegue saber qual dos dois está obsoleto.
 
@@ -2152,7 +2260,7 @@ comando que corrige, e, daí em diante, o destino de coleta ficar indisponível
 ## test/modules/Test.HostCondition.Windows.psm1: Test-WindowsGuestNetworkHealth
 
 O classificador de uplink é privado do módulo do driver Hyper-V, que os
-chamadores deste módulo voltados ao operador (Test-Config,
+chamadores deste módulo voltados ao operador (Test-RunnerConfig,
 Enable-TestAutomation) nunca carregam. Sua ausência significa que o switch
 não foi avaliado, o que conta como utilizável.
 Chame apenas com -SwitchName: vincular qualquer parâmetro de registros
@@ -2202,7 +2310,7 @@ fachada sem carregar um driver.
 
 Detecção de hospedeiro + verificação prévia por hospedeiro: identifica a
 plataforma (host.macos.utm / host.windows.hyper-v / host.ubuntu.kvm), mapeia
-o tipo de hospedeiro para a pasta de repositório, deriva nomes de VMs de
+a plataforma de hospedeiro para a pasta de repositório, deriva nomes de VMs de
 teste, verifica os requisitos mínimos de runtime (elevação no Windows,
 /dev/kvm no Linux, pacote UTM no macOS) e trata a reexecução para o grupo
 libvirt em novas instalações Ubuntu. Exclui deliberadamente qualquer
@@ -2225,7 +2333,7 @@ executor, mesmo quando algo no meio do ciclo apagou a tabela global de
 módulos -- por exemplo, uma etapa de sequência chamando
 `Get-Module | Remove-Module`, ou um Import-Module transitivo sem -Global.
 Sem isso, o runspace de um chamador poderia perder Wait-VMRunning em um
-momento sem relação e falhar na próxima etapa New-VM.Resource. Este módulo
+momento sem relação e falhar na próxima etapa New-YurunaVM.Resource. Este módulo
 (não a fachada Test.HostContract) detém a autocorreção, para que ela também
 ocorra para chamadores que importam Test.HostDetection diretamente.
 -ErrorAction SilentlyContinue: um módulo irmão ausente não é fatal aqui;
@@ -2239,10 +2347,10 @@ Proteção de segurança do shell no ponto de entrada da composição. O nome
 da VM passa para comandos interpolados subsequentes -- uma invocação
 virt-viewer KVM via `bash -c` e CLIs de hipervisor em toda plataforma.
 O segmento HostID é reduzido a [A-Za-z0-9] acima, mas nem o prefixo
-configurável pelo operador (vmStart.testVmNamePrefix) nem a chave do
+configurável pelo operador (vmStart.testVMNamePrefix) nem a chave do
 convidado são: qualquer um com espaço ou metacaractere de shell passaria
 pela interpolação. Rejeite aqui para que um nome com metacaractere nunca
-alcance uma string de comando, qualquer que seja o tipo de hospedeiro
+alcance uma string de comando, qualquer que seja a plataforma de hospedeiro
 que acabe executando-a.
 
 <a id="4213a0b3-0080"></a>
@@ -2253,7 +2361,7 @@ Modo silencioso: suprime a indicação final "There may be more host-health
 recommendations available...". Linhas Write-Warning de falha existentes
 NUNCA são silenciadas -- um requisito ausente sempre é mostrado. A indicação
 é o único banner silenciado por esta opção; um chamador automatizado
-(Remove-TestVMFiles.ps1 -Quiet) passa -Quiet para que a desmontagem do ciclo
+(Remove-TestVM.ps1 -Quiet) passa -Quiet para que a desmontagem do ciclo
 não emita ruído de saúde do hospedeiro. -InformationAction Continue fixo
 do Write-Information interno, de outro modo, substitui qualquer
 -InformationAction SilentlyContinue do chamador, por isso uma opção explícita é necessária.
@@ -2319,12 +2427,12 @@ test.config.yml); este caminho existe para configurar um que ainda não está.
 ## test/modules/Test.HostIO.psm1: Registro de provedores de E/S do hospedeiro
 
 Registro de provedores de E/S do hospedeiro. O modelo espelha
-Test.OcrEngine.psm1: cada par (HostType, Action) é um scriptblock registrado;
+Test.OcrEngine.psm1: cada par (HostPlatform, Action) é um scriptblock registrado;
 o despachador consulta o par e o invoca. Uma única tabela de consultas
-substitui o que seriam cadeias if/elseif paralelas em $HostType dentro de
-cada ação (Send-Key, Send-Text, Send-Click, ...), e um backend ausente é
+substitui o que seriam cadeias if/elseif paralelas em $HostPlatform dentro de
+cada ação (Send-VMKey, Send-VMText, Send-VMClick, ...), e um backend ausente é
 informado pela matriz de capacidades, em vez de como "Unknown host:
-$HostType" no meio da execução de uma sequência.
+$HostPlatform" no meio da execução de uma sequência.
 
 A matriz de capacidades (Get-HostIOProviderMatrix) fornece visibilidade na
 inicialização sobre o que cada hospedeiro realmente pode fazer -- consulte
@@ -2334,9 +2442,11 @@ docs/host-io.md.
 
 <a id="testmodulestesthostiopsm1-two-level-table--hosttype----action---scriptblock--"></a>
 
-## test/modules/Test.HostIO.psm1: Tabela de dois níveis: { HostType -> { Action -> scriptblock } }
+<a id="testmodulestesthostiopsm1-tabela-de-dois-níveis--hosttype----action---scriptblock--"></a>
 
-Tabela de dois níveis: { HostType -> { Action -> scriptblock } }. Ordenada
+## test/modules/Test.HostIO.psm1: Tabela de dois níveis: { HostPlatform -> { Action -> scriptblock } }
+
+Tabela de dois níveis: { HostPlatform -> { Action -> scriptblock } }. Ordenada
 para que Get-HostIOProviderMatrix retorne hospedeiros e ações na ordem de
 registro, que (hoje) coloca o hospedeiro local primeiro em qualquer exibição da matriz.
 
@@ -2438,14 +2548,16 @@ do progresso, resolução de contexto e identidade, fechamento dos comandos).
 O módulo não mantém nenhuma importação de driver. O processo filho do serviço do hospedeiro gerado o carrega
 por Import-RouteModule para anunciar a capacidade sem nunca
 chamar Initialize-YurunaHost; carregar um driver ali forçaria a importação de
-Test.CachingProxyService e executaria a verificação de cobertura de contrato desse driver
+Test.CachingProxy e executaria a verificação de cobertura de contrato desse driver
 dentro do listener. Todo comando de driver, evidência de serviço e protocolo do executor
 usado pelo trabalhador, portanto, é resolvido pelo nome durante a chamada, e um
 comando ausente resulta em uma recusa estruturada ou uma etapa ignorada, nunca em uma falha abrupta.
 
 <a id="4213a0b3-008b"></a>
 
-## test/modules/Test.HostRepairAuth.psm1: Write-HostRepairSecretFile
+<a id="testmodulestesthostrepairauthpsm1-write-hostrepairsecretfile"></a>
+
+## test/modules/Test.HostOperationAuthorization.psm1: Write-HostRepairSecretFile
 
 Grava uma ou mais linhas secretas com acesso somente pelo proprietário desde o primeiro byte. Cada
 arquivo temporário é criado ao lado de seu destino com modo 0600 (Unix)
@@ -2526,7 +2638,7 @@ um laço que precisa continuar executando.
 
 Duas formas de iniciar um novo processo filho pwsh ficam aqui.
 
-New-InnerRunnerArgList constrói o vetor -Command usado pelo executor para seus
+New-InnerRunnerArgumentList constrói o vetor -Command usado pelo executor para seus
 processos filhos do executor interno e de execução do ciclo.
 Por que -Command (não -File):
   o vinculador de parâmetros de -File do pwsh converte todo token argv em [string],
@@ -2541,7 +2653,7 @@ Por que o trecho final de saída:
   usa, para que os códigos 2, 70, 75 e 78 do processo interno cheguem ao executor sem
   alteração e um erro de encerramento ainda saia com 1.
 Por que um módulo auxiliar:
-  Start-TestRunner.ps1, Invoke-TestProject.ps1 e Invoke-CycleWorker.ps1
+  Start-TestRunner.ps1, Invoke-ProjectCycle.ps1 e Invoke-CycleWorker.ps1
   precisam do mesmo escape de aspas simples e construção de -Command; se houver duplicação,
   uma correção de um caso extremo de aspas em um não chegará aos outros.
 
@@ -2569,7 +2681,7 @@ de array ali seria lida como um objeto verdadeiro em vez de uma combinação. Um
 também não é um caractere, portanto os mapas *-Char (identificados pelo caractere literal e
 com um sinalizador needsShift) também não conseguem expressá-la.
 
-Dar nome a uma combinação ('CtrlU') em vez de ampliar Send-Key com um parâmetro
+Dar nome a uma combinação ('CtrlU') em vez de ampliar Send-VMKey com um parâmetro
 -Modifier mantém toda a pilha de teclas intacta: o contrato da fachada do hospedeiro,
 o despachante Invoke-Sequence e os scriptblocks de registro por
 hospedeiro encaminham uma única string KeyName, portanto uma combinação nomeada não exige
@@ -2619,7 +2731,7 @@ esse registro é mantido ENTRE ciclos: um serviço parado para recriação já
 estará ausente quando o próximo ciclo começar, portanto uma referência capturada no início do ciclo
 nunca veria a transição que existe para detectar.
 
-Módulo folha. Toda dependência entre módulos (Get-PollDelay, os leitores de
+Módulo folha. Toda dependência entre módulos (Get-PollDelayMs, os leitores de
 extensão, Send-CycleEventSafely, Write-YurunaStateFileJson) é resolvida durante a
 CHAMADA e protegida por Get-Command, portanto uma sondagem degrada para "cannot tell" em vez de
 lançar uma exceção dentro da verificação de uma etapa.
@@ -2823,7 +2935,7 @@ CycleNdjsonEvent. cycleFolder sozinho É único em um hospedeiro,
 mas um consumidor de grupo com vários hospedeiros que associe fluxos ao vivo de três
 máquinas precisaria, de outra forma, analisar o nome final para recuperar
 o horário do ciclo de origem. cycleStartTimeUtc é o timestamp ISO atribuído pelo
-externo no início do ciclo. Os consumidores do grupo o combinam com hostId para
+externo no início do ciclo. Os consumidores do grupo o combinam com hostID para
 identificar o ciclo de cada hospedeiro; o timestamp sozinho não distingue ciclos
 que começam no mesmo instante em hospedeiros diferentes.
 
@@ -2965,7 +3077,7 @@ Marque cycleFolder + cycleStartTimeUtc em todo registro para que consumidores fo
 possam associar os eventos a seu ciclo sem analisar novamente o caminho
 do arquivo ou o formato do nome final. Valores existentes do chamador prevalecem
 (cycle_start, em particular, já contém ambos); defina somente quando
-ausentes. Os consumidores do grupo usam hostId junto com cycleStartTimeUtc como
+ausentes. Os consumidores do grupo usam hostID junto com cycleStartTimeUtc como
 chave do ciclo, portanto timestamps iguais de hospedeiros diferentes continuam sendo ciclos separados.
 
 Marque cycleFolder como a IDENTIDADE estável do ciclo, não o
@@ -2982,8 +3094,8 @@ renomeações, ou a associação de um consumidor de fluxo falharia. Get-CycleFo
 
 Cascata canônica de níveis de log. Por que fica em seu próprio módulo: ele é
 a fonte única da tabela de classificação e da lógica da cascata de preferências compartilhadas
-por Invoke-TestRunnerInnerLoop.ps1, Debug-TestSequence.ps1, Test.SequenceEngine.psm1
-e todo host/<platform>/guest.<x>/{Get-Image,New-VM}.ps1 (28+
+por Invoke-InnerRunner.ps1, Debug-TestSequence.ps1, Test.SequenceEngine.psm1
+e todo host/<platform>/guest.<x>/{Save-YurunaVMImage,New-YurunaVM}.ps1 (28+
 consumidores). Um novo nível (ou um ajuste em ProgressPreference) exige uma única
 edição aqui em vez de uma edição manual em cada cópia.
 
@@ -3330,7 +3442,7 @@ verificação prévia acaba sem last_failure.json -- o painel e o
 despachante de correção veem uma falha não classificada, e a
 pasta do ciclo não contém nada que identifique o que o interrompeu.
 Opcional por contrato: o resultado já está decidido, portanto uma falha ao
-REGISTRÁ-LO não deve alterá-lo. Test.RunnerInnerLoop é importado
+REGISTRÁ-LO não deve alterá-lo. Test.InnerRunner é importado
 sob demanda porque uma orquestração aprovada nunca precisa dele.
 
 <a id="4213a0b3-00ba"></a>
@@ -3357,7 +3469,7 @@ mais específico a dizer, e adivinhar seria pior.
 ## test/modules/Test.Output.psm1: Relator reutilizável PASS / FAIL / WARN para scripts de verificação
 
 Relator reutilizável PASS / FAIL / WARN para scripts de verificação. Permite
-que scripts de verificação (Test-Config, Test-CachingProxyService, futuras verificações de saúde)
+que scripts de verificação (Test-RunnerConfig, Test-CachingProxy, futuras verificações de saúde)
 compartilhem o mesmo formato voltado ao operador sem copiar e colar os
 contadores e o banner Write-Summary.
 
@@ -3367,7 +3479,7 @@ jobs" antes de adicionar auxiliares aqui -- este módulo é responsável SOMENTE
 PASS/FAIL por script + banner Write-Summary + auxiliar Exit-WithSummary.
 
 Contadores resistentes à remoção de módulo: $global:YurunaOutputState ancora o estado
-ativo para que os auxiliares de Test-Config e qualquer módulo que importe este
+ativo para que os auxiliares de Test-RunnerConfig e qualquer módulo que importe este
 (por exemplo, Test.ConfigValidator) compartilhem a mesma contagem PASS/FAIL/WARN
 independentemente das reimportações com -Force.
 
@@ -3621,7 +3733,9 @@ ninguém -- e deixa a fonte intacta para a próxima execução.
 
 <a id="4213a0b3-00cb"></a>
 
-## test/modules/Test.PoolStorage.psm1: Get-PoolStorageDrainOrder
+<a id="testmodulestestpoolstoragepsm1-get-poolstoragedrainorder"></a>
+
+## test/modules/Test.PoolStorage.psm1: Get-PoolStorageReplicationOrder
 
 Acumule em uma List tipada, NÃO em fatias `$x = if (...) { @(...) }`: um
 `@(...)` de um único elemento emitido por uma instrução if é desempacotado como escalar (e um
@@ -3689,7 +3803,7 @@ assinatura do Yuruna presente em TODO documento servido (tanto documentos ativos
 quanto o status.json.template de inicialização com que o servidor responde antes
 do primeiro ciclo), enquanto 'hospedeiro' / 'hostname' / 'schemaVersion' sozinhos
 aparecem em muitos JSONs não relacionados e classificariam incorretamente um serviço
-externo nesta porta como nosso. hostId deliberadamente NÃO é exigido: o
+externo nesta porta como nosso. hostID deliberadamente NÃO é exigido: o
 modelo de inicialização o omite, portanto exigi-lo retiraria o nome do responsável
 do banner de conflito para outro participante que acabou de iniciar.
 
@@ -3755,7 +3869,7 @@ sejam carregadas no próximo ciclo. A ordem de importação preserva as relaçõ
 
 ## test/modules/Test.Prelude.psm1: Initialize-YurunaEntryPointModuleSet
 
-Test.Recovery é carregado para que Invoke-TestProject possa arquivar qualquer
+Test.Recovery é carregado para que Invoke-ProjectCycle possa arquivar qualquer
 break-active.json desatualizado deixado por um Debug-TestSequence /
 Start-TestRunner anterior que terminou abruptamente no meio de uma interrupção. Sem essa varredura,
 o executor interno herda o estado de breakpoint pausado, e a
@@ -3770,10 +3884,10 @@ continua fazendo o possível em ambos os casos.
 ## test/modules/Test.Prelude.psm1: Initialize-YurunaEntryPointModuleSet
 
 Módulos necessários ao código host-service do pai (que não é o servidor
-desacoplado): Test.YurunaDir para Initialize-YurunaRuntimeDir /
+desacoplado): Test.YurunaDirectory para Initialize-YurunaRuntimeDir /
 Initialize-YurunaLogDir, Test.VMUtility para auxiliares de IP / porta,
-Test.CachingProxyService para auxiliares de arquivo de estado + sondagem, Test.HostContract
-para Get-HostType + Initialize-YurunaHost. Test.PortOwner é
+Test.CachingProxy para auxiliares de arquivo de estado + sondagem, Test.HostContract
+para Get-HostPlatform + Initialize-YurunaHost. Test.PortOwner é
 consumido mais adiante no arquivo (Resolve-PortOrphan), portanto também é
 incluído aqui -- uma passagem de inicialização carrega todos os módulos
 necessários ao pai. O processo filho host-service desacoplado
@@ -3785,18 +3899,18 @@ afetado por esse conjunto.
 ## test/modules/Test.Prelude.psm1: Initialize-YurunaEntryPointModuleSet
 
 União das importações locais nos cinco scripts de entrada do proxy
-de cache sob test/ -- Start-CachingProxyServiceVM.ps1,
-Stop-CachingProxyServiceVM.ps1, Move-CachingProxyService.ps1,
-Test-CachingProxyService.ps1 e
-Repair-CachingProxyServiceForwarder.ps1. Este conjunto deve continuar abrangendo
-todos os cinco: Test.HostContract (para Initialize-YurunaHost, Get-HostType,
-Invoke-LibvirtGroupReExecIfNeeded, Add-PortMap / Remove-PortMap,
+de cache sob test/ -- Start-CacheVM.ps1,
+Stop-CacheVM.ps1, Move-SquidCache.ps1,
+Test-CachingProxy.ps1 e
+Repair-CachingProxyForwarder.ps1. Este conjunto deve continuar abrangendo
+todos os cinco: Test.HostContract (para Initialize-YurunaHost, Get-HostPlatform,
+Invoke-LibvirtGroupReExecIfNeeded, Add-PortForwarding / Remove-PortForwarding,
 Test-CacheVMOnExternalNetwork, Remove-HostProxy / Set-HostProxy,
-Initialize-SudoCache), Test.CachingProxyService (Get-CachingProxyServiceState-
-Path, Save-/Read-CachingProxyServiceState, Test-CachingProxyServiceAvailable,
-Invoke-CachingProxyServiceProbe, Get-CachingProxyServiceVMIP), Test.VMUtility
+Initialize-SudoCache), Test.CachingProxy (Get-CachingProxyServiceState-
+Path, Save-/Read-CachingProxyState, Resolve-CachingProxyUrl,
+Invoke-CachingProxyServiceProbe, Get-CacheVMIP), Test.VMUtility
 (Test-IPAddress, Get-CachingProxyServicePort, Format-IPUrlHost) para
-os ramos de variável de ambiente / -CacheIP que ignoram as importações transitivas de Test-CachingProxyService-
+os ramos de variável de ambiente / -CacheIP que ignoram as importações transitivas de Test-CachingProxy-
 Available. Yuruna.Host.psm1 por hospedeiro fica
 sob host/<short>/modules/ e é carregado por Initialize-Yuruna-
 Hospedeiro pela camada de contrato -- não faz parte deste conjunto.
@@ -3929,14 +4043,16 @@ atalho para hospedeiros em que a resposta não tem custo.
 
 <a id="testmodulestestrunnerelevationpsm1-per-host-type-command-manifest-for-the-per-cycle-path"></a>
 
-## test/modules/Test.RunnerElevation.psm1: Manifesto de comandos por tipo de hospedeiro para o caminho POR CICLO
+<a id="testmodulestestrunnerelevationpsm1-manifesto-de-comandos-por-tipo-de-hospedeiro-para-o-caminho-por-ciclo"></a>
 
-Manifesto de comandos por tipo de hospedeiro para o caminho POR CICLO. Um driver de hospedeiro pode assumir a
+## test/modules/Test.RunnerElevation.psm1: Manifesto de comandos por plataforma de hospedeiro para o caminho POR CICLO
+
+Manifesto de comandos por plataforma de hospedeiro para o caminho POR CICLO. Um driver de hospedeiro pode assumir a
 responsabilidade exportando Get-HostElevationCommand (resolvido primeiro, abaixo); até que
 algum faça isso, esta tabela é o único lugar em que a lista fica, portanto um novo local de chamada sudo
 no caminho do ciclo tem exatamente um lugar para se registrar.
 
-ubuntu.kvm: o mapeamento de portas do proxy de cache (Add-PortMap / Remove-PortMap) grava
+ubuntu.kvm: o mapeamento de portas do proxy de cache (Add-PortForwarding / Remove-PortForwarding) grava
 e remove /etc/systemd/system/yuruna-cacheproxy-p<port>.{socket,service} e
 recarrega systemd. Essa é toda a superfície de elevação por ciclo no KVM.
 
@@ -3967,7 +4083,9 @@ ciclo e encerraria incorretamente o download semanal da imagem base em ~10 minut
 
 <a id="testmodulestestrunnerinnerlooppsm1-yuruna-archivetargz-and-yuruna-project-archivetargz-are-built-via"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Proteção no início do ciclo: avisa sobre divergência da árvore de trabalho em relação a HEAD
+<a id="testmodulestestrunnerinnerlooppsm1-proteção-no-início-do-ciclo-avisa-sobre-divergência-da-árvore-de-trabalho-em-relação-a-head"></a>
+
+## test/modules/Test.InnerRunner.psm1: Proteção no início do ciclo: avisa sobre divergência da árvore de trabalho em relação a HEAD
 
 /yuruna-archive.tar.gz e /yuruna-project-archive.tar.gz são construídos por
 `git archive HEAD`, portanto os convidados só veem conteúdo COM COMMIT. Se o processo
@@ -3984,12 +4102,14 @@ para que isso apareça independentemente da configuração logLevel em test.conf
 
 <a id="testmodulestestrunnerinnerlooppsm1-auxiliar-verificação-de-alcance-do-caching-proxy-service-antes-de-cada-etapa"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Auxiliar: verificação de alcance do proxy de cache antes de cada etapa
+<a id="testmodulestestrunnerinnerlooppsm1-auxiliar-verificação-de-alcance-do-proxy-de-cache-antes-de-cada-etapa"></a>
+
+## test/modules/Test.InnerRunner.psm1: Auxiliar: verificação de alcance do proxy de cache antes de cada etapa
 
 Contexto: um modo de falha real é o Wi-Fi do hospedeiro mudar para outro
 SSID/sub-rede no meio do ciclo. A VM de cache está no
 Default Switch (Hyper-V) / NAT compartilhado VZ (UTM) do hospedeiro e continua roteável a partir
-dele, MAS a URL injetada em cidata do convidado durante New-VM pode ter
+dele, MAS a URL injetada em cidata do convidado durante New-YurunaVM pode ter
 apontado para o IP que o hospedeiro tinha na rede anterior -- que os convidados não
 conseguem mais acessar. Sintoma: fetch-and-execute.sh excede o tempo limite em /livecheck
 e recorre silenciosamente ao GitHub, ocultando o caminho de proxy quebrado.
@@ -4007,9 +4127,11 @@ por esta função, para que o log de transições permaneça coerente.
 
 <a id="testmodulestestrunnerinnerlooppsm1-per-cycle-config-reload"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Recarga de configuração por ciclo
+<a id="testmodulestestrunnerinnerlooppsm1-recarga-de-configuração-por-ciclo"></a>
 
-Ponto de recarga de configuração por etapa para o laço interno: lê novamente test.config.yml em
+## test/modules/Test.InnerRunner.psm1: Recarga de configuração por ciclo
+
+Ponto de recarga de configuração por etapa para o executor interno: lê novamente test.config.yml em
 $State (Sync-RunnerCycleConfig) e atualiza o nível de log por etapa
 (Resolve-RunnerLogLevel) em uma chamada, para que uma fronteira de etapa seja uma única chamada mais
 o espelhamento da opção, em vez do par recarga/nível de log repetido após cada etapa.
@@ -4020,7 +4142,9 @@ de maneira explícita, em vez de degradar silenciosamente.
 
 <a id="4213a0b3-00e4"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Copy-FailureArtifactsToStatusLog
+<a id="testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog"></a>
+
+## test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
 
 GuestKey opcional: quando fornecido, a URL da pasta de dados por convidado
 produzida é registrada no documento de status ativo por
@@ -4033,7 +4157,9 @@ a preenche com arquivos específicos de falha.
 
 <a id="4213a0b3-00e5"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Copy-FailureArtifactsToStatusLog
+<a id="testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog-1"></a>
+
+## test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
 
 Três fontes de artefatos, gravadas por caminhos de código diferentes:
   * screens_<VM>/raw_*.png         -- buffer circular de Wait-ForText (modo GUI)
@@ -4055,7 +4181,9 @@ porque Start-LogFile executou anteriormente).
 
 <a id="4213a0b3-00e6"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Copy-FailureArtifactsToStatusLog
+<a id="testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog-2"></a>
+
+## test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
 
 Captura do último log de fetch-and-execute. O fetch-and-execute.sh do convidado
 duplica toda execução de script interno em /tmp/yuruna-last-fetch-and-execute.log
@@ -4070,7 +4198,9 @@ podemos chamar Invoke-GuestSsh sem repetir a confirmação de prontidão.
 
 <a id="4213a0b3-00e7"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Copy-FailureArtifactsToStatusLog
+<a id="testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog-3"></a>
+
+## test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
 
 Captura de diagnósticos do sistema do hospedeiro. Separada do snapshot do convidado
 acima (Save-GuestDiagnostic acessa o convidado por SSH); esta executa
@@ -4083,7 +4213,9 @@ para o executor. Falha não fatal, alinhada com o caminho do convidado.
 
 <a id="4213a0b3-00e8"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Copy-FailureArtifactsToStatusLog
+<a id="testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog-4"></a>
+
+## test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
 
 Relatórios de falha abrupta do aplicativo de hipervisor (macOS). Quando o UTM (ou seu iniciador QEMU
 por VM) termina abruptamente no meio do ciclo, tudo acima registra apenas sintomas --
@@ -4096,9 +4228,11 @@ no hospedeiro. Falha não fatal como os vizinhos.
 
 <a id="4213a0b3-00e9"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Copy-FailureArtifactsToStatusLog
+<a id="testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog-5"></a>
 
-Captura DHCP na rede (drivers que a ativam em Start-VM). O diagnóstico
+## test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
+
+Captura DHCP na rede (drivers que a ativam em Start-YurunaVM). O diagnóstico
 de rede do lado do convidado só pode dizer "no lease"; se o DISCOVER
 nunca saiu do convidado, desapareceu ao atravessar o vSwitch ou uplink, ou saiu
 sem resposta, isso só é visível no caminho dos pacotes do hospedeiro, e cada
@@ -4109,7 +4243,9 @@ coleta malsucedida.
 
 <a id="4213a0b3-00ea"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Update-CycleModuleImport
+<a id="testmodulestestrunnerinnerlooppsm1-update-cyclemoduleimport"></a>
+
+## test/modules/Test.InnerRunner.psm1: Update-CycleModuleImport
 
 Chame novamente Initialize-YurunaHost para que o driver do hospedeiro (Yuruna.Host.psm1)
 seja reimportado com -Global -Force a cada ciclo. Os auxiliares entre hospedeiros
@@ -4118,13 +4254,15 @@ seja reimportado com -Global -Force a cada ciclo. Os auxiliares entre hospedeiro
 Sem isso, qualquer coisa que limpe a sessão do executor no meio do ciclo
 (uma etapa de sequência chamando Get-Module | Remove-Module, um
 Import-Module transitivo sem -Global, etc.) deixa o executor incapaz de
-encontrar Wait-VMRunning na próxima etapa New-VM.Resource -- um
+encontrar Wait-VMRunning na próxima etapa New-YurunaVM.Resource -- um
 executor de longa duração no mesmo processo acabará falhando abruptamente com
 "Wait-VMRunning is not recognized" sem essa defesa.
 
 <a id="4213a0b3-00eb"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Complete-CycleRun
+<a id="testmodulestestrunnerinnerlooppsm1-complete-cyclerun"></a>
+
+## test/modules/Test.InnerRunner.psm1: Complete-CycleRun
 
 Um convidado recriado sob sua própria identidade que retornou com um
 endereço diferente violou a única propriedade que torna suportável uma concessão
@@ -4139,7 +4277,9 @@ não o sobrescreverá em nenhum caso. Isso somente transforma uma aprovação em
 
 <a id="4213a0b3-00ec"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Get-CycleGuestAndSequenceList
+<a id="testmodulestestrunnerinnerlooppsm1-get-cycleguestandsequencelist"></a>
+
+## test/modules/Test.InnerRunner.psm1: Get-CycleGuestAndSequenceList
 
 Write-Information, não Write-Output: o valor de retorno desta função é
 atribuído por seu chamador, e o PowerShell fornece à atribuição TODO
@@ -4154,7 +4294,9 @@ gravado ao lado da exibição da configuração mais adiante no ciclo.
 
 <a id="4213a0b3-00ed"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Save-CycleHostDiagnostic
+<a id="testmodulestestrunnerinnerlooppsm1-save-cyclehostdiagnostic"></a>
+
+## test/modules/Test.InnerRunner.psm1: Save-CycleHostDiagnostic
 
 O filho também grava um arquivo irmão legível por máquina ao lado do
 relatório em prosa (<OutFile>.json, esquema yuruna.diagnostic.problems/v1), cujas
@@ -4178,7 +4320,9 @@ pausa ou decisão de recuperação.
 
 <a id="4213a0b3-00ee"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Wait-CyclePauseFlag
+<a id="testmodulestestrunnerinnerlooppsm1-wait-cyclepauseflag"></a>
+
+## test/modules/Test.InnerRunner.psm1: Wait-CyclePauseFlag
 
 Atualize runner.stepHeartbeat a cada iteração: o watchdog externo
 lê apenas o mtime desse arquivo e encerra o interno após
@@ -4191,7 +4335,9 @@ sua espera progressiva após falha e deixaria /control/cycle-resume e
 
 <a id="4213a0b3-00ef"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 Invariante de ordem para last_failure.json: Write-CycleInfraFailure nunca
 sobrescreve um registro existente, e essa regra protege o registro
@@ -4199,13 +4345,15 @@ MAIS RICO escrito pelo mecanismo posteriormente no MESMO ciclo. Mas
 $env:YURUNA_LOG_DIR é a RAIZ do log compartilhada por todos os ciclos, portanto um registro
 presente ali neste ponto -- a primeira verificação, antes de qualquer trabalho do ciclo --
 foi deixado por um ciclo ANTERIOR e é exatamente o que a
-correção automática e a retomada a quente do laço externo continuariam usando no roteamento. Limpá-lo é
+correção automática e a retomada a quente do executor externo continuariam usando no roteamento. Limpá-lo é
 correto SOMENTE aqui, onde nada deste ciclo pode ter gravado ainda;
 mover isso para qualquer ponto posterior inverte a regra e destrói evidências ativas.
 
 <a id="4213a0b3-00f0"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-1"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 Faça convergir o exportador de métricas deste hospedeiro -- uma ALTERAÇÃO, não uma verificação,
 colocada aqui em vez de dentro da verificação acima por dois motivos.
@@ -4218,7 +4366,7 @@ Esta posição também é o que torna seguro um reparo privilegiado sem interven
 O laço sem intervenção não faz nenhum reparo que precise pedir seu
 privilégio -- um laço esperando uma credencial que ninguém está presente para digitar é um
 travamento, e é por isso que o relógio do hospedeiro é apenas medido aqui e reparado
-onde um console pode responder. Este nunca pede: no único tipo de hospedeiro
+onde um console pode responder. Este nunca pede: na única plataforma de hospedeiro
 que registra um provedor, a verificação acima começa com Assert-Elevation e
 recusa o ciclo quando ela falha, portanto chegar a esta linha comprova que
 Administrator já está disponível. Nenhum provedor é registrado para os hospedeiros
@@ -4240,7 +4388,9 @@ informação.
 
 <a id="4213a0b3-00f1"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-2"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 Falha na etapa de inicialização -- ainda sem pasta de ciclo, portanto o auxiliar
 constrói um conteúdo mínimo a partir destes escalares. O registro de infraestrutura acima
@@ -4254,17 +4404,19 @@ antes da notificação para que seu EventData obtenha a classe real.
 
 <a id="4213a0b3-00f2"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Substituição de repositórios do grupo
+<a id="testmodulestestrunnerinnerlooppsm1-substituição-de-repositórios-do-grupo"></a>
+
+## test/modules/Test.InnerRunner.psm1: Substituição de repositórios do grupo
 
 Quando este hospedeiro está em um grupo que contém repositórios
 (runtime/pool.manifest.json, gravado por
-Sync-YurunaPoolConfiguration do laço externo), o PAR de repositórios de infraestrutura/projeto do grupo substitui
+Sync-YurunaPoolConfiguration do executor externo), o PAR de repositórios de infraestrutura/projeto do grupo substitui
 repositories.frameworkUrl / repositories.projectUrl deste hospedeiro para ESTE ciclo, portanto
 a atualização do projeto + a clonagem da infraestrutura abaixo usam os repositórios do grupo. GH_TOKEN
 deliberadamente NÃO é substituído -- permanece local ao hospedeiro (nunca passa pela intenção
 do grupo). Hospedeiros fora de grupo (sem manifesto / sem repositórios) não são alterados.
 O par também é publicado como YURUNA_POOL_FRAMEWORK_URL e
-YURUNA_POOL_PROJECT_URL: o New-VM gera cada seed de convidado em um processo filho,
+YURUNA_POOL_PROJECT_URL: o New-YurunaVM gera cada seed de convidado em um processo filho,
 e Get-YurunaGitHubSource grava esse par em host.env como as URLs de clone, de modo que
 um convidado sem acesso ao hospedeiro clone os repositórios que este ciclo testa.
 Limpo a cada ciclo: um valor desatualizado faria um ciclo fora de grupo sondar uma
@@ -4272,7 +4424,9 @@ atribuição que já não se aplica (e possivelmente falhar nela).
 
 <a id="4213a0b3-00f3"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Sondagem de acesso ao projeto atribuído
+<a id="testmodulestestrunnerinnerlooppsm1-sondagem-de-acesso-ao-projeto-atribuído"></a>
+
+## test/modules/Test.InnerRunner.psm1: Sondagem de acesso ao projeto atribuído
 
 Um grupo pode fornecer a este hospedeiro uma projectUrl que sua credencial não consegue ler. Sem
 esta sondagem, isso só aparece quando a clonagem abaixo falha, no meio do ciclo, como um
@@ -4286,7 +4440,9 @@ dobraria sem motivo o custo de rede de início de ciclo de cada hospedeiro fora 
 
 <a id="4213a0b3-00f4"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-3"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 A reimportação com -Force acima substitui a instância de módulo de Test.Status, o que
 descarta o documento de status em memória construído no início do ciclo (status.json no
@@ -4296,25 +4452,29 @@ adiante em Initialize-StatusDocument, mas um ciclo cujo nível superior seja uma
 sequência de orquestração ignora inteiramente aquele bloco e, de outra forma, executaria
 toda gravação de status sem documento até que o orquestrador instalasse o
 seu -- descartando registros de falha de infraestrutura e falhando diretamente no timestamp de
-Get-Image. Barato e idempotente: a mesma passagem de preservação e regravação da
+Save-YurunaVMImage. Barato e idempotente: a mesma passagem de preservação e regravação da
 chamada no início do ciclo, relendo o que acabou de gravar.
 
 <a id="4213a0b3-00f5"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-4"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 Construa o plano de execução por ciclo a partir de project/test/test.runner.yml.
 Cada entrada do plano é uma tupla (carga de trabalho de nível superior, convidado, cadeia de sequências);
 vários níveis superiores podem compartilhar um convidado, portanto removemos duplicatas em GuestList para
 as partes do ciclo que operam por VM única (verificação de pasta,
-Get-Image, o laço por convidado de limpeza -> criação -> início -> verificação).
+Save-YurunaVMImage, o laço por convidado de limpeza -> criação -> início -> verificação).
 Recorre à lista legada guestSequence quando a configuração do ciclo está
 ausente -- útil antes de a inicialização da clonagem do repositório do projeto terminar e
 para operadores que ainda não migraram.
 
 <a id="4213a0b3-00f6"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-5"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 PlannerFatal (atualmente: arquivos de sequência de projeto duplicados com o
 mesmo nome sob pastas test/ diferentes) significa que o plano é
@@ -4327,7 +4487,9 @@ dispara notificações no mesmo limite que qualquer outra falha.
 
 <a id="4213a0b3-00f7"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Nível superior da orquestração (roteiro InvokeTestSequence)
+<a id="testmodulestestrunnerinnerlooppsm1-nível-superior-da-orquestração-roteiro-invoketestsequence"></a>
+
+## test/modules/Test.InnerRunner.psm1: Nível superior da orquestração (roteiro InvokeTestSequence)
 
 Uma entrada test.runner.yml pode ser uma sequência de orquestração (sem guestPrerequisites:/
 baseline; as etapas são InvokeTestSequence). Ela não contribui com entradas de plano
@@ -4340,7 +4502,9 @@ guestSequence legada NÃO crie um convidado inexistente.
 
 <a id="4213a0b3-00f8"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Inicialize o status deste ciclo
+<a id="testmodulestestrunnerinnerlooppsm1-inicialize-o-status-deste-ciclo"></a>
+
+## test/modules/Test.InnerRunner.psm1: Inicialize o status deste ciclo
 
 Atribua o resultado do auxiliar DIRETAMENTE -- NÃO envolva a chamada em @(). A vírgula
 unária dentro de New-CycleGitCommitList já emite toda a lista como um
@@ -4358,7 +4522,9 @@ orquestrador depois sobrescreveria. $CycleStartTimeUtc/$LogFile permanecem vazio
 
 <a id="4213a0b3-00f9"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Inicie o arquivo de log (a transcrição captura toda a saída do console)
+<a id="testmodulestestrunnerinnerlooppsm1-inicie-o-arquivo-de-log-a-transcrição-captura-toda-a-saída-do-console"></a>
+
+## test/modules/Test.InnerRunner.psm1: Inicie o arquivo de log (a transcrição captura toda a saída do console)
 
 CycleNumber é lido DEPOIS de Initialize-StatusDocument para ver o
 valor incrementado (1, 2, 3, ...). Determina o prefixo de 6 dígitos no
@@ -4371,14 +4537,16 @@ do ciclo --, portanto somente LogFile é capturado aqui.
 
 <a id="4213a0b3-00fa"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-6"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 Reafirme o driver do hospedeiro na sessão GLOBAL antes do laço de convidados.
 Os scripts filhos invocados com & logo acima (reinicialização de host-service, a
-varredura de VMs Remove-TestVMFiles) executam aninhados no estado de sessão
+varredura de VMs Remove-TestVM) executam aninhados no estado de sessão
 deste módulo, onde uma importação com -Force sem -Global retira o driver do hospedeiro da
 tabela global (a classe de regressão de remoção legada). Chamadas do contrato do hospedeiro
-feitas do escopo DESTE módulo (New-VM/Start-VM) ainda são resolvidas a partir da
+feitas do escopo DESTE módulo (New-YurunaVM/Start-YurunaVM) ainda são resolvidas a partir da
 cópia do módulo, mas uma chamada feita de OUTRO módulo no meio da sequência
 (o redesenho por Restart-VMConsole de Invoke-Sequence no início da sequência) precisa da
 cópia GLOBAL. Reimportar aqui é idempotente e barato, e restaura o
@@ -4386,7 +4554,9 @@ contrato global para o mecanismo de sequência.
 
 <a id="4213a0b3-00fb"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-7"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 EventData: alerta durante o ciclo -- a pasta do ciclo está
 estabelecida, portanto Get-FailureEventData lê last_failure.json
@@ -4400,7 +4570,9 @@ roteiam por ela, enquanto as legadas ainda a veem no corpo.
 
 <a id="4213a0b3-00fc"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-8"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 Feche o laço de observabilidade do autorreparo: roteie a falha
 pelo despachante de correção para que ele calcule uma recomendação
@@ -4425,12 +4597,14 @@ de novo.
 
 <a id="4213a0b3-00fd"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Interrupção por reinício de ciclo (esperada)
+<a id="testmodulestestrunnerinnerlooppsm1-interrupção-por-reinício-de-ciclo-esperada"></a>
+
+## test/modules/Test.InnerRunner.psm1: Interrupção por reinício de ciclo (esperada)
 
 A verificação por etapa de Invoke-Sequence lança "YurunaCycleRestart: ..." quando
 /control/start-cycle pede um aborto no meio do ciclo. É o
 operador clicando em "Save and start cycle" enquanto um ciclo está ativamente
-executando etapas: Remove-TestVMFiles já removeu as VMs,
+executando etapas: Remove-TestVM já removeu as VMs,
 o sinalizador foi criado, e o ciclo precisa terminar de maneira limpa.
 Detectado pelo prefixo da mensagem (exceções tipadas entre módulos
 precisariam de um assembly compartilhado; o prefixo é suficientemente único). Tratado como um
@@ -4446,7 +4620,9 @@ término NORMAL de ciclo, não um ERRO NÃO TRATADO:
 
 <a id="4213a0b3-00fe"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-9"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 Espera progressiva de nova tentativa automática no estilo yuruna_retry: exponencial limitada com variação aleatória.
 Aplicada além da espera existente entre ciclos para que uma falha transitória
@@ -4454,12 +4630,14 @@ Aplicada além da espera existente entre ciclos para que uma falha transitória
 ...) adie a nova tentativa tempo suficiente para passar a instabilidade a montante
 sem saturar MaxConsecutiveCrashes. A mesma política de
 automation/yuruna-retry.sh: a base dobra a cada falha abrupta consecutiva,
-limitada por MaxDelaySeconds. Ignorada quando Get-YurunaRetryBackoff
+limitada por MaxDelaySeconds. Ignorada quando Get-YurunaRetryBackoffSeconds
 não está disponível (caminho de inicialização inicial anterior à importação de Yuruna.Retry).
 
 <a id="4213a0b3-00ff"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-10"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 A espera entre ciclos FICA NO INTERNO (não no externo), para que o operador
 veja a contagem regressiva no mesmo console que a saída do próprio ciclo.
@@ -4482,15 +4660,17 @@ Recorra ao parâmetro do script para que a espera entre ciclos ainda seja
 respeitada no raro caminho de falha abrupta anterior à configuração.
 
 A espera dá o ritmo do próximo ciclo do laço residente, então um ciclo cujo
-runtime um ponto de entrada de execução única (Invoke-TestProject) mantém por
-meio de sua concessão de execução única a pula (Get-InterCycleDelay):
+runtime um ponto de entrada de execução única (Invoke-ProjectCycle) mantém por
+meio de sua concessão de execução única a pula (Get-InterCycleDelaySeconds):
 nenhum ciclo vem depois, e a espera apenas atrasaria o veredito da execução em
 cycle.cycleDelaySeconds. O valor configurado fica como está, e uma
 concessão cujo detentor não pode ser identificado mantém a espera.
 
 <a id="4213a0b3-0100"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-11"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 Contraparte de pausa do ciclo da verificação "Cycle-pause back-channel" acima: uma
 pausa ativada pela interface de status DURANTE a espera cycleDelaySeconds é respeitada
@@ -4504,10 +4684,12 @@ do heartbeat / retomada / tratamento de desligamento sincronizados.
 
 <a id="4213a0b3-0101"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-GuestProvisionIteration
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-guestprovisioniteration"></a>
 
-Todo o ciclo de vida de um convidado: limpeza -> New-VM -> Start-VM -> Start-GuestOS ->
-New-VM.Resource -> capturas de tela -> carga de trabalho -> parada. Extraído do foreach de convidados
+## test/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration
+
+Todo o ciclo de vida de um convidado: limpeza -> New-YurunaVM -> Start-YurunaVM -> Invoke-GuestOSSequence ->
+New-YurunaVM.Resource -> capturas de tela -> carga de trabalho -> parada. Extraído do foreach de convidados
 do ciclo para permitir testes unitários. O foreach chamador despacha conforme
 $IterState.Control: 'break' encerra a varredura de convidados, 'continue' passa ao próximo
 convidado, 'proceed' prossegue e 'rebuild' executa mais uma vez a iteração do mesmo
@@ -4524,12 +4706,14 @@ auxiliar é invocado como instrução, sem capturar o retorno).
 
 <a id="4213a0b3-0102"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Limpe artefatos de falha obsoletos por VM de ciclos anteriores
+<a id="testmodulestestrunnerinnerlooppsm1-limpe-artefatos-de-falha-obsoletos-por-vm-de-ciclos-anteriores"></a>
+
+## test/modules/Test.InnerRunner.psm1: Limpe artefatos de falha obsoletos por VM de ciclos anteriores
 
 failure_screenshot_<VM>.png e failure_ocr_<VM>.txt ainda ficam
 na raiz YURUNA_LOG_DIR (compartilhada entre ciclos, identificada apenas pelo
 nome da VM), portanto, sem esta remoção, um ciclo posterior que falhe antes de
-qualquer sequência executar (por exemplo, New-VM aborta por uma precondição do hospedeiro,
+qualquer sequência executar (por exemplo, New-YurunaVM aborta por uma precondição do hospedeiro,
 como openssl ausente) faria Copy-FailureArtifactsToStatusLog
 copiar a captura de tela do ciclo anterior, enganando o
 operador. Feito incondicionalmente no início de cada iteração de convidado
@@ -4542,7 +4726,9 @@ do ciclo (Get-CycleScreenDir), portanto não pode vazar para o próximo -- nenhu
 
 <a id="testmodulestestrunnerinnerlooppsm1-serialização-de-convidados-em-host-restrito"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Serialização de convidados em hospedeiro restrito
+<a id="testmodulestestrunnerinnerlooppsm1-serialização-de-convidados-em-hospedeiro-restrito"></a>
+
+## test/modules/Test.InnerRunner.psm1: Serialização de convidados em hospedeiro restrito
 
 Em hospedeiros com poucas threads de hardware, convidados ainda executando
 sequências anteriores competem com a instalação do sistema operacional deste convidado: totais de vCPU
@@ -4556,19 +4742,21 @@ ciclo), para que VMs de infraestrutura -- por exemplo, o serviço de proxy de ca
 é verificada em toda etapa -- nunca sejam alteradas. Force, porque um
 convidado em um instalador ignora o desligamento ACPI.
 Sem continue/break neste laço: a invariante de fluxo de controle do auxiliar
-envolvente (veja Test.RunnerInnerLoop.Tests.ps1) reserva saídas de laço
+envolvente (veja Test.InnerRunner.Tests.ps1) reserva saídas de laço
 para sinalização por $IterState.Control, portanto a lógica de ignorar é aninhada.
 
 <a id="4213a0b3-0104"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-GuestProvisionIteration
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-guestprovisioniteration-1"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration
 
 Encaminhe a URL do cache detectada na inicialização do executor para que todo convidado
-use o mesmo endereço. Sem isso, New-VM.ps1 de cada convidado
+use o mesmo endereço. Sem isso, New-GuestVM.ps1 de cada convidado
 sonda de maneira independente e disputa com listeners transitórios (concessões DHCP
 desatualizadas, VMs irmãs removidas), incorporando um IP inativo à
 imagem cidata -- observado no UTM, onde apt então falha com "No route
-to hospedeiro" durante a instalação. É a mesma URL sondada por Test-CachingProxyService.ps1;
+to hospedeiro" durante a instalação. É a mesma URL sondada por Test-CachingProxy.ps1;
 as VMs de instalação a acessam diretamente: convidados Default-Switch
 pelo NAT-to-LAN do Hyper-V, convidados UTM pelo encaminhador do gateway
 vmnet-shared. Nenhum cache detectado -> passe "" para que os convidados ignorem
@@ -4576,12 +4764,14 @@ sua sondagem: um evento de detecção, um resultado.
 
 <a id="4213a0b3-0105"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-GuestProvisionIteration
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-guestprovisioniteration-2"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration
 
 Nome de usuário em cascata pelo planejador: uma carga de trabalho que substitua
 `variables.username` propaga esse valor de volta à sequência de
 início (e, portanto, à conta cloud-init provisionada por esta invocação
-de New-VM). effectiveUsername vazio recorre ao padrão de New-VM.ps1
+de New-YurunaVM). effectiveUsername vazio recorre ao padrão de New-GuestVM.ps1
 por hospedeiro, preservando o comportamento atual quando nenhum plano
 foi resolvido (caminho legado guestSequence).
 
@@ -4595,7 +4785,9 @@ não precisa ser repassado daqui.
 
 <a id="4213a0b3-0106"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-GuestProvisionIteration
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-guestprovisioniteration-3"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration
 
 Resolva o IP do convidado visto pelo hospedeiro para que o operador possa usar ssh /
 vmconnect / VNC diretamente do log do ciclo. Consulta brevemente --
@@ -4603,7 +4795,7 @@ os serviços de integração KVP no Hyper-V e utmctl/dhcpd_leases no
 UTM normalmente precisam de alguns segundos após o início para publicar um
 endereço. "(pending)" significa ausência de resposta do hospedeiro dentro do
 orçamento; o endereço real aparece na saída posterior do executor
-(New-VM.Resource / scripts de extensão) quando o convidado estiver totalmente ativo.
+(New-YurunaVM.Resource / scripts de extensão) quando o convidado estiver totalmente ativo.
 
 Quando o hospedeiro não é o servidor DHCP da rede do convidado, a descoberta
 de endereço não tem uma fonte no próprio canal para consultar e recorre à leitura de um
@@ -4615,13 +4807,15 @@ se uma varredura é a ação correta e limita seu próprio custo.
 
 <a id="4213a0b3-0107"></a>
 
-## test/modules/Test.RunnerInnerLoop.psm1: Invoke-GuestProvisionIteration
+<a id="testmodulestestrunnerinnerlooppsm1-invoke-guestprovisioniteration-4"></a>
+
+## test/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration
 
 Proteção de serialização: os convidados executam um por vez, portanto confirme que esta VM
 realmente desapareceu antes de iniciar a frio o próximo convidado -- caso contrário, uma desmontagem
 que tenha travado silenciosamente (por exemplo, utmctl sem responder sob pressão de memória
 do hospedeiro) a deixa executando, e o próximo convidado dobra a carga.
-O próprio retorno de Remove-VM não responde a isso: suas linhas Write-Output de status
+O próprio retorno de Remove-YurunaVM não responde a isso: suas linhas Write-Output de status
 são incorporadas à conversão [bool], portanto sonde Get-VMState diretamente. Uma VM ainda
 'running' após uma nova tentativa bloqueia o próximo convidado; qualquer outra situação (ausente /
 parada / não é possível determinar) prossegue.
@@ -4630,7 +4824,9 @@ parada / não é possível determinar) prossegue.
 
 <a id="testmodulestestrunnerouterlooppsm1-forward-env-helper"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Laço principal
+<a id="testmodulestestrunnerouterlooppsm1-laço-principal"></a>
+
+## test/modules/Test.OuterRunner.psm1: Laço principal
 
 Todo retorno de Invoke-RunnerOuterCycle também atualiza o espaço reservado ao
 último resultado no módulo, para que Invoke-CycleWorker.ps1 possa ler o
@@ -4649,7 +4845,9 @@ essa dependência de EOF.
 
 <a id="4213a0b3-0109"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterCycle
+<a id="testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle"></a>
+
+## test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
 
 1b. Sincronização de configuração do grupo (faz o possível, NO MESMO PROCESSO, DESLIGADA POR PADRÃO). Obtenha a
     configuração do grupo pela LAN e reconcilie configuredState ANTES de criar
@@ -4657,16 +4855,18 @@ essa dependência de EOF.
     única chamada envolvida em try que retorna imediatamente) quando a sincronização do grupo não está configurada
     -- um hospedeiro fora de grupo não é afetado. A obtenção é limitada por prazo de relógio e
     protegida contra solicitações de credenciais em Sync-YurunaPoolConfiguration, portanto não pode
-    travar o laço externo (pwsh simples INTERATIVO); qualquer erro não é fatal.
+    travar o executor externo (pwsh simples INTERATIVO); qualquer erro não é fatal.
 Substituição de config.cycle por grupo (desligada por padrão, vazia para um hospedeiro fora de grupo),
 capturada na fronteira do ciclo para que o watchdog (tempo limite de etapa) abaixo possa permitir
 que um grupo reduza o tempo limite de etapa em toda a frota sem editar
 test.config.yml de cada hospedeiro. Este valor é por PROCESSO: a pausa após falha fica em
-Invoke-RunnerOuterLoop, no pai, e não pode lê-lo.
+Start-OuterRunner, no pai, e não pode lê-lo.
 
 <a id="4213a0b3-010a"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterCycle
+<a id="testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle-1"></a>
+
+## test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
 
 Nenhum reparo de relógio aqui. Os convidados obtêm seu relógio do RTC
 virtual do hospedeiro ao ligar, portanto vale saber de um hospedeiro com desvio
@@ -4674,12 +4874,14 @@ virtual do hospedeiro ao ligar, portanto vale saber de um hospedeiro com desvio
 ou uma credencial sudo que ninguém está presente para digitar), e um laço sem intervenção
 que pare para pedir entrada é um travamento. Assert-HostConditionSet dentro
 do interno mede o desvio uma vez por ciclo e avisa; o reparo
-é oferecido onde um console possa responder por ele (test/Test-Config.ps1,
+é oferecido onde um console possa responder por ele (test/Test-RunnerConfig.ps1,
 host/*/Enable-TestAutomation.ps1).
 
 <a id="4213a0b3-010b"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterCycle
+<a id="testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle-2"></a>
+
+## test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
 
 2. Iniciar o executor interno. YURUNA_RUNNER_RELAUNCH=1 (definido imediatamente antes da
    inicialização e limpo no finally seguinte) informa ao executor interno
@@ -4695,7 +4897,9 @@ host/*/Enable-TestAutomation.ps1).
 
 <a id="4213a0b3-010c"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Verificação de espaço do pool-storage antes de iniciar o processo (somente no modo de movimentação)
+<a id="testmodulestestrunnerouterlooppsm1-verificação-de-espaço-do-pool-storage-antes-de-iniciar-o-processo-somente-no-modo-de-movimentação"></a>
+
+## test/modules/Test.OuterRunner.psm1: Verificação de espaço do pool-storage antes de iniciar o processo (somente no modo de movimentação)
 
 Deliberadamente APÓS a limpeza de last_failure.json. A pausa por falha classifica
 a partir desse arquivo; portanto, uma verificação anterior à limpeza deixaria o registro do
@@ -4709,7 +4913,9 @@ baseada no custo real dos ciclos recentes.
 
 <a id="4213a0b3-010d"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterCycle
+<a id="testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle-3"></a>
+
+## test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
 
 break-active.json: escrito pela ação de sequência `breakpoint`
 quando um ponto de interrupção cooperativo suspende o ciclo, e removido ao
@@ -4724,7 +4930,9 @@ marcador de um executor interno recuperado e deixa intacto o de um interno sobre
 
 <a id="4213a0b3-010e"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterCycle
+<a id="testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle-4"></a>
+
+## test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
 
 Mesmo tempo de vida, contrato diferente: YURUNA_NONINTERACTIVE informa ao
 filho que não há ninguém no console para responder a uma solicitação. A inicialização
@@ -4739,7 +4947,9 @@ execução INTERATIVA posterior neste shell recusar silenciosamente solicitar en
 
 <a id="4213a0b3-010f"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Arquivamento no pool-storage, modo COPY (SÍNCRONO, com limite de tempo)
+<a id="testmodulestestrunnerouterlooppsm1-arquivamento-no-pool-storage-modo-copy-síncrono-com-limite-de-tempo"></a>
+
+## test/modules/Test.OuterRunner.psm1: Arquivamento no pool-storage, modo COPY (SÍNCRONO, com limite de tempo)
 
 Copiar a fila acumulada dentro do ciclo, enquanto o ciclo ainda mantém o
 compartilhamento do grupo montado, para que a liberação no fim do ciclo não
@@ -4755,7 +4965,9 @@ pode causar falha do ciclo, e ele não tem limite de tempo.
 
 <a id="4213a0b3-0110"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Modo de movimentação: deixe o encaminhador terminar a leitura antes de excluir qualquer coisa
+<a id="testmodulestestrunnerouterlooppsm1-modo-de-movimentação-deixe-o-encaminhador-terminar-a-leitura-antes-de-excluir-qualquer-coisa"></a>
+
+## test/modules/Test.OuterRunner.psm1: Modo de movimentação: deixe o encaminhador terminar a leitura antes de excluir qualquer coisa
 
 Aguardar o PROCESSO do encaminhador, não seu arquivo de bloqueio. O bloqueio é criado
 bem depois do início da inicialização do próprio filho -- após importar módulos, obter o token do cofre,
@@ -4772,7 +4984,9 @@ caminho alternativo de montagem do hospedeiro.
 
 <a id="4213a0b3-0111"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Notificador de alertas do grupo (melhor esforço, gancho LIMITADO no fim do ciclo)
+<a id="testmodulestestrunnerouterlooppsm1-notificador-de-alertas-do-grupo-melhor-esforço-gancho-limitado-no-fim-do-ciclo"></a>
+
+## test/modules/Test.OuterRunner.psm1: Notificador de alertas do grupo (melhor esforço, gancho LIMITADO no fim do ciclo)
 
 No ÚNICO hospedeiro em que o operador configurou o transporte pool.alert, entregar os
 alertas CONSULTIVOS de degradação do grupo emitidos pelo agregador: ler o indicador yuruna_pool_alert_
@@ -4780,7 +4994,7 @@ active retido via HTTP, enfileirar transições de subida na fila do NAS poolSto
 pela extensão de notificação e mover para delivered/. A seleção é automática -- nenhuma ação
 onde o transporte não está configurado. Tudo tem limites (HTTP -TimeoutSec tanto na
 consulta do indicador QUANTO no POST do Resend, além de um limite de mensagens por ciclo) e nunca lança exceções,
-portanto é seguro no laço externo INTERATIVO de pwsh puro (o contrato do gancho de fim de ciclo
+portanto é seguro no executor externo INTERATIVO de pwsh puro (o contrato do gancho de fim de ciclo
 que não bloqueia em solicitações e limita subprocessos). Executa NO PROCESSO para que o registro de entregas
 do despachante (o canal de confirmação) seja legível; não é necessária uma inicialização independente.
 
@@ -4804,7 +5018,9 @@ quando o marcador é removido, de modo que um episódio posterior é enfileirado
 
 <a id="4213a0b3-0112"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterCycle
+<a id="testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle-5"></a>
+
+## test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
 
 Detecção de encerramento pelo watchdog: quando o interno sai com código diferente de zero E
 o último sinal de atividade da etapa é mais antigo que o limite, a
@@ -4817,7 +5033,9 @@ aconteceu.
 
 <a id="4213a0b3-0113"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterCycle
+<a id="testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle-6"></a>
+
+## test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
 
 Um SIGKILL não deixa last_failure.json (o caminho de falha da
 aplicação no interno não pode executar), portanto o mecanismo abaixo que encurta a pausa
@@ -4832,7 +5050,9 @@ um travamento determinístico.
 
 <a id="4213a0b3-0114"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Invoke-OuterCycleDispatch
+<a id="testmodulestestrunnerouterlooppsm1-invoke-outercycledispatch"></a>
+
+## test/modules/Test.OuterRunner.psm1: Invoke-OuterCycleDispatch
 
 Colocar o caminho do script entre aspas duplas literais antes de ele chegar a
 -ArgumentList. Start-Process junta os elementos da matriz com espaços SEM
@@ -4845,7 +5065,9 @@ de esvaziamento/envio acima e de Start-HostService.ps1.
 
 <a id="4213a0b3-0115"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Invoke-OuterCycleDispatch
+<a id="testmodulestestrunnerouterlooppsm1-invoke-outercycledispatch-1"></a>
+
+## test/modules/Test.OuterRunner.psm1: Invoke-OuterCycleDispatch
 
 -NonInteractive: este filho compartilha o terminal do operador (-NoNewWindow),
 e um pwsh que perde ali seu contexto de script entra no laço de entrada do console,
@@ -4856,7 +5078,7 @@ o processo morre imediatamente, no meio do ciclo. Um filho de ciclo não deve
 solicitar entrada alguma; por isso, o laço de entrada é recusado em vez de tentar sobreviver a ele.
 Todas as opções suportadas do operador são encaminhadas ao filho de cada ciclo, não
 apenas -Cycle: uma opção omitida aqui -- um caminho de configuração personalizado,
--NoHostService, -NoConfigGate, um intervalo entre ciclos ou nível de log diferente do padrão --
+-NoHostService, -SkipPreCycleConfigCheck, um intervalo entre ciclos ou nível de log diferente do padrão --
 reverte silenciosamente ao padrão próprio de Invoke-CycleWorker.ps1 em cada
 ciclo. ContainsKey protege cada uma para que um chamador (um teste unitário ou uma estrutura
 State antiga) que omita uma chave mantenha o padrão do próprio script, em vez de
@@ -4864,7 +5086,9 @@ vincular explicitamente $null/0/vazio.
 
 <a id="4213a0b3-0116"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Invoke-OuterCycleDispatch
+<a id="testmodulestestrunnerouterlooppsm1-invoke-outercycledispatch-2"></a>
+
+## test/modules/Test.OuterRunner.psm1: Invoke-OuterCycleDispatch
 
 Um filho que morreu cedo, com código diferente de zero, sem sequer informar um resultado, não
 executou um ciclo -- abortou durante a entrada. Contabilizar isso como FAIL do ciclo é uma
@@ -4881,7 +5105,9 @@ uma situação própria, em vez de incluídos em qualquer um dos resultados.
 
 <a id="4213a0b3-0117"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterLoop
+<a id="testmodulestestrunnerouterlooppsm1-invoke-runnerouterloop"></a>
+
+## test/modules/Test.OuterRunner.psm1: Start-OuterRunner
 
 Resultados transitórios, sem falha: aguardar e então entrar novamente. A espera é dividida para que
 um Ctrl+C durante ela seja percebido em poucos segundos, em vez de apenas no fim.
@@ -4898,7 +5124,9 @@ com uma edição de configuração ou um novo commit: as duas coisas que plausiv
 
 <a id="4213a0b3-0118"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterLoop
+<a id="testmodulestestrunnerouterlooppsm1-invoke-runnerouterloop-1"></a>
+
+## test/modules/Test.OuterRunner.psm1: Start-OuterRunner
 
 3b. Falha -- pausar até que um novo commit de origem
     chegue ao repositório do framework OU um novo commit chegue a
@@ -4911,7 +5139,9 @@ com uma edição de configuração ou um novo commit: as duas coisas que plausiv
 
 <a id="4213a0b3-0119"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterLoop
+<a id="testmodulestestrunnerouterlooppsm1-invoke-runnerouterloop-2"></a>
+
+## test/modules/Test.OuterRunner.psm1: Start-OuterRunner
 
 Gatilho 4: host-service /control/start-cycle a partir
 da interface. O endpoint vê o runner.pid deste externo como
@@ -4925,7 +5155,9 @@ a janela para uma reentrada por sinalização antiga).
 
 <a id="4213a0b3-011a"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterLoop
+<a id="testmodulestestrunnerouterlooppsm1-invoke-runnerouterloop-3"></a>
+
+## test/modules/Test.OuterRunner.psm1: Start-OuterRunner
 
 Gatilho 5: correção automática condicionada (desativada por padrão). Para uma classe de falha que o
 despachante de correção mapeia para uma nova tentativa claramente segura, não há motivo
@@ -5056,9 +5288,9 @@ dessa captura.
 
 ## test/modules/Test.SequenceEngine.psm1: Invoke-TapOn
 
--Global: um -Force aninhado sem -Global remove Test.YurunaDir do
+-Global: um -Force aninhado sem -Global remove Test.YurunaDirectory do
 estado de sessão do script pai, quebrando chamadas posteriores de nível superior.
-Apenas recuperação de remoção: Test.YurunaDir não mantém estado (Initialize-YurunaLogDir usa
+Apenas recuperação de remoção: Test.YurunaDirectory não mantém estado (Initialize-YurunaLogDir usa
 o ambiente; $env:YURUNA_LOG_DIR sobrevive às reimportações), portanto analisar novamente o psm1 apenas
 quando seu comando realmente não puder ser resolvido -- isto é, quando um -Force aninhado o removeu
 -- não em todas as passagens do caminho frequente. Condicionar a Get-Command, NÃO a Get-Module: Get-Module
@@ -5214,7 +5446,7 @@ remove os módulos do estado de sessão do script pai; portanto, uma
 chamada posterior de nível superior a Get-CycleScreenDir (ramo de sucesso de Invoke-GuestProvisionIteration,
 observado em executores no mesmo processo no macOS) falha com
 "term not recognized".
-Apenas recuperação de remoção: Test.YurunaDir não mantém estado (Initialize-YurunaLogDir usa
+Apenas recuperação de remoção: Test.YurunaDirectory não mantém estado (Initialize-YurunaLogDir usa
 o ambiente; $env:YURUNA_LOG_DIR sobrevive às reimportações), portanto analisar novamente o psm1 apenas
 quando seu comando realmente não puder ser resolvido -- isto é, quando um -Force aninhado o removeu
 -- não em todas as passagens do caminho frequente. Condicionar a Get-Command, NÃO a Get-Module: Get-Module
@@ -5404,7 +5636,7 @@ quebra chamadas posteriores de nível superior (ver falha de Get-CycleScreenDir)
 
 ## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
-Apenas recuperação de remoção: Test.YurunaDir não mantém estado (Initialize-YurunaLogDir usa
+Apenas recuperação de remoção: Test.YurunaDirectory não mantém estado (Initialize-YurunaLogDir usa
 o ambiente; $env:YURUNA_LOG_DIR sobrevive às reimportações), portanto analisar novamente o psm1 apenas
 quando seu comando realmente não puder ser resolvido -- isto é, quando um -Force aninhado o removeu
 -- não em todas as passagens do caminho frequente. Condicionar a Get-Command, NÃO a Get-Module: Get-Module
@@ -5452,7 +5684,7 @@ possa defini-lo diretamente.
 
 Canal de retorno para reiniciar o ciclo: o endpoint /control/start-cycle do serviço do hospedeiro
 define esta sinalização enquanto encerra as VMs em andamento. O laço de intervalo
-entre ciclos em Invoke-TestRunnerInnerLoop já interrompe ao vê-la, mas,
+entre ciclos em Invoke-InnerRunner já interrompe ao vê-la, mas,
 se a solicitação chegar enquanto um ciclo estiver executando etapas, o
 laço de intervalo nunca a verá -- o ciclo segue precariamente por falhas de captura de tela
 de VMs excluídas, e o pedido do operador para "reiniciar agora" nunca
@@ -5553,7 +5785,7 @@ em sua matriz interna `steps:`, reutilizando toda a infraestrutura
 por etapa: verificações de pausa, arquivo auxiliar currentAction, sinais de progresso,
 expansão de variáveis, seleção de ação e registro PASS/FAIL. O bloco
 resolve $vars, $writeCurrentAction, $waitWhilePaused,
-$waitWhileLabHealthy, $HostType,
+$waitWhileLabHealthy, $HostPlatform,
 $VMName, $GuestKey, $logDir, $screenshotDir, $ShowSensitive e os
 padrões $script:Default* no escopo da função envolvente pelas
 semânticas de leitura de escopo dinâmico do PowerShell; o parâmetro $Steps oculta
@@ -5595,7 +5827,7 @@ por etapa (a conclusão).
 
 ## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
-Despacho por etapa pelo registro. Test.SequenceAction permite que um verbo
+Despacho por etapa pelo registro. Test.Action permite que um verbo
 registre um bloco de script Handler; a hashtable Context é a
 superfície canônica de estado (sem capturar variáveis locais da função
 pai em closures). Todos os verbos incorporados -- inclusive `retry` -- registram
@@ -5657,7 +5889,7 @@ ao somar trabalho e falhas finais.
 ## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Construir um rótulo legível da etapa com falha (por exemplo, 'waitForText: "login prompt"').
-Construtor canônico: Test.SequenceAction\Get-SequenceActionFailureLabel.
+Construtor canônico: Test.Action\Get-SequenceActionFailureLabel.
 O bloco de script FailureLabel de cada verbo fica junto aos requisitos de
 capacidade em Test.SequenceHandler.psm1 -- procurar
 Register-SequenceAction. O ponto de chamada EXTERNO lê $script:Fail.Last-
@@ -5715,7 +5947,7 @@ docs/failure-schema.md.
 YurunaCycleRestart é um marcador de fluxo de controle da barreira de reinicialização do ciclo
 ($checkCycleRestart), não uma falha real da sequência. O comentário
 da barreira em Gate #2 promete que ele "se propaga até o try/
-catch no nível do ciclo em Invoke-TestRunnerInnerLoop" -- lançar novamente antes que o tratador
+catch no nível do ciclo em Invoke-InnerRunner" -- lançar novamente antes que o tratador
 genérico o transforme em Write-Warning + return $false, o que
 deixaria control.cycle-restart sem consumo e faria a sinalização disparar novamente em toda
 barreira [sequence start] de sequências posteriores. Preferir a etiqueta
@@ -5757,8 +5989,8 @@ Registrado em módulos por hospedeiro com nomes no singular:
   Test.HostIO.Utm.psm1      host.macos.utm
   Test.HostIO.Kvm.psm1      host.ubuntu.kvm
 Cada módulo controla apenas suas chamadas de Register-HostIOProvider; os
-corpos das funções (Send-KeyHyperV / Send-KeyVnc / Send-KeyUTM /
-Send-KeyKvm / Send-TextHyperV / Send-TextVnc / Send-TextUTM /
+corpos das funções (Send-KeyHyperV / Send-KeyVnc / Send-KeyUtm /
+Send-KeyKvm / Send-TextHyperV / Send-TextVnc / Send-TextUtm /
 Send-TextKvm / Send-ClickHyperV / Send-ClickUtm / Send-ClickKvm) ficam em
 Test.Transport.psm1. A matriz de capacidades da inicialização lê
 Get-HostIOProviderMatrix, para que o operador veja quais ações estão
@@ -5989,15 +6221,15 @@ sempre que está visível, inclusive quando já estava visível na chegada.
 ## test/modules/Test.SequenceHandler.psm1: Registros de verbos
 
 Trecho final compartilhado dos verbos de entrada que digitam e depois pressionam Enter (typeTextAndPressEnter, waitForAndEnter,
-passwdPrompt, fetchAndExecute): enviar $Text já expandido; em uma falha de Send-Text,
+passwdPrompt, fetchAndExecute): enviar $Text já expandido; em uma falha de Send-VMText,
 sair ANTES de consumir a espera (nenhum Enter é enviado); caso contrário, aguardar todo $DelaySeconds com
 sinais de progresso e uma estabilização de 800ms, depois pressionar Enter. Retorna o resultado de Enter como
-[bool] (ou $false quando Send-Text falha). Os chamadores mantêm sua própria linha de depuração "Typing ..."
+[bool] (ou $false quando Send-VMText falha). Os chamadores mantêm sua própria linha de depuração "Typing ..."
 -- o texto da mensagem e a regra de mascaramento sensível diferem por verbo -- e decidem
 se retornam o resultado ou continuam (fetchAndExecute continua aguardando um
 marcador de conclusão). $ShellEscape fica DESATIVADO para passwdPrompt, para que a senha seja digitada
-literalmente, e ATIVADO para os verbos de comando/texto, conforme a chamada Send-Text de cada verbo.
-Send-Text / Send-Key são qualificados para o despachante de Invoke-Sequence (os mesmos nomes
+literalmente, e ATIVADO para os verbos de comando/texto, conforme a chamada Send-VMText de cada verbo.
+Send-VMText / Send-VMKey são qualificados para o despachante de Invoke-Sequence (os mesmos nomes
 também existem nos módulos de E/S por hospedeiro importados aqui). Os sinais que usam apenas Write-Progress
 não emitem nada no fluxo de saída, portanto o único retorno [bool] permanece sem contaminação.
 
@@ -6111,7 +6343,7 @@ encerrar antes se algum padrão corresponder. Destina-se à saída
 sem isso, uma instalação com erro só aparece após todo o
 timeoutSeconds (~40 min nas sequências do Ubuntu Server), pois
 sshd nunca inicia para satisfazer Wait-SshReady. Funciona junto à nova tentativa automática
-com recuo exponencial yuruna_retry em Invoke-TestRunnerInnerLoop, para que
+com recuo exponencial yuruna_retry em Invoke-InnerRunner, para que
 uma instabilidade transitória do instalador seja recuperada no próximo ciclo.
 
 <a id="4213a0b3-0160"></a>
@@ -6120,7 +6352,7 @@ uma instabilidade transitória do instalador seja recuperada no próximo ciclo.
 
 ## test/modules/Test.SequenceHandler.psm1: Registros de verbos
 
-Test.OcrEngine + Test.YurunaDir + Test.Log ficam junto deste
+Test.OcrEngine + Test.YurunaDirectory + Test.Log ficam junto deste
 módulo; Import-Module -Force custa pouco após o primeiro carregamento. -Global nos
 três é essencial: um -Force aninhado SEM -Global remove o
 módulo da sessão pai (global). Test-CombinedOcrMatch
@@ -6190,7 +6422,7 @@ terminou; a espera de login posterior é responsável por esse convidado.
 Aguardar com recuo antes da próxima tentativa. Executar novamente de imediato
 consome todas as tentativas em milissegundos e não dá tempo para uma falha
 transitória (uma breve interrupção de rede, um serviço ainda iniciando)
-desaparecer. Get-PollDelay inclui variação aleatória e um limite exponencial,
+desaparecer. Get-PollDelayMs inclui variação aleatória e um limite exponencial,
 portanto também quebra a sincronização quando muitos convidados tentam de novo
 ao mesmo tempo. Atualizar primeiro o sinal de atividade para que o watchdog permaneça
 alinhado durante a espera (reproduz a atualização por tentativa
@@ -6242,7 +6474,7 @@ a cadeia termina em um saveDiskSnapshot que renomeia `test-<guestKey>`
         <X>. O primeiro loadDiskSnapshot da sequência de nível superior reverte o disco.
 
   A FRIO: o snapshot não está presente. Percorrer a cadeia inteira. A VM de construção é
-        criada com o nome test-<guestKey> (para que Remove-TestVMFiles
+        criada com o nome test-<guestKey> (para que Remove-TestVM
         possa remover uma construção a frio com falha); saveDiskSnapshot a renomeia
         para <X> no meio da cadeia, e as entradas seguintes operam em <X>. O
         laço por entrada abaixo detecta a renomeação e atualiza $VMName.
@@ -6338,7 +6570,7 @@ opção de ambiente (DOTNET_SYSTEM_IO_DISABLEFILELOCKING) desativa silenciosamen
 esse bloqueio, portanto toda aquisição verifica por conta própria a exclusão
 antes de informar que o bloqueio foi adquirido.
 
-Ele NÃO é copiado do bloqueio de proxy de cache (Test.CachingProxyServiceLock
+Ele NÃO é copiado do bloqueio de proxy de cache (Test.CachingProxyLock
 .psm1): esse bloqueio fecha seu fluxo exclusivo imediatamente após escrever
 o PID, publica a identidade em um arquivo auxiliar separado e limpa um
 detentor supostamente desatualizado excluindo arquivos -- nada disso é um bloqueio do SO que dure por toda
@@ -6593,7 +6825,9 @@ o que já se tem.
 
 <a id="testmodulesteststart-guestospsm1-generic-dispatcher-that-runs-a-caller-supplied-list-of-sequence-names"></a>
 
-## test/modules/Test.Start-GuestOS.psm1: Despachante de Start-GuestOS
+<a id="testmodulesteststart-guestospsm1-despachante-de-start-guestos"></a>
+
+## test/modules/Test.GuestStartup.psm1: Despachante de Invoke-GuestOSSequence
 
 Despachante genérico que executa uma lista de nomes de sequência fornecida pelo chamador
 via Invoke-SequenceByName -- um ponto de entrada independentemente do SO
@@ -6603,9 +6837,9 @@ e dos pré-requisitos do convidado de cada sequência.
 
 Convenção de nomes (intencional):
     Nome do arquivo do módulo = "Test.<exported-cmdlet>.psm1"
-Este arquivo exporta exatamente um cmdlet, `Start-GuestOS`; portanto, o nome do arquivo
-é `Test.Start-GuestOS.psm1`. O hífen faz o nome-base parecer
-um cmdlet -- essa é a FUNCIONALIDADE: `grep -l Test.Start-GuestOS` encontra
+Este arquivo exporta exatamente um cmdlet, `Invoke-GuestOSSequence`; portanto, o nome do arquivo
+é `Test.GuestStartup.psm1`. O hífen faz o nome-base parecer
+um cmdlet -- essa é a FUNCIONALIDADE: `grep -l Test.GuestStartup` encontra
 o único arquivo-fonte que define o bloco de mesmo nome no painel,
 e o operador que segue o link a partir da interface de status chega ao
 arquivo correto. Se adicionar um despachante irmão (por exemplo,
@@ -6614,7 +6848,9 @@ nome do arquivo = "Test.<cmdlet>".
 
 <a id="4213a0b3-017b"></a>
 
-## test/modules/Test.Start-GuestOS.psm1: Start-GuestOS
+<a id="testmodulesteststart-guestospsm1-start-guestos"></a>
+
+## test/modules/Test.GuestStartup.psm1: Invoke-GuestOSSequence
 
 Substituições de variáveis em cascata pelo planejador (Test.SequencePlanner ->
 Invoke-Sequence). Encaminhadas a cada chamada de Invoke-SequenceByName
@@ -6697,7 +6933,7 @@ por PID em um lugar. -Compress:$false preserva a forma formatada em disco;
 Uma execução de Debug-TestSequence ou CONTROLA status.json (independente, ou a orquestração
 mais externa), ou executa ANINHADA na árvore de processos de outra execução -- uma
 etapa de ação do hospedeiro que chama novamente Debug-TestSequence.ps1 em um pwsh filho (por exemplo,
-Set-Resource.ps1 distribuindo construções de convidados por estágio). Exatamente UM processo --
+Deploy-Resource.ps1 distribuindo construções de convidados por estágio). Exatamente UM processo --
 o mais externo -- controla o documento de nível superior (convidados[]/sequences[]/history +
 Reset/Initialize/Complete-Run). Uma execução aninhada NUNCA reinicia o documento: ela conecta
 um nó ao mapa `nested` (nodeId -> nó) e atualiza APENAS seu próprio nó.
@@ -6715,7 +6951,7 @@ O mesmo bloqueio cobre todos os outros escritores do documento inteiro:
 as rotas de pausa do serviço do hospedeiro e o worker de início de ciclo
 (Update-StatusDocumentField), a marcação de falha do executor externo
 (Update-RunnerFaultStatus), a limpeza de falha pelo bloqueio de configuração
-(Write-ConfigGateArtifact) e a regravação de `repoUrl` na inicialização do
+(Write-PreCycleConfigReport) e a regravação de `repoUrl` na inicialização do
 serviço (Start-HostService.ps1, por Update-StatusDocumentField), para que
 uma marcação e uma rota não percam os campos uma da outra.
 
@@ -6834,7 +7070,7 @@ buffer é mais rápido).
 
 <a id="4213a0b3-0188"></a>
 
-## test/modules/Test.Transport.psm1: Send-TextUTM
+## test/modules/Test.Transport.psm1: Send-TextUtm
 
 Decodificação opcional no lado do shell. Quando ativada E Text contém caracteres
 que precisam de Shift após o remapeamento do teclado numérico (letras maiúsculas e
@@ -6842,19 +7078,21 @@ pontuação com Shift diferente de '*' / '+'), reescreve Text como
 um invólucro eval em duas etapas, para que a solicitação bash no convidado
 decodifique os caracteres com Shift a partir de escapes \xNN. Desativada por padrão: em
 solicitações de login/senha, não há shell para decodificar o invólucro,
-portanto os chamadores nesses contextos (Send-Text via passwdPrompt) NÃO devem
+portanto os chamadores nesses contextos (Send-VMText via passwdPrompt) NÃO devem
 passar essa opção.
 
 <a id="4213a0b3-0189"></a>
 
 <a id="testmodulestestvmutilitypsm1-testyurunadirpsm1-owns-envyuruna_runtime_dir--initialize-yurunaruntimedir"></a>
 
-## test/modules/Test.VMUtility.psm1: Test.YurunaDir.psm1 controla $env:YURUNA_RUNTIME_DIR e Initialize-YurunaRuntimeDir
+<a id="testmodulestestvmutilitypsm1-testyurunadirpsm1-controla-envyuruna_runtime_dir-e-initialize-yurunaruntimedir"></a>
 
-Test.YurunaDir.psm1 controla $env:YURUNA_RUNTIME_DIR + Initialize-YurunaRuntimeDir;
+## test/modules/Test.VMUtility.psm1: Test.YurunaDirectory.psm1 controla $env:YURUNA_RUNTIME_DIR e Initialize-YurunaRuntimeDir
+
+Test.YurunaDirectory.psm1 controla $env:YURUNA_RUNTIME_DIR + Initialize-YurunaRuntimeDir;
 importar aqui para que Get-PortMapStatePath possa resolver o arquivo de estado mesmo quando
 um chamador não inicializou todo o caminho do executor. -Global para que um chamador
-que já importou Test.YurunaDir em sua própria sessão continue vendo
+que já importou Test.YurunaDirectory em sua própria sessão continue vendo
 Initialize-YurunaRuntimeDir depois -- uma reimportação com -Force sem
 -Global remove a vinculação do chamador para o escopo privado de Test.VMUtility,
 exatamente o que quebrou Start-HostService.ps1 com "Initialize-
@@ -7022,9 +7260,11 @@ inseguro: para uma proteção, "não consegui determinar" fica do mesmo lado que
 
 <a id="4213a0b3-0193"></a>
 
-## test/modules/Test.YurunaDir.psm1: Get-YurunaHostID
+<a id="testmodulestestyurunadirpsm1-get-yurunahostid"></a>
 
-Primeira escrita atômica, compartilhada com Get-PerfHostUuid neste mesmo host.uuid: dois
+## test/modules/Test.YurunaDirectory.psm1: Get-YurunaHostID
+
+Primeira escrita atômica, compartilhada com Get-PerformanceHostID neste mesmo host.uuid: dois
 processos chegando ao primeiro uso juntos gerariam, cada um, um identificador DIFERENTE;
 portanto, uma simples sobrescrita deixaria o hospedeiro com duas identidades. A própria criação é
 o bloqueio -- FileMode.CreateNew é O_CREAT|O_EXCL no POSIX e CREATE_NEW no
@@ -7222,7 +7462,9 @@ pacotes o informa. Um hospedeiro cujo único pwsh é esse pacote, acessado por
 
 <a id="4213a0b3-019d"></a>
 
-## install/setup.ps1: Nível de log a partir do ambiente
+<a id="installsetupps1-nível-de-log-a-partir-do-ambiente"></a>
+
+## install/Invoke-YurunaSetup.ps1: Nível de log a partir do ambiente
 
 A cascata que todo ponto de entrada do yuruna compartilha -- a linha de comando
 prevalece sobre test.config.yml, que prevalece sobre 'Information'. Consulte
@@ -7233,13 +7475,15 @@ execução registra o nível, de modo que uma transcrição sem o que alguém es
 o motivo. E Resolve-LogLevel publica $env:YURUNA_LOG_LEVEL, o ÚNICO canal que chega
 aos scripts filhos: eles executam em seu próprio pwsh (consulte Invoke-RepoScript) e
 variáveis de preferência não sobrevivem a uma fronteira de processo. Cada um deles
-chama Use-LogLevelFromEnv; portanto, -logLevel Debug aqui é -logLevel Debug no script
+chama Use-LogLevelFromEnv; portanto, -LogLevel Debug aqui é -LogLevel Debug no script
 de armazenamento, nas inicializações das VMs de serviço e nos construtores por
 convidado que estas, por sua vez, iniciam.
 
 <a id="4213a0b3-019e"></a>
 
-## install/setup.ps1: Log da execução
+<a id="installsetupps1-log-da-execução"></a>
+
+## install/Invoke-YurunaSetup.ps1: Log da execução
 
 Toda pergunta feita, toda resposta recebida e toda mensagem impressa também vão parar
 em `test/status/log/setup.<yyyy.MM.dd.HH.mm>.log`. Uma execução de setup é longa, em
@@ -7255,7 +7499,9 @@ motivo deixado em um histórico de rolagem que já desapareceu quando alguém pe
 
 <a id="4213a0b3-019f"></a>
 
-## install/setup.ps1: Remoção de sequências de controle de terminal da saída dos filhos
+<a id="installsetupps1-remoção-de-sequências-de-controle-de-terminal-da-saída-dos-filhos"></a>
+
+## install/Invoke-YurunaSetup.ps1: Remoção de sequências de controle de terminal da saída dos filhos
 
 Sequências de controle de terminal que um filho pode emitir mesmo quando ninguém está
 olhando. São três classes, e as três são necessárias: OSC cobre os hiperlinks em que o
@@ -7270,7 +7516,9 @@ e deixa a carga útil dela para trás como texto.
 
 <a id="4213a0b3-01a0"></a>
 
-## install/setup.ps1: Arquivamento do fluxo de informação de uma etapa no mesmo processo
+<a id="installsetupps1-arquivamento-do-fluxo-de-informação-de-uma-etapa-no-mesmo-processo"></a>
+
+## install/Invoke-YurunaSetup.ps1: Arquivamento do fluxo de informação de uma etapa no mesmo processo
 
 `6>&1` desvia o fluxo de INFORMAÇÃO da ação para o log em vez da tela. Etapas
 executadas no mesmo processo não têm processo filho a capturar; assim, sem isso, o
@@ -7285,7 +7533,9 @@ tela esteja fazendo.
 
 <a id="4213a0b3-01a1"></a>
 
-## install/setup.ps1: Nomeação do prompt do sudo antes de ele aparecer
+<a id="installsetupps1-nomeação-do-prompt-do-sudo-antes-de-ele-aparecer"></a>
+
+## install/Invoke-YurunaSetup.ps1: Nomeação do prompt do sudo antes de ele aparecer
 
 Nomeado antes de aparecer. O sudo grava "Password:" direto em /dev/tty e não ecoa
 nada enquanto se digita; assim, um operador que não sabe que o prompt vem aí lê uma
@@ -7301,7 +7551,9 @@ um redirecionamento que ninguém faz, em que esta linha nem está na tela para a
 
 <a id="4213a0b3-01a2"></a>
 
-## install/setup.ps1: Filtragem de elementos nulos da lista de argumentos de um filho
+<a id="installsetupps1-filtragem-de-elementos-nulos-da-lista-de-argumentos-de-um-filho"></a>
+
+## install/Invoke-YurunaSetup.ps1: Filtragem de elementos nulos da lista de argumentos de um filho
 
 Um elemento `$null` nunca deve chegar a `ArgumentList`: ele é adicionado como uma
 entrada de argv VAZIA, que o filho vincula ao seu primeiro parâmetro POSICIONAL --
@@ -7316,7 +7568,9 @@ ali, o que torna essa classe de falha invisível em um log que parece correto.
 
 <a id="4213a0b3-01a3"></a>
 
-## install/setup.ps1: Drenagem da saída dos filhos por meio de assinaturas de eventos
+<a id="installsetupps1-drenagem-da-saída-dos-filhos-por-meio-de-assinaturas-de-eventos"></a>
+
+## install/Invoke-YurunaSetup.ps1: Drenagem da saída dos filhos por meio de assinaturas de eventos
 
 Drenada linha a linha pela fila de eventos do mecanismo e iniciada ANTES da espera:
 um filho que enche o buffer do pipe enquanto ninguém lê bloqueia na própria gravação,
@@ -7339,7 +7593,9 @@ escreveu.
 
 <a id="4213a0b3-01a4"></a>
 
-## install/setup.ps1: Adoção de uma VM de serviço que já está em execução
+<a id="installsetupps1-adoção-de-uma-vm-de-serviço-que-já-está-em-execução"></a>
+
+## install/Invoke-YurunaSetup.ps1: Adoção de uma VM de serviço que já está em execução
 
 Restore-YurunaServiceVM é a autocorreção existente: informa o estado, inicia uma VM
 registrada, mas parada, e sonda a porta de saúde. Reutilizá-la mantém uma única
@@ -7356,7 +7612,9 @@ script de início que falhou fosse invocado novamente.
 
 <a id="4213a0b3-01a5"></a>
 
-## install/setup.ps1: Uma VM de serviço em execução que está silenciosa ou não identificável é reconstruída
+<a id="installsetupps1-uma-vm-de-serviço-em-execução-que-está-silenciosa-ou-não-identificável-é-reconstruída"></a>
+
+## install/Invoke-YurunaSetup.ps1: Uma VM de serviço em execução que está silenciosa ou não identificável é reconstruída
 
 Em execução e silenciosa, OU em execução e não identificável -- ambas são
 reconstruídas.
@@ -7378,7 +7636,9 @@ motivo informado nomeia a metade ausente para que não pareça arbitrário.
 
 <a id="4213a0b3-01a6"></a>
 
-## install/setup.ps1: O grupo do laboratório é derivado, não perguntado
+<a id="installsetupps1-o-grupo-do-laboratório-é-derivado-não-perguntado"></a>
+
+## install/Invoke-YurunaSetup.ps1: O grupo do laboratório é derivado, não perguntado
 
 O grupo do laboratório NÃO é perguntado e não tem chave no arquivo de respostas. Um
 laboratório sem grupo é um laboratório no qual nenhum hospedeiro pode ser inscrito;
@@ -7386,7 +7646,7 @@ assim, "não" só produzia um hospedeiro Syzygy que parecia concluído e não in
 grupo é DERIVADO no fim da execução a partir do armazenamento que esta execução
 configurou: a pasta de grupo que acabou em test.config.yml é inspecionada, e o grupo
 do Syzygy é criado ali quando o repositório de configuração não o contém. Seu nome,
-syzygy-<tipo de hospedeiro>-<sufixo>, vem de Get-SyzygyName, com o sufixo de endereço
+syzygy-<plataforma de hospedeiro>-<sufixo>, vem de Get-SyzygyName, com o sufixo de endereço
 que os nomes das VMs de serviço usam, de modo que a configuração, Start-Syzygy.ps1 e a
 semente do serviço de controle do grupo concordam sobre ele. Um grupo existente com esse nome é
 deixado exatamente como está (New-Pool -IfMissing), de modo que um operador que pausou
@@ -7411,7 +7671,9 @@ quebrada -- e a segunda nomeia o grupo, que não é o que está errado.
 
 <a id="4213a0b3-01a7"></a>
 
-## install/setup.ps1: Varredura de artefatos de root
+<a id="installsetupps1-varredura-de-artefatos-de-root"></a>
+
+## install/Invoke-YurunaSetup.ps1: Varredura de artefatos de root
 
 Somente leitura aqui; o chown / umount / kill que age sobre essas respostas fica uma
 etapa mais abaixo, onde a execução detém a credencial de que precisa.
@@ -7429,7 +7691,9 @@ máquina.
 
 <a id="4213a0b3-01a8"></a>
 
-## install/setup.ps1: 1b. Limpeza de artefatos de root
+<a id="installsetupps1-1b-limpeza-de-artefatos-de-root"></a>
+
+## install/Invoke-YurunaSetup.ps1: 1b. Limpeza de artefatos de root
 
 ANTES de qualquer gravação, porque duas das coisas que isto encontra são o que faz a
 gravação falhar. Recusar a execução como root (no início da execução) impede a próxima
@@ -7444,9 +7708,11 @@ da credencial obtida desde então, e é por isso que as duas metades ficam separ
 
 <a id="4213a0b3-01a9"></a>
 
-## install/setup.ps1: Resultados de Enable-TestAutomation durante o setup
+<a id="installsetupps1-resultados-de-enable-testautomation-durante-o-setup"></a>
 
--SkipPoolStorage: o setup.ps1 é dono do armazenamento, na sua própria ordem, na etapa 5.
+## install/Invoke-YurunaSetup.ps1: Resultados de Enable-TestAutomation durante o setup
+
+-SkipPoolStorage: o Invoke-YurunaSetup.ps1 é dono do armazenamento, na sua própria ordem, na etapa 5.
 Sem o switch, o Enable termina em um questionário interativo sobre o NAS, que
 duplicaria a etapa 5 e travaria uma execução sem supervisão.
 
@@ -7461,7 +7727,9 @@ diferente de zero é uma falha real e continua lançando uma exceção.
 
 <a id="4213a0b3-01aa"></a>
 
-## install/setup.ps1: 5. Armazenamento
+<a id="installsetupps1-5-armazenamento"></a>
+
+## install/Invoke-YurunaSetup.ps1: 5. Armazenamento
 
 CRÍTICO sempre que o armazenamento foi solicitado. Tudo o que vem depois ou precisa dos
 compartilhamentos (os serviços stash e agente de download, o grupo de um laboratório) ou
@@ -7478,7 +7746,9 @@ apontar para um armazenamento que nunca foi criado.
 
 <a id="4213a0b3-01ab"></a>
 
-## install/setup.ps1: O que comprova que esta máquina já serve seus próprios compartilhamentos
+<a id="installsetupps1-o-que-comprova-que-esta-máquina-já-serve-seus-próprios-compartilhamentos"></a>
+
+## install/Invoke-YurunaSetup.ps1: O que comprova que esta máquina já serve seus próprios compartilhamentos
 
 Um compartilhamento montado NÃO basta para dar isto por concluído, e o alias do
 hospedeiro também não. A configuração que uma máquina carrega para um NAS é idêntica,
@@ -7495,7 +7765,9 @@ nenhum dos dois é evidência de que esta máquina é a que responde.
 
 <a id="installsetupps1-5b-aliases-de-hosts----independente"></a>
 
-## install/setup.ps1: 5b. Aliases de hospedeiros -- independente
+<a id="installsetupps1-5b-aliases-de-hospedeiros----independente"></a>
+
+## install/Invoke-YurunaSetup.ps1: 5b. Aliases de hospedeiros -- independente
 
 Standalone é o modo em que nada mais é dono dessas linhas. Um laboratório sempre
 levanta o armazenamento, e o script de armazenamento local grava os aliases como parte
@@ -7517,7 +7789,9 @@ hospedeiro afirmando uma coisa que não existe, informado em Done.
 
 <a id="4213a0b3-01ad"></a>
 
-## install/setup.ps1: Desmontagem do proxy de cache somente quando não vale a pena mantê-lo
+<a id="installsetupps1-desmontagem-do-proxy-de-cache-somente-quando-não-vale-a-pena-mantê-lo"></a>
+
+## install/Invoke-YurunaSetup.ps1: Desmontagem do proxy de cache somente quando não vale a pena mantê-lo
 
 A própria inicialização do proxy adota uma VM saudável e aceita -ForceRebuild. Pará-lo
 antes anula isso -- a sondagem de adoção não encontra nada, de modo que a nova execução
@@ -7535,7 +7809,9 @@ não passa argumento algum.
 
 <a id="4213a0b3-01ae"></a>
 
-## install/setup.ps1: 8b. Alias do painel -- independente
+<a id="installsetupps1-8b-alias-do-painel----independente"></a>
+
+## install/Invoke-YurunaSetup.ps1: 8b. Alias do painel -- independente
 
 O painel é a única URL que um operador digita à mão e à qual volta, e ela é
 endereçada por uma concessão DHCP: um favorito salvo hoje fica errado depois que a VM
@@ -7556,7 +7832,11 @@ dois vale uma reconstrução por quatro caracteres.
 
 <a id="4213a0b3-01af"></a>
 
-## install/setup.ps1: Incorporação da transcrição da barreira de configuração ao log
+<a id="installsetupps1-incorporação-da-transcrição-da-barreira-de-configuração-ao-log"></a>
+
+<a id="installinvoke-yurunasetupps1-incorporação-da-transcrição-da-barreira-de-configuração-ao-log"></a>
+
+## install/Invoke-YurunaSetup.ps1: Incorporação da transcrição da verificação de configuração antes do ciclo ao log
 
 A barreira é a única etapa cuja função inteira é descrever esta máquina; assim, uma
 barreira que não diz nada quando concorda deixa tudo o que observou -- os avisos de
@@ -7576,7 +7856,9 @@ capturado.
 
 <a id="4213a0b3-01b0"></a>
 
-## install/setup.ps1: Nomeação dos switches a descartar em uma nova execução
+<a id="installsetupps1-nomeação-dos-switches-a-descartar-em-uma-nova-execução"></a>
+
+## install/Invoke-YurunaSetup.ps1: Nomeação dos switches a descartar em uma nova execução
 
 Nomeados, não genéricos. Seguir literalmente "Execute este script novamente" com a
 mesma linha de comando repete todo switch que tornou esta execução cara; assim, o
@@ -7676,7 +7958,9 @@ para que uma chamada interrompida não deixe um leitor esperando por ela.
 
 <a id="4213a0b3-01b5"></a>
 
-## install/setup.ps1: Recusa de execução como root
+<a id="installsetupps1-recusa-de-execução-como-root"></a>
+
+## install/Invoke-YurunaSetup.ps1: Recusa de execução como root
 
 macOS / Linux: recusar a execução como root, ANTES de qualquer gravação. Estes scripts
 elevam cada operação individual que precisa disso (networksetup, o servidor SMB,
@@ -7780,7 +8064,9 @@ cada fonte passa rolando na execução, enquanto o resumo final é o que o opera
 
 <a id="4213a0b3-01b9"></a>
 
-## install/windows.hyper-v.ps1: Resumo da instalação
+<a id="installwindowshyper-vps1-resumo-da-instalação"></a>
+
+## install/Install-YurunaHyperVHost.ps1: Resumo da instalação
 
 A última coisa impressa antes de a transcrição fechar. Tudo o que está acima rola; isto
 não -- inclusive o banner de resultado, que a verificação da versão mínima e este bloco

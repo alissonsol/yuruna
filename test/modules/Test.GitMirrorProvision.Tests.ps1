@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42064213-0b2d-4567-9d5d-580219d8c1fb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -11,11 +11,11 @@
 
 BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -DisableNameChecking
-    Import-Module (Join-Path $PSScriptRoot 'Test.CachingProxyService.psm1') -Force
-    Import-Module (Join-Path $PSScriptRoot 'Test.ConfigSync.psm1') -Force
+    Import-Module (Join-Path $PSScriptRoot 'Test.CachingProxy.psm1') -Force
+    Import-Module (Join-Path $PSScriptRoot 'Test.TemplateReconciliation.psm1') -Force
     Import-Module powershell-yaml -Force
     $script:repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-    & (Get-Module Test.CachingProxyService) {
+    & (Get-Module Test.CachingProxy) {
         function script:Get-EffectiveUser { param($LogicalUser) throw "unmocked $LogicalUser" }
         function script:Test-VaultEntry { param($VaultKey) throw "unmocked $VaultKey" }
         function script:Get-Password { param($Username) throw "unmocked $Username" }
@@ -64,11 +64,11 @@ Describe 'Own proxy enrollment during setup' {
         $script:config.vmStart.cachingProxyIPAddress = '192.0.2.8'
         $script:config | ConvertTo-Yaml | Set-Content $script:configPath
         $script:statePath = Join-Path $TestDrive 'proxy.yml'
-        Mock Get-CachingProxyServiceStatePath -ModuleName Test.CachingProxyService { $script:statePath }
+        Mock Get-CachingProxyStatePath -ModuleName Test.CachingProxy { $script:statePath }
         @{publicKey=$script:publicKey;keyId=(Get-ConfigMirrorKeyID -Value @($script:publicKey))} |
             ConvertTo-Json | Set-Content (Join-Path $TestDrive 'git-mirror-public-key.json')
         $script:enrollmentReports = [Collections.Generic.List[object]]::new()
-        Mock Write-Information -ModuleName Test.CachingProxyService {
+        Mock Write-Information -ModuleName Test.CachingProxy {
             param($MessageData)
             $script:enrollmentReports.Add(@{text=[string]$MessageData;disk=[IO.File]::ReadAllText($script:configPath)})
         }
@@ -132,14 +132,14 @@ Describe 'Read-only persisted mirror endpoint discovery' {
     BeforeEach {
         $script:savedDiscoveryRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         $env:YURUNA_RUNTIME_DIR = Join-Path $TestDrive 'endpoint-runtime'
-        Mock Read-CachingProxyServiceState -ModuleName Test.CachingProxyService { throw 'mutating state reader must not run before the first pull' }
+        Mock Read-CachingProxyState -ModuleName Test.CachingProxy { throw 'mutating state reader must not run before the first pull' }
     }
     AfterEach { Restore-YurunaTestEnvironment -Saved $script:savedDiscoveryRuntime }
 
     It 'does not create a runtime directory when state is absent' {
-        Get-CachingProxyServiceStateIP -ReadOnly | Should -BeExactly ''
+        Get-CachingProxyStateIP -ReadOnly | Should -BeExactly ''
         Test-Path $env:YURUNA_RUNTIME_DIR | Should -BeFalse
-        Should -Invoke Read-CachingProxyServiceState -ModuleName Test.CachingProxyService -Times 0
+        Should -Invoke Read-CachingProxyState -ModuleName Test.CachingProxy -Times 0
     }
 
     It 'does not rotate or rewrite corrupt state while resolving the endpoint' {
@@ -147,10 +147,10 @@ Describe 'Read-only persisted mirror endpoint discovery' {
         $path = Join-Path $env:YURUNA_RUNTIME_DIR 'yuruna-caching-proxy-service.yml'
         [IO.File]::WriteAllText($path, 'ipAddress: [invalid')
         $before = [IO.File]::ReadAllBytes($path)
-        Get-CachingProxyServiceStateIP -ReadOnly | Should -BeExactly ''
+        Get-CachingProxyStateIP -ReadOnly | Should -BeExactly ''
         [IO.File]::ReadAllBytes($path) | Should -BeExactly $before
         @(Get-ChildItem $env:YURUNA_RUNTIME_DIR -Force).Count | Should -Be 1
-        Should -Invoke Read-CachingProxyServiceState -ModuleName Test.CachingProxyService -Times 0
+        Should -Invoke Read-CachingProxyState -ModuleName Test.CachingProxy -Times 0
     }
 }
 
@@ -196,11 +196,11 @@ if path.endswith(('signing-key.pem', '/credentials')):
     BeforeEach {
         $script:oldRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         $env:YURUNA_RUNTIME_DIR = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
-        Mock Get-EffectiveUser -ModuleName Test.CachingProxyService { @{vaultKey=''} }
-        Mock Test-VaultEntry -ModuleName Test.CachingProxyService { $false }
-        Mock Get-Password -ModuleName Test.CachingProxyService { throw 'must not auto-generate' }
-        Mock Set-Password -ModuleName Test.CachingProxyService { }
-        Mock Set-UserVaultKey -ModuleName Test.CachingProxyService { $true }
+        Mock Get-EffectiveUser -ModuleName Test.CachingProxy { @{vaultKey=''} }
+        Mock Test-VaultEntry -ModuleName Test.CachingProxy { $false }
+        Mock Get-Password -ModuleName Test.CachingProxy { throw 'must not auto-generate' }
+        Mock Set-Password -ModuleName Test.CachingProxy { }
+        Mock Set-UserVaultKey -ModuleName Test.CachingProxy { $true }
     }
     AfterEach { Restore-YurunaTestEnvironment -Saved $script:oldRuntime }
 
@@ -208,8 +208,8 @@ if path.endswith(('signing-key.pem', '/credentials')):
         $result = Get-CachingProxyGitMirrorSeedSetting -RepoRoot $script:repo -Config @{}
         $result.KeyId | Should -Match '^[0-9a-f]{64}$'
         $result.TokenBase64 | Should -Be ''
-        Should -Invoke Get-Password -ModuleName Test.CachingProxyService -Times 0
-        Should -Invoke Set-Password -ModuleName Test.CachingProxyService -Times 1 -ParameterFilter { $Username -eq 'github-mirror-signing-key' }
+        Should -Invoke Get-Password -ModuleName Test.CachingProxy -Times 0
+        Should -Invoke Set-Password -ModuleName Test.CachingProxy -Times 1 -ParameterFilter { $Username -eq 'github-mirror-signing-key' }
         $export = Get-Content (Join-Path $env:YURUNA_RUNTIME_DIR 'git-mirror-public-key.json') -Raw | ConvertFrom-Json
         $export.publicKey | Should -BeExactly $result.PublicKey
         $export.keyId | Should -BeExactly $result.KeyId
@@ -228,40 +228,40 @@ if path.endswith(('signing-key.pem', '/credentials')):
     }
 
     It 'reuses the stored key across proxy rebuilds' {
-        Mock Get-EffectiveUser -ModuleName Test.CachingProxyService { param($LogicalUser) @{vaultKey=$LogicalUser} }
-        Mock Test-VaultEntry -ModuleName Test.CachingProxyService { param($VaultKey) $VaultKey -eq 'github-mirror-signing-key' }
-        Mock Get-Password -ModuleName Test.CachingProxyService { $script:storedKey }
+        Mock Get-EffectiveUser -ModuleName Test.CachingProxy { param($LogicalUser) @{vaultKey=$LogicalUser} }
+        Mock Test-VaultEntry -ModuleName Test.CachingProxy { param($VaultKey) $VaultKey -eq 'github-mirror-signing-key' }
+        Mock Get-Password -ModuleName Test.CachingProxy { $script:storedKey }
         $first = Get-CachingProxyGitMirrorSeedSetting -RepoRoot $script:repo -Config @{}
         $second = Get-CachingProxyGitMirrorSeedSetting -RepoRoot $script:repo -Config @{}
         $first.SigningKeyBase64 | Should -BeExactly $script:storedKey
         $second.KeyId | Should -BeExactly $first.KeyId
-        Should -Invoke Set-Password -ModuleName Test.CachingProxyService -Times 0
+        Should -Invoke Set-Password -ModuleName Test.CachingProxy -Times 0
     }
 
     It 'never mints when the signing vault read throws' {
-        Mock Test-VaultEntry -ModuleName Test.CachingProxyService { throw 'vault locked' }
+        Mock Test-VaultEntry -ModuleName Test.CachingProxy { throw 'vault locked' }
         $result = Get-CachingProxyGitMirrorSeedSetting -RepoRoot $script:repo -Config @{} -WarningAction SilentlyContinue
         $result.SigningKeyBase64 | Should -Be ''
         $result.PublicKey | Should -Be ''
-        Should -Invoke Set-Password -ModuleName Test.CachingProxyService -Times 0
+        Should -Invoke Set-Password -ModuleName Test.CachingProxy -Times 0
     }
 
     It 'does not replace a corrupt stored signing key' {
-        Mock Get-EffectiveUser -ModuleName Test.CachingProxyService { param($LogicalUser) @{vaultKey=$LogicalUser} }
-        Mock Test-VaultEntry -ModuleName Test.CachingProxyService { param($VaultKey) $VaultKey -eq 'github-mirror-signing-key' }
-        Mock Get-Password -ModuleName Test.CachingProxyService { 'corrupt-key' }
+        Mock Get-EffectiveUser -ModuleName Test.CachingProxy { param($LogicalUser) @{vaultKey=$LogicalUser} }
+        Mock Test-VaultEntry -ModuleName Test.CachingProxy { param($VaultKey) $VaultKey -eq 'github-mirror-signing-key' }
+        Mock Get-Password -ModuleName Test.CachingProxy { 'corrupt-key' }
         $result = Get-CachingProxyGitMirrorSeedSetting -RepoRoot $script:repo -Config @{} -WarningAction SilentlyContinue
         $result.SigningKeyBase64 | Should -Be ''
-        Should -Invoke Set-Password -ModuleName Test.CachingProxyService -Times 0
+        Should -Invoke Set-Password -ModuleName Test.CachingProxy -Times 0
     }
 
     It 'provisions anonymously for a rejected optional token' {
-        Mock Get-EffectiveUser -ModuleName Test.CachingProxyService { param($LogicalUser) @{vaultKey=$LogicalUser} }
-        Mock Test-VaultEntry -ModuleName Test.CachingProxyService { $true }
-        Mock Get-Password -ModuleName Test.CachingProxyService { param($Username) if ($Username -eq 'github-mirror-token') { return "bad`ntoken" }; $script:storedKey }
+        Mock Get-EffectiveUser -ModuleName Test.CachingProxy { param($LogicalUser) @{vaultKey=$LogicalUser} }
+        Mock Test-VaultEntry -ModuleName Test.CachingProxy { $true }
+        Mock Get-Password -ModuleName Test.CachingProxy { param($Username) if ($Username -eq 'github-mirror-token') { return "bad`ntoken" }; $script:storedKey }
         $result = Get-CachingProxyGitMirrorSeedSetting -RepoRoot $script:repo -Config @{} -WarningAction SilentlyContinue
         $result.TokenBase64 | Should -Be ''
-        Should -Invoke Set-Password -ModuleName Test.CachingProxyService -Times 0
+        Should -Invoke Set-Password -ModuleName Test.CachingProxy -Times 0
     }
 
     It 'seeds the public repositories, the checkout remote and configured GitHub sources' {
@@ -287,6 +287,6 @@ if path.endswith(('signing-key.pem', '/credentials')):
 
     It 'rejects a refresh interval outside the documented seed bounds' {
         { Get-CachingProxyGitMirrorSeedSetting -RepoRoot $script:repo -Config @{vmStart=@{cachingProxyGitMirrorRefreshSeconds=1}} } | Should -Throw '*mirror-refresh-interval-invalid*'
-        Should -Invoke Set-Password -ModuleName Test.CachingProxyService -Times 0
+        Should -Invoke Set-Password -ModuleName Test.CachingProxy -Times 0
     }
 }

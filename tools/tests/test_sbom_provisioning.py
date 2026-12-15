@@ -191,22 +191,24 @@ SCRIPT
     def test_brew_winget_helpers_and_psresource_versions(self):
         result = self.collect(**{
             "install/macos.utm.sh": "brew_ensure_formula qemu\nbrew_ensure_cask utm /Applications/UTM.app\n",
-            "install/windows.hyper-v.ps1": "Install-WingetPackage -Id 'Git.Git' -FriendlyName 'Git'\nInstall-PSResource -Name Pester -Version 5.7.1\n",
+            "install/Install-YurunaHyperVHost.ps1": "Install-WingetPackage -Id 'Git.Git' -FriendlyName 'Git'\nInstall-PSResource -Name Pester -Version 5.7.1\n",
         })
         self.assertEqual(self.names(result, "hosts"), {"qemu", "utm", "Git.Git", "Pester"})
+        self.assertEqual({row["group"] for row in result["hosts"] if row["name"] in {"Git.Git", "Pester"}},
+                         {"example:hosts:windows"})
         self.assertEqual(next(row for row in result["hosts"] if row["name"] == "Pester")["version"], "5.7.1")
 
     def test_guest_winget_helper_tracks_literal_package_ids_and_evidence(self):
         result = self.collect(**{
-            "guest/windows.11/windows.11.code.ps1": "Invoke-GuestWingetInstall -PackageId 'Git.Git'\n",
-            "guest/windows.11/windows.11.k8s.ps1": "Invoke-GuestWingetInstall -PackageId 'Git.Git'\nInvoke-GuestWingetInstall -PackageId 'Docker.DockerDesktop'\n",
-            "guest/windows.11/windows.11.update.ps1": 'invoke-guestwingetinstall -packageid "Microsoft.PowerShell"\n',
+            "guest/windows.11/Install-WindowsDevelopmentToolchain.ps1": "Invoke-GuestWingetInstall -PackageId 'Git.Git'\n",
+            "guest/windows.11/Install-WindowsKubernetesToolchain.ps1": "Invoke-GuestWingetInstall -PackageId 'Git.Git'\nInvoke-GuestWingetInstall -PackageId 'Docker.DockerDesktop'\n",
+            "guest/windows.11/Update-WindowsGuest.ps1": 'invoke-guestwingetinstall -packageid "Microsoft.PowerShell"\n',
         })
         self.assertEqual(self.names(result, "guests"), {"Git.Git", "Docker.DockerDesktop", "Microsoft.PowerShell"})
         self.assertTrue(all(row["ecosystem"] == "winget" for row in result["guests"]))
         git = next(row for row in result["guests"] if row["name"] == "Git.Git")
         self.assertEqual({item["path"] for item in git["evidence"]}, {
-            "guest/windows.11/windows.11.code.ps1", "guest/windows.11/windows.11.k8s.ps1",
+            "guest/windows.11/Install-WindowsDevelopmentToolchain.ps1", "guest/windows.11/Install-WindowsKubernetesToolchain.ps1",
         })
         self.assertFalse(result["coverage"])
 
@@ -317,8 +319,8 @@ Write-Warning 'Try: Install-Module diagnostic'
         self.assertEqual(self.names(result, "guests"), {"powershell-yaml"})
 
     def test_inline_and_multiline_operator_advice_never_becomes_software(self):
-        result = self.collect(**{"install/windows.hyper-v.ps1": '''if ($failed) { Write-Die "winget install Microsoft.PowerShell exited. Re-run after fixing the source." }
-Write-Die @"
+        result = self.collect(**{"install/Install-YurunaHyperVHost.ps1": '''if ($failed) { Write-InstallerError "winget install Microsoft.PowerShell exited. Re-run after fixing the source." }
+Write-InstallerError @"
 winget install failed. Open a NEW console.
 "@
 winget install --id Microsoft.PowerShell --exact --source winget @scopeArg
@@ -342,7 +344,7 @@ curl -fsSL https://github.com/bazelbuild/bazelisk/releases/download/v1.29.0/baze
         self.assertEqual(indexed["bazelbuild/bazelisk"]["version"], "1.29.0")
 
     def test_vm_image_target_is_guest_not_hypervisor_os(self):
-        result = self.collect(**{"host/windows.hyper-v/guest.ubuntu.server.24/Get-Image.ps1": "Save-UbuntuServerImage -ReleaseCodename 'noble' -Arch $hostArch\n"})
+        result = self.collect(**{"host/windows.hyper-v/guest.ubuntu.server.24/Initialize-GuestImage.ps1": "Save-UbuntuServerImage -ReleaseCodename 'noble' -Arch $hostArch\n"})
         self.assertFalse(result["hosts"])
         self.assertIn("ubuntu-server-24", result["guests"][0]["group"])
 

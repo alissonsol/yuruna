@@ -44,11 +44,11 @@ and select only **Deployment Tools**.
 ## 4) Install QEMU tools
 
 Hyper-V boots VHDX and the Ubuntu Server cloud image ships as qcow2, so every
-extension-service `Get-Image.ps1` -- `guest.caching-proxy-service`,
+extension-service `Initialize-GuestImage.ps1` -- `guest.caching-proxy-service`,
 `guest.stash-service`, `guest.pool-control-service`,
 `guest.download-agent-service` -- uses `qemu-img.exe` to convert the shared base
 image, on AMD64 and ARM64 alike. On an ARM64 host
-`guest.amazon.linux.2023/Get-Image.ps1` uses it too: the publisher offers no
+`guest.amazon.linux.2023/Initialize-GuestImage.ps1` uses it too: the publisher offers no
 ARM64 Hyper-V image, so that guest starts from the ARM64 KVM cloud image and
 is converted here. The Ubuntu Server and Windows 11 guests install from vendor
 ISOs and need no conversion.
@@ -80,7 +80,7 @@ Enable-WindowsOptionalFeature -Online `
 ```
 
 If Hyper-V was just enabled, **restart Windows** before continuing --
-`Get-VM`/`New-VM` and friends fail until the reboot completes.
+The Hyper-V cmdlets `Get-VM` and `New-VM` fail until the reboot completes.
 `Microsoft-Hyper-V-All` is unavailable on Windows Home; the harness
 requires Pro, Enterprise, or Education.
 
@@ -137,7 +137,7 @@ Resolve-QemuImgCommand -Detailed
 
 ```
 cd $HOME\git\yuruna
-pwsh .\test\Test-Config.ps1
+pwsh .\test\Test-RunnerConfig.ps1
 notepad .\config\current\test.config.yml
 ```
 
@@ -179,6 +179,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../README.md)

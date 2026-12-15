@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"yuruna.com/test/extension/pool-aggregator-service/internal/poolstate"
 )
 
 const (
@@ -51,6 +53,8 @@ func statusTimelineCode(status string) int {
 	switch status {
 	case "pass":
 		return 2
+	case "degraded":
+		return 11
 	case "fail":
 		return 3
 	default:
@@ -69,6 +73,7 @@ func timelineFromTransitions(entries []lokiEntry) []timelineCycle {
 			StartedAt         string `json:"startedAt"`
 			FinishedAt        string `json:"finishedAt"`
 			OverallStatus     string `json:"overallStatus"`
+			Degraded          string `json:"degraded"`
 		}
 		if json.Unmarshal([]byte(e.Line), &l) != nil || seen[l.CycleStartTimeUTC] {
 			continue
@@ -84,7 +89,7 @@ func timelineFromTransitions(entries []lokiEntry) []timelineCycle {
 			end = start
 		}
 		seen[l.CycleStartTimeUTC] = true
-		out = append(out, timelineCycle{Key: cycleKey(l.CycleStartTimeUTC), Start: start, End: end, Code: statusTimelineCode(l.OverallStatus)})
+		out = append(out, timelineCycle{Key: cycleKey(l.CycleStartTimeUTC), Start: start, End: end, Code: statusTimelineCode(poolstate.CycleLabel(l.OverallStatus, l.Degraded == "true"))})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
 	return out
@@ -105,7 +110,7 @@ func mergeTimeline(fromLoki []timelineCycle, outcomes map[string]cycleOutcome) [
 			continue
 		}
 		have[key] = true
-		out = append(out, timelineCycle{Key: key, Start: o.Start, End: o.End, Code: statusTimelineCode(o.Status)})
+		out = append(out, timelineCycle{Key: key, Start: o.Start, End: o.End, Code: statusTimelineCode(poolstate.CycleLabel(o.Status, o.Degraded))})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
 	return out
@@ -128,7 +133,7 @@ func timelineFromHistory(history []cycleVerdict, now time.Time) []timelineCycle 
 			continue
 		}
 		seen[key] = true
-		out = append(out, timelineCycle{Key: key, Start: start, End: end, Code: statusTimelineCode(row.OverallStatus), NoFinalHold: true})
+		out = append(out, timelineCycle{Key: key, Start: start, End: end, Code: statusTimelineCode(poolstate.CycleLabel(row.OverallStatus, row.Degraded)), NoFinalHold: true})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
 	return out
@@ -188,7 +193,7 @@ type promSeries struct {
 func hostStatusLabels(pool, hostID string) [][2]string {
 	labels := [][2]string{
 		{"__name__", "yuruna_pool_host_status"},
-		{"hostId", hostID},
+		{"hostID", hostID},
 		{"hostIdDashed", dashedHostID(hostID)},
 		{"instance", "localhost:9400"},
 		{"job", "pool-aggregator-service"},
@@ -264,7 +269,7 @@ func timelineSamples(cycles []timelineCycle, uncovered []int64, sampleStep, hold
 func (b *backfiller) promCoverage(ctx context.Context, hostID string, from, to time.Time) (map[int64]bool, error) {
 	covered := map[int64]bool{}
 	step := int64(coverageStep / time.Second)
-	query := fmt.Sprintf(`sum(count_over_time(yuruna_pool_host_status{hostId=%q}[%ds]))`, hostID, step)
+	query := fmt.Sprintf(`sum(count_over_time(yuruna_pool_host_status{hostID=%q}[%ds]))`, hostID, step)
 	for a := firstCoverageStep(from); a <= to.Unix(); a += coverageChunkSteps * step {
 		last := a + (coverageChunkSteps-1)*step
 		if last > to.Unix() {

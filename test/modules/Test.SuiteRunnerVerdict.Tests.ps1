@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 428d1a31-188c-4b3f-8536-74c55e9f6bcb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -258,7 +258,7 @@ Describe 'platforms' {
         } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
-    It 'counts ambiguous guards and unknown host names against this host' {
+    It 'counts ambiguous guards and unknown hostnames against this host' {
         $root = New-FixtureTree
         try {
             Set-FixtureSuite -Root $root -Name Alpha -Body $script:PassingSuite

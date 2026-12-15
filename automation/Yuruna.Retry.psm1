@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4257205b-1908-49c3-840b-b2b3559b3337
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@ Import-Module (Join-Path $PSScriptRoot 'Yuruna.Globalization.psm1') -DisableName
 
 .DESCRIPTION
     Mirrors the bash _yuruna_retry contract for PowerShell callers so
-    on-host code (Set-Resource tofu init, host-side curl probes, ...)
+    on-host code (Deploy-Resource tofu init, host-side curl probes, ...)
     shares one retry policy with the guest-side scripts.
 
     Policy: capped exponential backoff with optional jitter. Defaults
@@ -302,7 +302,7 @@ function Protect-YurunaSecretText {
     The last lines of a tool's output, redacted and bounded, for a failure
     message that has to say why the tool failed.
 .DESCRIPTION
-    The entry points run at -logLevel Error unless told otherwise, which drops
+    The entry points run at -LogLevel Error unless told otherwise, which drops
     the Information lines a failed step prints, and the YURUNA_RESULT line the
     host files the failure from carries only the manifest's errorMessage; a
     message naming the command and not its error leaves nothing to act on.
@@ -679,7 +679,7 @@ function Invoke-WithYurunaRetry {
                     break
                 }
             }
-            $sleep = Get-YurunaRetryBackoff -BaseDelay $delay -MaxDelay $MaxDelaySeconds -JitterFraction $JitterFraction
+            $sleep = Get-YurunaRetryBackoffSeconds -BaseDelaySeconds $delay -MaxDelaySeconds $MaxDelaySeconds -JitterFraction $JitterFraction
             # The last attempt starts as the window closes, not after it.
             if ($WindowSeconds -gt 0 -and $sleep -gt $windowRemaining) { $sleep = $windowRemaining }
             Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_b33c77878eaa7c77' -Arguments @{ label = "${Label}"; attempt = "${attempt}"; maxAttempts = "${MaxAttempts}"; lastExit = "${lastExit}"; sleep = "${sleep}" })
@@ -725,20 +725,22 @@ function Invoke-WithYurunaRetry {
     Computes the next backoff delay in seconds, capping the base delay to the
     maximum and applying +/- jitter so parallel callers do not lockstep.
 #>
-function Get-YurunaRetryBackoff {
+function Get-YurunaRetryBackoffSeconds {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
+        Justification = 'Seconds specifies the unit of one duration.')]
     [OutputType([int])]
     param(
-        [Parameter(Mandatory)][int]$BaseDelay,
-        [Parameter(Mandatory)][int]$MaxDelay,
+        [Parameter(Mandatory)][int]$BaseDelaySeconds,
+        [Parameter(Mandatory)][int]$MaxDelaySeconds,
         [Parameter(Mandatory)][double]$JitterFraction
     )
-    $capped = [Math]::Min([Math]::Max($BaseDelay, 1), [Math]::Max($MaxDelay, 1))
+    $capped = [Math]::Min([Math]::Max($BaseDelaySeconds, 1), [Math]::Max($MaxDelaySeconds, 1))
     if ($JitterFraction -le 0) { return [int]$capped }
     $jitterRange = $capped * $JitterFraction
     $jitter = (Get-Random -Minimum (-1.0 * $jitterRange) -Maximum $jitterRange)
     $result = [int][Math]::Round($capped + $jitter)
     if ($result -lt 1) { $result = 1 }
-    if ($result -gt $MaxDelay) { $result = $MaxDelay }
+    if ($result -gt $MaxDelaySeconds) { $result = $MaxDelaySeconds }
     return $result
 }
 
@@ -843,4 +845,4 @@ function Get-TofuFetchFailure {
     }
 }
 
-Export-ModuleMember -Function 'Invoke-WithYurunaRetry','Invoke-TofuInitWithRetry','Invoke-YurunaToolWithDeadline','Get-YurunaCommandTimeout','Get-YurunaRetryBackoff','Get-YurunaRetryDefault','Get-YurunaTransientPattern','Test-YurunaTransientFailure','Write-YurunaToolLogSection','Get-YurunaSecretValue','Protect-YurunaSecretText','Get-YurunaOutputTail'
+Export-ModuleMember -Function 'Invoke-WithYurunaRetry','Invoke-TofuInitWithRetry','Invoke-YurunaToolWithDeadline','Get-YurunaCommandTimeout','Get-YurunaRetryBackoffSeconds','Get-YurunaRetryDefault','Get-YurunaTransientPattern','Test-YurunaTransientFailure','Write-YurunaToolLogSection','Get-YurunaSecretValue','Protect-YurunaSecretText','Get-YurunaOutputTail'

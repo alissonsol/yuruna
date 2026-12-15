@@ -6,7 +6,7 @@
 
 Runbook de inicialização de um único hospedeiro de teste do Yuruna: da linha
 de base do sistema operacional até um ciclo aprovado, mais as
-duas VMs de serviço que beneficiam uma máquina standalone
+dois convidados de serviço que beneficiam uma máquina standalone
 (proxy de cache, stash).
 
 [Seção A: Início rápido](#seção-a-início-rápido) é a sequência completa
@@ -33,7 +33,7 @@ acesso de rede a github.com
 ([B.1](#b1-linha-de-base-do-sistema-operacional-pressuposta)-[B.2](#42ad660e-0014)).
 "Elevado" significa um PowerShell de Administrador no Windows, `sudo`
 no macOS / Ubuntu. Siga as instruções de cada etapa para sua plataforma:
-no macOS e no Ubuntu, execute `install/setup.ps1` sem `sudo`; ele pede
+no macOS e no Ubuntu, execute `install/Invoke-YurunaSetup.ps1` sem `sudo`; ele pede
 elevação apenas para as operações que precisam.
 
 <a id="42ad660e-0003"></a>
@@ -41,19 +41,19 @@ elevação apenas para as operações que precisam.
 ### A.0 Atalho: o script de configuração standalone
 
 **Faça [A.1](#a1-instalar-o-framework) e
-[A.2](#a2-criar-o-usuário-de-teste) primeiro** -- o `setup.ps1` não
+[A.2](#a2-criar-o-usuário-de-teste) primeiro** -- o `Invoke-YurunaSetup.ps1` não
 instala nada, não clona nada e não cria nenhum usuário de teste.
 Depois, conectado como a conta de teste, a partir da pasta do
 framework:
 
 ```
-pwsh install/setup.ps1
+pwsh install/Invoke-YurunaSetup.ps1
 ```
 
 Ele pergunta o que não consegue inferir (standalone ou laboratório,
 configurações do hospedeiro, onde fica o armazenamento) e então executa
 [A.3](#a3-habilitar-a-automação-de-testes)-[A.7](#42ad660e-000a)
-em ordem, terminando com a validação do `Test-Config`. No Windows, ele é
+em ordem, terminando com a validação do `Test-RunnerConfig`. No Windows, ele é
 executado novamente uma vez com privilégios elevados. Não executa nenhum ciclo --
 [A.8](#42ad660e-000b)-[A.9](#a9-executar-ciclos-contínuos)
 continuam sendo sua tarefa. Reexecutar é seguro e adota VMs de serviço
@@ -63,7 +63,7 @@ cobertura e comportamento em caso de falha:
 [B.0](#b0-o-script-de-configuração-guiada).
 
 As etapas abaixo são o caminho manual -- leia-as quando uma etapa
-exigir julgamento, falhar sob o `setup.ps1` ou você estiver reparando
+exigir julgamento, falhar sob o `Invoke-YurunaSetup.ps1` ou você estiver reparando
 um hospedeiro.
 
 <a id="42ad660e-0004"></a>
@@ -79,7 +79,7 @@ por isso leva a opção para todos os usuários
 Windows (PowerShell, autoeleva-se):
 
 ```
-& ([scriptblock]::Create((irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/windows.hyper-v.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)"))) -AllUsers
+& ([scriptblock]::Create((irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/Install-YurunaHyperVHost.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)"))) -AllUsers
 ```
 
 macOS (Terminal):
@@ -153,7 +153,7 @@ Edite o `config/current/test.config.yml` -- no mínimo `repositories.projectUrl`
 ([B.6](#b6-configurar-e-validar)):
 
 ```
-pwsh test/Test-Config.ps1
+pwsh test/Test-RunnerConfig.ps1
 ```
 
 Corrija todos os FAIL antes de prosseguir.
@@ -229,11 +229,11 @@ Elevado no Windows, não elevado no macOS
 ([B.8](#42ad660e-001d)):
 
 ```
-pwsh test/service/Start-CachingProxyServiceVM.ps1
+pwsh test/service/Start-CacheVM.ps1
 ```
 
 Defina `vmStart.cachingProxyIPAddress` no `test.config.yml` com o IP da VM do
-proxy e então execute novamente `pwsh test/Test-Config.ps1`.
+proxy e então execute novamente `pwsh test/Test-RunnerConfig.ps1`.
 
 *O [A.0](#a0-atalho-o-script-de-configuração-standalone) faz tudo isso,
 incluindo gravar o IP.*
@@ -247,7 +247,7 @@ incluindo gravar o IP.*
 Elevado no Windows ([B.9](#42ad660e-001e)):
 
 ```
-pwsh test/service/Start-StashServiceVM.ps1
+pwsh test/service/Start-StashVM.ps1
 ```
 
 *Executado para você pelo
@@ -263,7 +263,7 @@ armazenamento tenha sido pulado.*
 Depure aqui até ficar verde ([B.10](#42ad660e-001f)):
 
 ```
-pwsh test/Invoke-TestProject.ps1
+pwsh test/Invoke-ProjectCycle.ps1
 ```
 
 <a id="42ad660e-000c"></a>
@@ -297,20 +297,20 @@ detalhes.
 
 Referência para o
 [A.0](#a0-atalho-o-script-de-configuração-standalone). O
-`install/setup.ps1` roda *depois* que o bootstrapper do sistema
-operacional (`install/windows.hyper-v.ps1`, `install/macos.utm.sh`,
+`install/Invoke-YurunaSetup.ps1` roda *depois* que o bootstrapper do sistema
+operacional (`install/Install-YurunaHyperVHost.ps1`, `install/macos.utm.sh`,
 `install/ubuntu.kvm.sh`) colocou as dependências e o clone no lugar.
 Ele precisa do pwsh 7; seu preflight falha a execução se o
 `powershell-yaml` estiver ausente e aponta para o bootstrapper.
 
 **O que ele cobre, etapa por etapa:**
 
-| Etapa do início rápido | O `setup.ps1` faz isso? |
+| Etapa do início rápido | O `Invoke-YurunaSetup.ps1` faz isso? |
 | ---------------------- | ----------------------- |
 | [A.1](#a1-instalar-o-framework) instalar o framework | Não -- bootstrapper, à mão, primeiro |
 | [A.2](#a2-criar-o-usuário-de-teste) criar o usuário de teste | Não -- `New-LocalTestUser.ps1`, à mão, primeiro |
 | [A.3](#a3-habilitar-a-automação-de-testes) habilitar a automação de testes | Sim -- executa `Enable-TestAutomation -SkipPoolStorage`, a menos que `runTests: false` |
-| [A.4](#a4-configurar-e-validar) configurar e validar | Em parte. Cria ou atualiza o `config/current/test.config.yml` a partir do template e termina com a validação do `Test-Config`. Faça as edições intermediárias manualmente. |
+| [A.4](#a4-configurar-e-validar) configurar e validar | Em parte. Cria ou atualiza o `config/current/test.config.yml` a partir do template e termina com a validação do `Test-RunnerConfig`. Faça as edições intermediárias manualmente. |
 | [A.5](#a5-criar-o-armazenamento-do-pool-e-do-stash) armazenamento do grupo e do stash | Sim para `kind: local` -- executa o `New-LocalLabStorage`. Para `kind: nas` ele configura e monta os compartilhamentos do grupo e do stash que já existem |
 | [A.6](#42ad660e-0009) proxy de cache | Sim -- adota uma VM saudável; caso contrário a substitui, espera até 15 minutos pelo agregador do grupo e então preenche `vmStart.cachingProxyIPAddress` se estiver em branco. `-Rebuild` força a substituição |
 | [A.7](#42ad660e-000a) serviço de stash | Sim -- adota uma VM saudável ou substitui uma não saudável, a menos que o armazenamento tenha sido pulado. `-Rebuild` força a substituição |
@@ -318,7 +318,7 @@ Ele precisa do pwsh 7; seu preflight falha a execução se o
 | [A.9](#a9-executar-ciclos-contínuos) ciclos contínuos | Não -- a mensagem final aponta você para `pwsh test/Start-TestRunner.ps1` |
 
 Ele também cria as pastas de imagem, VM, log e runtime. No `test.config.yml`,
-o `setup.ps1` grava `projectUrl` quando você o informa. Ele preenche
+o `Invoke-YurunaSetup.ps1` grava `projectUrl` quando você o informa. Ele preenche
 `vmStart.cachingProxyIPAddress` se estiver em branco e preserva um IP diferente
 se houver um configurado. Pode ainda cadastrar a chave usada para verificar
 o espelho Git local. Para NAS, salva os dados dos compartilhamentos
@@ -367,7 +367,7 @@ lugar.
 
 Qualquer outra coisa que falhe gera um aviso, é registrada na lista
 Failed final e a execução continua. **Uma lista Failed não vazia sai
-com código diferente de zero**, inclusive se a validação do `Test-Config`
+com código diferente de zero**, inclusive se a validação do `Test-RunnerConfig`
 falhar. Assim, o código de saída nunca declara pronto um hospedeiro
 quebrado. Corrija o que a lista nomeia e execute novamente.
 
@@ -381,7 +381,7 @@ de onde vieram já somou.
 
 #### Parâmetros
 
-O script declara `-AnswerFile`, `-logLevel`, `-LogPath` e `-Rebuild`;
+O script declara `-AnswerFile`, `-LogLevel`, `-LogPath` e `-Rebuild`;
 `-WhatIf` e `-Confirm` vêm do `SupportsShouldProcess`.
 
 `-WhatIf` mostra a prévia da lista ordenada de tarefas: nada muda,
@@ -397,9 +397,9 @@ descarte-o ao reexecutar para corrigir algo que o proxy não grava na
 seed. O cabeçalho do log da execução registra os switches com que cada
 execução foi invocada.
 
-`-logLevel` é a [cascata compartilhada](../loglevels.md) e alcança todo
+`-LogLevel` é a [cascata compartilhada](../loglevels.md) e alcança todo
 script que a execução inicia, então execute novamente com
-`-logLevel Debug` quando uma etapa falhar dentro de um script filho. O
+`-LogLevel Debug` quando uma etapa falhar dentro de um script filho. O
 log da execução é sempre gravado por completo; o nível só decide o que
 também chega ao terminal. `-LogPath` continua um log de execução
 existente (usado pelo relançamento elevado do Windows).
@@ -413,7 +413,7 @@ Uma execução sem `-AnswerFile` salva o que você respondeu em
 para repetir a execução sem perguntas:
 
 ```
-pwsh install/setup.ps1 -AnswerFile config/current/setup.answers.standalone.yml
+pwsh install/Invoke-YurunaSetup.ps1 -AnswerFile config/current/setup.answers.standalone.yml
 ```
 
 Uma execução não assistida com `storage.kind: local` precisa incluir
@@ -649,7 +649,7 @@ precisa de escala de 100%. Detalhes:
 
 ### B.6 Configurar e validar
 
-Execute `pwsh test/Test-Config.ps1` para criar
+Execute `pwsh test/Test-RunnerConfig.ps1` para criar
 `config/current/test.config.yml` se o instalador ainda não o tiver criado.
 Edite o arquivo atual. Para a primeira execução, defina
 `repositories.projectUrl` e `guestSequence`, além de `GH_TOKEN` se o projeto
@@ -657,7 +657,7 @@ for privado. Veja a referência completa em
 [configuração de testes](../test-config.md). Depois valide:
 
 ```
-pwsh test/Test-Config.ps1
+pwsh test/Test-RunnerConfig.ps1
 ```
 
 O comando verifica a configuração do hospedeiro e as configurações
@@ -758,7 +758,7 @@ verificada).
 ### B.8 Iniciar o proxy de cache + painéis
 
 ```
-pwsh test/service/Start-CachingProxyServiceVM.ps1
+pwsh test/service/Start-CacheVM.ps1
 ```
 
 Cria a VM `yuruna-caching-proxy-service` e expõe as portas 80
@@ -775,7 +775,7 @@ framework. Detalhes: [caching.md](../caching.md#42f6b05f-003c).
 ### B.9 Iniciar o serviço de stash
 
 ```
-pwsh test/service/Start-StashServiceVM.ps1
+pwsh test/service/Start-StashVM.ps1
 ```
 
 Levanta a VM `yuruna-stash-service` -- a caixa de entrega compartilhada
@@ -804,7 +804,7 @@ gravar um valor de seed vazio, o script relata uma inicialização degradada.
 ### B.10 Executar um ciclo
 
 ```
-pwsh test/Invoke-TestProject.ps1
+pwsh test/Invoke-ProjectCycle.ps1
 ```
 
 Ciclo único: substitui `project/` por um clone novo de
@@ -823,7 +823,7 @@ laço em volta é o lugar mais barato para depurar.
 pwsh test/Start-TestRunner.ps1
 ```
 
-O laço externo resiliente: puxa o framework, executa um ciclo em um
+O executor externo resiliente: puxa o framework, executa um ciclo em um
 processo interno novo, repete; em caso de falha, pausa até que novos
 commits cheguem ou um tempo limite passe
 ([runner-outer-loop.md](../runner-outer-loop.md)). Ele inicia
@@ -921,7 +921,7 @@ O relatório final dele distingue três coisas:
   de travessia de `libvirt-qemu` nos diretórios do armazenamento, quando a captura
   prova que o `Enable-TestAutomation` os adicionou. O macOS não remove nada. No
   Windows, a regra do serviço de configuração não está nesta lista:
-  `test/service/Start-ConfigService.ps1` abre a porta ao iniciar, então
+  `test/service/Start-ConfigurationService.ps1` abre a porta ao iniciar, então
   remova as regras `Yuruna config service` por conta própria se não
   quiser mais mantê-las; uma inicialização adiciona uma regra para a sua
   porta ao lado de qualquer regra de mesmo nome que não admita essa porta.
@@ -988,7 +988,7 @@ anterior pode ser excluída; nada a lê.
 
 Uma VM cuja seed nomeou um administrador diferente o mantém até ser
 recriada. Os nomes acima valem a partir da próxima criação de
-cada VM. O `Move-CachingProxyService.ps1` conversa com duas VMs de
+cada VM. O `Move-SquidCache.ps1` conversa com duas VMs de
 cache ao mesmo tempo, então passe `-OldUser` quando a conta da VM de
 origem for diferente do padrão. Remova uma entrada de cofre superada
 somente depois que toda VM provisionada com ela tiver sido recriada.
@@ -1007,6 +1007,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.13
+Última revisão: 2026.12.14
 
 Voltar para [Yuruna](../../README.md)

@@ -43,15 +43,15 @@ var (
 
 const maxAnnounceBody = 4 << 10 // bytes read from one announce POST
 
-// ingestLineHostID extracts the hostId field from one pushed NDJSON event line, or
-// "" when absent/unparseable. Used to reject a line whose claimed hostId disagrees
+// ingestLineHostID extracts the hostID field from one pushed NDJSON event line, or
+// "" when absent/unparseable. Used to reject a line whose claimed hostID disagrees
 // with the IP-resolved sender identity (a member may push only its own events).
 func ingestLineHostID(ln string) string {
 	var e struct {
-		HostId string `json:"hostId"`
+		HostID string `json:"hostID"`
 	}
 	if json.Unmarshal([]byte(ln), &e) == nil {
-		return e.HostId
+		return e.HostID
 	}
 	return ""
 }
@@ -59,12 +59,12 @@ func ingestLineHostID(ln string) string {
 // HandleIngest is the push surface: a runner-side forwarder POSTs its cycle's
 // NDJSON event lines so they reach Loki before the next pull, whose copy Loki
 // drops as an exact duplicate. Disabled (503) with no internal key; the bearer is
-// checked in constant time before the body is read; {pool,hostId} are bound from
-// the sender's source address, never the body, and a body hostId that disagrees
+// checked in constant time before the body is read; {pool,hostID} are bound from
+// the sender's source address, never the body, and a body hostID that disagrees
 // is refused; lines are redacted and capped as on the pull side. Telemetry only.
 // See https://yuruna.link/42c29d04-0021.
 func (s *Server) HandleIngest(w http.ResponseWriter, r *http.Request) {
-	if s.authToken == "" {
+	if s.internalAuthenticationKey == "" {
 		localizedHTTPError(w, r, "aggregator.ingest_disabled", http.StatusServiceUnavailable)
 		return
 	}
@@ -89,7 +89,7 @@ func (s *Server) HandleIngest(w http.ResponseWriter, r *http.Request) {
 	// Scan the body incrementally (NOT strings.Split, which would materialize every line
 	// before the cap can fire): stop the moment the running line count would exceed
 	// maxEventPush, so a million-tiny-line body can't burn parse/alloc work past the cap
-	// (mirrors the pull-side TailEvents scan). Collect the batch's body hostId for identity
+	// (mirrors the pull-side TailEvents scan). Collect the batch's body hostID for identity
 	// binding; a batch that mixes hostIds is rejected.
 	var lines []string
 	bodyHostID := ""
@@ -128,11 +128,11 @@ func (s *Server) HandleIngest(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	// Identity binding (the anti-forgery control): resolve {pool,hostId} from the SOURCE IP
+	// Identity binding (the anti-forgery control): resolve {pool,hostID} from the SOURCE IP
 	// against the pull-discovered view, NOT the body. Hosts currently at this IP:
-	//   * a body hostId MUST be one of them (else the IP doesn't own that hostId -> reject);
-	//   * with no body hostId, bind only when exactly one host sits at this IP (a shared IP
-	//     without a hostId is ambiguous -> reject). Empty CurrentIP never matches.
+	//   * a body hostID MUST be one of them (else the IP doesn't own that hostID -> reject);
+	//   * with no body hostID, bind only when exactly one host sits at this IP (a shared IP
+	//     without a hostID is ambiguous -> reject). Empty CurrentIP never matches.
 	hostID := ""
 	poolLabel := ""
 	s.st.Do(func(view *poolstate.View) {
@@ -176,7 +176,7 @@ func (s *Server) HandleIngest(w http.ResponseWriter, r *http.Request) {
 }
 
 // HandleHostAnnounce is the host-presence write surface: a host POSTs its own
-// hostId when its address changes, on service start and on a periodic beacon,
+// hostID when its address changes, on service start and on a periodic beacon,
 // so the pool view follows it across a DHCP renumber. The address comes from
 // the connection and the claim is confirmed against that address's
 // /runtime/status.json before any host row moves. See https://yuruna.link/42c29d04-0003.
@@ -201,14 +201,14 @@ func (s *Server) HandleHostAnnounce(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var a struct {
-		HostId          string `json:"hostId"`
+		HostID          string `json:"hostID"`
 		HostServicePort int    `json:"hostServicePort"`
 	}
 	if err := json.Unmarshal(body, &a); err != nil {
 		localizedHTTPError(w, r, "aggregator.malformed_announce", http.StatusBadRequest)
 		return
 	}
-	if !announceHostIDRE.MatchString(a.HostId) {
+	if !announceHostIDRE.MatchString(a.HostID) {
 		localizedHTTPError(w, r, "aggregator.invalid_hostid", http.StatusBadRequest)
 		return
 	}
@@ -230,7 +230,7 @@ func (s *Server) HandleHostAnnounce(w http.ResponseWriter, r *http.Request) {
 		localizedHTTPError(w, r, "aggregator.announced_address_did_not_serve_status_json", http.StatusBadRequest)
 		return
 	}
-	if st == nil || !strings.EqualFold(st.HostId, a.HostId) {
+	if st == nil || !strings.EqualFold(st.HostID, a.HostID) {
 		localizedHTTPError(w, r, "aggregator.announced_address_serves_a_different_hostid", http.StatusBadRequest)
 		return
 	}
@@ -238,39 +238,39 @@ func (s *Server) HandleHostAnnounce(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UTC()
 	// Startup rehydrates the presence stream using the collector pool label.
 	poolLabel := s.pool
-	s.st.Do(func(view *poolstate.View) { view.RelocateHost(a.HostId, srcIP, baseURL, now) })
+	s.st.Do(func(view *poolstate.View) { view.RelocateHost(a.HostID, srcIP, baseURL, now) })
 
 	// 2xx means recorded, not merely received -- the same contract /announce
 	// keeps, and for the same reason: a beacon told 2xx waits a whole period
 	// before it announces again, so a 2xx for a line that never reached Loki
 	// costs the pool up to a beacon period of a host it cannot resolve after
 	// the next restart.
-	if err := pushHostAnnounce(s.httpClient, s.lokiURL, poolLabel, a.HostId, baseURL, now); err != nil {
+	if err := pushHostAnnounce(s.httpClient, s.lokiURL, poolLabel, a.HostID, baseURL, now); err != nil {
 		localizedHTTPError(w, r, "aggregator.announce_accepted_but_not_recorded", http.StatusServiceUnavailable)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"ok":        true,
-		"hostId":    a.HostId,
+		"hostID":    a.HostID,
 		"currentIp": srcIP,
 		"baseUrl":   baseURL,
 	})
 }
 
-// HandleHostAddress answers "where is this hostId now" for one host, as one flat
+// HandleHostAddress answers "where is this hostID now" for one host, as one flat
 // JSON object a guest can parse with sed during bootstrap. Unlike /go/host it
 // mints no control proof and redirects nowhere: a guest must not hold a proof
 // for its own host. An unknown host is a 404, not an empty 200.
 // See https://yuruna.link/42c29d04-0022.
 func (s *Server) HandleHostAddress(w http.ResponseWriter, r *http.Request) {
-	hostID := strings.TrimSpace(r.URL.Query().Get("hostId"))
+	hostID := strings.TrimSpace(r.URL.Query().Get("hostID"))
 	if !announceHostIDRE.MatchString(hostID) {
 		localizedHTTPError(w, r, "aggregator.invalid_hostid", http.StatusBadRequest)
 		return
 	}
 	var out struct {
-		HostId    string `json:"hostId"`
+		HostID    string `json:"hostID"`
 		BaseURL   string `json:"baseUrl"`
 		CurrentIP string `json:"currentIp"`
 		Reachable bool   `json:"reachable"`
@@ -280,11 +280,11 @@ func (s *Server) HandleHostAddress(w http.ResponseWriter, r *http.Request) {
 		hv := view.Hosts[hostID]
 		found = hv != nil && hv.BaseURL != ""
 		if found {
-			// Field order is not cosmetic: hostId and baseUrl stay adjacent and
+			// Field order is not cosmetic: hostID and baseUrl stay adjacent and
 			// ahead of anything nested, because the guest resolver's fallback leg
 			// splits pool-status on '{' and requires both keys on one fragment.
 			// Reordering hostView's first fields silently breaks that parser.
-			out.HostId = hv.HostId
+			out.HostID = hv.HostID
 			out.BaseURL = hv.BaseURL
 			out.CurrentIP = hv.CurrentIP
 			out.Reachable = hv.Reachable
@@ -302,7 +302,7 @@ func (s *Server) HandleHostAddress(w http.ResponseWriter, r *http.Request) {
 }
 
 // HandleAnnounce is the extension-presence write surface: service VMs POST
-// {hostId, area, targetPort, active} beacons so the dashboard's Extension
+// {hostID, area, targetPort, active} beacons so the dashboard's Extension
 // hosts row survives the owning host's host service being down. Open by
 // design but contained (self-identity binding; goodbyes also match an
 // address-less rehydrated entry). See docs/extensions-api.md (POST /announce).
@@ -327,7 +327,7 @@ func (s *Server) HandleAnnounce(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var a struct {
-		HostId     string `json:"hostId"`
+		HostID     string `json:"hostID"`
 		Area       string `json:"area"`
 		Target     string `json:"target"`
 		TargetPort int    `json:"targetPort"`
@@ -340,7 +340,7 @@ func (s *Server) HandleAnnounce(w http.ResponseWriter, r *http.Request) {
 	if a.Area == "" {
 		a.Area = StashArea
 	}
-	if !announceHostIDRE.MatchString(a.HostId) || !announceAreaRE.MatchString(a.Area) {
+	if !announceHostIDRE.MatchString(a.HostID) || !announceAreaRE.MatchString(a.Area) {
 		localizedHTTPError(w, r, "aggregator.invalid_hostid_or_area", http.StatusBadRequest)
 		return
 	}
@@ -374,16 +374,16 @@ func (s *Server) HandleAnnounce(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	active := a.Active == nil || *a.Active
-	key := announceKey(a.HostId, a.Area)
+	key := announceKey(a.HostID, a.Area)
 	poolLabel := s.pool
 	now := time.Now().UTC()
 	accepted := true
 	ignoredGoodbye := false
 	s.st.Do(func(view *poolstate.View) {
 		if !active {
-			_, ignoredGoodbye = view.Goodbye(a.HostId, a.Area, srcIP)
+			_, ignoredGoodbye = view.Goodbye(a.HostID, a.Area, srcIP)
 		} else {
-			accepted = view.RecordAnnounce(a.HostId, a.Area, target, srcIP, now, maxAnnounce)
+			accepted = view.RecordAnnounce(a.HostID, a.Area, target, srcIP, now, maxAnnounce)
 		}
 	})
 	if ignoredGoodbye {
@@ -410,7 +410,7 @@ func (s *Server) HandleAnnounce(w http.ResponseWriter, r *http.Request) {
 	// reach Loki is answered 503 while the entry, live now, is kept. With no Loki
 	// configured the push reports success.
 	// See https://yuruna.link/42c29d04-0019.
-	if err := pushAnnounce(s.httpClient, s.lokiURL, poolLabel, a.HostId, a.Area, target, active, time.Now().UTC()); err != nil {
+	if err := pushAnnounce(s.httpClient, s.lokiURL, poolLabel, a.HostID, a.Area, target, active, time.Now().UTC()); err != nil {
 		localizedHTTPError(w, r, "aggregator.announce_accepted_but_not_durably_recorded_retry", http.StatusServiceUnavailable)
 		return
 	}

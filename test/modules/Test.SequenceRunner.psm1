@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42876323-908f-424a-bc58-2069b325aa64
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,7 +31,7 @@ function Resolve-TestSequencePlan {
         warm-path requiresSnapshot.
     .DESCRIPTION
         Walks the named sequence's baseline chain via
-        Resolve-NamedSequenceChain, reads
+        Resolve-SequenceDependencyChain, reads
         each entry's YAML, computes per-entry stepCount + globalStart,
         and -- when the top-level declares requiresSnapshot.id with a
         persisted snapshot already on the host -- drops every prereq so
@@ -41,13 +41,13 @@ function Resolve-TestSequencePlan {
         Repo root (the parent of test/).
     .PARAMETER SequencesDir
         sequences/ dir under the framework tree.
-    .PARAMETER HostType
+    .PARAMETER HostPlatform
         host.windows.hyper-v / host.macos.utm / host.ubuntu.kvm.
     .PARAMETER SequenceName
         Base name of the top-level sequence (no .yml).
-    .PARAMETER OsKey
+    .PARAMETER OSKey
         Guest OS key (the GuestKey with the leading "guest." stripped),
-        used by Resolve-NamedSequenceChain to partition the baseline
+        used by Resolve-SequenceDependencyChain to partition the baseline
         graph.
     .PARAMETER SequencePathOverride
         When the user passed a path (not a name), forwards the top-level
@@ -59,21 +59,21 @@ function Resolve-TestSequencePlan {
     param(
         [Parameter(Mandatory=$true)][string]$RepoRoot,
         [Parameter(Mandatory=$true)][string]$SequencesDir,
-        [Parameter(Mandatory=$true)][string]$HostType,
+        [Parameter(Mandatory=$true)][string]$HostPlatform,
         [Parameter(Mandatory=$true)][string]$SequenceName,
-        [Parameter(Mandatory=$true)][string]$OsKey,
+        [Parameter(Mandatory=$true)][string]$OSKey,
         [string]$SequencePathOverride = $null
     )
 
     $plannerArgs = @{
         RepoRoot     = $RepoRoot
         SequencesDir = $SequencesDir
-        HostType     = $HostType
+        HostPlatform     = $HostPlatform
         SequenceName = $SequenceName
-        OsKey        = $OsKey
+        OSKey        = $OSKey
     }
     if ($SequencePathOverride) { $plannerArgs.TopLevelPath = $SequencePathOverride }
-    $ChainPlan = Resolve-NamedSequenceChain @plannerArgs
+    $ChainPlan = Resolve-SequenceDependencyChain @plannerArgs
     $effectiveUser   = $ChainPlan.effectiveUsername
     $effectiveHost   = $ChainPlan.effectiveHostname
     $effectiveMemory = $ChainPlan.effectiveMemoryStartupBytes
@@ -89,7 +89,7 @@ function Resolve-TestSequencePlan {
     foreach ($name in $ChainPlan.fullChain) {
         $path = $ChainPlan.chainPaths[$name]
         if (-not $path) {
-            $searched = Get-SequenceSearchPath -SequencesDir $SequencesDir -Name $name -HostType $HostType -RepoRoot $RepoRoot
+            $searched = Get-SequenceSearchPath -SequencesDir $SequencesDir -Name $name -HostPlatform $HostPlatform -RepoRoot $RepoRoot
             Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_9b3ed84eefe28021' -Arguments @{ name = "$name"; sequenceName = "$SequenceName" })
             # Status via Write-Information, never Write-Output: this function's
             # return value is captured (`$plan = Resolve-TestSequencePlan`), so a
@@ -181,12 +181,12 @@ function Resolve-TestSequencePlan {
         $policy = $topLevelEntry.sequence.snapshotPolicy
         if ($snapPresent -and $policy) {
             try {
-                $identity = Get-SnapshotSourceIdentity -RepoRoot $RepoRoot -GuestKey "guest.$OsKey" `
+                $identity = Get-SnapshotSourceIdentity -RepoRoot $RepoRoot -GuestKey "guest.$OSKey" `
                     -Policy $policy -Variables $ChainPlan.effectiveVariables
                 $reuse = Test-SnapshotReusePolicy -VMName $requiredSnapshotID -SnapshotID $requiredSnapshotID `
-                    -HostType $HostType -Policy $policy -SourceIdentity $identity
+                    -HostPlatform $HostPlatform -Policy $policy -SourceIdentity $identity
                 if ($reuse.Status -eq 'stale' -and $policy.rebuildOnMismatch -eq $true) {
-                    if (-not (Remove-StaleManagedSnapshot -SnapshotID $requiredSnapshotID -HostType $HostType `
+                    if (-not (Remove-StaleManagedSnapshot -SnapshotID $requiredSnapshotID -HostPlatform $HostPlatform `
                         -Policy $policy -SourceIdentity $identity -Confirm:$false)) {
                         throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_2751aa86523ed820')
                     }
@@ -281,7 +281,7 @@ function Save-ChainFailureArtifact {
         the screen and nothing about the guest. The evidence an operator actually
         reads -- system diagnostics, and the last fetch-and-execute log holding
         the failing script's own output -- is gathered by
-        Copy-FailureArtifactsToStatusLog, which the runner's inner loop calls from
+        Copy-FailureArtifactsToStatusLog, which the inner runner calls from
         its own failure paths. A chain run under the orchestrator or straight from
         Debug-TestSequence reaches none of those paths, so it calls this and a
         failed sequence stops being a screenshot with no story behind it.
@@ -289,7 +289,7 @@ function Save-ChainFailureArtifact {
         Soft by contract, like the capture it wraps: an unreachable guest, an
         unloadable module or a cycle with no transcript degrade to a verbose line.
         The outcome is already decided; collecting evidence must not change it.
-        Test.RunnerInnerLoop is imported lazily, so a passing run never pays for
+        Test.InnerRunner is imported lazily, so a passing run never pays for
         a module it will not use.
     #>
     [CmdletBinding()]
@@ -303,7 +303,7 @@ function Save-ChainFailureArtifact {
     )
     try {
         if (-not (Get-Command Copy-FailureArtifactsToStatusLog -ErrorAction SilentlyContinue)) {
-            Import-Module (Join-Path $ModulesDir 'Test.RunnerInnerLoop.psm1') -Force -Global -ErrorAction Stop
+            Import-Module (Join-Path $ModulesDir 'Test.InnerRunner.psm1') -Force -Global -ErrorAction Stop
         }
         # The capture reports each artifact on the SUCCESS stream. Callers here
         # return a hashtable the caller captures, and a bare call would join those
@@ -346,7 +346,7 @@ function Invoke-TestSequenceChain {
         "left running for inspection" vs. "Chain completed" banner.
     .PARAMETER ChainTotalSteps
         Total step count across the entire planned chain.
-    .PARAMETER HostType
+    .PARAMETER HostPlatform
         Forwarded to Invoke-Sequence.
     .PARAMETER GuestKey
         Forwarded to Invoke-Sequence.
@@ -362,7 +362,7 @@ function Invoke-TestSequenceChain {
         [Parameter(Mandatory=$true)]
         [System.Collections.IList]$ChainEntries,
 
-        # Resolve-NamedSequenceChain returns a [pscustomobject], which a
+        # Resolve-SequenceDependencyChain returns a [pscustomobject], which a
         # [hashtable] constraint here would reject at coercion. [psobject]
         # accepts both shapes, and all access below is via `.` member
         # access which works equivalently for either.
@@ -374,7 +374,7 @@ function Invoke-TestSequenceChain {
         [Parameter(Mandatory=$true)][int]$StopStep,
         [Parameter(Mandatory=$true)][int]$ChainTotalSteps,
 
-        [Parameter(Mandatory=$true)][string]$HostType,
+        [Parameter(Mandatory=$true)][string]$HostPlatform,
         [Parameter(Mandatory=$true)][string]$GuestKey,
         [Parameter(Mandatory=$true)][string]$VMName,
 
@@ -416,12 +416,12 @@ function Invoke-TestSequenceChain {
         # real sequence path instead of a random temp name. -ShowSensitive
         # defaults OFF to match Start-TestRunner's masking; the operator opts in
         # for cleartext during local debugging.
-        $ok = Invoke-Sequence -HostType $HostType -GuestKey $GuestKey -VMName $VMName -SequencePath $entry.path -EffectiveVariables $ChainPlan.effectiveVariables -ShowSensitive:$ShowSensitive -StartStep $localStart -StopStep $localEnd
+        $ok = Invoke-Sequence -HostPlatform $HostPlatform -GuestKey $GuestKey -VMName $VMName -SequencePath $entry.path -EffectiveVariables $ChainPlan.effectiveVariables -ShowSensitive:$ShowSensitive -StartStep $localStart -StopStep $localEnd
         if ($ok -ne $true) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_d9a6cf39bfb7156a' -Arguments @{ name = "$($entry.name)" })
             Write-Information "" -InformationAction Continue
             Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_d2018d2fd5d50e44') -InformationAction Continue
-            Write-Information "  pwsh test/Debug-TestSequence.ps1 -SequenceName `"$SequenceName`" -StartStep $sliceStart -logLevel Debug" -InformationAction Continue
+            Write-Information "  pwsh test/Debug-TestSequence.ps1 -SequenceName `"$SequenceName`" -StartStep $sliceStart -LogLevel Debug" -InformationAction Continue
             return @{ ok = $false; finishedVmName = $VMName }
         }
 
@@ -432,14 +432,14 @@ function Invoke-TestSequenceChain {
         # subsequent entries on the renamed VM instead of the now-absent original.
         $finishedVMName = Get-SequenceFinishedVMName
         if ($finishedVMName -and $finishedVMName -ne $VMName) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_4c506c1c34e3d41a' -Arguments @{ vMName = "$VMName"; finishedVmName = "$finishedVMName" }) -InformationAction Continue
+            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_4c506c1c34e3d41a' -Arguments @{ vmName = "$VMName"; finishedVmName = "$finishedVMName" }) -InformationAction Continue
             $VMName = $finishedVMName
         }
     }
 
     Write-Information "" -InformationAction Continue
     if ($StopStep -ne 0 -and $EffectiveStop -lt $ChainTotalSteps) {
-        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_66ea655ef4171c82' -Arguments @{ effectiveStop = "$EffectiveStop"; chainTotalSteps = "$ChainTotalSteps"; vMName = "$VMName" }) -InformationAction Continue
+        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_66ea655ef4171c82' -Arguments @{ effectiveStop = "$EffectiveStop"; chainTotalSteps = "$ChainTotalSteps"; vmName = "$VMName" }) -InformationAction Continue
     } else {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_cf1a72c9998c9f41' -Arguments @{ chainTotalSteps = "$ChainTotalSteps"; count = "$($ChainPlan.fullChain.Count)" }) -InformationAction Continue
     }

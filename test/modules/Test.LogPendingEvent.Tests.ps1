@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 428e1743-73e0-45a5-8145-fdbc9c985582
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@
     stream with its own timestamp, bounded, in order and never lost to a failed
     write or a second writer.
 .DESCRIPTION
-    The outer runner's boot recovery and its runner faults happen between
+    The outer runner's startup recovery and its runner faults happen between
     cycles, where an ordinary emit falls back to a log-root file nothing
     collects. These cases drive Add-PendingCycleEvent and Send-PendingCycleEvent
     against real temp directories, open a real cycle through Start-LogFile to

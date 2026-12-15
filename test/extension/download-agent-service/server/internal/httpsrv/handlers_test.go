@@ -53,12 +53,12 @@ func (f *fakeImages) StatusWithTotals(_ time.Time, totals imagestore.Totals) ima
 }
 
 func (f *fakeImages) Catalog(time.Time) ([]imagestore.CatalogEntry, imagestore.Totals) {
-	return []imagestore.CatalogEntry{f.entry}, imagestore.Totals{Images: 1, Bytes: 10, ByHostType: map[string]int64{"ubuntu.kvm": 10}}
+	return []imagestore.CatalogEntry{f.entry}, imagestore.Totals{Images: 1, Bytes: 10, ByHostPlatform: map[string]int64{"ubuntu.kvm": 10}}
 }
 
 func (f *fakeImages) Entry(_ time.Time, id imagestore.ImageID) (imagestore.CatalogEntry, bool) {
 	e := f.entry
-	e.HostType, e.ImageKey, e.Arch, e.Variant = id.HostType, id.ImageKey, id.Arch, id.Variant
+	e.HostPlatform, e.ImageKey, e.Arch, e.Variant = id.HostPlatform, id.ImageKey, id.Arch, id.Variant
 	return e, f.found
 }
 
@@ -155,7 +155,7 @@ func newFake(t *testing.T) *fakeImages {
 		found:     true,
 		filePath:  path,
 		entry: imagestore.CatalogEntry{
-			HostType: "ubuntu.kvm", ImageKey: "guest.ubuntu.server.26", Arch: "amd64", Variant: "stable",
+			HostPlatform: "ubuntu.kvm", ImageKey: "guest.ubuntu.server.26", Arch: "amd64", Variant: "stable",
 			State: "fresh", Supported: true, Generation: "img.iso.aabbccddeeff", CurrentBytes: 10,
 		},
 		ensure: imagestore.EnsureResult{HTTPStatus: http.StatusOK, State: imagestore.StateReady},
@@ -181,7 +181,7 @@ func TestNASImagesAdvertiseModeAndProtectCompletedMedia(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := New(Options{Images: agent, AuthToken: "test-token"}).Handler()
+	handler := New(Options{Images: agent, InternalAuthenticationKey: "test-token"}).Handler()
 	for _, test := range []struct {
 		path   string
 		status int
@@ -252,8 +252,8 @@ const (
 	imgPath         = "/api/v1/images/ubuntu.kvm/guest.ubuntu.server.26"
 	imgQuery        = "?arch=amd64&variant=stable"
 	internalAuthKey = "internal-auth-key-value"
-	// labCode is a stand-in for what the dashboard's Lab token tile shows.
-	labCode = "ab12cd"
+	// labToken is a stand-in for what the dashboard's Lab token tile shows.
+	labToken = "ab12cd"
 )
 
 func TestReadsAreOpenWithNoCredentialConfigured(t *testing.T) {
@@ -265,7 +265,7 @@ func TestReadsAreOpenWithNoCredentialConfigured(t *testing.T) {
 		"/api/v1/images",
 		imgPath + imgQuery,
 		// The byte route is fetched exactly as advertised: no query string. It
-		// is identified by (hostType, imageKey, generation) and nothing else.
+		// is identified by (hostPlatform, imageKey, generation) and nothing else.
 		imgPath + "/file/img.iso.aabbccddeeff",
 	} {
 		resp := get(t, srv, path)
@@ -341,7 +341,7 @@ func TestPoolWideRefreshIsBearerOnly(t *testing.T) {
 		t.Fatal("the refusal must carry the machine-readable reason")
 	}
 
-	srv2, f2 := newServer(t, Options{AuthToken: internalAuthKey})
+	srv2, f2 := newServer(t, Options{InternalAuthenticationKey: internalAuthKey})
 	if r := post(t, srv2, "/api/v1/refresh", "", nil); r.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("pool refresh with no bearer = %d, want 401", r.StatusCode)
 	}
@@ -357,7 +357,7 @@ func TestPoolWideRefreshIsBearerOnly(t *testing.T) {
 }
 
 func TestBearerGatesThePerImageMutations(t *testing.T) {
-	srv, f := newServer(t, Options{AuthToken: internalAuthKey})
+	srv, f := newServer(t, Options{InternalAuthenticationKey: internalAuthKey})
 
 	if r := post(t, srv, imgPath+"/refresh"+imgQuery, "", nil); r.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("no bearer = %d, want 401", r.StatusCode)
@@ -377,7 +377,7 @@ func TestBearerGatesThePerImageMutations(t *testing.T) {
 	if len(f.refreshed) != 1 || len(f.deleted) != 1 || len(f.pruned) != 1 {
 		t.Fatalf("mutations did not reach the store: %+v %+v %+v", f.refreshed, f.deleted, f.pruned)
 	}
-	want := imagestore.ImageID{HostType: "ubuntu.kvm", ImageKey: "guest.ubuntu.server.26", Arch: "amd64", Variant: "stable"}
+	want := imagestore.ImageID{HostPlatform: "ubuntu.kvm", ImageKey: "guest.ubuntu.server.26", Arch: "amd64", Variant: "stable"}
 	if f.refreshed[0] != want {
 		t.Fatalf("identity = %+v, want %+v", f.refreshed[0], want)
 	}
@@ -392,7 +392,7 @@ func TestSessionRouteReportsWhichGatesExist(t *testing.T) {
 		t.Fatalf("unconfigured session = %+v", body)
 	}
 
-	srv2, _ := newServer(t, Options{AggregatorURL: "http://aggregator.invalid", AuthToken: internalAuthKey})
+	srv2, _ := newServer(t, Options{AggregatorURL: "http://aggregator.invalid", InternalAuthenticationKey: internalAuthKey})
 	body2 := decodeBody(t, get(t, srv2, "/api/session"))
 	if body2["configured"] != true || body2["labToken"] != true || body2["bearer"] != true {
 		t.Fatalf("configured session = %+v", body2)
@@ -402,7 +402,7 @@ func TestSessionRouteReportsWhichGatesExist(t *testing.T) {
 	}
 
 	// Bearer alone: there is a gate, but nothing an operator can type.
-	srv3, _ := newServer(t, Options{AuthToken: internalAuthKey})
+	srv3, _ := newServer(t, Options{InternalAuthenticationKey: internalAuthKey})
 	body3 := decodeBody(t, get(t, srv3, "/api/session"))
 	if body3["configured"] != true || body3["labToken"] != false || body3["bearer"] != true {
 		t.Fatalf("bearer-only session = %+v", body3)
@@ -410,7 +410,7 @@ func TestSessionRouteReportsWhichGatesExist(t *testing.T) {
 }
 
 func TestIdentityValidationRefusesOutOfSetSegments(t *testing.T) {
-	srv, _ := newServer(t, Options{AuthToken: internalAuthKey})
+	srv, _ := newServer(t, Options{InternalAuthenticationKey: internalAuthKey})
 	cases := []string{
 		"/api/v1/images/linux.qemu/guest.ubuntu.server.26?arch=amd64&variant=stable",
 		imgPath + "?arch=riscv&variant=stable",
@@ -449,7 +449,7 @@ func TestFileRouteServesRangesAndRefusesMetadataNames(t *testing.T) {
 		t.Fatalf("a sidecar name = %d, want 400: metadata is not servable as bytes", r.StatusCode)
 	}
 	if r := get(t, srv, "/api/v1/images/linux.qemu/guest.ubuntu.server.26/file/img.iso.aabbccddeeff"); r.StatusCode != http.StatusBadRequest {
-		t.Fatalf("an out-of-set host type = %d, want 400", r.StatusCode)
+		t.Fatalf("an out-of-set host platform = %d, want 400", r.StatusCode)
 	}
 }
 
@@ -459,7 +459,7 @@ func TestFileRouteServesRangesAndRefusesMetadataNames(t *testing.T) {
 // exercises that seam -- a fake on either side would agree with itself.
 func TestTheAdvertisedFileUrlIsFetchableVerbatim(t *testing.T) {
 	poolDir := t.TempDir()
-	id := imagestore.ImageID{HostType: "ubuntu.kvm", ImageKey: "guest.ubuntu.server.26", Arch: "amd64", Variant: "stable"}
+	id := imagestore.ImageID{HostPlatform: "ubuntu.kvm", ImageKey: "guest.ubuntu.server.26", Arch: "amd64", Variant: "stable"}
 	artifact := []byte("bytes standing in for a multi-gigabyte ISO")
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -478,7 +478,7 @@ func TestTheAdvertisedFileUrlIsFetchableVerbatim(t *testing.T) {
 	}
 	stamp := time.Now().UTC().Format(time.RFC3339)
 	err = store.Commit(id, gen, imagestore.Sidecar{
-		ImageKey: id.ImageKey, HostType: id.HostType, Arch: id.Arch, Variant: id.Variant,
+		ImageKey: id.ImageKey, HostPlatform: id.HostPlatform, Arch: id.Arch, Variant: id.Variant,
 		UpstreamFilename: "img.iso", ByteCount: int64(len(artifact)), SHA256: "abcdef0123456789",
 		DownloadedAt: stamp, LastVerifiedAt: stamp,
 	})
@@ -519,7 +519,7 @@ func TestMetadataRouteAnswers404WhenTheEntryIsAbsent(t *testing.T) {
 }
 
 func TestRefreshRefusalRelaysTheReason(t *testing.T) {
-	srv, f := newServer(t, Options{AuthToken: internalAuthKey})
+	srv, f := newServer(t, Options{InternalAuthenticationKey: internalAuthKey})
 	f.refreshErr = errLeaseReadOnly{}
 	resp := post(t, srv, imgPath+"/refresh"+imgQuery, internalAuthKey, nil)
 	if resp.StatusCode != http.StatusServiceUnavailable {
@@ -534,7 +534,7 @@ func TestRefreshRefusalRelaysTheReason(t *testing.T) {
 // refusal reaches the caller the same way: a 503 with the reason token, not a
 // 500 carrying the token as free text.
 func TestDeleteAndPruneRefusalsRelayTheReason(t *testing.T) {
-	srv, f := newServer(t, Options{AuthToken: internalAuthKey})
+	srv, f := newServer(t, Options{InternalAuthenticationKey: internalAuthKey})
 	f.deleteErr = errLeaseReadOnly{}
 	f.pruneErr = errors.New(imagestore.ReasonDeleting)
 	for path, want := range map[string]string{
@@ -560,7 +560,7 @@ func TestARefusalNeverRelaysARawFilesystemError(t *testing.T) {
 	// contract and echo the pool's UNC path from a route the caller reached with
 	// only a bearer token.
 	poolPath := `\\nas\yuruna-pool\images`
-	srv, f := newServer(t, Options{AuthToken: internalAuthKey})
+	srv, f := newServer(t, Options{InternalAuthenticationKey: internalAuthKey})
 	f.refreshErr = errors.New("open " + poolPath + ": permission denied")
 	f.refreshAllErr = errors.New("readdir " + poolPath + ": input/output error")
 
@@ -583,7 +583,7 @@ func TestAnUnsupportedFamilyAnswersTheSameCodeEverywhere(t *testing.T) {
 	// ensure answers 404 for a family the agent has no resolver for; a mutating
 	// route answering 503 for the same cause makes a client tell one condition
 	// apart from itself.
-	srv, f := newServer(t, Options{AuthToken: internalAuthKey})
+	srv, f := newServer(t, Options{InternalAuthenticationKey: internalAuthKey})
 	f.refreshErr = errors.New(imagestore.ReasonUnsupported)
 	resp := post(t, srv, imgPath+"/refresh"+imgQuery, internalAuthKey, nil)
 	if resp.StatusCode != http.StatusNotFound {
@@ -834,7 +834,7 @@ func TestDiagnosticsRouteIsOpenAndCarriesTheFamilyEvidence(t *testing.T) {
 }
 
 func TestFidoTestRouteIsGatedAndRunsOneResolve(t *testing.T) {
-	srv, f := newServer(t, Options{AuthToken: internalAuthKey})
+	srv, f := newServer(t, Options{InternalAuthenticationKey: internalAuthKey})
 
 	if r := post(t, srv, "/api/v1/diagnostics/fido-test?arch=amd64", "", nil); r.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("no credential = %d, want 401", r.StatusCode)

@@ -64,7 +64,7 @@ func testISO(t *testing.T, sectors int, tag string) []byte {
 }
 
 // windowsID is the row the hand-download path exists for.
-var windowsID = ImageID{HostType: HostTypeHyperV, ImageKey: KeyWindows11, Arch: ArchAMD64, Variant: VariantStable}
+var windowsID = ImageID{HostPlatform: HostPlatformHyperV, ImageKey: KeyWindows11, Arch: ArchAMD64, Variant: VariantStable}
 
 // brokenFido is a resolver configuration that cannot run at all, standing in
 // for the state this whole path answers: Fido installed but refused, Fido
@@ -155,7 +155,7 @@ func TestAdoptionLeavesFamiliesWithAWorkingResolverAlone(t *testing.T) {
 	// The Ubuntu families resolve on their own, and the next scan would replace
 	// a hand-placed copy with the published one -- silently. Refusing to adopt
 	// is what keeps that surprise from existing.
-	ubuntu := ImageID{HostType: HostTypeKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
+	ubuntu := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyUbuntuServer26, Arch: ArchAMD64, Variant: VariantStable}
 	dropFile(t, a.store, ubuntu, "ubuntu.iso", []byte("an ISO in the wrong folder"), 10*time.Minute)
 
 	adopted, err := a.adoptManual(context.Background(), ubuntu, &Progress{})
@@ -193,7 +193,7 @@ func TestTheScanCreatesTheFolderTheUINames(t *testing.T) {
 
 	// The catalog offers the folder as a link the moment the family breaks, and
 	// a link to a folder that does not exist reads as a typo.
-	for _, id := range BestEffortTargets(HostTypes) {
+	for _, id := range BestEffortTargets(HostPlatforms) {
 		if FamilyOf(id.ImageKey) != FamilyWindows11 {
 			continue
 		}
@@ -203,7 +203,7 @@ func TestTheScanCreatesTheFolderTheUINames(t *testing.T) {
 	}
 	// A best-effort family with no page to send anyone to gets no folder: an
 	// empty invitation to copy bytes nobody can obtain is worse than nothing.
-	virtio := ImageID{HostType: HostTypeKVM, ImageKey: KeyVirtioWin, Arch: ArchAMD64, Variant: VariantStable}
+	virtio := ImageID{HostPlatform: HostPlatformKVM, ImageKey: KeyVirtioWin, Arch: ArchAMD64, Variant: VariantStable}
 	if _, err := os.Stat(a.store.ManualDir(virtio)); err == nil {
 		t.Error("virtio-win resolves from a plain URL; it must not advertise a hand-download folder")
 	}
@@ -216,12 +216,12 @@ func TestTheRowCarriesTheWayOutOnlyWhileItNeedsOne(t *testing.T) {
 		Fido:            brokenFido(t),
 	})
 
-	// A both-arch host type carries a row per arch, and the wording below is the
+	// A both-arch host platform carries a row per arch, and the wording below is the
 	// amd64 one; TestAnArm64RowIsSentToTheArm64Download covers its counterpart.
 	rows, _ := a.Catalog(fixedNow)
 	var win, ubuntu *CatalogEntry
 	for i := range rows {
-		if rows[i].HostType != HostTypeHyperV || rows[i].Arch != ArchAMD64 {
+		if rows[i].HostPlatform != HostPlatformHyperV || rows[i].Arch != ArchAMD64 {
 			continue
 		}
 		switch rows[i].ImageKey {
@@ -251,17 +251,17 @@ func TestTheRowCarriesTheWayOutOnlyWhileItNeedsOne(t *testing.T) {
 	}
 	// The folder is the one an operator's file manager can open, not the mount
 	// point inside the guest.
-	wantFolder := "//ypool-nas/work/yuruna.pool/images/" + HostTypeHyperV + "/" + KeyWindows11 + "/manual/amd64.stable"
+	wantFolder := "//ypool-nas/work/yuruna.pool/images/" + HostPlatformHyperV + "/" + KeyWindows11 + "/manual/amd64.stable"
 	if mf.Folder != wantFolder {
 		t.Errorf("folder = %q, want %q", mf.Folder, wantFolder)
 	}
-	if mf.FolderURL != "file://ypool-nas/work/yuruna.pool/images/"+HostTypeHyperV+"/"+KeyWindows11+"/manual/amd64.stable" {
+	if mf.FolderURL != "file://ypool-nas/work/yuruna.pool/images/"+HostPlatformHyperV+"/"+KeyWindows11+"/manual/amd64.stable" {
 		t.Errorf("folderUrl = %q is not the same folder as a link", mf.FolderURL)
 	}
 }
 
 func TestAnArm64RowIsSentToTheArm64Download(t *testing.T) {
-	arm := ImageID{HostType: HostTypeUTM, ImageKey: KeyWindows11, Arch: ArchARM64, Variant: VariantStable}
+	arm := ImageID{HostPlatform: HostPlatformUTM, ImageKey: KeyWindows11, Arch: ArchARM64, Variant: VariantStable}
 	mf := ManualFallbackFor(arm,
 		"/mnt/yuruna-pool/images/macos.utm/guest.windows.11/manual/arm64.stable",
 		"/mnt/yuruna-pool/images", "")
@@ -352,7 +352,7 @@ func TestAPausedCopyIsNotAdopted(t *testing.T) {
 // path: a file in its folder is not published as its artifact.
 func TestADropForAFamilyWithoutAHandDownloadPathIsNotAdopted(t *testing.T) {
 	a := newTestAgent(t, Options{PoolDir: t.TempDir()})
-	virtio := ImageID{HostType: HostTypeHyperV, ImageKey: KeyVirtioWin, Arch: ArchAMD64, Variant: VariantStable}
+	virtio := ImageID{HostPlatform: HostPlatformHyperV, ImageKey: KeyVirtioWin, Arch: ArchAMD64, Variant: VariantStable}
 	if !IsBestEffort(virtio.ImageKey) {
 		t.Fatal("virtio-win is no longer best effort; the premise of this test is gone")
 	}

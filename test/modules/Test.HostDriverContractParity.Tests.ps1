@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e5a9c3-7b16-4f02-a8d4-9c3b1e6f5a27
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -49,7 +49,7 @@ BeforeAll {
     Import-Module (Join-Path $repoRoot 'host/Yuruna.Host.Contract.psm1') -Force -Global -DisableNameChecking
     # The contract returns its list as one array object; assign rather than
     # wrap it in @() so it is not nested.
-    [string[]]$script:ContractVerb = Get-YurunaHostContractVerb
+    [string[]]$script:ContractVerb = Get-YurunaHostContractCommand
     $script:DriverCaseList = foreach ($family in 'macos.utm', 'ubuntu.kvm', 'windows.hyper-v') {
         @{ Driver = $family; Path = (Join-Path $repoRoot "host/$family/modules/Yuruna.Host.psm1") }
     }
@@ -148,7 +148,7 @@ BeforeAll {
 
 Describe 'Host driver contract parity' {
     It 'lists both virtualization repair verbs in the contract' {
-        $script:ContractVerb | Should -Contain 'Test-VirtualizationResponsive'
+        $script:ContractVerb | Should -Contain 'Invoke-VirtualizationProbe'
         $script:ContractVerb | Should -Contain 'Start-VirtualizationServiceIfStopped'
         @($script:ContractVerb | Group-Object | Where-Object { $_.Count -gt 1 }).Count | Should -Be 0 -Because 'a verb listed twice would hide a missing one in a count'
     }
@@ -188,7 +188,7 @@ Describe 'Host driver contract parity' {
 
     It 'declares the bounded read-only probe signature in <Driver>' -ForEach $parityDriverCases {
         $surface = Get-DriverSurface -Path $Path
-        $fn = @($surface.Functions | Where-Object { $_.Name -eq 'Test-VirtualizationResponsive' }) | Select-Object -First 1
+        $fn = @($surface.Functions | Where-Object { $_.Name -eq 'Invoke-VirtualizationProbe' }) | Select-Object -First 1
         $fn | Should -Not -BeNullOrEmpty -Because "$Driver must define the probe"
         $binding = Get-CmdletBindingArgument -FunctionAst $fn
         ($null -eq $binding) | Should -BeFalse -Because 'the probe needs [CmdletBinding()]'
@@ -250,7 +250,7 @@ Describe 'a driver whose exports miss a contract verb does not load' {
                 "Import-Module '$($script:ContractModulePath.Replace("'", "''"))' -Force -DisableNameChecking"
                 foreach ($verb in $script:ContractVerb) { "function $verb { }" }
                 "Export-ModuleMember -Function $($exported -join ', ')"
-                "`$null = Assert-YurunaHostContractCoverage -HostType 'contract.stub' -Module `$ExecutionContext.SessionState.Module -ExportedFunction @($declared)"
+                "`$null = Assert-YurunaHostContractCoverage -HostPlatform 'contract.stub' -Module `$ExecutionContext.SessionState.Module -ExportedFunction @($declared)"
             )
             $path = Join-Path $Directory 'Yuruna.Host.ContractStub.psm1'
             [IO.File]::WriteAllText($path, ($lines -join "`n") + "`n")
@@ -273,10 +273,10 @@ Describe 'a driver whose exports miss a contract verb does not load' {
     }
 
     It 'refuses the import with the message that names every missing verb' {
-        $path = New-ContractStubDriver -Directory (Join-Path $TestDrive 'missing') -Omit 'Stop-VMForce', 'Get-VMMac'
+        $path = New-ContractStubDriver -Directory (Join-Path $TestDrive 'missing') -Omit 'Stop-YurunaVMForce', 'Get-VMMacAddress'
         $output = Import-StubInFreshProcess -Path $path
         $expected = Format-YurunaOperatorMessage -Key 'host.operator_a9f9eb3eae0014c6' -Arguments @{
-            hostType = 'contract.stub'; count = '2'; join = (@($script:ContractVerb | Where-Object { $_ -in 'Stop-VMForce', 'Get-VMMac' }) -join ', ')
+            hostPlatform = 'contract.stub'; count = '2'; join = (@($script:ContractVerb | Where-Object { $_ -in 'Stop-YurunaVMForce', 'Get-VMMacAddress' }) -join ', ')
         }
         $output | Should -Contain "REFUSED: $expected" -Because ($output -join ' | ')
         $output | Should -Contain 'LOADED=False'
@@ -296,7 +296,7 @@ Describe 'a driver whose exports miss a contract verb does not load' {
 Describe 'the virtualization probe record has one builder that checks what it records' {
     BeforeAll {
         Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking -Global
-        $script:ProbeBase = @{ HostType = 'host.ubuntu.kvm'; ObservedUtc = '2026-10-25T12:00:00Z'; Evidence = [ordered]@{ socket = 'reachable' } }
+        $script:ProbeBase = @{ HostPlatform = 'host.ubuntu.kvm'; ObservedUtc = '2026-10-25T12:00:00Z'; Evidence = [ordered]@{ socket = 'reachable' } }
     }
     It 'refuses a state the schema does not name and a reason that is not a lowercase token' {
         { New-YurunaVirtualizationProbeRecord @script:ProbeBase -State 'Unresponsve' -Reason 'timeout' } | Should -Throw

@@ -4,9 +4,9 @@
   "locale": "zh-CN",
   "messages": {
     "download.catalog_pending": {
-      "sourceHash": "b0615db39c220074b4ea334a9a70a8b72f084ad6b3e5791006640d778bbce7d5",
+      "sourceHash": "f2af236144542b842401e864a62f8811ca0d5b9fa51cfbb899ff2b2dd037d7c8",
       "origin": "machine",
-      "message": "代理已读取映像目录 {seconds} 秒。如果延迟持续，请检查映像共享。"
+      "message": "代理已读取映像目录 {seconds} 秒。如果延迟持续，请检查映像存储。"
     },
     "download.catalog_refresh_pending": {
       "sourceHash": "8d451710f493a0ba9c53cab439444b764ce7b3a90ea5ad208e1721e350e95495",
@@ -247,8 +247,8 @@
       "message": "解析失败——下方捕获的信息说明了原因。"
     },
     "download.resolve_succeeded_the_family_is_usable_on_this_agent": {
-      "sourceHash": "47c044295f0768cd36814d80119b82a5cf8c8292cba3bbbe9a4180cca44a1ef8",
-      "message": "解析成功——此系列可在此代理上使用。"
+      "sourceHash": "91bff68ead10f68cbeb7986b84bdc9ff80e4060afad9ecd7a00b56f3824a010e",
+      "message": "已成功解析所选架构的下载链接。"
     },
     "download.resolved_variant": {
       "sourceHash": "d1ac2208d5a03a32365c4b30f11ed2a56cb4f09c8d07ef8c3961ebf511e5d79b",

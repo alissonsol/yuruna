@@ -51,7 +51,7 @@ func TestMain(m *testing.M) {
 			fmt.Fprintln(os.Stderr, text)
 			os.Exit(1)
 		}
-		fmt.Println(`{"ok":true,"pools":[],"autoEnrollment":{"enabled":false,"targetPoolId":"","excluded":[]}}`)
+		fmt.Println(`{"ok":true,"pools":[],"autoEnrollment":{"enabled":false,"targetPoolID":"","excluded":[]}}`)
 		os.Exit(0)
 	}
 	os.Exit(m.Run())

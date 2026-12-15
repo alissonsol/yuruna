@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42961225-d68b-4663-995b-dff524fe4af1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -185,7 +185,7 @@ function Get-YurunaHostBootTimeUtc {
     #>
     [CmdletBinding()]
     [OutputType([datetime])]
-    param([ValidateSet('linux', 'macos', 'windows')][string]$Platform = (Get-YurunaPlatformName))
+    param([ValidateSet('linux', 'macos', 'windows')][string]$Platform = (Get-YurunaOSName))
     try {
         switch ($Platform) {
             'linux' {
@@ -405,7 +405,7 @@ function Test-RunnerSessionOwnRecord {
     return ([Math]::Abs(($own - $recorded).TotalSeconds) -le $script:RunnerStartToleranceSeconds)
 }
 
-function Get-YurunaWindowsOsBuild {
+function Get-YurunaWindowsOSBuild {
     <#
     .SYNOPSIS
         This Windows host's build with its update revision (CurrentBuild.UBR)
@@ -420,7 +420,7 @@ function Get-YurunaWindowsOsBuild {
         $build = if ($null -ne $version.UBR) { "$($version.CurrentBuild).$($version.UBR)" } else { [string]$version.CurrentBuild }
         return [ordered]@{ build = $build; displayVersion = [string]$version.DisplayVersion }
     } catch {
-        Write-Verbose "Get-YurunaWindowsOsBuild: the build is unreadable: $($_.Exception.Message)"
+        Write-Verbose "Get-YurunaWindowsOSBuild: the build is unreadable: $($_.Exception.Message)"
         return $null
     }
 }
@@ -576,7 +576,7 @@ function Save-HostRestartEvidence {
         [Parameter(Mandatory)][string]$CycleFolder,
         [Parameter(Mandatory)][System.Collections.IDictionary]$Restart,
         [AllowNull()][System.Collections.IDictionary]$RunnerEnd,
-        [ValidateSet('linux', 'macos', 'windows')][string]$Platform = (Get-YurunaPlatformName),
+        [ValidateSet('linux', 'macos', 'windows')][string]$Platform = (Get-YurunaOSName),
         [string]$DeepDiagnosticsDir = $script:DeepDiagnosticsDir,
         [string[]]$CrashReportDir = @()
     )
@@ -696,7 +696,7 @@ function Save-HostRestartEvidence {
 
     $osDisplayVersion = ''
     if ($Platform -eq 'windows' -and $restarted) {
-        $now = Get-YurunaWindowsOsBuild
+        $now = Get-YurunaWindowsOSBuild
         if ($now) { $result.osBuildAfter = [string]$now.build; $osDisplayVersion = [string]$now.displayVersion }
         $result.osBuildBefore = Get-CycleRecordedWindowsBuild -CycleFolder $CycleFolder
     }
@@ -788,7 +788,7 @@ function Save-HostRestartEvidence {
     return $result
 }
 
-function Send-BootRecoveryEvent {
+function Send-StartupRecoveryEvent {
     <#
     .SYNOPSIS
         Queue a boot-recovery event for the next cycle's stream.
@@ -1058,7 +1058,7 @@ function Resolve-OrphanIncompleteCycle {
             $lossEvent.terminalProgram = [string]$PreviousRunner['terminalProgram']
             $lossEvent.sshSession      = [bool]$PreviousRunner['sshSession']
         }
-        Send-BootRecoveryEvent -RuntimeDir $RuntimeDir -EventRecord $lossEvent
+        Send-StartupRecoveryEvent -RuntimeDir $RuntimeDir -EventRecord $lossEvent
     }
 
     return @{
@@ -1350,7 +1350,7 @@ function Clear-StaleControlState {
 
         -SkipInteractiveState narrows Startup to control.cycle-restart
         only. It exists for the spawned inner, whose interactive parked
-        state is already swept by its parent (the outer's boot recovery
+        state is already swept by its parent (the outer's startup recovery
         or a PreSpawn caller); re-sweeping it would clear a pause the
         operator set on a direct-invoke inner.
 
@@ -1471,7 +1471,7 @@ function ConvertTo-YurunaRecoveryIdentity {
 function Invoke-YurunaHandoffPreservationSweep {
     <#
     .SYNOPSIS
-        The handoff-preservation half of Invoke-YurunaBootRecovery.
+        The handoff-preservation half of Invoke-RunnerRecovery.
     .DESCRIPTION
         Every removal needs positive proof, and anything that cannot be
         classified is preserved and reported: the strict classifier and
@@ -1523,7 +1523,7 @@ function Invoke-YurunaHandoffPreservationSweep {
         }
         $reclaimed = ConvertTo-YurunaRecoveryIdentity -Identity $ReclaimedInner
         if ($available -and $reclaimed -and (Test-Path -LiteralPath (Join-Path $RuntimeDir 'break-active.json'))) {
-            $identity = @{ ProcessId = $reclaimed.Pid; ProcessTable = $table; SelfPid = -1 }
+            $identity = @{ ProcessID = $reclaimed.Pid; ProcessTable = $table; SelfPid = -1 }
             if ($null -ne $reclaimed.StartTimeUnixMs) { $identity.RecordedStartTimeUnixMs = $reclaimed.StartTimeUnixMs }
             $reclaimedState = Get-YurunaProcessIdentityState @identity
             if ($reclaimedState.State -eq 'DeadOrRecycled' -and $innerState -and $innerState.State -ne 'AliveOwned') {
@@ -1545,7 +1545,7 @@ function Invoke-YurunaHandoffPreservationSweep {
                     $doc = Get-Content -LiteralPath $marker.FullName -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
                     $writerPid = 0
                     if ($doc -and [int]::TryParse([string]$doc.pid, [ref]$writerPid) -and $writerPid -gt 0) {
-                        $identity = @{ ProcessId = $writerPid; ProcessTable = $table; SelfPid = -1 }
+                        $identity = @{ ProcessID = $writerPid; ProcessTable = $table; SelfPid = -1 }
                         $written = [datetime]::MinValue
                         $styles = [System.Globalization.DateTimeStyles]::AssumeUniversal -bor [System.Globalization.DateTimeStyles]::AdjustToUniversal
                         if ($doc.startedAtUtc -is [datetime]) {
@@ -1576,7 +1576,7 @@ function Invoke-YurunaHandoffPreservationSweep {
         ($null -ne $Summary.ArchivedBreakActive) -or ($Summary.Warnings.Count -gt 0) -or
         ($Summary.PreservedControls.Count -gt 0) -or ($Summary.PreservedPidFiles.Count -gt 0) -or ($Summary.PreservedOrphans.Count -gt 0)
     if ($touched) {
-        Send-BootRecoveryEvent -RuntimeDir $RuntimeDir -EventRecord @{
+        Send-StartupRecoveryEvent -RuntimeDir $RuntimeDir -EventRecord @{
             timestamp              = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
             event                  = 'boot_recovery_completed'
             mode                   = 'handoff-preservation'
@@ -1599,7 +1599,7 @@ function Invoke-YurunaHandoffPreservationSweep {
     return $Summary
 }
 
-function Invoke-YurunaBootRecovery {
+function Invoke-RunnerRecovery {
     <#
     .SYNOPSIS
         Top-level sweep. Called once at outer startup; resolves every
@@ -1802,7 +1802,7 @@ function Invoke-YurunaBootRecovery {
         }
         if ($summary.PreviousRunner) { $completed.previousRunner = $summary.PreviousRunner }
         elseif ($summary.PreviousRunnerAbsent) { $completed.previousRunnerAbsent = [string]$summary.PreviousRunnerAbsent }
-        Send-BootRecoveryEvent -RuntimeDir $RuntimeDir -EventRecord $completed
+        Send-StartupRecoveryEvent -RuntimeDir $RuntimeDir -EventRecord $completed
     }
     if ($touched) {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_052fdf620b9d9d43' -FormatValues ($summary.ArchivedCycles.Count,
@@ -1814,4 +1814,4 @@ function Invoke-YurunaBootRecovery {
     return $summary
 }
 
-Export-ModuleMember -Function Get-YurunaHostBootTimeUtc, Invoke-YurunaBootRecovery, Find-OrphanIncompleteCycle, Resolve-OrphanIncompleteCycle, Clear-StalePidFile, Resolve-StaleBreakActive, Clear-StalePauseFlag, Clear-StaleControlState
+Export-ModuleMember -Function Get-YurunaHostBootTimeUtc, Invoke-RunnerRecovery, Find-OrphanIncompleteCycle, Resolve-OrphanIncompleteCycle, Clear-StalePidFile, Resolve-StaleBreakActive, Clear-StalePauseFlag, Clear-StaleControlState

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a2e5eb-3669-4a46-8c83-b6e76b040378
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,7 +20,7 @@ BeforeAll {
     $script:diagnosticAst = [Management.Automation.Language.Parser]::ParseFile(
         (Join-Path $PSScriptRoot 'Test.Diagnostic.psm1'), [ref]$null, [ref]$null)
     $script:runnerAst = [Management.Automation.Language.Parser]::ParseFile(
-        (Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1'), [ref]$null, [ref]$null)
+        (Join-Path $PSScriptRoot 'Test.InnerRunner.psm1'), [ref]$null, [ref]$null)
     function Get-AttributionFunction {
         param($Ast, [string]$Name)
         $node = $Ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $Name }, $true)

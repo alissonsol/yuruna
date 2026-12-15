@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.13
+# Version: 2026.12.14
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 426b4671-5d78-44e6-b6d7-77924967ec88
@@ -272,7 +272,7 @@ if [[ -n "$CONFIGURATION_GIT_URL" && "$CONFIGURATION_GIT_URL" != *://* ]] && ! s
     echo "pool-control-service: $MOUNT is not mounted; refusing to create $CONFIGURATION_GIT_URL on local disk (a later mount would shadow it)." >&2
     CONFIGURATION_GIT_URL=''
   else
-    echo -e "\e[1;36m==== Initializing pool configuration store at $CONFIGURATION_GIT_URL ====\e[0m"
+    echo -e "\e[1;36m==== Initializing pool configuration repository at $CONFIGURATION_GIT_URL ====\e[0m"
     # --- REGION: https://yuruna.link/42e220c4-000f
     if sudo -u "$SERVICE_USER" git init --bare --initial-branch=main "$CONFIGURATION_GIT_URL" >/dev/null 2>&1 &&
        sudo -u "$SERVICE_USER" git -C "$CONFIGURATION_GIT_URL" config core.fileMode false &&

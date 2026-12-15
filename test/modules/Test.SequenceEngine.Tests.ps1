@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b8bc4c-f5b0-463b-9fd9-76f8a65ee16f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -168,14 +168,14 @@ Describe 'Invoke-GuestSequenceList warm-resume threading' {
     # so a resume target that is not in the list leaves every entry skipped and
     # must refuse to report a (false) success -- the guard under test.
     It 'refuses success when the resume target is not in the workload list (all skipped)' {
-        $r = Invoke-GuestSequenceList -PhaseLabel 'Workload' -HostType 'host.ubuntu.kvm' -GuestKey 'g' `
+        $r = Invoke-GuestSequenceList -PhaseLabel 'Workload' -HostPlatform 'host.ubuntu.kvm' -GuestKey 'g' `
             -VMName 'test-x' -RepoRoot (Split-Path -Parent $here) -SequencesDir $here `
             -SequenceNames @('seq.a', 'seq.b') -ResumeFromSequence 'seq.zzz' -ResumeFromStep 5
         Assert-Equal -Expected $false -Actual $r.success -Because 'no sequence ran, so success would be false-positive'
         Assert-True ($r.errorMessage -like '*not found in the workload list*') 'errorMessage names the missing resume target'
     }
     It 'treats an empty sequence list as skipped regardless of resume args' {
-        $r = Invoke-GuestSequenceList -PhaseLabel 'Workload' -HostType 'host.ubuntu.kvm' -GuestKey 'g' `
+        $r = Invoke-GuestSequenceList -PhaseLabel 'Workload' -HostPlatform 'host.ubuntu.kvm' -GuestKey 'g' `
             -VMName 'test-x' -RepoRoot (Split-Path -Parent $here) -SequencesDir $here `
             -SequenceNames @() -ResumeFromSequence 'seq.a' -ResumeFromStep 3
         Assert-True $r.skipped 'empty list => skipped'
@@ -257,7 +257,7 @@ Describe 'Wait-ForText periodic nudge contract' {
         $t = (Get-Command Wait-ForText).ScriptBlock.Ast.Extent.Text
         $positiveAt = $t.IndexOf('if ($result.Match)')
         $failureAt  = $t.IndexOf('$activeFailurePattern = @($FailurePattern)')
-        $nudgeAt    = $t.IndexOf('$nudgeOk = [bool](Send-Key')
+        $nudgeAt    = $t.IndexOf('$nudgeOk = [bool](Send-VMKey')
         Assert-True ($positiveAt -ge 0) 'located the positive match branch'
         Assert-True ($failureAt -ge 0) 'located the failure-pattern branch'
         Assert-True ($nudgeAt -ge 0) 'located the periodic key injection'
@@ -451,13 +451,13 @@ Describe 'Get-InstallerConsoleStage' {
 
 Describe 'Module export surface' {
     # Assert against the Export-ModuleMember statement text, not ExportedFunctions:
-    # Get-PollDelay is defined in Test.Backoff (never in this module), so PowerShell
+    # Get-PollDelayMs is defined in Test.Backoff (never in this module), so PowerShell
     # silently ignores an Export-ModuleMember entry for it -- it is absent from
     # ExportedFunctions either way. Guarding the SOURCE list is what actually
     # catches a regression that re-adds the misleading re-export.
-    It 'does not list Get-PollDelay in Export-ModuleMember (it is owned by Test.Backoff, resolved via the -Global import)' {
+    It 'does not list Get-PollDelayMs in Export-ModuleMember (it is owned by Test.Backoff, resolved via the -Global import)' {
         Assert-True ($script:exportStmt.Length -gt 0) 'located the Export-ModuleMember statement'
-        Assert-True ($script:exportStmt -notmatch '\bGet-PollDelay\b') 'Get-PollDelay belongs to Test.Backoff; callers resolve it via the global import, not an Invoke-Sequence re-export'
+        Assert-True ($script:exportStmt -notmatch '\bGet-PollDelayMs\b') 'Get-PollDelayMsMs belongs to Test.Backoff; callers resolve it via the global import, not an Invoke-Sequence re-export'
     }
     It 'still exports the core dispatch surface and pure helpers' {
         $exported = (Get-Module Test.SequenceEngine).ExportedFunctions.Keys
@@ -488,7 +488,7 @@ Describe 'Wait-ForConsoleChange separates a still console from an unreadable one
             function Get-VMScreenshot {
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
                     Justification = 'Stub: the signature has to match the real helper so the caller binds; only OutFile is recorded.')]
-                param($VMName, $OutFile, $HostType)
+                param($VMName, $OutFile, $HostPlatform)
                 $script:ProbeStub.OutFiles += @([string]$OutFile)
                 Set-Content -LiteralPath $OutFile -Value 'png' -NoNewline
                 return $true
@@ -641,7 +641,7 @@ Describe 'Wait-ForText keeps the cycle state its helper modules hold' {
             function Get-VMScreenshot {
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
                     Justification = 'Stub: the signature has to match the real helper so the caller binds.')]
-                param($VMName, $OutFile, $HostType)
+                param($VMName, $OutFile, $HostPlatform)
                 Set-Content -LiteralPath $OutFile -Value 'png' -NoNewline
                 return $true
             }
@@ -676,13 +676,13 @@ Describe 'Wait-ForText keeps the cycle state its helper modules hold' {
 Describe 'The input dispatcher keeps how the step''s last send failed' {
     BeforeAll {
         $script:DispatchStore = Get-Variable -Name 'YurunaHostIOProviders' -Scope Global -ValueOnly
-        Register-HostIOProvider -HostType 'test.seq.dispatch' -Action 'Send-Text' -Implementation {
+        Register-HostIOProvider -HostPlatform 'test.seq.dispatch' -Action 'Send-VMText' -Implementation {
             param([hashtable]$a)
             if ($a.Text -eq 'ok') { return $true }
             Set-HostInputFault -Kind deterministic -Reason 'unmappable-character' -Transport 'test' -Detail 'U+00E9 at 0' -Delivered 0 -Total 1
             return $false
         }
-        Register-HostIOProvider -HostType 'test.seq.dispatch' -Action 'Send-Key' -Implementation {
+        Register-HostIOProvider -HostPlatform 'test.seq.dispatch' -Action 'Send-VMKey' -Implementation {
             param([hashtable]$a)
             $null = $a
             return $false
@@ -696,28 +696,28 @@ Describe 'The input dispatcher keeps how the step''s last send failed' {
     }
 
     It 'records the transport''s fault with the step that made the call' {
-        Assert-False (Send-Text -HostType 'test.seq.dispatch' -VMName 'vm' -Text 'bad') 'the send failed'
+        Assert-False (Send-VMText -HostPlatform 'test.seq.dispatch' -VMName 'vm' -Text 'bad') 'the send failed'
         $fault = $script:FailState.StepHostInputFault
         Assert-Equal -Expected 'deterministic' -Actual $fault.kind
         Assert-Equal -Expected 'unmappable-character' -Actual $fault.reason
-        Assert-Equal -Expected 'Send-Text' -Actual $fault.action
+        Assert-Equal -Expected 'Send-VMText' -Actual $fault.action
         Assert-Equal -Expected 'step-x' -Actual $fault.stepInvocationId
     }
 
     It 'forgets the fault once a later send of the step succeeds' {
-        $null = Send-Text -HostType 'test.seq.dispatch' -VMName 'vm' -Text 'bad'
-        Assert-True (Send-Text -HostType 'test.seq.dispatch' -VMName 'vm' -Text 'ok') 'the second send succeeded'
+        $null = Send-VMText -HostPlatform 'test.seq.dispatch' -VMName 'vm' -Text 'bad'
+        Assert-True (Send-VMText -HostPlatform 'test.seq.dispatch' -VMName 'vm' -Text 'ok') 'the second send succeeded'
         Assert-True ($null -eq $script:FailState.StepHostInputFault) 'a repaired failure is not the step''s cause'
     }
 
     It 'calls a failure the transport did not describe transient' {
-        Assert-False (Send-Key -HostType 'test.seq.dispatch' -VMName 'vm' -KeyName 'Enter') 'the send failed'
+        Assert-False (Send-VMKey -HostPlatform 'test.seq.dispatch' -VMName 'vm' -KeyName 'Enter') 'the send failed'
         Assert-Equal -Expected 'transient' -Actual $script:FailState.StepHostInputFault.kind
         Assert-Equal -Expected 'unspecified' -Actual $script:FailState.StepHostInputFault.reason
     }
 
     It 'calls an action the host never registered deterministic' {
-        Assert-False (Send-Click -HostType 'test.seq.dispatch' -VMName 'vm' -X 1 -Y 1 3>$null) 'the click failed'
+        Assert-False (Send-VMClick -HostPlatform 'test.seq.dispatch' -VMName 'vm' -X 1 -Y 1 3>$null) 'the click failed'
         Assert-Equal -Expected 'deterministic' -Actual $script:FailState.StepHostInputFault.kind
         Assert-Equal -Expected 'action-unavailable' -Actual $script:FailState.StepHostInputFault.reason
     }
@@ -726,7 +726,7 @@ Describe 'The input dispatcher keeps how the step''s last send failed' {
 Describe 'The KVM driver click contract reaches the dispatcher' {
     BeforeAll {
         Import-Module (Join-Path $PSScriptRoot 'Test.DriverSource.psm1') -DisableNameChecking
-        . ([scriptblock]::Create((Get-YurunaDriverFunction -Driver ubuntu.kvm -Name 'Send-Click')))
+        . ([scriptblock]::Create((Get-YurunaDriverFunction -Driver ubuntu.kvm -Name 'Send-VMClick')))
         function Resolve-HostTag { return 'test.kvm.driver' }
         function Format-YurunaOperatorMessage { param($Key, $Arguments) $null = $Arguments; return $Key }
         function Get-VMScreenshot {
@@ -739,7 +739,7 @@ Describe 'The KVM driver click contract reaches the dispatcher' {
         }
         $script:TestModulesDir = $PSScriptRoot
         $script:DriverStore = Get-Variable -Name 'YurunaHostIOProviders' -Scope Global -ValueOnly
-        Register-HostIOProvider -HostType 'test.kvm.driver' -Action 'Send-Click' -Implementation {
+        Register-HostIOProvider -HostPlatform 'test.kvm.driver' -Action 'Send-VMClick' -Implementation {
             param([hashtable]$a)
             $script:DriverClicks.Add($a)
             return $true
@@ -752,7 +752,7 @@ Describe 'The KVM driver click contract reaches the dispatcher' {
     }
 
     It 'captures the frame, forwards it and removes the capture file' {
-        Assert-True (Send-Click -VMName 'vm' -X 5 -Y 6) 'the click was forwarded'
+        Assert-True (Send-VMClick -VMName 'vm' -X 5 -Y 6) 'the click was forwarded'
         Assert-Equal 1 $script:DriverClicks.Count
         $table = $script:DriverClicks[0]
         Assert-StringEqual 'vm' $table.VMName
@@ -765,7 +765,7 @@ Describe 'The KVM driver click contract reaches the dispatcher' {
 
     It 'sends nothing when the capture fails' {
         $script:CaptureFails = $true
-        Assert-False (Send-Click -VMName 'vm' -X 5 -Y 6) 'a click without a frame went out'
+        Assert-False (Send-VMClick -VMName 'vm' -X 5 -Y 6) 'a click without a frame went out'
         Assert-Equal 0 $script:DriverClicks.Count
     }
 
@@ -773,7 +773,7 @@ Describe 'The KVM driver click contract reaches the dispatcher' {
         try {
             $script:TestModulesDir = Join-Path $TestDrive 'no-engine'
             $null = New-Item -ItemType Directory -Path $script:TestModulesDir -Force
-            $result = Send-Click -VMName 'vm' -X 5 -Y 6 -WarningVariable w -WarningAction SilentlyContinue
+            $result = Send-VMClick -VMName 'vm' -X 5 -Y 6 -WarningVariable w -WarningAction SilentlyContinue
         } finally {
             $script:TestModulesDir = $PSScriptRoot
         }

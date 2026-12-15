@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 427dc7e5-42e7-4d34-bef6-83be459c7402
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -65,9 +65,9 @@ BeforeAll {
         if ($start -lt 0 -or $end -le $start) { throw 'Missing cache selection region' }
         $calls = Join-Path $script:FixtureRoot ([guid]::NewGuid().ToString() + '.calls')
         $body = @'
-param([string]$State, [string]$Probe, [string]$Calls, [string]$CachingProxyServiceUrl)
+param([string]$State, [string]$Probe, [string]$Calls, [string]$CachingProxyUrl)
 $ErrorActionPreference = 'Stop'
-function Get-CachingProxyServiceVMName { return 'yuruna-caching-proxy-42' }
+function Get-CacheVMName { return 'yuruna-caching-proxy-42' }
 function Get-VMStateRecord {
     param([string]$VMName)
     if ($VMName -cne 'yuruna-caching-proxy-42') { throw 'Wrong cache VM' }
@@ -75,7 +75,7 @@ function Get-VMStateRecord {
     if ($State -eq 'exception') { throw 'Fixture state query failed' }
     [pscustomobject]@{ State = $State; Reason = 'fixture-state' }
 }
-function Test-CachingProxyServiceAvailable {
+function Resolve-CachingProxyUrl {
     Add-Content -LiteralPath $Calls -Value 'proxy'
     if ($Probe -eq 'exception') { throw 'Fixture proxy query failed' }
     if ($Probe -eq 'reachable') { return 'http://192.0.2.7:3128' }
@@ -83,10 +83,10 @@ function Test-CachingProxyServiceAvailable {
 }
 '@
         $body += "`n" + $source.Substring($start, $end - $start)
-        $body += "`n'AFTER_CACHE_GATE'; @{ Url = `$CachingProxyServiceUrl } | ConvertTo-Json -Compress"
+        $body += "`n'AFTER_CACHE_GATE'; @{ Url = `$CachingProxyUrl } | ConvertTo-Json -Compress"
         $arguments = @('-State', $State, '-Probe', $Probe, '-Calls', $calls)
         if ($Binding -ne 'unbound') {
-            $arguments += @('-CachingProxyServiceUrl', $(if ($Binding -eq 'empty') { '' } else { 'http://192.0.2.8:3128' }))
+            $arguments += @('-CachingProxyUrl', $(if ($Binding -eq 'empty') { '' } else { 'http://192.0.2.8:3128' }))
         }
         $run = Invoke-ProvisionFixture -Body $body -Argument $arguments
         $order = if (Test-Path -LiteralPath $calls) { @(Get-Content -LiteralPath $calls) } else { @() }
@@ -160,10 +160,10 @@ $result = Remove-UtmTestVM -VMName 'test-replacement' -Confirm:$false -WhatIf:$P
         $null = New-Item -ItemType Directory -Path $guest, $modules
         $wrapper = Join-Path $guest "$Workflow.ps1"
         Copy-Item -LiteralPath (Join-Path $script:RepoRoot "host/windows.hyper-v/guest.ubuntu.server.$Release/$Workflow.ps1") -Destination $wrapper
-        $helper = if ($Workflow -eq 'New-VM') { 'New-UbuntuServerVM.ps1' } else { 'Get-UbuntuServerImage.ps1' }
+        $helper = if ($Workflow -eq 'New-GuestVM') { 'New-UbuntuServerVM.ps1' } else { 'Initialize-UbuntuServerImage.ps1' }
         $body = @'
 param(
-    [string]$VMName, [string]$CachingProxyServiceUrl, [string]$Username,
+    [string]$VMName, [string]$CachingProxyUrl, [string]$Username,
     [string]$Hostname, [string]$MemoryStartupBytes, [string]$Cores,
     [string]$ExposeVirtualizationExtensions, [switch]$daily,
     [string]$Release, [string]$GuestScriptRoot, [string]$EnvironmentErrorKey
@@ -181,8 +181,8 @@ exit FIXTURE_EXIT
         return @{ ExitCode = $run.ExitCode; Arguments = ($run.Output | ConvertFrom-Json -AsHashtable); GuestScriptRoot = $guest }
     }
 
-    $script:ServiceBuilders = @(Get-ChildItem (Join-Path $script:RepoRoot 'host/*/guest.*-service/New-VM.ps1'))
-    $script:GuestBuilders = @(Get-ChildItem (Join-Path $script:RepoRoot 'host/*/guest.*/New-VM.ps1'))
+    $script:ServiceBuilders = @(Get-ChildItem (Join-Path $script:RepoRoot 'host/*/guest.*-service/New-GuestVM.ps1'))
+    $script:GuestBuilders = @(Get-ChildItem (Join-Path $script:RepoRoot 'host/*/guest.*/New-GuestVM.ps1'))
     $script:UtmFixture = @'
 param([string]$ModulePath, [string]$Mode, [int]$NativeExitCode)
 $ErrorActionPreference = 'Stop'
@@ -205,11 +205,11 @@ $module = Import-Module $ModulePath -Force -PassThru -DisableNameChecking -Warni
     function script:Start-Sleep { param([int]$Seconds) }
 } $NativeExitCode
 $result = switch ($Mode) {
-    'graceful' { Yuruna.Host\Stop-VM -VMName 'test-provision' -Confirm:$false }
-    'force'   { Yuruna.Host\Stop-VM -VMName 'test-provision' -Force -Confirm:$false }
-    'direct-force' { Yuruna.Host\Stop-VMForce -VMName 'test-provision' -Confirm:$false }
-    'whatif'  { Yuruna.Host\Stop-VM -VMName 'test-provision' -Force -WhatIf }
-    'direct-whatif' { Yuruna.Host\Stop-VMForce -VMName 'test-provision' -WhatIf }
+    'graceful' { Yuruna.Host\Stop-YurunaVM -VMName 'test-provision' -Confirm:$false }
+    'force'   { Yuruna.Host\Stop-YurunaVM -VMName 'test-provision' -Force -Confirm:$false }
+    'direct-force' { Yuruna.Host\Stop-YurunaVMForce -VMName 'test-provision' -Confirm:$false }
+    'whatif'  { Yuruna.Host\Stop-YurunaVM -VMName 'test-provision' -Force -WhatIf }
+    'direct-whatif' { Yuruna.Host\Stop-YurunaVMForce -VMName 'test-provision' -WhatIf }
 }
 $calls = @(& $module { $script:StopCalls.ToArray() })
 $watchdogStops = & $module { $script:WatchdogStops }
@@ -244,7 +244,7 @@ Set-Content -LiteralPath (Join-Path $vmDir 'disk.qcow2') -Value 'retained guest 
         }
     }
 } $Mode $ScratchRoot
-$result = Yuruna.Host\Remove-VM -VMName 'test-provision' -Confirm:$false
+$result = Yuruna.Host\Remove-YurunaVM -VMName 'test-provision' -Confirm:$false
 @{ Result = [bool]$result; DiskExists = (Test-Path -LiteralPath (Join-Path $vmDir 'disk.qcow2')) } | ConvertTo-Json -Compress
 '@
 }
@@ -254,8 +254,8 @@ AfterAll {
 }
 
 Describe 'Per-guest builder log-module lifetime' {
-    It 'uses the same feature-detected non-forcing log setup in every New-VM builder' {
-        Assert-True ($script:GuestBuilders.Count -eq 25) 'all per-guest New-VM builders must be covered'
+    It 'uses the same feature-detected non-forcing log setup in every New-GuestVM builder' {
+        Assert-True ($script:GuestBuilders.Count -eq 25) 'all per-guest New-GuestVM builders must be covered'
         $canonicalBlock = @'
 # --- REGION: Log level from environment
 # See https://yuruna.link/42e220c4-0003
@@ -284,7 +284,7 @@ if ($loadedLogLevel) {
 }
 
 Describe 'Per-guest builder phase order' {
-    It 'keeps the canonical host-independent provisioning subsequence in every New-VM builder' {
+    It 'keeps the canonical host-independent provisioning subsequence in every New-GuestVM builder' {
         $markers = @(
             '# --- REGION: Log level from environment',
             '# --- REGION: Seek the base image',
@@ -304,9 +304,9 @@ Describe 'Per-guest builder phase order' {
 
     It 'delays destructive KVM guest-disk replacement until seed generation succeeds' {
         $kvmDiskPhases = @{
-            'host/ubuntu.kvm/guest.amazon.linux.2023/New-VM.ps1' = '# --- REGION: Copy base image -> per-VM disk'
-            'host/ubuntu.kvm/guest.ubuntu.server.24/New-VM.ps1'  = '# --- REGION: Create empty install target'
-            'host/ubuntu.kvm/guest.ubuntu.server.26/New-VM.ps1'  = '# --- REGION: Create empty install target'
+            'host/ubuntu.kvm/guest.amazon.linux.2023/New-GuestVM.ps1' = '# --- REGION: Copy base image -> per-VM disk'
+            'host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1'  = '# --- REGION: Create empty install target'
+            'host/ubuntu.kvm/guest.ubuntu.server.26/New-GuestVM.ps1'  = '# --- REGION: Create empty install target'
         }
         foreach ($relativePath in $kvmDiskPhases.Keys) {
             $text = Get-EffectiveGuestBuilderSource -Path (Join-Path $script:RepoRoot $relativePath)
@@ -318,7 +318,7 @@ Describe 'Per-guest builder phase order' {
 }
 
 Describe 'Per-guest builder name validation' {
-    It 'refuses an invalid VM name with its own message in a fresh process for every New-VM builder' {
+    It 'refuses an invalid VM name with its own message in a fresh process for every New-GuestVM builder' {
         # A fresh process has none of the framework's modules loaded, so a
         # message formatted before its module is imported fails as an unknown
         # command instead of reaching the operator.
@@ -339,17 +339,17 @@ Describe 'Per-guest builder name validation' {
 
 Describe 'Hyper-V Ubuntu release wrappers' {
     It 'preserves release defaults and unbound overrides in <Workflow> for Ubuntu <Release>' -TestCases @(
-        @{ Release = '24'; Workflow = 'New-VM' }, @{ Release = '26'; Workflow = 'New-VM' },
-        @{ Release = '24'; Workflow = 'Get-Image' }, @{ Release = '26'; Workflow = 'Get-Image' }
+        @{ Release = '24'; Workflow = 'New-GuestVM' }, @{ Release = '26'; Workflow = 'New-GuestVM' },
+        @{ Release = '24'; Workflow = 'Initialize-GuestImage' }, @{ Release = '26'; Workflow = 'Initialize-GuestImage' }
     ) {
         param($Release, $Workflow)
         $run = Invoke-UbuntuWrapperFixture -Release $Release -Workflow $Workflow
         $run.ExitCode | Should -Be 0
         $run.Arguments.Release | Should -BeExactly $Release
         $run.Arguments.GuestScriptRoot | Should -BeExactly $run.GuestScriptRoot
-        if ($Workflow -eq 'New-VM') {
+        if ($Workflow -eq 'New-GuestVM') {
             $run.Arguments.Username | Should -BeExactly "yuuser$Release"
-            foreach ($name in 'CachingProxyServiceUrl', 'Hostname', 'MemoryStartupBytes', 'Cores', 'ExposeVirtualizationExtensions') {
+            foreach ($name in 'CachingProxyUrl', 'Hostname', 'MemoryStartupBytes', 'Cores', 'ExposeVirtualizationExtensions') {
                 $run.Arguments.ContainsKey($name) | Should -BeFalse
             }
         } else {
@@ -360,21 +360,21 @@ Describe 'Hyper-V Ubuntu release wrappers' {
     }
 
     It 'preserves bound values including empty proxy and false switches in <Workflow> for Ubuntu <Release>' -TestCases @(
-        @{ Release = '24'; Workflow = 'New-VM' }, @{ Release = '26'; Workflow = 'New-VM' },
-        @{ Release = '24'; Workflow = 'Get-Image' }, @{ Release = '26'; Workflow = 'Get-Image' }
+        @{ Release = '24'; Workflow = 'New-GuestVM' }, @{ Release = '26'; Workflow = 'New-GuestVM' },
+        @{ Release = '24'; Workflow = 'Initialize-GuestImage' }, @{ Release = '26'; Workflow = 'Initialize-GuestImage' }
     ) {
         param($Release, $Workflow)
-        $invocation = if ($Workflow -eq 'New-VM') {
-            '-VMName test-override -Username operator -Hostname alternate-host -CachingProxyServiceUrl '''' -MemoryStartupBytes 4GB -Cores 3 -ExposeVirtualizationExtensions false'
+        $invocation = if ($Workflow -eq 'New-GuestVM') {
+            '-VMName test-override -Username operator -Hostname alternate-host -CachingProxyUrl '''' -MemoryStartupBytes 4GB -Cores 3 -ExposeVirtualizationExtensions false'
         } else { '-daily:$false' }
         $run = Invoke-UbuntuWrapperFixture -Release $Release -Workflow $Workflow -Invocation $invocation
         $run.ExitCode | Should -Be 0
-        if ($Workflow -eq 'New-VM') {
+        if ($Workflow -eq 'New-GuestVM') {
             $run.Arguments.VMName | Should -BeExactly 'test-override'
             $run.Arguments.Username | Should -BeExactly 'operator'
             $run.Arguments.Hostname | Should -BeExactly 'alternate-host'
-            $run.Arguments.ContainsKey('CachingProxyServiceUrl') | Should -BeTrue
-            $run.Arguments.CachingProxyServiceUrl | Should -BeExactly ''
+            $run.Arguments.ContainsKey('CachingProxyUrl') | Should -BeTrue
+            $run.Arguments.CachingProxyUrl | Should -BeExactly ''
             $run.Arguments.MemoryStartupBytes | Should -BeExactly '4GB'
             $run.Arguments.Cores | Should -BeExactly '3'
             $run.Arguments.ExposeVirtualizationExtensions | Should -BeExactly 'false'
@@ -385,8 +385,8 @@ Describe 'Hyper-V Ubuntu release wrappers' {
     }
 
     It 'propagates shared workflow failure in <Workflow> for Ubuntu <Release>' -TestCases @(
-        @{ Release = '24'; Workflow = 'New-VM' }, @{ Release = '26'; Workflow = 'New-VM' },
-        @{ Release = '24'; Workflow = 'Get-Image' }, @{ Release = '26'; Workflow = 'Get-Image' }
+        @{ Release = '24'; Workflow = 'New-GuestVM' }, @{ Release = '26'; Workflow = 'New-GuestVM' },
+        @{ Release = '24'; Workflow = 'Initialize-GuestImage' }, @{ Release = '26'; Workflow = 'Initialize-GuestImage' }
     ) {
         param($Release, $Workflow)
         (Invoke-UbuntuWrapperFixture -Release $Release -Workflow $Workflow -ExitCode 19).ExitCode | Should -Be 19
@@ -434,7 +434,7 @@ function Invoke-HyperVGuestBuildCmdlet {
         @{ Release = '24'; Codename = 'noble' }, @{ Release = '26'; Codename = 'resolute' }
     ) {
         param($Release, $Codename)
-        $ast = Get-ProvisionAst -Path (Join-Path $script:RepoRoot 'host/windows.hyper-v/modules/Get-UbuntuServerImage.ps1')
+        $ast = Get-ProvisionAst -Path (Join-Path $script:RepoRoot 'host/windows.hyper-v/modules/Initialize-UbuntuServerImage.ps1')
         $download = @($ast.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.TryStatementAst] })
         $download.Count | Should -Be 1
         $body = @'
@@ -466,9 +466,9 @@ function Save-UbuntuServerImage {
 Describe 'Amazon Linux origin-listing boundary' {
     It 'makes every listing request terminating and rejects a missing qcow2 link explicitly' {
         $imageScripts = @(
-            'host/windows.hyper-v/guest.amazon.linux.2023/Get-Image.ps1',
-            'host/macos.utm/guest.amazon.linux.2023/Get-Image.ps1',
-            'host/ubuntu.kvm/guest.amazon.linux.2023/Get-Image.ps1'
+            'host/windows.hyper-v/guest.amazon.linux.2023/Initialize-GuestImage.ps1',
+            'host/macos.utm/guest.amazon.linux.2023/Initialize-GuestImage.ps1',
+            'host/ubuntu.kvm/guest.amazon.linux.2023/Initialize-GuestImage.ps1'
         )
         foreach ($relativePath in $imageScripts) {
             $text = Get-EffectiveGuestBuilderSource -Path (Join-Path $script:RepoRoot $relativePath)
@@ -476,7 +476,7 @@ Describe 'Amazon Linux origin-listing boundary' {
         }
 
         foreach ($hostName in @('macos.utm', 'ubuntu.kvm')) {
-            $relativePath = "host/$hostName/guest.amazon.linux.2023/Get-Image.ps1"
+            $relativePath = "host/$hostName/guest.amazon.linux.2023/Initialize-GuestImage.ps1"
             $text = Get-EffectiveGuestBuilderSource -Path (Join-Path $script:RepoRoot $relativePath)
             $ast = Get-ProvisionAst (Join-Path $script:RepoRoot $relativePath)
             $missing = $ast.Find({ param($node)
@@ -495,7 +495,7 @@ Describe 'Amazon Linux origin-listing boundary' {
 
 Describe 'Download-agent artifact pattern' {
     BeforeAll {
-        # One record per -ExpectedFilenamePattern argument that a Get-Image script
+        # One record per -ExpectedFilenamePattern argument that a Initialize-GuestImage script
         # hands a download agent call: the argument's AST and, when that is a
         # variable, the assignment that precedes the call in the script ($null
         # when there is none). An unassigned variable binds as an empty pattern,
@@ -530,9 +530,9 @@ Describe 'Download-agent artifact pattern' {
         }
     }
 
-    It 'assigns the variable a Get-Image script hands the agent as its artifact pattern before the call' {
+    It 'assigns the variable a Initialize-GuestImage script hands the agent as its artifact pattern before the call' {
         $checked = 0
-        foreach ($file in Get-ChildItem (Join-Path $script:RepoRoot 'host/*/guest.*/Get-Image.ps1')) {
+        foreach ($file in Get-ChildItem (Join-Path $script:RepoRoot 'host/*/guest.*/Initialize-GuestImage.ps1')) {
             foreach ($argument in @(Get-AgentPatternArgument $file.FullName)) {
                 $checked++
                 if ($argument.Value -isnot [Management.Automation.Language.VariableExpressionAst]) { continue }
@@ -540,7 +540,7 @@ Describe 'Download-agent artifact pattern' {
                 Assert-NotNull $argument.Assignment "$($file.FullName) hands $($argument.Command) `$$name but assigns it nowhere before the call, which switches the agent's artifact check off"
             }
         }
-        Assert-True ($checked -ge 6) "each Amazon Linux 2023 and Windows 11 Get-Image script must state an artifact pattern; found $checked"
+        Assert-True ($checked -ge 6) "each Amazon Linux 2023 and Windows 11 Initialize-GuestImage script must state an artifact pattern; found $checked"
     }
 
     It 'puts every downloaded image in place through Publish-YurunaBaseImage, never with a move of its own' {
@@ -548,16 +548,16 @@ Describe 'Download-agent artifact pattern' {
         # to write the record that vouches for the image; the publisher stops,
         # puts the previous image back and checks the size first.
         $expected = @{
-            'host/macos.utm/guest.amazon.linux.2023/Get-Image.ps1'       = 1
-            'host/ubuntu.kvm/guest.amazon.linux.2023/Get-Image.ps1'      = 1
-            'host/windows.hyper-v/guest.amazon.linux.2023/Get-Image.ps1' = 1
-            'host/macos.utm/guest.macos.26/Get-Image.ps1'                = 1
-            'host/windows.hyper-v/guest.windows.11/Get-Image.ps1'        = 3
-            'host/macos.utm/guest.windows.11/Get-Image.ps1'              = 4
-            'host/ubuntu.kvm/guest.windows.11/Get-Image.ps1'             = 3
+            'host/macos.utm/guest.amazon.linux.2023/Initialize-GuestImage.ps1'       = 1
+            'host/ubuntu.kvm/guest.amazon.linux.2023/Initialize-GuestImage.ps1'      = 1
+            'host/windows.hyper-v/guest.amazon.linux.2023/Initialize-GuestImage.ps1' = 1
+            'host/macos.utm/guest.macos.26/Initialize-GuestImage.ps1'                = 1
+            'host/windows.hyper-v/guest.windows.11/Initialize-GuestImage.ps1'        = 3
+            'host/macos.utm/guest.windows.11/Initialize-GuestImage.ps1'              = 4
+            'host/ubuntu.kvm/guest.windows.11/Initialize-GuestImage.ps1'             = 3
         }
         $checked = 0
-        foreach ($file in Get-ChildItem (Join-Path $script:RepoRoot 'host/*/guest.*/Get-Image.ps1')) {
+        foreach ($file in Get-ChildItem (Join-Path $script:RepoRoot 'host/*/guest.*/Initialize-GuestImage.ps1')) {
             $relative = [IO.Path]::GetRelativePath($script:RepoRoot, $file.FullName).Replace('\', '/')
             $ast = [Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
             $commands = @($ast.FindAll({ param($node) $node -is [Management.Automation.Language.CommandAst] }, $true))
@@ -574,10 +574,10 @@ Describe 'Download-agent artifact pattern' {
 
     It 'gives every Amazon Linux 2023 host a pattern that accepts only the artifact it stages' {
         $cases = @(
-            @{ Script = 'host/macos.utm/guest.amazon.linux.2023/Get-Image.ps1';       Extension = 'qcow2'; Refused = @('zip', 'vhdx') }
-            @{ Script = 'host/ubuntu.kvm/guest.amazon.linux.2023/Get-Image.ps1';      Extension = 'qcow2'; Refused = @('zip', 'vhdx') }
-            @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/Get-Image.ps1'; Extension = 'zip';   Refused = @('qcow2') }
-            @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/Get-Image.ps1'; Extension = 'qcow2'; Refused = @('zip') }
+            @{ Script = 'host/macos.utm/guest.amazon.linux.2023/Initialize-GuestImage.ps1';       Extension = 'qcow2'; Refused = @('zip', 'vhdx') }
+            @{ Script = 'host/ubuntu.kvm/guest.amazon.linux.2023/Initialize-GuestImage.ps1';      Extension = 'qcow2'; Refused = @('zip', 'vhdx') }
+            @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/Initialize-GuestImage.ps1'; Extension = 'zip';   Refused = @('qcow2') }
+            @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/Initialize-GuestImage.ps1'; Extension = 'qcow2'; Refused = @('zip') }
         )
         foreach ($case in $cases) {
             $argument = @(Get-AgentPatternArgument (Join-Path $script:RepoRoot $case.Script) |
@@ -645,7 +645,7 @@ Describe 'KVM Windows media adoption' {
     }
 
     It 'rejects ARM-labeled media and accepts x64 or unlabeled media without changing their bytes' {
-        $path = Join-Path $script:RepoRoot 'host/ubuntu.kvm/guest.windows.11/Get-Image.ps1'
+        $path = Join-Path $script:RepoRoot 'host/ubuntu.kvm/guest.windows.11/Initialize-GuestImage.ps1'
         $ast = Get-ProvisionAst $path
         $candidate = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$candidate' }, $true)
         $adoption = $candidate
@@ -671,12 +671,63 @@ Describe 'KVM Windows media adoption' {
     }
 }
 
+Describe 'Windows media recovery after a resolver refusal' {
+    It 'preserves the local fallback on <Platform> unless this architecture is cooling down' -ForEach @(
+        @{ Platform = 'macos.utm'; Arch = 'arm64' }
+        @{ Platform = 'windows.hyper-v'; Arch = 'amd64' }
+    ) {
+        $source = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot "host/$Platform/guest.windows.11/Initialize-GuestImage.ps1")
+        $start = $source.IndexOf('# --- REGION: Try the download agent', [StringComparison]::Ordinal)
+        if ($Platform -eq 'macos.utm') { $start = $source.LastIndexOf('if (-not $windowsOk)', $start) }
+        $start | Should -BeGreaterThan 0
+        $setup = @'
+param($ImageModule, $downloadDir, $hostArch, $state)
+Set-StrictMode -Version Latest
+$adoptArchPattern = '.'
+Import-Module $ImageModule -DisableNameChecking
+function Resolve-DownloadAgentEndpoint { if ($state -ne 'absent') { 'http://192.0.2.1' } }
+function Request-DownloadAgentImage {
+    @{ outcome = 'unavailable'; unsupported = $true; windowsRefused = ($state -eq 'refused')
+       unavailableReason = 'unsafe https://fixture.invalid/?sig=private'
+       manualFallbackFolder = "//nas/images/$hostPlatform/guest.windows.11/manual/$hostArch.stable" }
+}
+function Invoke-WebRequest { Write-Host 'local resolver attempted'; throw 'fixture https://fixture.invalid/?sig=private' }
+function Write-YurunaProvisionResult { param($Kind, $Message) Write-Output "record=$Kind|$Message" }
+function Show-ManualDownloadInstruction { Write-Output 'Manual download required (fixture)' }
+$windowsOk = $false
+$baseImageFile = Join-Path $downloadDir 'windows.iso'
+$spiceImageFile = $ImageModule
+$fidoUrl = 'https://fixture.invalid/Fido.ps1'
+$hostPlatform = if ($hostArch -eq 'arm64') { 'macos.utm' } else { 'windows.hyper-v' }
+$downloadPageUrl = 'https://www.microsoft.com/en-us/software-download/windows11'
+if ($hostArch -eq 'arm64') { $downloadPageUrl += 'arm64' }
+'@
+        $module = Join-Path $script:RepoRoot 'host/modules/Yuruna.Image.psm1'
+        foreach ($state in 'refused', 'unknown', 'absent') {
+            $fixture = Invoke-ProvisionFixture -Body ($setup + "`n" + $source.Substring($start)) -Argument @($module, $script:FixtureRoot, $Arch, $state)
+            $fixture.ExitCode | Should -Be 1
+            $fixture.Output.Contains('local resolver attempted') | Should -Be ($state -ne 'refused')
+            # A refusal skips only the resolver: the operator still gets the walkthrough.
+            $fixture.Output | Should -Match 'Manual download required' -Because "$Platform $state"
+            $record = ($fixture.Output -split "`n" | Where-Object { $_ -like 'record=*' })
+            $record | Should -Match '^record=media\|'
+            $record | Should -Match 'www.microsoft.com/en-us/software-download/windows11'
+            if ($state -eq 'absent') { $record | Should -Not -Match 'manual/' }
+            else { $record | Should -Match "manual/$Arch.stable" }
+            $record | Should -Match 'windows\.iso'
+            $fixture.Output.Contains('sig=private') | Should -BeFalse
+            if ($state -eq 'refused') { $record | Should -Match 'Microsoft.*rejected' }
+            else { $record | Should -Match 'RuntimeException' }
+        }
+    }
+}
+
 Describe 'KVM Windows 11 manual-download banner' {
     # When the download agent cannot fetch the ISO it still says why and names
     # the pool folder it adopts a hand-downloaded copy from; the banner passes
     # both on beside the local instructions instead of dropping them.
     BeforeAll {
-        $path = Join-Path $script:RepoRoot 'host/ubuntu.kvm/guest.windows.11/Get-Image.ps1'
+        $path = Join-Path $script:RepoRoot 'host/ubuntu.kvm/guest.windows.11/Initialize-GuestImage.ps1'
         $ast = Get-ProvisionAst $path
         $topIfs = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.IfStatementAst] -and
             $n.Parent -is [System.Management.Automation.Language.NamedBlockAst] }, $true))
@@ -686,13 +737,14 @@ Describe 'KVM Windows 11 manual-download banner' {
         $script:Win11BannerBlock | Should -Not -BeNullOrEmpty
         $imageModule = Get-ProvisionAst (Join-Path $script:RepoRoot 'host/modules/Yuruna.Image.psm1')
         $script:AgentRequestFunction = (Get-YurunaTestFunctionAst -Ast $imageModule -FunctionName 'Invoke-DownloadAgentFirst').Extent.Text
+        $script:MediaMessageFunction = (Get-YurunaTestFunctionAst -Ast $imageModule -FunctionName 'Get-WindowsImageMediaMessage').Extent.Text
 
         function Invoke-Win11BannerFixture {
             param([string]$ResultFields)
             $downloadDir = Join-Path $script:FixtureRoot ([guid]::NewGuid().ToString('N'))
             $null = New-Item -ItemType Directory -Path $downloadDir
             $prelude = @"
-function Write-YurunaProvisionResult { param(`$Kind, `$Message) }
+function Write-YurunaProvisionResult { param(`$Kind, `$Message) Write-Output "record=`$Kind|`$Message" }
 function Resolve-DownloadAgentEndpoint { 'http://192.0.2.10:8090' }
 function Request-DownloadAgentImage { @{ outcome = 'unavailable'; error = 'the agent serves no ubuntu.kvm/guest.windows.11/amd64/stable (HTTP 404)'$ResultFields } }
 `$downloadDir = '$downloadDir'
@@ -702,7 +754,7 @@ function Request-DownloadAgentImage { @{ outcome = 'unavailable'; error = 'the a
 `$agentUnavailableReason = ''
 `$agentManualFolder = ''
 "@
-            return (Invoke-ProvisionFixture -Body ($prelude + "`n" + $script:AgentRequestFunction + "`n" + $script:Win11AgentBlock + "`n" + $script:Win11BannerBlock))
+            return (Invoke-ProvisionFixture -Body (@($prelude, $script:AgentRequestFunction, $script:MediaMessageFunction, $script:Win11AgentBlock, $script:Win11BannerBlock) -join "`n"))
         }
     }
 
@@ -719,6 +771,10 @@ function Request-DownloadAgentImage { @{ outcome = 'unavailable'; error = 'the a
         $named.Output.Contains('http://192.0.2.10:8090') | Should -BeTrue -Because 'the agent that refused is named'
         $named.Output.Contains($folder) | Should -BeTrue -Because 'the agent''s drop folder is offered'
         $named.Output.Contains('host.ubuntu.kvm.guest.windows.11.iso') | Should -BeTrue -Because 'the local save path stays an option'
+        $record = ($named.Output -split "`n" | Where-Object { $_ -like 'record=*' })
+        $record | Should -Match '^record=media\|.*x64.*microsoft.com.*host.ubuntu.kvm.guest.windows.11.iso'
+        $record.Contains($folder) | Should -BeTrue
+        $record | Should -Match 'Fido 3'
 
         $bare.ExitCode | Should -Be 1
         $bare.Output.Contains($folder) | Should -BeFalse
@@ -727,7 +783,7 @@ function Request-DownloadAgentImage { @{ outcome = 'unavailable'; error = 'the a
     }
 }
 
-Describe 'UTM public Stop-VM contract' {
+Describe 'UTM public Stop-YurunaVM contract' {
     It 'uses graceful stopping by default and kill stopping with Force' {
         $modulePath = Join-Path $script:RepoRoot 'host/macos.utm/modules/Yuruna.Host.psm1'
         foreach ($mode in @('graceful', 'force', 'direct-force')) {
@@ -766,7 +822,7 @@ Describe 'UTM public Stop-VM contract' {
     }
 }
 
-Describe 'KVM public Remove-VM absence proof' {
+Describe 'KVM public Remove-YurunaVM absence proof' {
     It 'preserves storage after successful undefine when the final inventory is <Mode>' -TestCases @(
         @{ Mode = 'undefined-present' }, @{ Mode = 'undefined-inventory-failed' }
     ) {
@@ -902,7 +958,7 @@ Describe 'UTM replacement power-off and registration boundary' {
         $run.Bytes | Should -BeExactly 'retained guest bytes'
     }
 
-    It 'reports failed filesystem removal without accepting a partial replacement' {
+    It 'reports failed file system removal without accepting a partial replacement' {
         $run = Invoke-UtmRemovalFixture -Registration 'files-failed'
         $run.Result | Should -BeFalse
         ($run.Order -join ',') | Should -BeExactly 'stop,poweroff,unregister,bundle'
@@ -923,7 +979,7 @@ Describe 'UTM replacement power-off and registration boundary' {
         @{ Guest = 'guest.windows.11' }, @{ Guest = 'modules' }
     ) {
         param($Guest)
-        $leaf = if ($Guest -eq 'modules') { 'New-UbuntuServerVM.ps1' } else { 'New-VM.ps1' }
+        $leaf = if ($Guest -eq 'modules') { 'New-UbuntuServerVM.ps1' } else { 'New-GuestVM.ps1' }
         $path = Join-Path $script:RepoRoot "host/macos.utm/$Guest/$leaf"
         $ast = Get-ProvisionAst $path
         $call = $ast.Find({ param($node)
@@ -952,13 +1008,13 @@ function Remove-UtmTestVM {
 }
 
 Describe 'KVM Amazon Linux overlay backing' -Tag 'Host:linux,macos' -Skip:($IsWindows -or -not (Get-Command qemu-img -ErrorAction SilentlyContinue)) {
-    # Get-Image publishes a new base image by renaming it over the shared path.
+    # Initialize-GuestImage publishes a new base image by renaming it over the shared path.
     # An overlay backed by that path would then read another image's blocks, so
     # each guest backs onto its own name for the base image it was built from.
     BeforeAll {
-        $script:Al2023Builder = Join-Path $script:RepoRoot 'host/ubuntu.kvm/guest.amazon.linux.2023/New-VM.ps1'
-        $fn = @((Get-ProvisionAst -Path $script:Al2023Builder).FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'New-PrivateBackingImage' }, $true))
-        if ($fn.Count -ne 1) { throw 'New-PrivateBackingImage not found in the AL2023 KVM builder' }
+        $script:Al2023Builder = Join-Path $script:RepoRoot 'host/ubuntu.kvm/guest.amazon.linux.2023/New-GuestVM.ps1'
+        $fn = @((Get-ProvisionAst -Path $script:Al2023Builder).FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'New-PrivateBackingFile' }, $true))
+        if ($fn.Count -ne 1) { throw 'New-PrivateBackingFile not found in the AL2023 KVM builder' }
         . ([scriptblock]::Create($fn[0].Extent.Text))
     }
 
@@ -968,12 +1024,12 @@ Describe 'KVM Amazon Linux overlay backing' -Tag 'Host:linux,macos' -Skip:($IsWi
         $null = New-Item -ItemType Directory -Path $imageDir, $vmDir
         $base = Join-Path $imageDir 'base.qcow2'
         & qemu-img create -q -f qcow2 $base 64M
-        $backing = New-PrivateBackingImage -BaseImageFile $base -VMDirectory $vmDir -Confirm:$false
+        $backing = New-PrivateBackingFile -BaseImageFile $base -VMDirectory $vmDir -Confirm:$false
         $backing | Should -Be (Join-Path $vmDir 'base.qcow2')
         $overlay = Join-Path $vmDir 'vm.qcow2'
         & qemu-img create -q -f qcow2 -F qcow2 -b $backing $overlay 64M
         $LASTEXITCODE | Should -Be 0
-        # Publish a different base the way Get-Image does: write beside, rename over.
+        # Publish a different base the way Initialize-GuestImage does: write beside, rename over.
         $next = Join-Path $imageDir 'base.qcow2.next'
         & qemu-img create -q -f qcow2 $next 128M
         [IO.File]::Move($next, $base, $true)
@@ -986,7 +1042,7 @@ Describe 'KVM Amazon Linux overlay backing' -Tag 'Host:linux,macos' -Skip:($IsWi
 
     It 'creates the overlay on the private backing, not on the shared base path' {
         $text = Get-Content -LiteralPath $script:Al2023Builder -Raw
-        $text | Should -Match ([regex]::Escape('$backingImg = New-PrivateBackingImage -BaseImageFile $baseImageFile -VMDirectory $vmDir'))
+        $text | Should -Match ([regex]::Escape('$backingImg = New-PrivateBackingFile -BaseImageFile $baseImageFile -VMDirectory $vmDir'))
         $text | Should -Match ([regex]::Escape('qemu-img create -f qcow2 -F qcow2 -b $backingImg $diskImg'))
         $text | Should -Not -Match ([regex]::Escape('-b $baseImageFile'))
     }
@@ -994,10 +1050,10 @@ Describe 'KVM Amazon Linux overlay backing' -Tag 'Host:linux,macos' -Skip:($IsWi
 
 Describe 'KVM virtio-win media is the pinned release' {
     # Fedora publishes no checksum beside the versioned ISO, so the KVM Windows
-    # Get-Image pins the release's SHA-256 and refuses other bytes -- from a
+    # Initialize-GuestImage pins the release's SHA-256 and refuses other bytes -- from a
     # relay, a mirror or the download agent -- before they replace the media.
     BeforeAll {
-        $script:WinGetImage = Join-Path $script:RepoRoot 'host/ubuntu.kvm/guest.windows.11/Get-Image.ps1'
+        $script:WinGetImage = Join-Path $script:RepoRoot 'host/ubuntu.kvm/guest.windows.11/Initialize-GuestImage.ps1'
         $script:WinGetImageText = Get-Content -LiteralPath $script:WinGetImage -Raw
         $start = $script:WinGetImageText.IndexOf('    $virtioActual = ')
         $end = $script:WinGetImageText.IndexOf("`n    }", $start) + 6

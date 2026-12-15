@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b38afa-a30f-4806-9948-a381706b1765
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -153,13 +153,13 @@ function Get-PublishedChecksumBody {
     param(
         [Parameter(Mandatory)][string]$ChecksumUrl,
         [Parameter(Mandatory)][string]$DestinationPath,
-        [int]$TimeoutSec = 60,
+        [int]$TimeoutSeconds = 60,
         [int]$MaxAttempts = 4
     )
     # Invoke-WebRequest reads -TimeoutSec 0 as "wait forever", so a caller that
     # zeroes it out would hang a bring-up on a black-holed mirror rather than
     # falling into the classification below.
-    if ($TimeoutSec -le 0) { $TimeoutSec = 60 }
+    if ($TimeoutSeconds -le 0) { $TimeoutSeconds = 60 }
     $destDir = Split-Path -Parent $DestinationPath
     if ($destDir -and -not (Test-Path -LiteralPath $destDir)) {
         New-Item -ItemType Directory -Path $destDir -Force -ErrorAction Stop | Out-Null
@@ -176,7 +176,7 @@ function Get-PublishedChecksumBody {
         if (Get-Command -Name Save-CachedHttpUri -ErrorAction SilentlyContinue) {
             Save-CachedHttpUri -Uri $ChecksumUrl -OutFile $DestinationPath
         } else {
-            Invoke-WebRequest -Uri $ChecksumUrl -OutFile $DestinationPath -TimeoutSec $TimeoutSec -ErrorAction Stop
+            Invoke-WebRequest -Uri $ChecksumUrl -OutFile $DestinationPath -TimeoutSec $TimeoutSeconds -ErrorAction Stop
         }
     }.GetNewClosure()
     $fetchError = $null
@@ -243,7 +243,7 @@ function Get-ImageChecksumLine {
         [Parameter(Mandatory)][string]$TargetFileName,
         [string]$Pattern = $script:DefaultChecksumPattern,
         [AllowNull()]$ChecksumBody,
-        [int]$TimeoutSec = 60
+        [int]$TimeoutSeconds = 60
     )
     $body = ''
     if ($PSBoundParameters.ContainsKey('ChecksumBody')) {
@@ -251,7 +251,7 @@ function Get-ImageChecksumLine {
     } else {
         $work = Join-Path ([System.IO.Path]::GetTempPath()) ('yuruna-sums-' + [Guid]::NewGuid().ToString('N'))
         try {
-            $fetched = Get-PublishedChecksumBody -ChecksumUrl $ChecksumUrl -DestinationPath (Join-Path $work 'SHA256SUMS') -TimeoutSec $TimeoutSec
+            $fetched = Get-PublishedChecksumBody -ChecksumUrl $ChecksumUrl -DestinationPath (Join-Path $work 'SHA256SUMS') -TimeoutSeconds $TimeoutSeconds
             if ($fetched.State -ne 'fetched') {
                 # Warning, not Verbose: runs log at Information, where a failed
                 # fetch, a genuinely unpublished checksum and a lookup that
@@ -282,7 +282,7 @@ function Get-ImageChecksumLine {
     return @{ State = 'found'; Hash = $m.Groups[1].Value; Status = 0; Detail = '' }
 }
 
-function Test-PublishedChecksumSignature {
+function Get-PublishedChecksumSignatureStatus {
     <#
     .SYNOPSIS
         Best-effort detached-GPG authentication of a published SHA256SUMS
@@ -478,7 +478,7 @@ function Save-ImageWithChecksum {
     .PARAMETER VerifyUbuntuSignature
         When set and a -ChecksumUrl is used, best-effort authenticate the
         published SHA256SUMS via its detached GPG signature against the pinned
-        Ubuntu signing keys (Test-PublishedChecksumSignature) before trusting
+        Ubuntu signing keys (Get-PublishedChecksumSignatureStatus) before trusting
         the hash. A definitively bad/foreign signature is treated like a
         mismatch (subject to -OnMismatch); gpg/keyserver/signature-absent
         degrades to a warning and proceeds on the hash.
@@ -581,7 +581,7 @@ function Save-ImageWithChecksum {
                         -Reason "Publisher checksum unreachable at $ChecksumUrl : $($published.Detail)")
             }
             if ($published.State -eq 'fetched' -and $VerifyUbuntuSignature) {
-                switch (Test-PublishedChecksumSignature -ChecksumUrl $ChecksumUrl -ChecksumFilePath $published.Path) {
+                switch (Get-PublishedChecksumSignatureStatus -ChecksumUrl $ChecksumUrl -ChecksumFilePath $published.Path) {
                     'good'       { Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_c61b131638a59bb2') -InformationAction Continue }
                     'unverified' { Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_f11ac5338e134c99') }
                     { $_ -in @('bad', 'unavailable') } {
@@ -874,7 +874,7 @@ function Convert-Qcow2ToVhdx {
     Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_2362a852e62ea069') -InformationAction Continue
     $convertOut = & $qemuImg convert -f qcow2 -O vhdx -o subformat=dynamic $SourcePath $DestPath 2>&1
     if ($LASTEXITCODE -ne 0) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_2de7d46428ba0823' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE"; convertOut = "$convertOut" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_2de7d46428ba0823' -Arguments @{ lastExitCode = "$LASTEXITCODE"; convertOut = "$convertOut" })
         Remove-Item -LiteralPath $DestPath -Force -ErrorAction SilentlyContinue
         return $false
     }
@@ -919,7 +919,7 @@ function Get-UbuntuExtensionImageBaseName {
     <#
     .SYNOPSIS
         On-disk stem of the shared extension-service base image for a host
-        type, with no file system or hypervisor lookup.
+        platform, with no file system or hypervisor lookup.
     .DESCRIPTION
         Split out from Get-UbuntuExtensionImageInfo for callers that only need
         the name -- notably the orphan sweeps, which run this before they have
@@ -928,27 +928,27 @@ function Get-UbuntuExtensionImageBaseName {
     [CmdletBinding()]
     [OutputType([string])]
     param(
-        [Parameter(Mandatory)][string]$HostType
+        [Parameter(Mandatory)][string]$HostPlatform
     )
-    return "host.$HostType.$script:UbuntuExtensionImageStem"
+    return "host.$HostPlatform.$script:UbuntuExtensionImageStem"
 }
 
 function Get-UbuntuExtensionImageInfo {
     <#
     .SYNOPSIS
         Resolve where the shared extension-service base image lives for a host
-        type, and which publisher URL fills it.
+        platform, and which publisher URL fills it.
     .DESCRIPTION
         Single source of truth for the release codename, the guest
         architecture, the on-disk stem and the artifact format, so the
-        service Get-Image.ps1 and New-VM.ps1 scripts can never disagree about
+        service Initialize-GuestImage.ps1 and New-GuestVM.ps1 scripts can never disagree about
         which file they are producing and consuming.
-    .PARAMETER HostType
+    .PARAMETER HostPlatform
         Host folder name under host/ -- also the middle segment of the base
-        image stem, matching the "host.<host-type>.*" convention every other
+        image stem, matching the "host.<host-platform>.*" convention every other
         base image on disk already follows.
     .OUTPUTS
-        [hashtable] HostType, Arch, SourceUrl, ChecksumUrl, DownloadDir,
+        [hashtable] HostPlatform, Arch, SourceUrl, ChecksumUrl, DownloadDir,
         BaseImageName, BaseImageFile, OriginFile, Format.
     #>
     [CmdletBinding()]
@@ -956,9 +956,9 @@ function Get-UbuntuExtensionImageInfo {
     param(
         [Parameter(Mandatory)]
         [ValidateSet('macos.utm', 'ubuntu.kvm', 'windows.hyper-v')]
-        [string]$HostType
+        [string]$HostPlatform
     )
-    switch ($HostType) {
+    switch ($HostPlatform) {
         'macos.utm' {
             # UTM runs on Apple Silicon via Apple Virtualization / HVF.
             $arch   = 'arm64'
@@ -1005,9 +1005,9 @@ function Get-UbuntuExtensionImageInfo {
     }
     $codename = $script:UbuntuExtensionImageCodename
     $sourceUrl = "https://cloud-images.ubuntu.com/$codename/current/$codename-server-cloudimg-$arch.img"
-    $baseImageName = Get-UbuntuExtensionImageBaseName -HostType $HostType
+    $baseImageName = Get-UbuntuExtensionImageBaseName -HostPlatform $HostPlatform
     return @{
-        HostType      = $HostType
+        HostPlatform      = $HostPlatform
         Arch          = $arch
         SourceUrl     = $sourceUrl
         ChecksumUrl   = "$($sourceUrl.Substring(0, $sourceUrl.LastIndexOf('/')))/SHA256SUMS"
@@ -1080,7 +1080,7 @@ function Save-UbuntuExtensionImage {
     $agentServed       = $false
     $agentSourceUrl    = ''
     $agentLastModified = ''
-    $agentProbe = Invoke-DownloadAgentFirst -HostType $Image.HostType -ImageKey 'ubuntu.extension.26' -Arch $Image.Arch -StagingPath $downloadFile -BaseImageFile $Image.BaseImageFile -OriginFile $Image.OriginFile -ServiceBootstrap:$ServiceBootstrap
+    $agentProbe = Invoke-DownloadAgentFirst -HostPlatform $Image.HostPlatform -ImageKey 'ubuntu.extension.26' -Arch $Image.Arch -StagingPath $downloadFile -BaseImageFile $Image.BaseImageFile -OriginFile $Image.OriginFile -ServiceBootstrap:$ServiceBootstrap
     $agentBaseUrl = $agentProbe.BaseUrl
     $agentResult = $agentProbe.Result
     if ($agentResult -and $agentResult.outcome -eq 'skipped') {
@@ -1148,7 +1148,7 @@ function Save-UbuntuExtensionImage {
     }
 
     # --- REGION: Stage the final artifact
-    # Left at the cloud image's native capacity on purpose; each New-VM.ps1
+    # Left at the cloud image's native capacity on purpose; each New-GuestVM.ps1
     # grows its own copy (Expand-ExtensionVMDisk) to the size that service needs.
     $stagedFile = Join-Path $Image.DownloadDir "$($Image.BaseImageName).staging.$PID.$($Image.Format)"
     Remove-Item -LiteralPath $stagedFile -Force -ErrorAction SilentlyContinue
@@ -1261,17 +1261,17 @@ function Expand-ExtensionVMDisk {
 function Assert-YurunaBaseImage {
     <#
     .SYNOPSIS
-        Confirm the base image a New-VM.ps1 is about to clone is on disk,
-        fetching it once through the guest's own Get-Image.ps1 if it is not.
+        Confirm the base image a New-GuestVM.ps1 is about to clone is on disk,
+        fetching it once through the guest's own Initialize-GuestImage.ps1 if it is not.
     .DESCRIPTION
-        A New-VM.ps1 needs its base artifact present before it touches the
-        hypervisor. Operators reach New-VM without having run Get-Image often
+        A New-GuestVM.ps1 needs its base artifact present before it touches the
+        hypervisor. Operators reach New-YurunaVM without having run Save-YurunaVMImage often
         enough that refusing outright just costs a round trip, so this makes
         exactly one fetch attempt and rechecks; still missing means the caller
         genuinely cannot proceed.
 
         The fetch runs in a child pwsh rather than being dot-sourced. A
-        Get-Image.ps1 that calls exit would otherwise terminate the New-VM.ps1
+        Initialize-GuestImage.ps1 that calls exit would otherwise terminate the New-GuestVM.ps1
         that invoked it, and its exit code would be unreadable.
 
         Failure returns $false instead of throwing. Guests set
@@ -1287,13 +1287,13 @@ function Assert-YurunaBaseImage {
     .PARAMETER BaseImageFile
         Full path to each artifact the guest needs present. Most guests pass
         one; a guest that boots from several (an installer ISO plus a driver
-        ISO) passes them together, because a single Get-Image.ps1 run fetches
+        ISO) passes them together, because a single Initialize-GuestImage.ps1 run fetches
         the whole set and checking them one at a time would re-run it per
         missing file. Matched literally -- base image names are fixed stems,
         never patterns, so a bracket in an operator's image directory must not
         be read as a character class.
     .PARAMETER GuestFolder
-        Directory holding the guest's Get-Image.ps1, i.e. $PSScriptRoot at the
+        Directory holding the guest's Initialize-GuestImage.ps1, i.e. $PSScriptRoot at the
         call site. It cannot be inferred here: $PSScriptRoot inside a module
         resolves to the module's own directory, not the caller's.
     .PARAMETER ArtifactLabel
@@ -1302,7 +1302,7 @@ function Assert-YurunaBaseImage {
     .PARAMETER ManualHint
         Closing sentence of the not-found message. Guests whose artifact
         cannot be fetched unattended send the operator to the instructions
-        Get-Image.ps1 prints rather than asking them to just run it again.
+        Initialize-GuestImage.ps1 prints rather than asking them to just run it again.
     .OUTPUTS
         [bool] $true when the artifact is present and the caller may proceed.
     #>
@@ -1312,13 +1312,13 @@ function Assert-YurunaBaseImage {
         [Parameter(Mandatory)][string[]]$BaseImageFile,
         [Parameter(Mandatory)][string]$GuestFolder,
         [string]$ArtifactLabel = 'Base image',
-        [string]$ManualHint = 'Run Get-Image.ps1 manually.'
+        [string]$ManualHint = 'Run Initialize-GuestImage.ps1 manually.'
     )
 
     $missing = @($BaseImageFile | Where-Object { -not (Test-Path -LiteralPath $_) })
     if ($missing.Count -eq 0) { return $true }
 
-    $getImageScript = Join-Path $GuestFolder 'Get-Image.ps1'
+    $getImageScript = Join-Path $GuestFolder 'Initialize-GuestImage.ps1'
     if (Test-Path -LiteralPath $getImageScript) {
         Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_0a493b2ca3956f0e' -Arguments @{ artifactLabel = "$ArtifactLabel"; join = "$($missing -join ', ')" }) -InformationAction Continue
         Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_89de245b64be3673' -Arguments @{ getImageScript = "$getImageScript" }) -InformationAction Continue
@@ -1362,7 +1362,7 @@ function Get-DownloadAgentStorageMode {
         return 'unknown'
     }
 
-    $hasLocalBinding = [bool]$config.networkStorage.imagesStorageNetworkPath
+    $hasLocalBinding = [bool]$config.networkStorage.imageStorageNetworkPath
     $enrolled = $config.pool.enabled -eq $true
     $enrolledMode = if ($enrolled) { [string]$config.downloadAgentService.imageStorageMode }
     # A host can retain its own storage settings after joining another lab.
@@ -1381,11 +1381,11 @@ function Invoke-DownloadAgentFirst {
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param([string]$HostType, [string]$ImageKey, [string]$Arch, [string]$Variant = 'stable',
+    param([string]$HostPlatform, [string]$ImageKey, [string]$Arch, [string]$Variant = 'stable',
         [Parameter(Mandatory)][string]$StagingPath, [string]$BaseImageFile, [string]$OriginFile,
         [string]$ExpectedFilenamePattern, [switch]$ServiceBootstrap)
     $reply = @{ BaseUrl = ''; Result = $null }
-    if (-not $HostType -or -not $ImageKey -or
+    if (-not $HostPlatform -or -not $ImageKey -or
         -not (Get-Command Resolve-DownloadAgentEndpoint -ErrorAction SilentlyContinue) -or
         -not (Get-Command Request-DownloadAgentImage -ErrorAction SilentlyContinue)) { return $reply }
     $mode = if ($ImageKey -cin @('guest.ubuntu.server.24', 'guest.ubuntu.server.26', 'ubuntu.extension.26', 'guest.amazon.linux.2023', 'guest.windows.11', 'virtio-win') -and
@@ -1396,7 +1396,7 @@ function Invoke-DownloadAgentFirst {
         if ($mode -and -not $ServiceBootstrap) { Assert-DownloadAgentFallback -Mode $mode -ImageKey $ImageKey }
         return $reply
     }
-    $request = @{ BaseUrl = $reply.BaseUrl; HostType = $HostType; ImageKey = $ImageKey; Arch = $Arch;
+    $request = @{ BaseUrl = $reply.BaseUrl; HostPlatform = $HostPlatform; ImageKey = $ImageKey; Arch = $Arch;
         Variant = $Variant; StagingPath = $StagingPath; DeadlineSeconds = 7200 }
     if ($ExpectedFilenamePattern) { $request.ExpectedFilenamePattern = $ExpectedFilenamePattern }
     # The image metadata file has a filename and byte count, not a verified
@@ -1444,6 +1444,44 @@ function Assert-DownloadAgentFallback {
     }).Trim()
     Write-ImageFailureKind -Kind network -Message $message
     throw $message
+}
+
+# --- REGION: Get-WindowsImageMediaMessage
+function Get-WindowsImageMediaMessage {
+    <#
+    .SYNOPSIS
+        Give the runner actionable ISO recovery steps without forwarding raw
+        resolver output or a short-lived signed URL into the status page.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][ValidateSet('amd64', 'arm64')][string]$Arch,
+        [Parameter(Mandatory)][string]$Page,
+        [Parameter(Mandatory)][string]$File,
+        [string]$ManualFolder = '',
+        [string]$ResolverDetail,
+        [switch]$Refused
+    )
+    $label = if ($Arch -eq 'arm64') { 'ARM64' } else { 'x64' }
+    $values = @{ arch = $label; page = $Page; file = $File }
+    $message = if ($Refused) {
+        Format-YurunaOperatorMessage -Key 'host.windows_iso_refused' -Arguments $values
+    } else {
+        Format-YurunaOperatorMessage -Key 'host.windows_iso_required' -Arguments $values
+    }
+    # Report a code or exception type, never a third-party exception message.
+    if (-not $Refused -and $ResolverDetail -cmatch '^(?:Fido \d{1,3}|[A-Za-z]+Exception)$') {
+        $message += ' ' + (Format-YurunaOperatorMessage -Key 'host.windows_iso_resolver_detail' -Arguments @{ detail = $ResolverDetail })
+    }
+    # Trust only an absolute drop path for this architecture. A resolver's
+    # signed link or a folder for different media is never a place to copy to.
+    $folder = $ManualFolder.Replace('\', '/').TrimEnd('/')
+    if ($folder.StartsWith('/') -and $folder -notmatch '[\p{C}:?#@]|(?:^|/)\.\.(/|$)' -and
+        $folder.EndsWith("/guest.windows.11/manual/$Arch.stable", [StringComparison]::Ordinal)) {
+        $message += ' ' + (Format-YurunaOperatorMessage -Key 'host.windows_iso_agent_manual_folder' -Arguments @{ folder = $folder }).Trim()
+    }
+    return $message
 }
 
 # --- REGION: Publish-YurunaBaseImage
@@ -1503,6 +1541,6 @@ function Publish-YurunaBaseImage {
 
 # --- REGION: Exports
 Export-ModuleMember -Function Get-YurunaHttpErrorStatus, Invoke-DownloadAgentFirst, Save-ImageWithChecksum, Get-ImageChecksumLine, Get-PublishedChecksumBody, ConvertTo-ChecksumText, `
-    Convert-Qcow2ToVhdx, Test-PublishedChecksumSignature, `
+    Convert-Qcow2ToVhdx, Get-PublishedChecksumSignatureStatus, `
     Resolve-QemuImgCommand, Get-QemuImgVersion, Get-QemuImgCandidate, Select-QemuImgCandidate, Get-UbuntuExtensionImageBaseName, Get-UbuntuExtensionImageInfo, Save-UbuntuExtensionImage, Expand-ExtensionVMDisk, `
-    Assert-YurunaBaseImage, Publish-YurunaBaseImage
+    Assert-YurunaBaseImage, Publish-YurunaBaseImage, Get-WindowsImageMediaMessage

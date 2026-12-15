@@ -7,10 +7,10 @@
 # a non-ASCII byte into the irm|iex / curl|bash bootstrap installers or the
 # first-run guest scripts. Those are parsed byte-for-byte on a fresh host
 # before any BOM-tolerant shell exists, so a stray BOM aborts first-install at
-# line 1. Mirrors the per-cycle gate in Test-Config.ps1.
+# line 1. Mirrors the per-cycle gate in Test-RunnerConfig.ps1.
 #
 # Activated per-clone via core.hooksPath = tools/githooks (set in
-# .gitconfig.yuruna, which the install scripts include). Advisory by design: a
+# .gitconfig.yuruna, which the host installation scripts include). Advisory by design: a
 # contributor without pwsh is skipped with a warning, and
 # `git commit --no-verify` bypasses it. A host with pwsh but without Pester 6.x
 # is refused for a commit that stages a test file. The release script's hard
@@ -117,8 +117,8 @@ fi
 # its executable body does not change. The generator also stamps each
 # entrypoint from VERSION. Run before the PowerShell-only passes so this gate
 # still works on a clone without pwsh.
-workflow_generator="$repo_root/tools/Sync-GuestWorkflows.py"
-workflow_paths='VERSION tools/Sync-GuestWorkflows.py'
+workflow_generator="$repo_root/tools/sync_release_wrappers.py"
+workflow_paths='VERSION tools/sync_release_wrappers.py'
 workflow_outputs=''
 for workflow_name in update code k8s n8n openclaw postgresql; do
     workflow_paths="$workflow_paths guest/shared/ubuntu.$workflow_name.sh"
@@ -365,53 +365,53 @@ fi
 #
 # The retired SCRIPT PATHS below matter more than they look: several consumers
 # treat a missing script as "skip with a warning" rather than an error -- the
-# ASCII gate above, Test-Config.ps1's copy of it, and the runner's per-cycle
+# ASCII gate above, Test-RunnerConfig.ps1's copy of it, and the runner's per-cycle
 # child. A stale path there does not fail, it silently stops running the thing.
 # Format: <retired>|<current>
 retired_names='
 test/Test-AsciiNoBom.ps1|tools/Test-AsciiNoBom.ps1
 test/Invoke-TestCycleRunner.ps1|test/modules/Invoke-CycleWorker.ps1
 Invoke-TestCycleRunner.ps1|Invoke-CycleWorker.ps1
-test/Start-CachingProxyServiceVM.ps1|test/service/Start-CachingProxyServiceVM.ps1
-test/Stop-CachingProxyServiceVM.ps1|test/service/Stop-CachingProxyServiceVM.ps1
-test/Start-DownloadAgentServiceVM.ps1|test/service/Start-DownloadAgentServiceVM.ps1
-test/Stop-DownloadAgentServiceVM.ps1|test/service/Stop-DownloadAgentServiceVM.ps1
-test/Start-PoolControlServiceVM.ps1|test/service/Start-PoolControlServiceVM.ps1
-test/Stop-PoolControlServiceVM.ps1|test/service/Stop-PoolControlServiceVM.ps1
-test/Start-StashServiceVM.ps1|test/service/Start-StashServiceVM.ps1
-test/Stop-StashServiceVM.ps1|test/service/Stop-StashServiceVM.ps1
-test/Start-ConfigService.ps1|test/service/Start-ConfigService.ps1
-test/Stop-ConfigService.ps1|test/service/Stop-ConfigService.ps1
+test/Start-CacheVM.ps1|test/service/Start-CacheVM.ps1
+test/Stop-CacheVM.ps1|test/service/Stop-CacheVM.ps1
+test/Start-DownloadAgentVM.ps1|test/service/Start-DownloadAgentVM.ps1
+test/Stop-DownloadAgentVM.ps1|test/service/Stop-DownloadAgentVM.ps1
+test/Start-PoolControlVM.ps1|test/service/Start-PoolControlVM.ps1
+test/Stop-PoolControlVM.ps1|test/service/Stop-PoolControlVM.ps1
+test/Start-StashVM.ps1|test/service/Start-StashVM.ps1
+test/Stop-StashVM.ps1|test/service/Stop-StashVM.ps1
+test/Start-ConfigurationService.ps1|test/service/Start-ConfigurationService.ps1
+test/Stop-ConfigurationService.ps1|test/service/Stop-ConfigurationService.ps1
 test/Start-StatusService.ps1|test/service/Start-HostService.ps1
 test/Stop-StatusService.ps1|test/service/Stop-HostService.ps1
 test/service/Start-StatusService.ps1|test/service/Start-HostService.ps1
 test/service/Stop-StatusService.ps1|test/service/Stop-HostService.ps1
-Invoke-StatusServiceRuntime.ps1|Invoke-HostServiceRuntime.ps1
+Invoke-StatusServiceRuntime.ps1|Start-HostServiceListener.ps1
 test/Set-PoolDesiredState.ps1|test/pool/Set-PoolConfiguredState.ps1
 test/Set-PoolTestSet.ps1|test/pool/Set-PoolRepository.ps1
 test/pool/Set-PoolTestSet.ps1|test/pool/Set-PoolRepository.ps1
 test/Test-PoolIntent.ps1|test/pool/Test-PoolConfiguration.ps1
-test/Sync-PoolDashboardOnProxy.ps1|test/pool/Sync-PoolDashboardOnProxy.ps1
-test/Test-TesseractOcr.ps1|test/check/Test-TesseractOcr.ps1
-test/Test-WinRtOcr.ps1|test/check/Test-WinRtOcr.ps1
-test/Add-HostToPool.ps1|test/pool/Add-HostToPool.ps1
+test/Sync-PoolDashboardOnProxy.ps1|test/pool/Sync-YurunaHostsDashboard.ps1
+test/Invoke-TesseractOcrProbe.ps1|test/check/Invoke-TesseractOcrProbe.ps1
+test/Invoke-WinRtOcrProbe.ps1|test/check/Invoke-WinRtOcrProbe.ps1
+test/Add-HostToPool.ps1|test/pool/Add-PoolMembership.ps1
 test/Get-PoolIntent.ps1|test/pool/Get-PoolConfiguration.ps1
 test/Get-PoolStatus.ps1|test/pool/Get-PoolStatus.ps1
 test/New-Pool.ps1|test/pool/New-Pool.ps1
 test/Remove-Pool.ps1|test/pool/Remove-Pool.ps1
 test/Remove-PoolHost.ps1|test/pool/Remove-PoolHost.ps1
-test/Remove-HostFromPool.ps1|test/pool/Remove-HostFromPool.ps1
-test/Convert-ToPoolWorker.ps1|test/pool/Convert-ToPoolWorker.ps1
-test/Move-CachingProxyService.ps1|test/service/Move-CachingProxyService.ps1
-test/Repair-CachingProxyServiceForwarder.ps1|test/service/Repair-CachingProxyServiceForwarder.ps1
+test/Remove-HostFromPool.ps1|test/pool/Remove-PoolMembership.ps1
+test/Convert-ToPoolWorker.ps1|test/pool/ConvertTo-PoolWorker.ps1
+test/Move-SquidCache.ps1|test/service/Move-SquidCache.ps1
+test/Repair-CachingProxyForwarder.ps1|test/service/Repair-CachingProxyForwarder.ps1
 test/Clear-LocalLabStorage.ps1|test/lab/Clear-LocalLabStorage.ps1
 test/New-Lab.ps1|test/lab/New-Lab.ps1
 test/New-LocalLabStorage.ps1|test/lab/New-LocalLabStorage.ps1
-test/Set-LabToken.ps1|test/lab/Set-LabToken.ps1
+test/Register-LabHost.ps1|test/lab/Register-LabHost.ps1
 test/Enable-TestAutomation.ps1|test/lab/Enable-TestAutomation.ps1
 test/Disable-TestAutomation.ps1|test/lab/Disable-TestAutomation.ps1
 test/Sync-HostConfiguration.ps1|test/lab/Sync-HostConfiguration.ps1
-test/Remove-OrphanedVMFiles.ps1|test/lab/Remove-OrphanedVMFiles.ps1
+test/Remove-OrphanedVMFiles.ps1|test/lab/Remove-OrphanedVMArtifact.ps1
 status server|host service
 status service|host service
 statusService|hostService
@@ -420,7 +420,7 @@ HostConfigService|ConfigService
 Test-Sequence.ps1|Debug-TestSequence.ps1
 Invoke-TestSequence.ps1|Debug-TestSequence.ps1
 Invoke-TestRunner.ps1|Start-TestRunner.ps1
-Invoke-TestInnerRunner|Invoke-TestRunnerInnerLoop
+Invoke-TestInnerRunner|Invoke-InnerRunner
 stepTimeoutMinutes|stepTimeoutSeconds
 refreshHours|refreshIntervalSeconds
 characterDelayMs|delayBetweenCharactersMs
@@ -530,7 +530,7 @@ fi
 # without one through the translation command YURUNA_TRANSLATE_COMMAND names
 # (any agent) or else a Claude Code login -- bounded by its own time budget
 # rather than a row cap. A row nothing could draft gets the English as a
-# recorded machine draft, so a missing translation does not block the commit
+# recorded machine translation, so a missing translation does not block the commit
 # (a partial commit, another drafter run holding the lock, or a locale file
 # with unstaged edits still does); a later pass drafts it again.
 # `git diff --cached --quiet` on the English catalogs exits 1 for any staged
@@ -578,11 +578,11 @@ fi
 # A partial commit (`git commit <paths>`) is built from a temporary index, and a
 # file staged there is committed while the real index keeps its old copy, which
 # the next commit would silently revert. That case blocks instead of staging.
-catalog_compile="$repo_root/tools/Invoke-CatalogCompile.ps1"
-catalog_embed="$repo_root/tools/Invoke-CatalogEmbed.ps1"
-catalog_inputs='globalization/catalogs globalization/kernel globalization/schema/catalog.schema.json globalization/locale-manifest.json tools/Invoke-CatalogCompile.ps1 tools/Invoke-CatalogEmbed.ps1'
+catalog_compile="$repo_root/tools/Build-MessageCatalog.ps1"
+catalog_embed="$repo_root/tools/Update-EmbeddedCatalog.ps1"
+catalog_inputs='globalization/catalogs globalization/kernel globalization/schema/catalog.schema.json globalization/locale-manifest.json tools/Build-MessageCatalog.ps1 tools/Update-EmbeddedCatalog.ps1'
 catalog_generated_dirs='globalization/generated/powershell globalization/generated/browser globalization/generated/go/catalog'
-catalog_begin='// >>> yuruna-i18n embedded block -- generated by tools/Invoke-CatalogEmbed.ps1'
+catalog_begin='// >>> yuruna-i18n embedded block -- generated by tools/Update-EmbeddedCatalog.ps1'
 catalog_end='// <<< yuruna-i18n embedded block'
 
 # The generated block of a runtime read on stdin, marker lines included.
@@ -797,7 +797,7 @@ if [ -f "$catalog_compile" ] && [ -f "$catalog_embed" ] &&
         done < "$catalog_tmp/strays"
     fi
 
-    echo "pre-commit: WARNING: automation is compiling the message catalogs and embedding the results (Invoke-CatalogCompile.ps1 -Update, Invoke-CatalogEmbed.ps1)." >&2
+    echo "pre-commit: WARNING: automation is compiling the message catalogs and embedding the results (Build-MessageCatalog.ps1 -Update, Update-EmbeddedCatalog.ps1)." >&2
 
     # Both tools run without -Quiet, because what they print is the list of
     # files they own; whether they succeeded is their exit code, 0 whether or
@@ -994,7 +994,7 @@ staged_any=$(git diff --cached --name-only --diff-filter=ACMRD -- . \
     grep -v -e '^globalization/manifests/domain-inventory\.json$' \
         -e '^test/modules/suite-baseline\.json$')
 if [ -n "$staged_any" ]; then
-    inventory_gate="$repo_root/tools/Invoke-DomainInventory.ps1"
+    inventory_gate="$repo_root/tools/Get-TranslationInventory.ps1"
     # Every staged path triggers this rather than a curated list of the paths
     # the census counts. That list already exists inside the tool, and a second
     # copy here would be one nobody updates -- the cost of getting it wrong is
@@ -1024,7 +1024,7 @@ if [ -n "$staged_any" ]; then
                 pwsh -NoProfile -ExecutionPolicy Bypass -File "$inventory_gate" -Check \
                     -ProjectRoot "$project_root" >&2 2>&1
                 echo "pre-commit: the translation-surface census no longer reproduces from this tree." >&2
-                echo "  Run 'pwsh tools/Invoke-DomainInventory.ps1 -Update -ProjectRoot ../yuruna-project'," >&2
+                echo "  Run 'pwsh tools/Get-TranslationInventory.ps1 -Update -ProjectRoot ../yuruna-project'," >&2
                 echo "  stage globalization/manifests/domain-inventory.json," >&2
                 echo "  or bypass with 'git commit --no-verify' (discouraged)." >&2
                 echo "  (automatic regeneration needs this checkout clean apart from the index and the project checkout clean; stage or stash the rest.)" >&2
@@ -1068,13 +1068,13 @@ fi
 # whose recorded row the move leaves behind.
 staged_private_tests=$(git diff --cached --name-only --no-renames --diff-filter=ACMRD |
     grep -E '^dev-only/test/.*\.Tests\.ps1$')
-private_runner="$repo_root/dev-only/tools/Invoke-DevOnlyTests.ps1"
+private_runner="$repo_root/dev-only/tools/Invoke-PrivateTestSuite.ps1"
 if [ -n "$staged_private_tests" ] && [ -f "$private_runner" ] &&
     ! git diff --cached --name-only --diff-filter=ACM |
         grep -q '^dev-only/test/suite-baseline\.json$'; then
     echo "pre-commit: WARNING: a private test file changed without re-recording dev-only/test/suite-baseline.json." >&2
     echo "  Remove the row of a deleted or moved suite by hand, then run" >&2
-    echo "  'pwsh dev-only/tools/Invoke-DevOnlyTests.ps1 -UpdateBaseline' and stage the result." >&2
+    echo "  'pwsh dev-only/tools/Invoke-PrivateTestSuite.ps1 -UpdateBaseline' and stage the result." >&2
 fi
 run_sbom || exit 1
 exit 0

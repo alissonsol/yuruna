@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d51fa5-ad15-451c-8e70-d870a6c34b99
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -35,8 +35,8 @@ Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1')
 # is executed during the discovery pass and everything it declares is torn down before
 # the first It runs, so a doc built inside one reaches the assertion as $null.
 $script:MemberConfiguration = [ordered]@{ schemaVersion = 1; pools = @(
-    [ordered]@{ poolId = 'lab';  members = @('42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'); configuredState = 'paused' },
-    [ordered]@{ poolId = 'prod'; members = @('42cccccccccccccccccccccccccccccc'); configuredState = 'run' }
+    [ordered]@{ poolID = 'lab';  members = @('42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'); configuredState = 'paused' },
+    [ordered]@{ poolID = 'prod'; members = @('42cccccccccccccccccccccccccccccc'); configuredState = 'run' }
 ) }
 
 }
@@ -62,23 +62,23 @@ Describe 'Get-YurunaPoolConfig (feature on/off)' {
         Assert-Equal -Expected 20 -Actual $o.PullTimeoutSeconds -Because 'pull timeout'
         Assert-True (-not [string]::IsNullOrWhiteSpace($o.LocalClonePath)) 'clone path defaulted'
     }
-    It 'carries NO poolId field (membership is pools.yml-only)' {
+    It 'carries NO poolID field (membership is pools.yml-only)' {
         $cfg = [ordered]@{ pool = [ordered]@{ enabled = $true; configurationRepositoryUrl = 'http://p/i.git' } }
         $o = Get-YurunaPoolConfig -Config $cfg
-        Assert-True (-not ($o.PSObject.Properties.Name -contains 'PoolId')) 'no PoolId in the config object'
+        Assert-True (-not ($o.PSObject.Properties.Name -contains 'PoolID')) 'no PoolID in the config object'
     }
 }
 
 Describe 'Resolve-YurunaPoolForHost (member -> pool)' {
-    It 'finds the pool whose members contain the hostId' {
-        Assert-Equal -Expected 'lab'  -Actual (Resolve-YurunaPoolForHost -Configuration $script:MemberConfiguration -HostID '42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb').poolId -Because 'member of lab'
-        Assert-Equal -Expected 'prod' -Actual (Resolve-YurunaPoolForHost -Configuration $script:MemberConfiguration -HostID '42cccccccccccccccccccccccccccccc').poolId -Because 'member of prod'
+    It 'finds the pool whose members contain the hostID' {
+        Assert-Equal -Expected 'lab'  -Actual (Resolve-YurunaPoolForHost -Configuration $script:MemberConfiguration -HostID '42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb').poolID -Because 'member of lab'
+        Assert-Equal -Expected 'prod' -Actual (Resolve-YurunaPoolForHost -Configuration $script:MemberConfiguration -HostID '42cccccccccccccccccccccccccccccc').poolID -Because 'member of prod'
     }
     It 'returns null for a non-member' {
         Assert-Null (Resolve-YurunaPoolForHost -Configuration $script:MemberConfiguration -HostID '42ffffffffffffffffffffffffffffff') 'non-member'
     }
-    It 'returns null for empty hostId, null configuration, or no pools key' {
-        Assert-Null (Resolve-YurunaPoolForHost -Configuration $script:MemberConfiguration -HostID '') 'empty hostId'
+    It 'returns null for empty hostID, null configuration, or no pools key' {
+        Assert-Null (Resolve-YurunaPoolForHost -Configuration $script:MemberConfiguration -HostID '') 'empty hostID'
         Assert-Null (Resolve-YurunaPoolForHost -Configuration $null -HostID '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa') 'null configuration'
         Assert-Null (Resolve-YurunaPoolForHost -Configuration ([ordered]@{ schemaVersion = 1 }) -HostID '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa') 'no pools key'
     }
@@ -92,7 +92,7 @@ Describe 'Resolve-YurunaPoolConfiguredState (fail-safe)' {
     }
     It 'defaults to run for null, missing field, or an unknown value' {
         Assert-Equal -Expected 'run' -Actual (Resolve-YurunaPoolConfiguredState -Pool $null) -Because 'null -> run'
-        Assert-Equal -Expected 'run' -Actual (Resolve-YurunaPoolConfiguredState -Pool ([ordered]@{ poolId = 'x' })) -Because 'missing -> run'
+        Assert-Equal -Expected 'run' -Actual (Resolve-YurunaPoolConfiguredState -Pool ([ordered]@{ poolID = 'x' })) -Because 'missing -> run'
         Assert-Equal -Expected 'run' -Actual (Resolve-YurunaPoolConfiguredState -Pool ([ordered]@{ configuredState = 'banana' })) -Because 'unknown -> run (fail-safe)'
     }
     It 'is case-insensitive' {
@@ -145,14 +145,14 @@ Describe 'Write-YurunaPoolState (gating round-trips through pool.state.json)' {
     }
     It 'writes gating into the state file when present' {
         $gating = [ordered]@{ failuresBeforeAlert = 3; quorum = [ordered]@{ healthyThreshold = 0.5; degradedAfterSeconds = 1800 } }
-        $null = Write-YurunaPoolState -PoolID 'lab' -ConfiguredState 'run' -ConfigurationOk:$true -Gating $gating -Confirm:$false
+        $null = Write-YurunaPoolState -PoolID 'lab' -ConfiguredState 'run' -ConfigurationSynced:$true -Gating $gating -Confirm:$false
         $state = Get-Content -Raw -LiteralPath (Join-Path $script:StateRuntimeDir 'pool.state.json') | ConvertFrom-Json
-        Assert-Equal -Expected 'lab' -Actual $state.poolId -Because 'poolId'
+        Assert-Equal -Expected 'lab' -Actual $state.poolID -Because 'poolID'
         Assert-Equal -Expected 3 -Actual $state.gating.failuresBeforeAlert -Because 'gating.failuresBeforeAlert'
         Assert-Equal -Expected 0.5 -Actual $state.gating.quorum.healthyThreshold -Because 'gating.quorum.healthyThreshold'
     }
     It 'writes a null gating when the pool authored none' {
-        $null = Write-YurunaPoolState -PoolID 'lab' -ConfiguredState 'run' -ConfigurationOk:$true -Confirm:$false
+        $null = Write-YurunaPoolState -PoolID 'lab' -ConfiguredState 'run' -ConfigurationSynced:$true -Confirm:$false
         $state = Get-Content -Raw -LiteralPath (Join-Path $script:StateRuntimeDir 'pool.state.json') | ConvertFrom-Json
         Assert-Null $state.gating 'gating null when not supplied'
     }
@@ -181,7 +181,7 @@ Describe 'Sync-YurunaPoolConfiguration reads legacy pool operations' {
         @{ Version = 3; Operation = 'drain' }
     ) {
         $doc = [ordered]@{ schemaVersion = $Version; pools = @([ordered]@{
-            poolId = 'lab'; members = @('42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'); desiredState = $Operation
+            poolID = 'lab'; members = @('42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'); desiredState = $Operation
         }) }
         $poolsPath = Join-Path $script:SyncClone 'pools.yml'
         Set-Content -LiteralPath $poolsPath -Value (ConvertTo-Yaml $doc)
@@ -198,7 +198,7 @@ Describe 'Sync-YurunaPoolConfiguration reads legacy pool operations' {
     }
     It 'rejects conflicting states and clears stale pool output' {
         $doc = [ordered]@{ schemaVersion = 3; pools = @([ordered]@{
-            poolId = 'lab'; members = @('42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'); desiredState = 'paused'; configuredState = 'run'
+            poolID = 'lab'; members = @('42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'); desiredState = 'paused'; configuredState = 'run'
         }) }
         Set-Content -LiteralPath (Join-Path $script:SyncClone 'pools.yml') -Value (ConvertTo-Yaml $doc)
         $manifest = Join-Path $env:YURUNA_RUNTIME_DIR 'pool.manifest.json'
@@ -206,7 +206,7 @@ Describe 'Sync-YurunaPoolConfiguration reads legacy pool operations' {
         Sync-YurunaPoolConfiguration -Config $script:SyncConfig -HostID '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' -WarningAction SilentlyContinue | Should -BeNullOrEmpty
         $state = Get-Content -Raw -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'pool.state.json') | ConvertFrom-Json -AsHashtable
         $state['configurationOk'] | Should -BeFalse
-        $state['poolId'] | Should -BeNullOrEmpty
+        $state['poolID'] | Should -BeNullOrEmpty
         Test-Path -LiteralPath $manifest | Should -BeFalse
     }
     It 'rejects schemaVersion <Version> when the converter cannot normalize it' -ForEach @(
@@ -214,13 +214,13 @@ Describe 'Sync-YurunaPoolConfiguration reads legacy pool operations' {
         @{ Version = '4' }
     ) {
         $doc = [ordered]@{ schemaVersion = $Version; pools = @([ordered]@{
-            poolId = 'lab'; members = @('42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'); configuredState = 'paused'
+            poolID = 'lab'; members = @('42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'); configuredState = 'paused'
         }) }
         Set-Content -LiteralPath (Join-Path $script:SyncClone 'pools.yml') -Value (ConvertTo-Yaml $doc)
         Sync-YurunaPoolConfiguration -Config $script:SyncConfig -HostID '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' -WarningAction SilentlyContinue | Should -BeNullOrEmpty
         $state = Get-Content -Raw -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'pool.state.json') | ConvertFrom-Json -AsHashtable
         $state['configurationOk'] | Should -BeFalse
-        $state['poolId'] | Should -BeNullOrEmpty
+        $state['poolID'] | Should -BeNullOrEmpty
     }
 }
 
@@ -300,7 +300,7 @@ Describe 'Sync-YurunaPoolConfiguration pulls a path store git treats as owned by
         $script:RunnerSaved = Save-YurunaTestEnvironment -Name 'GIT_TEST_ASSUME_DIFFERENT_OWNER', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM', 'YURUNA_RUNTIME_DIR'
         $script:RunnerRoot = New-YurunaTestTempDir -Prefix 'yps-sync'
         $script:RunnerSource = New-YurunaTestGitRepository -Path (Join-Path $script:RunnerRoot 'source') -File @{
-            'pools.yml' = "schemaVersion: 4`npools:`n- poolId: lab`n  members:`n  - 42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`n  configuredState: paused`n"
+            'pools.yml' = "schemaVersion: 4`npools:`n- poolID: lab`n  members:`n  - 42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`n  configuredState: paused`n"
         }
         $script:RunnerStore = Join-Path $script:RunnerRoot 'nas/pool-configuration.git'
         $null = Invoke-YurunaTestGit -Path $script:RunnerRoot -Argument @('clone', '--quiet', '--bare', $script:RunnerSource, $script:RunnerStore)
@@ -320,13 +320,13 @@ Describe 'Sync-YurunaPoolConfiguration pulls a path store git treats as owned by
     It 'clones the store on the first pull and finds the host''s pool' {
         $pool = Sync-YurunaPoolConfiguration -Config $script:RunnerConfig -HostID '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' -WarningVariable pullWarnings -WarningAction SilentlyContinue
         Assert-Equal 0 @($pullWarnings).Count "the pull raises no warning: $($pullWarnings -join '; ')"
-        Assert-Equal 'lab' "$($pool['poolId'])" 'the pool comes from the store'
+        Assert-Equal 'lab' "$($pool['poolID'])" 'the pool comes from the store'
         $state = Get-Content -Raw -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'pool.state.json') | ConvertFrom-Json -AsHashtable
         Assert-True $state['configurationOk'] 'the pull is recorded as healthy'
         Assert-Equal 'paused' "$($state['configuredState'])" 'the configured state comes from the store'
     }
     It 'fetches a newer configuration into the existing clone' {
-        [IO.File]::WriteAllText((Join-Path $script:RunnerSource 'pools.yml'), "schemaVersion: 4`npools:`n- poolId: lab`n  members:`n  - 42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`n  configuredState: drain`n")
+        [IO.File]::WriteAllText((Join-Path $script:RunnerSource 'pools.yml'), "schemaVersion: 4`npools:`n- poolID: lab`n  members:`n  - 42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`n  configuredState: drain`n")
         # Named with --git-dir, which git does not ownership-check, so the fixture can still change.
         $null = Invoke-YurunaTestGit -Path $script:RunnerSource -Argument @("--git-dir=$(Join-Path $script:RunnerSource '.git')", "--work-tree=$($script:RunnerSource)", 'commit', '--quiet', '-am', 'drain')
         $null = Invoke-YurunaTestGit -Path $script:RunnerRoot -Argument @("--git-dir=$($script:RunnerStore)", 'fetch', '--quiet', $script:RunnerSource, 'main:main')

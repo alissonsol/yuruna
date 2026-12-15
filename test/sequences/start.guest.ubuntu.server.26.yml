@@ -22,7 +22,7 @@ component:
   # See https://yuruna.link/42e220c4-0007
   - action: retry
     maxAttempts: 2
-    restartVmBeforeRetry: arm64HyperVInstallerBoot
+    restartVMBeforeRetry: arm64HyperVInstallerBoot
     description: "Wait for installer confirmation (cold restart on ARM64 Hyper-V boot stall)"
     steps:
       - action: waitForAndEnter
@@ -44,10 +44,10 @@ component:
 
   - action: retry
     maxAttempts: 3
-    restartVmBeforeRetry: coldPowerCycle
+    restartVMBeforeRetry: coldPowerCycle
     # An incomplete install restarts from the live ISO, so restore the one
     # piece of boot state needed before another login wait can be meaningful.
-    stepsAfterVmRestart:
+    stepsAfterVMRestart:
       - action: waitForAndEnter
         pattern: ["Continue with autoinstall?", "${hostLabel} login:", "subiquity/Install/install/configure_apt", "subiquity/Install/install/curtin_install"]
         noSegmentMatch: true
@@ -185,14 +185,14 @@ workload:
 
   # Force off a guest that ignores the request so the processor change below still happens.
   # See https://yuruna.link/428e4df6-003b
-  - action: stopVm
+  - action: stopVM
     timeoutSeconds: 120
     forceOnTimeout: true
     frameIntervalSeconds: 30
     description: "Power off after provisioning"
 
   # See https://yuruna.link/428e4df6-0039
-  - action: startVm
+  - action: startVM
     arm64HyperVProcessorCount: 2
     timeoutSeconds: 180
     description: "Restore workload processors and start the VM"
@@ -208,8 +208,8 @@ workload:
   # Password mutation and provisioning are outside this retry and never replay.
   - action: retry
     maxAttempts: 3
-    restartVmBeforeRetry: coldPowerCycle
-    stepsAfterVmRestart:
+    restartVMBeforeRetry: coldPowerCycle
+    stepsAfterVMRestart:
       - action: waitForSeconds
         seconds: 15
         description: "Let the cold-restarted guest take the console"

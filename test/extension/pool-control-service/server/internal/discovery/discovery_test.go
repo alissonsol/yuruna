@@ -282,7 +282,7 @@ func TestHTTPProber(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "service": hostServiceName})
 		case registrationPath:
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"hostId": "42", "hostname": "lab-1", "hostType": "host.ubuntu.kvm",
+				"hostID": "42", "hostname": "lab-1", "hostPlatform": "host.ubuntu.kvm",
 			})
 		default:
 			w.WriteHeader(http.StatusNotFound)
@@ -324,7 +324,7 @@ func TestHTTPProber(t *testing.T) {
 	if !ok {
 		t.Fatal("a host service must be recognized")
 	}
-	if got.HostID != "42" || got.Hostname != "lab-1" || got.HostType != "ubuntu.kvm" {
+	if got.HostID != "42" || got.Hostname != "lab-1" || got.HostPlatform != "ubuntu.kvm" {
 		t.Fatalf("probe returned %+v, want the host's own identity with the host. prefix dropped", got)
 	}
 	if !strings.HasPrefix(got.BaseURL, "http://") {
@@ -444,11 +444,11 @@ func TestStoreCollapsesDuplicatesOnLoad(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "discovered-hosts.json")
 	const doc = `[
-      {"address":"192.168.7.49","baseUrl":"http://192.168.7.49:8080","hostId":"42old","hostname":"lab-9",
+      {"address":"192.168.7.49","baseUrl":"http://192.168.7.49:8080","hostID":"42old","hostname":"lab-9",
        "firstSeenUtc":"2026-09-02T15:30:00Z","lastSeenUtc":"2026-09-07T20:43:00Z"},
-      {"address":"192.168.7.49","baseUrl":"http://192.168.7.49:8080","hostId":"42new","hostname":"lab-9",
+      {"address":"192.168.7.49","baseUrl":"http://192.168.7.49:8080","hostID":"42new","hostname":"lab-9",
        "firstSeenUtc":"2026-09-08T22:02:00Z","lastSeenUtc":"2026-09-09T02:32:00Z"},
-      {"address":"192.168.7.50","baseUrl":"http://192.168.7.50:8080","hostId":"42other",
+      {"address":"192.168.7.50","baseUrl":"http://192.168.7.50:8080","hostID":"42other",
        "firstSeenUtc":"2026-09-08T22:02:00Z","lastSeenUtc":"2026-09-09T02:32:00Z"}]`
 	if err := os.WriteFile(path, []byte(doc), 0o644); err != nil {
 		t.Fatal(err)

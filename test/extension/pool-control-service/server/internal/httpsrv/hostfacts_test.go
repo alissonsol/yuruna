@@ -27,8 +27,8 @@ func hostFactsAggStub(t *testing.T) *httptest.Server {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/pool-status"):
 			_, _ = w.Write([]byte(`{"hosts":[
-                {"hostId":"42aa","baseUrl":"` + base + `/42aa"},
-                {"hostId":"42bb","baseUrl":""}]}`))
+                {"hostID":"42aa","baseUrl":"` + base + `/42aa"},
+                {"hostID":"42bb","baseUrl":""}]}`))
 		case r.URL.Path == "/42aa/control/host-facts":
 			_, _ = w.Write([]byte(`{"ok":true,"memoryBytes":34359738368,"cores":8,"storageTotalBytes":2199023255552,"storageFreeBytes":549755813888,"frameworkAccess":"yuruna","frameworkAccessState":"readable","projectAccess":"","projectAccessState":"denied","frameworkUrl":"https://github.com/alissonsol/yuruna","projectUrl":"https://github.com/alius-git/private","runnerCommitSha":"a507e41ad0123456789abcdef0123456789abcde","runnerStartedAtUtc":"2026-10-25T03:13:08.0000000Z"}`))
 		case strings.HasPrefix(r.URL.Path, "/scanned") && strings.HasSuffix(r.URL.Path, "/control/host-facts"):

@@ -8,10 +8,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"os/exec"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -23,7 +26,7 @@ import (
 // every resolver failure into one availability answer -- deliberately, so hosts
 // have one behavior -- which leaves the operator with nothing to act on when
 // the answer is "unavailable". This report is the other half: the environment
-// the resolver runs in and the full capture of its last run, readable from the
+// the resolver runs in and the sanitized capture of its last run, readable from the
 // UI instead of from an SSH session into the guest.
 
 // pwshProbeInterval bounds how often the interpreter version is re-probed. The
@@ -56,13 +59,13 @@ type ScriptDiagnostics struct {
 	ModifiedUTC string `json:"modifiedUtc,omitempty"`
 }
 
-// RememberedFailure is the failure currently holding the Windows family
-// unavailable, with when it expires -- the answer to "why is the family down
-// NOW and when will it retry on its own".
+// RememberedFailure identifies the architecture a failed resolve affects.
 type RememberedFailure struct {
-	Error      string `json:"error"`
-	AtUTC      string `json:"atUtc"`
-	ExpiresUTC string `json:"expiresUtc"`
+	Arch            string `json:"arch"`
+	SentinelRefused bool   `json:"sentinelRefused,omitempty"`
+	Error           string `json:"error"`
+	AtUTC           string `json:"atUtc"`
+	ExpiresUTC      string `json:"expiresUtc"`
 }
 
 // ImageError is one remembered per-key refresh failure.
@@ -92,10 +95,54 @@ type DiagnosticsReport struct {
 	Interpreter InterpreterDiagnostics `json:"interpreter"`
 	Script      ScriptDiagnostics      `json:"script"`
 
-	BestEffort        []FamilyStatus     `json:"bestEffort"`
-	RememberedFailure *RememberedFailure `json:"rememberedFailure,omitempty"`
-	LastFidoAttempt   *FidoAttempt       `json:"lastFidoAttempt,omitempty"`
-	RecentErrors      []ImageError       `json:"recentErrors,omitempty"`
+	BestEffort         []FamilyStatus       `json:"bestEffort"`
+	RememberedFailures []*RememberedFailure `json:"rememberedFailures,omitempty"`
+	LastFidoAttempt    *FidoAttempt         `json:"lastFidoAttempt,omitempty"`
+	RecentErrors       []ImageError         `json:"recentErrors,omitempty"`
+}
+
+// Keep only stable URLs in diagnostics, logs and refresh errors. The resolver
+// and downloader retain the original signed URL for the actual transfer.
+var diagnosticURL = regexp.MustCompile(`(?i)https?://[^\s"'<>]+`)
+
+func diagnosticText(text string) string {
+	return diagnosticURL.ReplaceAllStringFunc(text, func(raw string) string {
+		clean, _, _ := strings.Cut(raw, "?")
+		clean, _, _ = strings.Cut(clean, "#")
+		u, err := url.Parse(clean)
+		if err != nil || u.Host == "" {
+			return "[redacted]"
+		}
+		u.User = nil
+		return u.String()
+	})
+}
+
+func diagnosticArgs(args []string) []string {
+	out := make([]string, len(args))
+	for i, arg := range args {
+		out[i] = diagnosticText(arg)
+	}
+	return out
+}
+
+func diagnosticProxy(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
+}
+
+// MarshalJSON covers both the explicit Fido test and the diagnostics report.
+func (at FidoAttempt) MarshalJSON() ([]byte, error) {
+	type publicAttempt FidoAttempt
+	at.URL = diagnosticText(at.URL)
+	at.Stdout = diagnosticText(at.Stdout)
+	at.Stderr = diagnosticText(at.Stderr)
+	at.Error = diagnosticText(at.Error)
+	at.Argv = diagnosticArgs(at.Argv)
+	return json.Marshal(publicAttempt(at))
 }
 
 // noteFidoAttempt remembers the most recent Fido run, whatever started it.
@@ -105,29 +152,15 @@ func (a *Agent) noteFidoAttempt(at FidoAttempt) {
 	a.lastFidoAttempt = &at
 }
 
-// FidoTest runs one real Fido resolve for a pool arch and returns the full
-// capture. It mints a URL and downloads nothing, so it is safe to run while a
-// download is in flight -- it waits for any resolve already running rather than
-// opening a second Microsoft session beside it, and its answer becomes the one
-// the pool rows share. The outcome ALSO feeds the family's remembered failure,
-// in both directions: a failed test re-arms it, and a successful test clears it
-// -- an operator who just fixed the guest should see the family come back on the
-// spot, not after the failure TTL runs out.
+// FidoTest runs a fresh resolve without downloading any bytes. It shares the
+// normal run slot and updates only the requested architecture, so an operator
+// can verify a repair without waiting for the cooldown to expire.
 func (a *Agent) FidoTest(ctx context.Context, arch string) (FidoAttempt, error) {
 	fidoArch, ok := fidoArchFor(arch)
 	if !ok {
 		return FidoAttempt{}, fmt.Errorf("no Fido architecture for %q", arch)
 	}
 	at := a.resolver.Fido.FreshAttempt(ctx, fidoArch)
-	// An abandoned HTTP diagnostics request says nothing about resolver health.
-	if ctx.Err() != nil {
-		return at, nil
-	}
-	if at.Error != "" {
-		a.noteFidoOutcome(fmt.Errorf("%s", at.Error))
-	} else {
-		a.noteFidoOutcome(nil)
-	}
 	return at, nil
 }
 
@@ -144,22 +177,20 @@ func (a *Agent) Diagnostics(ctx context.Context) DiagnosticsReport {
 		Kernel:        kernelRelease(),
 		PoolDir:       a.opts.PoolDir,
 		PoolAvailable: a.store.Available(),
-		ProxyHTTP:     strings.TrimSpace(a.opts.ProxyHTTP),
-		ProxyHTTPS:    strings.TrimSpace(a.opts.ProxyHTTPS),
+		ProxyHTTP:     diagnosticProxy(a.opts.ProxyHTTP),
+		ProxyHTTPS:    diagnosticProxy(a.opts.ProxyHTTPS),
 		ProxyCASet:    strings.TrimSpace(a.opts.ProxyCA) != "",
 		Interpreter:   a.interpreterDiagnostics(ctx),
 		Script:        scriptDiagnostics(a.resolver.Fido),
 		BestEffort:    a.BestEffortStatus(),
 	}
 
-	a.mu.Lock()
-	if a.fidoErr != "" && now.Sub(a.fidoErrAt) < fidoFailureTTL {
-		rep.RememberedFailure = &RememberedFailure{
-			Error:      a.fidoErr,
-			AtUTC:      a.fidoErrAt.UTC().Format(time.RFC3339),
-			ExpiresUTC: a.fidoErrAt.Add(fidoFailureTTL).UTC().Format(time.RFC3339),
+	for _, arch := range []string{ArchAMD64, ArchARM64} {
+		if failure := a.resolver.Fido.Gate.failure(arch); failure != nil {
+			rep.RememberedFailures = append(rep.RememberedFailures, failure)
 		}
 	}
+	a.mu.Lock()
 	if a.lastFidoAttempt != nil {
 		at := *a.lastFidoAttempt
 		rep.LastFidoAttempt = &at
@@ -167,7 +198,7 @@ func (a *Agent) Diagnostics(ctx context.Context) DiagnosticsReport {
 	for key, msg := range a.lastErr {
 		rep.RecentErrors = append(rep.RecentErrors, ImageError{
 			Key:   key,
-			Error: msg,
+			Error: diagnosticText(msg),
 			AtUTC: a.lastErrAt[key].UTC().Format(time.RFC3339),
 		})
 	}
@@ -191,7 +222,7 @@ func (a *Agent) interpreterDiagnostics(ctx context.Context) InterpreterDiagnosti
 	if len(argv) == 0 {
 		argv = defaultInterpreter
 	}
-	d := InterpreterDiagnostics{Argv: argv}
+	d := InterpreterDiagnostics{Argv: diagnosticArgs(argv)}
 	resolved, err := exec.LookPath(argv[0])
 	if err != nil {
 		d.Error = err.Error()

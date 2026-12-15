@@ -25,9 +25,9 @@ func UIPort(address string) int {
 	return port
 }
 
-// ReadAuthToken reads the explicit path, permitting legacy fallback only for the default.
+// ReadInternalAuthenticationKey reads the explicit path, permitting legacy fallback only for the default.
 // The returned source and error let each daemon retain its localized diagnostics.
-func ReadAuthToken(path, defaultPath, legacyPath string) (token, source string, err error) {
+func ReadInternalAuthenticationKey(path, defaultPath, legacyPath string) (token, source string, err error) {
 	if strings.TrimSpace(path) == "" {
 		return "", "", nil
 	}

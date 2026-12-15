@@ -33,36 +33,36 @@ type State struct {
 // Callers still update individual host-record fields and the extension-health
 // logging latch inside Do.
 type View struct {
-	Hosts map[string]*HostView // keyed by hostId; changed through the host methods in hosts.go
+	Hosts map[string]*HostView // keyed by hostID; changed through the host methods in hosts.go
 	// cycles is the per-cycle dedup set and the terminal cycle counters, read
 	// and changed through the View's cycle methods.
 	cycles cycleLedger
 	// FailWindow holds each host's in-window fails (ascending by At), the input
 	// of the incident correlation.
 	FailWindow   map[string][]incident.FailRec
-	Incident     map[string]*incident.HostIncident // hostId -> active incident (absent = none)
+	Incident     map[string]*incident.HostIncident // hostID -> active incident (absent = none)
 	PoolIncident *incident.PoolIncident            // single active pool-wide incident (nil = none)
 	Gating       map[string]incident.GatingPolicy  // pool -> authored gating policy (key present = authored)
 	PoolGate     map[string]*incident.Gate         // pool -> advisory degraded/alert latch
-	Announce     map[string]*AnnounceView          // hostId|area -> self-announced extension presence
-	ExtHealth    map[string]*ExtHealthView         // hostId|area -> this aggregator's own reachability verdict on the advertised address
+	Announce     map[string]*AnnounceView          // hostID|area -> self-announced extension presence
+	ExtHealth    map[string]*ExtHealthView         // hostID|area -> this aggregator's own reachability verdict on the advertised address
 	// Syzygy is the lab's service-VM builder, never a member of Hosts; see
 	// SyzygyView.
 	Syzygy SyzygyView
-	// lab is the lab token (dashboard enrollment code) state, read
-	// and changed through RotateLabCode, RedeemLabCode and their readers.
-	lab labCodes
+	// lab holds the dashboard enrollment tokens, read
+	// and changed through StoreLabToken, RedeemLabToken and their readers.
+	lab labTokens
 	// footprints is the latest host_address_footprint event seen per host: how
 	// many addresses that host is spending and whether its DHCP identity is
 	// pinned. Kept as state rather than left in the log because the question it
 	// answers -- is this lab's address use bounded? -- has to be answerable
 	// BEFORE the pool runs dry, and a log line is only ever read afterwards.
 	// Written by the poll goroutine, read by the metrics handler.
-	footprints map[string]AddressFootprintView // keyed by hostId
+	footprints map[string]AddressFootprintView // keyed by hostID
 	// addresses is the lab-wide address scan's last result, read and changed
 	// through AddressScanDue, RecordAddressScan and AddressCounts.
 	addresses AddressCounts
-	// aliases maps a retired hostId to the hostId that replaced it, read and
+	// aliases maps a retired hostID to the hostID that replaced it, read and
 	// changed through CanonicalHostID and its siblings. Loaded before Loki
 	// rehydration, so a retired id cannot be restored as a second live host.
 	aliases map[string]string
@@ -79,7 +79,7 @@ func New() *State {
 		FailWindow: map[string][]incident.FailRec{}, Incident: map[string]*incident.HostIncident{},
 		Gating: map[string]incident.GatingPolicy{}, PoolGate: map[string]*incident.Gate{},
 		Announce: map[string]*AnnounceView{}, ExtHealth: map[string]*ExtHealthView{},
-		lab:        newLabCodes(),
+		lab:        newLabTokens(),
 		footprints: map[string]AddressFootprintView{}, aliases: map[string]string{},
 	}}
 }

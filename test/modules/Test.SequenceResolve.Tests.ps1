@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c94790-0880-4f88-b0b7-07f2de824904
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -524,13 +524,13 @@ Describe 'planner failure identity is independent of diagnostic text' {
             $harness = [scriptblock]::Create(@'
 param([Exception]$Failure)
 function Format-YurunaOperatorMessage { param($Key, $Arguments) $null = $Arguments; return $Key }
-function Write-CycleInfraFailure { param($Stage, $FailureClass, $GuestKey, $ErrorMessage, $HostType)
-    $null = @($Stage, $GuestKey, $ErrorMessage, $HostType); $records.Add($FailureClass)
+function Write-CycleInfraFailure { param($Stage, $FailureClass, $GuestKey, $ErrorMessage, $HostPlatform)
+    $null = @($Stage, $GuestKey, $ErrorMessage, $HostPlatform); $records.Add($FailureClass)
 }
 $records = [Collections.Generic.List[string]]::new()
 $plannerFatal = $false
 $reThrown = $false
-$HostType = 'fixture'
+$HostPlatform = 'fixture'
 try {
     foreach ($iteration in 1) {
         $null = $iteration
@@ -554,7 +554,7 @@ try {
         Assert-True (Test-SequencePlannerFailure -ErrorObject $record)
         $planner = Invoke-ActualPlannerCatch -Owner 'SequencePlanner' -Failure $wrapped
         Assert-True $planner.ReThrown 'the planner swallowed a classified invalid plan'
-        $runner = Invoke-ActualPlannerCatch -Owner 'RunnerInnerLoop' -Failure $wrapped
+        $runner = Invoke-ActualPlannerCatch -Owner 'InnerRunner' -Failure $wrapped
         Assert-True $runner.PlannerFatal 'the runner fell back to a guest list for an invalid plan'
         Assert-Equal 'plan_invalid' ($runner.Codes -join ',') 'the infrastructure failure lost its stable class'
     }
@@ -564,7 +564,7 @@ try {
         Assert-False (Test-SequencePlannerFailure -ErrorObject $failure)
         $planner = Invoke-ActualPlannerCatch -Owner 'SequencePlanner' -Failure $failure
         Assert-False $planner.ReThrown 'the planner classified display text as control state'
-        $runner = Invoke-ActualPlannerCatch -Owner 'RunnerInnerLoop' -Failure $failure
+        $runner = Invoke-ActualPlannerCatch -Owner 'InnerRunner' -Failure $failure
         Assert-False $runner.PlannerFatal 'the runner classified display text as control state'
         Assert-Equal 0 $runner.Codes.Count 'an untyped exception acquired a classified failure event'
     }
@@ -664,7 +664,7 @@ phrases:
         function Get-FlatAction {
             <#
             .SYNOPSIS
-                Action names in order, each step followed by its steps and then its stepsAfterVmRestart.
+                Action names in order, each step followed by its steps and then its stepsAfterVMRestart.
             #>
             [CmdletBinding()]
             [OutputType([string])]
@@ -672,7 +672,7 @@ phrases:
             foreach ($entry in $Step) {
                 [string]$entry['action']
                 if ($entry.Contains('steps')) { Get-FlatAction -Step @($entry['steps']) }
-                if ($entry.Contains('stepsAfterVmRestart')) { Get-FlatAction -Step @($entry['stepsAfterVmRestart']) }
+                if ($entry.Contains('stepsAfterVMRestart')) { Get-FlatAction -Step @($entry['stepsAfterVMRestart']) }
             }
         }
 
@@ -700,19 +700,19 @@ phrases:
         }
     }
 
-    It 'expands sentences under retry steps, stepsAfterVmRestart and snippets in place and in order' {
+    It 'expands sentences under retry steps, stepsAfterVMRestart and snippets in place and in order' {
         $root = New-SentenceRoot
         [IO.File]::WriteAllText((Join-Path $root 'test/sequences/_snippets.yml'), "prime:`n  - step: ""press Tab""`n  - action: waitForSeconds`n    seconds: 1`n")
         $path = Join-Path $root 'test/sequences/workload.fixture.yml'
         $component = @'
   - action: retry
-    restartVmBeforeRetry: coldPowerCycle
+    restartVMBeforeRetry: coldPowerCycle
     steps:
       - step: "press Enter"
       - action: retry
         steps:
           - step: "wait for text ready"
-    stepsAfterVmRestart:
+    stepsAfterVMRestart:
       - step: "greet Ann"
   - snippet: prime
 '@
@@ -721,13 +721,13 @@ phrases:
         Assert-StringEqual -Expected 'retry,pressKey,retry,waitForText,typeTextAndPressEnter,waitForText,pressKey,waitForSeconds' -Actual $flat
     }
 
-    It 'expands a snippet placed under stepsAfterVmRestart' {
+    It 'expands a snippet placed under stepsAfterVMRestart' {
         $root = New-SentenceRoot
         [IO.File]::WriteAllText((Join-Path $root 'test/sequences/_snippets.yml'), "prime:`n  - action: pressKey`n    name: Tab`n  - action: waitForSeconds`n    seconds: 1`n")
         $path = Join-Path $root 'test/sequences/workload.fixture.yml'
-        $component = "  - action: retry`n    restartVmBeforeRetry: coldPowerCycle`n    steps:`n      - action: pressKey`n        name: Enter`n    stepsAfterVmRestart:`n      - snippet: prime`n"
+        $component = "  - action: retry`n    restartVMBeforeRetry: coldPowerCycle`n    steps:`n      - action: pressKey`n        name: Enter`n    stepsAfterVMRestart:`n      - snippet: prime`n"
         Write-SentenceFile -Path $path -Content (Get-GuestSequenceText -Component $component)
-        $after = @((Read-SequenceFile -Path $path -NoCache).steps[0]['stepsAfterVmRestart'])
+        $after = @((Read-SequenceFile -Path $path -NoCache).steps[0]['stepsAfterVMRestart'])
         Assert-StringEqual -Expected 'pressKey,waitForSeconds' -Actual (@($after | ForEach-Object { $_['action'] }) -join ',')
     }
 
@@ -833,7 +833,7 @@ phrases:
         @{ Case = 'step with snippet'; Code = 'runner.step_form_invalid'; Entry = "  - step: ""press Enter""`n    snippet: prime`n" }
         @{ Case = 'action with snippet'; Code = 'runner.step_form_invalid'; Entry = "  - action: pressKey`n    name: Enter`n    snippet: prime`n" }
         @{ Case = 'no discriminator'; Code = 'runner.step_form_invalid'; Entry = "  - description: x`n" }
-        @{ Case = 'an unknown key on a sentence step'; Code = 'runner.step_sentence_invalid'; Entry = "  - step: ""press Enter""`n    nudge: 1`n" }
+        @{ Case = 'an unknown key on a step sentence'; Code = 'runner.step_sentence_invalid'; Entry = "  - step: ""press Enter""`n    nudge: 1`n" }
         @{ Case = 'the key spelled Step'; Code = 'runner.step_sentence_invalid'; Entry = "  - Step: ""press Enter""`n" }
         @{ Case = 'on web'; Code = 'runner.step_sentence_invalid'; Entry = "  - step: ""press Enter""`n    on: web`n" }
         @{ Case = 'on Page'; Code = 'runner.step_sentence_invalid'; Entry = "  - step: ""press Enter""`n    on: Page`n" }
@@ -918,7 +918,7 @@ phrases:
                 $step = $pending.Pop()
                 if ($step -isnot [System.Collections.IDictionary]) { continue }
                 if ($step.Contains('fromStep')) { "$($file.Name): '$($step['action'])' was generated from '$($step['fromStep'])'" }
-                foreach ($nestedKey in 'steps', 'stepsAfterVmRestart') {
+                foreach ($nestedKey in 'steps', 'stepsAfterVMRestart') {
                     if ($step.Contains($nestedKey)) { foreach ($nested in @($step[$nestedKey])) { $pending.Push($nested) } }
                 }
             }
@@ -957,8 +957,8 @@ phrases:
         Assert-True ($read['on'] -is [string] -and $read['on'] -ceq 'screen') "on is '$($read['on'])'"
     }
 
-    It 'treats _phrases.yml as a library in Test-Config and Debug-TestSequence' {
-        $config = Get-YurunaTestSourceText (Join-Path $script:SentenceRepoRoot 'test/Test-Config.ps1')
+    It 'treats _phrases.yml as a library in Test-RunnerConfig and Debug-TestSequence' {
+        $config = Get-YurunaTestSourceText (Join-Path $script:SentenceRepoRoot 'test/Test-RunnerConfig.ps1')
         $region = [regex]::Match($config, '(?s)# --- REGION: Section 9b2.*?(?=# --- REGION: Section 9b3)').Value
         Assert-True ($region -match "-notin @\([^)]*'_phrases\.yml'") 'Section 9b2 lists _phrases.yml as a library, not a sequence'
         Assert-True ($region -match 'Get-SequencePhraseLibrary') 'Section 9b2 validates each phrase library'

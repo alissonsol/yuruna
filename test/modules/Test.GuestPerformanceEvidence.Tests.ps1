@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f463f6-e84a-4c17-b6df-5f7f46b59e05
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -246,7 +246,7 @@ function Get-GuestAptUpdateStall { return $null }
 function Get-GuestDeployResult { return $null }
 function Save-FetchExecutionEvidence { param($Context,$Succeeded,$ElapsedSeconds) $script:order+='capture'; $script:succeeded=$Succeeded; $script:publishes=$args -contains '-PublishRetryMarker' }
 '@
-            $charDelayHelper=Get-ObservationFunction $script:handlerAst 'Resolve-SequenceCharDelay'
+            $charDelayHelper=Get-ObservationFunction $script:handlerAst 'Resolve-CharacterDelayMs'
             $module=New-Module -ScriptBlock ([scriptblock]::Create($charDelayHelper+"`n"+$fixture+"`nfunction Invoke-TestHandler $handler"))
             $context=@{VMName='vm';GuestKey='guest.ubuntu.server.26';StepInvocationId='current';SequenceInvocationId='sequence';
                 Step=@{text='fetch-and-execute.sh guest/test.sh';command='fetch-and-execute.sh guest/test.sh';waitPattern='complete'};
@@ -929,7 +929,7 @@ sampleCompleteUtc=$Utc
             [IO.File]::WriteAllText($path, $header + ($Sample -join "`n") + $trailer)
             return $path
         }
-        function Get-IoAnalysis { param([string]$Path) return & $script:diagModule { param($p) Get-GuestRecorderIoAnalysis -Path $p } $Path }
+        function Get-IoAnalysis { param([string]$Path) return & $script:diagModule { param($p) Get-GuestRecorderIOAnalysis -Path $p } $Path }
         $script:IoStart = '2026-01-01T00:00:00.000000000Z'
         $script:IoQuietEnd = '2026-01-01T00:00:30.000000000Z'
         $script:IoStallEnd = '2026-01-01T00:01:00.000000000Z'
@@ -1159,7 +1159,7 @@ sampleCompleteUtc=$Utc
         $module = New-Module -ScriptBlock ([scriptblock]::Create(@'
 function Get-CycleGuestDataFolder { param($VMName) return $script:fixture }
 function Save-GuestExecutionProfile { param($VMName,$GuestKey,$OutputFolder,$StepInvocationID,$TimeoutSeconds) return @{success=$true;diagnosticOutcome='complete';reasonCode='complete';sshResponsive=$true;outPath=$null} }
-function Get-GuestRecorderIoAnalysis { param($Path) return & $script:diagnostic { param($p) Get-GuestRecorderIoAnalysis -Path $p } $Path }
+function Get-GuestRecorderIOAnalysis { param($Path) return & $script:diagnostic { param($p) Get-GuestRecorderIOAnalysis -Path $p } $Path }
 '@ + "`n" + (Get-ObservationFunction $script:handlerAst 'Save-FetchExecutionEvidence')))
         & $module { param($f, $d) $script:fixture = $f; $script:diagnostic = $d } $fixture $script:diagModule
         $context = @{ Step=@{}; StepInvocationId='io-step'; VMName='vm'; GuestKey='guest.ubuntu.server.26'; Vars=@{} }

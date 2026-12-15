@@ -46,14 +46,14 @@ type Store struct {
 // AuditEntry is one line of the append-only audit log: which image the operator
 // (or the scanner) acted on, and how it turned out.
 type AuditEntry struct {
-	AtUTC    string `json:"atUtc"`
-	Action   string `json:"action"`
-	HostType string `json:"hostType,omitempty"`
-	ImageKey string `json:"imageKey,omitempty"`
-	Arch     string `json:"arch,omitempty"`
-	Variant  string `json:"variant,omitempty"`
-	Outcome  string `json:"outcome"`
-	Detail   string `json:"detail,omitempty"`
+	AtUTC        string `json:"atUtc"`
+	Action       string `json:"action"`
+	HostPlatform string `json:"hostPlatform,omitempty"`
+	ImageKey     string `json:"imageKey,omitempty"`
+	Arch         string `json:"arch,omitempty"`
+	Variant      string `json:"variant,omitempty"`
+	Outcome      string `json:"outcome"`
+	Detail       string `json:"detail,omitempty"`
 }
 
 // Status is the snapshot written to the agent's status file and served by
@@ -99,7 +99,7 @@ func AuditFile(agent string) string { return "audit." + fileSafe(agent) + ".json
 func StatusFile(agent string) string { return "status." + fileSafe(agent) + ".json" }
 
 // fileSafe keeps an agent name to characters every share accepts in a file
-// name; a host ID or a host name already is.
+// name; a host ID or a hostname already is.
 func fileSafe(agent string) string {
 	if agent == "" {
 		return "agent"
@@ -150,10 +150,10 @@ func (s *Store) Health() Status {
 
 // auditTarget renders the image identity as one display string for the status.
 func auditTarget(e AuditEntry) string {
-	if e.HostType == "" && e.ImageKey == "" {
+	if e.HostPlatform == "" && e.ImageKey == "" {
 		return ""
 	}
-	t := e.HostType + "/" + e.ImageKey
+	t := e.HostPlatform + "/" + e.ImageKey
 	if e.Arch != "" {
 		t += "/" + e.Arch
 	}

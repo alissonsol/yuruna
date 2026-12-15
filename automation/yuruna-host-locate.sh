@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.13
+# Version: 2026.12.14
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 4221843a-c40e-4a85-9988-8cf2fe9942f1
@@ -97,7 +97,7 @@ __yhl_livecheck() {
     [[ "$nonce" =~ ^[0-9a-f]{32}$ ]] || return 1
     body="$(__yhl_http_get "${base%/}/livecheck?nonce=${nonce}" "$YURUNA_LOCATE_PROBE_TIMEOUT")" || return 1
     proof="$(printf '%s' "$body" | sed -n 's/.*"proof":"\([0-9a-f]\{64\}\)".*/\1/p' | head -n 1)"
-    host_id="$(printf '%s' "$body" | sed -n 's/.*"hostId":"\([^"]*\)".*/\1/p' | head -n 1)"
+    host_id="$(printf '%s' "$body" | sed -n 's/.*"hostID":"\([^"]*\)".*/\1/p' | head -n 1)"
     if [ -z "$proof" ]; then
         __yhl_note "yuruna-host-locate: ${base} answered without proving this host's guest-channel key; not accepted"
         return 1
@@ -161,7 +161,7 @@ __yhl_query_directory() {
         # nested baseUrl names a service VM, not the Syzygy.
         scalars="${body%%\"activeExtensions\"*}"
         case "$scalars" in *"\"reachable\":true"*) ;; *) return 1 ;; esac
-        case "$scalars" in *"\"hostId\":\"${host_id}\""*) ;; *) return 1 ;; esac
+        case "$scalars" in *"\"hostID\":\"${host_id}\""*) ;; *) return 1 ;; esac
         base=$(printf '%s' "$scalars" | sed -n 's/.*"baseUrl":"\([^"]*\)".*/\1/p' | head -n 1)
         [ -n "$base" ] || return 1
         printf '%s' "$base"
@@ -169,7 +169,7 @@ __yhl_query_directory() {
     fi
 
     body=$(__yhl_http_get \
-        "http://${cache}:${YURUNA_LOCATE_DIRECTORY_PORT}/api/v1/host-address?hostId=${host_id}" \
+        "http://${cache}:${YURUNA_LOCATE_DIRECTORY_PORT}/api/v1/host-address?hostID=${host_id}" \
         "$YURUNA_LOCATE_QUERY_TIMEOUT") || body=''
     if [ -n "$body" ]; then
         base=$(printf '%s' "$body" | sed -n 's/.*"baseUrl":"\([^"]*\)".*/\1/p' | head -n 1)
@@ -185,9 +185,9 @@ __yhl_query_directory() {
     [ -n "$body" ] || return 1
 
     # See https://yuruna.link/4220a755-0031
-    # Require hostId and baseUrl on one flat JSON fragment; unknown shapes fail closed.
+    # Require hostID and baseUrl on one flat JSON fragment; unknown shapes fail closed.
     base=$(printf '%s' "$body" | tr '{' '\n' \
-        | grep -F "\"hostId\":\"${host_id}\"" \
+        | grep -F "\"hostID\":\"${host_id}\"" \
         | sed -n 's/.*"baseUrl":"\([^"]*\)".*/\1/p' \
         | head -n 1)
     [ -n "$base" ] || return 1

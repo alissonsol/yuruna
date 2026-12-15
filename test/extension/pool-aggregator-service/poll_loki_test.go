@@ -31,8 +31,8 @@ func TestPollOnceSlowLokiLeavesPoolReadableAndSnapshotsTransitions(t *testing.T)
 	const secondID = "42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	now := time.Now().UTC()
 	s := newPoolState("default", 8080)
-	s.view().Hosts[firstID] = &hostView{HostId: firstID, CurrentIP: "192.0.2.10"}
-	s.view().Hosts[secondID] = &hostView{HostId: secondID, CurrentIP: "192.0.2.11"}
+	s.view().Hosts[firstID] = &hostView{HostID: firstID, CurrentIP: "192.0.2.10"}
+	s.view().Hosts[secondID] = &hostView{HostID: secondID, CurrentIP: "192.0.2.11"}
 	started, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var unblock sync.Once
 	defer func() {
@@ -84,9 +84,9 @@ func TestPollOnceSlowLokiLeavesPoolReadableAndSnapshotsTransitions(t *testing.T)
 				if r.URL.Hostname() == "192.0.2.11" {
 					hid = secondID
 				}
-				body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":"2026-09-27T12:00:00Z","overallStatus":"fail","lastFailure":{"failureClass":"network"}}`, hid)
+				body = fmt.Sprintf(`{"hostID":%q,"cycleStartTimeUtc":"2026-09-27T12:00:00Z","overallStatus":"fail","lastFailure":{"failureClass":"network"}}`, hid)
 			case "/runtime/host.registration.json":
-				body = `{"poolId":"original-pool"}`
+				body = `{"poolID":"original-pool"}`
 			default:
 				code = http.StatusNotFound
 			}
@@ -122,7 +122,7 @@ func TestPollOnceSlowLokiLeavesPoolReadableAndSnapshotsTransitions(t *testing.T)
 	s.st.Do(func(view *poolstate.View) {
 		view.Hosts[secondID].Status.OverallStatus = "running"
 		view.Hosts[secondID].Status.LastFailure.FailureClass = "changed"
-		view.Hosts[secondID].PoolId = "changed-pool"
+		view.Hosts[secondID].PoolID = "changed-pool"
 	})
 	unblock.Do(func() { close(release) })
 	select {
@@ -133,7 +133,7 @@ func TestPollOnceSlowLokiLeavesPoolReadableAndSnapshotsTransitions(t *testing.T)
 	if len(cycleLines) != 2 {
 		t.Fatalf("cycle transitions = %d, want 2", len(cycleLines))
 	}
-	if got := cycleLines[1]; got["hostId"] != secondID || got["overallStatus"] != "fail" || got["failureClass"] != "network" || cyclePools[1] != "original-pool" {
+	if got := cycleLines[1]; got["hostID"] != secondID || got["overallStatus"] != "fail" || got["failureClass"] != "network" || cyclePools[1] != "original-pool" {
 		t.Fatalf("queued transition changed with live state: pool=%q line=%v", cyclePools[1], got)
 	}
 	if _, failTotals := s.view().CycleTotals(); failTotals[firstID] != 1 || failTotals[secondID] != 1 {
@@ -153,7 +153,7 @@ func TestPollRunnerFaultPreservesCompletedCycle(t *testing.T) {
 				const hid = "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 				const start = "2026-10-01T12:00:00Z"
 				s := newPoolState("default", 8080)
-				s.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: "192.0.2.10"}
+				s.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: "192.0.2.10"}
 				if prior != "" {
 					s.seedCycle(hid, start, prior, time.Now(), true)
 				}
@@ -187,12 +187,12 @@ func TestPollRunnerFaultPreservesCompletedCycle(t *testing.T) {
 					} else {
 						switch r.URL.Path {
 						case "/runtime/status.json":
-							body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":%q,"overallStatus":"fail","runnerState":%q,"lastFailure":{"failureClass":"preamble_stall"},"history":[{"cycleStartTimeUtc":%q,"overallStatus":"pass","finishedAt":"2026-10-01T12:30:00Z","hostname":"private-host","lastFailure":null}]}`, hid, start, runnerState, start)
+							body = fmt.Sprintf(`{"hostID":%q,"cycleStartTimeUtc":%q,"overallStatus":"fail","runnerState":%q,"lastFailure":{"failureClass":"preamble_stall"},"history":[{"cycleStartTimeUtc":%q,"overallStatus":"pass","degraded":true,"quarantinedGuestCount":1,"finishedAt":"2026-10-01T12:30:00Z","hostname":"private-host","lastFailure":null}]}`, hid, start, runnerState, start)
 							if separateFault {
-								body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":%q,"overallStatus":"pass","finishedAt":"2026-10-01T12:30:00Z","runnerState":%q,"runnerFault":{"failureClass":%q,"stage":%q,"severity":"fatal","errorMessage":"private-host","transcriptPath":"private-host"}}`, hid, start, runnerState, failureClass, stage)
+								body = fmt.Sprintf(`{"hostID":%q,"cycleStartTimeUtc":%q,"overallStatus":"pass","finishedAt":"2026-10-01T12:30:00Z","runnerState":%q,"runnerFault":{"failureClass":%q,"stage":%q,"severity":"fatal","errorMessage":"private-host","transcriptPath":"private-host"}}`, hid, start, runnerState, failureClass, stage)
 							}
 						case "/runtime/host.registration.json":
-							body = `{"poolId":"test-pool"}`
+							body = `{"poolID":"test-pool"}`
 						default:
 							code = http.StatusNotFound
 						}
@@ -214,6 +214,9 @@ func TestPollRunnerFaultPreservesCompletedCycle(t *testing.T) {
 					t.Fatalf("transitions=%v, want %d", cycleLines, wantLines)
 				}
 				for _, line := range cycleLines {
+					if !separateFault && (line["degraded"] != "true" || line["quarantinedGuestCount"] != "1") {
+						t.Fatalf("history lost guest skips: %v", line)
+					}
 					if line["overallStatus"] != "pass" || line["failureClass"] != "" || line["finishedAt"] != "2026-10-01T12:30:00Z" {
 						t.Fatalf("incorrect cycle: %v", line)
 					}
@@ -256,7 +259,7 @@ func TestPollTellsARunnerLostMidCycleFromAStoppedOne(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newPoolState("default", 8080)
-			s.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: "192.0.2.10"}
+			s.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: "192.0.2.10"}
 			routeUp := true
 			client := &http.Client{Transport: pollLokiTransport(func(r *http.Request) (*http.Response, error) {
 				code, body := http.StatusNotFound, "{}"
@@ -266,7 +269,7 @@ func TestPollTellsARunnerLostMidCycleFromAStoppedOne(t *testing.T) {
 					switch r.URL.Path {
 					case "/runtime/status.json":
 						code = http.StatusOK
-						body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":"2026-11-07T15:31:53Z","overallStatus":"running","runnerState":"in-cycle"}`, hid)
+						body = fmt.Sprintf(`{"hostID":%q,"cycleStartTimeUtc":"2026-11-07T15:31:53Z","overallStatus":"running","runnerState":"in-cycle"}`, hid)
 					case "/control/runner-status":
 						if !routeUp {
 							return nil, fmt.Errorf("connection reset")
@@ -303,7 +306,7 @@ func TestPollTellsARunnerLostMidCycleFromAStoppedOne(t *testing.T) {
 func TestPollFirstAttemptFaultWithoutCycle(t *testing.T) {
 	const hid = "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	s := newPoolState("default", 8080)
-	s.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: "192.0.2.10"}
+	s.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: "192.0.2.10"}
 	pushes := 0
 	client := &http.Client{Transport: pollLokiTransport(func(r *http.Request) (*http.Response, error) {
 		code, body := http.StatusNotFound, "{}"
@@ -326,7 +329,7 @@ func TestPollFirstAttemptFaultWithoutCycle(t *testing.T) {
 			switch r.URL.Path {
 			case "/runtime/status.json":
 				code = http.StatusOK
-				body = fmt.Sprintf(`{"hostId":%q,"overallStatus":"unknown","guests":[],"history":[],"runnerFault":{"failureClass":"config_gate_failed","severity":"hard","errorMessage":"private-host"}}`, hid)
+				body = fmt.Sprintf(`{"hostID":%q,"overallStatus":"unknown","guests":[],"history":[],"runnerFault":{"failureClass":"config_gate_failed","severity":"hard","errorMessage":"private-host"}}`, hid)
 			case "/control/runner-status":
 				code, body = http.StatusOK, `{"running":true}`
 			}
@@ -532,7 +535,7 @@ func TestEventTailCatchUpLeavesNoLineBehindTheHead(t *testing.T) {
 			code = http.StatusNoContent
 		case r.URL.Path == "/runtime/status.json":
 			code = http.StatusOK
-			body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":%q,"overallStatus":"pass","cycleFolderUrl":"status/log/001401.2026-11-08.15-06-04.%s/"}`, hid, start, hid)
+			body = fmt.Sprintf(`{"hostID":%q,"cycleStartTimeUtc":%q,"overallStatus":"pass","cycleFolderUrl":"status/log/001401.2026-11-08.15-06-04.%s/"}`, hid, start, hid)
 		case strings.HasSuffix(r.URL.Path, "/"+eventsFile):
 			mu.Lock()
 			code, body = http.StatusOK, file
@@ -542,7 +545,7 @@ func TestEventTailCatchUpLeavesNoLineBehindTheHead(t *testing.T) {
 	})}
 	now := time.Date(2026, 11, 9, 1, 23, 31, 0, time.UTC) // hours after the cycle ended
 	s := newPoolState("default", 8080)
-	s.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: "192.0.2.20"}
+	s.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: "192.0.2.20"}
 	s.pollOnce(client, filepath.Join(t.TempDir(), "absent.log"), "http://loki.invalid/push", now)
 	mu.Lock()
 	file += strings.Join(later, "\n") + "\n"
@@ -550,13 +553,13 @@ func TestEventTailCatchUpLeavesNoLineBehindTheHead(t *testing.T) {
 	s.pollOnce(client, filepath.Join(t.TempDir(), "absent.log"), "http://loki.invalid/push", now.Add(30*time.Second))
 	// A restarted collector holds no cursor and ships the whole file again.
 	restarted := newPoolState("default", 8080)
-	restarted.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: "192.0.2.20"}
+	restarted.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: "192.0.2.20"}
 	restarted.pollOnce(client, filepath.Join(t.TempDir(), "absent.log"), "http://loki.invalid/push", now.Add(time.Hour))
 
 	if len(loki.refused) != 0 {
 		t.Fatalf("Loki refused %d line(s) as too far behind the stream's newest: %v", len(loki.refused), loki.refused)
 	}
-	got := loki.entries(map[string]string{"pool": "default", "hostId": hid, "src": "event"})
+	got := loki.entries(map[string]string{"pool": "default", "hostID": hid, "src": "event"})
 	if len(got) != len(want) {
 		t.Fatalf("the stream holds %d entries, want each of the file's %d lines once: %v", len(got), len(want), got)
 	}
@@ -572,7 +575,7 @@ func TestEventTailCatchUpLeavesNoLineBehindTheHead(t *testing.T) {
 func observedLines(t *testing.T, loki *lokiPushRecorder, hostID string) []map[string]any {
 	t.Helper()
 	var out []map[string]any
-	for _, e := range loki.entries(map[string]string{"hostId": hostID, "src": "event", "emitter": "pool-aggregator-service"}) {
+	for _, e := range loki.entries(map[string]string{"hostID": hostID, "src": "event", "emitter": "pool-aggregator-service"}) {
 		var m map[string]any
 		if err := json.Unmarshal([]byte(e.line), &m); err != nil {
 			t.Fatal(err)
@@ -616,9 +619,9 @@ func TestPollRecordsALostRunnerOncePerEpisode(t *testing.T) {
 			}
 		case r.URL.Path == "/runtime/status.json":
 			code = http.StatusOK
-			body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":%q,"overallStatus":"running","cycleFolderUrl":"status/log/005171.2026-11-11.23-01-26.%s/"}`, hid, cycleStart, hid)
+			body = fmt.Sprintf(`{"hostID":%q,"cycleStartTimeUtc":%q,"overallStatus":"running","cycleFolderUrl":"status/log/005171.2026-11-11.23-01-26.%s/"}`, hid, cycleStart, hid)
 		case r.URL.Path == "/runtime/host.registration.json":
-			code, body = http.StatusOK, `{"poolId":"test-pool"}`
+			code, body = http.StatusOK, `{"poolID":"test-pool"}`
 		case r.URL.Path == "/control/runner-status":
 			if answer == "" {
 				return nil, fmt.Errorf("connection reset")
@@ -638,7 +641,7 @@ func TestPollRecordsALostRunnerOncePerEpisode(t *testing.T) {
 		s.pollOnce(client, filepath.Join(t.TempDir(), "absent.log"), "http://loki.invalid/push", now)
 	}
 	s := newPoolState("default", 8080)
-	s.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: "192.0.2.30"}
+	s.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: "192.0.2.30"}
 
 	poll(s)
 	lines := observedLines(t, loki, hid)
@@ -646,7 +649,7 @@ func TestPollRecordsALostRunnerOncePerEpisode(t *testing.T) {
 		t.Fatalf("a lost runner wrote %d line(s), want 1: %v", len(lines), lines)
 	}
 	want := map[string]any{
-		"event": "runner_lost", "timestamp": now.Format(time.RFC3339), "hostId": hid, "pool": "test-pool",
+		"event": "runner_lost", "timestamp": now.Format(time.RFC3339), "hostID": hid, "pool": "test-pool",
 		"episodeKey": hid + "/4242/2026-11-09T02:23:25.1234567Z", "pid": float64(4242),
 		"runnerStartedUtc": "2026-11-09T02:23:25.1234567Z", "signal": "SIGHUP", "signalAtUtc": "2026-11-11T23:18:46.8000000Z",
 		"hostRestarted": false, "terminalProgram": "Apple_Terminal", "sshSession": false,
@@ -686,7 +689,7 @@ func TestPollRecordsALostRunnerOncePerEpisode(t *testing.T) {
 	}
 
 	restarted := newPoolState("default", 8080)
-	restarted.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: "192.0.2.30"}
+	restarted.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: "192.0.2.30"}
 	poll(restarted)
 	lines = observedLines(t, loki, hid)
 	if len(lines) != 3 || lines[2]["episodeKey"] != second["episodeKey"] {
@@ -724,7 +727,7 @@ func TestPollNamesTheCycleOfALostRunnerOnlyWhileOneIsInProgress(t *testing.T) {
 			return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 		})}
 		s := newPoolState("default", 8080)
-		s.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: "192.0.2.50"}
+		s.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: "192.0.2.50"}
 		s.pollOnce(client, filepath.Join(t.TempDir(), "absent.log"), "http://loki.invalid/push", time.Date(2026, 11, 11, 23, 2, 0, 0, time.UTC))
 		lines := observedLines(t, loki, hid)
 		if len(lines) != 1 || lines[0]["event"] != "runner_lost" {
@@ -732,12 +735,12 @@ func TestPollNamesTheCycleOfALostRunnerOnlyWhileOneIsInProgress(t *testing.T) {
 		}
 		return lines[0]
 	}
-	finished := fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":"2026-11-11T22:47:10Z","overallStatus":"pass","finishedAt":"2026-11-11T23:01:20Z","cycleFolderUrl":%q}`, hid, folder)
+	finished := fmt.Sprintf(`{"hostID":%q,"cycleStartTimeUtc":"2026-11-11T22:47:10Z","overallStatus":"pass","finishedAt":"2026-11-11T23:01:20Z","cycleFolderUrl":%q}`, hid, folder)
 	for name, status := range map[string]string{
 		"a finished cycle": finished,
 		// The runner gate ends a cycle before its first VM change.
-		"a skipped cycle":      fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":"2026-11-11T22:47:10Z","overallStatus":"skipped","finishedAt":"2026-11-11T22:48:00Z","cycleFolderUrl":%q}`, hid, folder),
-		"the interim document": fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":"2026-11-11T23:01:35Z","startedAt":"2026-11-11T23:01:35Z","finishedAt":null,"overallStatus":"running"}`, hid),
+		"a skipped cycle":      fmt.Sprintf(`{"hostID":%q,"cycleStartTimeUtc":"2026-11-11T22:47:10Z","overallStatus":"skipped","finishedAt":"2026-11-11T22:48:00Z","cycleFolderUrl":%q}`, hid, folder),
+		"the interim document": fmt.Sprintf(`{"hostID":%q,"cycleStartTimeUtc":"2026-11-11T23:01:35Z","startedAt":"2026-11-11T23:01:35Z","finishedAt":null,"overallStatus":"running"}`, hid),
 	} {
 		line := lostLine(status, withExit)
 		for _, k := range []string{"cycleStartTimeUtc", "cycleFolderUrl"} {
@@ -786,7 +789,7 @@ func TestPollRecordsAHostThatStopsAnsweringAndItsDrop(t *testing.T) {
 			return nil, fmt.Errorf("connect: connection refused")
 		case r.URL.Path == "/runtime/status.json":
 			code = http.StatusOK
-			body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":"2026-11-10T20:16:37Z","overallStatus":"running"}`, hid)
+			body = fmt.Sprintf(`{"hostID":%q,"cycleStartTimeUtc":"2026-11-10T20:16:37Z","overallStatus":"running"}`, hid)
 		}
 		return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 	})}
@@ -797,8 +800,8 @@ func TestPollRecordsAHostThatStopsAnsweringAndItsDrop(t *testing.T) {
 	}
 	s := newPoolState("default", 8080)
 	s.hostTtl = time.Hour
-	s.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: "192.0.2.40"}
-	s.view().Hosts[stub] = &hostView{HostId: stub, CurrentIP: "192.0.2.41", LastSeenUnixMs: t0.UnixMilli()}
+	s.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: "192.0.2.40"}
+	s.view().Hosts[stub] = &hostView{HostID: stub, CurrentIP: "192.0.2.41", LastSeenUnixMs: t0.UnixMilli()}
 	poll := func(at time.Time) {
 		s.pollOnce(client, filepath.Join(t.TempDir(), "absent.log"), "http://loki.invalid/push", at)
 	}
@@ -891,7 +894,7 @@ func TestPollDropsASilentHostAgainAfterARestartReseedsIt(t *testing.T) {
 			return nil, fmt.Errorf("connect: connection refused")
 		case r.URL.Path == "/runtime/status.json":
 			code = http.StatusOK
-			body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":"2026-11-01T09:00:00Z","overallStatus":"pass","finishedAt":"2026-11-01T09:55:00Z"}`, hid)
+			body = fmt.Sprintf(`{"hostID":%q,"cycleStartTimeUtc":"2026-11-01T09:00:00Z","overallStatus":"pass","finishedAt":"2026-11-01T09:55:00Z"}`, hid)
 		}
 		return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 	})}
@@ -912,7 +915,7 @@ func TestPollDropsASilentHostAgainAfterARestartReseedsIt(t *testing.T) {
 	}
 
 	s := newPoolState("default", 8080)
-	s.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: "192.0.2.60"}
+	s.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: "192.0.2.60"}
 	s.pollOnce(client, absent, lokiURL, t0)
 	mu.Lock()
 	down = true

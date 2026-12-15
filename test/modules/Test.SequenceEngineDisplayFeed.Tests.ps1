@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f1f050-661d-4116-8e5d-61e3f969b3fe
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
     Part of the sequence engine suites: Test.SequenceEngine.Tests.ps1 holds
     their setup and says what they protect.
 
-    Run through tools/_InvokeOneSuite.ps1 and inspect its NUnit result file.
+    Run through tools/Invoke-SingleTestSuite.ps1 and inspect its NUnit result file.
 #>
 
 BeforeAll {
@@ -62,7 +62,7 @@ Describe 'Wait-ForText ends on a display the emulator keeps reporting inactive' 
             function Get-VMScreenshot {
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
                     Justification = 'Stub: the signature has to match the real helper so the caller binds.')]
-                param($VMName, $OutFile, $HostType)
+                param($VMName, $OutFile, $HostPlatform)
                 Set-Content -LiteralPath $OutFile -Value ('png{0}' -f $script:DisplayProbe.Poll) -NoNewline
                 return $true
             }
@@ -181,7 +181,7 @@ Describe 'Wait-ForText pays a capture repair''s grace only for a feed that moved
             function Get-VMScreenshot {
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
                     Justification = 'Stub: the signature has to match the real helper so the caller binds.')]
-                param($VMName, $OutFile, $HostType)
+                param($VMName, $OutFile, $HostPlatform)
                 $body = if ($script:RepairProbe.FrameMoves) { 'png{0}' -f $script:RepairProbe.Poll } else { 'png-frozen' }
                 Set-Content -LiteralPath $OutFile -Value $body -NoNewline
                 return $true
@@ -203,7 +203,7 @@ Describe 'Wait-ForText pays a capture repair''s grace only for a feed that moved
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
                     Justification = 'Stub: the signature has to match the real primitive so the caller binds.')]
                 [CmdletBinding(SupportsShouldProcess)]
-                param($VMName, $HostType)
+                param($VMName, $HostPlatform)
                 $null = $PSCmdlet.ShouldProcess($VMName, 'stub reset')
                 $script:RepairProbe.VncRepairs++
                 return [pscustomobject]@{ Attempted = $true; Effective = $true; Mechanism = 'vnc-input-handle' }

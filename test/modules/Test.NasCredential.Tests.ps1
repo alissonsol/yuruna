@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 426f60c6-12ae-47e8-bf91-92c9c1eadd18
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -474,7 +474,7 @@ Describe 'service seeds carry no NAS password' {
         }
     }
     It 'no service builder passes a NAS password to the renderer: <Builder>' -ForEach @(
-        foreach ($h in 'ubuntu.kvm', 'windows.hyper-v', 'macos.utm') { foreach ($s in 'stash', 'pool-control', 'download-agent') { @{ Builder = "host/$h/guest.$s-service/New-VM.ps1" } } }
+        foreach ($h in 'ubuntu.kvm', 'windows.hyper-v', 'macos.utm') { foreach ($s in 'stash', 'pool-control', 'download-agent') { @{ Builder = "host/$h/guest.$s-service/New-GuestVM.ps1" } } }
     ) {
         $text = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot $Builder)
         $text | Should -Not -Match 'NAS_PASSWORD_PLACEHOLDER'
@@ -491,7 +491,7 @@ Describe 'service guests can reach the config service' {
     It 'serves the host-resolved remote NAS address over the authenticated configuration channel' {
         Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
         Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.PoolStorage.psm1') -Force -DisableNameChecking
-        $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot 'test/service/Start-ConfigService.ps1')
+        $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot 'test/service/Start-ConfigurationService.ps1')
         $definition = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Resolve-YurunaNasPayload' }, $true)
         . ([scriptblock]::Create($definition.Extent.Text))
         $configPath = Join-Path $TestDrive 'nas-config.yml'
@@ -510,7 +510,7 @@ Describe 'service guests can reach the config service' {
     It 'serves a credential whose vault key was mapped after the service started' {
         Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
         Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.PoolStorage.psm1') -Force -DisableNameChecking
-        $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot 'test/service/Start-ConfigService.ps1')
+        $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot 'test/service/Start-ConfigurationService.ps1')
         $definition = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Resolve-YurunaNasPayload' }, $true)
         . ([scriptblock]::Create($definition.Extent.Text))
         $configPath = Join-Path $TestDrive 'nas-config-mapped.yml'
@@ -531,7 +531,7 @@ Describe 'service guests can reach the config service' {
     }
     It 'opens the config port through the shared host firewall helper, without a prompt, on Linux' -Skip:(-not $IsLinux) {
         $ast = [Management.Automation.Language.Parser]::ParseFile(
-            (Join-Path $script:RepoRoot 'test/service/Start-ConfigService.ps1'), [ref]$null, [ref]$null)
+            (Join-Path $script:RepoRoot 'test/service/Start-ConfigurationService.ps1'), [ref]$null, [ref]$null)
         $block = $ast.Find({ param($n) $n -is [Management.Automation.Language.IfStatementAst] -and
                 $n.Clauses[0].Item1.Extent.Text -eq '$IsLinux' }, $true)
         $block | Should -Not -BeNullOrEmpty
@@ -543,7 +543,7 @@ Describe 'service guests can reach the config service' {
         # The launcher imports the message catalog above the block, for the
         # warning a rule it cannot confirm raises.
         Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Globalization.psm1') -DisableNameChecking
-        Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.StatusFirewall.psm1') -Force
+        Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.HostServiceFirewall.psm1') -Force
         Mock Set-YurunaStatusFirewallRule { [pscustomobject]@{ Message = 'fixture' } }
         . ([scriptblock]::Create($text))
         Should -Invoke Set-YurunaStatusFirewallRule -Times 1 -Exactly -ParameterFilter { $Port -eq 8443 -and $NonInteractive }

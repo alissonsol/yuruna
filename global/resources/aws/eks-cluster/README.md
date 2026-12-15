@@ -23,8 +23,8 @@ example in yuruna-project supplies these settings. Kubernetes does not create a
 second load balancer. TLS terminates at the ingress controller.
 
 `hostname` is the application's NLB DNS name. Prefer a CNAME or Route 53 alias
-to this name; `frontendIp` is the first static IPv4 address for single-address
-consumers, and `frontendIps` contains all three addresses. These are available
+to this name; `frontendIP` is the first static IPv4 address for single-address
+consumers, and `frontendIPs` contains all three addresses. These are available
 before workloads deploy, although health checks remain unhealthy until the
 ingress pods are running. `clusterEndpoint` is only the control-plane API.
 
@@ -50,6 +50,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 424e6b7b-ee0a-4ebd-a491-d47db10eedbc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,9 +27,9 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.ps
     One table for validation and migration, so an operator never meets a rejection that
     has no migration behind it (or a migration the validator still rejects):
 
-      * Test-Config.ps1 rejects a config that still carries any old key and
+      * Test-RunnerConfig.ps1 rejects a config that still carries any old key and
         names the replacement in the failure line.
-      * Local template reconciliation and tools/Update-TestConfigNaming.ps1
+      * Local template reconciliation and tools/Convert-RunnerConfig.ps1
         translate active and parked keys before merging, multiplying by Factor.
       * Reference-host configuration sync translates retired active keys before
         judging freshness or adopting the reference values.

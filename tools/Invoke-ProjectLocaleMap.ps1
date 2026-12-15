@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d9c4d7-98cf-45ca-b32b-026a805da91a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -29,13 +29,13 @@
     A source edit cannot bless its own translation. The only write mode is
     -AcceptTranslation, which requires an exact path/field/locale and
     advances only that sidecar row. An accepted row carries no origin; with
-    -Machine the row is recorded as a machine draft ("origin": "machine").
+    -Machine the row is recorded as a machine translation ("origin": "machine").
 .PARAMETER ProjectRoot
     Project checkout or staged public project tree.
 .PARAMETER AcceptTranslation
     Explicitly accept one translation against its current English scalar.
 .PARAMETER Machine
-    With -AcceptTranslation, record the row as a machine draft.
+    With -AcceptTranslation, record the row as a machine translation.
 .PARAMETER PseudoFixturePath
     Write a deterministic test-only fixture whose qps-Ploc and qps-Plocm map
     values are derived from the current official English scalars. The fixture
@@ -481,7 +481,7 @@ if ($acceptedSidecarJson -and $script:Finding.Count -eq 0 -and
     Import-Module (Join-Path $RepoRoot 'test/modules/Test.LocalizationExchange.psm1') -Force -Global -DisableNameChecking
     Set-ProjectSidecarRow -SidecarPath $SidecarPath -Path $acceptedRow.path -FieldPath $acceptedRow.fieldPath `
         -Locale $acceptedRow.locale -SourceHash $acceptedRow.sourceHash -Machine:$Machine
-    if (-not $Quiet) { Write-Output ("ACCEPTED $acceptedIdentity" + $(if ($Machine) { ' as a machine draft' } else { '' })) }
+    if (-not $Quiet) { Write-Output ("ACCEPTED $acceptedIdentity" + $(if ($Machine) { ' as a machine translation' } else { '' })) }
 }
 
 if ($PseudoFixturePath -and $script:Finding.Count -eq 0) {

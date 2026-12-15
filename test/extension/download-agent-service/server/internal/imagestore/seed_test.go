@@ -16,96 +16,96 @@ import (
 )
 
 // poolStatusFixture is the aggregator's real serialization shape: hosts carry a
-// nested status whose `host` field is the "host.<hostType>" prefixed form, and a
+// nested status whose `host` field is the "host.<hostPlatform>" prefixed form, and a
 // host whose host service was unreachable serializes status as null.
 const poolStatusFixture = `{
   "pool": "lab",
   "lastPollUtc": "2026-08-03T12:00:00Z",
   "hosts": [
-    {"hostId": "aaaa", "currentIp": "10.0.0.1", "reachable": true,
-     "status": {"hostId": "aaaa", "host": "host.windows.hyper-v", "overallStatus": "pass"}},
-    {"hostId": "bbbb", "currentIp": "10.0.0.2", "reachable": true,
-     "status": {"hostId": "bbbb", "host": "host.macos.utm", "overallStatus": "pass"}},
-    {"hostId": "cccc", "currentIp": "10.0.0.3", "reachable": false, "status": null},
-    {"hostId": "dddd", "currentIp": "10.0.0.4", "reachable": true,
-     "status": {"hostId": "dddd", "host": "host.ubuntu.kvm", "overallStatus": "fail"}},
-    {"hostId": "eeee", "currentIp": "10.0.0.5", "reachable": true,
-     "status": {"hostId": "eeee", "host": "host.ubuntu.kvm", "overallStatus": "pass"}},
-    {"hostId": "ffff", "currentIp": "10.0.0.6", "reachable": true,
-     "status": {"hostId": "ffff", "host": "host.freebsd.bhyve", "overallStatus": "pass"}}
+    {"hostID": "aaaa", "currentIp": "10.0.0.1", "reachable": true,
+     "status": {"hostID": "aaaa", "host": "host.windows.hyper-v", "overallStatus": "pass"}},
+    {"hostID": "bbbb", "currentIp": "10.0.0.2", "reachable": true,
+     "status": {"hostID": "bbbb", "host": "host.macos.utm", "overallStatus": "pass"}},
+    {"hostID": "cccc", "currentIp": "10.0.0.3", "reachable": false, "status": null},
+    {"hostID": "dddd", "currentIp": "10.0.0.4", "reachable": true,
+     "status": {"hostID": "dddd", "host": "host.ubuntu.kvm", "overallStatus": "fail"}},
+    {"hostID": "eeee", "currentIp": "10.0.0.5", "reachable": true,
+     "status": {"hostID": "eeee", "host": "host.ubuntu.kvm", "overallStatus": "pass"}},
+    {"hostID": "ffff", "currentIp": "10.0.0.6", "reachable": true,
+     "status": {"hostID": "ffff", "host": "host.freebsd.bhyve", "overallStatus": "pass"}}
   ],
-  "announcedExtensions": [{"hostId": "aaaa", "area": "stash-service", "active": true}]
+  "announcedExtensions": [{"hostID": "aaaa", "area": "stash-service", "active": true}]
 }`
 
-func TestDeriveHostTypesStripsThePrefixAndSkipsNullStatus(t *testing.T) {
+func TestDeriveHostPlatformsStripsThePrefixAndSkipsNullStatus(t *testing.T) {
 	var ps pool.Status
 	if err := json.Unmarshal([]byte(poolStatusFixture), &ps); err != nil {
 		t.Fatalf("unmarshal fixture: %v", err)
 	}
-	hostTypes, skipped := DeriveHostTypes(ps)
-	want := []string{HostTypeUTM, HostTypeKVM, HostTypeHyperV}
-	// DeriveHostTypes sorts, so compare against the sorted expectation.
+	hostPlatforms, skipped := DeriveHostPlatforms(ps)
+	want := []string{HostPlatformUTM, HostPlatformKVM, HostPlatformHyperV}
+	// DeriveHostPlatforms sorts, so compare against the sorted expectation.
 	wantSorted := []string{"macos.utm", "ubuntu.kvm", "windows.hyper-v"}
-	if !reflect.DeepEqual(hostTypes, wantSorted) {
-		t.Fatalf("hostTypes = %v, want %v (from %v)", hostTypes, wantSorted, want)
+	if !reflect.DeepEqual(hostPlatforms, wantSorted) {
+		t.Fatalf("hostPlatforms = %v, want %v (from %v)", hostPlatforms, wantSorted, want)
 	}
 	if skipped != 1 {
 		t.Fatalf("skipped = %d, want 1 (the host with a null status)", skipped)
 	}
 }
 
-func TestDeriveHostTypesIgnoresUnknownHostTypes(t *testing.T) {
+func TestDeriveHostPlatformsIgnoresUnknownHostPlatforms(t *testing.T) {
 	ps := pool.Status{Hosts: []pool.Host{
 		{HostID: "x", Status: &pool.HostStatus{Host: "host.freebsd.bhyve"}},
 	}}
-	hostTypes, skipped := DeriveHostTypes(ps)
-	if len(hostTypes) != 0 {
-		t.Fatalf("hostTypes = %v, want none: an unknown host type must not become a pool directory", hostTypes)
+	hostPlatforms, skipped := DeriveHostPlatforms(ps)
+	if len(hostPlatforms) != 0 {
+		t.Fatalf("hostPlatforms = %v, want none: an unknown host platform must not become a pool directory", hostPlatforms)
 	}
 	if skipped != 0 {
-		t.Fatalf("skipped = %d, want 0: an unknown host type is not a missing status", skipped)
+		t.Fatalf("skipped = %d, want 0: an unknown host platform is not a missing status", skipped)
 	}
 }
 
-func TestDeriveHostTypesTreatsAnEmptyHostFieldAsMissingStatus(t *testing.T) {
+func TestDeriveHostPlatformsTreatsAnEmptyHostFieldAsMissingStatus(t *testing.T) {
 	ps := pool.Status{Hosts: []pool.Host{{HostID: "x", Status: &pool.HostStatus{Host: "  "}}}}
-	_, skipped := DeriveHostTypes(ps)
+	_, skipped := DeriveHostPlatforms(ps)
 	if skipped != 1 {
 		t.Fatalf("skipped = %d, want 1", skipped)
 	}
 }
 
-func TestArchesAreInferredFromTheHostType(t *testing.T) {
+func TestArchitecturesAreInferredFromTheHostPlatform(t *testing.T) {
 	// Pool-status carries no arch field; the mapping is the whole inference.
 	// Hyper-V and KVM ship on both, and naming only the commoner one would leave
 	// the other with no catalog row, no seed and no drop folder.
-	for hostType, want := range map[string][]string{
-		HostTypeHyperV: {ArchAMD64, ArchARM64},
-		HostTypeKVM:    {ArchAMD64, ArchARM64},
-		HostTypeUTM:    {ArchARM64},
+	for hostPlatform, want := range map[string][]string{
+		HostPlatformHyperV: {ArchAMD64, ArchARM64},
+		HostPlatformKVM:    {ArchAMD64, ArchARM64},
+		HostPlatformUTM:    {ArchARM64},
 	} {
-		got := ArchesForHostType(hostType)
+		got := ArchitecturesForHostPlatform(hostPlatform)
 		if !reflect.DeepEqual(got, want) {
-			t.Errorf("ArchesForHostType(%q) = %v, want %v", hostType, got, want)
+			t.Errorf("ArchitecturesForHostPlatform(%q) = %v, want %v", hostPlatform, got, want)
 		}
 	}
-	if len(ArchesForHostType("freebsd.bhyve")) != 0 {
-		t.Error("an unknown host type must infer no arch")
+	if len(ArchitecturesForHostPlatform("freebsd.bhyve")) != 0 {
+		t.Error("an unknown host platform must infer no arch")
 	}
 }
 
 func TestSeedTargetsCoverTheStableFamiliesOnly(t *testing.T) {
-	targets := SeedTargets([]string{HostTypeUTM})
+	targets := SeedTargets([]string{HostPlatformUTM})
 	if len(targets) != len(SeedFamilies) {
-		t.Fatalf("got %d targets for one host type, want %d", len(targets), len(SeedFamilies))
+		t.Fatalf("got %d targets for one host platform, want %d", len(targets), len(SeedFamilies))
 	}
 	keys := map[string]bool{}
 	for _, id := range targets {
-		if id.HostType != HostTypeUTM {
-			t.Errorf("target %s has the wrong host type", id)
+		if id.HostPlatform != HostPlatformUTM {
+			t.Errorf("target %s has the wrong host platform", id)
 		}
 		if id.Arch != ArchARM64 {
-			t.Errorf("target %s must inherit the host type's inferred arch", id)
+			t.Errorf("target %s must inherit the host platform's inferred arch", id)
 		}
 		if id.Variant != VariantStable {
 			t.Errorf("target %s must be stable; daily is demand-driven", id)
@@ -122,16 +122,16 @@ func TestSeedTargetsCoverTheStableFamiliesOnly(t *testing.T) {
 	}
 }
 
-func TestSeedTargetsSkipHostTypesWithNoInferredArch(t *testing.T) {
+func TestSeedTargetsSkipHostPlatformsWithNoInferredArch(t *testing.T) {
 	if got := SeedTargets([]string{"freebsd.bhyve"}); len(got) != 0 {
 		t.Fatalf("got %d targets, want none", len(got))
 	}
 }
 
-func TestSeedTargetsCoverEveryArchAHostTypeCanRun(t *testing.T) {
-	targets := SeedTargets([]string{HostTypeHyperV})
+func TestSeedTargetsCoverEveryArchAHostPlatformCanRun(t *testing.T) {
+	targets := SeedTargets([]string{HostPlatformHyperV})
 	if len(targets) != 2*len(SeedFamilies) {
-		t.Fatalf("got %d targets for a both-arch host type, want %d", len(targets), 2*len(SeedFamilies))
+		t.Fatalf("got %d targets for a both-arch host platform, want %d", len(targets), 2*len(SeedFamilies))
 	}
 	perArch := map[string]int{}
 	for _, id := range targets {
@@ -150,7 +150,7 @@ func TestBestEffortTargetsGiveAnArm64HyperVHostAWindows11Row(t *testing.T) {
 	// hand the media over is never created. Naming the arch here is what makes
 	// that host addressable at all.
 	var found bool
-	for _, id := range BestEffortTargets([]string{HostTypeHyperV}) {
+	for _, id := range BestEffortTargets([]string{HostPlatformHyperV}) {
 		if id.ImageKey == KeyWindows11 && id.Arch == ArchARM64 {
 			found = true
 		}
@@ -163,7 +163,7 @@ func TestBestEffortTargetsGiveAnArm64HyperVHostAWindows11Row(t *testing.T) {
 func TestBestEffortTargetsKeepVirtioWinOffArm64(t *testing.T) {
 	// The bundle carries x86-64 drivers only, so an arm64 row would promise media
 	// that does not exist.
-	for _, id := range BestEffortTargets([]string{HostTypeKVM}) {
+	for _, id := range BestEffortTargets([]string{HostPlatformKVM}) {
 		if id.ImageKey == KeyVirtioWin && id.Arch != ArchAMD64 {
 			t.Errorf("virtio-win must not be offered for %s", id.Arch)
 		}

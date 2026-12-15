@@ -247,22 +247,22 @@ func (s *Server) handleNewPool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.PoolID == "" {
-		writeErr(w, http.StatusBadRequest, "poolId is required")
+		writeErr(w, http.StatusBadRequest, "poolID is required")
 		return
 	}
-	if !cliValues(w, cliField{"poolId", body.PoolID, false}, cliField{"displayName", body.DisplayName, true}, cliField{"configuredState", body.ConfiguredState, false}) {
+	if !cliValues(w, cliField{"poolID", body.PoolID, false}, cliField{"displayName", body.DisplayName, true}, cliField{"configuredState", body.ConfiguredState, false}) {
 		return
 	}
 	s.relay(w, "new-pool", body.PoolID, s.configuration.NewPool(r.Context(), body.PoolID, body.DisplayName, body.ConfiguredState))
 }
 
 func (s *Server) handleRemovePool(w http.ResponseWriter, r *http.Request) {
-	poolID := r.URL.Query().Get("poolId")
+	poolID := r.URL.Query().Get("poolID")
 	if poolID == "" {
-		writeErr(w, http.StatusBadRequest, "poolId is required")
+		writeErr(w, http.StatusBadRequest, "poolID is required")
 		return
 	}
-	if !cliValues(w, cliField{"poolId", poolID, false}) {
+	if !cliValues(w, cliField{"poolID", poolID, false}) {
 		return
 	}
 	force := r.URL.Query().Get("force") == "true"
@@ -275,10 +275,10 @@ func (s *Server) handleConfiguredState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.PoolID == "" || body.ConfiguredState == "" {
-		writeErr(w, http.StatusBadRequest, "poolId and configuredState are required")
+		writeErr(w, http.StatusBadRequest, "poolID and configuredState are required")
 		return
 	}
-	if !cliValues(w, cliField{"poolId", body.PoolID, false}, cliField{"configuredState", body.ConfiguredState, false}) {
+	if !cliValues(w, cliField{"poolID", body.PoolID, false}, cliField{"configuredState", body.ConfiguredState, false}) {
 		return
 	}
 	s.relay(w, "configured-state", body.PoolID, s.configuration.SetConfiguredState(r.Context(), body.PoolID, body.ConfiguredState))
@@ -290,23 +290,23 @@ func (s *Server) handleAddHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.PoolID == "" || body.HostID == "" {
-		writeErr(w, http.StatusBadRequest, "poolId and hostId are required")
+		writeErr(w, http.StatusBadRequest, "poolID and hostID are required")
 		return
 	}
-	if !cliValues(w, cliField{"poolId", body.PoolID, false}, cliField{"hostId", body.HostID, false}) {
+	if !cliValues(w, cliField{"poolID", body.PoolID, false}, cliField{"hostID", body.HostID, false}) {
 		return
 	}
 	s.relay(w, "add-host", body.PoolID, s.configuration.AddHost(r.Context(), body.PoolID, body.HostID))
 }
 
 func (s *Server) handleRemoveHost(w http.ResponseWriter, r *http.Request) {
-	poolID := r.URL.Query().Get("poolId")
-	hostID := r.URL.Query().Get("hostId")
+	poolID := r.URL.Query().Get("poolID")
+	hostID := r.URL.Query().Get("hostID")
 	if poolID == "" || hostID == "" {
-		writeErr(w, http.StatusBadRequest, "poolId and hostId are required")
+		writeErr(w, http.StatusBadRequest, "poolID and hostID are required")
 		return
 	}
-	if !cliValues(w, cliField{"poolId", poolID, false}, cliField{"hostId", hostID, false}) {
+	if !cliValues(w, cliField{"poolID", poolID, false}, cliField{"hostID", hostID, false}) {
 		return
 	}
 	s.relay(w, "remove-host", poolID, s.configuration.RemoveHost(r.Context(), poolID, hostID, true))
@@ -324,7 +324,7 @@ func (s *Server) handleRemoveHost(w http.ResponseWriter, r *http.Request) {
 // URL is always a paste accident the CLI could only report less clearly.
 func (s *Server) handleSetPoolRepositories(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		PoolID       string `json:"poolId"`
+		PoolID       string `json:"poolID"`
 		FrameworkURL string `json:"frameworkUrl"`
 		ProjectURL   string `json:"projectUrl"`
 	}
@@ -335,10 +335,10 @@ func (s *Server) handleSetPoolRepositories(w http.ResponseWriter, r *http.Reques
 	frameworkURL := strings.TrimSpace(body.FrameworkURL)
 	projectURL := strings.TrimSpace(body.ProjectURL)
 	if poolID == "" {
-		writeErr(w, http.StatusBadRequest, "poolId is required")
+		writeErr(w, http.StatusBadRequest, "poolID is required")
 		return
 	}
-	if !cliValues(w, cliField{"poolId", poolID, false}) {
+	if !cliValues(w, cliField{"poolID", poolID, false}) {
 		return
 	}
 	if (frameworkURL == "") != (projectURL == "") {

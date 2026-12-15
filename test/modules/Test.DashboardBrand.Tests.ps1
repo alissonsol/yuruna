@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42536ec8-4d7e-4727-b52e-55f7f0ca8688
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -40,7 +40,7 @@
     The guest script is not restated here: it is lifted out of the cloud-init
     seed and executed, so these run the code the VM actually gets. Same for the
     two seeded placeholders -- a banner is only as correct as the values the three
-    New-VM.ps1 scripts pass, and a host that forgets one ships an unbranded VM.
+    New-GuestVM.ps1 scripts pass, and a host that forgets one ships an unbranded VM.
 
     Throw-based assertions (no Should), so the file runs standalone.
     Run: pwsh -NoProfile -File test/modules/Test.DashboardBrand.Tests.ps1
@@ -137,7 +137,7 @@ if len(sys.argv) > 4 and sys.argv[4] == "split-pools":
         pattern = json.loads(selector[2])
         rows = [(host, pool) for host, pool in rows if
                 (re.fullmatch(pattern, pool) if selector[1] == "=~" else pool == pattern)]
-        return len({host for host, pool in rows}) if "by (hostId)" in expr else len(rows)
+        return len({host for host, pool in rows}) if "by (hostID)" in expr else len(rows)
 
     fit.query = query
 elif len(sys.argv) > 4:
@@ -174,7 +174,7 @@ function Invoke-Fitter {
 }
 
 # Run the comparison embedded in the push script, not a duplicate of its rules.
-$syncText = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'test/pool/Sync-PoolDashboardOnProxy.ps1'))
+$syncText = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'test/pool/Sync-YurunaHostsDashboard.ps1'))
 $comparison = [regex]::Match($syncText, '(?ms)^python3 - "\$WORK/cand\.json" "\$DASH" <<''PY''\r?\n(?<body>.*?)^PY\r?$')
 if (-not $comparison.Success) { throw 'The dashboard push script has no candidate comparison body' }
 $script:ComparisonPath = Join-Path $script:WorkRoot 'compare-dashboard.py'
@@ -194,7 +194,7 @@ function Invoke-Brander {
     param(
         [Parameter(Mandatory)][string]$DashboardDir,
         [string]$Name = 'Yurunadev',
-        [string]$Version = '2026.12.13',
+        [string]$Version = '2026.12.14',
         [switch]$NoEnvFile
     )
     $envFile = Join-Path $DashboardDir '..' | Join-Path -ChildPath 'brand.env'
@@ -226,7 +226,7 @@ function Get-DashboardFixture {
 # The dashboards this VM actually serves: two inlined in the seed, one held
 # canonically in the repo and inlined byte-identically alongside them.
 $script:RealDashboards = [ordered]@{
-    'pool'         = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'test/extension/pool-aggregator-service/grafana-pool-dashboard.json'))
+    'pool'         = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'test/extension/pool-aggregator-service/grafana-yuruna-hosts-dashboard.json'))
     'cache-health' = Get-SeedFileContent -SeedPath $script:SeedPath -GuestPath '/var/lib/grafana/dashboards/cache-health.json'
     'squid'        = Get-SeedFileContent -SeedPath $script:SeedPath -GuestPath '/var/lib/grafana/dashboards/squid.json'
 }
@@ -334,7 +334,7 @@ Describe 'the brand banner is one line across the top of the dashboards this VM 
         # A line that broke would need a taller banner to be legible, which is
         # the whole cost the layout was chosen to avoid.
         $dir = Get-DashboardFixture -Dashboard $script:RealDashboards
-        Invoke-Brander -DashboardDir $dir -Name 'Yurunadev' -Version '2026.12.13' | Out-Null
+        Invoke-Brander -DashboardDir $dir -Name 'Yurunadev' -Version '2026.12.14' | Out-Null
 
         foreach ($name in $script:RealDashboards.Keys) {
             $doc = Get-Content -Raw (Join-Path $dir "$name.json") | ConvertFrom-Json
@@ -343,7 +343,7 @@ Describe 'the brand banner is one line across the top of the dashboards this VM 
             # nothing, so it is not part of the line being measured.
             $rendered = ($content -replace '(?s)^.*?-->\s*', '')
             Assert-True ($rendered -notmatch '[\r\n]') -Because "$name's banner must be a single line: got [$rendered]"
-            Assert-Equal -Expected ("**Yurunadev**" + $script:Separator + '`v2026.12.13`') -Actual $rendered `
+            Assert-Equal -Expected ("**Yurunadev**" + $script:Separator + '`v2026.12.14`') -Actual $rendered `
                 -Because "$name's banner must hold the name and version apart with non-breaking spaces"
         }
     }
@@ -446,7 +446,7 @@ Describe 'the brand banner is safe to re-run' {
         # The version is a variable, not a literal repeated in the assertion.
         # Written twice, the two copies drift the first time the version moves,
         # and the assertion then checks for a string the test never asked for.
-        $version = '2026.12.13'
+        $version = '2026.12.14'
 
         $dir = Get-DashboardFixture -Dashboard $script:RealDashboards
         Invoke-Brander -DashboardDir $dir -Name 'Yurunadev' -Version $version | Out-Null
@@ -877,12 +877,12 @@ Describe 'the seeded identity names the enlistment the VM was built from' {
 
 Describe 'every host that builds a cache VM seeds the identity into it' {
 
-    It 'passes both halves from all three New-VM.ps1 scripts' {
+    It 'passes both halves from all three New-GuestVM.ps1 scripts' {
         # The banner is only as correct as the values the seed is rendered with,
         # and New-CloudInitUserData throws on a placeholder no caller supplied,
         # so a host that forgets one cannot build a proxy at all.
         foreach ($host_ in @('ubuntu.kvm', 'windows.hyper-v', 'macos.utm')) {
-            $path = Join-Path $script:RepoRoot "host/$host_/guest.caching-proxy-service/New-VM.ps1"
+            $path = Join-Path $script:RepoRoot "host/$host_/guest.caching-proxy-service/New-GuestVM.ps1"
             $text = Get-Content -Raw -LiteralPath $path
             foreach ($placeholder in @('YURUNA_BRAND_NAME_PLACEHOLDER', 'YURUNA_BRAND_VERSION_PLACEHOLDER')) {
                 Assert-True ($text -match [regex]::Escape($placeholder)) `

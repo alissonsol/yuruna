@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b063c4-f3bc-4a1f-885e-8a2c257e7130
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -77,7 +77,7 @@ Describe 'Write-HostRegistrationRecord' {
             $env:YURUNA_RUNTIME_DIR = $runtime
             & git -C $project init --quiet
             & git -C $project remote add origin $Remote
-            $path = Write-HostRegistrationRecord -HostType 'host.ubuntu.kvm' -RepoRoot $fx.Tmp
+            $path = Write-HostRegistrationRecord -HostPlatform 'host.ubuntu.kvm' -RepoRoot $fx.Tmp
             Assert-NotNull $path
             $json = [IO.File]::ReadAllText($path)
             Assert-False ($json -match 'PRIVATE_FIXTURE_TOKEN|fixture-user') 'registration cannot publish credentials'
@@ -88,15 +88,15 @@ Describe 'Write-HostRegistrationRecord' {
     It 'writes host.registration.json with identity, capabilities, and reserved fields' {
         $fx = New-RegFixture
         try {
-            $path = Write-HostRegistrationRecord -HostType 'host.windows.hyper-v' -RepoRoot $fx.Tmp
+            $path = Write-HostRegistrationRecord -HostPlatform 'host.windows.hyper-v' -RepoRoot $fx.Tmp
             Assert-True ($null -ne $path) 'returns the written path'
             $rec = Get-Content -Raw (Join-Path $fx.Tmp 'host.registration.json') | ConvertFrom-Json
             Assert-Equal -Expected 1 -Actual $rec.schemaVersion -Because 'schemaVersion'
-            Assert-Equal -Expected ('42' + ('b' * 30)) -Actual $rec.hostId -Because 'hostId from the process global'
-            Assert-Equal -Expected 'host.windows.hyper-v' -Actual $rec.hostType -Because 'hostType passthrough'
-            Assert-Equal -Expected 'hyper-v' -Actual $rec.hypervisor -Because 'hypervisor derived from hostType'
+            Assert-Equal -Expected ('42' + ('b' * 30)) -Actual $rec.hostID -Because 'hostID from the process global'
+            Assert-Equal -Expected 'host.windows.hyper-v' -Actual $rec.hostPlatform -Because 'hostPlatform passthrough'
+            Assert-Equal -Expected 'hyper-v' -Actual $rec.hypervisor -Because 'hypervisor derived from hostPlatform'
             Assert-True ($null -ne $rec.capabilities) 'capabilities block present'
-            Assert-Equal -Expected 'host.windows.hyper-v' -Actual $rec.capabilities.hostType -Because 'capabilities carries hostType'
+            Assert-Equal -Expected 'host.windows.hyper-v' -Actual $rec.capabilities.hostPlatform -Because 'capabilities carries hostPlatform'
             # Reserved Horizon-B / planner fields exist (as null) so consumers can rely on the shape.
             foreach ($f in 'capacity','ipPool','disk','supportedGuests') {
                 Assert-True ($rec.PSObject.Properties.Name -contains $f) "reserved field present: $f"
@@ -108,10 +108,10 @@ Describe 'Write-HostRegistrationRecord' {
         $fx = New-RegFixture
         try {
             $regPath = Join-Path $fx.Tmp 'host.registration.json'
-            [void](Write-HostRegistrationRecord -HostType 'host.ubuntu.kvm' -RepoRoot $fx.Tmp)
+            [void](Write-HostRegistrationRecord -HostPlatform 'host.ubuntu.kvm' -RepoRoot $fx.Tmp)
             $kvm = (Get-Content -Raw $regPath | ConvertFrom-Json).hypervisor
             Assert-Equal -Expected 'kvm' -Actual $kvm -Because 'host.ubuntu.kvm -> kvm'
-            [void](Write-HostRegistrationRecord -HostType 'host.macos.utm' -RepoRoot $fx.Tmp)
+            [void](Write-HostRegistrationRecord -HostPlatform 'host.macos.utm' -RepoRoot $fx.Tmp)
             $utm = (Get-Content -Raw $regPath | ConvertFrom-Json).hypervisor
             Assert-Equal -Expected 'utm' -Actual $utm -Because 'host.macos.utm -> utm'
         } finally { Remove-RegFixture -Fixture $fx }
@@ -132,11 +132,11 @@ Describe 'Write-HostRegistrationRecord' {
             & git -C $projectDir remote add origin 'https://example.invalid/owner/project.git'
             $expectedCommit = "$(& git -C $projectDir rev-parse --short HEAD)".Trim()
             $access = [ordered]@{ url = 'https://example.invalid/owner/project'; status = 'denied'
-                assignedBy = [ordered]@{ poolId = 'lab' }; checkedAt = '2026-01-01T00:00:00Z'; detail = 'fixture' }
+                assignedBy = [ordered]@{ poolID = 'lab' }; checkedAt = '2026-01-01T00:00:00Z'; detail = 'fixture' }
             [IO.File]::WriteAllText((Join-Path $runtimeDir 'project.access.json'), ($access | ConvertTo-Json -Depth 4),
                 [Text.UTF8Encoding]::new($false))
 
-            [void](Write-HostRegistrationRecord -HostType 'host.ubuntu.kvm' -RepoRoot $fx.Tmp)
+            [void](Write-HostRegistrationRecord -HostPlatform 'host.ubuntu.kvm' -RepoRoot $fx.Tmp)
             $rec = Get-Content -Raw (Join-Path $runtimeDir 'host.registration.json') | ConvertFrom-Json
             Assert-StringEqual -Expected 'https://example.invalid/owner/project' -Actual $rec.projectUrl `
                 'the registration lost the project origin'
@@ -144,13 +144,13 @@ Describe 'Write-HostRegistrationRecord' {
                 'the registration lost the project commit'
             Assert-StringEqual -Expected 'denied' -Actual $rec.projectAccess.status `
                 'the registration lost the access probe result'
-            Assert-StringEqual -Expected 'poolId' -Actual (@($rec.projectAccess.assignedBy.PSObject.Properties.Name) -join ',') `
+            Assert-StringEqual -Expected 'poolID' -Actual (@($rec.projectAccess.assignedBy.PSObject.Properties.Name) -join ',') `
                 'assignedBy names the pool and nothing else'
             $names = [string[]]@($rec.PSObject.Properties.Name)
             [Array]::Sort($names, [StringComparer]::Ordinal)
-            Assert-StringEqual -Expected ('activeExtensions,capabilities,capacity,disk,extensionTargets,gating,hostId,hostServicePort,' +
-                    'hostType,hostname,hypervisor,ipPool,network,pid,poolGuid,poolId,projectAccess,projectCommit,' +
-                    'projectUrl,runId,schemaVersion,supportedGuests,writtenAtUtc') `
+            Assert-StringEqual -Expected ('activeExtensions,capabilities,capacity,disk,extensionTargets,gating,hostID,hostPlatform,' +
+                    'hostServicePort,hostname,hypervisor,ipPool,network,pid,poolGuid,poolID,projectAccess,projectCommit,' +
+                    'projectUrl,runID,schemaVersion,supportedGuests,writtenAtUtc') `
                 -Actual ($names -join ',') 'the registration record gained or lost a top-level field'
         } finally { Remove-RegFixture -Fixture $fx }
     }
@@ -159,22 +159,22 @@ Describe 'Write-HostRegistrationRecord' {
         $fx = New-RegFixture
         try {
             $env:YURUNA_RUNTIME_DIR = ''
-            $r = Write-HostRegistrationRecord -HostType 'host.windows.hyper-v' -RepoRoot $fx.Tmp
+            $r = Write-HostRegistrationRecord -HostPlatform 'host.windows.hyper-v' -RepoRoot $fx.Tmp
             Assert-True ($null -eq $r) 'best-effort: returns null, no throw, when runtime dir is unset'
         } finally { Remove-RegFixture -Fixture $fx }
     }
 
-    It 'carries poolId + gating from pool.state.json into the record (the gating consumer leg)' {
+    It 'carries poolID + gating from pool.state.json into the record (the gating consumer leg)' {
         $fx = New-RegFixture
         try {
             # The runner derives these into pool.state.json; the registration writer forwards
             # them so the aggregator gets the gating policy without parsing pools.yml.
-            $state = [ordered]@{ poolId = 'lab'; configuredState = 'run'; configurationOk = $true;
+            $state = [ordered]@{ poolID = 'lab'; configuredState = 'run'; configurationOk = $true;
                 gating = [ordered]@{ failuresBeforeAlert = 3; quorum = [ordered]@{ healthyThreshold = 0.5; degradedAfterSeconds = 1800 } } }
             [System.IO.File]::WriteAllText((Join-Path $fx.Tmp 'pool.state.json'), ($state | ConvertTo-Json -Depth 6), [System.Text.UTF8Encoding]::new($false))
-            [void](Write-HostRegistrationRecord -HostType 'host.ubuntu.kvm' -RepoRoot $fx.Tmp)
+            [void](Write-HostRegistrationRecord -HostPlatform 'host.ubuntu.kvm' -RepoRoot $fx.Tmp)
             $rec = Get-Content -Raw (Join-Path $fx.Tmp 'host.registration.json') | ConvertFrom-Json
-            Assert-Equal -Expected 'lab' -Actual $rec.poolId -Because 'poolId carried'
+            Assert-Equal -Expected 'lab' -Actual $rec.poolID -Because 'poolID carried'
             Assert-Equal -Expected 3 -Actual $rec.gating.failuresBeforeAlert -Because 'gating.failuresBeforeAlert carried'
             Assert-Equal -Expected 0.5 -Actual $rec.gating.quorum.healthyThreshold -Because 'gating.quorum.healthyThreshold carried'
         } finally { Remove-RegFixture -Fixture $fx }
@@ -183,9 +183,9 @@ Describe 'Write-HostRegistrationRecord' {
     It 'writes a null gating when pool.state.json has none' {
         $fx = New-RegFixture
         try {
-            $state = [ordered]@{ poolId = 'lab'; configuredState = 'run'; configurationOk = $true }
+            $state = [ordered]@{ poolID = 'lab'; configuredState = 'run'; configurationOk = $true }
             [System.IO.File]::WriteAllText((Join-Path $fx.Tmp 'pool.state.json'), ($state | ConvertTo-Json -Depth 6), [System.Text.UTF8Encoding]::new($false))
-            [void](Write-HostRegistrationRecord -HostType 'host.ubuntu.kvm' -RepoRoot $fx.Tmp)
+            [void](Write-HostRegistrationRecord -HostPlatform 'host.ubuntu.kvm' -RepoRoot $fx.Tmp)
             $rec = Get-Content -Raw (Join-Path $fx.Tmp 'host.registration.json') | ConvertFrom-Json
             Assert-True ($null -eq $rec.gating) 'gating null when pool.state.json carries none'
         } finally { Remove-RegFixture -Fixture $fx }
@@ -195,9 +195,9 @@ Describe 'Write-HostRegistrationRecord' {
         $fx = New-RegFixture
         try {
             $marker = [ordered]@{ active = $true; vmName = 'yuruna-stash-service';
-                hostType = 'host.windows.hyper-v'; stashServiceBaseUrl = 'http://10.0.0.5' }
+                hostPlatform = 'host.windows.hyper-v'; stashServiceBaseUrl = 'http://10.0.0.5' }
             [System.IO.File]::WriteAllText((Join-Path $fx.Tmp 'stash-service.json'), ($marker | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
-            [void](Write-HostRegistrationRecord -HostType 'host.windows.hyper-v' -RepoRoot $fx.Tmp)
+            [void](Write-HostRegistrationRecord -HostPlatform 'host.windows.hyper-v' -RepoRoot $fx.Tmp)
             $rec = Get-Content -Raw (Join-Path $fx.Tmp 'host.registration.json') | ConvertFrom-Json
             Assert-True ($rec.activeExtensions -contains 'stash-service') 'activeExtensions carries stash-service'
             Assert-Equal -Expected 'http://10.0.0.5' -Actual $rec.extensionTargets.'stash-service' -Because 'extensionTargets carries the advertised stash URL'
@@ -208,9 +208,9 @@ Describe 'Write-HostRegistrationRecord' {
         $fx = New-RegFixture
         try {
             $marker = [ordered]@{ active = $false; vmName = 'yuruna-stash-service';
-                hostType = 'host.windows.hyper-v'; stashServiceBaseUrl = 'http://10.0.0.5' }
+                hostPlatform = 'host.windows.hyper-v'; stashServiceBaseUrl = 'http://10.0.0.5' }
             [System.IO.File]::WriteAllText((Join-Path $fx.Tmp 'stash-service.json'), ($marker | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
-            [void](Write-HostRegistrationRecord -HostType 'host.windows.hyper-v' -RepoRoot $fx.Tmp)
+            [void](Write-HostRegistrationRecord -HostPlatform 'host.windows.hyper-v' -RepoRoot $fx.Tmp)
             $rec = Get-Content -Raw (Join-Path $fx.Tmp 'host.registration.json') | ConvertFrom-Json
             Assert-True (-not ($rec.activeExtensions -contains 'stash-service')) 'active:false marker is not advertised'
         } finally { Remove-RegFixture -Fixture $fx }
@@ -220,9 +220,9 @@ Describe 'Write-HostRegistrationRecord' {
         $fx = New-RegFixture
         try {
             $marker = [ordered]@{ active = $true; vmName = 'yuruna-download-agent-service';
-                hostType = 'host.ubuntu.kvm'; downloadAgentBaseUrl = 'http://10.0.0.9' }
+                hostPlatform = 'host.ubuntu.kvm'; downloadAgentBaseUrl = 'http://10.0.0.9' }
             [System.IO.File]::WriteAllText((Join-Path $fx.Tmp 'download-agent-service.json'), ($marker | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
-            [void](Write-HostRegistrationRecord -HostType 'host.ubuntu.kvm' -RepoRoot $fx.Tmp)
+            [void](Write-HostRegistrationRecord -HostPlatform 'host.ubuntu.kvm' -RepoRoot $fx.Tmp)
             $rec = Get-Content -Raw (Join-Path $fx.Tmp 'host.registration.json') | ConvertFrom-Json
             Assert-True ($rec.activeExtensions -contains 'download-agent-service') 'activeExtensions carries download-agent-service'
             Assert-Equal -Expected 'http://10.0.0.9' -Actual $rec.extensionTargets.'download-agent-service' -Because 'extensionTargets carries the advertised agent URL'
@@ -233,9 +233,9 @@ Describe 'Write-HostRegistrationRecord' {
         $fx = New-RegFixture
         try {
             $marker = [ordered]@{ active = $false; vmName = 'yuruna-download-agent-service';
-                hostType = 'host.ubuntu.kvm'; downloadAgentBaseUrl = 'http://10.0.0.9' }
+                hostPlatform = 'host.ubuntu.kvm'; downloadAgentBaseUrl = 'http://10.0.0.9' }
             [System.IO.File]::WriteAllText((Join-Path $fx.Tmp 'download-agent-service.json'), ($marker | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
-            [void](Write-HostRegistrationRecord -HostType 'host.ubuntu.kvm' -RepoRoot $fx.Tmp)
+            [void](Write-HostRegistrationRecord -HostPlatform 'host.ubuntu.kvm' -RepoRoot $fx.Tmp)
             $rec = Get-Content -Raw (Join-Path $fx.Tmp 'host.registration.json') | ConvertFrom-Json
             Assert-True (-not ($rec.activeExtensions -contains 'download-agent-service')) 'active:false marker is not advertised'
         } finally { Remove-RegFixture -Fixture $fx }
@@ -263,8 +263,8 @@ component:
   - action: waitForSeconds
     seconds: 1
 workload:
-  - action: stopVm
-  - action: startVm
+  - action: stopVM
+  - action: startVM
 '@)
         # Step 3 holds its ssh verb inside a retry block, so the record names
         # step 3, the number a failure record would carry for it.
@@ -327,12 +327,12 @@ workload:
     It 'refuses a plan whose steps run a command this host lacks, naming it and the steps, before any host verb runs' {
         $fake = New-FakeHostCommand -Name 'ssh-keygen'
         $env:PATH = $fake.Bin
-        $hostVerb = Get-YurunaHostContractVerb
+        $hostVerb = Get-YurunaHostContractCommand
         foreach ($verb in $hostVerb) {
             Set-Item -LiteralPath "Function:\global:$verb" -Value ([scriptblock]::Create("throw 'the plan check ran the host verb $verb'"))
         }
         try {
-            $cap = Test-CyclePlanCapability -SequencePath @($script:GuiPlan, $script:SshPlan) -HostType 'host.ubuntu.kvm'
+            $cap = Test-CyclePlanCapability -SequencePath @($script:GuiPlan, $script:SshPlan) -HostPlatform 'host.ubuntu.kvm'
         } finally {
             foreach ($verb in $hostVerb) { Remove-Item -LiteralPath "Function:\global:$verb" -ErrorAction SilentlyContinue }
         }
@@ -358,7 +358,7 @@ workload:
     url: "http://localhost:8080/"
 '@)
         $env:PATH = $script:EmptyBin
-        $cap = Test-CyclePlanCapability -SequencePath @($pagePlan) -HostType 'host.ubuntu.kvm'
+        $cap = Test-CyclePlanCapability -SequencePath @($pagePlan) -HostPlatform 'host.ubuntu.kvm'
         $cap.supported | Should -BeFalse
         @($cap.missingHostCommand | ForEach-Object command) | Should -Be @('ssh', 'ssh-keygen')
         foreach ($missing in @($cap.missingHostCommand)) {
@@ -369,7 +369,7 @@ workload:
 
     It 'leaves a plan whose steps run no host command unaffected' {
         $env:PATH = $script:EmptyBin
-        $cap = Test-CyclePlanCapability -SequencePath @($script:GuiPlan) -HostType 'host.ubuntu.kvm'
+        $cap = Test-CyclePlanCapability -SequencePath @($script:GuiPlan) -HostPlatform 'host.ubuntu.kvm'
         $cap.supported | Should -BeTrue
         @($cap.missingHostCommand).Count | Should -Be 0
     }
@@ -377,7 +377,7 @@ workload:
     It 'passes a host that has the commands, without running them' {
         $fake = New-FakeHostCommand -Name 'ssh', 'ssh-keygen'
         $env:PATH = $fake.Bin
-        $cap = Test-CyclePlanCapability -SequencePath @($script:GuiPlan, $script:SshPlan) -HostType 'host.ubuntu.kvm'
+        $cap = Test-CyclePlanCapability -SequencePath @($script:GuiPlan, $script:SshPlan) -HostPlatform 'host.ubuntu.kvm'
         $cap.supported | Should -BeTrue
         @($cap.missingHostCommand).Count | Should -Be 0
         Test-Path -LiteralPath $fake.Marker | Should -BeFalse -Because 'the check resolves a command and never runs it'
@@ -400,7 +400,7 @@ workload:
   - action: tapOn
     label: Next
 '@)
-        Register-HostIOProvider -HostType 'test.capability.click' -Action 'Send-Click' -Implementation { $true }
+        Register-HostIOProvider -HostPlatform 'test.capability.click' -Action 'Send-VMClick' -Implementation { $true }
     }
     AfterAll {
         (Get-Variable -Name 'YurunaHostIOProviders' -Scope Global -ValueOnly).Remove('test.capability.click')
@@ -410,7 +410,7 @@ workload:
     It 'refuses a plan whose tapOn step needs an OCR engine this host lacks, naming it and the step' {
         Mock Test-OcrProviderAvailable -ModuleName Test.Capability { $false }
         Mock Get-EnabledOcrProvider -ModuleName Test.Capability { @('macos-vision') }
-        $cap = Test-CyclePlanCapability -SequencePath @($script:TapOnPlan) -HostType 'test.capability.click'
+        $cap = Test-CyclePlanCapability -SequencePath @($script:TapOnPlan) -HostPlatform 'test.capability.click'
         $cap.supported | Should -BeFalse
         $cap.ocrAvailable | Should -BeTrue -Because 'another provider is enabled, and that does not answer for tesseract'
         @($cap.missingHostIO).Count | Should -Be 0
@@ -422,7 +422,7 @@ workload:
     It 'passes when the engine is available' {
         Mock Test-OcrProviderAvailable -ModuleName Test.Capability { $true }
         Mock Get-EnabledOcrProvider -ModuleName Test.Capability { @('tesseract') }
-        $cap = Test-CyclePlanCapability -SequencePath @($script:TapOnPlan) -HostType 'test.capability.click'
+        $cap = Test-CyclePlanCapability -SequencePath @($script:TapOnPlan) -HostPlatform 'test.capability.click'
         $cap.supported | Should -BeTrue
         @($cap.missingOcrEngine).Count | Should -Be 0
     }
@@ -437,8 +437,8 @@ workload:
 
     It 'refuses a plan that clicks on a host with no pointer provider' {
         Mock Test-OcrProviderAvailable -ModuleName Test.Capability { $true }
-        $cap = Test-CyclePlanCapability -SequencePath @($script:TapOnPlan) -HostType 'test.capability.noclick'
-        @($cap.missingHostIO) | Should -Be @('Send-Click')
+        $cap = Test-CyclePlanCapability -SequencePath @($script:TapOnPlan) -HostPlatform 'test.capability.noclick'
+        @($cap.missingHostIO) | Should -Be @('Send-VMClick')
         @($cap.missingOcrEngine).Count | Should -Be 0
     }
 }
@@ -457,17 +457,17 @@ component:
   - action: tapOn
     label: "Next"
 workload:
-  - action: stopVm
-  - action: startVm
+  - action: stopVM
+  - action: startVM
 '@)
     }
     AfterAll { Remove-YurunaTestTempDir $script:KvmClickPlanRoot }
 
-    It 'reports Send-Click missing only where no pointer is registered' {
+    It 'reports Send-VMClick missing only where no pointer is registered' {
         Mock Test-OcrProviderAvailable -ModuleName Test.Capability { $true }
-        $kvm = Test-CyclePlanCapability -SequencePath @($script:KvmClickPlan) -HostType 'host.ubuntu.kvm'
-        Assert-False (@($kvm.missingHostIO) -ccontains 'Send-Click') "KVM lacked: $(@($kvm.missingHostIO) -join ', ')"
-        $none = Test-CyclePlanCapability -SequencePath @($script:KvmClickPlan) -HostType 'host.test.none'
-        Assert-True (@($none.missingHostIO) -ccontains 'Send-Click') "host.test.none lacked: $(@($none.missingHostIO) -join ', ')"
+        $kvm = Test-CyclePlanCapability -SequencePath @($script:KvmClickPlan) -HostPlatform 'host.ubuntu.kvm'
+        Assert-False (@($kvm.missingHostIO) -ccontains 'Send-VMClick') "KVM lacked: $(@($kvm.missingHostIO) -join ', ')"
+        $none = Test-CyclePlanCapability -SequencePath @($script:KvmClickPlan) -HostPlatform 'host.test.none'
+        Assert-True (@($none.missingHostIO) -ccontains 'Send-VMClick') "host.test.none lacked: $(@($none.missingHostIO) -join ', ')"
     }
 }

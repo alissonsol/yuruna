@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 428b5547-be6d-4937-a9cb-b0194579ce90
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -54,7 +54,7 @@ function Get-YurunaSingleFlightComparison {
     [CmdletBinding()]
     [OutputType([System.StringComparison])]
     param()
-    if ((Get-YurunaPlatformName) -eq 'linux') { return [StringComparison]::Ordinal }
+    if ((Get-YurunaOSName) -eq 'linux') { return [StringComparison]::Ordinal }
     return [StringComparison]::OrdinalIgnoreCase
 }
 
@@ -266,7 +266,7 @@ function Enter-YurunaSingleFlightLock {
             $handle = [System.IO.FileStream]::new(
                 $Path, [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
         } catch {
-            $kind = Get-YurunaIoFailureKind -Exception $_.Exception
+            $kind = Get-YurunaIOFailureKind -Exception $_.Exception
             $record.WaitedMs = $stopwatch.ElapsedMilliseconds
             if ($kind -ne 'sharing-violation') {
                 Write-Verbose "Enter-YurunaSingleFlightLock: opening '$Path' failed ($kind): $($_.Exception.Message)"
@@ -293,7 +293,7 @@ function Enter-YurunaSingleFlightLock {
             $Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
         $selfCheck = 'ineffective'
     } catch {
-        if ((Get-YurunaIoFailureKind -Exception $_.Exception) -eq 'sharing-violation') { $selfCheck = 'ok' }
+        if ((Get-YurunaIOFailureKind -Exception $_.Exception) -eq 'sharing-violation') { $selfCheck = 'ok' }
     } finally {
         if ($null -ne $probe) { try { $probe.Dispose() } catch { Write-Verbose "The lock probe could not be closed: $($_.Exception.Message)" } }
     }
@@ -357,7 +357,7 @@ function Enter-YurunaSingleFlightLock {
         } catch {
             # Diagnostics only: a write failure here must not be mistaken
             # for a failure to acquire a lock this call already holds.
-            $kind = Get-YurunaIoFailureKind -Exception $_.Exception
+            $kind = Get-YurunaIOFailureKind -Exception $_.Exception
             $record.MetadataReason = if ($kind -eq 'disk-full') { 'disk-full' } else { 'io-error' }
             Write-Verbose "Enter-YurunaSingleFlightLock: metadata write failed for '$Path': $($_.Exception.Message)"
         }
@@ -456,7 +456,7 @@ function Get-YurunaSingleFlightLockState {
             $text = $reader.ReadToEnd()
         }
     } catch {
-        $kind = Get-YurunaIoFailureKind -Exception $_.Exception
+        $kind = Get-YurunaIOFailureKind -Exception $_.Exception
         switch ($kind) {
             'sharing-violation' { $record.State = 'held'; $record.Reason = 'held-elsewhere' }
             'not-found'         { $record.State = 'absent'; $record.Reason = 'absent' }
@@ -652,7 +652,7 @@ function Get-YurunaSingleFlightLockQualification {
         [string]$Path,
         [ValidateSet('linux', 'macos', 'windows')][string]$Platform
     )
-    if (-not $Platform) { $Platform = Get-YurunaPlatformName }
+    if (-not $Platform) { $Platform = Get-YurunaOSName }
     $declared = @($script:SingleFlightLockQualifiedFileSystem[$Platform])
     $record = [ordered]@{
         Platform = $Platform; FileSystem = $null; DriveType = $null

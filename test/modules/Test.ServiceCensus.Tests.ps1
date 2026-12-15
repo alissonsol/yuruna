@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42875271-1829-42b3-b731-1d7a16616cfd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -46,8 +46,8 @@ BeforeAll {
     $script:Pwsh = (Get-Command -Name pwsh).Source
 
     $script:ForbiddenName = @('Get-VMIP', 'Get-VMState', 'Get-VMStateRecord', 'Get-RunningVMName', 'Get-VMName',
-        'Test-UtmctlResponsive', 'Invoke-UtmctlProbe', 'Test-VirtualizationResponsive', 'Get-YurunaServiceVMAddress',
-        'Get-UtmBridgedGuestIP', 'Get-UtmAgentReportedIP', 'Resolve-UtmGuestIPByMac', 'utmctl', 'osascript', 'Start-VM', 'Stop-VM')
+        'Test-UtmctlResponsive', 'Invoke-UtmctlProbe', 'Invoke-VirtualizationProbe', 'Get-YurunaServiceVMAddress',
+        'Get-UtmBridgedGuestIP', 'Get-UtmAgentReportedIP', 'Resolve-UtmGuestIPByMac', 'utmctl', 'osascript', 'Start-YurunaVM', 'Stop-YurunaVM')
 
     function New-CensusRoot {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Test fixture: builds private state under TestDrive only.')]
@@ -67,9 +67,9 @@ BeforeAll {
     }
 
     function Wait-ForFile {
-        param([string]$Path, [int]$TimeoutMilliseconds = 30000)
+        param([string]$Path, [int]$TimeoutMs = 30000)
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        while ($sw.ElapsedMilliseconds -lt $TimeoutMilliseconds) {
+        while ($sw.ElapsedMilliseconds -lt $TimeoutMs) {
             if ([System.IO.File]::Exists($Path)) { return $true }
             Start-Sleep -Milliseconds 50
         }
@@ -148,9 +148,9 @@ $json = ConvertTo-Json -InputObject $out -Compress
     }
 
     function Complete-CensusChild {
-        param($Child, [int]$TimeoutMilliseconds = 60000)
+        param($Child, [int]$TimeoutMs = 60000)
         if (-not [System.IO.File]::Exists($Child.Release)) { Set-Content -LiteralPath $Child.Release -Value 'go' }
-        if (-not $Child.Process.WaitForExit($TimeoutMilliseconds)) {
+        if (-not $Child.Process.WaitForExit($TimeoutMs)) {
             Stop-Process -ID $Child.Process.Id -Force -ErrorAction SilentlyContinue
             throw 'the disposable child did not finish in time'
         }
@@ -236,7 +236,7 @@ $json = ConvertTo-Json -InputObject $out -Compress
     $script:StashRoster = {
         param([int]$HealthPort)
         @([pscustomobject]@{ Key = 'stash'; Area = 'stash-service'; VMName = 'yuruna-stash-service'; DisplayName = 'Stash service'
-                HealthPort = $HealthPort; StartScript = 'Start-StashServiceVM.ps1'; StopScript = 'Stop-StashServiceVM.ps1' })
+                HealthPort = $HealthPort; StartScript = 'Start-StashVM.ps1'; StopScript = 'Stop-StashVM.ps1' })
     }
 }
 
@@ -321,7 +321,7 @@ Describe 'the census store' {
         # A read the deadline cut short is unreadable too, never corrupt.
         $readable = New-CensusRoot
         $null = Update-YurunaServiceCensusObservation -StateRoot $readable.StateRoot -Observation @([pscustomobject]@{ Key = 'stash'; VMName = 'yuruna-stash-service'; ProbeOutcome = 'refused' }) -Confirm:$false
-        $spent = New-YurunaDeadline -TotalMilliseconds 0
+        $spent = New-YurunaDeadline -TotalMs 0
         $late = Read-YurunaServiceCensus -StateRoot $readable.StateRoot -Deadline $spent
         $late.Reason | Should -Be 'unreadable'
         $late.Detail | Should -Be 'io-timeout'
@@ -587,7 +587,7 @@ Describe 'per-service operation locks' {
     It 'refuses an invalid key, a spent deadline and a missing root' {
         (Enter-YurunaServiceOperationLockSet -Key @('Stash!') -StateRoot $script:Env.StateRoot -Confirm:$false).Reason | Should -Be 'invalid-key'
         (Enter-YurunaServiceOperationLockSet -Key @() -StateRoot $script:Env.StateRoot -Confirm:$false).Reason | Should -Be 'invalid-key'
-        $spent = New-YurunaDeadline -TotalMilliseconds 0
+        $spent = New-YurunaDeadline -TotalMs 0
         (Enter-YurunaServiceOperationLockSet -Key @('stash') -Deadline $spent -StateRoot $script:Env.StateRoot -Confirm:$false).Reason | Should -Be 'deadline'
         (Enter-YurunaServiceOperationLockSet -Key @('stash') -StateRoot (Join-Path $TestDrive 'absent-root') -Confirm:$false).Reason | Should -Be 'root-unavailable'
     }
@@ -616,7 +616,7 @@ Describe 'per-service operation locks' {
         $child = Invoke-CensusChild -StateRoot $script:Env.StateRoot -Mode 'hold-start'
         try {
             Wait-ForFile -Path $child.Ready | Should -BeTrue
-            $stop = Enter-YurunaServiceOperation -Key 'stash' -VMName 'yuruna-stash-service' -Operation Stop -Script 'Stop-StashServiceVM.ps1' -WaitSeconds 1 -StateRoot $script:Env.StateRoot -Confirm:$false
+            $stop = Enter-YurunaServiceOperation -Key 'stash' -VMName 'yuruna-stash-service' -Operation Stop -Script 'Stop-StashVM.ps1' -WaitSeconds 1 -StateRoot $script:Env.StateRoot -Confirm:$false
             $stop.Proceed | Should -BeFalse
             $stop.Reason | Should -Be 'operation-busy'
             $stop.BusyDetail | Should -Match 'operation=start script=child-start pid=\d+'
@@ -820,9 +820,9 @@ Describe 'identity capture' {
         }
         Install-ForbiddenTrap
         try {
-            $plain = Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot -HostType 'host.macos.utm'
+            $plain = Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot -HostPlatform 'host.macos.utm'
             $script:Passive.ContextCalls.Count | Should -Be 0
-            $set = Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot -HostType 'host.macos.utm' -ResolveProvider
+            $set = Get-YurunaServiceVMIdentitySet -RuntimeDir $script:Env.RuntimeDir -StateRoot $script:Env.StateRoot -HostPlatform 'host.macos.utm' -ResolveProvider
             $stash = @($set.Rows | Where-Object Key -eq 'stash')[0]
             $stash.Provider.Kind | Should -Be 'utm'
             $stash.Provider.BundleMac | Should -Be 'AA:BB:CC:DD:EE:07'
@@ -1028,19 +1028,19 @@ Describe 'the passive census tick' {
 }
 
 Describe 'the capability table' {
-    It 'declares every host type, with a reason for every capability it withholds' {
-        foreach ($hostType in @('host.macos.utm', 'host.ubuntu.kvm', 'host.windows.hyper-v', 'host.other')) {
-            $c = Get-YurunaServiceCensusCapability -HostType $hostType
-            $c.HostType | Should -Be $hostType
+    It 'declares every host platform, with a reason for every capability it withholds' {
+        foreach ($hostPlatform in @('host.macos.utm', 'host.ubuntu.kvm', 'host.windows.hyper-v', 'host.other')) {
+            $c = Get-YurunaServiceCensusCapability -HostPlatform $hostPlatform
+            $c.HostPlatform | Should -Be $hostPlatform
             $c.EvidenceUsableForRepair | Should -Be ([bool]($c.StoreQualified -and $c.PassiveCorroborationQualified))
             if (-not $c.EvidenceUsableForRepair) { $c.UnavailableReason | Should -Not -BeNullOrEmpty }
         }
-        (Get-YurunaServiceCensusCapability -HostType 'host.ubuntu.kvm').StoreQualified | Should -BeTrue
-        (Get-YurunaServiceCensusCapability -HostType 'host.ubuntu.kvm').UnavailableReason | Should -Be 'no-passive-resolver'
-        (Get-YurunaServiceCensusCapability -HostType 'host.macos.utm').EvidenceUsableForRepair | Should -BeFalse
-        (Get-YurunaServiceCensusCapability -HostType 'host.macos.utm').UnavailableReason | Should -Be 'lock-contention-unverified-on-macos' -Because 'the store is the first capability macOS withholds'
-        (Get-YurunaServiceCensusCapability -HostType 'host.windows.hyper-v').EvidenceUsableForRepair | Should -BeFalse
-        (Get-YurunaServiceCensusCapability -HostType 'host.other').UnavailableReason | Should -Be 'unknown-host-type'
+        (Get-YurunaServiceCensusCapability -HostPlatform 'host.ubuntu.kvm').StoreQualified | Should -BeTrue
+        (Get-YurunaServiceCensusCapability -HostPlatform 'host.ubuntu.kvm').UnavailableReason | Should -Be 'no-passive-resolver'
+        (Get-YurunaServiceCensusCapability -HostPlatform 'host.macos.utm').EvidenceUsableForRepair | Should -BeFalse
+        (Get-YurunaServiceCensusCapability -HostPlatform 'host.macos.utm').UnavailableReason | Should -Be 'lock-contention-unverified-on-macos' -Because 'the store is the first capability macOS withholds'
+        (Get-YurunaServiceCensusCapability -HostPlatform 'host.windows.hyper-v').EvidenceUsableForRepair | Should -BeFalse
+        (Get-YurunaServiceCensusCapability -HostPlatform 'host.other').UnavailableReason | Should -Be 'unknown-host-type'
     }
 }
 
@@ -1068,7 +1068,7 @@ Describe 'static guarantees' {
     }
 
     It 'runs the beacon''s census tick inside the loop, beside the announce tick and in its own try' {
-        $beacon = Join-Path (Split-Path -Parent $script:CensusModule) 'Invoke-HostAddressBeacon.ps1'
+        $beacon = Join-Path (Split-Path -Parent $script:CensusModule) 'Start-HostAddressBeacon.ps1'
         $errors = $null
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($beacon, [ref]$null, [ref]$errors)
         @($errors).Count | Should -Be 0
@@ -1145,7 +1145,7 @@ Describe 'the beacon keeps announcing whatever the census does' -Skip:$IsWindows
         $homeDir = Join-Path $TestDrive 'home-ok'
         $runtime = Join-Path $TestDrive 'runtime-ok'
         $null = New-Item -ItemType Directory -Path $homeDir, $runtime -Force
-        $run = Invoke-BeaconRun -Script (Join-Path $script:RepoRoot 'test/modules/Invoke-HostAddressBeacon.ps1') -HomeDir $homeDir -RuntimeDir $runtime
+        $run = Invoke-BeaconRun -Script (Join-Path $script:RepoRoot 'test/modules/Start-HostAddressBeacon.ps1') -HomeDir $homeDir -RuntimeDir $runtime
         $run.Finished | Should -BeTrue
         $run.ExitCode | Should -Be 0
         $run.Output | Should -Match 'host service is gone|runner\.operator_ff5d44dc6a9f0d66'
@@ -1157,7 +1157,7 @@ Describe 'the beacon keeps announcing whatever the census does' -Skip:$IsWindows
         $homeDir = Join-Path $TestDrive 'home-broken'
         $runtime = Join-Path $TestDrive 'runtime-broken'
         $null = New-Item -ItemType Directory -Path $homeDir, $runtime -Force
-        $run = Invoke-BeaconRun -Script (Join-Path $script:Mirror 'test/modules/Invoke-HostAddressBeacon.ps1') -HomeDir $homeDir -RuntimeDir $runtime
+        $run = Invoke-BeaconRun -Script (Join-Path $script:Mirror 'test/modules/Start-HostAddressBeacon.ps1') -HomeDir $homeDir -RuntimeDir $runtime
         $run.Finished | Should -BeTrue
         $run.ExitCode | Should -Be 0
         $run.Output | Should -Match 'host service is gone|runner\.operator_ff5d44dc6a9f0d66'

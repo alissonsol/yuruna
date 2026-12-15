@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42da5cce-810b-4f7b-9c05-6d1901f4e6b4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@
     recycled onto an unrelated process.
 .DESCRIPTION
     Two halves:
-      * Test-PidFileIdentity (Test.YurunaDir) -- true only for a PowerShell
+      * Test-PidFileIdentity (Test.YurunaDirectory) -- true only for a PowerShell
         process whose StartTime predates the pidfile mtime; false for a
         non-PowerShell process, a process that started after the pidfile
         (recycled), a null process, or an unreadable pidfile/StartTime.
@@ -36,7 +36,7 @@
 # See https://yuruna.link/42d38664-000b for Pester 6.x suite execution.
 BeforeAll {
 $here = Split-Path -Parent $PSCommandPath
-Import-Module (Join-Path $here 'Test.YurunaDir.psm1') -Force
+Import-Module (Join-Path $here 'Test.YurunaDirectory.psm1') -Force
 Import-Module (Join-Path $here 'Test.Recovery.psm1')  -Force
 Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 $script:PidTempDir = New-YurunaTestTempDir -Prefix 'yuruna-pidtest'

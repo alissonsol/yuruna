@@ -1,7 +1,7 @@
 <#PSScriptInfo
 .GUID 42be47e1-a8ca-4869-85bf-16e98c15bb5d
 .LICENSEURI https://yuruna.link/license
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .BUILD 260927
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@ BeforeAll {
     Import-Module (Join-Path $script:Repo 'automation/Yuruna.Globalization.psm1') -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.Log.psm1') -Global -DisableNameChecking
-    Import-Module (Join-Path $PSScriptRoot 'Test.SequenceAction.psm1') -Global -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot 'Test.Action.psm1') -Global -DisableNameChecking
     foreach ($entry in @(
         @('host/ubuntu.kvm/modules/Yuruna.Host.psm1', 'Remove-KvmDomainDefinition'),
         @('host/ubuntu.kvm/modules/Yuruna.Host.psm1', 'Test-DriverNativeResultComplete'),
@@ -27,14 +27,14 @@ BeforeAll {
         @('host/macos.utm/modules/Yuruna.Host.psm1', 'Test-UtmBoundedResultComplete'),
         @('host/windows.hyper-v/modules/Yuruna.Host.psm1', 'Get-WindowsDefaultIPv4Route'),
         @('host/windows.hyper-v/modules/Yuruna.Host.psm1', 'Get-WindowsDefaultRoutePhysicalAdapter'),
-        @('test/modules/Test.ServiceVm.psm1', 'Get-ServiceVMBuildTimeout'),
-        @('test/modules/Test.ServiceVm.psm1', 'Invoke-ServiceVMBuilderProcess'),
-        @('test/modules/Test.ServiceVm.psm1', 'Invoke-YurunaServiceVMBuilderRun'),
-        @('test/modules/Test.ServiceVm.psm1', 'Invoke-YurunaServiceVMBuild'),
-        @('test/modules/Test.ServiceVm.psm1', 'Invoke-YurunaServiceVMFailureDiagnostic'),
+        @('test/modules/Test.ServiceGuest.psm1', 'Get-ServiceGuestBuildTimeoutSeconds'),
+        @('test/modules/Test.ServiceGuest.psm1', 'Invoke-ServiceVMBuilderProcess'),
+        @('test/modules/Test.ServiceGuest.psm1', 'Invoke-YurunaServiceVMBuilderRun'),
+        @('test/modules/Test.ServiceGuest.psm1', 'Invoke-YurunaServiceVMBuild'),
+        @('test/modules/Test.ServiceGuest.psm1', 'Invoke-YurunaServiceVMFailureDiagnostic'),
         @('test/modules/Test.HostCondition.Windows.psm1', 'Get-WindowsVhdxFilterIssue'),
         @('test/modules/Test.SequenceHandler.psm1', 'Restore-SequenceSnapshot'),
-        @('test/modules/Test.RunnerInnerLoop.psm1', 'Invoke-BoundedHostSystemDiagnostic')
+        @('test/modules/Test.InnerRunner.psm1', 'Invoke-BoundedHostSystemDiagnostic')
     )) {
         $function = Get-YurunaTestFunctionAst -Path (Join-Path $script:Repo $entry[0]) -FunctionName $entry[1]
         . ([scriptblock]::Create($function.Extent.Text))
@@ -85,10 +85,10 @@ Describe 'local review functional regressions' {
         $script:ClearedAddress = ''
         function Restore-VMDiskSnapshot { [CmdletBinding(SupportsShouldProcess)] [OutputType([bool])] param($VMName, $ID) [void]$ID; return $PSCmdlet.ShouldProcess($VMName, 'Fixture restore') }
         function Clear-ProvenGuestAddress { param($VMName) $script:ClearedAddress = $VMName }
-        function Start-VM { [CmdletBinding(SupportsShouldProcess)] [OutputType([string], [Collections.Specialized.OrderedDictionary])] param($VMName) $null = $PSCmdlet.ShouldProcess($VMName, 'Fixture start'); 'progress'; [ordered]@{ success = $false; errorMessage = 'start refused' } }
+        function Start-YurunaVM { [CmdletBinding(SupportsShouldProcess)] [OutputType([string], [Collections.Specialized.OrderedDictionary])] param($VMName) $null = $PSCmdlet.ShouldProcess($VMName, 'Fixture start'); 'progress'; [ordered]@{ success = $false; errorMessage = 'start refused' } }
         function Test-VMDiskSnapshot { param($VMName, $ID) [void]$VMName; [void]$ID; return $true }
-        function Test-SnapshotManifestMatch { param($VMName, $SnapshotID, $HostType) [void]$VMName; [void]$SnapshotID; [void]$HostType; return @{ Status = 'matched' } }
-        Restore-SequenceSnapshot -c @{ VMName = 'fixture-vm'; HostType = 'host.ubuntu.kvm' } -snapID 'fixture-snapshot' -WarningAction SilentlyContinue | Should -BeFalse
+        function Test-SnapshotManifestMatch { param($VMName, $SnapshotID, $HostPlatform) [void]$VMName; [void]$SnapshotID; [void]$HostPlatform; return @{ Status = 'matched' } }
+        Restore-SequenceSnapshot -c @{ VMName = 'fixture-vm'; HostPlatform = 'host.ubuntu.kvm' } -snapID 'fixture-snapshot' -WarningAction SilentlyContinue | Should -BeFalse
         $script:ClearedAddress | Should -Be 'fixture-vm'
     }
 
@@ -116,12 +116,12 @@ Describe 'shared local VM and service primitives' {
     }
     It 'preserves KVM service memory, MAC, reboot and guest-agent configuration' {
         $script:InstallArguments = @()
-        function Resolve-KvmOsVariant { param($Candidates) [void]$Candidates; return 'ubuntu26.04' }
+        function Resolve-KvmOSVariant { param($Candidates) [void]$Candidates; return 'ubuntu26.04' }
         # nproc is a Linux tool and the function refuses a host under four cores,
         # so the count is fixed instead of read from whichever host runs the case.
         function nproc { return '8' }
         function Invoke-BoundedNativeCommand { param($FilePath, $ArgumentList, $TimeoutSeconds) [void]$FilePath; [void]$TimeoutSeconds; $script:InstallArguments = $ArgumentList; return @{ Started = $true; ExitCode = 0; Stdout = ''; Stderr = '' } }
-        New-KvmServiceDomain -VMName 'review-domain' -DiskPath '/tmp/review-disk' -SeedPath '/tmp/review-seed' -NetworkName 'default' -MemoryMb 4096 -MacAddress '02:01:02:03:04:05' -Confirm:$false | Should -BeTrue
+        New-KvmServiceDomain -VMName 'review-domain' -DiskPath '/tmp/review-disk' -SeedPath '/tmp/review-seed' -NetworkName 'default' -MemoryMiB 4096 -MacAddress '02:01:02:03:04:05' -Confirm:$false | Should -BeTrue
         $joined = $script:InstallArguments -join ' '
         $joined | Should -Match '--memory 4096'
         $joined | Should -Match 'network=default,model=virtio,mac=02:01:02:03:04:05'
@@ -173,7 +173,7 @@ Describe 'shared local VM and service primitives' {
         [IO.File]::WriteAllText($builder, 'param($VMName, [switch]$AllowPseudoLocale) exit 23')
         function Test-YurunaServiceOperationCurrent { param($Context) [void]$Context; return $true }
         function Wait-VMRunning { param($VMName, $TimeoutSeconds) [void]$VMName; [void]$TimeoutSeconds; throw 'must not check running after a failed build' }
-        $result = Invoke-YurunaServiceVMBuild -BuilderPath $builder -HostType 'host.ubuntu.kvm' -VMName 'review-domain' -OperationContext @{} -Confirm:$false
+        $result = Invoke-YurunaServiceVMBuild -BuilderPath $builder -HostPlatform 'host.ubuntu.kvm' -VMName 'review-domain' -OperationContext @{} -Confirm:$false
         $result.Ok | Should -BeFalse
         $result.ExitCode | Should -Be 23
     }

@@ -32,9 +32,9 @@ var poolAdminCLIs = []string{
 	"pool/New-Pool.ps1",
 	"pool/Remove-Pool.ps1",
 	"pool/Set-PoolConfiguredState.ps1",
-	"pool/Add-HostToPool.ps1",
-	"pool/Remove-HostFromPool.ps1",
-	"pool/Move-PoolHostIdentity.ps1",
+	"pool/Add-PoolMembership.ps1",
+	"pool/Remove-PoolMembership.ps1",
+	"pool/Move-PoolMembership.ps1",
 	"pool/Set-PoolRepository.ps1",
 }
 
@@ -97,7 +97,7 @@ type EnvReport struct {
 	RepoDir             string `json:"repoDir"`
 	StateDir            string `json:"stateDir"`
 	AggregatorURL       string `json:"aggregatorUrl"`
-	HostID              string `json:"hostId"`
+	HostID              string `json:"hostID"`
 	ConfigurationGitURL string `json:"configurationRepositoryUrl"`
 	User                string `json:"user"`
 	PATH                string `json:"path"`

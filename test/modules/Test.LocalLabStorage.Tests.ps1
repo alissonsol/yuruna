@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42dda961-f475-4e81-85a3-3bc00118dd2d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -58,7 +58,7 @@ Describe 'Get-LocalLabStorageDefaultRoot' {
         $root = Get-LocalLabStorageDefaultRoot -RepoRoot $checkout
         $tier = New-LocalLabStorageTier -Kind $Kind -Root $root -LabFolder 'syzygy/example' `
             -Account "yuruna-$Kind" -Server "$Kind-server" -FolderName "yuruna.$Kind" -ShareName "yuruna.$Kind" `
-            -Platform (Get-LocalLabStoragePlatform) -DriveLetter 'w:'
+            -Platform (Get-LocalLabStorageOS) -DriveLetter 'w:'
         $expected = Join-Path -Path $root -ChildPath 'syzygy' -AdditionalChildPath @('example', "yuruna.$Kind")
         $tier.FolderPath | Should -BeExactly $expected
         $tier.ShareName | Should -BeExactly "yuruna.$Kind"
@@ -133,7 +133,7 @@ Describe 'Set-LocalLabStorageFolderAccess' {
         $script:searchGranted = $false
         $script:refuseSearchGrant = $false
         $script:localStorageCalls = [Collections.Generic.List[string]]::new()
-        Mock -ModuleName Test.LocalLabStorage Get-LocalLabStoragePlatform { $script:storagePlatform }
+        Mock -ModuleName Test.LocalLabStorage Get-LocalLabStorageOS { $script:storagePlatform }
         Mock -ModuleName Test.LocalLabStorage Invoke-LocalLabStorageNative {
             $script:localStorageCalls.Add(($ArgumentList -join '|'))
             if ($ArgumentList[0] -eq '-u' -and $ArgumentList[-1] -eq $script:restrictedParent -and -not $script:searchGranted) {
@@ -244,7 +244,7 @@ Describe 'Local lab redefinition selects which prior data reaches New-Lab' {
             param([string]$Source, [switch]$AcceptCopy, [switch]$Remote, [switch]$FailProvisioning)
 
             $folder = 'labs/new'
-            $platform = Get-LocalLabStoragePlatform
+            $platform = Get-LocalLabStorageOS
             $tier = New-LocalLabStorageTier -Kind 'pool' -Root $TestDrive -LabFolder $folder `
                 -Account 'yuruna-pool' -Server 'ypool-nas' -FolderName 'yuruna.pool' -ShareName 'yuruna.pool' `
                 -Platform $platform -DriveLetter 'y:'

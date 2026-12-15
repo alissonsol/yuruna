@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42cf1e3a-80ad-4ced-a52c-2fdc80833d43
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -51,8 +51,8 @@ Describe 'Get-OutputState returns a copy-safe WarningsBySection' {
     It 'isolates the returned WarningsBySection from live state (mutating the snapshot does not corrupt live)' {
         Reset-OutputState -Confirm:$false
         $null = Write-Section 'SecA'
-        $null = Write-Warn 'w1'
-        $null = Write-Warn 'w2'
+        $null = Write-InstallerWarning 'w1'
+        $null = Write-InstallerWarning 'w2'
 
         $snap = Get-OutputState
         Assert-Equal -Expected 2 -Actual $snap.WarningsBySection['SecA'].Count -Because 'the snapshot carries the live warnings'
@@ -70,7 +70,7 @@ Describe 'Get-OutputState returns a copy-safe WarningsBySection' {
     It 'preserves the recorded warnings in the copy' {
         Reset-OutputState -Confirm:$false
         $null = Write-Section 'SecB'
-        $null = Write-Warn 'only'
+        $null = Write-InstallerWarning 'only'
 
         $snap = Get-OutputState
         Assert-Equal -Expected 1     -Actual $snap.WarningsBySection['SecB'].Count -Because 'the copy carries the live data'

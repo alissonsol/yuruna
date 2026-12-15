@@ -25,7 +25,7 @@
     - stashKey renders a row as the bulk-delete API's field form, and propagates
       the same null a malformed permalink produces everywhere else;
     - guid spells a full host id 8-4-4-4-12 for display and passes anything else
-      through, so no dashed value can leak into a URL built from view.hostId;
+      through, so no dashed value can leak into a URL built from view.hostID;
     - a control proof in the URL fragment is spent once, at load, and is taken
       out of the address bar; a page with no fragment sends nothing;
     - Y.session reports a locked, unconfigured gate when the daemon cannot be
@@ -151,26 +151,26 @@ function loadWithHash(hash) {
   // (2) rawURL / downloadURL: a bad permalink yields null; a valid view is unchanged.
   assert.strictEqual(Y.rawURL(null), null, 'rawURL(null) -> null');
   assert.strictEqual(Y.rawURL({}), null, 'rawURL(no permalink) -> null');
-  assert.strictEqual(Y.rawURL({ hostId: 'h', permalink: 42 }), null, 'rawURL(non-string permalink) -> null');
-  assert.strictEqual(Y.rawURL({ hostId: 'h1', permalink: '/s/h1/2026/07/06/abc' }), '/raw/h1/2026/07/06/abc', 'rawURL(valid) unchanged');
+  assert.strictEqual(Y.rawURL({ hostID: 'h', permalink: 42 }), null, 'rawURL(non-string permalink) -> null');
+  assert.strictEqual(Y.rawURL({ hostID: 'h1', permalink: '/s/h1/2026/07/06/abc' }), '/raw/h1/2026/07/06/abc', 'rawURL(valid) unchanged');
   assert.strictEqual(Y.downloadURL(null), null, 'downloadURL(null) -> null');
-  assert.strictEqual(Y.downloadURL({ hostId: 'h1', permalink: '/s/h1/2026/07/06/abc' }), '/download/h1/2026/07/06/abc', 'downloadURL(valid) unchanged');
+  assert.strictEqual(Y.downloadURL({ hostID: 'h1', permalink: '/s/h1/2026/07/06/abc' }), '/download/h1/2026/07/06/abc', 'downloadURL(valid) unchanged');
   assert.strictEqual(Y.stashApiURL(null), null, 'stashApiURL(null) -> null');
-  assert.strictEqual(Y.stashApiURL({ hostId: 'h', permalink: 42 }), null, 'stashApiURL(non-string permalink) -> null');
-  assert.strictEqual(Y.stashApiURL({ hostId: 'h1', permalink: '/s/h1/2026/07/06/abc' }), '/api/stashes/h1/2026/07/06/abc', 'stashApiURL(valid) targets the REST endpoint');
+  assert.strictEqual(Y.stashApiURL({ hostID: 'h', permalink: 42 }), null, 'stashApiURL(non-string permalink) -> null');
+  assert.strictEqual(Y.stashApiURL({ hostID: 'h1', permalink: '/s/h1/2026/07/06/abc' }), '/api/stashes/h1/2026/07/06/abc', 'stashApiURL(valid) targets the REST endpoint');
 
   // (2b) stashKey: the same row as the bulk-delete body's field form, and the
   // same null for a row that cannot be addressed -- a stash named imprecisely
   // must never reach a request that destroys things.
-  assert.deepStrictEqual(plain(Y.stashKey({ hostId: 'h1', permalink: '/s/h1/2026/07/06/abc' })),
-    { hostId: 'h1', year: '2026', month: '07', day: '06', id: 'abc' }, 'stashKey(valid) is the API field form');
+  assert.deepStrictEqual(plain(Y.stashKey({ hostID: 'h1', permalink: '/s/h1/2026/07/06/abc' })),
+    { hostID: 'h1', year: '2026', month: '07', day: '06', id: 'abc' }, 'stashKey(valid) is the API field form');
   assert.strictEqual(Y.stashKey(null), null, 'stashKey(null) -> null');
-  assert.strictEqual(Y.stashKey({ hostId: 'h', permalink: 42 }), null, 'stashKey(non-string permalink) -> null');
-  assert.strictEqual(Y.stashKey({ hostId: 'h', permalink: '/s/h/2026/07' }), null, 'stashKey(short permalink) -> null');
+  assert.strictEqual(Y.stashKey({ hostID: 'h', permalink: 42 }), null, 'stashKey(non-string permalink) -> null');
+  assert.strictEqual(Y.stashKey({ hostID: 'h', permalink: '/s/h/2026/07' }), null, 'stashKey(short permalink) -> null');
 
   // (2c) guid renders a full host ID the way every operator-facing surface spells
   // one, and leaves anything that is not 32 hex alone -- the URL builders above
-  // are fed view.hostId itself, so a dashed value must never reach a request.
+  // are fed view.hostID itself, so a dashed value must never reach a request.
   assert.strictEqual(Y.guid('426d17ef0b88426b922180dad1a9e921'), '426d17ef-0b88-426b-9221-80dad1a9e921',
     'guid(32 hex) is spelled 8-4-4-4-12');
   assert.strictEqual(Y.guid('426d17ef-0b88-426b-9221-80dad1a9e921'), '426d17ef-0b88-426b-9221-80dad1a9e921',

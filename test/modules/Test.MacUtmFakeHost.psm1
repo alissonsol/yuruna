@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d9bcb8-2e31-4e63-94f1-fc3ab0b50782
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -396,7 +396,7 @@ function New-MacUtmFakeHost {
     <#
     .SYNOPSIS
         Build a fake macOS/UTM host under -Root: stand-in tools, state, a
-        private home, and the UTM preference plist Rename-VM edits.
+        private home, and the UTM preference plist Rename-YurunaVM edits.
     .PARAMETER Root
         Private directory; created, and owned by the caller's test.
     .PARAMETER Uid

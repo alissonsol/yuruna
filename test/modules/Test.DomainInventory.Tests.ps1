@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42fa3c81-6d07-4b29-95e8-1c04a7b6f2d3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -47,7 +47,7 @@ $here = Split-Path -Parent $PSCommandPath
 Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
-$script:Tool = Join-Path $script:RepoRoot 'tools/Invoke-DomainInventory.ps1'
+$script:Tool = Join-Path $script:RepoRoot 'tools/Get-TranslationInventory.ps1'
 $script:Path = Join-Path $script:RepoRoot 'globalization/manifests/domain-inventory.json'
 $script:ProjectRoot = Join-Path (Split-Path -Parent $script:RepoRoot) 'yuruna-project'
 
@@ -189,7 +189,7 @@ Describe 'the inventory measures the tree it ships with' {
         $allowed = [Math]::Max(50, [int]($recorded * 0.02))
 
         Assert-True ($drift -le $allowed) `
-            "the tree now holds $now candidates and the inventory records $recorded (drift $drift, allowed $allowed); re-record with tools/Invoke-DomainInventory.ps1 -Update"
+            "the tree now holds $now candidates and the inventory records $recorded (drift $drift, allowed $allowed); re-record with tools/Get-TranslationInventory.ps1 -Update"
     }
 
     It 'is byte-current for a staged release gate' {

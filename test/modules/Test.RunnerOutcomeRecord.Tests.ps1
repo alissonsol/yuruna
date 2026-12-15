@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f816f3-f8fb-4c0a-84b9-8070c8990937
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -41,7 +41,7 @@ $here = Split-Path -Parent $PSCommandPath
 Import-Module (Join-Path $here '../../automation/Yuruna.Common.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $here 'Test.StateFile.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $here 'Test.RecoveryContract.psm1') -Force -Global -DisableNameChecking
-Import-Module (Join-Path $here 'Test.RunnerOuterLoop.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path $here 'Test.OuterRunner.psm1') -Force -DisableNameChecking
 
 $script:Generation = ('c' * 32) + ':4'
 
@@ -150,14 +150,14 @@ Describe 'Invoke-OuterCycleDispatch scores a cycle only from a valid outcome rec
         # in the module's scope, where this test's script variables are not.
         $env:OUTREC_FIXTURE_TEXT = ''
         $env:OUTREC_FIXTURE_EXIT = '0'
-        Mock -ModuleName Test.RunnerOuterLoop Start-Process {
+        Mock -ModuleName Test.OuterRunner Start-Process {
             if ($env:OUTREC_FIXTURE_TEXT) {
                 Set-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'runner.cycle.outcome.json') -Value $env:OUTREC_FIXTURE_TEXT -Encoding utf8 -NoNewline
             }
             [pscustomobject]@{ Id = $PID; HasExited = $true; ExitCode = [int]$env:OUTREC_FIXTURE_EXIT }
         }
-        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { }
-        Mock -ModuleName Test.RunnerOuterLoop Write-Warning { }
+        Mock -ModuleName Test.OuterRunner Write-OuterLog { }
+        Mock -ModuleName Test.OuterRunner Write-Warning { }
         $script:State = @{ CycleScript = $script:CycleScript; PwshExe = 'pwsh'; ShutdownState = @{ Requested = $false }; CycleGeneration = $script:Generation }
     }
     AfterEach {
@@ -195,7 +195,7 @@ Describe 'Invoke-OuterCycleDispatch scores a cycle only from a valid outcome rec
     It 'reads the exit code of an early crash from a process object that opens its handle only when asked' {
         # Windows Start-Process -PassThru hands back a Process without a handle;
         # its ExitCode is unreadable after exit unless Handle was read first.
-        Mock -ModuleName Test.RunnerOuterLoop Start-Process {
+        Mock -ModuleName Test.OuterRunner Start-Process {
             $process = [pscustomobject]@{ Id = $PID; HasExited = $true; HandleOpened = $false }
             $process | Add-Member -MemberType ScriptProperty -Name Handle -Value { $this.HandleOpened = $true; [IntPtr]::new(1) }
             $process | Add-Member -MemberType ScriptProperty -Name ExitCode -Value { if ($this.HandleOpened) { 3 } else { $null } }
@@ -212,7 +212,7 @@ Describe 'Invoke-OuterCycleDispatch scores a cycle only from a valid outcome rec
         $r.ExitCode | Should -Be (Get-UnrecordedOutcomeExitCode)
         $r.OutcomeReason | Should -Be 'missing'
         $r.CycleGeneration | Should -Be $script:Generation
-        Should -Invoke -CommandName Write-Warning -ModuleName Test.RunnerOuterLoop -Scope It
+        Should -Invoke -CommandName Write-Warning -ModuleName Test.OuterRunner -Scope It
     }
     It 'does not score a clean exit with a malformed record as a pass, and keeps the record' {
         $env:OUTREC_FIXTURE_TEXT = '{"outcome":"completed","exitCo'
@@ -238,14 +238,14 @@ Describe 'Invoke-OuterCycleDispatch scores a cycle only from a valid outcome rec
         (Invoke-OuterCycleDispatch -State $script:State -Cycle 4).Outcome | Should -Be 'completed'
     }
     It 'keeps a failing exit code when a long-running cycle left no record' {
-        InModuleScope Test.RunnerOuterLoop { $script:CycleAbortSeconds = 0 }
+        InModuleScope Test.OuterRunner { $script:CycleAbortSeconds = 0 }
         try {
             $env:OUTREC_FIXTURE_EXIT = '3'
             $r = Invoke-OuterCycleDispatch -State $script:State -Cycle 4
             $r.Outcome | Should -Be 'outcome-unrecorded'
             $r.ExitCode | Should -Be 3 -Because 'the failure was real whether or not it was recorded'
         } finally {
-            InModuleScope Test.RunnerOuterLoop { $script:CycleAbortSeconds = 30 }
+            InModuleScope Test.OuterRunner { $script:CycleAbortSeconds = 30 }
         }
     }
     It 'still reads a child that died young without a record as an aborted cycle, not an unrecorded one' {
@@ -272,9 +272,9 @@ Describe 'Publish-CycleOutcomeRecord' {
         $r = Read-CycleOutcomeRecord -Path $script:File -ExpectedGeneration $script:Generation
         $r.Valid | Should -BeTrue
         $r.PoolCycleSettings['automaticRepair'] | Should -BeOfType [System.Collections.IDictionary]
-        $policy = InModuleScope Test.RunnerOuterLoop -Parameters @{ Snapshot = $r.PoolCycleSettings } {
+        $policy = InModuleScope Test.OuterRunner -Parameters @{ Snapshot = $r.PoolCycleSettings } {
             param($Snapshot)
-            Get-OuterAutoRemediation -ConfigPath (Join-Path ([IO.Path]::GetTempPath()) 'no-such-config.yml') -PoolCycleOverride (Get-OuterPoolPolicySnapshot -State @{ PoolCycleOverride = $Snapshot })
+            Get-OuterAutomaticRepair -ConfigPath (Join-Path ([IO.Path]::GetTempPath()) 'no-such-config.yml') -PoolCycleOverride (Get-OuterPoolPolicySnapshot -State @{ PoolCycleOverride = $Snapshot })
         }
         $policy.Enabled | Should -BeTrue -Because 'the pool turned recovery on, over the local default'
         $policy.MaxAttempts | Should -Be 3
@@ -287,9 +287,9 @@ Describe 'Publish-CycleOutcomeRecord' {
     }
     It 'decides repairs at every resident site with the recorded pool override' {
         # The early end of the pause, the recovery probe and the repairs before it.
-        $text = Get-Content -Raw -LiteralPath (Join-Path $here 'Test.RunnerOuterLoop.psm1')
-        ([regex]::Matches($text, [regex]::Escape('Get-OuterAutoRemediation -ConfigPath $State.ConfigPath -PoolCycleOverride (Get-OuterPoolPolicySnapshot -State $State)'))).Count | Should -Be 3
-        ([regex]::Matches($text, 'Get-OuterAutoRemediation -ConfigPath \$State\.ConfigPath\s*$', 'Multiline')).Count | Should -Be 0
+        $text = Get-Content -Raw -LiteralPath (Join-Path $here 'Test.OuterRunner.psm1')
+        ([regex]::Matches($text, [regex]::Escape('Get-OuterAutomaticRepair -ConfigPath $State.ConfigPath -PoolCycleOverride (Get-OuterPoolPolicySnapshot -State $State)'))).Count | Should -Be 3
+        ([regex]::Matches($text, 'Get-OuterAutomaticRepair -ConfigPath \$State\.ConfigPath\s*$', 'Multiline')).Count | Should -Be 0
     }
     It 'records the cycle''s own verdict and returns its exit code unchanged' -TestCases @(
         @{ Outcome = 'completed'; Code = 0 }, @{ Outcome = 'completed'; Code = 3 }, @{ Outcome = 'pull-error'; Code = 0 }

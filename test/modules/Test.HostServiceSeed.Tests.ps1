@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ad60ed-84b4-4a47-b987-ba4697aa06f2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,7 +21,7 @@
     Every guest seed takes the host-service port from one place, and that
     place behaves the way the seeds assume it does.
 .DESCRIPTION
-    A New-VM.ps1 bakes the host-service address into its guest seed, so
+    A New-GuestVM.ps1 bakes the host-service address into its guest seed, so
     every one of them had to answer the same question: which port. Each
     answered it in its own copy of default-8080-then-read-the-config, and the
     copies drifted along four axes -- the variable holding the result, the
@@ -31,7 +31,7 @@
     the mtime-and-hash cache and re-parsed test.config.yml on every build.
 
     The rule here is that a guest builder does not read that config itself.
-    Naming either the config path or the hostService key inside a New-VM.ps1
+    Naming either the config path or the hostService key inside a New-GuestVM.ps1
     means a fifth copy has started, which is how the previous ones appeared.
 
     The behavior tests pin what the seeds depend on. A guest that cannot read
@@ -53,7 +53,7 @@ BeforeAll {
 
     $script:RepoRoot = $repoRoot
     $script:NewVMScripts = @(
-        Get-ChildItem -Path (Join-Path $repoRoot 'host') -Recurse -Filter 'New-VM.ps1' |
+        Get-ChildItem -Path (Join-Path $repoRoot 'host') -Recurse -Filter 'New-GuestVM.ps1' |
             Sort-Object FullName)
 
     $script:SavedConfigEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_CONFIG_PATH'
@@ -69,7 +69,7 @@ AfterAll {
 }
 
 Describe 'guest builders take the host-service port from one place' {
-    It 'finds the guest New-VM.ps1 set' {
+    It 'finds the guest New-GuestVM.ps1 set' {
         Assert-True ($script:NewVMScripts.Count -ge 20) `
             "expected the full guest set, found $($script:NewVMScripts.Count)"
     }

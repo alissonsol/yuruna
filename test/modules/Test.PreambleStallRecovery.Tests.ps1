@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 425d1ef1-c9ad-47cc-8b78-45a0c1156135
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -49,7 +49,7 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $here 'Test.StateFile.psm1')               -Force -DisableNameChecking
-    Import-Module (Join-Path $here 'Test.RunnerOuterLoop.psm1')         -Force -DisableNameChecking
+    Import-Module (Join-Path $here 'Test.OuterRunner.psm1')         -Force -DisableNameChecking
 
     $script:Pwsh = (Get-Process -ID $PID).Path
     if (-not $script:Pwsh) { $script:Pwsh = 'pwsh' }
@@ -195,8 +195,8 @@ Describe 'Invoke-BoundedNativeCommand' {
             $sw.ElapsedMilliseconds | Should -BeLessThan 2750
             Should -Invoke -ModuleName Yuruna.Common Invoke-BoundedNativeTreeKill -Times 1 -Exactly
         } finally {
-            if ($r -and $r.ProcessId -gt 0) {
-                $survivor = Get-Process -ID $r.ProcessId -ErrorAction SilentlyContinue
+            if ($r -and $r.ProcessID -gt 0) {
+                $survivor = Get-Process -ID $r.ProcessID -ErrorAction SilentlyContinue
                 if ($survivor -and $survivor.ProcessName -eq 'sleep') { $survivor.Kill() }
             }
         }
@@ -324,19 +324,19 @@ exit 0
             $marker = Join-Path $dir 'ran.marker'
             $tick  = [ref]1000L
             $clock = { $tick.Value }.GetNewClosure()
-            $deadline = New-YurunaDeadline -TotalMilliseconds 500 -ClockTicks $clock
+            $deadline = New-YurunaDeadline -TotalMs 500 -ClockTicks $clock
             $r = Invoke-BoundedNativeCommand -FilePath 'bash' -ArgumentList @('-c', "touch '$marker'") -TimeoutSeconds 30 -Deadline $deadline
             $r.DeadlineExhausted | Should -Be $true
             $r.Started           | Should -Be $false
             $r.TimedOut          | Should -Be $false -Because 'a call that was never issued must not read as a tool that failed to answer'
             $r.ExitCode          | Should -Be -1
-            $r.ProcessId         | Should -Be 0
+            $r.ProcessID         | Should -Be 0
             [IO.File]::Exists($marker) | Should -Be $false
         } finally { Remove-YurunaTestTempDir $dir }
     }
 
     It 'caps the call at the deadline''s remaining time when that is shorter than TimeoutSeconds' {
-        $deadline = New-YurunaDeadline -TotalMilliseconds 2000
+        $deadline = New-YurunaDeadline -TotalMs 2000
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $r  = Invoke-BoundedNativeCommand -FilePath 'sleep' -ArgumentList @('30') -TimeoutSeconds 60 -Deadline $deadline
         $sw.Stop()
@@ -363,8 +363,8 @@ exit 0
         } else {
             Invoke-BoundedNativeCommand -FilePath 'bash' -ArgumentList @('-c', 'echo $$') -TimeoutSeconds 10
         }
-        $r.ProcessId | Should -BeGreaterThan 0
-        [int]($r.StdOut.Trim()) | Should -Be $r.ProcessId
+        $r.ProcessID | Should -BeGreaterThan 0
+        [int]($r.StdOut.Trim()) | Should -Be $r.ProcessID
         (Test-BoundedNativeResultComplete -Result $r) | Should -Be $true
     }
 
@@ -521,7 +521,7 @@ Describe 'Update-RunnerFaultStatus' {
             }
             $null = Update-RunnerFaultStatus -RuntimeDir $dir -RunnerState 'fault' -FailureClass 'config_gate_failed' -Confirm:$false
             $doc = Get-Content -Raw -LiteralPath $statusPath | ConvertFrom-Json -AsHashtable
-            $doc.hostId | Should -Be $hostID
+            $doc.hostID | Should -Be $hostID
             $doc.runnerFault.failureClass | Should -Be 'config_gate_failed'
             $doc['cycleStartTimeUtc'] | Should -BeNullOrEmpty
             $doc['startedAt'] | Should -BeNullOrEmpty
@@ -551,7 +551,7 @@ Describe 'Update-RunnerFaultStatus' {
             $doc.runnerFault.failureClass | Should -Be 'config_gate_failed'
             $doc.overallStatus | Should -Be 'unknown'
             $doc.Contains('cycle') | Should -BeFalse
-            $doc.Contains('hostId') | Should -BeFalse
+            $doc.Contains('hostID') | Should -BeFalse
             @($doc.history).Count | Should -Be 0
         } finally { Remove-YurunaTestTempDir $dir }
     }

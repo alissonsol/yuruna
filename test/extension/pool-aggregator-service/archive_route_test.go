@@ -24,7 +24,7 @@ const (
 	testArchiveCycle = "000123.2026-08-16.14-22-08." + testArchiveHost
 )
 
-// newArchiveFixture builds <root>/<hostId>/cycles/<cycle>/ with one artifact,
+// newArchiveFixture builds <root>/<hostID>/cycles/<cycle>/ with one artifact,
 // committing it with the sentinel unless committed is false.
 func newArchiveFixture(t *testing.T, committed bool) (root string, state *poolState) {
 	t.Helper()

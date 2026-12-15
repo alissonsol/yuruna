@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b8405a-5067-4b26-aad4-fe6a74c84f58
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,7 +26,7 @@
     closed and stand-ins for sudo and git first on PATH, in a scratch home,
     state folder and checkout; every case ends at a refusal before anything
     is installed, so the run changes nothing on the host. The record each
-    refusal writes is read back. install/windows.hyper-v.ps1 is run the same
+    refusal writes is read back. install/Install-YurunaHyperVHost.ps1 is run the same
     way on its paths that end before the Windows-only preflight. What a
     refusal cannot reach (the checkout regions, the prompts, the windows,
     the holds) is held to its gate by reading the source: every git command
@@ -63,7 +63,7 @@ $repoRoot = (Resolve-Path (Join-Path -Path $here -ChildPath '..' -AdditionalChil
 Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
 $script:KvmInstaller = Join-Path $repoRoot 'install/ubuntu.kvm.sh'
-$script:WindowsInstaller = Join-Path $repoRoot 'install/windows.hyper-v.ps1'
+$script:WindowsInstaller = Join-Path $repoRoot 'install/Install-YurunaHyperVHost.ps1'
 $script:KvmLines = [IO.File]::ReadAllLines($script:KvmInstaller)
 $script:ScratchBase = New-YurunaTestTempDir -Prefix 'install-unattended'
 $script:Spawned = [System.Collections.Generic.List[System.Diagnostics.Process]]::new()
@@ -970,7 +970,7 @@ uname() { echo arm64; }
     }
 }
 
-Describe 'install/windows.hyper-v.ps1 -Unattended' {
+Describe 'install/Install-YurunaHyperVHost.ps1 -Unattended' {
     BeforeAll {
         $script:WindowsAst = Get-YurunaTestFileAst -Path $script:WindowsInstaller
 
@@ -982,7 +982,7 @@ Describe 'install/windows.hyper-v.ps1 -Unattended' {
         # state the functions read set as an unattended run sets them.
         function Invoke-WindowsRecordFunction {
             param([Parameter(Mandatory)][scriptblock]$Body, [object[]]$ArgumentList = @(), [hashtable]$State = @{})
-            $names = @('Write-Step', 'Write-Die', 'Stop-InstallRefused', 'Write-InstallationResult', 'Resolve-InstallLogPath')
+            $names = @('Write-Step', 'Write-InstallerError', 'Stop-InstallRefused', 'Write-InstallationResult', 'Resolve-InstallLogPath')
             $definitions = @($script:WindowsAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -in $names }.GetNewClosure(), $true))
             Assert-Equal $names.Count $definitions.Count 'fixture sanity: each record function is defined once'
             $root = Join-Path $script:ScratchBase ('r-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
@@ -1016,7 +1016,7 @@ Describe 'install/windows.hyper-v.ps1 -Unattended' {
 
     It 'declares the unattended switches and carries the marker the install step reads' {
         $names = @($script:WindowsAst.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
-        foreach ($name in @('Unattended', 'UpgradePowerShell', 'RequestId', 'Attempt', 'YurunaDir')) { Assert-True ($names -contains $name) "-$name is declared" }
+        foreach ($name in @('Unattended', 'UpgradePowerShell', 'RequestID', 'Attempt', 'YurunaDir')) { Assert-True ($names -contains $name) "-$name is declared" }
         Assert-True (([IO.File]::ReadAllLines($script:WindowsInstaller)) -contains '$script:YurunaUnattendedProtocolVersion = 1') 'the marker names the unattended contract'
     }
 

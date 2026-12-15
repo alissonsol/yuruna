@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b76467-f8fe-4947-8d67-c0052ebd3b61
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Stop the download agent, pool control, stash, and caching proxy VMs,
+    Stop the download agent, pool control, stash, and cache VMs,
     then the config, Syzygy, and host services.
 .DESCRIPTION
     Runs the sibling service scripts sequentially in the listed order. Resolves
@@ -53,18 +53,18 @@ if ($WhatIfPreference) {
     $stopParameters.WhatIf = $true
 } else {
     Import-Module (Join-Path $PSScriptRoot '../modules/Test.HostDetection.psm1') -DisableNameChecking -Verbose:$false
-    $hostType = Get-HostType
+    $hostPlatform = Get-HostPlatform
     # On KVM the inventory read below needs the libvirt group, which a fresh
     # membership does not grant an already-running shell. The relaunch runs
     # non-interactively; this script prompts for nothing itself.
-    Invoke-LibvirtGroupReExecIfNeeded -HostType $hostType -ScriptPath $PSCommandPath -BoundParameters $PSBoundParameters
-    $active = @(Get-SyzygyActiveServiceVM -RepoRoot $repoRoot -HostType $hostType)
+    Invoke-LibvirtGroupReExecIfNeeded -HostPlatform $hostPlatform -ScriptPath $PSCommandPath -BoundParameters $PSBoundParameters
+    $active = @(Get-SyzygyActiveServiceVM -RepoRoot $repoRoot -HostPlatform $hostPlatform)
     $targets = @(foreach ($deployment in $targets) {
         $activeRole = @($active | Where-Object Key -CEQ $deployment.Key)
         if ($activeRole.Count) { $activeRole } else { $deployment }
     })
 }
 # --- REGION: Stop the service VMs
-Invoke-SyzygyServiceVMStop -RepoRoot $repoRoot -Target $targets -StopParameters $stopParameters
+Remove-SyzygyServiceVM -RepoRoot $repoRoot -Target $targets -StopParameters $stopParameters
 # --- REGION: Stop the local services
 Stop-SyzygyLocalService -RepoRoot $repoRoot -StopParameters $stopParameters

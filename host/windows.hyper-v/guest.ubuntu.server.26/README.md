@@ -16,14 +16,14 @@ From `yuruna\host\windows.hyper-v\guest.ubuntu.server.26` in
 elevated PowerShell:
 
 ```
-.\Get-Image.ps1
+.\Initialize-GuestImage.ps1
 ```
 
 ## For each VM
 
 ```
-.\New-VM.ps1                       # default ubuntu-server01
-.\New-VM.ps1 -VMName myhost
+.\New-GuestVM.ps1                       # default ubuntu-server01
+.\New-GuestVM.ps1 -VMName myhost
 ```
 
 Start from Hyper-V Manager. Autoinstall is fully unattended
@@ -51,6 +51,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../README.md)

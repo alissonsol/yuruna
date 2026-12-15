@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4290efe6-0b47-4573-a67c-44f74ba35a69
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -188,7 +188,7 @@ image stem, which no guest folder owns. Recorded, not cleared.
 '@
     }
     @{
-        File = 'test/modules/Test.DownloadAgentService.psm1'; Function = ''; Max = 1
+        File = 'test/modules/Test.DownloadAgent.psm1'; Function = ''; Max = 1
         Reason = @'
 Test.ExtensionService carries the marker layer these thin wrappers rename.
 Recorded, not cleared.
@@ -197,7 +197,7 @@ Recorded, not cleared.
     @{
         File = 'test/modules/Test.HostCondition.Windows.psm1'; Function = 'Set-WindowsHostConditionSet'; Max = 1
         Reason = @'
-Loads Test.StatusFirewall so host setup applies the same create/enable/rebuild
+Loads Test.HostServiceFirewall so host setup applies the same create/enable/rebuild
 rule the host service self-heals with. Recorded, not cleared.
 '@
     }
@@ -218,7 +218,7 @@ not cleared.
 '@
     }
     @{
-        File = 'test/modules/Test.ServiceVm.psm1'; Function = ''; Max = 1
+        File = 'test/modules/Test.ServiceGuest.psm1'; Function = ''; Max = 1
         Reason = @'
 Test.ExtensionService supplies the extension half of the service-VM roster. This
 module is loaded on its own by the reboot sweep, where an empty roster is the
@@ -226,16 +226,16 @@ failure that matters. Recorded, not cleared.
 '@
     }
     @{
-        File = 'test/modules/Test.Start-GuestOS.psm1'; Function = ''; Max = 1
+        File = 'test/modules/Test.GuestStartup.psm1'; Function = ''; Max = 1
         Reason = @'
-Test.YurunaDir for the log-directory helpers. The Test.SequenceEngine import
+Test.YurunaDirectory for the log-directory helpers. The Test.SequenceEngine import
 directly below it passes -Global and says why. Recorded, not cleared.
 '@
     }
     @{
-        File = 'test/modules/Test.Start-GuestWorkload.psm1'; Function = ''; Max = 1
+        File = 'test/modules/Test.GuestWorkload.psm1'; Function = ''; Max = 1
         Reason = @'
-Test.YurunaDir for the log-directory helpers, the same shape as its sibling
+Test.YurunaDirectory for the log-directory helpers, the same shape as its sibling
 dispatcher. Recorded, not cleared.
 '@
     }
@@ -657,8 +657,8 @@ $script:CallerHeldPair = @(
     @{
         Wrapper    = 'automation/Yuruna.HostRedirect.psm1'
         Dependency = 'automation/Yuruna.Common.psm1'
-        Probe      = 'Test-IsAdministrator'
-        Call       = '(Test-IsAdministrator) -is [bool]'
+        Probe      = 'Test-AdministratorAccess'
+        Call       = '(Test-AdministratorAccess) -is [bool]'
         Publishes  = $false
         Reloads    = $false
     }
@@ -666,7 +666,7 @@ $script:CallerHeldPair = @(
         Wrapper    = 'automation/Yuruna.Resource.psm1'
         Dependency = 'automation/Yuruna.Retry.psm1'
         Probe      = 'Invoke-WithYurunaRetry'
-        Call       = '(Get-YurunaRetryBackoff -BaseDelay 3 -MaxDelay 3 -JitterFraction 0) -eq 3'
+        Call       = '(Get-YurunaRetryBackoffSeconds -BaseDelaySeconds 3 -MaxDelaySeconds 3 -JitterFraction 0) -eq 3'
         Publishes  = $true
         Reloads    = $true
     }

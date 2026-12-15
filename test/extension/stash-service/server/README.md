@@ -98,10 +98,10 @@ sudo systemctl disable --now ssh
 # 2. Allow non-root binding of port 22 (or run the daemon as root).
 sudo setcap 'cap_net_bind_service=+ep' /usr/local/bin/stash-service
 
-# 3. Launch. --share-folder (the mounted stash storage, <stashStorageMountPoint>/stash/<hostId>)
+# 3. Launch. --share-folder (the mounted stash storage, <stashStorageMountPoint>/stash/<hostID>)
 #    is required; the metadata index and offline buffer default to
 #    /var/lib/stash-service/{metadata,buffer} on the VM's local disk.
-/usr/local/bin/stash-service --share-folder /mnt/ystash-nas/stash/<hostId>
+/usr/local/bin/stash-service --share-folder /mnt/ystash-nas/stash/<hostID>
 ```
 
 Logs go to stderr; journald captures them under the `stash-service.service`
@@ -144,13 +144,13 @@ view, delete). The JSON API it consumes:
 |---|---|---|
 | GET | `/healthz` | liveness (`ok`) |
 | GET | `/api/stashes` | list/search the pool-wide view (`q`,`id`,`username`,`filename`,`path`,`class`,`status`,`host`,`from`,`to`,`sort`,`dir`,`limit`,`offset`) |
-| GET | `/api/stashes/{hostId}/{y}/{m}/{d}/{id}` | one stash's metadata |
+| GET | `/api/stashes/{hostID}/{y}/{m}/{d}/{id}` | one stash's metadata |
 | GET | `/api/stashes/{...}/{id}/archive` | ZIP entry listing |
-| GET | `/raw/{hostId}/{y}/{m}/{d}/{id}` | bytes, inline (safety headers; active content served as text) |
+| GET | `/raw/{hostID}/{y}/{m}/{d}/{id}` | bytes, inline (safety headers; active content served as text) |
 | GET | `/download/{...}` | bytes, attachment |
 | POST | `/api/stashes` | create (multipart `files`/`text`/`title`/`author`, urlencoded, or JSON) |
-| DELETE | `/api/stashes/{hostId}/{...}` | delete one stash, on any host -- **gated** |
-| POST | `/api/stashes/delete` | delete a selection: `{"stashes":[{hostId,year,month,day,id}]}` -> per-stash verdicts -- **gated** |
+| DELETE | `/api/stashes/{hostID}/{...}` | delete one stash, on any host -- **gated** |
+| POST | `/api/stashes/delete` | delete a selection: `{"stashes":[{hostID,year,month,day,id}]}` -> per-stash verdicts -- **gated** |
 | GET | `/api/session` | which ways through the delete gate exist, and whether this browser is through one |
 | POST | `/api/login` | exchange the dashboard's 6-character Lab token for a session |
 | POST | `/api/unlock-proof` | exchange a dashboard control proof for a session |
@@ -158,7 +158,7 @@ view, delete). The JSON API it consumes:
 | GET | `/api/host?host=<id>` | best-effort resolution of a host ID to its stash UI through the pool aggregator |
 | GET | `/api/hostinfo` | host ID, version, this daemon's own IPs |
 | GET | `/api/share` | whether the stash folder sits on the network share (`mounted`), read from the mount table |
-| GET | `/v/{id}` | short URL: 302 to the canonical `/s/{hostId}/{y}/{m}/{d}/{id}` permalink |
+| GET | `/v/{id}` | short URL: 302 to the canonical `/s/{hostID}/{y}/{m}/{d}/{id}` permalink |
 | GET | `/{id}` | the same redirect without the prefix, so `http://yuruna-stash-service/h775` opens the stash. A single-segment wildcard and the catch-all of last resort: every literal route above is more specific and still wins, and a segment that is not an id 404s |
 
 Flags (defaults): `--http-addr` (`0.0.0.0:80`, empty disables the UI),
@@ -172,7 +172,7 @@ grace: a re-announce is also how a renumbered service reports its new address.
 the `Host` header besides any address, this VM's hostname and `localhost`; a
 request naming another host is refused with `421`. The bring-up passes the names
 the building host baked into the seed
-([vmStart.serviceHostNames](../../../../docs/test-config.md#42b11c32-0015)).
+([vmStart.serviceHostnames](../../../../docs/test-config.md#42b11c32-0015)).
 
 **Delete authorization.** Reads and creates are open on the LAN; `DELETE` needs
 a session, unlocked either with the dashboard's rotating Lab token or with the
@@ -207,7 +207,7 @@ host seed), the daemon POSTs `<aggregator>/announce` at startup, every
 keeps the Yuruna hosts dashboard's **Extension hosts** row alive **without the owning
 host's host service**: the registration path goes dark whenever that server
 is down (routinely, after a host reboot), while this VM auto-restarts and
-keeps serving. The announce carries only the host's `hostId` + this UI's
+keeps serving. The announce carries only the host's `hostID` + this UI's
 port; the aggregator derives the URL from the connection's source address,
 so an announcer can only advertise itself. Best-effort throughout -- an
 unreachable aggregator never affects stash operation.
@@ -297,6 +297,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../../README.md)

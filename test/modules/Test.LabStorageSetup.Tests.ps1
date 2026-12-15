@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4210c746-5493-4e9e-84de-ee04117fd794
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -36,7 +36,7 @@ BeforeAll {
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Globalization.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $here 'Test.Config.psm1') -Force -Global -DisableNameChecking
-    Import-Module (Join-Path $here 'Test.ConfigSync.psm1') -Force -Global -DisableNameChecking
+    Import-Module (Join-Path $here 'Test.TemplateReconciliation.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $here 'Test.PoolStorage.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $here 'Test.LocalLabStorage.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $here 'Test.LabStorageSetup.psm1') -Force -Global -DisableNameChecking
@@ -157,7 +157,7 @@ Describe 'Syzygy releases configured mounts under the selected storage tree' {
         $script:LocalRemovalRoot = Join-Path $TestDrive 'selected'
         $script:PublishedRemovalRoot = Join-Path $TestDrive 'published'
         $script:ComparableRemovalRoot = Join-Path $TestDrive 'canonical'
-        Mock -ModuleName Test.LabStorageSetup Get-LocalLabStoragePlatform { 'macos' }
+        Mock -ModuleName Test.LabStorageSetup Get-LocalLabStorageOS { 'macos' }
         Mock -ModuleName Test.LabStorageSetup Get-PoolStorageComparableMountPoint {
             $canonical = $Path.Replace($script:LocalRemovalRoot, $script:ComparableRemovalRoot)
             $canonical.Replace($script:PublishedRemovalRoot, $script:ComparableRemovalRoot)
@@ -256,14 +256,14 @@ Describe 'a lab start asks for missing storage before any service VM' {
     }
     It 'asks nothing and writes nothing when the storage is ready' {
         $script:GapAnswers.Enqueue(@())
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' | Should -BeTrue
         Should -Invoke -ModuleName Test.LabStorageSetup Read-LabStorageChoice -Times 0
         Should -Invoke -ModuleName Test.LabStorageSetup Set-LabNasStorageConfig -Times 0
     }
     It 'stops at once, naming every gap, when nobody can be asked' {
         $script:GapAnswers.Enqueue(@('pool gap fixture', 'stash gap fixture'))
         Mock -ModuleName Test.LabStorageSetup Test-YurunaCanPrompt { $false }
-        { Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' } |
+        { Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' } |
             Should -Throw -ExpectedMessage '*pool gap fixture*stash gap fixture*Nothing was started.'
         Should -Invoke -ModuleName Test.LabStorageSetup Read-LabStorageChoice -Times 0
         Should -Invoke -ModuleName Test.LabStorageSetup Set-LabNasStorageConfig -Times 0
@@ -271,7 +271,7 @@ Describe 'a lab start asks for missing storage before any service VM' {
     }
     It 'reports the gaps under -WhatIf without asking or writing' {
         $script:GapAnswers.Enqueue(@('stash gap fixture'))
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' -WhatIf -WarningVariable warned 3>$null | Should -BeFalse
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' -WhatIf -WarningVariable warned 3>$null | Should -BeFalse
         ($warned -join ' ') | Should -Match 'stash gap fixture'
         Should -Invoke -ModuleName Test.LabStorageSetup Read-LabStorageChoice -Times 0
         Should -Invoke -ModuleName Test.LabStorageSetup Read-LabNasTier -Times 0
@@ -279,19 +279,19 @@ Describe 'a lab start asks for missing storage before any service VM' {
     It 'creates the configuration, then asks and tests the pool share before the stash share, on a fresh checkout' {
         $script:GapAnswers.Enqueue(@('pool gap fixture', 'stash gap fixture'))
         $script:GapAnswers.Enqueue(@())
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' 6>$null | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' 6>$null | Should -BeTrue
         Should -Invoke -ModuleName Test.LabStorageSetup Update-YurunaConfigDocument -Times 1 -Exactly -ParameterFilter {
             $ID -eq 'test-config' -and $Writer -eq 'lab-storage-setup'
         }
         $script:TierCalls -join ',' | Should -BeExactly 'pool,stash'
         Should -Invoke -ModuleName Test.LabStorageSetup Read-LabNasTier -Times 2 -Exactly -ParameterFilter {
-            $ConfigPath -eq (Join-Path $script:Root 'config/current/test.config.yml') -and $RepoRoot -eq $script:Root -and $HostType -eq 'host.ubuntu.kvm' }
+            $ConfigPath -eq (Join-Path $script:Root 'config/current/test.config.yml') -and $RepoRoot -eq $script:Root -and $HostPlatform -eq 'host.ubuntu.kvm' }
         $script:GapCalls | Should -Be 2 -Because 'the storage is checked again after it is configured'
     }
     It 'stops before the stash share and before any service when the pool share cannot be tested' {
         $script:GapAnswers.Enqueue(@('pool gap fixture', 'stash gap fixture'))
         Mock -ModuleName Test.LabStorageSetup Read-LabNasTier { $script:TierCalls.Add($Kind); throw 'This machine cannot mount the NAS shares to test them: fixture. Nothing was started.' }
-        { Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' } | Should -Throw -ExpectedMessage '*cannot mount the NAS shares to test them*'
+        { Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' } | Should -Throw -ExpectedMessage '*cannot mount the NAS shares to test them*'
         $script:TierCalls -join ',' | Should -BeExactly 'pool'
         $script:GapCalls | Should -Be 1
     }
@@ -301,7 +301,7 @@ Describe 'a lab start asks for missing storage before any service VM' {
         $script:NameAnswers.Enqueue($unresolved)
         $script:GapAnswers.Enqueue(@())
         Mock -ModuleName Test.LabStorageSetup Read-LabNasAddress { [ordered]@{ 'ypool-nas' = '192.0.2.25' } }
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' | Should -BeTrue
         Should -Invoke -ModuleName Test.LabStorageSetup Read-LabStorageChoice -Times 0
         Should -Invoke -ModuleName Test.LabStorageSetup Set-LabNasStorageConfig -Times 0
         Should -Invoke -ModuleName Test.LabStorageSetup Read-LabNasAddress -Times 1 -Exactly -ParameterFilter { $Tier[0].NetworkPath -eq '//ypool-nas/work/pool' }
@@ -311,7 +311,7 @@ Describe 'a lab start asks for missing storage before any service VM' {
         $script:GapAnswers.Enqueue(@())
         $script:NameAnswers.Enqueue([pscustomobject]@{ Server = 'ypool-nas'; Gap = 'pool name gap fixture' })
         Mock -ModuleName Test.LabStorageSetup Test-YurunaCanPrompt { $false }
-        { Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' } |
+        { Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' } |
             Should -Throw -ExpectedMessage '*pool name gap fixture*Set-HostAlias.ps1 -Hostname <name> -IPAddress <NAS address>*Nothing was started.'
         Should -Invoke -ModuleName Test.LabStorageSetup Set-LabNasHostAlias -Times 0
     }
@@ -320,19 +320,19 @@ Describe 'a lab start asks for missing storage before any service VM' {
         $script:NameAnswers.Enqueue([pscustomobject]@{ Server = 'ypool-nas'; Gap = 'pool name gap fixture' })
         $script:GapAnswers.Enqueue(@())
         $script:NameAnswers.Enqueue([pscustomobject]@{ Server = 'ypool-nas'; Gap = 'pool name gap fixture' })
-        { Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' } | Should -Throw -ExpectedMessage '*still not ready*pool name gap fixture*'
+        { Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' } | Should -Throw -ExpectedMessage '*still not ready*pool name gap fixture*'
     }
     It 'sets up local shares through New-LocalLabStorage.ps1 and stops when it fails' {
         $script:GapAnswers.Enqueue(@('pool gap fixture'))
         $script:GapAnswers.Enqueue(@())
         Mock -ModuleName Test.LabStorageSetup Read-LabStorageChoice { 'local' }
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' | Should -BeTrue
         Should -Invoke -ModuleName Test.LabStorageSetup Invoke-LabLocalStorageSetup -Times 1 -Exactly
         Should -Invoke -ModuleName Test.LabStorageSetup Set-LabNasStorageConfig -Times 0
 
         $script:GapAnswers.Enqueue(@('pool gap fixture'))
         Mock -ModuleName Test.LabStorageSetup Invoke-LabLocalStorageSetup { 1 }
-        { Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' } | Should -Throw -ExpectedMessage '*exited with code 1*'
+        { Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' } | Should -Throw -ExpectedMessage '*exited with code 1*'
     }
 }
 
@@ -353,11 +353,11 @@ Describe 'redefining complete lab storage' {
         Mock -ModuleName Test.LabStorageSetup Test-PoolStorageHostResolvable { $true }
         Mock -ModuleName Test.LabStorageSetup Test-PoolStorageMountEntry { $false }
         Mock -ModuleName Test.LabStorageSetup Dismount-PoolStorageShare { @{ Ok = $true } }
-        Mock -ModuleName Test.LabStorageSetup Test-LabNasLogin { '' }
+        Mock -ModuleName Test.LabStorageSetup Invoke-LabNasLoginProbe { '' }
         Mock -ModuleName Test.LabStorageSetup Save-LabNasCredential { throw 'An unchanged password must not be rewritten.' }
     }
     It 'asks both share paths, accounts and passwords and preserves the file on Enter' {
-        Initialize-LabStorage -RepoRoot $script:RedefineRoot -HostType 'host.ubuntu.kvm' -Redefine -Confirm:$false 6>$null | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:RedefineRoot -HostPlatform 'host.ubuntu.kvm' -Redefine -Confirm:$false 6>$null | Should -BeTrue
         Should -Invoke -ModuleName Test.LabStorageSetup Read-LabStorageText -Times 4 -Exactly
         Should -Invoke -ModuleName Test.LabStorageSetup Read-LabNasPassword -Times 1 -Exactly -ParameterFilter { $User -eq 'pool-user' }
         Should -Invoke -ModuleName Test.LabStorageSetup Read-LabNasPassword -Times 1 -Exactly -ParameterFilter { $User -eq 'stash-user' }
@@ -367,7 +367,7 @@ Describe 'redefining complete lab storage' {
     It 'reports and backs up an explicit replacement while preserving the other settings' {
         Mock -ModuleName Test.LabStorageSetup Read-LabStorageText { '//replacement/work/pool' } -ParameterFilter { $Question -eq 'NAS share for the pool' }
         Mock -ModuleName Test.LabStorageSetup Test-PoolStorageMountEntry { $Config.LocalPath -eq '/mnt/fixture-pool' }
-        Initialize-LabStorage -RepoRoot $script:RedefineRoot -HostType 'host.ubuntu.kvm' -Redefine -Confirm:$false -InformationVariable told 6>$null | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:RedefineRoot -HostPlatform 'host.ubuntu.kvm' -Redefine -Confirm:$false -InformationVariable told 6>$null | Should -BeTrue
         Should -Invoke -ModuleName Test.LabStorageSetup Dismount-PoolStorageShare -Times 1 -Exactly -ParameterFilter { $MountPoint -eq '/mnt/fixture-pool' }
         $doc = [IO.File]::ReadAllText($script:ConfigPath) | ConvertFrom-Yaml
         $doc.networkStorage.poolStorageNetworkPath | Should -BeExactly '//replacement/work/pool'
@@ -384,15 +384,15 @@ Describe 'redefining complete lab storage' {
         Mock -ModuleName Test.LabStorageSetup Read-LabStorageText { '//replacement/work/pool' } -ParameterFilter { $Question -eq 'NAS share for the pool' }
         Mock -ModuleName Test.LabStorageSetup Test-PoolStorageMountEntry { $true }
         Mock -ModuleName Test.LabStorageSetup Dismount-PoolStorageShare { @{ Ok = $false; Busy = $true; Detail = 'busy' } }
-        { Initialize-LabStorage -RepoRoot $script:RedefineRoot -HostType 'host.ubuntu.kvm' -Redefine -Confirm:$false } | Should -Throw '*busy*'
+        { Initialize-LabStorage -RepoRoot $script:RedefineRoot -HostPlatform 'host.ubuntu.kvm' -Redefine -Confirm:$false } | Should -Throw '*busy*'
         [IO.File]::ReadAllText($script:ConfigPath) | Should -BeExactly $script:Original
-        Should -Invoke -ModuleName Test.LabStorageSetup Test-LabNasLogin -Times 0 -Exactly
+        Should -Invoke -ModuleName Test.LabStorageSetup Invoke-LabNasLoginProbe -Times 0 -Exactly
     }
 }
 
 Describe 'each NAS share is asked with its account and password and mounted at once' {
     BeforeAll {
-        Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.ConfigServiceSync.psm1') -Force -Global -DisableNameChecking
+        Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.HostConfigSync.psm1') -Force -Global -DisableNameChecking
         Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.Lab.psm1') -Force -Global -DisableNameChecking
     }
     BeforeEach {
@@ -432,7 +432,7 @@ Describe 'each NAS share is asked with its account and password and mounted at o
         }
         Mock -ModuleName Test.LabStorageSetup Set-YurunaHostAlias { $script:Events.Add("alias $($Name -join ',') $IPAddress"); 1 }
         Mock -ModuleName Test.LabStorageSetup Set-LabNasStorageConfig { $script:Events.Add("config $(@($Tier.NetworkPath) -join ',') $(@($Tier.NetworkUser) -join ',')"); $true }
-        Mock -ModuleName Test.LabStorageSetup Test-LabNasLogin {
+        Mock -ModuleName Test.LabStorageSetup Invoke-LabNasLoginProbe {
             $plain = if ($Password) { [Net.NetworkCredential]::new('', $Password).Password } else { '(stored)' }
             $script:Events.Add("login $($Tier.NetworkPath) $($Tier.NetworkUser) $plain")
             $script:Logins.Dequeue()
@@ -442,7 +442,7 @@ Describe 'each NAS share is asked with its account and password and mounted at o
     It 'asks, writes and tests the pool share before it asks for the stash share, with the conventional values on a fresh checkout' {
         foreach ($reply in @('', '', 'pool-secret', '', '', 'stash-secret')) { $script:Replies.Enqueue($reply) }
         $script:Logins.Enqueue(''); $script:Logins.Enqueue('')
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' 6>$null | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' 6>$null | Should -BeTrue
         $script:Events | Should -Be @(
             'ask NAS share for the pool [//ypool-nas/work/yuruna.pool]', 'ask Pool NAS account [yuruna-pool]', "ask NAS password for 'yuruna-pool'",
             'config //ypool-nas/work/yuruna.pool yuruna-pool', 'login //ypool-nas/work/yuruna.pool yuruna-pool pool-secret', 'save yuruna-pool pool-secret',
@@ -456,7 +456,7 @@ Describe 'each NAS share is asked with its account and password and mounted at o
         $script:Stored = @{ 'operator-pool' = 'stored-pool'; 'operator-stash' = 'stored-stash' }
         foreach ($reply in @('', '', '', '', '', '')) { $script:Replies.Enqueue($reply) }
         $script:Logins.Enqueue(''); $script:Logins.Enqueue('')
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' 6>$null | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' 6>$null | Should -BeTrue
         $script:Events | Should -Be @(
             'ask NAS share for the pool [//operator-nas/share/pool]', 'ask Pool NAS account [operator-pool]',
             "ask NAS password for 'operator-pool' (Enter keeps the stored password)",
@@ -473,8 +473,8 @@ Describe 'each NAS share is asked with its account and password and mounted at o
         $script:Stored = @{ 'operator-pool' = 'stored-pool'; 'operator-stash' = 'stored-stash' }
         foreach ($reply in @('', '', '', '', '', '')) { $script:Replies.Enqueue($reply) }
         $script:Logins.Enqueue(''); $script:Logins.Enqueue('')
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' 6>$null | Should -BeTrue
-        Should -Invoke -ModuleName Test.LabStorageSetup Test-LabNasLogin -Times 2 -Exactly -ParameterFilter {
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' 6>$null | Should -BeTrue
+        Should -Invoke -ModuleName Test.LabStorageSetup Invoke-LabNasLoginProbe -Times 2 -Exactly -ParameterFilter {
             ($SudoTier.NetworkPath -join ',') -ceq '//operator-nas/share/pool,//operator-nas/share/stash' -and
             ($SudoTier.LocalPath -join ',') -ceq '/mnt/operator-pool,/mnt/operator-stash' }
     }
@@ -482,7 +482,7 @@ Describe 'each NAS share is asked with its account and password and mounted at o
         foreach ($reply in @('//ypol-nas/work/yuruna.pool', 'yuruna-pol', 'wrong-secret',
                 '//ypool-nas/work/yuruna.pool', 'yuruna-pool', 'pool-secret', '', '', 'stash-secret')) { $script:Replies.Enqueue($reply) }
         foreach ($login in @('mount error(13): Permission denied', '', '')) { $script:Logins.Enqueue($login) }
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' -WarningVariable warned 3>$null 6>$null | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' -WarningVariable warned 3>$null 6>$null | Should -BeTrue
         @($script:Events)[0..10] | Should -Be @(
             'ask NAS share for the pool [//ypool-nas/work/yuruna.pool]', 'ask Pool NAS account [yuruna-pool]', "ask NAS password for 'yuruna-pol'",
             'config //ypol-nas/work/yuruna.pool yuruna-pol', 'login //ypol-nas/work/yuruna.pool yuruna-pol wrong-secret',
@@ -498,7 +498,7 @@ Describe 'each NAS share is asked with its account and password and mounted at o
     It 'keeps the password just entered on Enter when only the share was mistyped' {
         foreach ($reply in @('//ypool-nas/work/yuruna.pol', '', 'pool-secret', '//ypool-nas/work/yuruna.pool', '', '', '', '', 'stash-secret')) { $script:Replies.Enqueue($reply) }
         foreach ($login in @('mount error(2): No such file or directory', '', '')) { $script:Logins.Enqueue($login) }
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' 3>$null 6>$null | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' 3>$null 6>$null | Should -BeTrue
         @($script:Events -match "^(ask NAS password for 'yuruna-pool'|login //ypool|save yuruna-pool)") | Should -Be @(
             "ask NAS password for 'yuruna-pool'", 'login //ypool-nas/work/yuruna.pol yuruna-pool pool-secret',
             "ask NAS password for 'yuruna-pool' (Enter keeps the password just entered)", 'login //ypool-nas/work/yuruna.pool yuruna-pool pool-secret',
@@ -507,7 +507,7 @@ Describe 'each NAS share is asked with its account and password and mounted at o
     It 'asks for the password again when Enter answers it for an account without one' {
         foreach ($reply in @('', '', '', 'pool-secret', '', '', 'stash-secret')) { $script:Replies.Enqueue($reply) }
         $script:Logins.Enqueue(''); $script:Logins.Enqueue('')
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' -WarningVariable warned 3>$null 6>$null | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' -WarningVariable warned 3>$null 6>$null | Should -BeTrue
         @($script:Events -like "ask NAS password for 'yuruna-pool'*") | Should -HaveCount 2
         "$($warned[0])" | Should -BeExactly 'A password is required.'
         $script:Events | Should -Contain 'login //ypool-nas/work/yuruna.pool yuruna-pool pool-secret'
@@ -515,7 +515,7 @@ Describe 'each NAS share is asked with its account and password and mounted at o
     It 'reuses the password typed for the pool when the stash uses the same account' {
         foreach ($reply in @('', 'nas-user', 'shared-secret', '', 'nas-user', '')) { $script:Replies.Enqueue($reply) }
         $script:Logins.Enqueue(''); $script:Logins.Enqueue('')
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' 6>$null | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' 6>$null | Should -BeTrue
         $script:Events | Should -Contain "ask NAS password for 'nas-user' (Enter keeps the password just entered)"
         $script:Events | Should -Contain 'login //ystash-nas/work/yuruna.stash nas-user shared-secret'
     }
@@ -523,7 +523,7 @@ Describe 'each NAS share is asked with its account and password and mounted at o
         $script:Resolvable = @('ystash-nas')
         foreach ($reply in @('', '', 'pool-secret', '192.0.2.24', '', '', '', '192.0.2.42', '', '', 'stash-secret')) { $script:Replies.Enqueue($reply) }
         foreach ($login in @('mount error(113): could not connect to ypool-nas', '', '')) { $script:Logins.Enqueue($login) }
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' -InformationVariable told 3>$null 6>$null | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' -InformationVariable told 3>$null 6>$null | Should -BeTrue
         @($script:Events)[0..14] | Should -Be @(
             'ask NAS share for the pool [//ypool-nas/work/yuruna.pool]', 'ask Pool NAS account [yuruna-pool]', "ask NAS password for 'yuruna-pool'",
             "ask IP address of the NAS 'ypool-nas'", 'alias ypool-nas 192.0.2.24',
@@ -558,7 +558,7 @@ exit 19
 
 Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
     BeforeAll {
-        Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.ConfigServiceSync.psm1') -Force -Global -DisableNameChecking
+        Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.HostConfigSync.psm1') -Force -Global -DisableNameChecking
         Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.Lab.psm1') -Force -Global -DisableNameChecking
     }
     BeforeEach {
@@ -605,11 +605,11 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
     }
 
     It 'asks for the <Folder> default and verifies both newly scoped SMB paths' -ForEach @(
-        @{ HostType = 'host.macos.utm'; Folder = 'syzygy/macos' }
-        @{ HostType = 'host.windows.hyper-v'; Folder = 'syzygy/windows' }
-        @{ HostType = 'host.ubuntu.kvm'; Folder = 'syzygy/ubuntu' }
+        @{ HostPlatform = 'host.macos.utm'; Folder = 'syzygy/macos' }
+        @{ HostPlatform = 'host.windows.hyper-v'; Folder = 'syzygy/windows' }
+        @{ HostPlatform = 'host.ubuntu.kvm'; Folder = 'syzygy/ubuntu' }
     ) {
-        Initialize-LabStorage -RepoRoot $script:Root -HostType $HostType -DefineLabFolder -Confirm:$false 6>$null | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform $HostPlatform -DefineLabFolder -Confirm:$false 6>$null | Should -BeTrue
         $pool = "//ypool-nas/work/$Folder/yuruna.pool"
         $stash = "//ystash-nas/work/$Folder/yuruna.stash"
         @($script:Events)[0] | Should -BeExactly "ask LabFolder [$Folder]"
@@ -631,10 +631,10 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
         if ($script:KeepImagesPassword) {
             Import-Module (Join-Path $script:RepoRoot 'test/extension/authentication/default.psm1') -Global -DisableNameChecking
             $storage = @{
-                labFolder = 'syzygy/ubuntu'; 'single-download-limit' = 301
+                labFolder = 'syzygy/ubuntu'; 'downloadHeadStartSeconds' = 301
                 poolStorageNetworkPath = '//ypool-nas/work/syzygy/ubuntu/yuruna.pool'; poolStorageSmbAccount = 'yuruna-pool'; poolStorageMountPoint = '/mnt/ypool-nas'
                 stashStorageNetworkPath = '//ystash-nas/work/syzygy/ubuntu/yuruna.stash'; stashStorageSmbAccount = 'yuruna-stash'; stashStorageMountPoint = '/mnt/ystash-nas'
-                imagesStorageNetworkPath = "$Parent/yuruna.images"; imagesStorageNetworkUser = $Account; imagesStorageLocalPath = $Mount
+                imageStorageNetworkPath = "$Parent/yuruna.images"; imageStorageSmbAccount = $Account; imageStorageMountPoint = $Mount
             }
             Write-StorageConfig -Path $script:ConfigPath -Storage $storage
             $original = [IO.File]::ReadAllText($script:ConfigPath)
@@ -644,8 +644,8 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
                 $script:ImagesPasswordText
             }
         }
-        Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.CachingProxyService.psm1') -Global -DisableNameChecking
-        Mock -ModuleName Test.LabStorageSetup Import-Module { } -ParameterFilter { $Name -like '*Test.CachingProxyService.psm1' }
+        Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.CachingProxy.psm1') -Global -DisableNameChecking
+        Mock -ModuleName Test.LabStorageSetup Import-Module { } -ParameterFilter { $Name -like '*Test.CachingProxy.psm1' }
         Mock -ModuleName Test.LabStorageSetup Initialize-CachingProxyGitMirrorToken { $false }
         Mock -ModuleName Test.LabStorageSetup Get-CachingProxyGitMirrorTokenStatus { @{ Configured = $false } }
         Mock -ModuleName Test.LabStorageSetup Read-SyzygyContinueChoice { $false }
@@ -663,7 +663,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
         }
 
         $imagesReady = $null
-        Initialize-SyzygyConfiguration -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' -ImagesReady ([ref]$imagesReady) -Confirm:$false 6>$null | Should -BeFalse
+        Initialize-SyzygyConfiguration -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' -ImagesReady ([ref]$imagesReady) -Confirm:$false 6>$null | Should -BeFalse
         $passwordPrompt = "ask NAS password for '$Account'"
         if ($script:KeepImagesPassword) { $passwordPrompt += ' (Enter keeps the stored password)' }
         @($script:Events)[0..9] | Should -BeExactly @(
@@ -675,8 +675,8 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
         $imagesReady | Should -BeTrue
         @($script:Targets | ForEach-Object NetworkPath) | Should -Contain "$Parent/yuruna.images"
         $doc = [IO.File]::ReadAllText($script:ConfigPath) | ConvertFrom-Yaml
-        $doc.networkStorage.imagesStorageNetworkUser | Should -BeExactly $Account
-        $doc.networkStorage.imagesStorageLocalPath | Should -BeExactly $Mount
+        $doc.networkStorage.imageStorageSmbAccount | Should -BeExactly $Account
+        $doc.networkStorage.imageStorageMountPoint | Should -BeExactly $Mount
         $doc.repositories.projectUrl | Should -BeExactly 'file:///operator/project'
         if ($script:KeepImagesPassword) {
             [IO.File]::ReadAllText($script:ConfigPath) | Should -BeExactly $original
@@ -684,15 +684,15 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
         }
     }
 
-    It 'reserves the other tier''s known mount point on <HostType> while it verifies each tier' -ForEach @(
+    It 'reserves the other tier''s known mount point on <HostPlatform> while it verifies each tier' -ForEach @(
         # The Windows defaults are fixed drive letters. On Linux and macOS a
         # default mount point follows the share's server, and the stash is
         # asked after the pool, so the pool's check has none to reserve yet.
-        @{ HostType = 'host.windows.hyper-v'; Folder = 'syzygy/windows'; PoolReserves = 'z:'; StashReserves = 'y:' }
-        @{ HostType = 'host.ubuntu.kvm'; Folder = 'syzygy/ubuntu'; PoolReserves = ''; StashReserves = '/mnt/ypool-nas' }
-        @{ HostType = 'host.macos.utm'; Folder = 'syzygy/macos'; PoolReserves = ''; StashReserves = '~/.yuruna/mounts/pool/ypool-nas' }
+        @{ HostPlatform = 'host.windows.hyper-v'; Folder = 'syzygy/windows'; PoolReserves = 'z:'; StashReserves = 'y:' }
+        @{ HostPlatform = 'host.ubuntu.kvm'; Folder = 'syzygy/ubuntu'; PoolReserves = ''; StashReserves = '/mnt/ypool-nas' }
+        @{ HostPlatform = 'host.macos.utm'; Folder = 'syzygy/macos'; PoolReserves = ''; StashReserves = '~/.yuruna/mounts/pool/ypool-nas' }
     ) {
-        Initialize-LabStorage -RepoRoot $script:Root -HostType $HostType -DefineLabFolder -Confirm:$false 6>$null | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform $HostPlatform -DefineLabFolder -Confirm:$false 6>$null | Should -BeTrue
         $script:Reserved | Should -Be @(
             "//ypool-nas/work/$Folder/yuruna.pool reserves $PoolReserves", "//ystash-nas/work/$Folder/yuruna.stash reserves $StashReserves")
     }
@@ -703,7 +703,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
         $storage.poolStorageMountPoint = 'P:'
         $storage.stashStorageMountPoint = 'Q:'
         Write-StorageConfig -Path $script:ConfigPath -Storage $storage
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.windows.hyper-v' -DefineLabFolder -Confirm:$false 6>$null | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.windows.hyper-v' -DefineLabFolder -Confirm:$false 6>$null | Should -BeTrue
         $script:Reserved | Should -Be @(
             '//ypool-nas/work/syzygy/windows/yuruna.pool reserves Q:', '//ystash-nas/work/syzygy/windows/yuruna.stash reserves P:')
         $doc = [IO.File]::ReadAllText($script:ConfigPath) | ConvertFrom-Yaml
@@ -717,7 +717,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
         foreach ($key in $script:Complete.Keys) { $storage[$key] = '' }
         $storage.poolStorageMountPoint = 'P:'
         Write-StorageConfig -Path $script:ConfigPath -Storage $storage
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.windows.hyper-v' -DefineLabFolder -Confirm:$false 6>$null | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.windows.hyper-v' -DefineLabFolder -Confirm:$false 6>$null | Should -BeTrue
         $script:Reserved | Should -Be @(
             '//ypool-nas/work/syzygy/windows/yuruna.pool reserves z:', '//ystash-nas/work/syzygy/windows/yuruna.stash reserves P:')
         $doc = [IO.File]::ReadAllText($script:ConfigPath) | ConvertFrom-Yaml
@@ -761,7 +761,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
         }
 
         It 'names the temporary mount, not the answers, and releases it before it checks the share again' {
-            Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.windows.hyper-v' -DefineLabFolder -Confirm:$false `
+            Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.windows.hyper-v' -DefineLabFolder -Confirm:$false `
                 -WarningVariable warned -InformationVariable told 3>$null 6>$null | Should -BeTrue
             # The pool folder the first check made is not reported as one that other labs share.
             @($warned | ForEach-Object { "$_" }) | Should -Be @(
@@ -783,7 +783,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
                 $script:PoolParents++
                 if ($script:PoolParents -eq 2) { '//ypool-nas/other' } else { $Default }
             } -ParameterFilter { $Question -eq 'NAS parent directory for the pool' }
-            Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.windows.hyper-v' -DefineLabFolder -Confirm:$false `
+            Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.windows.hyper-v' -DefineLabFolder -Confirm:$false `
                 -WarningVariable warned -InformationVariable told 3>$null 6>$null | Should -BeTrue
             $left = "Checking the pool share '//ypool-nas/work/syzygy/windows/yuruna.pool' as 'yuruna-pool' left a temporary mount that could not be released: $script:ReleaseError"
             @($warned | ForEach-Object { "$_" }) | Should -Be @($left, $left)
@@ -803,7 +803,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
             }
             Write-StorageConfig -Path $script:ConfigPath -Storage $storage
             $script:FirstCopied = $true
-            Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.windows.hyper-v' -DefineLabFolder -LabFolder 'syzygy/windows' -Redefine `
+            Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.windows.hyper-v' -DefineLabFolder -LabFolder 'syzygy/windows' -Redefine `
                 -Confirm:$false -WarningVariable warned 3>$null 6>$null | Should -BeTrue
             $script:PriorTargets | Should -Be @('//ypool-nas/work/syzygy/old/yuruna.pool', '', '//ystash-nas/work/syzygy/old/yuruna.stash')
             @($warned | ForEach-Object { "$_" } | Where-Object { $_ -notlike 'test.config.yml:* (writer setup-storage,*' }) | Should -Be @(
@@ -819,7 +819,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
             $null = New-Item -ItemType Directory -Path $point
             $script:HeldMount.LocalPath = $point
             $script:HeldListed = $Listed
-            Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' -DefineLabFolder -Confirm:$false 3>$null 6>$null | Should -BeTrue
+            Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' -DefineLabFolder -Confirm:$false 3>$null 6>$null | Should -BeTrue
             Test-Path -LiteralPath $point | Should -BeFalse
             @($script:Events -like 'unmount *').Count | Should -Be $Releases
             @($script:Events -like 'provision *').Count | Should -Be 3
@@ -834,7 +834,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
             if ($script:ProvisionCalls -eq 1) { return @{ ok = $false; created = $false; error = 'fixture rejected login' } }
             @{ ok = $true; created = $true }
         }
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.windows.hyper-v' -DefineLabFolder -Confirm:$false `
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.windows.hyper-v' -DefineLabFolder -Confirm:$false `
             -WarningVariable warned -InformationVariable told 3>$null 6>$null | Should -BeTrue
         @($warned | ForEach-Object { "$_" }) | Should -Be @(
             "The pool share '//ypool-nas/work/syzygy/windows/yuruna.pool' did not mount as 'yuruna-pool': fixture rejected login")
@@ -848,7 +848,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
         $previous.stashStorageNetworkPath = '//nas/work/labs/old/yuruna.stash'
         Write-StorageConfig -Path $script:ConfigPath -Storage $previous
         $before = [IO.File]::ReadAllText($script:ConfigPath)
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.macos.utm' -DefineLabFolder -LabFolder 'labs/new' `
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.macos.utm' -DefineLabFolder -LabFolder 'labs/new' `
             -Redefine -Confirm:$false -InformationVariable told 6>$null | Should -BeTrue
         @($script:Events -like 'ask NAS parent directory*') | Should -Be @(
             'ask NAS parent directory for the pool [//nas/work/pools]', 'ask NAS parent directory for the stash [//nas/work]')
@@ -873,7 +873,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
             $script:Retried = $true; $Default
         } -ParameterFilter { $Question -eq 'NAS parent directory for the stash' }
         $script:Retried = $false
-        { Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.macos.utm' -DefineLabFolder -Redefine -Confirm:$false 6>$null } |
+        { Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.macos.utm' -DefineLabFolder -Redefine -Confirm:$false 6>$null } |
             Should -Throw -ExpectedMessage '*Operator canceled*'
         [IO.File]::ReadAllText($script:ConfigPath) | Should -BeExactly $before
         Test-Path -LiteralPath (Resolve-StorageConfigHistoryDirectory -ConfigPath $script:ConfigPath) | Should -BeFalse
@@ -892,7 +892,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
             $script:Retried = $true; $Default
         } -ParameterFilter { $Question -eq 'NAS parent directory for the stash' }
         $script:Retried = $false
-        { Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.macos.utm' -DefineLabFolder -Redefine -Confirm:$false 6>$null } |
+        { Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.macos.utm' -DefineLabFolder -Redefine -Confirm:$false 6>$null } |
             Should -Throw -ExpectedMessage '*Could not copy the previous stash data*A different file already exists*'
         [IO.File]::ReadAllText($script:ConfigPath) | Should -BeExactly $before
         Should -Invoke -ModuleName Test.LabStorageSetup Save-LabNasCredential -Times 0 -Exactly
@@ -901,7 +901,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
     It 'accepts the existing directory with a visible warning and distinct mount points on one NAS' {
         $script:CreateResult = $false
         Mock -ModuleName Test.LabStorageSetup Read-LabStorageText { '//nas/work' } -ParameterFilter { $Question -like 'NAS parent directory*' }
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.macos.utm' -DefineLabFolder -Confirm:$false `
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.macos.utm' -DefineLabFolder -Confirm:$false `
             -WarningVariable warned 3>$null 6>$null | Should -BeTrue
         @($script:Targets.LocalPath | Select-Object -Unique) | Should -HaveCount 2
         @($warned) | Should -HaveCount 2
@@ -912,7 +912,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
         Write-StorageConfig -Path $script:ConfigPath -Storage $script:Complete
         $before = [IO.File]::ReadAllText($script:ConfigPath)
         Mock -ModuleName Test.LabStorageSetup Set-LabNasStorageConfig { throw 'Could not write the fixture configuration.' }
-        { Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.macos.utm' -DefineLabFolder -Redefine -Confirm:$false 6>$null } |
+        { Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.macos.utm' -DefineLabFolder -Redefine -Confirm:$false 6>$null } |
             Should -Throw -ExpectedMessage '*Could not write the fixture configuration*'
         [IO.File]::ReadAllText($script:ConfigPath) | Should -BeExactly $before
         Should -Invoke -ModuleName Test.LabStorageSetup Save-LabNasCredential -Times 0 -Exactly
@@ -926,7 +926,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
         Write-StorageConfig -Path $script:ConfigPath -Storage $storage
         $before = [IO.File]::ReadAllText($script:ConfigPath)
         Mock -ModuleName Test.LabStorageSetup Test-YurunaCanPrompt { $false }
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.macos.utm' -DefineLabFolder -Confirm:$false 6>$null | Should -BeTrue
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.macos.utm' -DefineLabFolder -Confirm:$false 6>$null | Should -BeTrue
         $script:Events | Should -Be @('mount configured tiers')
         [IO.File]::ReadAllText($script:ConfigPath) | Should -BeExactly $before
     }
@@ -960,7 +960,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
         }
 
         It 'recreates the missing directories and remounts the saved tiers' {
-            Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' -DefineLabFolder -Confirm:$false `
+            Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' -DefineLabFolder -Confirm:$false `
                 -InformationVariable told 6>$null | Should -BeTrue
             $script:Events | Should -Be @('mount fails', 'recreate //nas/work/syzygy/ubuntu/yuruna.pool',
                 'recreate //nas/work/syzygy/ubuntu/yuruna.stash', 'mount configured tiers')
@@ -970,14 +970,14 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
 
         It 'reports the original mount failure when every directory still exists' {
             $script:CreateResult = $false
-            { Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' -DefineLabFolder -Confirm:$false 6>$null } |
+            { Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' -DefineLabFolder -Confirm:$false 6>$null } |
                 Should -Throw -ExpectedMessage '*mount error(2): No such file or directory'
             $script:MountAttempts | Should -Be 1
         }
 
         It 'names the directory it could not recreate' {
             Mock -ModuleName Test.LabStorageSetup Initialize-PoolStorageTargetFolder { @{ ok = $false; created = $false; error = 'the parent share refused the login' } }
-            { Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' -DefineLabFolder -Confirm:$false 6>$null } |
+            { Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' -DefineLabFolder -Confirm:$false 6>$null } |
                 Should -Throw -ExpectedMessage "*No such file or directory Could not prepare the pool directory '//nas/work/syzygy/ubuntu/yuruna.pool': the parent share refused the login"
             $script:MountAttempts | Should -Be 1
         }
@@ -1002,7 +1002,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
                 @{ State = 'still there'; PoolCreated = $false }
             ) {
                 $script:PoolCreated = $PoolCreated
-                Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' -DefineLabFolder -Confirm:$false `
+                Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' -DefineLabFolder -Confirm:$false `
                     -WarningVariable warned -InformationVariable told 3>$null 6>$null | Should -BeTrue
                 $script:Events | Should -Be @('mount fails', 'recreate //nas/work/syzygy/ubuntu/yuruna.pool',
                     'recreate //nas/work/syzygy/ubuntu/yuruna.stash', 'mount configured tiers')
@@ -1015,14 +1015,14 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
             It 'reports the original mount failure when it recreated nothing' {
                 $script:PoolCreated = $false
                 $script:StashCreated = $false
-                { Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' -DefineLabFolder -Confirm:$false 3>$null 6>$null } |
+                { Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' -DefineLabFolder -Confirm:$false 3>$null 6>$null } |
                     Should -Throw -ExpectedMessage '*mount error(2): No such file or directory'
                 $script:MountAttempts | Should -Be 1
             }
         }
 
         It 'reserves the other tier''s mount point while it recreates each directory' {
-            Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' -DefineLabFolder -Confirm:$false 6>$null | Should -BeTrue
+            Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' -DefineLabFolder -Confirm:$false 6>$null | Should -BeTrue
             $script:Reserved | Should -Be @(
                 '//nas/work/syzygy/ubuntu/yuruna.pool reserves /mnt/fixture-stash', '//nas/work/syzygy/ubuntu/yuruna.stash reserves /mnt/fixture-pool')
         }
@@ -1030,7 +1030,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
 
     It 'moves complete NAS storage that records no LabFolder beneath the host default LabFolder, keeping the operator''s other settings' {
         Write-StorageConfig -Path $script:ConfigPath -Storage $script:Complete
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.ubuntu.kvm' -DefineLabFolder -Redefine -Confirm:$false `
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.ubuntu.kvm' -DefineLabFolder -Redefine -Confirm:$false `
             -InformationVariable told 6>$null | Should -BeTrue
         @($script:Events)[0] | Should -BeExactly 'ask LabFolder [syzygy/ubuntu]'
         @($script:Events -like 'ask NAS parent directory*') | Should -Be @(
@@ -1052,7 +1052,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
             $storage.stashStorageNetworkPath = '//nas/work/syzygy/ubuntu/yuruna.stash'
             Write-StorageConfig -Path $script:ConfigPath -Storage $storage
             $script:Reask = { param($ConfigPath, $Root, $Kind)
-                Initialize-LabNasNamespace -ConfigPath $ConfigPath -RepoRoot $Root -HostType 'host.ubuntu.kvm' -LabFolder 'syzygy/ubuntu' -Kind $Kind }
+                Initialize-LabNasNamespace -ConfigPath $ConfigPath -RepoRoot $Root -HostPlatform 'host.ubuntu.kvm' -LabFolder 'syzygy/ubuntu' -Kind $Kind }
         }
 
         It 'asks only for the NAS parent of the stash, builds the share under the LabFolder, and keeps the pool settings' {
@@ -1105,7 +1105,7 @@ Describe 'Syzygy provisions both NAS tiers beneath the lab folder' {
 
 Describe 'Syzygy releases the share root mapping a pool check left before it checks again' {
     BeforeAll {
-        Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.ConfigServiceSync.psm1') -Force -Global -DisableNameChecking
+        Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.HostConfigSync.psm1') -Force -Global -DisableNameChecking
         Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.Lab.psm1') -Force -Global -DisableNameChecking
     }
     BeforeEach {
@@ -1171,7 +1171,7 @@ Describe 'Syzygy releases the share root mapping a pool check left before it che
     AfterEach { Set-Variable -Name IsWindows -Value $script:ActualIsWindows -Scope Global -Force }
 
     It 'leaves no temporary mapping and reports only the release failure' {
-        Initialize-LabStorage -RepoRoot $script:Root -HostType 'host.windows.hyper-v' -DefineLabFolder -Confirm:$false `
+        Initialize-LabStorage -RepoRoot $script:Root -HostPlatform 'host.windows.hyper-v' -DefineLabFolder -Confirm:$false `
             -WarningVariable warned 3>$null 6>$null | Should -BeTrue
         $left = @($script:Mapped.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" })
         $script:Mapped.Count | Should -Be 0 -Because "no temporary mapping may stay after setup, found: $($left -join ', ')"
@@ -1197,7 +1197,7 @@ Describe 'a NAS login test mounts the share as the account just named' {
             $script:MountedWith.Add($(if ($SecurePassword) { [Net.NetworkCredential]::new('', $SecurePassword).Password } else { '(stored)' }))
             $script:MountResult
         }
-        $script:Login = { param($Tier, [securestring]$Password) Test-LabNasLogin -Tier $Tier -Password $Password }
+        $script:Login = { param($Tier, [securestring]$Password) Invoke-LabNasLoginProbe -Tier $Tier -Password $Password }
         $script:Secret = [securestring]::new()
         foreach ($c in 'typed-secret'.ToCharArray()) { $script:Secret.AppendChar($c) }
     }
@@ -1231,7 +1231,7 @@ Describe 'a NAS login test mounts the share as the account just named' {
     }
     It 'stops, mounting nothing, when this machine <Case>' -Skip:(-not $IsLinux) -ForEach @(
         @{ Case = 'has no cifs-utils'; Cifs = $false; Action = 'present'; Expected = '*cifs-utils is not installed*Nothing was started.' },
-        @{ Case = 'has no sudo rule for the mount'; Cifs = $true; Action = 'failed'; Expected = '*cannot mount the NAS shares to test them: The fixture rule could not be installed.*' }
+        @{ Case = 'has no sudoers rule for the mount'; Cifs = $true; Action = 'failed'; Expected = '*cannot mount the NAS shares to test them: The fixture rule could not be installed.*' }
     ) {
         $script:CifsFixture = $Cifs
         $script:ActionFixture = $Action
@@ -1248,7 +1248,7 @@ Describe 'Linux NAS mount authorization names the tiers being mounted' -Skip:(-n
         Mock -ModuleName Test.LabStorageSetup Set-PoolStorageSudoers { [pscustomobject]@{ Action = 'present'; Message = 'The fixture rule is present.' } }
         Mock -ModuleName Test.LabStorageSetup Connect-YurunaPoolStorage { $true }
     }
-    It 'passes both saved tiers to the sudo rule before mounting them' {
+    It 'passes both saved tiers to the sudoers rule before mounting them' {
         $tiers = @(
             [pscustomobject]@{ Kind = 'pool'; NetworkPath = '//nas/work/lab/yuruna.pool'; NetworkUser = 'pool-user'; LocalPath = '/mnt/fixture-pool' }
             [pscustomobject]@{ Kind = 'stash'; NetworkPath = '//nas/work/lab/yuruna.stash'; NetworkUser = 'stash-user'; LocalPath = '/mnt/fixture-stash' })
@@ -1258,7 +1258,7 @@ Describe 'Linux NAS mount authorization names the tiers being mounted' -Skip:(-n
             ($Tier.LocalPath -join ',') -ceq '/mnt/fixture-pool,/mnt/fixture-stash' }
         Should -Invoke -ModuleName Test.LabStorageSetup Connect-YurunaPoolStorage -Times 2 -Exactly
     }
-    It 'passes the tiers a login test supplies to the sudo rule' {
+    It 'passes the tiers a login test supplies to the sudoers rule' {
         Mock -ModuleName Test.LabStorageSetup Test-PoolStorageCifsHelper { $true }
         Mock -ModuleName Test.LabStorageSetup Test-YurunaPoolStorageMounted { $false }
         $tier = [pscustomobject]@{ Kind = 'pool'; NetworkPath = '//nas/work/pool'; NetworkUser = 'pool-user'; LocalPath = '/mnt/fixture-pool' }
@@ -1266,7 +1266,7 @@ Describe 'Linux NAS mount authorization names the tiers being mounted' -Skip:(-n
             [pscustomobject]@{ NetworkPath = '//nas/work/pool'; NetworkUser = 'pool-user'; LocalPath = '/mnt/fixture-pool' }
             [pscustomobject]@{ NetworkPath = '//nas/work/stash'; NetworkUser = 'stash-user'; LocalPath = '/mnt/fixture-stash' })
         InModuleScope Test.LabStorageSetup -Parameters @{ Tier = $tier; SudoTier = $sudoTier } -ScriptBlock {
-            param($Tier, $SudoTier) Test-LabNasLogin -Tier $Tier -SudoTier $SudoTier
+            param($Tier, $SudoTier) Invoke-LabNasLoginProbe -Tier $Tier -SudoTier $SudoTier
         } | Should -BeExactly ''
         Should -Invoke -ModuleName Test.LabStorageSetup Set-PoolStorageSudoers -Times 1 -Exactly -ParameterFilter {
             ($Tier.LocalPath -join ',') -ceq '/mnt/fixture-pool,/mnt/fixture-stash' }
@@ -1375,9 +1375,9 @@ Describe 'why a service VM has not mounted its share' {
     }
     It 'names a rebuild, not a password or share fix, for a share the guest released' {
         $advice = InModuleScope Test.LabStorageSetup {
-            Get-LabServiceShareAdvice -Cause 'share-moved' -RebuildCommand 'pwsh test/service/Start-PoolControlServiceVM.ps1 -ForceRebuild' -Share '//nas/work/lab-b/yuruna.pool' -User 'yuruna-pool'
+            Get-LabServiceShareAdvice -Cause 'share-moved' -RebuildCommand 'pwsh test/service/Start-PoolControlVM.ps1 -ForceRebuild' -Share '//nas/work/lab-b/yuruna.pool' -User 'yuruna-pool'
         }
-        $advice | Should -BeExactly 'The guest was built for a share the configuration no longer names, and it released that share. Only a rebuild sets it up for //nas/work/lab-b/yuruna.pool. Rebuild it: pwsh test/service/Start-PoolControlServiceVM.ps1 -ForceRebuild'
+        $advice | Should -BeExactly 'The guest was built for a share the configuration no longer names, and it released that share. Only a rebuild sets it up for //nas/work/lab-b/yuruna.pool. Rebuild it: pwsh test/service/Start-PoolControlVM.ps1 -ForceRebuild'
     }
     It 'blames a failed credential fetch over the mount error it left behind' {
         $found = InModuleScope Test.LabStorageSetup {
@@ -1396,10 +1396,10 @@ Describe 'why a service VM has not mounted its share' {
             Test-Path -LiteralPath (Join-Path $script:RepoRoot "test/service/$($service.StartScript)") | Should -BeTrue
         }
         $stash = $table | Where-Object Area -eq 'stash-service'
-        [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'test/service/Start-ExtensionService.stash.ps1')) |
+        [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'test/service/Invoke-StashService.ps1')) |
             Should -Match "-MountPath '$([regex]::Escape($stash.MountPoint))'" -Because 'the stash failure diagnostic reads the share where the guest mounts it'
         [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'test/extension/stash-service/server/internal/httpsrv/handlers.go')) |
-            Should -Match ([regex]::Escape("`"GET $($stash.ShareRoute)`"")) -Because 'the stash daemon serves the route its share is read from'
+            Should -Match ([regex]::Escape("`"GET $($stash.ShareRoute)`"")) -Because 'the stash service serves the route its share is read from'
         @($table | Where-Object { $_.ShareRoute -and $_.Area -ne 'stash-service' }) | Should -HaveCount 0 -Because 'every other guest is read over SSH'
     }
 }
@@ -1408,7 +1408,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
     BeforeAll {
         # The real modules, so each mock below takes the parameters the check
         # passes only if the command it replaces declares them.
-        foreach ($name in @('Test.YurunaDir.psm1', 'Test.Prelude.psm1', 'Test.Ssh.psm1', 'Test.ExtensionService.psm1')) {
+        foreach ($name in @('Test.YurunaDirectory.psm1', 'Test.Prelude.psm1', 'Test.Ssh.psm1', 'Test.ExtensionService.psm1')) {
             Import-Module (Join-Path $script:RepoRoot "test/modules/$name") -Force -Global -DisableNameChecking
         }
     }
@@ -1454,9 +1454,9 @@ Describe 'a lab start checks that each service VM mounted its share' {
         $script:Refused = "yuruna-share: not mounted`nCIFS: VFS: \\ypool-nas Send error in SessSetup = -13`nmount error(13): Permission denied`nNAS mount failed; persistence disabled"
         $script:Unanswered = "yuruna-share: not mounted`nyuruna-nas-credential: pool: the configuration service at 192.0.2.80:8443 did not answer`nmount error(13): Permission denied"
     }
-    It 'reports every share mounted and repairs nothing, asking the stash daemon because it owns its SSH port' {
+    It 'reports every share mounted and repairs nothing, asking the stash service because it owns its SSH port' {
         foreach ($vm in @($script:Guest.Keys)) { $script:Guest[$vm].Enqueue($script:Mounted) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' -InformationVariable told 6>$null | Should -BeTrue
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' -InformationVariable told 6>$null | Should -BeTrue
         $script:Events | Should -Be @(
             'read http://192.0.2.40/api/share',
             'check yuruna-pool-control-service at 192.0.2.60 as pool-control-service-admin',
@@ -1469,33 +1469,33 @@ Describe 'a lab start checks that each service VM mounted its share' {
         $script:Guest['yuruna-pool-control-service'].Enqueue($script:Unanswered)
         $script:Guest['yuruna-pool-control-service'].Enqueue($script:Mounted)
         $script:Guest['yuruna-download-agent-service'].Enqueue($script:Mounted)
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' -WarningVariable warned 3>$null 6>$null | Should -BeTrue
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' -WarningVariable warned 3>$null 6>$null | Should -BeTrue
         @($script:Events)[3..4] | Should -Be @('restart config service False', 'refresh yuruna-pool-control-service at 192.0.2.60 as pool-control-service-admin')
         @($script:Events -like 'ask *') | Should -HaveCount 0
         @($warned | ForEach-Object { "$_" }) | Should -Be @("'yuruna-pool-control-service' (pool-control-service) had not mounted the pool share when it started, and has mounted it now. The guest had logged: yuruna-nas-credential: pool: the configuration service at 192.0.2.80:8443 did not answer") `
             -Because 'a share a new lab missed on its first boot is a fault, even when this check repairs it'
     }
-    It 'asks the stash daemon at the VM''s own address when its marker withholds the URL' {
+    It 'asks the stash service at the VM''s own address when its marker withholds the URL' {
         # A marker withholds the URL of a VM off the pool's network, such as one
         # on UTM shared networking or a NAT network.
         $script:Markers['stash-service'] = [pscustomobject]@{ active = $true; vmName = 'yuruna-stash-service'; poolWithheld = $true }
         Mock -ModuleName Test.LabStorageSetup Get-GuestAddress { '192.168.64.5' }
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($script:Mounted) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.macos.utm' 6>$null | Should -BeTrue
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.macos.utm' 6>$null | Should -BeTrue
         @($script:Events)[0] | Should -BeExactly 'read http://192.168.64.5/api/share'
     }
     It 'says no address is known, without asking anything, when the stash VM has none' {
         $script:Markers['stash-service'] = [pscustomobject]@{ active = $true; vmName = 'yuruna-stash-service'; poolWithheld = $true }
         Mock -ModuleName Test.LabStorageSetup Get-GuestAddress { $VMName }
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($script:Mounted) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.macos.utm' -WarningVariable warned 3>$null 6>$null | Should -BeFalse
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.macos.utm' -WarningVariable warned 3>$null 6>$null | Should -BeFalse
         @($script:Events -like 'read *') | Should -HaveCount 0 -Because 'the VM name is the lookup''s answer for no address, not a host to dial'
         @($warned | ForEach-Object { "$_" }) | Should -Be @("Could not read whether 'yuruna-stash-service' (stash-service) has its stash share: no address of the VM is known on this machine.")
     }
-    It 'fails, naming the route, when the stash daemon does not answer' {
+    It 'fails, naming the route, when the stash service does not answer' {
         Mock -ModuleName Test.LabStorageSetup Invoke-WebRequest { $script:Events.Add("read $Uri"); throw 'connection refused' }
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($script:Mounted) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' -WarningVariable warned 3>$null 6>$null | Should -BeFalse
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' -WarningVariable warned 3>$null 6>$null | Should -BeFalse
         @($script:Events -like 'read http://192.0.2.40/api/share').Count | Should -BeGreaterThan 1
         @($script:Events -like 'read *').Count | Should -BeLessOrEqual 3
         @($script:Events -like 'restart *') | Should -HaveCount 0
@@ -1508,7 +1508,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
             return $script:StashShare
         }
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($script:Mounted) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' -SkipCredentialPrompt 6>$null | Should -BeTrue
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' -SkipCredentialPrompt 6>$null | Should -BeTrue
         @($script:Events -like 'read *') | Should -Be @('read http://192.0.2.40/api/share', 'read http://192.0.2.40/api/share')
         @($script:Events -like 'restart *') | Should -HaveCount 0
         Should -Invoke Invoke-GuestSsh -ModuleName Test.LabStorageSetup -Times 0 -Exactly -ParameterFilter { $VMName -eq 'yuruna-stash-service' }
@@ -1536,7 +1536,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
             throw 'fixture request timed out'
         }
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($script:Mounted) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.macos.utm' 6>$null | Should -BeTrue
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.macos.utm' 6>$null | Should -BeTrue
         @($script:Events -like 'read *')[-1] | Should -BeExactly 'read http://[2001:db8::40]/api/share'
         if ($StaleReturns404) { @($script:Events -like 'read http://192.0.2.40/healthz').Count | Should -Be 1 }
         @($script:Events -like 'restart *') | Should -HaveCount 0
@@ -1548,7 +1548,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
     ) {
         $script:StashShare = [pscustomobject]@{ StatusCode = 200; Content = $Content }
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($script:Mounted) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' -WarningVariable warned 3>$null 6>$null | Should -BeFalse
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' -WarningVariable warned 3>$null 6>$null | Should -BeFalse
         @($script:Events -like 'restart *') | Should -HaveCount 0
         @($warned | ForEach-Object { "$_" }) -join "`n" | Should -Match 'Could not read whether'
     }
@@ -1559,7 +1559,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
             return [pscustomobject]@{ StatusCode = 200; Content = '{"ok":true,"mounted":false}' }
         }
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($script:Mounted) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' -SkipCredentialPrompt 6>$null | Should -BeTrue
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' -SkipCredentialPrompt 6>$null | Should -BeTrue
         @($script:Events | Where-Object { $_ -like 'read *' -or $_ -like 'restart *' }) | Should -Be @(
             'read http://192.0.2.40/api/share', 'restart config service False', 'read http://192.0.2.40/api/share')
         Should -Invoke Invoke-GuestSsh -ModuleName Test.LabStorageSetup -Times 0 -Exactly -ParameterFilter { $VMName -eq 'yuruna-stash-service' }
@@ -1572,7 +1572,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
             return [pscustomobject]@{ StatusCode = 200; Content = '{"ok":true,"mounted":false}' }
         }
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($script:Mounted) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' -WarningVariable warned 3>$null 6>$null | Should -BeFalse
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' -WarningVariable warned 3>$null 6>$null | Should -BeFalse
         @($script:Events -like 'read *').Count | Should -BeGreaterThan 1
         @($script:Events -like 'read */healthz') | Should -HaveCount 0
         @($warned | ForEach-Object { "$_" }) -join "`n" | Should -Match 'has not mounted the stash share'
@@ -1604,7 +1604,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
                 $script:Events.Add('agent check')
                 @{ Started = $true; ExitCode = 0; StdOut = 'yuruna-share: mounted'; StdErr = '' }
             }
-            Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.macos.utm' 6>$null | Should -BeTrue
+            Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.macos.utm' 6>$null | Should -BeTrue
             @($script:Events -like 'read *').Count | Should -BeGreaterThan 1
             $script:Events[-1] | Should -BeExactly 'agent check'
             @($script:Events -like 'restart *') | Should -HaveCount 0
@@ -1626,7 +1626,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
                 $script:Events.Add('agent check')
                 @{ Started = $true; ExitCode = 0; StdOut = "yuruna-share: not mounted`nyuruna-nas-credential: stash: the config service did not answer"; StdErr = '' }
             }
-            Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.macos.utm' -SkipCredentialPrompt 6>$null | Should -BeTrue
+            Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.macos.utm' -SkipCredentialPrompt 6>$null | Should -BeTrue
             @($script:Events | Where-Object { $_ -like 'agent *' -or $_ -like 'restart *' }) | Should -Be @(
                 'agent check', 'restart config service False', 'agent refresh')
             Should -Invoke Invoke-UtmctlProbe -ModuleName Test.LabStorageSetup -Times 1 -Exactly -ParameterFilter {
@@ -1650,7 +1650,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
                 $script:Events.Add('agent check')
                 @{ Started = $true; ExitCode = 0; StdOut = 'yuruna-share: not mounted'; StdErr = '' }
             }
-            Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.macos.utm' -SkipCredentialPrompt 3>$null 6>$null | Should -BeTrue
+            Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.macos.utm' -SkipCredentialPrompt 3>$null 6>$null | Should -BeTrue
             @($script:Events | Where-Object { $_ -like 'read *' -or $_ -like 'agent *' -or $_ -like 'restart *' }) | Should -Be @(
                 'read http://192.0.2.40/api/share', 'agent check', 'restart config service False', 'agent refresh', 'agent recheck')
             Should -Invoke Invoke-UtmctlProbe -ModuleName Test.LabStorageSetup -Times 2 -Exactly -ParameterFilter {
@@ -1666,7 +1666,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
             Mock -ModuleName Test.LabStorageSetup Invoke-WebRequest { $script:Events.Add("read $Uri"); throw 'fixture request timed out' }
             $script:FixtureAgentResult = $AgentResult
             Mock -ModuleName Test.LabStorageSetup Invoke-UtmctlProbe { $script:FixtureAgentResult }
-            Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.macos.utm' -WarningVariable warned 3>$null 6>$null | Should -BeFalse
+            Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.macos.utm' -WarningVariable warned 3>$null 6>$null | Should -BeFalse
             Should -Invoke Invoke-UtmctlProbe -ModuleName Test.LabStorageSetup -Times 1 -Exactly
             $warning = @($warned | ForEach-Object { "$_" }) -join "`n"
             $warning | Should -Match 'Could not read whether'
@@ -1677,7 +1677,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
 
         It 'leaves the guest agent unused when the stash mount is verified over HTTP' {
             Mock -ModuleName Test.LabStorageSetup Invoke-UtmctlProbe { throw 'The guest agent was not needed.' }
-            Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.macos.utm' 6>$null | Should -BeTrue
+            Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.macos.utm' 6>$null | Should -BeTrue
             Should -Invoke Invoke-UtmctlProbe -ModuleName Test.LabStorageSetup -Times 0 -Exactly
         }
 
@@ -1696,7 +1696,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
             foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) {
                 $script:Guest[$vm].Clear(); $script:Guest[$vm].Enqueue($script:Refused); $script:Guest[$vm].Enqueue($script:Mounted)
             }
-            Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.macos.utm' 3>$null 6>$null | Should -BeTrue
+            Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.macos.utm' 3>$null 6>$null | Should -BeTrue
             @($script:Events -like 'ask *') | Should -Be @('ask pool,stash parent under syzygy/macos')
             Should -Invoke -ModuleName Test.LabStorageSetup Initialize-LabNasNamespace -Times 1 -Exactly -ParameterFilter { ($Kind -join ',') -ceq 'pool,stash' }
             Should -Invoke -ModuleName Test.LabStorageSetup Read-LabNasTier -Times 0 -Exactly
@@ -1706,15 +1706,15 @@ Describe 'a lab start checks that each service VM mounted its share' {
     It 'reports a stash without its share with the console check and the rebuild, after ensuring the config service' {
         $script:StashShare = [pscustomobject]@{ StatusCode = 200; Content = '{"ok":true,"folder":"/mnt/ystash-nas/stash/fixture","mounted":false}' }
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($script:Mounted) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' -WarningVariable warned -InformationVariable told 3>$null 6>$null | Should -BeFalse
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' -WarningVariable warned -InformationVariable told 3>$null 6>$null | Should -BeFalse
         @($script:Events -like 'restart *') | Should -Be @('restart config service False')
         @($script:Events -like 'refresh *') | Should -HaveCount 0 -Because 'the stash VM cannot be reached over SSH'
         @($warned | ForEach-Object { "$_" }) | Should -Be @("'yuruna-stash-service' (stash-service) has not mounted the stash share //ystash-nas/work/yuruna.stash: its daemon reports its folder on the VM's own disk")
         $lines = @($told | ForEach-Object { "$($_.MessageData)" })
         $lines | Should -Contain "  Fix: Its log cannot be read from here, because its daemon owns the VM's SSH port. On the VM's console, sudo journalctl -b | grep -E 'yuruna-nas-credential|mount error' shows the cause."
-        $lines | Should -Contain '  Once that is fixed, the guest mounts the share within the hour by itself, or at once after pwsh test/service/Start-StashServiceVM.ps1 -ForceRebuild.'
+        $lines | Should -Contain '  Once that is fixed, the guest mounts the share within the hour by itself, or at once after pwsh test/service/Start-StashVM.ps1 -ForceRebuild.'
     }
-    It 'warns, without failing the run, about a stash daemon that does not report its share for <VMName>' -ForEach @(
+    It 'warns, without failing the run, about a stash service that does not report its share for <VMName>' -ForEach @(
         @{ VMName = 'yuruna-stash-service'; RebuildArgument = '' }
         @{ VMName = 'yuruna-stash-42'; RebuildArgument = ' -VMName yuruna-stash-42' }
     ) {
@@ -1725,26 +1725,26 @@ Describe 'a lab start checks that each service VM mounted its share' {
             return [pscustomobject]@{ StatusCode = 404; Content = '404 page not found' }
         }
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($script:Mounted) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' -WarningVariable warned -InformationVariable told 3>$null 6>$null | Should -BeTrue
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' -WarningVariable warned -InformationVariable told 3>$null 6>$null | Should -BeTrue
         @($script:Events -like 'read *') | Should -Be @('read http://192.0.2.40/api/share', 'read http://192.0.2.40/healthz')
-        @($warned | ForEach-Object { "$_" }) | Should -Be @("Could not check the stash share of '$VMName' (stash-service): its daemon does not report it. Rebuild the VM to get one that does: pwsh test/service/Start-StashServiceVM.ps1 -ForceRebuild$RebuildArgument")
+        @($warned | ForEach-Object { "$_" }) | Should -Be @("Could not check the stash share of '$VMName' (stash-service): its daemon does not report it. Rebuild the VM to get one that does: pwsh test/service/Start-StashVM.ps1 -ForceRebuild$RebuildArgument")
         @($told) | Should -HaveCount 0 -Because 'not every share was seen mounted'
     }
     It 'skips a pool control that runs as a process of this machine' {
         $script:Markers['pool-control-service'] = [pscustomobject]@{ active = $true; hostingMode = 'host-process'; baseUrl = 'http://192.0.2.80:8085' }
         $script:Guest['yuruna-download-agent-service'].Enqueue($script:Mounted)
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' 6>$null | Should -BeTrue
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' 6>$null | Should -BeTrue
         @($script:Events -like '* yuruna-pool-control-service *') | Should -HaveCount 0
     }
     It 'reaches a guest behind a port forwarded through this machine by its VM name, not by the forward' {
         $script:Markers['pool-control-service'] = [pscustomobject]@{ active = $true; vmName = 'yuruna-pool-control-service'; baseUrl = 'http://192.0.2.10:8081' }
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($script:Mounted) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.macos.utm' 6>$null | Should -BeTrue
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.macos.utm' 6>$null | Should -BeTrue
         @($script:Events)[1] | Should -BeExactly 'check yuruna-pool-control-service at  as pool-control-service-admin' -Because '192.0.2.10 is this machine, which forwards the port'
     }
     It 'asks once for a pool share the NAS refused, restarts the config service, and mounts it in each pool VM again' {
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($script:Refused); $script:Guest[$vm].Enqueue($script:Mounted) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' -WarningVariable warned 3>$null 6>$null | Should -BeTrue
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' -WarningVariable warned 3>$null 6>$null | Should -BeTrue
         @($script:Events)[3..6] | Should -Be @(
             'ask pool', 'restart config service True',
             'refresh yuruna-pool-control-service at 192.0.2.60 as pool-control-service-admin',
@@ -1756,7 +1756,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
         Mock -ModuleName Test.LabStorageSetup Get-YurunaConfigContent { @{ networkStorage = @{ labFolder = 'syzygy/ubuntu'; labStorageRoot = '' } } }
         Mock -ModuleName Test.LabStorageSetup Initialize-LabNasNamespace { $script:Events.Add("ask $($Kind -join ',') parent under $LabFolder") }
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($script:Refused); $script:Guest[$vm].Enqueue($script:Mounted) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' 3>$null 6>$null | Should -BeTrue
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' 3>$null 6>$null | Should -BeTrue
         @($script:Events)[3..4] | Should -Be @('ask pool parent under syzygy/ubuntu', 'restart config service True')
         Should -Invoke -ModuleName Test.LabStorageSetup Read-LabNasTier -Times 0 -Exactly
     }
@@ -1764,7 +1764,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
         Mock -ModuleName Test.LabStorageSetup Get-YurunaConfigContent { @{ networkStorage = @{ labFolder = ''; labStorageRoot = '' } } }
         Mock -ModuleName Test.LabStorageSetup Initialize-LabNasNamespace { $script:Events.Add('ask parent') }
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($script:Refused); $script:Guest[$vm].Enqueue($script:Mounted) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' 3>$null 6>$null | Should -BeTrue
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' 3>$null 6>$null | Should -BeTrue
         @($script:Events)[3..4] | Should -Be @('ask pool', 'restart config service True')
         Should -Invoke -ModuleName Test.LabStorageSetup Initialize-LabNasNamespace -Times 0 -Exactly
     }
@@ -1772,7 +1772,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
         Mock -ModuleName Test.LabStorageSetup Get-YurunaConfigContent { @{ networkStorage = @{ labFolder = 'syzygy/ubuntu'; labStorageRoot = '/srv/yuruna-lab' } } }
         Mock -ModuleName Test.LabStorageSetup Initialize-LabNasNamespace { $script:Events.Add('ask parent') }
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($script:Refused); $script:Guest[$vm].Enqueue($script:Refused) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' -WarningVariable warned -InformationVariable told 3>$null 6>$null | Should -BeFalse
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' -WarningVariable warned -InformationVariable told 3>$null 6>$null | Should -BeFalse
         $fixes = @($told | ForEach-Object { "$($_.MessageData)" } | Where-Object { $_ -like '  Fix: *' })
         $fixes | Should -HaveCount 2
         $fixes | ForEach-Object { $_ | Should -BeLike "  Fix: This machine's lab storage refused the account * Repair it with: pwsh test/lab/New-LocalLabStorage.ps1 -LabFolder syzygy/ubuntu" -Because 'the final report names the same repair as the warning, not a lab start' }
@@ -1789,7 +1789,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
     ) {
         $script:CanPrompt = $Interactive
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($script:Refused); $script:Guest[$vm].Enqueue($script:Refused) }
-        $out = @(Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' @PromptOptions -Verbose -WarningVariable warned -InformationVariable told 4>&1 3>$null 6>$null)
+        $out = @(Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' @PromptOptions -Verbose -WarningVariable warned -InformationVariable told 4>&1 3>$null 6>$null)
         @($out | Where-Object { $_ -is [bool] }) | Should -Be @($false)
         $detail = @($out | Where-Object { $_ -is [Management.Automation.VerboseRecord] } | ForEach-Object { $_.Message })
         @($script:Events -like 'ask *') | Should -HaveCount 0
@@ -1806,9 +1806,9 @@ Describe 'a lab start checks that each service VM mounted its share' {
     It 'names a rebuild and promises no recovery by itself when a guest released a moved share' {
         $moved = "yuruna-share: not mounted`nmount error(13): Permission denied`nyuruna-nas-credential: pool: the configured pool share is //nas/work/lab-b/yuruna.pool, but /mnt/yuruna-pool is set up for //nas/work/lab-a/yuruna.pool, which was unmounted; rebuild this VM to use the configured share"
         foreach ($vm in @('yuruna-pool-control-service', 'yuruna-download-agent-service')) { $script:Guest[$vm].Enqueue($moved); $script:Guest[$vm].Enqueue($moved) }
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' -SkipCredentialPrompt -InformationVariable told 3>$null 6>$null | Should -BeFalse
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' -SkipCredentialPrompt -InformationVariable told 3>$null 6>$null | Should -BeFalse
         $lines = @($told | ForEach-Object { "$($_.MessageData)" })
-        @($lines -like '  Fix: The guest was built for a share the configuration no longer names, and it released that share. *Rebuild it: pwsh test/service/Start-*ServiceVM.ps1 -ForceRebuild*') | Should -HaveCount 2
+        @($lines -like '  Fix: The guest was built for a share the configuration no longer names, and it released that share. *Rebuild it: pwsh test/service/Start-*VM.ps1 -ForceRebuild*') | Should -HaveCount 2
         @($lines -like '*within the hour by itself*') | Should -HaveCount 0 -Because 'a released share stays released until the guest is rebuilt'
         @($script:Events -like 'ask *') | Should -HaveCount 0
     }
@@ -1816,7 +1816,7 @@ Describe 'a lab start checks that each service VM mounted its share' {
         $script:Guest['yuruna-download-agent-service'].Enqueue($script:Mounted)
         $script:Guest['yuruna-pool-control-service'].Enqueue("yuruna-share: not mounted`nyuruna-nas-credential: pool: the configuration service returned no usable credential")
         $script:Guest['yuruna-pool-control-service'].Enqueue($script:Mounted)
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' 6>$null | Should -BeTrue
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' 6>$null | Should -BeTrue
         @($script:Events)[3..4] | Should -Be @('restart config service True', 'refresh yuruna-pool-control-service at 192.0.2.60 as pool-control-service-admin')
         @($script:Events -like 'ask *') | Should -HaveCount 0
     }
@@ -1825,22 +1825,22 @@ Describe 'a lab start checks that each service VM mounted its share' {
         $script:Markers['pool-control-service'].vmName = 'yuruna-pool-control-42'
         $script:Guest['yuruna-pool-control-42'] = [Collections.Generic.Queue[object]]::new()
         $script:Guest['yuruna-pool-control-42'].Enqueue("yuruna-share: not mounted`nyuruna-nas-credential: pool: no host address in /etc/yuruna/host.env")
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' -InformationVariable told 3>$null 6>$null | Should -BeFalse
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' -InformationVariable told 3>$null 6>$null | Should -BeFalse
         @($script:Events -like 'refresh *') | Should -HaveCount 0
-        @($told | ForEach-Object { "$($_.MessageData)" }) | Should -Contain "  Fix: The guest has no address or certificate for this machine's configuration service. Rebuild it: pwsh test/service/Start-PoolControlServiceVM.ps1 -ForceRebuild -VMName yuruna-pool-control-42"
+        @($told | ForEach-Object { "$($_.MessageData)" }) | Should -Contain "  Fix: The guest has no address or certificate for this machine's configuration service. Rebuild it: pwsh test/service/Start-PoolControlVM.ps1 -ForceRebuild -VMName yuruna-pool-control-42"
     }
     It 'checks only the services their starts advertised' {
         $script:Markers['stash-service'] = [pscustomobject]@{ active = $false; vmName = 'yuruna-stash-service'; baseUrl = 'http://192.0.2.40/' }
         $script:Markers['download-agent-service'] = $null
         $script:Markers['pool-control-service'] = [pscustomobject]@{ vmName = 'yuruna-pool-control-service'; baseUrl = 'http://192.0.2.60/' }
         $script:Guest['yuruna-pool-control-service'].Enqueue($script:Mounted)
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' 6>$null | Should -BeTrue
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' 6>$null | Should -BeTrue
         $script:Events | Should -Be @('check yuruna-pool-control-service at 192.0.2.60 as pool-control-service-admin') -Because 'a marker without active is a running service'
     }
     It 'fails with the command to check by hand when a guest cannot be read over SSH' {
         $script:Guest['yuruna-download-agent-service'].Enqueue($script:Mounted)
         $script:Guest['yuruna-pool-control-service'].Enqueue($null)
-        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostType 'host.ubuntu.kvm' -WarningVariable warned -InformationVariable told 3>$null 6>$null | Should -BeFalse
+        Confirm-LabServiceStorage -RepoRoot $TestDrive -HostPlatform 'host.ubuntu.kvm' -WarningVariable warned -InformationVariable told 3>$null 6>$null | Should -BeFalse
         @($script:Events -like 'refresh *') | Should -HaveCount 0
         "$($warned[0])" | Should -BeExactly "Could not read 'yuruna-pool-control-service' (pool-control-service) over SSH to check its pool share. Check it by hand:"
         @($told | ForEach-Object { "$($_.MessageData)" }) | Should -Contain 'ssh pool-control-service-admin@192.0.2.60 findmnt /mnt/yuruna-pool'
@@ -1852,7 +1852,7 @@ Describe 'the lab scripts check the storage before any service start' {
         $text = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'test/lab/Start-Syzygy.ps1'))
         $check = $text.IndexOf('Initialize-SyzygyConfiguration -RepoRoot')
         $check | Should -BeGreaterThan -1 -Because 'the lab start checks the storage'
-        $check | Should -BeLessThan $text.IndexOf("'Start-CachingProxyServiceVM.ps1'") -Because 'it asks before the caching proxy is built'
+        $check | Should -BeLessThan $text.IndexOf("'Start-CacheVM.ps1'") -Because 'it asks before the caching proxy is built'
     }
     It 'Update-Syzygy.ps1 checks the storage before its wait, where it can still ask' {
         $text = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'test/lab/Update-Syzygy.ps1'))
@@ -1863,14 +1863,14 @@ Describe 'the lab scripts check the storage before any service start' {
     It 'Start-Syzygy.ps1 checks the service shares after the last service start and fails when one is missing' {
         $text = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'test/lab/Start-Syzygy.ps1'))
         $check = $text.IndexOf('Confirm-LabServiceStorage -RepoRoot')
-        $check | Should -BeGreaterThan $text.LastIndexOf('ServiceVM.ps1') -Because 'every service VM is up before its share is checked'
-        $text | Should -Match '(?m)^\s*if \(-not \$WhatIfPreference -and -not \(Confirm-LabServiceStorage -RepoRoot \$repoRoot -HostType \(Get-HostType\) -SkipCredentialPrompt:\$keepSettings\)\) \{\r?\n\s+throw '
+        $check | Should -BeGreaterThan $text.LastIndexOf('VM.ps1') -Because 'every service VM is up before its share is checked'
+        $text | Should -Match '(?m)^\s*if \(-not \$WhatIfPreference -and -not \(Confirm-LabServiceStorage -RepoRoot \$repoRoot -HostPlatform \(Get-HostPlatform\) -SkipCredentialPrompt:\$keepSettings\)\) \{\r?\n\s+throw '
     }
 }
 
 Describe 'a Syzygy does not keep storage outside a LabFolder' {
     BeforeAll {
-        Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.CachingProxyService.psm1') -Global -DisableNameChecking
+        Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.CachingProxy.psm1') -Global -DisableNameChecking
     }
     BeforeEach {
         $script:Storage = @{
@@ -1885,11 +1885,11 @@ Describe 'a Syzygy does not keep storage outside a LabFolder' {
         Mock -ModuleName Test.LabStorageSetup Get-CachingProxyGitMirrorTokenStatus { @{ Configured = $true; Path = 'fixture' } }
         Mock -ModuleName Test.LabStorageSetup Initialize-CachingProxyGitMirrorToken { $false }
         Mock -ModuleName Test.LabStorageSetup Initialize-LabStorage { $true }
-        Mock -ModuleName Test.LabStorageSetup Initialize-LabImagesStorage { }
+        Mock -ModuleName Test.LabStorageSetup Initialize-LabImageStorage { }
     }
 
     It 'asks for a LabFolder instead of offering to keep storage that has none' {
-        $messages = @(Initialize-SyzygyConfiguration -RepoRoot $script:RepoRoot -HostType 'host.ubuntu.kvm' -Confirm:$false 6>&1)
+        $messages = @(Initialize-SyzygyConfiguration -RepoRoot $script:RepoRoot -HostPlatform 'host.ubuntu.kvm' -Confirm:$false 6>&1)
         $messages[-1] | Should -BeFalse
         @($messages | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData }) |
             Should -Contain 'This storage has no LabFolder. A Syzygy keeps its pool and stash under a LabFolder, so choose one now.'
@@ -1898,13 +1898,13 @@ Describe 'a Syzygy does not keep storage outside a LabFolder' {
     }
 
     It 'passes the LabFolder the operator named to the redefinition' {
-        Initialize-SyzygyConfiguration -RepoRoot $script:RepoRoot -HostType 'host.ubuntu.kvm' -LabFolder 'labs/x' -Confirm:$false 6>$null | Should -BeFalse
+        Initialize-SyzygyConfiguration -RepoRoot $script:RepoRoot -HostPlatform 'host.ubuntu.kvm' -LabFolder 'labs/x' -Confirm:$false 6>$null | Should -BeFalse
         Should -Invoke -ModuleName Test.LabStorageSetup Initialize-LabStorage -Times 1 -Exactly -ParameterFilter { $Redefine -and $LabFolder -ceq 'labs/x' }
     }
 
     It 'stops, naming the missing LabFolder, when nobody can be asked' {
         Mock -ModuleName Test.LabStorageSetup Test-YurunaCanPrompt { $false }
-        { Initialize-SyzygyConfiguration -RepoRoot $script:RepoRoot -HostType 'host.ubuntu.kvm' -Confirm:$false 6>$null } |
+        { Initialize-SyzygyConfiguration -RepoRoot $script:RepoRoot -HostPlatform 'host.ubuntu.kvm' -Confirm:$false 6>$null } |
             Should -Throw -ExpectedMessage '*networkStorage.labFolder*Nothing was started.'
         Should -Invoke -ModuleName Test.LabStorageSetup Initialize-LabStorage -Times 0 -Exactly
         Should -Invoke -ModuleName Test.LabStorageSetup Read-SyzygyContinueChoice -Times 0 -Exactly
@@ -1913,17 +1913,17 @@ Describe 'a Syzygy does not keep storage outside a LabFolder' {
 
     It 'still offers to keep storage that records a LabFolder' {
         $script:Storage.labFolder = 'syzygy/ubuntu'
-        Initialize-SyzygyConfiguration -RepoRoot $script:RepoRoot -HostType 'host.ubuntu.kvm' -Confirm:$false 6>$null | Should -BeTrue
+        Initialize-SyzygyConfiguration -RepoRoot $script:RepoRoot -HostPlatform 'host.ubuntu.kvm' -Confirm:$false 6>$null | Should -BeTrue
         Should -Invoke -ModuleName Test.LabStorageSetup Read-SyzygyContinueChoice -Times 1 -Exactly
         Should -Invoke -ModuleName Test.LabStorageSetup Initialize-LabStorage -Times 1 -Exactly -ParameterFilter { -not $Redefine }
-        Should -Invoke -ModuleName Test.LabStorageSetup Initialize-LabImagesStorage -Times 1 -Exactly -ParameterFilter { -not $Redefine }
+        Should -Invoke -ModuleName Test.LabStorageSetup Initialize-LabImageStorage -Times 1 -Exactly -ParameterFilter { -not $Redefine }
     }
 }
 
 Describe 'Syzygy provisions its shared images independently' {
     It 'records only the images answers that passed a fresh NAS access check with <Case>' -ForEach @(
-        @{ Case = 'an explicit mount'; HostType = 'host.ubuntu.kvm'; SelectedMount = '/mnt/operator-images'; ExpectedMount = '/mnt/operator-images' }
-        @{ Case = 'the macOS default'; HostType = 'host.macos.utm'; SelectedMount = ''; ExpectedMount = '~/.yuruna/mounts/images/nas' }
+        @{ Case = 'an explicit mount'; HostPlatform = 'host.ubuntu.kvm'; SelectedMount = '/mnt/operator-images'; ExpectedMount = '/mnt/operator-images' }
+        @{ Case = 'the macOS default'; HostPlatform = 'host.macos.utm'; SelectedMount = ''; ExpectedMount = '~/.yuruna/mounts/images/nas' }
     ) {
         Mock -ModuleName Yuruna.Common Test-YurunaCanPrompt { $true }
         $path = Join-Path $TestDrive 'shared-images.yml'
@@ -1931,8 +1931,8 @@ Describe 'Syzygy provisions its shared images independently' {
         $storage.labFolder = 'labs/green'
         $storage.poolStorageNetworkPath = '//pool/work/labs/green/yuruna.pool'
         $storage.stashStorageNetworkPath = '//stash/work/labs/green/yuruna.stash'
-        $storage['single-download-limit'] = 301
-        $storage.imagesStorageLocalPath = $SelectedMount
+        $storage['downloadHeadStartSeconds'] = 301
+        $storage.imageStorageMountPoint = $SelectedMount
         Write-StorageConfig -Path $path -Storage $storage
         $script:ImagesBefore = [IO.File]::ReadAllText($path)
         $script:ImagesPath = $path
@@ -1966,18 +1966,18 @@ Describe 'Syzygy provisions its shared images independently' {
             if ($script:ImagesChecks -eq 1) { return @{ ok = $false; error = 'fixture is read only'; unreleased = @() } }
             return @{ ok = $true }
         }
-        InModuleScope Test.LabStorageSetup -Parameters @{ Root = $script:RepoRoot; File = $path; Platform = $HostType } {
+        InModuleScope Test.LabStorageSetup -Parameters @{ Root = $script:RepoRoot; File = $path; Platform = $HostPlatform } {
             param($Root, $File, $Platform)
-            Initialize-LabImagesStorage -RepoRoot $Root -ConfigPath $File -HostType $Platform -Confirm:$false 3>$null 6>$null
+            Initialize-LabImageStorage -RepoRoot $Root -ConfigPath $File -HostPlatform $Platform -Confirm:$false 3>$null 6>$null
         }
 
         Should -Invoke -ModuleName Test.LabStorageSetup Initialize-PoolStorageTargetFolder -Times 2 -Exactly
         Should -Invoke -ModuleName Test.LabStorageSetup Save-LabNasCredential -Times 1 -Exactly
         $after = [IO.File]::ReadAllText($path) | ConvertFrom-Yaml
-        $after.networkStorage.imagesStorageNetworkPath | Should -BeExactly '//nas/media/yuruna.images'
-        $after.networkStorage.imagesStorageNetworkUser | Should -BeExactly 'backup'
-        $after.networkStorage.imagesStorageLocalPath | Should -BeExactly $ExpectedMount
-        $after.networkStorage['single-download-limit'] | Should -Be 301
+        $after.networkStorage.imageStorageNetworkPath | Should -BeExactly '//nas/media/yuruna.images'
+        $after.networkStorage.imageStorageSmbAccount | Should -BeExactly 'backup'
+        $after.networkStorage.imageStorageMountPoint | Should -BeExactly $ExpectedMount
+        $after.networkStorage['downloadHeadStartSeconds'] | Should -Be 301
         $after.networkStorage.poolStorageNetworkPath | Should -BeExactly $storage.poolStorageNetworkPath
         $after.networkStorage.stashStorageNetworkPath | Should -BeExactly $storage.stashStorageNetworkPath
         $after.repositories.projectUrl | Should -BeExactly 'file:///operator/project'

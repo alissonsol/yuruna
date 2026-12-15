@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 429be071-3a67-44e5-91dc-fd9c3fe536b4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,27 +22,27 @@
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1')       -DisableNameChecking -ErrorAction SilentlyContinue
-Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.CachingProxyService.psm1') -DisableNameChecking -ErrorAction SilentlyContinue
+Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.CachingProxy.psm1') -DisableNameChecking -ErrorAction SilentlyContinue
 # Verify the by-name dependencies resolved at LOAD time, so a broken/moved module surfaces here
 # instead of on the one caching-proxy-service probe per cycle (where it looks like a cache outage).
-foreach ($dep in @('Get-CachingProxyServicePort', 'Test-IPAddress', 'Format-IPUrlHost', 'Read-CachingProxyServiceState')) {
+foreach ($dep in @('Get-CachingProxyServicePort', 'Test-IPAddress', 'Format-IPUrlHost', 'Read-CachingProxyState')) {
     if (-not (Get-Command -Name $dep -ErrorAction SilentlyContinue)) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_47be3d3b74bd68b2' -Arguments @{ dep = "$dep" })
     }
 }
 
-function Invoke-PerGuestNewVM {
+function Invoke-GuestVMBuilder {
     <#
     .SYNOPSIS
-        Run a guest's per-host New-VM.ps1 as a child process and map its exit
+        Run a guest's per-host New-GuestVM.ps1 as a child process and map its exit
         code to a { success; errorMessage } result.
     .DESCRIPTION
         The host subdirectory under <RepoRoot>/ (e.g. 'host\windows.hyper-v',
         'host/ubuntu.kvm', 'host/macos.utm') is the SOLE platform variable, so
         it is a plain -HostSubdir string param rather than an injected
-        script block; each driver's New-VM wrapper supplies its constant value.
+        script block; each driver's New-YurunaVM wrapper supplies its constant value.
 
-        -CachingProxyServiceUrl, -Username, -Hostname, -MemoryStartupBytes, -Cores
+        -CachingProxyUrl, -Username, -Hostname, -MemoryStartupBytes, -Cores
         and -ExposeVirtualizationExtensions
         are forwarded to the per-guest script only when (a) the caller bound them
         AND (b) the target script declares them -- this lets the contract grow
@@ -67,26 +67,26 @@ function Invoke-PerGuestNewVM {
         [Parameter(Mandatory)][string]$GuestKey,
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][string]$VMName,
-        [string]$CachingProxyServiceUrl,
+        [string]$CachingProxyUrl,
         [string]$Username,
         [string]$Hostname,
         # Planner-cascaded VM sizing (variables.memoryStartupBytes /
         # variables.cores). Strings here (the cascade is string-valued); the
-        # per-guest New-VM.ps1 parses + applies them. Forwarded under the same
+        # per-guest New-GuestVM.ps1 parses + applies them. Forwarded under the same
         # declare-or-drop rule as -Username/-Hostname.
         [string]$MemoryStartupBytes,
         [string]$Cores,
         # Planner-cascaded nested-virtualization request
         # (variables.exposeVirtualizationExtensions). String-valued like the
-        # sizing params; the per-guest New-VM.ps1 parses it as a boolean and
+        # sizing params; the per-guest New-GuestVM.ps1 parses it as a boolean and
         # only then exposes virtualization extensions to the VM. Forwarded
         # under the same declare-or-drop rule as -Username.
         [string]$ExposeVirtualizationExtensions
     )
     if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'host.operator_3b43e71b8125bf95' -Arguments @{ guestKey = "$GuestKey" }))) { return @{ success = $false; errorMessage = 'WhatIf' } }
-    $scriptPath = Join-Path $RepoRoot (Join-Path $HostSubdir (Join-Path $GuestKey 'New-VM.ps1'))
+    $scriptPath = Join-Path $RepoRoot (Join-Path $HostSubdir (Join-Path $GuestKey 'New-GuestVM.ps1'))
     if (-not (Test-Path $scriptPath)) {
-        return @{ success = $false; errorMessage = "New-VM.ps1 not found at: $scriptPath" }
+        return @{ success = $false; errorMessage = "New-GuestVM.ps1 not found at: $scriptPath" }
     }
     $childArgs = @('-VMName', $VMName)
     # $null when the script has no parameter table to read: the lookup threw,
@@ -101,7 +101,7 @@ function Invoke-PerGuestNewVM {
     # ReportDrop keeps diagnostics as literal Write-Verbose arguments.
     # See https://yuruna.link/42e220c4-0004
     $passThrough = @(
-        @{ Name = 'CachingProxyServiceUrl'; Value = $CachingProxyServiceUrl }
+        @{ Name = 'CachingProxyUrl'; Value = $CachingProxyUrl }
         @{ Name = 'Username'; Value = $Username
             ReportDrop = { Write-Verbose "Cascaded -Username '$Username' NOT forwarded: $scriptPath does not declare a -Username parameter." } }
         @{ Name = 'Hostname'; Value = $Hostname
@@ -152,10 +152,10 @@ function Invoke-PerGuestNewVM {
                 $detail = ": $($record.reason); proxy=$($record.cacheHost); expected=$($record.expected); fetched=$($record.fetched); enrolledKeys=$($record.enrolledKeyCount)"
             } catch { continue }
         }
-        return @{ success = $false; errorMessage = "New-VM.ps1 refused the caching proxy's CA$detail (exit $exitCode)"; failureClass = 'source_integrity' }
+        return @{ success = $false; errorMessage = "New-GuestVM.ps1 refused the caching proxy's CA$detail (exit $exitCode)"; failureClass = 'source_integrity' }
     }
     if ($exitCode -ne 0) {
-        $failure = @{ success = $false; errorMessage = "New-VM.ps1 exited with code $exitCode" }
+        $failure = @{ success = $false; errorMessage = "New-GuestVM.ps1 exited with code $exitCode" }
         $hostResult = Read-YurunaProvisionResult -Path $resultPath
         if ($hostResult) {
             $failure.failureClass = [string]$hostResult.failureClass
@@ -170,7 +170,7 @@ function Invoke-PerGuestNewVM {
 function Write-GetImageLine {
     <#
     .SYNOPSIS
-        Echo a Get-Image progress line to the console and, when a per-cycle HTML
+        Echo a Save-YurunaVMImage progress line to the console and, when a per-cycle HTML
         log is open, append its HTML-encoded copy to that log.
     .DESCRIPTION
         The console write is unconditional. The HTML-log append happens only
@@ -190,7 +190,7 @@ function Write-GetImageLine {
     }
 }
 
-function Invoke-WaitVMIP {
+function Wait-StableVMIP {
     <#
     .SYNOPSIS
         Poll the driver's IP resolver until an address is discovered or the
@@ -246,7 +246,7 @@ function Invoke-WaitVMIP {
                 # it is the lease file being rewritten under us -- so an empty
                 # answer leaves the current candidate and its window alone.
                 if ($again -and [string]$again -ne $settled) {
-                    Write-Verbose "Invoke-WaitVMIP: '$VMName' moved $settled -> $again; restarting the ${StableForSeconds}s settle window."
+                    Write-Verbose "Wait-StableVMIP: '$VMName' moved $settled -> $again; restarting the ${StableForSeconds}s settle window."
                     $settled = [string]$again
                     $settleUntil = (Get-Date).AddSeconds($StableForSeconds)
                 }
@@ -259,11 +259,11 @@ function Invoke-WaitVMIP {
         if ((Get-Date) -ge $deadline) { break }
         Start-Sleep -Seconds $PollSeconds
     }
-    Write-Verbose "Invoke-WaitVMIP: no IP for '$VMName' within ${TimeoutSeconds}s (resolver returned no address)."
+    Write-Verbose "Wait-StableVMIP: no IP for '$VMName' within ${TimeoutSeconds}s (resolver returned no address)."
     return $null
 }
 
-function Invoke-ResolveVMIP {
+function Resolve-VMAddress {
     <#
     .SYNOPSIS
         Run an ordered list of address-discovery rungs and return the first
@@ -329,7 +329,7 @@ function Invoke-ResolveVMIP {
         $name  = [string]$entry.Name
         $probe = $entry.Probe
         if (-not $probe) {
-            Write-Verbose "Invoke-ResolveVMIP: rung '$name' has no probe; skipping."
+            Write-Verbose "Resolve-VMAddress: rung '$name' has no probe; skipping."
             continue
         }
         $tried += $name
@@ -337,17 +337,17 @@ function Invoke-ResolveVMIP {
         try {
             $answer = & $probe $VMName $State
         } catch {
-            Write-Verbose "Invoke-ResolveVMIP: rung '$name' threw for '$VMName': $($_.Exception.Message)"
+            Write-Verbose "Resolve-VMAddress: rung '$name' threw for '$VMName': $($_.Exception.Message)"
             continue
         }
         if ($answer) {
-            Write-Verbose "Invoke-ResolveVMIP: rung '$name' answered $answer for '$VMName'."
+            Write-Verbose "Resolve-VMAddress: rung '$name' answered $answer for '$VMName'."
             return [string]$answer
         }
-        Write-Verbose "Invoke-ResolveVMIP: rung '$name' declined for '$VMName'."
+        Write-Verbose "Resolve-VMAddress: rung '$name' declined for '$VMName'."
     }
     $where = if ($Context) { " on $Context" } else { '' }
-    Write-Verbose "Invoke-ResolveVMIP: every rung declined for '$VMName'$where (tried: $($tried -join ', ')); each said why above."
+    Write-Verbose "Resolve-VMAddress: every rung declined for '$VMName'$where (tried: $($tried -join ', ')); each said why above."
     return $null
 }
 
@@ -363,6 +363,8 @@ $script:HostResultKindClass = [ordered]@{
     integrity   = 'source_integrity'
     # The host cannot run this stage at all (platform or architecture).
     unsupported = 'plan_invalid'
+    # The guest is supported, but the operator must supply installation media.
+    media       = 'image_media_required'
     # A local tool or step failed.
     tool        = 'provisioning_failure'
     # The hypervisor did not answer a lifecycle call within its deadline:
@@ -383,7 +385,7 @@ function New-YurunaHostResult {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Pure builder: returns a record; changes no state.')]
     param(
-        [Parameter(Mandatory)][ValidateSet('network', 'integrity', 'unsupported', 'tool', 'unresponsive')][string]$Kind,
+        [Parameter(Mandatory)][ValidateSet('network', 'integrity', 'unsupported', 'media', 'tool', 'unresponsive')][string]$Kind,
         [AllowEmptyString()][string]$Message = ''
     )
     return [ordered]@{ kind = $Kind; failureClass = [string]$script:HostResultKindClass[$Kind]; message = $Message }
@@ -418,7 +420,7 @@ function Write-YurunaProvisionResult {
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][ValidateSet('network', 'integrity', 'unsupported', 'tool', 'unresponsive')][string]$Kind,
+        [Parameter(Mandatory)][ValidateSet('network', 'integrity', 'unsupported', 'media', 'tool', 'unresponsive')][string]$Kind,
         [AllowEmptyString()][string]$Message = ''
     )
     $path = [string]$env:YURUNA_PROVISION_RESULT
@@ -447,15 +449,15 @@ function Read-YurunaProvisionResult {
     return (New-YurunaHostResult -Kind ([string]$record['kind']) -Message ([string]$record['message']))
 }
 
-function Invoke-GetImage {
+function Invoke-GuestImageScript {
     <#
     .SYNOPSIS
-        Run a guest's per-host Get-Image.ps1 to download or refresh the base
+        Run a guest's per-host Initialize-GuestImage.ps1 to download or refresh the base
         image, mapping its exit code to a { success; skipped; errorMessage }
         result.
     .DESCRIPTION
         -HostSubdir is the driver's constant host subdirectory under
-        <RepoRoot>/. -ResolveImagePath is the driver's Get-ImagePath as a
+        <RepoRoot>/. -ResolveImagePath is the driver's Get-YurunaVMImagePath as a
         CommandInfo: the image-path table is platform-specific and lives in the
         driver, so it is injected (a bare name would resolve in this module's
         scope, not the driver's). -WriteLine is an optional log-line writer
@@ -466,7 +468,7 @@ function Invoke-GetImage {
         recorded through Write-YurunaProvisionResult at
         <log>/provision/<GuestKey>.GetImage.json, else network_timeout (a
         script with no record says only that it failed), and plan_invalid for
-        a guest with no Get-Image.ps1 on this host.
+        a guest with no Initialize-GuestImage.ps1 on this host.
     .OUTPUTS
         [hashtable] @{ success = [bool]; skipped = [bool]; errorMessage = [string];
         failureClass = [string]; kind = [string] }
@@ -483,9 +485,9 @@ function Invoke-GetImage {
     )
     $writer = if ($WriteLine) { $WriteLine } else { Get-Command Write-GetImageLine }
     if (-not $PSCmdlet.ShouldProcess($GuestKey, (Format-YurunaOperatorMessage -Key 'host.operator_5745d88e0f9ad1e5'))) { return @{ success = $false; skipped = $false; errorMessage = 'WhatIf' } }
-    $scriptPath = Join-Path $RepoRoot (Join-Path $HostSubdir (Join-Path $GuestKey 'Get-Image.ps1'))
+    $scriptPath = Join-Path $RepoRoot (Join-Path $HostSubdir (Join-Path $GuestKey 'Initialize-GuestImage.ps1'))
     if (-not (Test-Path $scriptPath)) {
-        return @{ success = $false; skipped = $false; errorMessage = "Get-Image.ps1 not found at: $scriptPath"; failureClass = 'plan_invalid'; kind = '' }
+        return @{ success = $false; skipped = $false; errorMessage = "Initialize-GuestImage.ps1 not found at: $scriptPath"; failureClass = 'plan_invalid'; kind = '' }
     }
     if (-not $Force) {
         $imagePath = & $ResolveImagePath -GuestKey $GuestKey
@@ -499,26 +501,48 @@ function Invoke-GetImage {
     Remove-Item -LiteralPath $resultPath -Force -ErrorAction SilentlyContinue
     $priorResultPath = $env:YURUNA_PROVISION_RESULT
     $env:YURUNA_PROVISION_RESULT = $resultPath
+    $imageProgress = $null
     try {
+        if ($env:YURUNA_RUNTIME_DIR) {
+            Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.RunnerHeartbeat.psm1') -DisableNameChecking
+            $imageProgress = @{
+                Watch = [Diagnostics.Stopwatch]::StartNew(); Streams = @{}
+                Path = Join-Path $env:YURUNA_RUNTIME_DIR 'runner.image-progress.json'
+                Guest = $GuestKey; Image = $GuestKey
+            }
+            & $writer (Write-RunnerImageProgress -State $imageProgress -Line 'YURUNA_IMAGE_PROGRESS resolve - 0 0 0')
+        }
         & pwsh -NoProfile -File $scriptPath 2>&1 | ForEach-Object {
-            & $writer ([string]$_)
+            $line = [string]$_
+            if ($line.StartsWith('YURUNA_IMAGE_PROGRESS ')) {
+                if ($imageProgress) {
+                    $report = Write-RunnerImageProgress -State $imageProgress -Line $line
+                    if ($report) { & $writer $report }
+                }
+            } else {
+                & $writer ($line -replace '(?i)https?://[^\s]*[?@#][^\s]*', '[redacted]')
+            }
         }
         $code = $LASTEXITCODE
     } finally {
         $env:YURUNA_PROVISION_RESULT = $priorResultPath
+        if ($imageProgress) { Remove-Item -LiteralPath $imageProgress.Path -Force -ErrorAction SilentlyContinue }
     }
     if ($code -ne 0) {
         $hostResult = Read-YurunaProvisionResult -Path $resultPath
         $failureClass = if ($hostResult) { [string]$hostResult.failureClass } else { 'network_timeout' }
         $kind = if ($hostResult) { [string]$hostResult.kind } else { '' }
-        return @{ success = $false; skipped = $false; errorMessage = "Get-Image.ps1 exited with code $code"; failureClass = $failureClass; kind = $kind }
+        # Media messages are written for the operator. Other stages may record
+        # raw tool errors with private download URLs in the local sidecar.
+        $detail = if ($kind -eq 'media' -and $hostResult.message) { $hostResult.message } else { "Initialize-GuestImage.ps1 exited with code $code" }
+        return @{ success = $false; skipped = $false; errorMessage = $detail; failureClass = $failureClass; kind = $kind }
     }
     return @{ success = $true; skipped = $false; errorMessage = $null }
 }
 
 # --- REGION: Port-map ownership
 # One host-level record (Get-PortMapStatePath) of which owner holds each
-# forwarded host port, so an owner's Add-PortMap and Remove-PortMap act on its
+# forwarded host port, so an owner's Add-PortForwarding and Remove-PortForwarding act on its
 # own forwarders alone: the caching proxy re-asserts its forwarders every
 # cycle, and a clear-all there removed the stash, pool control and
 # download agent forwarders, which nothing recreated.
@@ -569,8 +593,8 @@ function Get-YurunaPortMapPlan {
     .DESCRIPTION
         An owner always releases the ports it holds. A forwarder found on the
         host that no owner records was installed before owners were recorded:
-        Add-PortMap replaces one only on a port it is about to install, and
-        Remove-PortMap (-Removing) releases them all, as the clear-all it
+        Add-PortForwarding replaces one only on a port it is about to install, and
+        Remove-PortForwarding (-Removing) releases them all, as the clear-all it
         replaces did. A port held by another owner is never released, and
         asking for one is a conflict the caller refuses.
     .OUTPUTS
@@ -709,13 +733,13 @@ function Invoke-YurunaDiskSnapshotSave {
         $idState = & $Primitive.State $ID
         if ($idState -eq 'unknown') { return (& $unsettled "$ID state unknown") }
         if ($idState -eq 'absent') {
-            if (-not (& $Primitive.Rename $aside $ID)) { return (& $unsettled "Rename-VM $aside $ID") }
+            if (-not (& $Primitive.Rename $aside $ID)) { return (& $unsettled "Rename-YurunaVM $aside $ID") }
         } else {
             switch (& $Primitive.SnapshotState $ID $ID) {
-                'present' { if (-not (& $Primitive.Remove $aside)) { return (& $unsettled "Remove-VM $aside") } }
+                'present' { if (-not (& $Primitive.Remove $aside)) { return (& $unsettled "Remove-YurunaVM $aside") } }
                 'absent' {
-                    if (-not (& $Primitive.Remove $ID)) { return (& $unsettled "Remove-VM $ID") }
-                    if (-not (& $Primitive.Rename $aside $ID)) { return (& $unsettled "Rename-VM $aside $ID") }
+                    if (-not (& $Primitive.Remove $ID)) { return (& $unsettled "Remove-YurunaVM $ID") }
+                    if (-not (& $Primitive.Rename $aside $ID)) { return (& $unsettled "Rename-YurunaVM $aside $ID") }
                 }
                 default { return (& $unsettled "snapshot $ID state unknown") }
             }
@@ -748,12 +772,12 @@ function Invoke-YurunaDiskSnapshotSave {
         if ($WorkingRenamed) { $restored = [bool](& $Primitive.Rename $ID $VMName) }
         if ($restored -and $moved) { $restored = [bool](& $Primitive.Rename $aside $ID) }
         $key = if ($restored) { 'host.snapshot_save_rolled_back' } else { 'host.snapshot_save_rollback_incomplete' }
-        Write-Warning (Format-YurunaOperatorMessage -Key $key -Arguments @{ id = "$ID"; vMName = "$VMName"; step = "$Step" })
+        Write-Warning (Format-YurunaOperatorMessage -Key $key -Arguments @{ id = "$ID"; vmName = "$VMName"; step = "$Step" })
         return $false
     }
 
     # --- REGION: Take the snapshot under its final name
-    if (-not (& $Primitive.Rename $VMName $ID)) { return (& $rollBack 'Rename-VM' $false) }
+    if (-not (& $Primitive.Rename $VMName $ID)) { return (& $rollBack 'Rename-YurunaVM' $false) }
     if (-not (& $Primitive.Snapshot $ID $ID)) { return (& $rollBack 'Save-VMDiskSnapshot' $true) }
     if ((& $Primitive.SnapshotState $ID $ID) -ne 'present') { return (& $rollBack 'Get-VMDiskSnapshotState' $true) }
 
@@ -785,10 +809,10 @@ function Test-TcpConnectWithin {
         [Parameter(Mandatory)][int]$Port,
         [Parameter(Mandatory)][int]$TimeoutMs
     )
-    # Thin bool wrapper over Test-TcpConnectOutcome: one socket implementation,
+    # Thin bool wrapper over Get-TcpConnectionOutcome: one socket implementation,
     # so a caller that only needs yes/no cannot drift from one that needs to
     # know refused-versus-timeout.
-    $result = Test-TcpConnectOutcome -IPAddress $IPAddress -Port $Port -TimeoutMs $TimeoutMs
+    $result = Get-TcpConnectionOutcome -IPAddress $IPAddress -Port $Port -TimeoutMs $TimeoutMs
     if (-not $result.Reachable) {
         Write-Verbose (Get-TcpOutcomeExplanation -Outcome $result -Endpoint "${IPAddress}:${Port}")
     }
@@ -862,7 +886,7 @@ function Invoke-CachingProxyServiceAvailableProbe {
         $lastOutcome = $null
         for ($attempt = 1; $attempt -le $ConnectAttempts; $attempt++) {
             if ($attempt -gt 1) { Start-Sleep -Milliseconds $ConnectBackoffMs }
-            $lastOutcome = Test-TcpConnectOutcome -IPAddress $externIP -Port $httpPort -TimeoutMs 3000
+            $lastOutcome = Get-TcpConnectionOutcome -IPAddress $externIP -Port $httpPort -TimeoutMs 3000
             if ($lastOutcome.Reachable) {
                 return "http://$(if ($NoBracketHost) { $externIP } else { Format-IPUrlHost $externIP }):${httpPort}"
             }
@@ -877,12 +901,12 @@ function Invoke-CachingProxyServiceAvailableProbe {
 
     # An empty saved IP means no owned cache; an unreachable saved IP is reported.
     # See https://yuruna.link/42e220c4-0004
-    $stateIP = (Read-CachingProxyServiceState).ipAddress
+    $stateIP = (Read-CachingProxyState).ipAddress
     if (-not $stateIP -or -not (Test-IPAddress $stateIP)) {
-        & $reportNoCache "Test-CachingProxyServiceAvailable: state.ipAddress is empty -- no locally-owned cache. Set `$Env:YURUNA_CACHING_PROXY_SERVICE_IP to point at a remote cache, or run Start-CachingProxyServiceVM.ps1."
+        & $reportNoCache "Resolve-CachingProxyUrl: state.ipAddress is empty -- no locally-owned cache. Set `$Env:YURUNA_CACHING_PROXY_SERVICE_IP to point at a remote cache, or run Start-CacheVM.ps1."
         return $null
     }
-    # 1500 ms matches test/Test-CachingProxyService.ps1's CLI probe so a
+    # 1500 ms matches test/Test-CachingProxy.ps1's CLI probe so a
     # cache that answers the standalone smoke test also answers here.
     # Tighter timeouts (~500 ms) leave a window where a momentarily
     # busy squid (cold start, big cidata fetch) misses the runner's
@@ -895,33 +919,33 @@ function Invoke-CachingProxyServiceAvailableProbe {
     }
     # Use the VM state to distinguish a stopped cache from a stale address.
     # See https://yuruna.link/42e220c4-0004
-    $cause = " If not, re-run Start-CachingProxyServiceVM.ps1 (the VM may have restarted with a new DHCP lease)."
+    $cause = " If not, re-run Start-CacheVM.ps1 (the VM may have restarted with a new DHCP lease)."
     if (Get-Command Get-VMState -ErrorAction SilentlyContinue) {
         $cacheVMName = 'yuruna-caching-proxy-service'
         if (Get-Command Get-YurunaServiceVMRoster -ErrorAction SilentlyContinue) {
             $entry = @(Get-YurunaServiceVMRoster -Key 'caching-proxy')
             if ($entry.Count -gt 0 -and $entry[0].VMName) { $cacheVMName = [string]$entry[0].VMName }
         }
-        if (Get-Command Get-CachingProxyServiceVMName -ErrorAction SilentlyContinue) {
-            $cacheVMName = Get-CachingProxyServiceVMName -DefaultName $cacheVMName
+        if (Get-Command Get-CacheVMName -ErrorAction SilentlyContinue) {
+            $cacheVMName = Get-CacheVMName -DefaultName $cacheVMName
         }
         $vmState = ''
         try { $vmState = [string](Get-VMState -VMName $cacheVMName) } catch {
-            Write-Verbose "Test-CachingProxyServiceAvailable: Get-VMState('$cacheVMName'): $($_.Exception.Message)"
+            Write-Verbose "Resolve-CachingProxyUrl: Get-VMState('$cacheVMName'): $($_.Exception.Message)"
         }
         switch ($vmState) {
             'stopped' {
-                $cause = " CAUSE: VM '$cacheVMName' is registered but POWERED OFF -- the signature of a host reboot, which leaves every service VM registered and stopped. Start it rather than rebuilding (a rebuild costs ~15 min and discards the warm cache): the next runner cycle starts it automatically, or run 'Start-CachingProxyServiceVM.ps1' now."
+                $cause = " CAUSE: VM '$cacheVMName' is registered but POWERED OFF -- the signature of a host reboot, which leaves every service VM registered and stopped. Start it rather than rebuilding (a rebuild costs ~15 min and discards the warm cache): the next runner cycle starts it automatically, or run 'Start-CacheVM.ps1' now."
             }
             'absent' {
-                $cause = " CAUSE: no VM named '$cacheVMName' is registered on this host, so the recorded address belongs to a cache that no longer exists here. Run Start-CachingProxyServiceVM.ps1 to build one, or point at a remote cache with `$Env:YURUNA_CACHING_PROXY_SERVICE_IP."
+                $cause = " CAUSE: no VM named '$cacheVMName' is registered on this host, so the recorded address belongs to a cache that no longer exists here. Run Start-CacheVM.ps1 to build one, or point at a remote cache with `$Env:YURUNA_CACHING_PROXY_SERVICE_IP."
             }
             'running' {
-                $cause = " CAUSE: VM '$cacheVMName' IS running, so this is an address or networking problem rather than a stopped service -- the recorded address is most likely stale (a new DHCP lease). Re-run Start-CachingProxyServiceVM.ps1 to re-record it."
+                $cause = " CAUSE: VM '$cacheVMName' IS running, so this is an address or networking problem rather than a stopped service -- the recorded address is most likely stale (a new DHCP lease). Re-run Start-CacheVM.ps1 to re-record it."
             }
         }
     }
-    & $reportNoCache "Test-CachingProxyServiceAvailable: state.ipAddress=${stateIP} did not answer :${httpPort} within 1500 ms; treating cache as unavailable. Verify with '$($VerifyHint -f $stateIP, $httpPort)'; if it answers, the cache is running and the next runner cycle will pick it up.$cause"
+    & $reportNoCache "Resolve-CachingProxyUrl: state.ipAddress=${stateIP} did not answer :${httpPort} within 1500 ms; treating cache as unavailable. Verify with '$($VerifyHint -f $stateIP, $httpPort)'; if it answers, the cache is running and the next runner cycle will pick it up.$cause"
     return $null
 }
 
@@ -953,7 +977,7 @@ function Test-HostOwnIPAddress {
 .DESCRIPTION
     The boolean Test-HostOwnIPAddress collapses "definitely not one of
     this host's addresses" and "could not enumerate every NIC" into the
-    same $false -- and on hosts that start/stop guest VMs each cycle,
+    same $false -- and on hosts that start/stop guests each cycle,
     interface churn makes transient enumeration failures routine. A
     caller deciding whether to TEAR DOWN this host's own port forwarders
     must not act on that ambiguity: a wrong 'nonlocal' severs the
@@ -995,6 +1019,6 @@ function Get-HostOwnIPVerdict {
 }
 
 # --- REGION: Exports
-Export-ModuleMember -Function Invoke-PerGuestNewVM, Write-GetImageLine, Invoke-WaitVMIP, Invoke-ResolveVMIP, Invoke-GetImage, Invoke-CachingProxyServiceAvailableProbe, Test-HostOwnIPAddress, Get-HostOwnIPVerdict, `
+Export-ModuleMember -Function Invoke-GuestVMBuilder, Write-GetImageLine, Wait-StableVMIP, Resolve-VMAddress, Invoke-GuestImageScript, Invoke-CachingProxyServiceAvailableProbe, Test-HostOwnIPAddress, Get-HostOwnIPVerdict, `
     New-YurunaHostResult, Get-YurunaProvisionResultPath, Write-YurunaProvisionResult, Read-YurunaProvisionResult, `
     Invoke-YurunaDiskSnapshotSave, Read-YurunaPortMapLedger, Get-YurunaPortMapPlan, Set-YurunaPortMapOwner

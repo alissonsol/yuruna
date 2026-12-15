@@ -32,15 +32,15 @@ delete or prune completed images in local mode.
   bytes, and `/healthz` answer any client on the trusted LAN. Refresh, delete,
   and prune require the dashboard's rotating lab token or the internal authentication key.
   Every request must name the agent in its `Host` header by an address, its
-  host name, `localhost`, or a name the building host lists in
-  [`vmStart.serviceHostNames`](test-config.md#42b11c32-0015); any other name is
+  hostname, `localhost`, or a name the building host lists in
+  [`vmStart.serviceHostnames`](test-config.md#42b11c32-0015); any other name is
   refused (`421`), so a page whose own name was made to resolve to the agent
   cannot start downloads through it.
 - **The shares are durable.** Stopping the service destroys the VM. A rebuilt
   agent reads verified artifacts from image storage and writes per-lab
   service state to pool storage.
 
-Every host-side `Get-Image.ps1` asks the agent before it contacts a publisher --
+Every host-side `Initialize-GuestImage.ps1` asks the agent before it contacts a publisher --
 the Ubuntu Server ISOs, the shared extension cloud image, Amazon Linux 2023,
 virtio-win, and (best effort) the Windows 11 media. What each script does with
 the answer is in
@@ -53,10 +53,10 @@ The Go daemon (image store over image storage, freshness scanner,
 single-flight downloads, embedded web UI) lives under
 [`server/`](../test/extension/download-agent-service/server/) inside the
 extension. The extension's own `default.psm1` exposes the host-side cmdlet
-vocabulary shared across extension areas: `Get-DownloadAgentServiceInfo`
+vocabulary shared across extension areas: `Get-DownloadAgentInfo`
 returns the uniform status hashtable, currently a stub whose flags stay
 `$false` until host-side status probing against a running download agent VM is wired
-up; `Test-DownloadAgentServiceHost` is the reachability preflight a caller
+up; `Test-DownloadAgentHost` is the reachability preflight a caller
 runs *before* committing to an agent address, so an unreachable agent
 surfaces up front rather than in the middle of a multi-gigabyte fetch.
 
@@ -73,11 +73,11 @@ at that same location to reuse the downloaded media.
 To bring it up or rebuild it by hand:
 
 ```powershell
-pwsh test/service/Start-DownloadAgentServiceVM.ps1 [-VMName yuruna-download-agent-service]
-pwsh test/service/Stop-DownloadAgentServiceVM.ps1   # tears the VM down; the pool is untouched
+pwsh test/service/Start-DownloadAgentVM.ps1 [-VMName yuruna-download-agent-service]
+pwsh test/service/Stop-DownloadAgentVM.ps1   # tears the VM down; the pool is untouched
 ```
 
-`Start-DownloadAgentServiceVM.ps1`, in order:
+`Start-DownloadAgentVM.ps1`, in order:
 
 1. **Checks the pool and images bindings.** Each share uses its own scoped
    credential from the configuration service. A missing image mount leaves the
@@ -85,7 +85,7 @@ pwsh test/service/Stop-DownloadAgentServiceVM.ps1   # tears the VM down; the poo
 2. **Starts the Syzygy service first.** The guest fetches the framework
    archive from `http://<host>:<port>/yuruna-archive.tar.gz` minutes into its
    first boot.
-3. **Delegates to `host/<platform>/guest.download-agent-service/New-VM.ps1`**,
+3. **Delegates to `host/<platform>/guest.download-agent-service/New-GuestVM.ps1`**,
    which builds the seed and the VM. The Go daemon is compiled **inside** the
    guest -- no host `go` toolchain is needed.
 4. **Waits for `:80` to serve.** The initial budget is 45 minutes and can double
@@ -112,20 +112,20 @@ Artifacts and service state have separate roots.
 
 ```
 yuruna.images/
-    <hostType>/<imageKey>/                 local generations and manual drops
+    <hostPlatform>/<imageKey>/                 local generations and manual drops
     .downloads/                           shared NAS reservations and generations
 yuruna.pool/download-agent-service/
     audit.<agent>.jsonl                    one line per unlock and mutation
     status.<agent>.json                    last snapshot
 ```
 
-- `<hostType>` is `windows.hyper-v`, `ubuntu.kvm`, or `macos.utm`.
+- `<hostPlatform>` is `windows.hyper-v`, `ubuntu.kvm`, or `macos.utm`.
 - `<imageKey>` is the guest folder name (`guest.ubuntu.server.24`,
   `guest.ubuntu.server.26`, `guest.amazon.linux.2023`, `guest.windows.11`),
   except the extension service guests, which share one pooled artifact under
   `ubuntu.extension.26`, and auxiliary artifacts, which get a key of their own
   (`virtio-win`).
-- The full identity of one entry is `(hostType, imageKey, arch, variant)`, with
+- The full identity of one entry is `(hostPlatform, imageKey, arch, variant)`, with
   `arch` in `amd64|arm64` and `variant` in `stable|daily`. `variant` names the
   *requested preference*, so two preferences that resolve to the same artifact
   keep separate pointers.
@@ -149,7 +149,7 @@ Stop image writers in every lab using the share and verify all transfers
 are closed before deleting the shared folder on the NAS or through SMB.
 
 **NAS admission.** One Syzygy downloads an artifact initially. Another Syzygy
-may start after `networkStorage.single-download-limit` seconds, which defaults
+may start after `networkStorage.downloadHeadStartSeconds` seconds, which defaults
 to 10,800. The first verified result becomes available to all labs. The other
 Syzygy verifies that result before canceling its own transfer. An interrupted
 attempt can keep its reservation when its stream closure cannot be confirmed.
@@ -160,8 +160,8 @@ closed, and clear the abandoned record before restarting the agents.
 **Operational state** -- `audit.<agent>.jsonl` (one line per unlock and pool
 mutation) and `status.<agent>.json` (last action, counters, health, heartbeat)
 -- survives a service restart because both live on the pool share rather than
-inside the disposable VM. `<agent>` is the agent's `--host-id`, or its VM's host
-name when none is set: every agent of a pool writes files of its own, because
+inside the disposable VM. `<agent>` is the agent's `--host-id`, or its VM's
+hostname when none is set: every agent of a pool writes files of its own, because
 over CIFS an append is not atomic across clients, and two agents appending to one
 log could interleave or overwrite each other's lines. When no state directory is configured the store is
 an inert no-op, so unit tests and a pool-less bring-up run without a NAS. A
@@ -203,8 +203,8 @@ Two caching proxy rules are load-bearing and easy to get backward:
 
 **Seeding.** Content enters the pool three ways. With `autoSeed` on (the
 default), each scan reads the pool aggregator's host roster, derives the host
-types present, and pre-downloads the stable families for **every architecture
-each host type can run** -- UTM is Apple Silicon, Hyper-V and KVM ship on both,
+platforms present, and pre-downloads the stable families for **every architecture
+each host platform can run** -- UTM is Apple Silicon, Hyper-V and KVM ship on both,
 and the roster carries no arch field to narrow it by -- at most two seed
 downloads at a time so seeding never starves an interactive request. Beyond
 that, a host's first request creates an entry on demand, and the UI's Force
@@ -212,7 +212,7 @@ refresh creates one manually. Hosts the aggregator has no status for are covered
 on demand -- never an error.
 
 Seeding both architectures costs one extra copy per stable family on the two
-both-arch host types, and it is what keeps an ARM64 Hyper-V or KVM host
+both-arch host platforms, and it is what keeps an ARM64 Hyper-V or KVM host
 addressable at all. An architecture left out of the scan gets no catalog row, no
 seed and no drop folder, leaving only the on-demand path -- which has to resolve
 the family before it can create anything. For a best-effort family whose
@@ -233,7 +233,7 @@ no ARM64 drivers to offer.
 
 Microsoft publishes no fetchable URL for the Windows 11 media. The page mints a
 short-lived signed one per visit, which is why every `guest.windows.11`
-`Get-Image.ps1` either drives **Fido** (a PowerShell script that asks for that
+`Initialize-GuestImage.ps1` either drives **Fido** (a PowerShell script that asks for that
 URL the way the page does) or, on KVM, gives up and prints manual instructions.
 
 The agent does the same centrally: its VM installs PowerShell and vendors Fido --
@@ -260,33 +260,32 @@ Best effort means exactly that:
 - **Microsoft can refuse.** A resolve costs one session on their front
   end, and a session it considers too chatty for the address it came from is
   rejected outright: Fido prints `Error: Sentinel marked this request as
-  rejected.` and exits 3. Nothing about that is retryable within the minute, so
-  the agent spends as few sessions as it can -- **one resolve per architecture at
-  a time, shared by every host type's row**, with a minted URL reused for half an
-  hour and a refusal answering the other rows for five minutes instead of each
-  of them earning its own. Without that, one scan pass asks three times within
-  seconds from a single address, and the rows that lose the race are the ones
-  that come back rejected.
+  rejected.` and exits 3. The agent runs one resolver per architecture at
+  a time. It shares a successful URL for half an hour. The resolver caches
+  failures for five minutes, and the agent waits an hour after a failure
+  before scheduling another automatic resolve for that architecture.
+  Reading a cached error does not restart the timer.
 
-When any of that fails, the agent reports the family **absent** and the hosts
-silently do what they always do: Hyper-V and UTM run Fido themselves, KVM asks
-for a manual download. An agent that does not hold Windows media is an
-ordinary state, not a fault -- nothing regresses, and nothing warns.
+For a confirmed Microsoft refusal the matching Windows catalog entry carries
+`windowsRefusedUntilUtc`. While that time is in the future, Hyper-V and UTM
+skip their local Fido attempt for the same architecture. An ARM64 refusal
+leaves x64 available. A missing interpreter, an expired refusal or an
+unrelated error leaves the usual fallback policy in force. Hosts can still
+use an existing ISO, including one the agent adopts during the cooldown.
 
 <a id="4268e4cb-0007"></a>
 
 ### When the resolver is refused: the drop folder
 
-A refusal is not a dead end -- a person with a browser is never refused -- so the
-Windows row stops showing a failure nobody can act on and shows the way around
-it instead: *visit **this page**, select these options, copy the downloaded file
-into **this folder***, with the page and the folder as links. The choices and the
-page are the same ones the host `Get-Image.ps1` scripts print, per architecture,
-so whichever surface sent you there you fetch the artifact the pool would have
-held anyway. The raw resolver error stays available: it is the line's tooltip,
-and the [Diagnostics page](#diagnostics) keeps the whole capture.
+If a supported guest still needs media, the runner reports
+[`image_media_required`](failure-schema.md#failure-class-image_media_required).
+Read the reason in the failure report and use the linked Microsoft page to
+download the English Windows 11 ISO for the indicated architecture. To share
+it across hosts, copy it to the manual folder shown in the report or on the
+agent's Windows row. For one host, use the local path in the report. A guest
+already in quarantine runs again when it is next eligible.
 
-The drop folder is `<hostType>/guest.windows.11/manual/<arch>.<variant>/`
+The drop folder is `<hostPlatform>/guest.windows.11/manual/<arch>.<variant>/`
 under image storage. Each supported architecture has its own folder, so
 ARM64 and x86-64 Hyper-V hosts get the corresponding media. The agent creates
 the folder when the family becomes unavailable. The UI shows the SMB path
@@ -326,7 +325,7 @@ seeded on demand and served from the pool like the Ubuntu images.
 
 **These are build-time additions to the agent VM.** An agent VM built before
 them has no PowerShell and no Fido; rebuild it (`Stop-` then
-`Start-DownloadAgentServiceVM.ps1`, which is what a setup re-run does anyway) to
+`Start-DownloadAgentVM.ps1`, which is what a setup re-run does anyway) to
 pick them up.
 
 <a id="4268e4cb-0008"></a>
@@ -355,17 +354,17 @@ while the catalog is pending. It omits totals until a scan completes.
 ### The per-image API
 
 Beyond the pool-wide `GET /api/v1/images` above, every image is addressable on
-its own by the `{hostType}/{imageKey}` pair the pool catalog names it with:
+its own by the `{hostPlatform}/{imageKey}` pair the pool catalog names it with:
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | GET | `/api/v1/status` | none | agent-level state, including image storage mode, availability, and scan cadence |
-| GET | `/api/v1/images/{hostType}/{imageKey}` | none | one image's catalog entry -- its generations, freshness and current verdict |
-| GET | `/api/v1/images/{hostType}/{imageKey}/file/{generation}` | none | the artifact bytes for one generation, which is how a host fetches an image rather than downloading it from upstream |
-| POST | `/api/v1/images/{hostType}/{imageKey}/ensure` | none | make sure this generation is present, downloading it if it is not. **Deliberately ungated**: it is the call a host makes for itself on the read path, and gating it would mean a host could not fetch an image without an operator credential. It creates no new artifact an unauthenticated caller could not already request. An identity the host type cannot use -- an arch it does not run, or a best-effort family it does not take -- answers `404` `unsupported`, and a request a browser marks cross-site answers `403`, so a page elsewhere cannot start downloads through an operator's browser |
-| POST | `/api/v1/images/{hostType}/{imageKey}/refresh` | lab-token | re-check this one image upstream now |
-| POST | `/api/v1/images/{hostType}/{imageKey}/delete` | lab-token | delete a generation in local mode |
-| POST | `/api/v1/images/{hostType}/{imageKey}/prune` | lab-token | drop the superseded generations of this image in local mode |
+| GET | `/api/v1/images/{hostPlatform}/{imageKey}` | none | one image's catalog entry -- its generations, freshness and current verdict |
+| GET | `/api/v1/images/{hostPlatform}/{imageKey}/file/{generation}` | none | the artifact bytes for one generation, which is how a host fetches an image rather than downloading it from upstream |
+| POST | `/api/v1/images/{hostPlatform}/{imageKey}/ensure` | none | make sure this generation is present, downloading it if it is not. **Deliberately ungated**: it is the call a host makes for itself on the read path, and gating it would mean a host could not fetch an image without an operator credential. It creates no new artifact an unauthenticated caller could not already request. An identity the host platform cannot use -- an arch it does not run, or a best-effort family it does not take -- answers `404` `unsupported`, and a request a browser marks cross-site answers `403`, so a page elsewhere cannot start downloads through an operator's browser |
+| POST | `/api/v1/images/{hostPlatform}/{imageKey}/refresh` | lab-token | re-check this one image upstream now |
+| POST | `/api/v1/images/{hostPlatform}/{imageKey}/delete` | lab-token | delete a generation in local mode |
+| POST | `/api/v1/images/{hostPlatform}/{imageKey}/prune` | lab-token | drop the superseded generations of this image in local mode |
 
 `POST /api/v1/refresh` (below) is the pool-wide counterpart to the per-image
 `refresh`, and is the one route gated by the shared **bearer** token rather
@@ -379,7 +378,7 @@ than a UI session -- it is meant for automation, not a button.
 cadence, and the most recent auto-seed outcome. A pending NAS download shows
 the time when a second Syzygy can begin.
 
-**One row per `(hostType, imageKey, arch, variant)`:**
+**One row per `(hostPlatform, imageKey, arch, variant)`:**
 
 | Field | What it tells you |
 |---|---|
@@ -392,7 +391,7 @@ the time when a second Syzygy can begin.
 | Progress | `bytesDone`/`bytesTotal` while a download is in flight |
 | Last error | On a `failed` row, the string the attempt died with -- replaced, on a Windows row whose resolver cannot run, by the [hand-download instructions](#when-the-resolver-is-refused-the-drop-folder) |
 
-**Totals row** -- pool bytes used, with per-hostType subtotals: the answer to
+**Totals row** -- pool bytes used, with per-hostPlatform subtotals: the answer to
 "what is eating the share".
 
 <a id="4268e4cb-000b"></a>
@@ -425,7 +424,7 @@ the order does not shuffle under the cursor while the page polls.
 ### The three actions, and when to use each
 
 All three are per-row and gated (an unlocked session or a bearer). Each appends
-`{atUtc, action, hostType, imageKey, arch, variant, outcome}` to
+`{atUtc, action, hostPlatform, imageKey, arch, variant, outcome}` to
 `<pool root>/download-agent-service/audit.<agent>.jsonl` and is also available as an API
 route for automation. Unlock attempts land in the same file as `unlock` lines
 (outcome `ok`, `refused`, `throttled`, or `unavailable`, with the caller's
@@ -456,24 +455,21 @@ the guest:
   **live SHA-256** (after the platform-gate patch this differs from the pinned
   download hash -- the pin vouches for what was fetched, the page shows what is
   installed), pool and proxy configuration.
-- **The Windows 11 family verdict** with its full reason, plus the remembered
-  failure and when it expires (a failed resolve holds the family unavailable
-  for an hour before it retries on its own).
-- **The last resolver run, completely**: argv, exit code, duration, and both
-  output streams. Fido reports refusals on *stdout*, so both streams matter --
-  an error that quoted only stderr is how "exit status 147 ()" once shipped
-  with its actual reason discarded.
+- **Windows 11 availability** for AMD64 and ARM64, with the reason and
+  retry time for each remembered failure.
+- **The last resolver run** with its arguments, exit code, duration and
+  both output streams. Fido can report a refusal on standard output.
+  Diagnostics omit temporary signed URLs and credentials.
 - **Recent per-image refresh errors**, newest first: the strings behind any
   `failed` badge on the pool page.
 
 Reads are open. The one action, **Resolver test**, is
 gated (same Lab token / bearer as the pool actions): it runs the vendored Fido
 once with the exact parameters a resolve uses, mints a URL and downloads
-nothing, and renders the full capture. Each run spends a Microsoft session
+nothing, and displays the diagnostic capture. Each run spends a Microsoft session
 (their servers rate-ban chatty addresses), so it is a diagnosis button, not a
 health check to poll. Its outcome feeds the family state in both directions: a
-successful test clears a remembered failure on the spot -- the family is back
-without waiting out the TTL or rebuilding.
+successful test clears the remembered failure for the tested architecture.
 
 `GET /api/v1/diagnostics` serves the same report as JSON;
 `POST /api/v1/diagnostics/fido-test?arch=amd64|arm64` is the test route
@@ -541,7 +537,7 @@ The host advertises the agent two independent ways, and either alone paints the
 dashboard row:
 
 - **The marker.** `runtime/download-agent-service.json` --
-  `{active, area, vmName, hostType, startedAtUtc, downloadAgentBaseUrl}` --
+  `{active, area, vmName, hostPlatform, startedAtUtc, downloadAgentBaseUrl}` --
   written by the start script and folded into `host.registration.json`, which the
   aggregator already polls. `active` carries the **readiness verdict**, not "the
   script ran": a bring-up that never saw `:80` publishes `active:false` rather
@@ -588,7 +584,7 @@ table is in
 
 ```yaml
 downloadAgentService:
-  autoSeed: true              # pre-download stable families for reported host types
+  autoSeed: true              # pre-download stable families for reported host platforms
   enabled: true               # declared master switch
   freshnessSeconds: 86400     # 24 h
   prefetchLeadSeconds: 7200   # act 2 h before expiry
@@ -612,7 +608,7 @@ The agent VM's login is `download-agent-service-admin`, declared in
 `config/template/users.yml.template`. Bootstrap copies that
 template only when the runtime `users.yml` is absent, so an
 **already-bootstrapped host running strict mode** would otherwise fail
-`Test-Config`'s user scan the first time it sees the smoke sequence. The
+`Test-RunnerConfig`'s user scan the first time it sees the smoke sequence. The
 authentication area merges template-declared service-VM entries into an existing
 runtime `users.yml`, so there is no manual migration step, and strict mode ships
 default-off, so only opt-in hosts are affected.
@@ -639,11 +635,11 @@ held only live credentials.
 | Row appears but the deep-link is dead from other machines | Shared NAT Mac whose `:8082` forward did not install | Re-run the start script once the VM has an address; prefer a bridged host for the agent |
 | Unlock says `503 lab-token-unavailable` | The daemon could not reach the aggregator to check the code, so it refused rather than guessing | Check the cache VM and the aggregator (`journalctl -u pool-aggregator-service`). Until it answers, drive the agent with the `Authorization: Bearer <internal-auth-key>` API routes |
 | Unlock refuses a code you just read | The code rotated more than about three minutes ago, or the tile is stale | Re-read the tile and retry. If the tile itself reads "Collector down", fix the pool aggregator first |
-| UI actions return `503 auth-unconfigured` | The VM was built with no aggregator URL and no internal authentication key, so neither gate exists | Enroll the host with `test/lab/Set-LabToken.ps1` so it stores the internal authentication key, then rebuild the agent VM so the seed carries the aggregator URL |
+| UI actions return `503 auth-unconfigured` | The VM was built with no aggregator URL and no internal authentication key, so neither gate exists | Enroll the host with `test/lab/Register-LabHost.ps1` so it stores the internal authentication key, then rebuild the agent VM so the seed carries the aggregator URL |
 | A NAS image stays pending | Another Syzygy holds its download reservation | Wait for the verified result or the eligibility time for a second attempt. Examine abandoned reservations when an interrupted agent cannot record closure. |
 | An entry is stale and refuses to refresh | The origin is unreachable directly | The pool keeps serving the previous verified generation. Nothing to do but restore origin reachability; the next scan retries |
-| `guest.windows.11` never appears in the pool, or stays `absent` after a Force refresh | Best-effort family: no PowerShell, no Fido, or Fido could not mint a URL under Linux pwsh | Open the **Diagnostics** page: the family card carries the exact failure, the last resolver run shows both output streams, and the gated Resolver test re-runs the resolve on demand. A VM built before this family (or before the platform-gate patch) needs a Stop/Start rebuild. Hosts are unaffected either way: Hyper-V and UTM run Fido themselves, KVM stays manual |
-| `Fido failed: exit status 3 (Error: Sentinel marked this request as rejected.)` | Microsoft refused the session; their front end, not the agent or the network | Follow the instructions on the row: fetch the ISO from the page it links and copy it into the folder it links. The agent adopts it within one scan and serves it to every host. Retrying sooner mostly spends more sessions from the same address, which is what earns the refusal -- the agent already spaces its own attempts out |
+| `guest.windows.11` stays unavailable | The agent lacks PowerShell or Fido, or the resolver failed. | Check **Diagnostics** for the interpreter, script, affected architecture and retry time. A manual ISO can still be adopted. |
+| `Fido failed: exit status 3 (Error: Sentinel marked this request as rejected.)` | Microsoft refused the session. | Use the publisher link and manual folder on the affected row. Wait for the agent to adopt the ISO. Another request during the cooldown spends a session and can trigger another refusal. |
 | Host refuses an image because the architecture does not match | The agent serves media for a different architecture | Check the agent's resolver and the architecture on the catalog entry. Retry through the agent after correcting the selection. |
 | Completed images are filling the share | NAS generations are retained until manual deletion | In local mode use Prune or Delete. For shared NAS images, stop all writers before manual cleanup. |
 
@@ -673,6 +669,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a42fc4-3899-4caf-9b13-53b48db992a8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,8 +20,8 @@ Describe 'Certificate Secret failures protect submitted values' -Skip:(-not $scr
         & $script:CertificateModule {
             $script:FixturePassword = 'private-fixture-password-42'
             $script:FixturePfx = [Text.Encoding]::UTF8.GetBytes('private-fixture-pfx-bytes-42')
-            function script:Get-ExampleRandomPassword { return $script:FixturePassword }
-            function script:Get-ExampleSelfSignedCertificate {
+            function script:New-ExamplePassword { return $script:FixturePassword }
+            function script:New-ExampleSelfSignedCertificate {
                 $certificate = [pscustomobject]@{}
                 $certificate | Add-Member -MemberType ScriptMethod -Name Export -Value { return $script:FixturePfx }
                 $certificate | Add-Member -MemberType ScriptMethod -Name Dispose -Value { }
@@ -58,7 +58,7 @@ Describe 'Certificate Secret failures protect submitted values' -Skip:(-not $scr
             $script:FixtureMode = $Mode
             $script:FixtureCalls = [Collections.Generic.List[string]]::new()
             $script:FixtureManifest = ''
-            $records = @(Invoke-ExampleCertificateSecret -Namespace fixture-ns -SecretName fixture-cert -SelfSigned *>&1)
+            $records = @(Set-ExampleTlsSecret -Namespace fixture-ns -SecretName fixture-cert -SelfSigned *>&1)
             [pscustomobject]@{
                 Codes = @($records | Where-Object { $_ -is [int] })
                 Text = ($records | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ }) -join "`n"
@@ -140,7 +140,7 @@ Describe 'Windows developer Docker launcher status and working directory' -Tag '
 Describe 'Website deployment budgets agree across console and SSH' -Skip:(-not $script:ProjectAvailable) {
     BeforeAll {
         $script:BudgetProjectRoot = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'yuruna-project'
-        Import-Module (Join-Path $PSScriptRoot '../../automation/Import.Yaml.psm1') -Force
+        Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Yaml.psm1') -Force
     }
 
     It '<ConsolePath> gives the identical script its cold and warm SSH budget' -ForEach @(

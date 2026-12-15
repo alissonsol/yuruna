@@ -33,7 +33,7 @@ import (
 var version = "dev"
 
 func main() {
-	shareFolder := flag.String("share-folder", "", "share-side StashFolder on the mounted stash share, e.g. <localPath>/stash/<hostId> (holds hostkey/ + files/) (https://yuruna.link/429e934f-000a) -- required")
+	shareFolder := flag.String("share-folder", "", "share-side StashFolder on the mounted stash share, e.g. <localPath>/stash/<hostID> (holds hostkey/ + files/) (https://yuruna.link/429e934f-000a) -- required")
 	metadataDir := flag.String("metadata-dir", config.DefaultMetadataDir, "VM-local metadata index directory (https://yuruna.link/429e934f-000c)")
 	bufferDir := flag.String("buffer-dir", config.DefaultBufferDir, "VM-local NAS-offline buffer directory (https://yuruna.link/429e934f-000e)")
 	listenAddr := flag.String("listen-addr", config.ListenAddress, "SCP/SFTP sink listen address (https://yuruna.link/429e934f-0003); override only for dev when :22 is taken by the OS sshd")
@@ -41,12 +41,12 @@ func main() {
 	poolWindowDays := flag.Int("pool-window-days", config.DefaultPoolWindowDays, "days of cross-host sidecars the pool index holds in memory")
 	poolRefreshSecs := flag.Int("pool-refresh-secs", 60, "pool-index rescan interval in seconds")
 	listLimit := flag.Int("list-default-limit", config.DefaultListLimit, "default page size for the recent-stash list")
-	aggregatorURL := flag.String("aggregator-url", "", "pool-aggregator-service base URL for hostId->stash-UI resolution and the presence beacon (https://yuruna.link/429e934f-0006); empty disables both (best-effort)")
-	hostID := flag.String("host-id", "", "owning HOST's hostId (the pool-table identity) the presence beacon announces under (https://yuruna.link/429e934f-0006); empty disables the beacon")
+	aggregatorURL := flag.String("aggregator-url", "", "pool-aggregator-service base URL for hostID->stash-UI resolution and the presence beacon (https://yuruna.link/429e934f-0006); empty disables both (best-effort)")
+	hostID := flag.String("host-id", "", "owning HOST's hostID (the pool-table identity) the presence beacon announces under (https://yuruna.link/429e934f-0006); empty disables the beacon")
 	presenceInterval := flag.Duration("presence-interval", config.DefaultPresenceInterval, "presence re-announce period to the pool-aggregator-service (https://yuruna.link/429e934f-0006); 0 disables the beacon")
 	language := flag.String("language", "auto", "Display language: auto or a supported locale")
 	allowPseudo := flag.Bool("allow-pseudo-locale", false, "Enable diagnostic pseudo locales")
-	allowedHostNames := flag.String("allowed-host-names", "", "comma-separated names the UI answers to in the Host header besides its addresses, this VM's host name and localhost; a request naming any other host is refused (421)")
+	allowedHostnames := flag.String("allowed-host-names", "", "comma-separated names the UI answers to in the Host header besides its addresses, this VM's hostname and localhost; a request naming any other host is refused (421)")
 	flag.Parse()
 
 	log.SetFlags(log.LstdFlags | log.LUTC | log.Lmicroseconds)
@@ -127,7 +127,7 @@ func main() {
 	errCh := make(chan error, 2)
 	go func() { errCh <- srv.ListenAndServe(ctx, *listenAddr) }()
 	if *httpAddr != "" {
-		hostNames := hostcheck.ParseNames(*allowedHostNames)
+		hostnames := hostcheck.ParseNames(*allowedHostnames)
 		ui := httpsrv.New(srv, httpsrv.Options{
 			Language: *language, AllowPseudoLocale: *allowPseudo,
 			Addr:             *httpAddr,
@@ -136,10 +136,10 @@ func main() {
 			PoolRefresh:      time.Duration(*poolRefreshSecs) * time.Second,
 			DefaultLimit:     *listLimit,
 			Version:          version,
-			AllowedHostNames: hostNames,
+			AllowedHostnames: hostnames,
 		})
 		log.Printf("stash-service UI on %s (pool window %dd, refresh %ds, aggregator=%q)", *httpAddr, *poolWindowDays, *poolRefreshSecs, *aggregatorURL)
-		log.Printf("stash-service UI answers to any address, localhost, this VM's host name and the configured names [%s]; a request naming another host is refused", strings.Join(hostNames, ", "))
+		log.Printf("stash-service UI answers to any address, localhost, this VM's hostname and the configured names [%s]; a request naming another host is refused", strings.Join(hostnames, ", "))
 		if *aggregatorURL != "" {
 			log.Printf("stash-service delete authz: a lab-token session or a dashboard control proof, checked by %s; reads/writes stay open", *aggregatorURL)
 		} else {

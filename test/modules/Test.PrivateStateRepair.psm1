@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 420d0ea8-9177-435e-9354-be537258454f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -125,7 +125,7 @@ function Repair-YurunaStartupPrivateState {
     }
     # Validate containment without entering a possibly root-owned directory.
     # The helper refuses links and mount crossings before changing permissions.
-    # Repair-PrivateState.py restores an earlier host-refresh root in place
+    # private_state_repair.py restores an earlier host-refresh root in place
     # while it is the only one, so that is the directory checked here.
     $candidate = Join-Path $homeCanonical.Path '.yuruna/host-repair'
     $earlier = Join-Path $homeCanonical.Path '.yuruna/host-refresh'
@@ -143,7 +143,7 @@ function Repair-YurunaStartupPrivateState {
     }
     $python = Get-Command python3 -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $python) { $result.Reason = 'python-missing'; return [pscustomobject]$result }
-    $arguments = @((Join-Path $PSScriptRoot '../service/Repair-PrivateState.py'), '--home', $homeCanonical.Path,
+    $arguments = @((Join-Path $PSScriptRoot '../service/private_state_repair.py'), '--home', $homeCanonical.Path,
         '--uid', [string]$owner.OwnerId, '--gid', [string]$owner.PrimaryGroupId)
     $repair = Invoke-BoundedNativeCommand -FilePath $python.Source -ArgumentList $arguments -TimeoutSeconds 30
     if ((Test-BoundedNativeResultComplete -Result $repair) -and $repair.ExitCode -eq 2 -and -not $owner.IsRoot) {

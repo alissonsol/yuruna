@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b98737-f5a4-45fd-a853-c26c9d97ec84
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -57,7 +57,7 @@ Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -Force -Disa
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
 # A representative slot name: the shape the harness actually builds
-# (testVmNamePrefix + guest key + instance number).
+# (testVMNamePrefix + guest key + instance number).
 $script:VM1 = 'test-guest.ubuntu.server.24-01'
 $script:VM2 = 'test-guest.ubuntu.server.24-02'
 $script:HOSTA = '422dd0cac87e4cc6831c3228f12ae689'
@@ -83,15 +83,15 @@ $KvmText      = Get-YurunaTestSourceText -Path $KvmModule
 # the guest keeps rather than on the slot it is built in. The rest (service VMs,
 # windows.11, macos.26) carry one fixed name for life, where the two coincide.
 $script:PromotableBuilders = @(
-    'host/windows.hyper-v/guest.ubuntu.server.24/New-VM.ps1'
-    'host/windows.hyper-v/guest.ubuntu.server.26/New-VM.ps1'
-    'host/windows.hyper-v/guest.amazon.linux.2023/New-VM.ps1'
-    'host/ubuntu.kvm/guest.ubuntu.server.24/New-VM.ps1'
-    'host/ubuntu.kvm/guest.ubuntu.server.26/New-VM.ps1'
-    'host/ubuntu.kvm/guest.amazon.linux.2023/New-VM.ps1'
-    'host/macos.utm/guest.ubuntu.server.24/New-VM.ps1'
-    'host/macos.utm/guest.ubuntu.server.26/New-VM.ps1'
-    'host/macos.utm/guest.amazon.linux.2023/New-VM.ps1'
+    'host/windows.hyper-v/guest.ubuntu.server.24/New-GuestVM.ps1'
+    'host/windows.hyper-v/guest.ubuntu.server.26/New-GuestVM.ps1'
+    'host/windows.hyper-v/guest.amazon.linux.2023/New-GuestVM.ps1'
+    'host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1'
+    'host/ubuntu.kvm/guest.ubuntu.server.26/New-GuestVM.ps1'
+    'host/ubuntu.kvm/guest.amazon.linux.2023/New-GuestVM.ps1'
+    'host/macos.utm/guest.ubuntu.server.24/New-GuestVM.ps1'
+    'host/macos.utm/guest.ubuntu.server.26/New-GuestVM.ps1'
+    'host/macos.utm/guest.amazon.linux.2023/New-GuestVM.ps1'
 )
 
 function Get-BuilderSourceText {
@@ -359,9 +359,9 @@ Describe 'a rename releases the name it vacates, and nothing else' {
     }
 
     It 'is applied by the libvirt rename, in the same define as the disk paths' {
-        # Rename-VM hands everything after domrename to Complete-KvmDomainRename,
+        # Rename-YurunaVM hands everything after domrename to Complete-KvmDomainRename,
         # the step a repair of an interrupted rename also runs.
-        $rename = [regex]::Match($KvmText, '(?ms)^function Rename-VM\b.*?\n\}').Value
+        $rename = [regex]::Match($KvmText, '(?ms)^function Rename-YurunaVM\b.*?\n\}').Value
         Assert-True ($rename.IndexOf('Complete-KvmDomainRename') -gt $rename.IndexOf("'domrename'")) 'the rename completes after domrename'
         $body = [regex]::Match($KvmText, '(?ms)^function Complete-KvmDomainRename\b.*?\n\}').Value
         Assert-True ($body -match 'Set-GuestMacInDomainXml') 'the rename re-pins the NIC'
@@ -373,7 +373,7 @@ Describe 'a rename releases the name it vacates, and nothing else' {
         # UTM reads config.plist when it loads a VM and holds that copy for the
         # life of the app, so a write while it holds the VM changes the file and
         # not the running configuration.
-        $body = [regex]::Match((Get-YurunaTestSourceText -Path $script:UtmModule), '(?ms)^function Rename-VM\b.*?\n\}').Value
+        $body = [regex]::Match((Get-YurunaTestSourceText -Path $script:UtmModule), '(?ms)^function Rename-YurunaVM\b.*?\n\}').Value
         Assert-True ($body -match 'Set-GuestMacInBundle') 'the rename re-pins the NIC'
         # The quit and the relaunch are the UTM stop and start primitives.
         $quitAt   = $body.IndexOf('Stop-UtmApplication')
@@ -383,18 +383,18 @@ Describe 'a rename releases the name it vacates, and nothing else' {
         Assert-True ($reopenAt -gt $macAt) 'and relaunched after, so it loads the new value'
     }
     It 'is applied by the Hyper-V rename, after the VM answers to the new name' {
-        $body = [regex]::Match((Get-YurunaTestSourceText -Path $script:HyperVModule), '(?ms)^function Rename-VM\b.*?\n\}').Value
+        $body = [regex]::Match((Get-YurunaTestSourceText -Path $script:HyperVModule), '(?ms)^function Rename-YurunaVM\b.*?\n\}').Value
         Assert-True ($body -match 'StaticMacAddress') 'the rename re-pins the NIC'
         $renameAt = $body.IndexOf('Hyper-V\Rename-VM -Name')
         $macAt    = $body.IndexOf('StaticMacAddress')
         Assert-True ($renameAt -ge 0 -and $macAt -gt $renameAt) 'set on the new name, which is the name the address derives from'
     }
-    It 'derives from the destination name on every host type' {
+    It 'derives from the destination name on every host platform' {
         # Deriving from $VMName would re-pin the address the guest already has:
         # a no-op that reads like a fix.
         foreach ($m in @($KvmModule, $script:UtmModule, $script:HyperVModule)) {
             $ast = Get-YurunaTestFileAst -Path $m
-            $renameName = if ($m -eq $KvmModule) { 'Complete-KvmDomainRename' } else { 'Rename-VM' }
+            $renameName = if ($m -eq $KvmModule) { 'Complete-KvmDomainRename' } else { 'Rename-YurunaVM' }
             $rename = $ast.Find({ param($node)
                     $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $renameName
                 }, $true)
@@ -429,14 +429,14 @@ Describe 'a rename releases the name it vacates, and nothing else' {
         Assert-Equal -Expected '' -Actual (Get-GuestMacFromDomainXml -DomainXml "<domain type='kvm'><devices/></domain>") -Because 'no NIC, nothing to move'
         Assert-Equal -Expected '' -Actual (Get-GuestMacFromDomainXml -DomainXml '') -Because 'empty dumpxml is not an error here'
     }
-    It 'asks whose address the NIC is on before touching it, on every host type' {
+    It 'asks whose address the NIC is on before touching it, on every host platform' {
         # The guard, not the rewrite, is what keeps a promoted guest on the
         # address it was built with. Without it the rename re-keys every NIC it
         # passes -- including one already pinned to the guest's own identity,
         # whose in-guest state records the address it currently answers on.
         foreach ($m in @($KvmModule, $script:UtmModule, $script:HyperVModule)) {
             $where = Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $m))
-            $renameName = if ($m -eq $KvmModule) { 'Complete-KvmDomainRename' } else { 'Rename-VM' }
+            $renameName = if ($m -eq $KvmModule) { 'Complete-KvmDomainRename' } else { 'Rename-YurunaVM' }
             $body  = [regex]::Match((Get-YurunaTestSourceText -Path $m), "(?ms)^function $renameName\b.*?\n\}").Value
             $guardAt = $body.IndexOf('Resolve-YurunaRenameMac')
             Assert-True ($guardAt -ge 0) "in ${where}: the rename must ask before it rewrites"
@@ -513,14 +513,14 @@ Describe 'a rename back restores the address the VM carried under that name' {
     }
 }
 
-Describe 'every New-VM.ps1 derives its MAC (no randomness left)' {
+Describe 'every New-GuestVM.ps1 derives its MAC (no randomness left)' {
     It 'has no random-MAC generator anywhere under host/' {
-        $rand = @(Get-ChildItem (Join-Path $repoRoot 'host') -Recurse -Filter 'New-VM.ps1' |
+        $rand = @(Get-ChildItem (Join-Path $repoRoot 'host') -Recurse -Filter 'New-GuestVM.ps1' |
             Where-Object { (Get-Content -Raw -LiteralPath $_.FullName) -match 'NextBytes\(\$MacBytes\)' })
         Assert-Equal -Expected 0 -Actual $rand.Count -Because "these still randomize: $(($rand | ForEach-Object { $_.FullName }) -join ', ')"
     }
-    It 'calls the shared derivation from every New-VM.ps1' {
-        $all  = @(Get-ChildItem (Join-Path $repoRoot 'host') -Recurse -Filter 'New-VM.ps1')
+    It 'calls the shared derivation from every New-GuestVM.ps1' {
+        $all  = @(Get-ChildItem (Join-Path $repoRoot 'host') -Recurse -Filter 'New-GuestVM.ps1')
         $with = @($all | Where-Object { (Get-BuilderSourceText -Path $_.FullName) -match 'Get-YurunaGuestMacAddress' })
         Assert-Equal -Expected $all.Count -Actual $with.Count -Because 'every guest builder pins its MAC'
     }

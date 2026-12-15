@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c6e83b-159d-4f27-8a0e-6b7d2c4901fa
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -84,13 +84,13 @@ function Write-Line {
 # reads what it produces; a check that ran against stale generated artifacts
 # would pass on text nobody ships.
 $script:Step = @(
-    [ordered]@{ name = 'catalog-compile'; tool = 'tools/Invoke-CatalogCompile.ps1'; arguments = @('-Update'); writes = $true
+    [ordered]@{ name = 'catalog-compile'; tool = 'tools/Build-MessageCatalog.ps1'; arguments = @('-Update'); writes = $true
         purpose = 'rebuild the per-runtime catalogs from the source catalogs'
     }
-    [ordered]@{ name = 'catalog-embed'; tool = 'tools/Invoke-CatalogEmbed.ps1'; arguments = @(); writes = $true
+    [ordered]@{ name = 'catalog-embed'; tool = 'tools/Update-EmbeddedCatalog.ps1'; arguments = @(); writes = $true
         purpose = 'copy the kernel, locale data and default tables into every browser runtime'
     }
-    [ordered]@{ name = 'domain-inventory'; tool = 'tools/Invoke-DomainInventory.ps1'; arguments = @('-Update'); writes = $true
+    [ordered]@{ name = 'domain-inventory'; tool = 'tools/Get-TranslationInventory.ps1'; arguments = @('-Update'); writes = $true
         purpose = 'regenerate the whole-text inventory that any prose edit stales'
     }
     [ordered]@{ name = 'utf8-catalog'; tool = 'tools/Test-Utf8Catalog.ps1'; arguments = @(); writes = $false
@@ -108,7 +108,7 @@ $script:Step = @(
     [ordered]@{ name = 'reference-fixture'; tool = 'tools/Invoke-ReferenceFixture.ps1'; arguments = @(); writes = $false
         purpose = 'prove the recorded English still matches what the producers emit'
     }
-    [ordered]@{ name = 'cross-repo-gate'; tool = 'tools/Invoke-CrossRepoGate.ps1'; arguments = @('-Mode', 'full'); writes = $false
+    [ordered]@{ name = 'cross-repo-gate'; tool = 'tools/Invoke-CrossRepositoryGate.ps1'; arguments = @('-Mode', 'full'); writes = $false
         purpose = 'run the authoritative aggregate over both repositories'
     }
 )

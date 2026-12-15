@@ -33,7 +33,7 @@ import (
 	poolapi "yuruna.com/test/extension/extension-sdk/pool"
 )
 
-// hostResolutionTTL bounds how long one pool snapshot backs the hostId->stash-UI
+// hostResolutionTTL bounds how long one pool snapshot backs the hostID->stash-UI
 // lookups, so a page rendering many remote stashes makes one aggregator request
 // rather than one per row.
 const hostResolutionTTL = 30 * time.Second
@@ -43,7 +43,7 @@ type Server struct {
 	pages       *webui.Pages
 	ssh         *sshsrv.Server
 	stashRoot   string // parent of the share folder = <mount>/stash
-	localHostID string // base of the share folder = this host's hostId
+	localHostID string // base of the share folder = this host's hostID
 	pool        *PoolIndex
 	// poolClient reads the pool aggregator, which is how a stash on
 	// another host becomes a link a browser can follow.
@@ -73,15 +73,15 @@ type Options struct {
 	PoolRefresh       time.Duration
 	DefaultLimit      int
 	Version           string
-	// AllowedHostNames are the names, besides its addresses, host name and
+	// AllowedHostnames are the names, besides its addresses, hostname and
 	// localhost, that requests may carry in Host to reach this service.
-	AllowedHostNames []string
+	AllowedHostnames []string
 }
 
 // New builds the UI server. stashRoot and localHostID are derived from the
-// daemon's share folder (<mount>/stash/<hostId>): the parent holds every
+// daemon's share folder (<mount>/stash/<hostID>): the parent holds every
 // host's stash, the base is this host's id. aggregatorURL is the optional
-// pool-aggregator-service base for hostId->stash-URL resolution (https://yuruna.link/429e934f-0013); empty
+// pool-aggregator-service base for hostID->stash-URL resolution (https://yuruna.link/429e934f-0013); empty
 // disables it (best-effort, never a hard dependency).
 func New(sshServer *sshsrv.Server, opts Options) *Server {
 	shareFolder := sshServer.Store.Folder
@@ -114,7 +114,7 @@ func New(sshServer *sshsrv.Server, opts Options) *Server {
 	s.pages = prepareLocalizedPages(opts.Language, opts.AllowPseudoLocale)
 	s.hostCheck = hostcheck.New(hostcheck.Options{
 		Language: opts.Language, AllowPseudoLocale: opts.AllowPseudoLocale,
-		Names: opts.AllowedHostNames,
+		Names: opts.AllowedHostnames,
 	})
 	s.gate = labgate.New(labgate.Options{
 		Language: opts.Language, AllowPseudoLocale: opts.AllowPseudoLocale,
@@ -161,11 +161,11 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 }
 
 // StashView is the JSON shape the UI consumes for a list row or the detail
-// view. It is built from a local meta.Record or a remote sidecar; hostId
+// view. It is built from a local meta.Record or a remote sidecar; hostID
 // and Local distinguish the two (https://yuruna.link/429e934f-0013).
 type StashView struct {
 	ID               string     `json:"id"`
-	HostID           string     `json:"hostId"`
+	HostID           string     `json:"hostID"`
 	Local            bool       `json:"local"`
 	OriginalFilename string     `json:"originalFilename"`
 	IsArchive        bool       `json:"isArchive"`

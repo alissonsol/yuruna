@@ -33,7 +33,7 @@ After the group membership change, log out and back in (or
 Disabling display sleep / screen lock for unattended runs is a
 separate opt-in step -- run
 [`Enable-TestAutomation.ps1`](Enable-TestAutomation.ps1) manually after
-install, or let `pwsh install/setup.ps1` do it as one step of a guided
+install, or let `pwsh install/Invoke-YurunaSetup.ps1` do it as one step of a guided
 [standalone-host or lab setup](../../install/README.md#guided-setup).
 
 ## The host controller
@@ -218,11 +218,11 @@ are installed under `/usr/local/lib/yuruna/deep-diagnostics/` and
 ### Enter
 
 ```
-pwsh host/ubuntu.kvm/Enable-DeepDiagnostics.ps1 -WhatIf
-pwsh host/ubuntu.kvm/Enable-DeepDiagnostics.ps1 -NetconsoleTarget 192.168.1.20:6666
+pwsh host/ubuntu.kvm/Enable-DeepDiagnosticsMode.ps1 -WhatIf
+pwsh host/ubuntu.kvm/Enable-DeepDiagnosticsMode.ps1 -NetconsoleTarget 192.168.1.20:6666
 ```
 
-[`Enable-DeepDiagnostics.ps1`](Enable-DeepDiagnostics.ps1) shows every value
+[`Enable-DeepDiagnosticsMode.ps1`](Enable-DeepDiagnosticsMode.ps1) shows every value
 it will change as `key: previous -> new`, asks for the sudo password once,
 records every prior value in `/var/lib/yuruna/deep-diagnostics/state.json`
 before the first change, then applies each component. A component that
@@ -346,11 +346,11 @@ or a hidden `Start-Process pwsh` on Windows.
 ### Restore
 
 ```
-pwsh host/ubuntu.kvm/Disable-DeepDiagnostics.ps1 -WhatIf
-pwsh host/ubuntu.kvm/Disable-DeepDiagnostics.ps1
+pwsh host/ubuntu.kvm/Disable-DeepDiagnosticsMode.ps1 -WhatIf
+pwsh host/ubuntu.kvm/Disable-DeepDiagnosticsMode.ps1
 ```
 
-[`Disable-DeepDiagnostics.ps1`](Disable-DeepDiagnostics.ps1) reverts what the
+[`Disable-DeepDiagnosticsMode.ps1`](Disable-DeepDiagnosticsMode.ps1) reverts what the
 state file records, reporting each value as `key: current -> restored`:
 runtime sysctl values return to their recorded values, the files, units and
 hooks Enable created are removed (a file Enable replaced gets its earlier
@@ -390,6 +390,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../README.md)

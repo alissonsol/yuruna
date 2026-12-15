@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42eaea7b-b54f-495c-bbdc-838c8758fced
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,10 +17,10 @@
 #requires -version 7
 
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Globalization.psm1') -DisableNameChecking
-$yuruna_root = Resolve-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath "..")
-$validationModulePath = Join-Path -Path $yuruna_root -ChildPath "automation/Yuruna.Validation.psm1"
+$yurunaRoot = Resolve-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath "..")
+$validationModulePath = Join-Path -Path $yurunaRoot -ChildPath "automation/Yuruna.Validation.psm1"
 Import-Module -Name $validationModulePath
-Import-Module -Name (Join-Path -Path $PSScriptRoot -ChildPath "Invoke-DynamicExpression")
+Import-Module -Name (Join-Path -Path $PSScriptRoot -ChildPath "Yuruna.DynamicExpression.psm1")
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Result.psm1') -Global -Force
 # New-YurunaTimestampedBackup: the shared timestamped-backup step, so the
 # timestamp format cannot drift between the three publishers.
@@ -38,7 +38,7 @@ Import-Module (Join-Path $PSScriptRoot 'Yuruna.Component.Registry.psm1') -Global
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Retry.psm1') -Global -Force
 # The deployment phase ledger: a retry after the workloads phase failed reuses this
 # phase's pass when its inputs are unchanged and its images are still pushed.
-Import-Module (Join-Path $PSScriptRoot 'Yuruna.DeployLedger.psm1') -Global -Force
+Import-Module (Join-Path $PSScriptRoot 'Yuruna.DeploymentPhaseLedger.psm1') -Global -Force
 Remove-Item Env:DOCKER_BUILDKIT -Force -ErrorAction SilentlyContinue
 
 <#
@@ -99,25 +99,25 @@ function Test-ComponentImagePresent {
     The inputs are components.yml, resources.output.yml and the project's
     components folder; a retry after the workloads phase failed reuses an
     earlier pass while they are unchanged and every image it pushed still
-    answers in its registry (Yuruna.DeployLedger).
+    answers in its registry (Yuruna.DeploymentPhaseLedger).
 #>
 function Publish-ComponentList {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param (
-        $project_root,
-        $config_subfolder
+        $ProjectRoot,
+        $ConfigSubfolder
     )
-    $projectRoot = [string]$project_root
-    $configSubfolder = [string]$config_subfolder
+    $resolvedProjectRoot = [string]$ProjectRoot
+    $resolvedConfigSubfolder = [string]$ConfigSubfolder
     $pushedImage = [System.Collections.Generic.List[string]]::new()
     $inputPath = [ordered]@{
-        'config/components.yml'       = Join-Path -Path $projectRoot -ChildPath "config/$configSubfolder/components.yml"
-        'config/resources.output.yml' = Join-Path -Path $projectRoot -ChildPath "config/$configSubfolder/resources.output.yml"
-        'project/components'          = Join-Path -Path $projectRoot -ChildPath 'components'
+        'config/components.yml'       = Join-Path -Path $resolvedProjectRoot -ChildPath "config/$resolvedConfigSubfolder/components.yml"
+        'config/resources.output.yml' = Join-Path -Path $resolvedProjectRoot -ChildPath "config/$resolvedConfigSubfolder/resources.output.yml"
+        'project/components'          = Join-Path -Path $resolvedProjectRoot -ChildPath 'components'
     }
-    return (Invoke-YurunaDeployPhase -ProjectRoot $projectRoot -ConfigSubfolder $configSubfolder -Phase 'components' -InputPath $inputPath `
-        -Operation { Invoke-ComponentListPublish -project_root $project_root -config_subfolder $config_subfolder -PushedImage $pushedImage } `
+    return (Invoke-YurunaDeployPhase -ProjectRoot $resolvedProjectRoot -ConfigSubfolder $resolvedConfigSubfolder -Phase 'components' -InputPath $inputPath `
+        -Operation { Invoke-ComponentListPublish -ProjectRoot $ProjectRoot -ConfigSubfolder $ConfigSubfolder -PushedImage $pushedImage } `
         -Evidence { @{ images = [string[]]@(if (-not $pushedImage.Contains('')) { $pushedImage }) } } `
         -OutputTest { param($Evidence) Test-ComponentImagePresent -Reference @($Evidence['images']) })
 }
@@ -126,8 +126,8 @@ function Invoke-ComponentListPublish {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param (
-        $project_root,
-        $config_subfolder,
+        $ProjectRoot,
+        $ConfigSubfolder,
         # Receives each component's pushed image, or '' for a push whose image
         # could not be read from its output.
         [System.Collections.Generic.List[string]]$PushedImage = [System.Collections.Generic.List[string]]::new()
@@ -140,37 +140,37 @@ function Invoke-ComponentListPublish {
     # cannot array-wrap the manifest returned to callers.
     $state = @{ manifest = $null }
     & {
-    param($project_root, $config_subfolder, $PushedImage)
+    param($ProjectRoot, $ConfigSubfolder, $PushedImage)
 
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    if (!(Confirm-ComponentList $project_root $config_subfolder)) { return (New-YurunaResultManifest -Success $false -ErrorMessage "Confirm-ComponentList failed for $project_root / $config_subfolder" -FailureClass 'config_error' -DurationMs $sw.ElapsedMilliseconds); }
+    if (!(Confirm-ComponentList $ProjectRoot $ConfigSubfolder)) { return (New-YurunaResultManifest -Success $false -ErrorMessage "Confirm-ComponentList failed for $ProjectRoot / $ConfigSubfolder" -FailureClass 'config_error' -DurationMs $sw.ElapsedMilliseconds); }
     Write-Debug "---- Publishing Components"
     # For each component: merge variables (resources global + resources.output
     # + component-level globals + component locals), run buildCommand from the
     # folder, then tag and push to the registry. Commands come from components.yml.
 
-    $componentsFile = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/components.yml"
+    $componentsFile = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/components.yml"
     if (-Not (Test-Path -Path $componentsFile)) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_3b76598616520aa3' -Arguments @{ componentsFile = "$componentsFile" }); return (New-YurunaResultManifest -Success $false -ErrorMessage "File not found: $componentsFile" -FailureClass 'config_error' -DurationMs $sw.ElapsedMilliseconds); }
-    $componentsYaml = ConvertFrom-File $componentsFile
+    $componentsYaml = Read-YamlFile $componentsFile
     if ($null -eq $componentsYaml) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_ba98150f5b113567' -Arguments @{ componentsFile = "$componentsFile" }); return (New-YurunaResultManifest -Success $true -Skipped $true -DurationMs $sw.ElapsedMilliseconds); }
     if ($null -eq $componentsYaml.components) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_ba98150f5b113567' -Arguments @{ componentsFile = "$componentsFile" }); return (New-YurunaResultManifest -Success $true -Skipped $true -DurationMs $sw.ElapsedMilliseconds); }
 
-    $workFolder = Join-Path -Path $project_root -ChildPath ".yuruna/$config_subfolder/components"
+    $workFolder = Join-Path -Path $ProjectRoot -ChildPath ".yuruna/$ConfigSubfolder/components"
     $null = New-Item -ItemType Directory -Force -Path $workFolder -ErrorAction SilentlyContinue
     $workFolder = Resolve-Path -Path $workFolder
     New-YurunaTimestampedBackup -SourceFile $componentsFile -WorkFolder $workFolder -Prefix 'components'
 
-    $resourcesOutputFile = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/resources.output.yml"
+    $resourcesOutputFile = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/resources.output.yml"
     $resourcesOutputYaml = $null
     if (Test-Path -Path $resourcesOutputFile) {
-        $resourcesOutputYaml = ConvertFrom-File $resourcesOutputFile
+        $resourcesOutputYaml = Read-YamlFile $resourcesOutputFile
     }
 
     # Verbatim to env (-NoExpand): layering is done at the YAML level.
     Set-ExpandedResourcesOutput -ResourcesOutputYaml $resourcesOutputYaml -NoExpand
     Set-ExpandedVariableHashtable -Variables $componentsYaml.globalVariables -NoExpand
 
-    $componentsPath = Join-Path -Path $project_root -ChildPath "components/"
+    $componentsPath = Join-Path -Path $ProjectRoot -ChildPath "components/"
 
     # Per-environment docker log and final-rc sidecar, truncated at the start of the run
     # so a re-run does not inherit stale output. docker.rc holds the LAST observed exit code.
@@ -349,7 +349,7 @@ exit $code
             if ($outcome -eq 'completed') { $outcome = 'evidence_failed' }
             Write-ComponentRecord "[phase error] $($_.Exception.Message)"
         } finally {
-            $processID = if ($native) { $native.ProcessId } else { 0 }
+            $processID = if ($native) { $native.ProcessID } else { 0 }
             $killFailed = if ($native) { $native.KillFailed } else { $false }
             try {
                 Write-ComponentRecord "`n== [$Phase] phase=end utc=$([DateTime]::UtcNow.ToString('o')) pid=$processID exit=$rc outcome=$outcome killFailed=$killFailed elapsedMs=$($phaseWatch.ElapsedMilliseconds) =="
@@ -386,7 +386,7 @@ exit $code
         }
         $buildPath = $ExecutionContext.InvokeCommand.ExpandString($buildPath)
 
-        $buildFolder = Resolve-Path -Path (Join-Path -Path $project_root -ChildPath "components/$buildPath")
+        $buildFolder = Resolve-Path -Path (Join-Path -Path $ProjectRoot -ChildPath "components/$buildPath")
         if (-Not (Test-Path -Path $buildFolder)) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_22827d1698f66f24' -Arguments @{ buildFolder = "$buildFolder"; componentsFile = "$componentsFile" }); return (New-YurunaResultManifest -Success $false -ErrorMessage "Components folder not found: $buildFolder (used in $componentsFile)" -FailureClass 'config_error' -DurationMs $sw.ElapsedMilliseconds); }
         Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_337741d0b21e8f43' -Arguments @{ projectName = "$projectName"; buildFolder = "$buildFolder" })
 
@@ -428,7 +428,7 @@ exit $code
             Write-Information "preProcessor: $displayCommand"
             Invoke-ComponentCommand -Phase "preProcessor[$projectName]" -Command $executionCommand
             if (-Not (0 -eq $LASTEXITCODE)) {
-                Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_69144d64953b7a98' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE"; executionCommand = "$displayCommand" })
+                Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_69144d64953b7a98' -Arguments @{ lastExitCode = "$LASTEXITCODE"; executionCommand = "$displayCommand" })
                 # A non-zero tool exit is a failure: report success=$false so a
                 # consumer keying on `success` (Complete-YurunaRun, diagnostics)
                 # catches it. The exit code + failureClass carry the triage
@@ -456,7 +456,7 @@ exit $code
             Invoke-ComponentCommand -Phase "build[$projectName]" -Command $executionCommand
         }
         if (-Not (0 -eq $LASTEXITCODE)) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_04b616b009d4b902' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE"; executionCommand = "$displayCommand" })
+            Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_04b616b009d4b902' -Arguments @{ lastExitCode = "$LASTEXITCODE"; executionCommand = "$displayCommand" })
             return (New-YurunaResultManifest -Success $false -ErrorMessage "build[$projectName] exit ${LASTEXITCODE}: $displayCommand" -FailureClass (Get-ComponentPhaseFailureClass) -ExitCode $LASTEXITCODE -DurationMs $sw.ElapsedMilliseconds);
         }
 
@@ -468,7 +468,7 @@ exit $code
             Write-Information "postProcessor: $displayCommand"
             Invoke-ComponentCommand -Phase "postProcessor[$projectName]" -Command $executionCommand
             if (-Not (0 -eq $LASTEXITCODE)) {
-                Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_1976f6226f942cc8' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE"; executionCommand = "$displayCommand" })
+                Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_1976f6226f942cc8' -Arguments @{ lastExitCode = "$LASTEXITCODE"; executionCommand = "$displayCommand" })
                 return (New-YurunaResultManifest -Success $false -ErrorMessage "postProcessor[$projectName] exit ${LASTEXITCODE}: $displayCommand" -FailureClass (Get-ComponentPhaseFailureClass) -ExitCode $LASTEXITCODE -DurationMs $sw.ElapsedMilliseconds);
             }
         }
@@ -488,7 +488,7 @@ exit $code
         Write-Debug "Tag: $displayCommand"
         Invoke-ComponentCommand -Phase "tag[$projectName]" -Command $executionCommand
         if (-Not (0 -eq $LASTEXITCODE)) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_134bb283b64fa9b9' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE"; executionCommand = "$displayCommand" })
+            Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_134bb283b64fa9b9' -Arguments @{ lastExitCode = "$LASTEXITCODE"; executionCommand = "$displayCommand" })
             return (New-YurunaResultManifest -Success $false -ErrorMessage "tag[$projectName] exit ${LASTEXITCODE}: $displayCommand" -FailureClass (Get-ComponentPhaseFailureClass) -ExitCode $LASTEXITCODE -DurationMs $sw.ElapsedMilliseconds);
         }
 
@@ -506,7 +506,7 @@ exit $code
             $executionCommand = "$loginCommand *>&1"
             Invoke-ComponentCommand -Phase "registryLogin[$projectName]" -Command $executionCommand -Sensitive | Write-Verbose
             if (-Not (0 -eq $LASTEXITCODE)) {
-                Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_0966db03993b9bcb' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE"; executionCommand = '<command withheld>' })
+                Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_0966db03993b9bcb' -Arguments @{ lastExitCode = "$LASTEXITCODE"; executionCommand = '<command withheld>' })
                 return (New-YurunaResultManifest -Success $false -ErrorMessage "registryLogin[$projectName] exit ${LASTEXITCODE}: <command withheld>" -FailureClass (Get-ComponentPhaseFailureClass) -ExitCode $LASTEXITCODE -DurationMs $sw.ElapsedMilliseconds);
             }
         }
@@ -516,7 +516,7 @@ exit $code
         Write-Debug "Push: $displayCommand"
         Invoke-ComponentCommand -Phase "push[$projectName]" -Command $executionCommand
         if (-Not (0 -eq $LASTEXITCODE)) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_a15f59ef0d1479f4' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE"; executionCommand = "$displayCommand" })
+            Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_a15f59ef0d1479f4' -Arguments @{ lastExitCode = "$LASTEXITCODE"; executionCommand = "$displayCommand" })
             return (New-YurunaResultManifest -Success $false -ErrorMessage "push[$projectName] exit ${LASTEXITCODE}: $displayCommand" -FailureClass (Get-ComponentPhaseFailureClass) -ExitCode $LASTEXITCODE -DurationMs $sw.ElapsedMilliseconds);
         }
         $PushedImage.Add([string](Get-ComponentPushedImage -Text $phaseTail.text))
@@ -524,7 +524,7 @@ exit $code
 
     return (New-YurunaResultManifest -Success $true -DurationMs $sw.ElapsedMilliseconds);
 
-    } $project_root $config_subfolder $PushedImage | ForEach-Object {
+    } $ProjectRoot $ConfigSubfolder $PushedImage | ForEach-Object {
         if ($_ -is [System.Collections.IDictionary]) {
             $state.manifest = $_
         }

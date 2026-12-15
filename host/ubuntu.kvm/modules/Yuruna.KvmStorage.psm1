@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42df6fd4-668c-4f4e-96c2-48e1a49e2f10
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -110,7 +110,7 @@ function Grant-KvmStorageSearchAccess {
             $maskOption = @(if ($acl.Mask) { '-n' })
             & setfacl @maskOption -m 'u:libvirt-qemu:--x' -- $path 2>$null
             if ($LASTEXITCODE -ne 0) {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_e66e5fac2f0dcb7f' -Arguments @{ hOME = "$path" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_e66e5fac2f0dcb7f' -Arguments @{ home = "$path" })
             }
         }
     }

@@ -39,8 +39,8 @@ func TestFrozenDefaults(t *testing.T) {
 	if DefaultPoolDir != "/mnt/yuruna-pool" {
 		t.Errorf("DefaultPoolDir = %q", DefaultPoolDir)
 	}
-	if DefaultAuthTokenFile != "/etc/yuruna/internal-auth.key" {
-		t.Errorf("DefaultAuthTokenFile = %q", DefaultAuthTokenFile)
+	if DefaultInternalAuthenticationKeyFile != "/etc/yuruna/internal-auth.key" {
+		t.Errorf("DefaultInternalAuthenticationKeyFile = %q", DefaultInternalAuthenticationKeyFile)
 	}
 	if MaxRequestBytes != 1<<20 {
 		t.Errorf("MaxRequestBytes = %d", MaxRequestBytes)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42994da6-e051-4570-a609-afe6e87fdcf8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -182,7 +182,7 @@ function Initialize-StatusHostIdentity {
     param(
         [Parameter(Mandatory)][string]$StatusPath,
         [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{32}$')][string]$HostID,
-        [Parameter(Mandatory)][string]$HostType
+        [Parameter(Mandatory)][string]$HostPlatform
     )
     if (-not $PSCmdlet.ShouldProcess($StatusPath)) { return $false }
     $lock = Enter-StatusLock -Path $StatusPath
@@ -194,11 +194,11 @@ function Initialize-StatusHostIdentity {
             try { $doc = [IO.File]::ReadAllText($StatusPath) | ConvertFrom-Json -AsHashtable @jsonOption -ErrorAction Stop }
             catch { return $false }
             if ($doc -isnot [System.Collections.IDictionary]) { return $false }
-            if ($doc['hostId'] -ceq $HostID) { return $true }
+            if ($doc['hostID'] -ceq $HostID) { return $true }
         } else {
             $doc = [ordered]@{
                 schemaVersion = 1
-                host          = $HostType
+                host          = $HostPlatform
                 hostname      = [Environment]::MachineName
                 guests        = @()
                 gitCommits    = @()
@@ -206,7 +206,7 @@ function Initialize-StatusHostIdentity {
                 lastFailure   = $null
             }
         }
-        $doc['hostId'] = $HostID
+        $doc['hostID'] = $HostID
         return [bool](Write-YurunaStateFileJson -Path $StatusPath -InputObject $doc -Depth 100 -Compress:$false -Confirm:$false)
     } finally { Exit-StatusLock -Lock $lock }
 }
@@ -237,7 +237,7 @@ function Reset-StatusDocumentForCycleStart {
     $lastGetImageAt = $null
     $repoUrl        = $null
     $cycle          = 0
-    $hostType       = $null
+    $hostPlatform       = $null
     $hostnameValue  = $null
     $runnerResident = $null
     if (Test-Path $StatusFilePath) {
@@ -246,7 +246,7 @@ function Reset-StatusDocumentForCycleStart {
             if ($prev.history)        { $history        = @($prev.history) }
             if ($prev.lastGetImageAt) { $lastGetImageAt = $prev.lastGetImageAt }
             if ($prev.repoUrl)        { $repoUrl        = $prev.repoUrl }
-            if ($prev.host)           { $hostType       = $prev.host }
+            if ($prev.host)           { $hostPlatform       = $prev.host }
             if ($prev.hostname)       { $hostnameValue  = $prev.hostname }
             $runnerResident = Get-StatusRunnerResident -Document $prev
         } catch {
@@ -286,19 +286,19 @@ function Reset-StatusDocumentForCycleStart {
     # un-done by a preserve-merge re-reading a prior cycle's on-disk nested map.
     # Publish-CycleContext flips it back on when this cycle actually spawns one.
     $script:PreserveNested = $false
-    # hostId: the stable per-host pool identity (runtime/host.uuid; distinct from
+    # hostID: the stable per-host pool identity (runtime/host.uuid; distinct from
     # hostname). Resolved via Get-YurunaHostID (reads the same file the entry
     # point seeds) so this never touches the $global directly; '' when
-    # Test.YurunaDir is not loaded (standalone status init).
+    # Test.YurunaDirectory is not loaded (standalone status init).
     $hostIDValue = if (Get-Command Get-YurunaHostID -ErrorAction SilentlyContinue) {
         [string](Get-YurunaHostID)
     } else { '' }
     $script:Doc  = [ordered]@{
         schemaVersion  = 1
         cycleGeneration = [string]$env:YURUNA_CYCLE_GENERATION
-        host           = $hostType
+        host           = $hostPlatform
         hostname       = $hostnameValue
-        hostId         = $hostIDValue
+        hostID         = $hostIDValue
         # The outer runner's own report (Set-StatusRunnerResident), which
         # only a runner start writes; every cycle carries it forward.
         runnerResident = $runnerResident
@@ -350,7 +350,7 @@ function Reset-StatusDocumentForCycleStart {
 
 .DESCRIPTION
     Creates a new status document with the provided parameters. StepNames controls
-    which steps are tracked per guest (allows the caller to add Start-GuestWorkload
+    which steps are tracked per guest (allows the caller to add Invoke-GuestWorkloadSequence
     when extension scripts are present). Preserves history, cycle count,
     lastGetImageAt and the outer runner's report from the previous status
     file if present. Returns the cycleStartTimeUtc string.
@@ -386,14 +386,14 @@ function Reset-StatusDocumentForCycleStart {
 function Initialize-StatusDocument {
     param(
         [string]   $StatusFilePath,
-        [string]   $HostType,
+        [string]   $HostPlatform,
         [string]   $Hostname,
         [string]   $GitCommit,
         [string]   $RepoUrl    = $null,
         [object[]] $GitCommits = @(),
         [string[]] $GuestList,
         [object[]] $Sequences  = @(),
-        [string[]] $StepNames = @("New-VM", "Start-VM", "New-VM.Resource")
+        [string[]] $StepNames = @("New-YurunaVM", "Start-YurunaVM", "New-YurunaVM.Resource")
     )
     $script:File = $StatusFilePath
 
@@ -479,9 +479,9 @@ function Initialize-StatusDocument {
     $script:Doc = [ordered]@{
         schemaVersion  = 1
         cycleGeneration = [string]$env:YURUNA_CYCLE_GENERATION
-        host           = $HostType
+        host           = $HostPlatform
         hostname       = $Hostname
-        hostId         = $hostIDValue
+        hostID         = $hostIDValue
         # Carried forward like history: only a runner start writes it.
         runnerResident = $runnerResident
         cycleStartTimeUtc        = $cycleStartTimeUtc
@@ -547,7 +547,7 @@ function Initialize-StatusDocument {
 function Set-GuestVMName {
     [CmdletBinding(SupportsShouldProcess)]
     param([string]$GuestKey, [string]$VMName)
-    if ($PSCmdlet.ShouldProcess($GuestKey, (Format-YurunaOperatorMessage -Key 'runner.operator_b4afbacf3b4e2c0a' -Arguments @{ vMName = "$VMName" }))) {
+    if ($PSCmdlet.ShouldProcess($GuestKey, (Format-YurunaOperatorMessage -Key 'runner.operator_b4afbacf3b4e2c0a' -Arguments @{ vmName = "$VMName" }))) {
         $g = $script:Doc.guests | Where-Object { $_.guestKey -eq $GuestKey }
         if ($g) { $g.vmName = $VMName }
     }
@@ -763,6 +763,7 @@ function New-CycleHistoryEntry {
     # object form vs legacy bare-string form), stepDurationsSeconds contract,
     # and dashboard fallback: https://yuruna.link/42d38664
     $guestSummary = [ordered]@{}
+    $quarantinedGuestCount = 0
     foreach ($g in $Document.guests) {
         $artifacts = if ($g.Contains('failureArtifacts')) { [string]$g.failureArtifacts } else { '' }
         $stepDurationsSeconds = [ordered]@{}
@@ -774,6 +775,12 @@ function New-CycleHistoryEntry {
             stepDurationsSeconds = $stepDurationsSeconds
         }
         if ($artifacts) { $guestEntry.failureArtifacts = $artifacts }
+        if ($g.Contains('quarantined') -and $g.quarantined) {
+            $guestEntry.quarantined = $true
+            # A failure can trip quarantine for the next cycle. Only a skip
+            # by the gate reduced this cycle's coverage.
+            if ($g.status -eq 'skipped') { $quarantinedGuestCount++ }
+        }
         # Persist the failing step's message + the classified cause into the
         # history row so a row is self-describing without re-reading
         # last_failure.json (additive; old rows simply lack these keys).
@@ -816,6 +823,8 @@ function New-CycleHistoryEntry {
         finishedAt       = $finished
         totalDurationSeconds = (Get-StepDurationSeconds $Document.startedAt $finished)
         overallStatus    = $OverallStatus
+        degraded         = ($OverallStatus -eq 'pass' -and $quarantinedGuestCount -gt 0)
+        quarantinedGuestCount = $quarantinedGuestCount
         gitCommits       = @($Document.gitCommits)
         host             = $Document.host
         hostname         = $Document.hostname
@@ -858,6 +867,8 @@ function Complete-Run {
 
     $entry = New-CycleHistoryEntry -Document $script:Doc -OverallStatus $OverallStatus `
         -CycleFolderUrl $historyCycleFolderUrl
+    $script:Doc.degraded = $entry.degraded
+    $script:Doc.quarantinedGuestCount = $entry.quarantinedGuestCount
     $script:Doc.history = @(@($entry) + @($script:Doc.history) | Select-Object -First $MaxHistoryRuns)
     Write-StatusJson
 }
@@ -982,7 +993,7 @@ function Write-StatusJson {
 .SYNOPSIS
     Reads the lastGetImageAt timestamp from the status file. Returns null if not set.
 #>
-function Get-LastGetImageTime {
+function Get-LastImageRefreshTime {
     param([string]$StatusFilePath)
     if ($script:Doc -and $script:Doc.lastGetImageAt) {
         return $script:Doc.lastGetImageAt
@@ -996,10 +1007,10 @@ function Get-LastGetImageTime {
 
 <#
 .SYNOPSIS
-    Records the current time as the last Get-Image timestamp and flushes
+    Records the current time as the last Save-YurunaVMImage timestamp and flushes
     status.json. No-op when no status document is loaded.
 #>
-function Set-LastGetImageTime {
+function Set-LastImageRefreshTime {
     [CmdletBinding(SupportsShouldProcess)]
     param()
     if (-not $script:Doc) { return }
@@ -1061,7 +1072,7 @@ live. Set on every guest -- success or failure -- so the dashboard
 tile always navigates to the same place.
 .DESCRIPTION
 The folder layout is one folder per guest per cycle (independent of
-pass/fail), so Invoke-TestRunnerInnerLoop calls this function eagerly as
+pass/fail), so Invoke-InnerRunner calls this function eagerly as
 soon as the per-guest folder is created -- not only on failure. The
 dashboard JS uses the empty-string check to decide whether to wrap the
 pill in an anchor, so an empty string clears the field for contexts
@@ -1117,7 +1128,7 @@ function Set-GuestProvenance {
     actual base-image filename when provenanceFilename is nonempty;
     blank values fall back to the guest key. provenanceUrl is kept in
     the document for operator inspection only (not rendered today).
-    Both values are read once per cycle from the Get-Image sidecar and
+    Both values are read once per cycle from the Save-YurunaVMImage sidecar and
     flushed to status.json via Write-StatusJson.
 .PARAMETER GuestKey
     Guest identifier as it appears in $script:Doc.guests (e.g.
@@ -1468,4 +1479,4 @@ function Set-NestedRunStatus {
     } finally { Exit-StatusLock -Lock $lock }
 }
 
-Export-ModuleMember -Function Get-PauseFlagStamp, Read-StatusCycleCounter, Save-StatusCycleCounter, Get-StatusRunnerResident, Set-StatusRunnerResident, Initialize-StatusHostIdentity, Reset-StatusDocumentForCycleStart, Initialize-StatusDocument, Set-GuestVMName, Set-GuestStatus, Set-GuestQuarantine, Set-StepStatus, Set-LastFailureSummary, Set-GuestProvenance, Get-GuestProvenance, Set-GuestTopLevel, Set-GuestFailureArtifact, Set-CycleFolderUrl, Get-CycleNumber, Complete-Run, New-CycleHistoryEntry, Write-StatusJson, Get-LastGetImageTime, Set-LastGetImageTime, Get-CycleContext, Publish-CycleContext, Clear-CycleContext, Enter-StatusLock, Exit-StatusLock, Read-StatusDocFromDisk, Update-StatusDocumentField, Register-NestedRunNode, Set-NestedRunStep, Set-NestedRunStatus
+Export-ModuleMember -Function Get-PauseFlagStamp, Read-StatusCycleCounter, Save-StatusCycleCounter, Get-StatusRunnerResident, Set-StatusRunnerResident, Initialize-StatusHostIdentity, Reset-StatusDocumentForCycleStart, Initialize-StatusDocument, Set-GuestVMName, Set-GuestStatus, Set-GuestQuarantine, Set-StepStatus, Set-LastFailureSummary, Set-GuestProvenance, Get-GuestProvenance, Set-GuestTopLevel, Set-GuestFailureArtifact, Set-CycleFolderUrl, Get-CycleNumber, Complete-Run, New-CycleHistoryEntry, Write-StatusJson, Get-LastImageRefreshTime, Set-LastImageRefreshTime, Get-CycleContext, Publish-CycleContext, Clear-CycleContext, Enter-StatusLock, Exit-StatusLock, Read-StatusDocFromDisk, Update-StatusDocumentField, Register-NestedRunNode, Set-NestedRunStep, Set-NestedRunStatus

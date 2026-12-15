@@ -29,7 +29,7 @@ the stash, pool control and download agent VMs
 are smaller (2 GB), and the cache VM stays at 12 GB
 because Squid's `cache_mem` is budgeted against it; the KVM guests are
 sized down further. Change for **new VMs**: edit
-`New-VM.ps1` (Hyper-V: replace `12288MB`; UTM: replace
+`New-GuestVM.ps1` (Hyper-V: replace `12288MB`; UTM: replace
 `__MEMORY_SIZE__`; KVM: replace `--memory`).
 
 Existing VMs:
@@ -64,6 +64,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

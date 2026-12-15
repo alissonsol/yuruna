@@ -5,7 +5,7 @@
 # Single-host operator guide
 
 Bring-up runbook for a single Yuruna test host: OS baseline to a
-passing cycle, plus the two service VMs a standalone machine
+passing cycle, plus the two service guests a standalone machine
 benefits from (caching proxy, stash).
 
 [Section A: Quickstart](#section-a-quickstart) is the complete command
@@ -31,7 +31,7 @@ activated and updated, network access to github.com
 ([B.1](#b1-operating-system-baseline-assumed)-[B.2](#42ad660e-0014)).
 "Elevated" means an Administrator PowerShell on Windows, `sudo` on
 macOS / Ubuntu. Follow each step's platform instructions: on macOS and
-Ubuntu, run `install/setup.ps1` without `sudo`; it requests elevation
+Ubuntu, run `install/Invoke-YurunaSetup.ps1` without `sudo`; it requests elevation
 only for the operations that need it.
 
 <a id="42ad660e-0003"></a>
@@ -39,18 +39,18 @@ only for the operations that need it.
 ### A.0 Shortcut: the standalone setup script
 
 **Do [A.1](#a1-install-the-framework) and [A.2](#a2-create-the-test-user)
-first** -- `setup.ps1` installs nothing, clones nothing, and creates
+first** -- `Invoke-YurunaSetup.ps1` installs nothing, clones nothing, and creates
 no test user. Then, signed in as the test account, from the
 framework folder:
 
 ```
-pwsh install/setup.ps1
+pwsh install/Invoke-YurunaSetup.ps1
 ```
 
 It asks what it cannot infer (standalone or lab, host settings, where
 storage lives), then runs
 [A.3](#a3-enable-test-automation)-[A.7](#a7-start-the-stash-service) in
-order, ending on the `Test-Config` gate. On Windows it relaunches
+order, ending on the `Test-RunnerConfig` gate. On Windows it relaunches
 itself elevated once. It runs no cycles --
 [A.8](#42ad660e-000b)-[A.9](#a9-run-continuous-cycles) are
 still yours. Re-running is safe and adopts healthy service VMs;
@@ -59,7 +59,7 @@ Parameters, `-WhatIf`, unattended runs, coverage, and failure behavior:
 [B.0](#b0-the-guided-setup-script).
 
 The steps below are the by-hand path -- read them when a step needs
-judgment, fails under `setup.ps1`, or you are repairing a host.
+judgment, fails under `Invoke-YurunaSetup.ps1`, or you are repairing a host.
 
 <a id="42ad660e-0004"></a>
 
@@ -73,7 +73,7 @@ account, so it carries the all-users switch
 Windows (PowerShell, self-elevates):
 
 ```
-& ([scriptblock]::Create((irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/windows.hyper-v.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)"))) -AllUsers
+& ([scriptblock]::Create((irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/Install-YurunaHyperVHost.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)"))) -AllUsers
 ```
 
 macOS (Terminal):
@@ -143,7 +143,7 @@ Edit `config/current/test.config.yml` -- at minimum `repositories.projectUrl`
 ([B.6](#b6-configure-and-validate)):
 
 ```
-pwsh test/Test-Config.ps1
+pwsh test/Test-RunnerConfig.ps1
 ```
 
 Fix every FAIL before moving on.
@@ -213,11 +213,11 @@ Elevated on Windows, unelevated on macOS
 ([B.8](#42ad660e-001d)):
 
 ```
-pwsh test/service/Start-CachingProxyServiceVM.ps1
+pwsh test/service/Start-CacheVM.ps1
 ```
 
 Set `vmStart.cachingProxyIPAddress` in `test.config.yml` to the cache VM's
-IP, then re-run `pwsh test/Test-Config.ps1`.
+IP, then re-run `pwsh test/Test-RunnerConfig.ps1`.
 
 *[A.0](#a0-shortcut-the-standalone-setup-script) does all of that,
 including writing the IP.*
@@ -229,7 +229,7 @@ including writing the IP.*
 Elevated on Windows ([B.9](#b9-start-the-stash-service)):
 
 ```
-pwsh test/service/Start-StashServiceVM.ps1
+pwsh test/service/Start-StashVM.ps1
 ```
 
 *Run for you by [A.0](#a0-shortcut-the-standalone-setup-script),
@@ -244,7 +244,7 @@ unless storage was skipped.*
 Debug here until green ([B.10](#42ad660e-001f)):
 
 ```
-pwsh test/Invoke-TestProject.ps1
+pwsh test/Invoke-ProjectCycle.ps1
 ```
 
 <a id="42ad660e-000c"></a>
@@ -276,20 +276,20 @@ script and links the reference doc owning the details.
 ### B.0 The guided setup script
 
 Reference for [A.0](#a0-shortcut-the-standalone-setup-script).
-`install/setup.ps1` runs *after* the OS bootstrapper
-(`install/windows.hyper-v.ps1`, `install/macos.utm.sh`,
+`install/Invoke-YurunaSetup.ps1` runs *after* the OS bootstrapper
+(`install/Install-YurunaHyperVHost.ps1`, `install/macos.utm.sh`,
 `install/ubuntu.kvm.sh`) has put the dependencies and the clone in
 place. It needs pwsh 7; its preflight fails the run if
 `powershell-yaml` is missing and points at the bootstrapper.
 
 **What it covers, step by step:**
 
-| Quickstart step | Does `setup.ps1` do it? |
+| Quickstart step | Does `Invoke-YurunaSetup.ps1` do it? |
 | --------------- | ----------------------- |
 | [A.1](#a1-install-the-framework) install the framework | No -- bootstrapper, by hand, first |
 | [A.2](#a2-create-the-test-user) create the test user | No -- `New-LocalTestUser.ps1`, by hand, first |
 | [A.3](#a3-enable-test-automation) enable test automation | Yes -- runs `Enable-TestAutomation -SkipPoolStorage`, unless `runTests: false` |
-| [A.4](#a4-configure-and-validate) configure and validate | Partly -- creates or refreshes `config/current/test.config.yml` from the template and ends on the `Test-Config` gate; the edits in between are still yours |
+| [A.4](#a4-configure-and-validate) configure and validate | Partly -- creates or refreshes `config/current/test.config.yml` from the template and ends on the `Test-RunnerConfig` gate; the edits in between are still yours |
 | [A.5](#a5-create-pool-and-stash-storage) pool and stash storage | Yes for `kind: local` -- runs `New-LocalLabStorage`. For `kind: nas` it configures and mounts existing pool and stash shares |
 | [A.6](#42ad660e-0009) caching proxy | Yes -- adopts a healthy VM; otherwise replaces it, waits up to 15 minutes for the pool aggregator, then fills `vmStart.cachingProxyIPAddress` if blank. `-Rebuild` forces replacement |
 | [A.7](#a7-start-the-stash-service) stash service | Yes -- adopts a healthy VM or replaces an unhealthy one, unless storage was skipped. `-Rebuild` forces replacement |
@@ -297,7 +297,7 @@ place. It needs pwsh 7; its preflight fails the run if
 | [A.9](#a9-run-continuous-cycles) continuous cycles | No -- the closing message points you at `pwsh test/Start-TestRunner.ps1` |
 
 It also creates the image, VM, log and runtime folders. In `test.config.yml`,
-`setup.ps1` writes `projectUrl` when supplied. It fills a blank
+`Invoke-YurunaSetup.ps1` writes `projectUrl` when supplied. It fills a blank
 `vmStart.cachingProxyIPAddress` and preserves a different configured address.
 It can also enroll the local Git mirror verification key.
 NAS setup also saves the selected pool and stash bindings. Answering
@@ -332,7 +332,7 @@ These failures end the run: preflight, the config file, storage
 
 Storage stops the run because everything after it either needs the
 shares or writes host state that presumes them -- the hosts-file
-aliases, the stash and download-agent services, a lab's pool.
+aliases, the stash service and download agent, a lab's pool.
 
 `storage.onFailure` decides what an unmountable NAS means, attended
 or not. The default is `stop`; set it to `local` (with
@@ -340,7 +340,7 @@ or not. The default is `stop`; set it to `local` (with
 
 Anything else that fails is warned about, recorded in the closing
 Failed list, and the run continues. **A nonempty Failed list exits
-non-zero** -- including a failed `Test-Config` gate -- so the exit code
+non-zero** -- including a failed `Test-RunnerConfig` gate -- so the exit code
 never calls a broken host ready. Fix what the list names and re-run.
 
 A step that could not run because something it needs failed is
@@ -353,7 +353,7 @@ failure they came from already did.
 
 #### Parameters
 
-The script declares `-AnswerFile`, `-logLevel`, `-LogPath` and
+The script declares `-AnswerFile`, `-LogLevel`, `-LogPath` and
 `-Rebuild`; `-WhatIf` and `-Confirm` come from
 `SupportsShouldProcess`.
 
@@ -369,8 +369,8 @@ plus a cold Squid cache -- so drop it when re-running to fix something
 the proxy does not bake in. The run
 log's header records the switches each run was invoked with.
 
-`-logLevel` is the [shared cascade](loglevels.md) and reaches every
-script the run starts, so re-run with `-logLevel Debug` when a step
+`-LogLevel` is the [shared cascade](loglevels.md) and reaches every
+script the run starts, so re-run with `-LogLevel Debug` when a step
 failed inside a child script. The run log is always written in full;
 the level only decides what also reaches the terminal. `-LogPath`
 continues an existing run log (used by the Windows elevated
@@ -385,7 +385,7 @@ A run without `-AnswerFile` saves what you answered to
 run without prompts:
 
 ```
-pwsh install/setup.ps1 -AnswerFile config/current/setup.answers.standalone.yml
+pwsh install/Invoke-YurunaSetup.ps1 -AnswerFile config/current/setup.answers.standalone.yml
 ```
 
 An unattended `storage.kind: local` run must include
@@ -613,14 +613,14 @@ changes -- OCR needs 100% scaling. Details:
 
 ### B.6 Configure and validate
 
-Run `pwsh test/Test-Config.ps1` to create `config/current/test.config.yml`
+Run `pwsh test/Test-RunnerConfig.ps1` to create `config/current/test.config.yml`
 if the installer has yet to create it. Edit the current file. For the
 first run, set `repositories.projectUrl` and `guestSequence`, and set
 `GH_TOKEN` if the project is private. See [test configuration](test-config.md)
 for the full reference. Then validate:
 
 ```
-pwsh test/Test-Config.ps1
+pwsh test/Test-RunnerConfig.ps1
 ```
 
 This checks the host configuration and effective extension settings,
@@ -709,7 +709,7 @@ copy is verified).
 ### B.8 Start the caching proxy + dashboards
 
 ```
-pwsh test/service/Start-CachingProxyServiceVM.ps1
+pwsh test/service/Start-CacheVM.ps1
 ```
 
 Builds the `yuruna-caching-proxy-service` VM and exposes ports 80 (CA cert),
@@ -723,7 +723,7 @@ survives framework reinstalls. Details: [caching.md](caching.md#42f6b05f-003c).
 ### B.9 Start the stash service
 
 ```
-pwsh test/service/Start-StashServiceVM.ps1
+pwsh test/service/Start-StashVM.ps1
 ```
 
 Brings up the `yuruna-stash-service` VM -- the shared drop box for files
@@ -750,7 +750,7 @@ to bake empty is reported as a degraded bring-up instead of a clean one.
 ### B.10 Run one cycle
 
 ```
-pwsh test/Invoke-TestProject.ps1
+pwsh test/Invoke-ProjectCycle.ps1
 ```
 
 One-shot cycle: replaces `project/` with a fresh clone of
@@ -769,7 +769,7 @@ to debug.
 pwsh test/Start-TestRunner.ps1
 ```
 
-The resilient outer loop: pulls the framework, runs a cycle in a fresh
+The resilient outer runner: pulls the framework, runs a cycle in a fresh
 inner runner, repeats; on failure it pauses until new commits land or
 a timeout passes ([runner-outer-loop.md](runner-outer-loop.md)). It auto-starts the
 status page at `http://<host>:8080/` -- no separate
@@ -859,7 +859,7 @@ Its closing report distinguishes three things:
   and `libvirt-qemu` search ACLs on storage ancestors, when the
   capture proves `Enable-TestAutomation` added them. macOS
   removes nothing. On Windows the configuration service rule is not in this
-  list: `test/service/Start-ConfigService.ps1` opens it itself when it
+  list: `test/service/Start-ConfigurationService.ps1` opens it itself when it
   launches, so remove the `Yuruna config service` rules yourself if you
   no longer want them; a launch adds a rule for its port beside any
   same-named rule that does not admit that port.
@@ -920,7 +920,7 @@ can be deleted; nothing reads it.
 
 A VM whose seed named a different administrator keeps it until rebuilt
 -- the names above apply from each VM's next build.
-`Move-CachingProxyService.ps1` talks to two cache VMs at once, so pass
+`Move-SquidCache.ps1` talks to two cache VMs at once, so pass
 `-OldUser` when the source VM's account differs from the default.
 Remove a superseded vault entry only after every VM provisioned with
 it has been rebuilt.
@@ -938,6 +938,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

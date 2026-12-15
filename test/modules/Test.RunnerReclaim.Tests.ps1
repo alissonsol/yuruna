@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42fec9c0-cd2a-40fb-b30b-bf873044d79b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -197,7 +197,7 @@ Describe 'Get-YurunaProcessTable -- Linux /proc parser (fixture tree)' {
     }
 
     It 'stops early and reports incomplete when the deadline is already spent' {
-        $expired = New-YurunaDeadline -TotalMilliseconds 0
+        $expired = New-YurunaDeadline -TotalMs 0
         $t = Get-YurunaProcessTable -Platform Linux -ProcRoot (New-FixtureProcRoot) -Deadline $expired
         Assert-False $t.Complete 'an expired deadline proves nothing'
         Assert-Equal -Expected 'deadline-exhausted' -Actual $t.Error
@@ -368,9 +368,9 @@ Describe 'Get-YurunaProcessTable -- Windows CIM parser (injected rows)' {
     It 'maps Win32_Process rows, with the session id as owner' {
         $created = [datetime]::SpecifyKind([datetime]'2026-09-25T10:00:00', [DateTimeKind]::Utc)
         $t = Get-YurunaProcessTable -Platform Windows -CimQuery {
-            param($Filter, $TimeoutSec)
-            $null = $Filter; $null = $TimeoutSec
-            [pscustomobject]@{ ProcessId = 40; ParentProcessId = 4; CreationDate = $created; CommandLine = 'pwsh -File C:\r\test\Start-TestRunner.ps1'; ExecutablePath = 'C:\pwsh.exe'; SessionId = 1 }
+            param($Filter, $TimeoutSeconds)
+            $null = $Filter; $null = $TimeoutSeconds
+            [pscustomobject]@{ ProcessID = 40; ParentProcessId = 4; CreationDate = $created; CommandLine = 'pwsh -File C:\r\test\Start-TestRunner.ps1'; ExecutablePath = 'C:\pwsh.exe'; SessionId = 1 }
         }.GetNewClosure()
         Assert-True $t.Complete 'injected rows complete'
         Assert-Equal -Expected 'cim' -Actual $t.Source
@@ -382,8 +382,8 @@ Describe 'Get-YurunaProcessTable -- Windows CIM parser (injected rows)' {
     }
     It 'passes a PID filter to the query when PIDs are selected' {
         $seen = @{}
-        $null = Get-YurunaProcessTable -Platform Windows -ProcessID @(7, 9) -CimQuery { param($Filter, $TimeoutSec) $null = $TimeoutSec; $seen.Filter = $Filter }.GetNewClosure()
-        Assert-Equal -Expected 'ProcessId=7 OR ProcessId=9' -Actual $seen.Filter
+        $null = Get-YurunaProcessTable -Platform Windows -ProcessID @(7, 9) -CimQuery { param($Filter, $TimeoutSeconds) $null = $TimeoutSeconds; $seen.Filter = $Filter }.GetNewClosure()
+        Assert-Equal -Expected 'ProcessID=7 OR ProcessID=9' -Actual $seen.Filter
     }
     It 'is incomplete when the query throws' {
         $t = Get-YurunaProcessTable -Platform Windows -CimQuery { throw 'CIM unavailable' }
@@ -407,11 +407,11 @@ Describe 'Get-YurunaRunnerExclusionSet' {
             (New-Row -ProcessID 40 -ParentPid 30 -CommandLine 'sg libvirt')
             (New-Row -ProcessID 50 -ParentPid 40 -CommandLine 'pwsh -File /repo/test/lab/Invoke-HostRepair.ps1')
             (New-Row -ProcessID 60 -ParentPid 20 -CommandLine 'pwsh -File /rt/runtime/.host-service.ps1')
-            (New-Row -ProcessID 61 -ParentPid 20 -CommandLine 'pwsh -File /repo/test/modules/Invoke-HostAddressBeacon.ps1')
-            (New-Row -ProcessID 62 -ParentPid 1 -CommandLine 'pwsh -File /repo/test/service/Start-StashServiceVM.ps1')
+            (New-Row -ProcessID 61 -ParentPid 20 -CommandLine 'pwsh -File /repo/test/modules/Start-HostAddressBeacon.ps1')
+            (New-Row -ProcessID 62 -ParentPid 1 -CommandLine 'pwsh -File /repo/test/service/Start-StashVM.ps1')
             (New-Row -ProcessID 63 -ParentPid 1 -CommandLine 'pwsh -File /repo/test/Start-TestRunner.ps1' -Owner '999')
             (New-Row -ProcessID 64 -ParentPid 1 -CommandLine 'pwsh -File /other/test/Start-TestRunner.ps1')
-            (New-Row -ProcessID 20 -ParentPid 10 -CommandLine "pwsh -Command & '/repo/test/modules/Invoke-TestRunnerInnerLoop.ps1'")
+            (New-Row -ProcessID 20 -ParentPid 10 -CommandLine "pwsh -Command & '/repo/test/modules/Invoke-InnerRunner.ps1'")
             (New-Row -ProcessID 10 -ParentPid 1 -CommandLine 'pwsh -File /repo/test/modules/Invoke-CycleWorker.ps1')
         )
         $script:Table = [pscustomobject]@{ Complete = $true; Platform = 'Linux'; Rows = $script:Rows }
@@ -510,7 +510,7 @@ Describe 'Stop-YurunaRunnerProcessTarget against disposable stand-ins' -Skip:$Is
         $root = Start-StandIn -Script 'sleep 300 & wait'
         $plan = Get-StandInPlan -Root $root
         $childPid = @($plan.Target.Descendants)[0].Pid
-        $r = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMilliseconds 30000) -GraceMilliseconds 3000 -Confirm:$false
+        $r = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMs 30000) -GraceMilliseconds 3000 -Confirm:$false
         Assert-True $r.Converged 'both processes are gone'
         Assert-Equal -Expected "$childPid,$($root.Id)" -Actual ((@($r.Targets) | ForEach-Object Pid) -join ',') -Because 'child first, then the root'
         Assert-True (@($r.Targets | Where-Object Action -notin @('exited-after-term', 'already-exited')).Count -eq 0) 'TERM was enough'
@@ -518,7 +518,7 @@ Describe 'Stop-YurunaRunnerProcessTarget against disposable stand-ins' -Skip:$Is
     It 'escalates to KILL for a process that ignores TERM' {
         $root = Start-StandIn -Script "trap '' TERM; exec sleep 300"
         $plan = Get-StandInPlan -Root $root
-        $r = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMilliseconds 30000) -GraceMilliseconds 500 -Confirm:$false
+        $r = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMs 30000) -GraceMilliseconds 500 -Confirm:$false
         Assert-True $r.Converged 'KILL ended it'
         Assert-Equal -Expected 'exited-after-kill' -Actual @($r.Targets)[0].Action
         Assert-Equal -Expected 'KILL' -Actual @($r.Targets)[0].Signal
@@ -527,7 +527,7 @@ Describe 'Stop-YurunaRunnerProcessTarget against disposable stand-ins' -Skip:$Is
         $root = Start-StandIn -Script 'exec sleep 300'
         $plan = Get-StandInPlan -Root $root
         foreach ($row in $plan.Target.Descendants) { $row.StartTimeUnixMs -= 60000 }
-        $r = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMilliseconds 10000) -Confirm:$false
+        $r = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMs 10000) -Confirm:$false
         Assert-Equal -Expected 'recycled-skipped' -Actual @($r.Targets)[0].Action
         Assert-False $root.HasExited 'the process now at that PID was never signaled'
         $root.Kill($true)
@@ -539,7 +539,7 @@ Describe 'Stop-YurunaRunnerProcessTarget against disposable stand-ins' -Skip:$Is
         Assert-Equal -Expected 2 -Actual $children.Count
         $excluded = @($children | Where-Object { $_.CommandLine -match '301' })[0].Pid
         $plan = Get-StandInPlan -Root $root -ExcludedPid @($excluded)
-        $r = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMilliseconds 30000) -GraceMilliseconds 3000 -Confirm:$false
+        $r = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMs 30000) -GraceMilliseconds 3000 -Confirm:$false
         Assert-True $r.Converged 'every planned target is gone'
         Assert-False (@($r.Targets | ForEach-Object Pid) -contains $excluded) 'the excluded process was never a target'
         $survivor = Get-Process -ID $excluded -ErrorAction SilentlyContinue
@@ -549,7 +549,7 @@ Describe 'Stop-YurunaRunnerProcessTarget against disposable stand-ins' -Skip:$Is
     It 'skips everything once the deadline is spent' {
         $root = Start-StandIn -Script 'exec sleep 300'
         $plan = Get-StandInPlan -Root $root
-        $r = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMilliseconds 0) -Confirm:$false
+        $r = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMs 0) -Confirm:$false
         Assert-Equal -Expected 'skipped-deadline' -Actual @($r.Targets)[0].Action
         Assert-True $r.DeadlineExhausted 'reported'
         Assert-False $r.Converged 'nothing was stopped'
@@ -559,7 +559,7 @@ Describe 'Stop-YurunaRunnerProcessTarget against disposable stand-ins' -Skip:$Is
     It 'signals nothing under -WhatIf' {
         $root = Start-StandIn -Script 'exec sleep 300'
         $plan = Get-StandInPlan -Root $root
-        $r = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMilliseconds 10000) -WhatIf
+        $r = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMs 10000) -WhatIf
         Assert-Equal -Expected 'whatif' -Actual @($r.Targets)[0].Action
         Assert-False $root.HasExited 'a preview signals nothing'
         $root.Kill($true)
@@ -569,7 +569,7 @@ Describe 'Stop-YurunaRunnerProcessTarget against disposable stand-ins' -Skip:$Is
             Roots  = @()
             Target = [pscustomobject]@{ Descendants = @([pscustomobject]@{ Pid = $PID; ParentPid = 1; StartTimeUnixMs = $null }) }
         }
-        $r = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMilliseconds 5000) -Confirm:$false
+        $r = Stop-YurunaRunnerProcessTarget -Plan $plan -Deadline (New-YurunaDeadline -TotalMs 5000) -Confirm:$false
         Assert-Equal -Expected 'skipped-unverifiable' -Actual @($r.Targets)[0].Action
         Assert-True ($r.Survivors -contains $PID) 'reported as a survivor'
     }
@@ -655,7 +655,7 @@ Describe 'Windows local single-PID identity safety' {
             $process = [Diagnostics.Process]::GetProcessById($PID)
             try { $expected = ([DateTimeOffset]$process.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds() }
             finally { $process.Dispose() }
-            $record = Get-YurunaSinglePidRecord -ProcessID $PID -Deadline (New-YurunaDeadline -TotalMilliseconds 5000)
+            $record = Get-YurunaSinglePidRecord -ProcessID $PID -Deadline (New-YurunaDeadline -TotalMs 5000)
             Assert-True $record.Table.Complete 'a live local handle supplies the exact generation'
             Assert-Equal 'kernel' $record.Table.Source
             Assert-Equal $PID $record.Row.Pid
@@ -749,7 +749,7 @@ Describe 'Windows local single-PID identity safety' {
         InModuleScope Test.SingleInstance -Parameters @{ F = $fixture } {
             param($F)
             $provider = { param([int]$TargetPid) $null = $TargetPid; $F.State.Opened = $true; $F.Handle }.GetNewClosure()
-            $record = Get-YurunaWindowsKernelPidRecord -ProcessID 1234 -Deadline (New-YurunaDeadline -TotalMilliseconds 0) -ProcessProvider $provider
+            $record = Get-YurunaWindowsKernelPidRecord -ProcessID 1234 -Deadline (New-YurunaDeadline -TotalMs 0) -ProcessProvider $provider
             Assert-False $F.State.Opened
             Assert-False $record.Table.Complete
             Assert-Null $record.Row
@@ -762,7 +762,7 @@ Describe 'Windows local single-PID identity safety' {
         InModuleScope Test.SingleInstance -Parameters @{ F = $fixture } {
             param($F)
             $clock = { [long]$F.State.Tick }.GetNewClosure()
-            $parent = New-YurunaDeadline -TotalMilliseconds 10000 -ClockTicks $clock
+            $parent = New-YurunaDeadline -TotalMs 10000 -ClockTicks $clock
             $provider = { param([int]$TargetPid) $null = $TargetPid; $F.State.Tick = [long]5001; $F.Handle }.GetNewClosure()
             $record = Get-YurunaWindowsKernelPidRecord -ProcessID 1234 -Deadline $parent -ProcessProvider $provider
             Assert-False $record.Table.Complete 'the child budget is not expanded to its parent'
@@ -776,7 +776,7 @@ Describe 'Windows local single-PID identity safety' {
         InModuleScope Test.SingleInstance {
             $state = @{ Tick = [long]0 }
             $clock = { [long]$state.Tick }.GetNewClosure()
-            $parent = New-YurunaDeadline -TotalMilliseconds 1000 -ClockTicks $clock
+            $parent = New-YurunaDeadline -TotalMs 1000 -ClockTicks $clock
             $provider = { param([int]$TargetPid) $state.Tick = [long]1001; throw [ArgumentException]::new("Late absence for PID $TargetPid") }.GetNewClosure()
             $record = Get-YurunaWindowsKernelPidRecord -ProcessID 1234 -Deadline $parent -ProcessProvider $provider
             Assert-False $record.Table.Complete 'late evidence remains unknown'

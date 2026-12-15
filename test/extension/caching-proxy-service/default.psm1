@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c30a62-cbee-46de-84c0-e6f2b967b3ec
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -57,7 +57,7 @@
 .OUTPUTS
     [hashtable]
 #>
-function Get-CachingProxyServiceInfo {
+function Get-CachingProxyInfo {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param()
@@ -71,7 +71,7 @@ function Get-CachingProxyServiceInfo {
             'mcp.go',
             'ui.go',
             'requestadapter.go',
-            'landing.go',
+            'lab_dashboard.go',
             'localization.go',
             'internal/catalog/registry.go',
             'gitmirror.go',
@@ -132,7 +132,7 @@ function Get-CachingProxyServiceInfo {
     -NoProxy is deliberate, and doubly so here: routing a probe for the proxy
     through the proxy would report the cache's health as the daemon's.
 .PARAMETER Address
-    Host name, IP literal, or host:port authority of the daemon. A bare
+    Hostname, IP literal, or host:port authority of the daemon. A bare
     address is probed on the daemon's default port (9310); an authority that
     already carries a port -- the UTM Shared-NAT forward, for instance -- is
     used verbatim.
@@ -145,7 +145,7 @@ function Get-CachingProxyServiceInfo {
 .OUTPUTS
     [bool] $true when any attempt got HTTP 200 from /healthz.
 #>
-function Test-CachingProxyServiceHost {
+function Test-CachingProxyHost {
     [CmdletBinding()]
     [OutputType([bool])]
     param(
@@ -163,4 +163,4 @@ function Test-CachingProxyServiceHost {
     }
 }
 
-Export-ModuleMember -Function Get-CachingProxyServiceInfo, Test-CachingProxyServiceHost
+Export-ModuleMember -Function Get-CachingProxyInfo, Test-CachingProxyHost

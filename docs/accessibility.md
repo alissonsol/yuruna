@@ -253,7 +253,7 @@ by heading rather than scrolled. Severity is carried by a word (`ERROR`,
 Two gates cover the shipped surfaces. Both run without network access and
 neither needs `node`.
 
-**[`tools/Invoke-A11yCheck.ps1`](../tools/Invoke-A11yCheck.ps1)** drives the
+**[`tools/Invoke-AccessibilityCheck.ps1`](../tools/Invoke-AccessibilityCheck.ps1)** drives the
 installed Chrome over the Chrome DevTools Protocol, and Firefox over WebDriver BiDi
 where Firefox is installed, and measures what a browser paints:
 composited text contrast, non-text contrast, reflow, target size, focusable
@@ -263,7 +263,7 @@ hypothesis about a color that inheritance, overlays and ancestor opacity can
 still change.
 
 ```
-pwsh tools/Invoke-A11yCheck.ps1
+pwsh tools/Invoke-AccessibilityCheck.ps1
 ```
 
 Each page is measured in both color schemes at the desktop widths 320 (the
@@ -310,7 +310,7 @@ one phone of each and check that:
 - in landscape on a phone with a notch, no text or control sits under it;
 - a dotted-underlined value or a `?` button shows its explanation when tapped.
 
-**[`tools/Export-GeneratedPages.ps1`](../tools/Export-GeneratedPages.ps1)**
+**[`tools/Export-GeneratedPage.ps1`](../tools/Export-GeneratedPage.ps1)**
 materializes the surfaces that have no file: the two Go raw-string pages, a
 transcript written by the real log tee, a directory listing produced by the
 host service's own builder, and the HTML part of the failure email. It also
@@ -320,7 +320,7 @@ with fixture answers at the relative URLs they read (`runtime/status.json`,
 the same way on every host. The gate runs it automatically; run it directly
 when you want the pages on disk to open.
 
-**[`test/modules/Test.ExtensionUiChrome.Tests.ps1`](../test/modules/Test.ExtensionUiChrome.Tests.ps1)**
+**[`test/modules/Test.ExtensionUIChrome.Tests.ps1`](../test/modules/Test.ExtensionUIChrome.Tests.ps1)**
 holds the static assertions that run everywhere, with no browser: a document
 language on every page, exactly one `<h1>`, no duplicate ids, no dangling ARIA
 reference, no focusable `aria-hidden`, an accessible name on every control,
@@ -336,6 +336,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

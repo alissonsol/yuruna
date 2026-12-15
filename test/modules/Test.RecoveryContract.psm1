@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42aaece2-9ccd-4d9f-b467-c4468bc981ba
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@
     recovery decision is made from: failure fingerprint, redaction, evidence,
     step results, and the persisted result files.
 .DESCRIPTION
-    Start-TestRunner, Invoke-TestProject and Debug-TestSequence ran the same
+    Start-TestRunner, Invoke-ProjectCycle and Debug-TestSequence ran the same
     kinds of steps -- refresh the checkout, prove the host is free, decide whether
     a failed sequence may be replayed, record the outcome -- and reported them in
     three shapes, spread over modules of several thousand lines. A recovery
@@ -179,9 +179,9 @@ function Get-FailureFingerprint {
         [AllowNull()][AllowEmptyString()][string]$FailureClass = '',
         [AllowNull()][AllowEmptyString()][string]$Stage = '',
         [AllowNull()][AllowEmptyString()][string]$SequenceName = '',
-        [AllowNull()][AllowEmptyString()][string]$ActionVerb = ''
+        [AllowNull()][AllowEmptyString()][string]$StepAction = ''
     )
-    $parts = @($FailureClass, $Stage, $SequenceName, $ActionVerb | ForEach-Object { ([string]$_).Trim().ToLowerInvariant() })
+    $parts = @($FailureClass, $Stage, $SequenceName, $StepAction | ForEach-Object { ([string]$_).Trim().ToLowerInvariant() })
     if (-not $parts[0]) { return '' }
     $bytes = [Text.Encoding]::UTF8.GetBytes('fp1|' + ($parts -join '|'))
     $hash = [Security.Cryptography.SHA256]::HashData($bytes)
@@ -330,7 +330,7 @@ function New-RecoveryResult {
         [AllowEmptyString()][string]$FailureClass = '',
         [AllowEmptyString()][string]$Stage = '',
         [AllowEmptyString()][string]$SequenceName = '',
-        [AllowEmptyString()][string]$ActionVerb = '',
+        [AllowEmptyString()][string]$StepAction = '',
         [AllowEmptyString()][string]$Reason = '',
         [object[]]$Evidence = @(),
         [object[]]$Steps = @(),
@@ -359,7 +359,7 @@ function New-RecoveryResult {
         }
     }
     $fingerprint = if ($Outcome -cnotin @('passed', 'degraded')) {
-        Get-FailureFingerprint -FailureClass $FailureClass -Stage $Stage -SequenceName $SequenceName -ActionVerb $ActionVerb
+        Get-FailureFingerprint -FailureClass $FailureClass -Stage $Stage -SequenceName $SequenceName -StepAction $StepAction
     } else { '' }
     [string[]]$advised = if ($Recovery.ContainsKey('advised')) { @($Recovery['advised'] | ForEach-Object { [string]$_ }) } else { @() }
     return [ordered]@{
@@ -621,7 +621,7 @@ $script:UnrecordedOutcomeExitCode = 70
 # own codes.
 $script:DegradedCycleExitCode = 75
 
-function Get-ConfigGateFailureExitCode {
+function Get-PreCycleConfigFailureExitCode {
     <#
     .SYNOPSIS
         Exit code reserved for a configuration refusal before a cycle starts.
@@ -937,7 +937,7 @@ function Get-LastFailureFact {
         Reason               = [string]$record['reason']
         Stage        = $stage
         SequenceName = [string]$record['sequenceName']
-        ActionVerb   = [string]$record['actionVerb']
+        StepAction   = [string]$record['actionVerb']
         Description  = (ConvertTo-RecoverySafeText -Text $record['description'])
         Infra        = $infra
     }
@@ -1038,18 +1038,18 @@ function Invoke-CycleAdmissionStep {
         the same way and exit on the same codes: 0 clear, 1 occupied, 2 (cannot
         run) unknown. The verdict is recorded in vm-admission.json by the wrapped
         function whatever it is.
-    .PARAMETER HostType
-        The host type string.
+    .PARAMETER HostPlatform
+        The host platform string.
     .PARAMETER ExceptVMName
         A VM to leave alone (the dev loop's target).
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [AllowNull()][AllowEmptyString()][string]$HostType = '',
+        [AllowNull()][AllowEmptyString()][string]$HostPlatform = '',
         [AllowNull()][AllowEmptyString()][string]$ExceptVMName = ''
     )
-    $admission = Invoke-HostVMAdmission -HostType $HostType -ExceptVMName $ExceptVMName
+    $admission = Invoke-HostVMAdmission -HostPlatform $HostPlatform -ExceptVMName $ExceptVMName
     $state = [string]$admission.State
     $ok = ($state -ceq 'clear')
     $failureClass = switch ($state) { 'occupied' { 'vm_admission_occupied' } 'unknown' { 'vm_admission_unknown' } default { '' } }
@@ -1081,7 +1081,7 @@ function Resolve-CycleReplayStep {
         [Parameter(Mandatory)]$Decision,
         [Parameter(Mandatory)]$Checkpoint,
         [AllowEmptyString()][string]$SequencesDir = '',
-        [AllowEmptyString()][string]$HostType = '',
+        [AllowEmptyString()][string]$HostPlatform = '',
         [AllowEmptyString()][string]$RepoRoot = '',
         [AllowEmptyString()][string]$VMName = ''
     )
@@ -1089,7 +1089,7 @@ function Resolve-CycleReplayStep {
         return New-RecoveryStepResult -Step replay -Ok $false -Reason 'safety-check-unavailable' `
             -Extra @{ ResumeFromStep = [int]$Checkpoint.ResumeFromStep; BoundaryStep = 0; Rewound = $false; ReplayClass = 'unclassified'; DeclineReason = 'safety-check-unavailable'; Actions = @(); Classes = @() }
     }
-    $plan = Resolve-WarmResumeReplayPlan -Decision $Decision -Checkpoint $Checkpoint -SequencesDir $SequencesDir -HostType $HostType -RepoRoot $RepoRoot -VMName $VMName
+    $plan = Resolve-WarmResumeReplayPlan -Decision $Decision -Checkpoint $Checkpoint -SequencesDir $SequencesDir -HostPlatform $HostPlatform -RepoRoot $RepoRoot -VMName $VMName
     $declined = [string]$plan.DeclineReason
     return New-RecoveryStepResult -Step replay -Ok (-not $declined) -Reason $(if ($declined) { $declined } else { 'ok' }) `
         -Extra @{
@@ -1234,7 +1234,7 @@ function ConvertTo-RunnerRecoveryResult {
                 } else {
                     $outcome = if ($fact -and $fact.Infra) { 'infrastructure-fault' } else { 'failed' }
                     $class = if ($fact -and $fact.FailureClass) { $fact.FailureClass } else { 'unknown' }
-                    if ($fact) { $stage = $fact.Stage; $sequence = $fact.SequenceName; $verb = $fact.ActionVerb; $reason = $fact.Description }
+                    if ($fact) { $stage = $fact.Stage; $sequence = $fact.SequenceName; $verb = $fact.StepAction; $reason = $fact.Description }
                     if (-not $reason) { $reason = "inner exited $exitCode" }
                 }
             }
@@ -1245,7 +1245,7 @@ function ConvertTo-RunnerRecoveryResult {
     }
     $duration = [int][math]::Max(0, [math]::Min([int]::MaxValue, ([datetime]::UtcNow - $SpawnedAtUtc.ToUniversalTime()).TotalSeconds))
     return New-RecoveryResult -EntryPoint runner -CycleGeneration $CycleGeneration -Outcome $outcome -ExitCode $exitCode `
-        -FailureClass $class -Stage $stage -SequenceName $sequence -ActionVerb $verb -Reason $reason -Evidence $evidence -Recovery $Recovery `
+        -FailureClass $class -Stage $stage -SequenceName $sequence -StepAction $verb -Reason $reason -Evidence $evidence -Recovery $Recovery `
         -DurationSeconds $duration
 }
 
@@ -1287,20 +1287,20 @@ function ConvertTo-ExitRecoveryResult {
     } elseif ($ExitCode -eq $script:DegradedCycleExitCode) {
         $outcome = 'degraded'
         if (-not $detail) { $detail = 'the cycle failed nothing but skipped a planned guest' }
-    } elseif ($ExitCode -eq (Get-ConfigGateFailureExitCode)) {
+    } elseif ($ExitCode -eq (Get-PreCycleConfigFailureExitCode)) {
         $outcome = 'cannot-run'; $class = 'config_gate_failed'; $stage = 'ConfigGate'
         if (-not $detail) { $detail = 'the configuration gate refused to start the cycle' }
     } elseif ($ExitCode -ne 0) {
         $outcome = if ($ExitCode -eq (Get-StepExitCode -Outcome CannotRun)) { 'cannot-run' } elseif ($fact -and $fact.Infra) { 'infrastructure-fault' } else { 'failed' }
         $class = if ($fact -and $fact.FailureClass) { $fact.FailureClass } else { 'unknown' }
-        if ($fact) { $stage = $fact.Stage; $sequence = $fact.SequenceName; $verb = $fact.ActionVerb; if (-not $detail) { $detail = $fact.Description } }
+        if ($fact) { $stage = $fact.Stage; $sequence = $fact.SequenceName; $verb = $fact.StepAction; if (-not $detail) { $detail = $fact.Description } }
         if (-not $detail) { $detail = "exited $ExitCode" }
     }
     if ($fact -and $outcome -cnotin @('passed', 'degraded')) {
         $evidence = @(Get-RecoveryEvidenceFromPath -Pair @(@{ Path = $fact.Path; Note = 'the failure record' }))
     }
     return New-RecoveryResult -EntryPoint $EntryPoint -CycleGeneration $generation -Outcome $outcome -ExitCode $ExitCode `
-        -FailureClass $class -Stage $stage -SequenceName $sequence -ActionVerb $verb -Reason $detail -Evidence $evidence -Steps $Steps -Recovery $Recovery
+        -FailureClass $class -Stage $stage -SequenceName $sequence -StepAction $verb -Reason $detail -Evidence $evidence -Steps $Steps -Recovery $Recovery
 }
 
 function Save-RecoveryResult {
@@ -1333,6 +1333,6 @@ Export-ModuleMember -Function Get-RecoveryOutcomeEnum, Get-RecoveryEntryPointEnu
     Test-RecoveryFailureClass, ConvertTo-RecoverySafeText, Get-FailureFingerprint, New-RecoveryEvidence, New-RecoveryStepResult, `
     New-CycleGeneration, Get-CycleGeneration, New-RecoveryResult, Test-RecoveryResult, Get-RecoveryResultPath, `
     Write-RecoveryResult, Read-RecoveryResult, Get-RecoveryResultHistory, Get-RecoveryClassRetryMinutes, `
-    Get-UnrecordedOutcomeExitCode, Get-DegradedCycleExitCode, Get-ConfigGateFailureExitCode, Read-CycleOutcomeRecord, Read-VMAdmissionRecord, Publish-CycleOutcomeRecord, `
+    Get-UnrecordedOutcomeExitCode, Get-DegradedCycleExitCode, Get-PreCycleConfigFailureExitCode, Read-CycleOutcomeRecord, Read-VMAdmissionRecord, Publish-CycleOutcomeRecord, `
     Get-LastFailureFact, Get-StepExitCode, Get-OneShotCycleExitCode, Invoke-CycleCheckoutStep, Invoke-CycleAdmissionStep, Resolve-CycleReplayStep, `
     Get-RecoveryEvidenceFromPath, ConvertTo-RunnerRecoveryResult, ConvertTo-ExitRecoveryResult, Save-RecoveryResult

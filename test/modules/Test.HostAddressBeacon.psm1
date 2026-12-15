@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d5663b-af64-472f-8342-ab50456c2fc4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -36,7 +36,7 @@
       * rewrites runtime/ipaddresses.txt, which is otherwise written once at
         host-service start and is wrong from the first renewal onward;
       * announces to the aggregator, whose confirm probe re-reads this host's
-        status.json and matches the hostId before moving the row;
+        status.json and matches the hostID before moving the row;
       * generates one request through squid, so the log-tail path sees the
         new address too.
 
@@ -281,7 +281,7 @@ function Send-HostAddressAnnounce {
     Tell the pool aggregator this host's current address. Returns $true when
     the aggregator recorded it.
 .DESCRIPTION
-    The body carries only the hostId and the status port: the ADDRESS is
+    The body carries only the hostID and the status port: the ADDRESS is
     taken by the aggregator from the connection's source, which is what makes
     the route safe to leave unauthenticated -- an announcer can only ever
     advertise itself, and the aggregator confirms the claim by re-reading
@@ -294,7 +294,7 @@ function Send-HostAddressAnnounce {
 .PARAMETER CacheAddress
     The caching proxy machine's address (the pool services host).
 .PARAMETER HostID
-    This host's stable hostId (runtime/host.uuid).
+    This host's stable hostID (runtime/host.uuid).
 .PARAMETER HostServicePort
     The port this host's host service listens on.
 .OUTPUTS
@@ -309,7 +309,7 @@ function Send-HostAddressAnnounce {
     )
     try {
         $uri  = "http://${CacheAddress}:$($script:AggregatorPort)/api/v1/host-announce"
-        $body = @{ hostId = $HostID; hostServicePort = $HostServicePort } | ConvertTo-Json -Compress
+        $body = @{ hostID = $HostID; hostServicePort = $HostServicePort } | ConvertTo-Json -Compress
         $null = Invoke-RestMethod -Method Post -Uri $uri -Body $body -ContentType 'application/json' `
             -TimeoutSec $script:AnnounceTimeoutSec -NoProxy -ErrorAction Stop
         return $true
@@ -1017,7 +1017,7 @@ function Resolve-HostAddressBeaconDirectory {
 .DESCRIPTION
     A beacon starts with whatever $env:YURUNA_CACHING_PROXY_SERVICE_IP held
     when the host service spawned it, and the host service sets that
-    variable only once the proxy answers. Start-CachingProxyServiceVM starts
+    variable only once the proxy answers. Start-CacheVM starts
     the host service in the step before it creates the cache VM, so the
     beacon it spawns starts empty. Being single-instance and bound to
     server.pid, that beacon also outlives every later host-service start
@@ -1025,7 +1025,7 @@ function Resolve-HostAddressBeaconDirectory {
     host is never announced at all.
 
     An empty start is therefore resolved through
-    Get-PoolAggregatorServiceSeedUrl, the resolver guest seeds use for the same
+    Get-PoolAggregatorSeedUrl, the resolver guest seeds use for the same
     question: it probes the aggregator port this beacon announces to and
     discards claims that do not answer. It is asked at most once per lookup
     interval, and the first address it confirms is kept for the life of the
@@ -1047,12 +1047,12 @@ function Resolve-HostAddressBeaconDirectory {
     if (($now - $script:LastDirectoryLookupUtc).TotalSeconds -lt $script:DirectoryLookupIntervalSeconds) { return '' }
     $script:LastDirectoryLookupUtc = $now
 
-    # Test.CachingProxyService supplies it, imported globally by every host
+    # Test.CachingProxy supplies it, imported globally by every host
     # driver. A process that loaded no driver has nothing to resolve with.
-    if (-not (Get-Command -Name 'Get-PoolAggregatorServiceSeedUrl' -ErrorAction SilentlyContinue)) { return '' }
+    if (-not (Get-Command -Name 'Get-PoolAggregatorSeedUrl' -ErrorAction SilentlyContinue)) { return '' }
     $url = ''
     try {
-        $url = [string](Get-PoolAggregatorServiceSeedUrl)
+        $url = [string](Get-PoolAggregatorSeedUrl)
     } catch {
         Write-Verbose "host address beacon: directory lookup failed -- $($_.Exception.Message)"
         return ''

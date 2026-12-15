@@ -74,7 +74,7 @@ body { font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Hel
    the status pages' yuruna.common.css and the three services' style.css. Each
    daemon embeds its own copy because //go:embed cannot reach outside its own
    module -- the duplication is forced, so drift is the thing to watch for, and
-   Test.ExtensionUiChrome.Tests.ps1 fails when the copies stop matching. */
+   Test.ExtensionUIChrome.Tests.ps1 fails when the copies stop matching. */
 header.app {
   background: var(--chrome-bg); color: var(--chrome-fg);
   display: flex; align-items: center; flex-wrap: nowrap;

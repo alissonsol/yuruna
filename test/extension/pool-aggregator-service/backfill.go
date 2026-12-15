@@ -775,7 +775,7 @@ func (b *backfiller) replayIncidents(ctx context.Context, h activeHost, hs *back
 	if err != nil || !boundary.After(from) {
 		return 0, err
 	}
-	entries, err := b.lokiRange(ctx, fmt.Sprintf(`{src="cycle",hostId=%q} | json | overallStatus="fail"`, h.HostID), from, boundary)
+	entries, err := b.lokiRange(ctx, fmt.Sprintf(`{src="cycle",hostID=%q} | json | overallStatus="fail"`, h.HostID), from, boundary)
 	if err != nil {
 		return 0, err
 	}
@@ -831,7 +831,7 @@ func (b *backfiller) fillTimeline(ctx context.Context, h activeHost, from, now t
 	if readFrom.Before(from) {
 		readFrom = from
 	}
-	entries, err := b.lokiRange(ctx, fmt.Sprintf(`{src="cycle",hostId=%q} | json | overallStatus=~"pass|fail|skipped"`, h.HostID), readFrom, now)
+	entries, err := b.lokiRange(ctx, fmt.Sprintf(`{src="cycle",hostID=%q} | json | overallStatus=~"pass|fail|skipped"`, h.HostID), readFrom, now)
 	if err != nil {
 		return 0, err
 	}

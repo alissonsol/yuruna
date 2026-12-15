@@ -1,6 +1,6 @@
 # Yuruna line-ending policy.
 #
-# Yuruna hosts serve these files byte-faithfully to the Linux guest VMs under
+# Yuruna hosts serve these files byte-faithfully to the Linux guests under
 # test. A CRLF checkout (core.autocrlf=true) would reach the guest as CRLF bytes
 # and break bash on the first script line, so every text type a guest reads is
 # pinned to LF here.

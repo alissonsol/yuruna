@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 426cd98f-b5bd-4102-91d1-1cc3b6887155
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -99,7 +99,7 @@ function Update-TransportDefault {
 Update-TransportDefault
 # --- REGION: Key code maps (owned by Test.KeyCodeRegistry)
 # The Get-KeyCodeMap accessor returns a reference, so the $script:*
-# aliases below stay zero-copy -- existing Send-Key / Send-Text callers
+# aliases below stay zero-copy -- existing Send-VMKey / Send-VMText callers
 # read the same backing dictionaries they always have.
 
 Import-Module (Join-Path $PSScriptRoot 'Test.KeyCodeRegistry.psm1') -Force -DisableNameChecking -Global
@@ -133,9 +133,9 @@ function Get-HyperVKeyboard {
     if ($script:CachedKbVM -eq $VMName -and $script:CachedKb) { return $script:CachedKb }
     $vmObj = Get-CimInstance -Namespace root\virtualization\v2 `
         -ClassName Msvm_ComputerSystem -Filter "ElementName='$VMName'"
-    if (-not $vmObj) { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_dd744e72c77d8987' -Arguments @{ vMName = "$VMName" }); return $null }
+    if (-not $vmObj) { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_dd744e72c77d8987' -Arguments @{ vmName = "$VMName" }); return $null }
     $kb = Get-CimAssociatedInstance -InputObject $vmObj -ResultClassName Msvm_Keyboard
-    if (-not $kb) { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_379da0dde8e4bbe3' -Arguments @{ vMName = "$VMName" }); return $null }
+    if (-not $kb) { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_379da0dde8e4bbe3' -Arguments @{ vmName = "$VMName" }); return $null }
     $script:CachedKb = $kb
     $script:CachedKbVM = $VMName
     return $kb
@@ -171,14 +171,14 @@ $script:CharScanCodes = Get-KeyCodeMap -Kind 'PS2-Char'
 # protocol, bypassing the macOS GUI entirely -- no window focus required.
 # Used for QEMU-backend UTM VMs with a built-in VNC server enabled
 # (via AdditionalArguments: -vnc localhost:0 in the plist). VMs without
-# a VNC server fall back to the AppleScript/CGEvent path in Send-TextUTM.
+# a VNC server fall back to the AppleScript/CGEvent path in Send-TextUtm.
 
 $script:X11KeySyms     = Get-KeyCodeMap -Kind 'X11-Named'
 $script:X11CharKeySyms = Get-KeyCodeMap -Kind 'X11-Char'
 
 # Modifier chords ('CtrlU', 'CtrlC') resolve from a separate map family: the
 # -Named maps hold one scalar code per name and are dereferenced as scalars
-# everywhere, so a chord cannot live there. Each Send-Key* backend checks its
+# everywhere, so a chord cannot live there. Each Send-VMKey* backend checks its
 # chord map first and falls through to its named map, which keeps a chord
 # name from being mistaken for an unknown key.
 $script:UtmChords = Get-KeyCodeMap -Kind 'UTM-Chord'
@@ -507,7 +507,7 @@ function Disconnect-Vnc {
         Close and discard the cached VNC connection (if any).
     .DESCRIPTION
         Called from Connect-Vnc before opening a new handle and from
-        Repair-VncConnection to force the next Send-Key/Send-Text VNC
+        Repair-VncConnection to force the next Send-VMKey/Send-VMText VNC
         call to re-handshake. Errors are swallowed -- the cache is
         cleared either way.
     #>
@@ -814,7 +814,7 @@ function Send-KeyAXUI {
         case a future UTM version fixes the routing.
     #>
     param([string]$VMName, [string]$KeyName)
-    # VMName is accepted for consistent API with Send-KeyHyperV/Send-KeyUTM;
+    # VMName is accepted for consistent API with Send-KeyHyperV/Send-KeyUtm;
     # AXUI targets the UTM app process, not an individual VM.
     if ($VMName) { Write-Debug "      AXUI: -VMName '$VMName' is informational; AXUI targets the UTM app process." }
     $code = $script:UTMKeyMap[$KeyName]
@@ -844,12 +844,12 @@ function Send-TextAXUI {
         Reference implementation only; NOT wired into the dispatcher
         for the same reason as Send-KeyAXUI -- UTM's SwiftUI display
         does not route AXUI keyboard events to the guest. Retained for
-        symmetry with the active Send-TextUTM path.
+        symmetry with the active Send-TextUtm path.
     #>
     param([string]$VMName, [string]$Text, [int]$CharDelayMs = $script:DefaultCharDelayMs)
     $delaySeconds = [math]::Max(0.02, $CharDelayMs / 1000.0)
 
-    # VMName is accepted for consistent API with Send-TextHyperV/Send-TextUTM;
+    # VMName is accepted for consistent API with Send-TextHyperV/Send-TextUtm;
     # AXUI targets the UTM app process, not an individual VM.
     Write-Debug "      AXUI text send: vm='$VMName' $($Text.Length) chars, charDelay=${CharDelayMs}ms"
     $charIndex = 0
@@ -906,7 +906,7 @@ function Send-ScanCode {
     .SYNOPSIS
         Invoke the Hyper-V Msvm_Keyboard TypeScancodes WMI method.
     .DESCRIPTION
-        Thin wrapper around Invoke-CimMethod so the Send-Key/Text/Click
+        Thin wrapper around Invoke-CimMethod so the Send-VMKey/Text/Click
         Hyper-V paths share one call shape. Returns $true on
         ReturnValue=0 (success); WMI errors surface to the caller.
 
@@ -1009,7 +1009,7 @@ function Send-KeyHyperV {
 }
 
 # --- REGION: UTM keystroke transport: AppleScript chords + JXA/CGEvent text
-function Send-ChordUTM {
+function Send-ChordUtm {
     <#
     .SYNOPSIS
         Press one named modifier chord (e.g. CtrlU) in a UTM VM via JXA
@@ -1018,10 +1018,10 @@ function Send-ChordUTM {
         Chords go through CGEvent rather than AppleScript's
         `key code ... using control down`: the System Events keystroke
         buffer has a documented double-fire mode when chained after a
-        Send-Text run (see Send-KeyUTM), and a duplicated Ctrl-C is a
+        Send-VMText run (see Send-KeyUtm), and a duplicated Ctrl-C is a
         second interrupt delivered to whatever the guest started next.
 
-        The event shape mirrors Send-TextUTM's shifted-character branch:
+        The event shape mirrors Send-TextUtm's shifted-character branch:
         modifier down (flagged), base key down/up (flagged), modifier up
         UNFLAGGED so the global HID modifier state clears for the next
         key. The delays match that branch because those are the values
@@ -1089,14 +1089,14 @@ function Send-ChordUTM {
     return $false
 }
 
-function Send-KeyUTM {
+function Send-KeyUtm {
     <#
     .SYNOPSIS
         Press one named key in a UTM VM via AppleScript `key code`.
     .DESCRIPTION
         Uses `key code` for every key (including Enter, code 36):
         `keystroke return` for Enter sometimes fired twice when chained
-        after Send-Text left the System Events keystroke buffer warm --
+        after Send-VMText left the System Events keystroke buffer warm --
         submitting an empty password and bouncing the guest back to the
         login prompt.
     #>
@@ -1104,7 +1104,7 @@ function Send-KeyUTM {
     # Modifier chords need a held modifier around the base key, which
     # `key code` alone cannot express; they take the CGEvent path instead.
     if ($script:UtmChords[$KeyName]) {
-        return (Send-ChordUTM -VMName $VMName -KeyName $KeyName)
+        return (Send-ChordUtm -VMName $VMName -KeyName $KeyName)
     }
     $code = $script:UTMKeyMap[$KeyName]
     if (-not $code) {
@@ -1114,7 +1114,7 @@ function Send-KeyUTM {
     }
     # Use `key code` for everything (including Enter, code 36). The
     # `keystroke return` form for Enter sometimes fired twice when chained
-    # after a Send-Text run that left System Events' keystroke buffer warm --
+    # after a Send-VMText run that left System Events' keystroke buffer warm --
     # which submitted an empty password and bounced the guest back to the
     # login prompt. `key code 36` is one synchronous event, no buffering.
     $keyAction = "key code $code"
@@ -1174,7 +1174,7 @@ function Send-KeyKvm {
     $out = & virsh --connect qemu:///system send-key $VMName @codes 2>&1
     if ($LASTEXITCODE -ne 0) {
         $outText = (@($out) | Out-String).Trim()
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_3f5e4d13c7518db1' -Arguments @{ join = "$($codes -join ' ')"; vMName = "$VMName"; trim = "$outText" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_3f5e4d13c7518db1' -Arguments @{ join = "$($codes -join ' ')"; vmName = "$VMName"; trim = "$outText" })
         # A name no map knows reaches virsh verbatim; virsh refusing it as a
         # keycode will refuse it again on every retry.
         $unknownKey = $passThrough -and $outText -match '(?i)invalid key ?code|unknown key ?code|invalid keycode'
@@ -1222,7 +1222,7 @@ function Invoke-KvmTextBurst {
         # Pacing is intentional work, with a fixed allowance for connection
         # setup and key RPCs. A wedged RPC is killed within the whole-call cap.
         $timeout = [int][Math]::Min(2147483, 15 + [Math]::Ceiling($Chords.Count * [double][Math]::Max($script:KvmMinimumCharDelayMs, $CharDelayMs) / 1000))
-        $probe = Invoke-BoundedNativeCommand -FilePath '/usr/bin/python3' -ArgumentList @('-I', (Join-Path $PSScriptRoot 'Test.KvmText.py'), $temporary) -TimeoutSeconds $timeout -MaxCapturedChars 8192
+        $probe = Invoke-BoundedNativeCommand -FilePath '/usr/bin/python3' -ArgumentList @('-I', (Join-Path $PSScriptRoot 'send_kvm_text.py'), $temporary) -TimeoutSeconds $timeout -MaxCapturedChars 8192
         if (-not (Test-BoundedNativeResultComplete -Result $probe)) {
             $failure.Error = 'libvirt text send did not complete inside its deadline; delivery extent is unknown and text was not replayed'
             return $failure
@@ -1516,7 +1516,7 @@ function Send-ClickKvm {
     if (-not (Get-Command New-YurunaDeadline -ErrorAction SilentlyContinue)) {
         Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -Global -Force -Verbose:$false
     }
-    $deadline = New-YurunaDeadline -TotalMilliseconds $script:KvmPointerBudgetMs
+    $deadline = New-YurunaDeadline -TotalMs $script:KvmPointerBudgetMs
     $held = $false
     $delivered = 0
     $fault = $null
@@ -1721,7 +1721,7 @@ function Test-HardCharsInText {
         Shift in MacCharKeyCodes after the keypad remap, or that has no
         macOS key code at all.
     .DESCRIPTION
-        Used by Send-TextUTM to decide whether the ShellEscape encoding
+        Used by Send-TextUtm to decide whether the ShellEscape encoding
         is needed before handing the payload to JXA CGEvent typing. The
         encoding spells every byte with unshifted keys, so it also carries
         a character the key map cannot type.
@@ -1760,7 +1760,7 @@ function ConvertTo-ShellEscapedText {
     return "eval ``echo -e 'eval \x24\x27$($sb.ToString())\x27'``"
 }
 
-function Send-TextUTM {
+function Send-TextUtm {
     <#
     .SYNOPSIS
         Type $Text into a UTM VM via batched JXA CGEvent typing.
@@ -1783,7 +1783,7 @@ function Send-TextUTM {
     if ($ShellEscape -and (Test-HardCharsInText -Text $Text)) {
         $orig = $Text
         $Text = ConvertTo-ShellEscapedText -Text $Text
-        Write-Debug "      UTM Send-Text -ShellEscape: '$orig' rewritten to '$Text' (Linux bash decodes \xNN at the prompt)."
+        Write-Debug "      UTM Send-VMText -ShellEscape: '$orig' rewritten to '$Text' (Linux bash decodes \xNN at the prompt)."
     }
     $delaySeconds = [math]::Max(0.02, $CharDelayMs / 1000.0)
     if (-not (Test-TextKeyMapCoverage -Text $Text -KeyMap $script:MacCharKeyCodes -Transport 'UTM')) { return $false }
@@ -1988,7 +1988,7 @@ function Send-ClickHyperV {
     Initialize-HyperVMouseType
     $hWnd = [HyperVMouse]::FindWindow($VMName)
     if ($hWnd -eq [IntPtr]::Zero) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_f5ac5947b2cba3a4' -Arguments @{ vMName = "$VMName" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_f5ac5947b2cba3a4' -Arguments @{ vmName = "$VMName" })
         return $false
     }
     # Pre-compute screen-space target so logLevel=Debug can report where the
@@ -2112,7 +2112,7 @@ var up = `$.CGEventCreateMouseEvent(null, `$.kCGEventLeftMouseUp,   pt, `$.kCGMo
 Export-ModuleMember -Function Get-HyperVKeyboard, Clear-HyperVKeyboard, Read-VncBuffer, Connect-Vnc, Disconnect-Vnc, `
     Test-VncConnectionOpen, Get-VncConnectionEvent, `
     Send-VncKeyEvent, Send-KeyVnc, Send-TextVnc, `
-    Send-ScanCode, Send-KeyHyperV, Send-KeyUTM, Send-ChordUTM, Send-KeyKvm, `
+    Send-ScanCode, Send-KeyHyperV, Send-KeyUtm, Send-ChordUtm, Send-KeyKvm, `
     Send-TextKvm, Send-TextHyperV, Test-HardCharsInText, ConvertTo-ShellEscapedText, `
-    Send-TextUTM, Initialize-HyperVMouseType, Send-ClickHyperV, Send-ClickUtm, Send-ClickKvm, `
+    Send-TextUtm, Initialize-HyperVMouseType, Send-ClickHyperV, Send-ClickUtm, Send-ClickKvm, `
     Update-TransportDefault, Set-HostInputFault, Get-HostInputFault, Clear-HostInputFault

@@ -30,7 +30,7 @@ type goldenVectors struct {
 	MaxLifetimeSeconds int64  `json:"maxLifetimeSeconds"`
 	MaxWireBytes       int    `json:"maxWireBytes"`
 	Claims             struct {
-		HostID       string `json:"hostId"`
+		HostID       string `json:"hostID"`
 		RequestID    string `json:"requestId"`
 		Scope        string `json:"scope"`
 		DrainSeconds int    `json:"drainSeconds"`
@@ -42,7 +42,7 @@ type goldenVectors struct {
 		Name         string `json:"name"`
 		Wire         string `json:"wire"`
 		Key          string `json:"key"`
-		HostID       string `json:"hostId"`
+		HostID       string `json:"hostID"`
 		RequestID    string `json:"requestId"`
 		Scope        string `json:"scope"`
 		DrainSeconds int    `json:"drainSeconds"`

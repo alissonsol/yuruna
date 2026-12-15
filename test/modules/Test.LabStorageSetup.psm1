@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42282983-fe3e-4d13-9f88-6b2326f5449c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -81,7 +81,7 @@ function Resolve-LabNasStorageTier {
     [OutputType([pscustomobject[]])]
     param(
         [AllowNull()]$Config,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [string]$NetworkPath = '', [string]$NetworkUser = '',
         [string]$StashNetworkPath = '', [string]$StashNetworkUser = '',
         [pscustomobject]$PreparedTier
@@ -105,19 +105,19 @@ function Resolve-LabNasStorageTier {
         $defaultLocal[$tier.Kind] = [string]::IsNullOrWhiteSpace($local)
         if ($defaultLocal[$tier.Kind]) {
             $server = if ($path) { Get-PoolStorageServerName -NetworkPath $path } else { '' }
-            $local = Get-ConfigSyncLocalPathDefault -HostType $HostType -Tier $tier.Kind `
+            $local = Get-ConfigSyncLocalPathDefault -HostPlatform $HostPlatform -Tier $tier.Kind `
                 -ServerName $server
         }
         $resolved.Add([pscustomobject]@{ Kind = $tier.Kind; ConfigPrefix = $tier.Prefix; NetworkPath = $path.Trim(); NetworkUser = $user.Trim(); LocalPath = $local })
     }
-    $comparison = if ($HostType -like '*windows*') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+    $comparison = if ($HostPlatform -like '*windows*') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
     if ($resolved[0].LocalPath -and [string]::Equals($resolved[0].LocalPath.TrimEnd('/', '\'), $resolved[1].LocalPath.TrimEnd('/', '\'), $comparison)) {
         # Two shares on one NAS need separate mount points. Use the established
         # tier aliases only for defaults; an operator's nonempty path wins.
         foreach ($item in $resolved) {
             if ($defaultLocal[$item.Kind]) {
                 $server = if ($item.Kind -eq 'pool') { 'ypool-nas' } else { 'ystash-nas' }
-                $item.LocalPath = Get-ConfigSyncLocalPathDefault -HostType $HostType -Tier $item.Kind -ServerName $server
+                $item.LocalPath = Get-ConfigSyncLocalPathDefault -HostPlatform $HostPlatform -Tier $item.Kind -ServerName $server
             }
         }
         if ([string]::Equals($resolved[0].LocalPath.TrimEnd('/', '\'), $resolved[1].LocalPath.TrimEnd('/', '\'), $comparison)) {
@@ -171,8 +171,7 @@ function Set-LabNasStorageConfig {
                 Assert-YurunaImagesNasPath -NetworkPath $item.NetworkPath -Storage $storage
             }
             foreach ($field in @('NetworkPath', 'NetworkUser', 'LocalPath')) {
-                $suffix = if ($item.Kind -eq 'images') { $field }
-                    elseif ($field -eq 'NetworkUser') { 'SmbAccount' }
+                $suffix = if ($field -eq 'NetworkUser') { 'SmbAccount' }
                     elseif ($field -eq 'LocalPath') { 'MountPoint' }
                     else { $field }
                 $key = "$($item.ConfigPrefix)$suffix"
@@ -545,7 +544,7 @@ function Read-LabNasPassword {
     }
 }
 
-function Test-LabNasLogin {
+function Invoke-LabNasLoginProbe {
 <#
 .SYNOPSIS
     Mount one NAS share as its account, with the password just typed or else
@@ -553,7 +552,7 @@ function Test-LabNasLogin {
 .DESCRIPTION
     A share already mounted would answer without a login, so it is unmounted
     first. Throws when this machine cannot mount the share at all, whatever the
-    answers: on Linux without cifs-utils or without the sudo rule for the
+    answers: on Linux without cifs-utils or without the sudoers rule for the
     mount, or when the share stays mounted.
 #>
     [CmdletBinding()]
@@ -611,7 +610,7 @@ function Read-LabNasTier {
     A share name this machine does not resolve is asked for as an address and
     written to the hosts file before the test. The share settings are written
     to test.config.yml first too, because the mount takes its mount point, and
-    on Linux its sudo rule, from there. The password is tried before it is
+    on Linux its sudoers rule, from there. The password is tried before it is
     stored and stored only once the share mounts with it, so a password the NAS
     refused never reaches the vault.
 
@@ -651,7 +650,7 @@ function Read-LabNasTier {
         [Parameter(Mandatory)][ValidateSet('pool', 'stash')][string]$Kind,
         [Parameter(Mandatory)][string]$ConfigPath,
         [Parameter(Mandatory)][string]$RepoRoot,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][AllowEmptyCollection()][Collections.IDictionary]$Typed,
         [Parameter(Mandatory)][AllowEmptyCollection()][Collections.IDictionary]$Address,
         [switch]$Redefine,
@@ -661,7 +660,7 @@ function Read-LabNasTier {
         [pscustomobject]$InitialAnswer
     )
     $existing = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -NoCache
-    $current = @(Resolve-LabNasStorageTier -Config $existing -HostType $HostType) | Where-Object Kind -eq $Kind
+    $current = @(Resolve-LabNasStorageTier -Config $existing -HostPlatform $HostPlatform) | Where-Object Kind -eq $Kind
     $previousMount = if (($Redefine -or $LabFolder) -and $existing) {
         if ($Kind -eq 'pool') { Get-YurunaPoolStorageConfig -Config $existing }
         else { Get-YurunaStashStorageConfig -Config $existing }
@@ -709,7 +708,7 @@ function Read-LabNasTier {
             }
         }
         $answer = if ($Kind -eq 'pool') { @{ NetworkPath = $share; NetworkUser = $user } } else { @{ StashNetworkPath = $share; StashNetworkUser = $user } }
-        $resolved = @(Resolve-LabNasStorageTier -Config $existing -HostType $HostType -PreparedTier $PreparedTier @answer)
+        $resolved = @(Resolve-LabNasStorageTier -Config $existing -HostPlatform $HostPlatform -PreparedTier $PreparedTier @answer)
         $tier = $resolved | Where-Object Kind -eq $Kind
         if ($AnswersOnly) {
             $tier | Add-Member -NotePropertyName PathDefault -NotePropertyValue $pathDefault
@@ -783,11 +782,11 @@ function Read-LabNasTier {
                 }
             }
             [void](Set-LabNasStorageConfig -ConfigPath $ConfigPath -RepoRoot $RepoRoot -Tier @($tier) -Confirm:$false)
-            # The sudo rule grants every configured tier, not only the one tested.
+            # The sudoers rule grants every configured tier, not only the one tested.
             $saved = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -NoCache
             if (-not $saved) { $saved = @{} }
             $sudoTier = @((Get-YurunaPoolStorageConfig -Config $saved), (Get-YurunaStashStorageConfig -Config $saved) | Where-Object { $_ })
-            $failure = Test-LabNasLogin -Tier $tier -Password $password -SudoTier $sudoTier
+            $failure = Invoke-LabNasLoginProbe -Tier $tier -Password $password -SudoTier $sudoTier
             if (-not $failure) {
                 if ($password) { Save-LabNasCredential -User $user -Password $password -Confirm:$false }
                 return $tier
@@ -818,11 +817,11 @@ function Get-LabServiceShareTable {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([AllowNull()]$Images)
-    [pscustomobject]@{ Area = 'stash-service'; Kind = 'stash'; GuestKey = 'guest.stash-service'; User = 'stash-admin'; MountPoint = '/mnt/ystash-nas'; StartScript = 'Start-StashServiceVM.ps1'; ShareRoute = '/api/share' }
-    [pscustomobject]@{ Area = 'pool-control-service'; Kind = 'pool'; GuestKey = 'guest.pool-control-service'; User = 'pool-control-service-admin'; MountPoint = '/mnt/yuruna-pool'; StartScript = 'Start-PoolControlServiceVM.ps1'; ShareRoute = '' }
-    [pscustomobject]@{ Area = 'download-agent-service'; Kind = 'pool'; GuestKey = 'guest.download-agent-service'; User = 'download-agent-service-admin'; MountPoint = '/mnt/yuruna-pool'; StartScript = 'Start-DownloadAgentServiceVM.ps1'; ShareRoute = '' }
+    [pscustomobject]@{ Area = 'stash-service'; Kind = 'stash'; GuestKey = 'guest.stash-service'; User = 'stash-admin'; MountPoint = '/mnt/ystash-nas'; StartScript = 'Start-StashVM.ps1'; ShareRoute = '/api/share' }
+    [pscustomobject]@{ Area = 'pool-control-service'; Kind = 'pool'; GuestKey = 'guest.pool-control-service'; User = 'pool-control-service-admin'; MountPoint = '/mnt/yuruna-pool'; StartScript = 'Start-PoolControlVM.ps1'; ShareRoute = '' }
+    [pscustomobject]@{ Area = 'download-agent-service'; Kind = 'pool'; GuestKey = 'guest.download-agent-service'; User = 'download-agent-service-admin'; MountPoint = '/mnt/yuruna-pool'; StartScript = 'Start-DownloadAgentVM.ps1'; ShareRoute = '' }
     if ($Images) {
-        [pscustomobject]@{ Area = 'download-agent-service'; Kind = 'images'; GuestKey = 'guest.download-agent-service'; User = 'download-agent-service-admin'; MountPoint = '/mnt/yuruna-images'; StartScript = 'Start-DownloadAgentServiceVM.ps1'; ShareRoute = ''
+        [pscustomobject]@{ Area = 'download-agent-service'; Kind = 'images'; GuestKey = 'guest.download-agent-service'; User = 'download-agent-service-admin'; MountPoint = '/mnt/yuruna-images'; StartScript = 'Start-DownloadAgentVM.ps1'; ShareRoute = ''
             ExpectedSource = (Get-PoolStorageUncPath -Path $Images.NetworkPath -Style unix).TrimEnd('/') }
     }
 }
@@ -1061,7 +1060,7 @@ function Import-LabServiceCheckDependency {
     param([Parameter(Mandatory)][string]$RepoRoot)
     Import-LabStorageDependency -RepoRoot $RepoRoot
     $modules = Join-Path $RepoRoot 'test/modules'
-    foreach ($name in @('Test.YurunaDir.psm1', 'Test.Prelude.psm1', 'Test.Ssh.psm1', 'Test.ExtensionService.psm1')) {
+    foreach ($name in @('Test.YurunaDirectory.psm1', 'Test.Prelude.psm1', 'Test.Ssh.psm1', 'Test.ExtensionService.psm1')) {
         Import-Module (Join-Path $modules $name) -Global -DisableNameChecking -Verbose:$false
     }
     if (-not $env:YURUNA_RUNTIME_DIR) { $null = Initialize-YurunaRuntimeDir }
@@ -1111,14 +1110,14 @@ function Confirm-LabServiceStorage {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][string]$RepoRoot,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [switch]$SkipCredentialPrompt
     )
     Import-LabServiceCheckDependency -RepoRoot $RepoRoot
     $configPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot
     $initialConfig = Get-YurunaConfigContent -ID test-config -Path $configPath -NoCache
-    $images = if ($initialConfig.networkStorage.imagesStorageNetworkPath) {
-        try { Get-YurunaImagesStorageConfig -Config $initialConfig }
+    $images = if ($initialConfig.networkStorage.imageStorageNetworkPath) {
+        try { Get-ImageStorageConfig -Config $initialConfig }
         catch { Write-Warning $_.Exception.Message }
     }
     $checked = [Collections.Generic.List[object]]::new()
@@ -1153,7 +1152,7 @@ function Confirm-LabServiceStorage {
             Write-Verbose "Retrying the $($entry.Service.Kind) share check for '$($entry.VMName)'."
             Invoke-LabStashShareRecheck -Entry $entry
         }
-        if ($entry.State.Mounted -ne $true -and $HostType -eq 'host.macos.utm' -and $entry.VMName -match '^[a-zA-Z0-9][a-zA-Z0-9._-]*$' -and
+        if ($entry.State.Mounted -ne $true -and $HostPlatform -eq 'host.macos.utm' -and $entry.VMName -match '^[a-zA-Z0-9][a-zA-Z0-9._-]*$' -and
             (Get-Command Invoke-UtmctlProbe -ErrorAction SilentlyContinue)) {
             $viaAgent = Get-LabServiceShareState -Service $entry.Service -VMName $entry.VMName -UseGuestAgent
             if ($null -eq $viaAgent.Mounted) {
@@ -1196,17 +1195,17 @@ function Confirm-LabServiceStorage {
                 }
                 Write-Information "Check the $kind share values; they are tested on this machine before they are stored." -InformationAction Continue
                 if ($kind -eq 'images') {
-                    $null = Initialize-LabImagesStorage -ConfigPath $configPath -RepoRoot $RepoRoot -HostType $HostType -Redefine -Confirm:$false
+                    $null = Initialize-LabImageStorage -ConfigPath $configPath -RepoRoot $RepoRoot -HostPlatform $HostPlatform -Redefine -Confirm:$false
                     continue
                 }
-                if (-not $labFolder) { [void](Read-LabNasTier -Kind $kind -ConfigPath $configPath -RepoRoot $RepoRoot -HostType $HostType -Typed $typed -Address $addresses) }
+                if (-not $labFolder) { [void](Read-LabNasTier -Kind $kind -ConfigPath $configPath -RepoRoot $RepoRoot -HostPlatform $HostPlatform -Typed $typed -Address $addresses) }
             }
         } finally {
             foreach ($secure in @($typed.Values)) { $secure.Dispose() }
         }
         if (-not $localStorage) {
             $labTiers = @($reask | Where-Object { $_ -ne 'images' })
-            if ($labFolder -and $labTiers.Count) { $null = Initialize-LabNasNamespace -ConfigPath $configPath -RepoRoot $RepoRoot -HostType $HostType -LabFolder $labFolder -Kind $labTiers }
+            if ($labFolder -and $labTiers.Count) { $null = Initialize-LabNasNamespace -ConfigPath $configPath -RepoRoot $RepoRoot -HostPlatform $HostPlatform -LabFolder $labFolder -Kind $labTiers }
             $restart = $true
         }
     }
@@ -1214,7 +1213,7 @@ function Confirm-LabServiceStorage {
     # such as one left running from a removed runtime tree.
     $ensure = [bool]@($failed | Where-Object { $_.State.Cause.Cause -eq 'config-service-unreachable' -or ($_.Service.ShareRoute -and $_.State.Mounted -eq $false) }).Count
     if ($restart -or $ensure) {
-        [void](Start-YurunaConfigServiceIfEnabled -Config (Get-YurunaConfigContent -ID test-config -Path $configPath -NoCache) -StartScript (Join-Path $RepoRoot 'test/service/Start-ConfigService.ps1') -Restart:$restart)
+        [void](Start-YurunaConfigServiceIfEnabled -Config (Get-YurunaConfigContent -ID test-config -Path $configPath -NoCache) -StartScript (Join-Path $RepoRoot 'test/service/Start-ConfigurationService.ps1') -Restart:$restart)
     }
     $remaining = foreach ($entry in $failed) {
         if ($entry.State.Mounted -eq $false -and $entry.Service.ShareRoute -and -not $entry.UsesGuestAgent) {
@@ -1254,7 +1253,7 @@ function Confirm-LabServiceStorage {
         -not [string]::IsNullOrWhiteSpace([string]$config['networkStorage']['labStorageRoot'])) {
         $localLabFolder = ([string]$config['networkStorage']['labFolder']).Trim()
     }
-    $tiers = @(Resolve-LabNasStorageTier -Config $config -HostType $HostType)
+    $tiers = @(Resolve-LabNasStorageTier -Config $config -HostPlatform $HostPlatform)
     $port = Resolve-ConfigServiceStart -Config $config
     foreach ($entry in @($remaining)) {
         $tier = $tiers | Where-Object Kind -eq $entry.Service.Kind | Select-Object -First 1
@@ -1299,8 +1298,8 @@ function Import-LabStorageDependency {
             (Join-Path $RepoRoot 'automation/Yuruna.Common.psm1'),
             (Join-Path $modules 'Test.StateFile.psm1'),
             (Join-Path $modules 'Test.Config.psm1'),
-            (Join-Path $modules 'Test.ConfigSync.psm1'),
-            (Join-Path $modules 'Test.ConfigServiceSync.psm1'),
+            (Join-Path $modules 'Test.TemplateReconciliation.psm1'),
+            (Join-Path $modules 'Test.HostConfigSync.psm1'),
             (Join-Path $modules 'Test.PoolStorage.psm1'),
             (Join-Path $modules 'Test.LocalLabStorage.psm1'),
             (Join-Path $modules 'Test.Lab.psm1'),
@@ -1332,7 +1331,7 @@ function Dismount-SyzygyLabStorage {
             if ($normalized -match '^//[^/]+/[^/]+/[^/]') { $normalized }
         })
     if ($LocalTarget) {
-        $platform = Get-LocalLabStoragePlatform
+        $platform = Get-LocalLabStorageOS
         $localTree = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($LocalTarget))
         if ($platform -eq 'macos') { $localTree = Get-PoolStorageComparableMountPoint -Path $localTree }
         $localPrefix = $localTree + [IO.Path]::DirectorySeparatorChar
@@ -1341,8 +1340,8 @@ function Dismount-SyzygyLabStorage {
     }
 
     $mounts = @((Get-YurunaPoolStorageConfig -Config $Config), (Get-YurunaStashStorageConfig -Config $Config))
-    if ($LocalTarget -and $Config['networkStorage'] -is [Collections.IDictionary] -and $Config['networkStorage']['imagesStorageNetworkPath']) {
-        $mounts += Get-YurunaImagesStorageConfig -Config $Config
+    if ($LocalTarget -and $Config['networkStorage'] -is [Collections.IDictionary] -and $Config['networkStorage']['imageStorageNetworkPath']) {
+        $mounts += Get-ImageStorageConfig -Config $Config
     }
     foreach ($mount in $mounts) {
         if (-not $mount) { continue }
@@ -1478,13 +1477,13 @@ function Invoke-LabLocalStorageSetup {
 function Get-LabFolderDefault {
 <#
 .SYNOPSIS
-    Return the saved LabFolder, or the host type's default namespace when none is saved.
+    Return the saved LabFolder, or the host platform's default namespace when none is saved.
 #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][string]$HostType, [string]$ExistingLabFolder)
+    param([Parameter(Mandatory)][string]$HostPlatform, [string]$ExistingLabFolder)
     if ($ExistingLabFolder) { return $ExistingLabFolder }
-    switch ($HostType) {
+    switch ($HostPlatform) {
         'host.macos.utm' { 'syzygy/macos' }
         'host.windows.hyper-v' { 'syzygy/windows' }
         'host.ubuntu.kvm' { 'syzygy/ubuntu' }
@@ -1499,8 +1498,8 @@ function Read-LabFolder {
 #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][string]$HostType, [string]$ExistingLabFolder)
-    $default = Get-LabFolderDefault -HostType $HostType -ExistingLabFolder $ExistingLabFolder
+    param([Parameter(Mandatory)][string]$HostPlatform, [string]$ExistingLabFolder)
+    $default = Get-LabFolderDefault -HostPlatform $HostPlatform -ExistingLabFolder $ExistingLabFolder
     Write-Information 'Choose a different LabFolder for each separate lab that uses the same storage parent. Reusing the same folder shares its data.' -InformationAction Continue
     while ($true) {
         $answer = Read-LabStorageText -Question 'LabFolder' -Default $default
@@ -1523,7 +1522,7 @@ function Initialize-LabNasNamespace {
     param(
         [Parameter(Mandatory)][string]$ConfigPath,
         [Parameter(Mandatory)][string]$RepoRoot,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][string]$LabFolder,
         [ValidateSet('pool', 'stash')][string[]]$Kind = @('pool', 'stash'),
         [ref]$ImagesReady
@@ -1537,7 +1536,7 @@ function Initialize-LabNasNamespace {
     $stashAnswer = $null
     $imagesAnswer = $null
     try {
-        $answers = @{ ConfigPath = $ConfigPath; RepoRoot = $RepoRoot; HostType = $HostType; Typed = $typed; Address = $addresses; LabFolder = $LabFolder }
+        $answers = @{ ConfigPath = $ConfigPath; RepoRoot = $RepoRoot; HostPlatform = $HostPlatform; Typed = $typed; Address = $addresses; LabFolder = $LabFolder }
         if ($ImagesReady) {
             # A login check can mount a temporary share. Collect all three logins first.
             $poolAnswer = Read-LabNasTier -Kind 'pool' @answers -AnswersOnly
@@ -1550,17 +1549,17 @@ function Initialize-LabNasNamespace {
                 $selectedStorage["$($tier.ConfigPrefix)MountPoint"] = $tier.LocalPath
             }
             $imagesDefaults = if (-not $old.networkStorage.labStorageRoot) {
-                @{ DefaultNetworkPath = [string]$selectedStorage.imagesStorageNetworkPath; DefaultAccount = [string]$selectedStorage.imagesStorageNetworkUser }
+                @{ DefaultNetworkPath = [string]$selectedStorage.imageStorageNetworkPath; DefaultAccount = [string]$selectedStorage.imageStorageSmbAccount }
             } else { @{} }
-            $imagesAnswer = Read-LabNasImagesAnswer -Storage $selectedStorage -HostType $HostType @imagesDefaults
+            $imagesAnswer = Read-LabNasImagesAnswer -Storage $selectedStorage -HostPlatform $HostPlatform @imagesDefaults
         }
         # A tier not asked for is resolved together with the answered one, so
         # their default mount points are the ones the answered tier was checked
         # against.
         $pool = if ($Kind -contains 'pool') { Read-LabNasTier -Kind 'pool' @answers -InitialAnswer $poolAnswer }
         $stash = if ($Kind -contains 'stash') { Read-LabNasTier -Kind 'stash' -PreparedTier $pool @answers -InitialAnswer $stashAnswer }
-            else { @(Resolve-LabNasStorageTier -Config $old -HostType $HostType -PreparedTier $pool) | Where-Object Kind -eq 'stash' }
-        if (-not $pool) { $pool = @(Resolve-LabNasStorageTier -Config $old -HostType $HostType -PreparedTier $stash) | Where-Object Kind -eq 'pool' }
+            else { @(Resolve-LabNasStorageTier -Config $old -HostPlatform $HostPlatform -PreparedTier $pool) | Where-Object Kind -eq 'stash' }
+        if (-not $pool) { $pool = @(Resolve-LabNasStorageTier -Config $old -HostPlatform $HostPlatform -PreparedTier $stash) | Where-Object Kind -eq 'pool' }
 
         # A busy previous mount must keep its configuration, even if the new
         # directories were already created and verified on temporary mounts.
@@ -1582,7 +1581,7 @@ function Initialize-LabNasNamespace {
         }
         Invoke-LabNasStorage -Tier $tiers -Confirm:$false
         if ($imagesAnswer) {
-            $ImagesReady.Value = Initialize-LabImagesStorage -RepoRoot $RepoRoot -HostType $HostType -ConfigPath $ConfigPath `
+            $ImagesReady.Value = Initialize-LabImageStorage -RepoRoot $RepoRoot -HostPlatform $HostPlatform -ConfigPath $ConfigPath `
                 -Redefine -InitialAnswer $imagesAnswer -Confirm:$false
         }
     } finally {
@@ -1606,14 +1605,14 @@ function Confirm-LabNasNamespaceMount {
     Reconnect saved, namespaced NAS storage after an interrupted setup or reboot.
 #>
     [CmdletBinding(SupportsShouldProcess)]
-    param([Parameter(Mandatory)][string]$ConfigPath, [Parameter(Mandatory)][string]$HostType)
+    param([Parameter(Mandatory)][string]$ConfigPath, [Parameter(Mandatory)][string]$HostPlatform)
     if ($WhatIfPreference) { return }
     $current = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -NoCache
     if (-not $current.networkStorage.labFolder -or $current.networkStorage.labStorageRoot) { return }
     $mounts = @((Get-YurunaPoolStorageConfig -Config $current), (Get-YurunaStashStorageConfig -Config $current))
     $missing = @($mounts | Where-Object { $_ -and -not (Test-PoolStorageMountEntry -Config $_) })
     if ($missing.Count -eq 0 -or -not $PSCmdlet.ShouldProcess('the configured pool and stash NAS storage', 'Remount both configured tiers')) { return }
-    $tiers = @(Resolve-LabNasStorageTier -Config $current -HostType $HostType)
+    $tiers = @(Resolve-LabNasStorageTier -Config $current -HostPlatform $HostPlatform)
     try {
         Invoke-LabNasStorage -Tier $tiers -Confirm:$false
         return
@@ -1667,7 +1666,7 @@ function Initialize-LabStorage {
     Either way this happens before any service VM is built.
 .PARAMETER RepoRoot
     The checkout whose config/current/test.config.yml the services read.
-.PARAMETER HostType
+.PARAMETER HostPlatform
     This host's type, for the NAS mount points' defaults.
 .PARAMETER Redefine
     Ask for both shares and their accounts even when the settings are complete.
@@ -1678,7 +1677,7 @@ function Initialize-LabStorage {
     Relative path to use when collecting settings, instead of asking for it.
 .PARAMETER ImagesReady
     When defining or redefining a Syzygy NAS namespace, collect the images login
-    with the pool and stash logins and report whether the images share is ready.
+    with the pool and stash logins and report whether the image storage is ready.
 .OUTPUTS
     [bool] $true when the storage is ready. When ShouldProcess declines (-WhatIf)
     the gaps are reported and $false is returned without asking or writing
@@ -1688,7 +1687,7 @@ function Initialize-LabStorage {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)][string]$RepoRoot,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [switch]$Redefine,
         [switch]$DefineLabFolder,
         [string]$LabFolder,
@@ -1700,7 +1699,7 @@ function Initialize-LabStorage {
     $gaps = @($settingGaps) + @(Get-LabNasUnresolvedServer -Tier @(Get-LabNasConfiguredTier -ConfigPath $configPath) | ForEach-Object { $_.Gap })
     $defineNamespace = $DefineLabFolder -or $PSBoundParameters.ContainsKey('LabFolder')
     if ($gaps.Count -eq 0 -and -not $Redefine) {
-        if ($defineNamespace) { Confirm-LabNasNamespaceMount -ConfigPath $configPath -HostType $HostType }
+        if ($defineNamespace) { Confirm-LabNasNamespaceMount -ConfigPath $configPath -HostPlatform $HostPlatform }
         return $true
     }
     $list = ($gaps | ForEach-Object { "  - $_" }) -join [Environment]::NewLine
@@ -1713,7 +1712,7 @@ function Initialize-LabStorage {
         if ($gaps.Count -eq 0) { throw 'Redefining the lab storage requires an interactive terminal.' }
         throw ("The lab's pool and stash storage is not ready, and this run cannot ask for it:$([Environment]::NewLine)$list$([Environment]::NewLine)" +
             'Run pwsh test/lab/Start-Syzygy.ps1 from an interactive terminal to answer the questions, or set the storage up first: ' +
-            'pwsh test/lab/New-LocalLabStorage.ps1 for shares on this machine, or pwsh install/setup.ps1 (choose Lab) for a NAS. ' +
+            'pwsh test/lab/New-LocalLabStorage.ps1 for shares on this machine, or pwsh install/Invoke-YurunaSetup.ps1 (choose Lab) for a NAS. ' +
             'A NAS name this machine does not resolve needs a hosts-file entry, from an elevated shell: ' +
             'pwsh automation/Set-HostAlias.ps1 -Hostname <name> -IPAddress <NAS address>. ' +
             'Nothing was started.')
@@ -1724,7 +1723,7 @@ function Initialize-LabStorage {
     } elseif ($defineNamespace) {
         $folder = if ($PSBoundParameters.ContainsKey('LabFolder')) { Resolve-YurunaLabFolder -LabFolder $LabFolder } else {
             $current = Get-YurunaConfigContent -ID test-config -Path $configPath -NoCache
-            Read-LabFolder -HostType $HostType -ExistingLabFolder $current.networkStorage.labFolder
+            Read-LabFolder -HostPlatform $HostPlatform -ExistingLabFolder $current.networkStorage.labFolder
         }
         if ((Read-LabStorageChoice) -eq 'local') {
             $exitCode = Invoke-LabLocalStorageSetup -RepoRoot $RepoRoot -LabFolder $folder -Redefine:$Redefine
@@ -1735,7 +1734,7 @@ function Initialize-LabStorage {
             }
             $namespace = @{}
             if ($ImagesReady) { $namespace['ImagesReady'] = $ImagesReady }
-            Initialize-LabNasNamespace -ConfigPath $configPath -RepoRoot $RepoRoot -HostType $HostType -LabFolder $folder @namespace
+            Initialize-LabNasNamespace -ConfigPath $configPath -RepoRoot $RepoRoot -HostPlatform $HostPlatform -LabFolder $folder @namespace
         }
     } elseif (-not $Redefine -and (Read-LabStorageChoice) -eq 'local') {
         $exitCode = Invoke-LabLocalStorageSetup -RepoRoot $RepoRoot
@@ -1746,7 +1745,7 @@ function Initialize-LabStorage {
         }
         $typed = @{}
         $addresses = [ordered]@{}
-        $tierArguments = @{ ConfigPath = $configPath; RepoRoot = $RepoRoot; HostType = $HostType; Typed = $typed; Address = $addresses; Redefine = $Redefine }
+        $tierArguments = @{ ConfigPath = $configPath; RepoRoot = $RepoRoot; HostPlatform = $HostPlatform; Typed = $typed; Address = $addresses; Redefine = $Redefine }
         try {
             [void](Read-LabNasTier -Kind 'pool' @tierArguments)
             Write-Information 'The stash needs its own existing NAS share. It may be on the same NAS as the pool; enter its actual share path, or press Enter to keep the one shown.' -InformationAction Continue
@@ -1762,7 +1761,7 @@ function Initialize-LabStorage {
             (($remaining | ForEach-Object { "  - $_" }) -join [Environment]::NewLine) + "$([Environment]::NewLine)Nothing was started.")
     }
     if ($defineNamespace -and -not $Redefine -and $settingGaps.Count -eq 0) {
-        Confirm-LabNasNamespaceMount -ConfigPath $configPath -HostType $HostType
+        Confirm-LabNasNamespaceMount -ConfigPath $configPath -HostPlatform $HostPlatform
     }
     return $true
 }
@@ -1773,26 +1772,26 @@ function Get-LabNasImagesTier {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][Collections.IDictionary]$Storage,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][string]$NetworkPath,
         [Parameter(Mandatory)][string]$Account
     )
-    $localPath = [string]$Storage['imagesStorageLocalPath']
+    $localPath = [string]$Storage['imageStorageMountPoint']
     if (-not $localPath) {
         $reserved = @($Storage['poolStorageMountPoint'], $Storage['stashStorageMountPoint'] | Where-Object { $_ })
-        $localPath = switch -Wildcard ($HostType) {
+        $localPath = switch -Wildcard ($HostPlatform) {
             '*windows*' { if ($IsWindows) { Get-PoolStorageLabMountPoint -Exclude $reserved } else { 'w:' } }
-            '*macos*' { Get-ConfigSyncLocalPathDefault -HostType $HostType -Tier images -ServerName (Get-PoolStorageServerName -NetworkPath $NetworkPath) }
+            '*macos*' { Get-ConfigSyncLocalPathDefault -HostPlatform $HostPlatform -Tier images -ServerName (Get-PoolStorageServerName -NetworkPath $NetworkPath) }
             default { '/mnt/yimages-nas' }
         }
     }
     $candidate = @{}
     foreach ($key in $Storage.Keys) { $candidate[$key] = $Storage[$key] }
-    $candidate['imagesStorageNetworkPath'] = $NetworkPath
-    $candidate['imagesStorageNetworkUser'] = $Account
-    $candidate['imagesStorageLocalPath'] = $localPath
-    $tier = Get-YurunaImagesStorageConfig -Config @{ networkStorage = $candidate }
-    $tier | Add-Member -NotePropertyMembers @{ ConfigPrefix = 'imagesStorage'; Kind = 'images'; ConfiguredLocalPath = $localPath }
+    $candidate['imageStorageNetworkPath'] = $NetworkPath
+    $candidate['imageStorageSmbAccount'] = $Account
+    $candidate['imageStorageMountPoint'] = $localPath
+    $tier = Get-ImageStorageConfig -Config @{ networkStorage = $candidate }
+    $tier | Add-Member -NotePropertyMembers @{ ConfigPrefix = 'imageStorage'; Kind = 'images'; ConfiguredLocalPath = $localPath }
     return $tier
 }
 
@@ -1802,7 +1801,7 @@ function Read-LabNasImagesAnswer {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][Collections.IDictionary]$Storage,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [string]$DefaultNetworkPath,
         [string]$DefaultAccount
     )
@@ -1822,7 +1821,7 @@ function Read-LabNasImagesAnswer {
             Write-Warning 'The images NAS share and account cannot contain single quotes or line breaks.'
             continue
         }
-        $tier = Get-LabNasImagesTier -Storage $Storage -HostType $HostType -NetworkPath $networkPath -Account $account
+        $tier = Get-LabNasImagesTier -Storage $Storage -HostPlatform $HostPlatform -NetworkPath $networkPath -Account $account
         $stored = if (Test-PoolStorageStoredCredential -Config $tier) { [string](Get-Password -Username $tier.CredentialKey -ReadOnly) }
         try {
             $prompt = Format-YurunaOperatorMessage -Key 'runner.syzygy.images_password' -Arguments @{ account = $account }
@@ -1834,33 +1833,33 @@ function Read-LabNasImagesAnswer {
             if ($stored) {
                 return @{ Tier = $tier; Password = [Net.NetworkCredential]::new('', $stored).SecurePassword; SavePassword = $false }
             }
-            Write-Warning 'A password is required for the Images share.'
+            Write-Warning 'A password is required for the image storage.'
         } finally { $stored = $null }
     }
 }
 
-# --- REGION: Initialize-LabImagesStorage
-function Initialize-LabImagesStorage {
+# --- REGION: Initialize-LabImageStorage
+function Initialize-LabImageStorage {
     <# .SYNOPSIS
     Configure the images tier after the pool and stash settings have been accepted.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
-    param([Parameter(Mandatory)][string]$RepoRoot, [Parameter(Mandatory)][string]$HostType,
+    param([Parameter(Mandatory)][string]$RepoRoot, [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][string]$ConfigPath, [switch]$Redefine, [hashtable]$InitialAnswer)
 
     $config = Get-YurunaConfigContent -ID test-config -Path $ConfigPath -NoCache
     $storage = $config['networkStorage']
     if ($storage -isnot [Collections.IDictionary]) { return $false }
-    $null = Get-YurunaImagesDownloadLimit -Storage $storage
-    $images = try { Get-YurunaImagesStorageConfig -Config $config } catch { Write-Warning $_.Exception.Message }
+    $null = Get-ImageDownloadHeadStartSeconds -Storage $storage
+    $images = try { Get-ImageStorageConfig -Config $config } catch { Write-Warning $_.Exception.Message }
     $passwordReady = $images -and (Test-PoolStorageStoredCredential -Config $images)
     if ($storage['labStorageRoot']) {
         try {
             $expected = Join-Path -Path $storage['labStorageRoot'] -ChildPath $storage['labFolder'] -AdditionalChildPath 'yuruna.images'
-            $published = if ($images) { Get-LocalLabStorageServedPath -NetworkPath $images.NetworkPath -Platform (Get-LocalLabStoragePlatform) }
+            $published = if ($images) { Get-LocalLabStorageServedPath -NetworkPath $images.NetworkPath -Platform (Get-LocalLabStorageOS) }
             if ($passwordReady -and $published -ieq $expected -and (Test-Path -LiteralPath $expected -PathType Container)) { return $true }
-            if (-not $PSCmdlet.ShouldProcess($storage['labStorageRoot'], 'Prepare local lab images storage')) { return $false }
+            if (-not $PSCmdlet.ShouldProcess($storage['labStorageRoot'], 'Prepare local lab image storage')) { return $false }
             $code = Invoke-LabLocalStorageSetup -RepoRoot $RepoRoot -LabFolder $storage['labFolder'] -ImagesRoot $storage['labStorageRoot']
             if ($code -ne 0) { throw "New-LocalLabStorage.ps1 exited $code." }
             return $true
@@ -1873,11 +1872,11 @@ function Initialize-LabImagesStorage {
     if ($passwordReady -and -not $Redefine) {
         try { Assert-YurunaImagesNasPath -NetworkPath $images.NetworkPath -Storage $storage -ResolveAlias }
         catch {
-            Write-Warning "Could not verify the Images share '$($images.NetworkPath)': $($_.Exception.Message)"
+            Write-Warning "Could not verify the image storage '$($images.NetworkPath)': $($_.Exception.Message)"
             return $false
         }
         $binding = if (Get-Command Get-SyzygyStorageBinding -ErrorAction SilentlyContinue) { Get-SyzygyStorageBinding -RepoRoot $RepoRoot -Images }
-        if ($binding -and $binding.Rebuild -and $PSCmdlet.ShouldProcess($images.NetworkPath, 'Verify preconfigured NAS images storage')) {
+        if ($binding -and $binding.Rebuild -and $PSCmdlet.ShouldProcess($images.NetworkPath, 'Verify preconfigured NAS image storage')) {
             $password = $null
             try {
                 $storedPassword = Get-Password -Username $images.CredentialKey -ReadOnly
@@ -1886,7 +1885,7 @@ function Initialize-LabImagesStorage {
                 $result = Initialize-PoolStorageTargetFolder -Config $images -SecurePassword $password -ProvisionLabFolder -ReservedLocalPath $reserved -Confirm:$false
                 if (-not $result.ok) { throw $result.error }
             } catch {
-                Write-Warning "Could not verify the Images share '$($images.NetworkPath)': $($_.Exception.Message)"
+                Write-Warning "Could not verify the image storage '$($images.NetworkPath)': $($_.Exception.Message)"
                 return $false
             } finally {
                 $storedPassword = $null
@@ -1895,9 +1894,9 @@ function Initialize-LabImagesStorage {
         }
         return $true
     }
-    if (-not $PSCmdlet.ShouldProcess($ConfigPath, 'Prepare shared NAS images storage')) { return $false }
+    if (-not $PSCmdlet.ShouldProcess($ConfigPath, 'Prepare shared NAS image storage')) { return $false }
     if (-not (Test-YurunaCanPrompt)) {
-        Write-Warning "Image storage is missing or incomplete in $ConfigPath. Run Start-Syzygy.ps1 from a terminal to configure the Images share."
+        Write-Warning "Image storage is missing or incomplete in $ConfigPath. Run Start-Syzygy.ps1 from a terminal to configure the image storage."
         return $false
     }
     $networkPath = if ($images -and $images.SharedNas) { $images.NetworkPath }
@@ -1905,7 +1904,7 @@ function Initialize-LabImagesStorage {
     $answer = $InitialAnswer
     while ($true) {
         if (-not $answer) {
-            $answer = Read-LabNasImagesAnswer -Storage $storage -HostType $HostType -DefaultNetworkPath $networkPath -DefaultAccount $account
+            $answer = Read-LabNasImagesAnswer -Storage $storage -HostPlatform $HostPlatform -DefaultNetworkPath $networkPath -DefaultAccount $account
         }
         $networkPath = $answer.Tier.NetworkPath
         $account = $answer.Tier.NetworkUser
@@ -1913,16 +1912,16 @@ function Initialize-LabImagesStorage {
             $tier = $answer.Tier
             if ([object]::ReferenceEquals($answer, $InitialAnswer)) {
                 # A corrected pool or stash answer can have changed the available mount points.
-                try { $tier = Get-LabNasImagesTier -Storage $storage -HostType $HostType -NetworkPath $networkPath -Account $account }
+                try { $tier = Get-LabNasImagesTier -Storage $storage -HostPlatform $HostPlatform -NetworkPath $networkPath -Account $account }
                 catch { Write-Warning $_.Exception.Message; continue }
             }
             Set-LabNasHostAlias -Address (Read-LabNasAddress -Tier @($tier)) -RepoRoot $RepoRoot -Confirm:$false
             try { Assert-YurunaImagesNasPath -NetworkPath $networkPath -Storage $storage -ResolveAlias }
             catch { Write-Warning $_.Exception.Message; continue }
-            Write-Information "Verifying Images share $networkPath as '$account'." -InformationAction Continue
+            Write-Information "Verifying image storage $networkPath as '$account'." -InformationAction Continue
             $result = Initialize-PoolStorageTargetFolder -Config $tier -SecurePassword $answer.Password -ProvisionLabFolder -ReservedLocalPath $reserved -Confirm:$false
             if (-not $result.ok) {
-                $message = "Could not verify the Images share '$networkPath': $($result.error)"
+                $message = "Could not verify the image storage '$networkPath': $($result.error)"
                 if ($result.unreleased.Count -gt 0) { throw $message }
                 Write-Warning $message
                 continue
@@ -1932,7 +1931,7 @@ function Initialize-LabImagesStorage {
             }
             $tier.LocalPath = $tier.ConfiguredLocalPath
             if (-not (Set-LabNasStorageConfig -ConfigPath $ConfigPath -RepoRoot $RepoRoot -Tier @($tier) -Confirm:$false)) {
-                throw "Could not record the verified Images share '$networkPath'."
+                throw "Could not record the verified image storage '$networkPath'."
             }
             return $true
         } finally {
@@ -1957,7 +1956,7 @@ function Initialize-SyzygyConfiguration {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification='Passes common parameters through to the storage initializer that owns confirmation and honors WhatIf before any review or credential prompt.')]
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
-    param([Parameter(Mandatory)][string]$RepoRoot, [Parameter(Mandatory)][string]$HostType, [string]$LabFolder,
+    param([Parameter(Mandatory)][string]$RepoRoot, [Parameter(Mandatory)][string]$HostPlatform, [string]$LabFolder,
         [ref]$ImagesReady)
 
     $storageArguments = @{} + $PSBoundParameters
@@ -1969,7 +1968,7 @@ function Initialize-SyzygyConfiguration {
     }
 
     Import-LabStorageDependency -RepoRoot $RepoRoot
-    Import-Module (Join-Path $RepoRoot 'test/modules/Test.CachingProxyService.psm1') -DisableNameChecking -Verbose:$false
+    Import-Module (Join-Path $RepoRoot 'test/modules/Test.CachingProxy.psm1') -DisableNameChecking -Verbose:$false
     $configPath = Get-YurunaConfigPath -ID test-config -RepoRoot $RepoRoot
     $configured = @(Get-LabStorageGap -ConfigPath $configPath).Count -eq 0
     $keepSettings = $configured
@@ -1980,9 +1979,9 @@ function Initialize-SyzygyConfiguration {
         Write-Information "Pool share account: $($storage['poolStorageSmbAccount'])" -InformationAction Continue
         Write-Information "Stash share: $($storage['stashStorageNetworkPath'])" -InformationAction Continue
         Write-Information "Stash share account: $($storage['stashStorageSmbAccount'])" -InformationAction Continue
-        if ($storage['imagesStorageNetworkPath']) {
-            Write-Information "Images share: $($storage['imagesStorageNetworkPath'])" -InformationAction Continue
-            Write-Information "Images share account: $($storage['imagesStorageNetworkUser'])" -InformationAction Continue
+        if ($storage['imageStorageNetworkPath']) {
+            Write-Information "Image storage: $($storage['imageStorageNetworkPath'])" -InformationAction Continue
+            Write-Information "Image storage account: $($storage['imageStorageSmbAccount'])" -InformationAction Continue
         }
         $pat = Get-CachingProxyGitMirrorTokenStatus
         $patStatus = if ($pat.Configured) { "configured at $($pat.Path)" }
@@ -2005,7 +2004,7 @@ function Initialize-SyzygyConfiguration {
     $preparedImages = $null
     $ready = Initialize-LabStorage @storageArguments -DefineLabFolder -Redefine:$redefine -ImagesReady ([ref]$preparedImages)
     if ($null -eq $preparedImages) {
-        $preparedImages = $ready -and (Initialize-LabImagesStorage -RepoRoot $RepoRoot -HostType $HostType -ConfigPath $configPath -Redefine:$redefine -Confirm:$false)
+        $preparedImages = $ready -and (Initialize-LabImageStorage -RepoRoot $RepoRoot -HostPlatform $HostPlatform -ConfigPath $configPath -Redefine:$redefine -Confirm:$false)
     }
     if ($ImagesReady) { $ImagesReady.Value = $preparedImages }
     if ($ready -and -not $keepSettings) { $null = Initialize-CachingProxyGitMirrorToken -Confirm:$false }

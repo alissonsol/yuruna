@@ -19,7 +19,7 @@ from unittest import mock
 
 
 SPEC = importlib.util.spec_from_file_location(
-    "private_state_repair", Path(__file__).with_name("Repair-PrivateState.py"))
+    "private_state_repair", Path(__file__).with_name("private_state_repair.py"))
 REPAIR = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = REPAIR
 SPEC.loader.exec_module(REPAIR)

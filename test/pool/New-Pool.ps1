@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42509e7a-733b-48f3-a663-0952f4326255
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,7 +21,7 @@
     Create or update a pool in the LAN pool configuration repository (pools.yml).
 .DESCRIPTION
     Pool administrator CLI. Clones/pulls the WRITABLE configuration repo, upserts a pool entry
-    (poolId + poolGuid + displayName + configuredState), validates pools.yml, then
+    (poolID + poolGuid + displayName + configuredState), validates pools.yml, then
     commits and pushes. An update replaces displayName and configuredState only
     when they are passed, and preserves members and repositories. Set the pool's
     framework and project repositories with Set-PoolRepository.ps1.
@@ -38,7 +38,7 @@
 .PARAMETER IfMissing
     Create the pool only when it does not exist yet; leave an existing one
     exactly as it is and exit 0 without a commit. Use this when an existing
-    pool meets the caller's needs, as in setup.ps1 and Start-Syzygy.ps1.
+    pool meets the caller's needs, as in Invoke-YurunaSetup.ps1 and Start-Syzygy.ps1.
 .EXAMPLE
     ./New-Pool.ps1 -PoolID lab -DisplayName 'Lab pool' -ConfigurationGitUrl /var/lib/yuruna/pool-configuration.git
 .EXAMPLE
@@ -84,13 +84,13 @@ Import-Module powershell-yaml -ErrorAction Stop
 # -cnotmatch: -notmatch ignores case and admitted 'Pool-A', which is not the
 # dns-safe id every consumer of the pool ID expects.
 if ($PoolID -cnotmatch '^[a-z0-9][a-z0-9-]{0,62}$') {
-    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_627006c4c8c7c0a8' -Arguments @{ poolId = "$PoolID" }) -ErrorAction Continue
+    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_627006c4c8c7c0a8' -Arguments @{ poolID = "$PoolID" }) -ErrorAction Continue
     exit $ExitFailure
 }
 
 # --- REGION: Open the configuration store
 # Creating a pool is the one command that may also create the store it writes
-# into. Start-Syzygy and setup.ps1 ensure their pool before any service VM has
+# into. Start-Syzygy and Invoke-YurunaSetup.ps1 ensure their pool before any service VM has
 # seeded a store, so on a new LabFolder the path names nothing yet and the
 # clone alone would fail with a bare `git clone failed (exit 128)`. The store
 # is created at exactly the path the caller resolved, never at a parent.
@@ -119,7 +119,7 @@ if (-not $open.Ok) { Write-Error $open.Error -ErrorAction Continue; exit $ExitFa
 $doc  = Read-YurunaPoolsDoc -ConfigurationDir $t.ConfigurationDir
 $pool = Get-YurunaPoolFromDoc -Doc $doc -PoolID $PoolID
 if ($pool -and $IfMissing) {
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_a7d432e9c0cf6e77' -Arguments @{ poolId = "$PoolID"; configuredState = "$($pool['configuredState'])" }) -InformationAction Continue
+    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_a7d432e9c0cf6e77' -Arguments @{ poolID = "$PoolID"; configuredState = "$($pool['configuredState'])" }) -InformationAction Continue
     exit $ExitOk
 }
 if ($pool) {
@@ -138,7 +138,7 @@ if ($pool) {
     # Mint a stable 42-prefixed pool GUID once, at creation.
     $poolGuid = '42' + ([guid]::NewGuid().ToString()).Substring(2)
     $doc['pools'] = @(@($doc['pools']) + ([ordered]@{
-        poolId       = $PoolID
+        poolID       = $PoolID
         poolGuid     = $poolGuid
         displayName  = $DisplayName
         members      = @()

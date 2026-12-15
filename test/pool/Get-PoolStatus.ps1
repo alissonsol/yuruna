@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 422c4baa-b4df-4b35-a65a-b6bdf04ee952
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -72,9 +72,9 @@ if (-not $open.Ok) { Write-Error $open.Error -ErrorAction Continue; exit $ExitFa
 # --- REGION: Report
 $doc   = Read-YurunaPoolsDoc -ConfigurationDir $t.ConfigurationDir
 $pools = @($doc['pools'] | Where-Object { $_ -is [System.Collections.IDictionary] })
-if ($PoolID) { $pools = @($pools | Where-Object { [string]$_['poolId'] -eq $PoolID }) }
+if ($PoolID) { $pools = @($pools | Where-Object { [string]$_['poolID'] -eq $PoolID }) }
 if ($pools.Count -eq 0) {
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_11ce0062a4d872e8' -Arguments @{ poolId = "$(if ($PoolID) { " matching '$PoolID'" })" }) -InformationAction Continue
+    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_11ce0062a4d872e8' -Arguments @{ poolID = "$(if ($PoolID) { " matching '$PoolID'" })" }) -InformationAction Continue
     exit $ExitOk
 }
 
@@ -82,7 +82,7 @@ foreach ($p in $pools) {
     $members = @($p['members'])
     $repositories = if ($p['repositories'] -is [System.Collections.IDictionary]) { $p['repositories'] } else { $null }
     Write-Information "" -InformationAction Continue
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_fe92e0ad4340efe9' -FormatValues ($p['poolId'], $(if ($p['poolGuid']) { $p['poolGuid'] } else { '-' }), $(if ($p['displayName']) { $p['displayName'] } else { '-' }), $(if ($p['configuredState']) { $p['configuredState'] } else { 'run' })) -FormatBindings @{ poolId = '0'; else = '1'; else2 = '2'; run = '3' }) -InformationAction Continue
+    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_fe92e0ad4340efe9' -FormatValues ($p['poolID'], $(if ($p['poolGuid']) { $p['poolGuid'] } else { '-' }), $(if ($p['displayName']) { $p['displayName'] } else { '-' }), $(if ($p['configuredState']) { $p['configuredState'] } else { 'run' })) -FormatBindings @{ poolID = '0'; else = '1'; else2 = '2'; run = '3' }) -InformationAction Continue
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_5353aae93ac87aae' -FormatValues ($members.Count, $(if ($members.Count) { $members -join ', ' } else { '(none)' })) -FormatBindings @{ count = '0'; none = '1' }) -InformationAction Continue
     if ($repositories) {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_41a636e6dabd5864' -Arguments @{ frameworkUrl = [string]$repositories['frameworkUrl']; projectUrl = [string]$repositories['projectUrl'] }) -InformationAction Continue

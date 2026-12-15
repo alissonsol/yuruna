@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 421020da-84c1-40cb-8831-6d1e4c24a63f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -29,16 +29,16 @@ BeforeAll {
             'test/fixtures/git-mirror/native-service-recipes.json',
             'tools/GitMirror.Qualification.psm1', 'tools/Invoke-GitMirrorQualification.ps1',
             'tools/GitMirror.NativeQualification.psm1', 'tools/Invoke-GitMirrorNativeQualification.ps1',
-            'tools/Test-GitMirrorNativeService.ps1',
+            'tools/Invoke-GitMirrorServiceTest.ps1',
             'tools/Invoke-GitMirrorNativeWorker.ps1', 'tools/git_mirror_native_worker.py',
             'tools/Initialize-GitMirrorNativeInstall.ps1',
             'tools/Invoke-GitMirrorNativeRoute.ps1', 'tools/Invoke-GitMirrorNativeGuest.ps1',
             'tools/Invoke-GitMirrorNativeOutage.ps1', 'tools/git_mirror_outage_fixture.py',
-            'tools/Invoke-GitMirrorNativeOrigins.ps1', 'tools/git_mirror_native_origins.py',
+            'tools/Set-GitMirrorTestOrigin.ps1', 'tools/git_mirror_native_origins.py',
             'tools/Invoke-GitMirrorNativeProvision.ps1', 'tools/git_mirror_native_rotation.py',
             'tools/Test-GitMirrorQualification.ps1', 'tools/git_mirror_http_fixture.py', 'host/vmconfig/caching-proxy-service.base.user-data',
             'test/modules/Test.HostGit.psm1', 'test/extension/caching-proxy-service/gitmirror.go',
-            'install/ubuntu.kvm.sh', 'install/macos.utm.sh', 'install/windows.hyper-v.ps1',
+            'install/ubuntu.kvm.sh', 'install/macos.utm.sh', 'install/Install-YurunaHyperVHost.ps1',
             'install/install.sha256', 'install/install.sha256.sig')) {
         $destination = Join-Path $script:Framework $relative
         $null = New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force
@@ -164,13 +164,13 @@ Describe 'Git mirror qualification binds the final candidate and every required 
         $actual = Get-GitMirrorQualificationContract $script:RepositoryRoot
         foreach ($id in @('GM-FRESH-LAB-JOIN', 'GM-ROTATE-KEY')) {
             $recipe = $actual.nativeRecipes | Where-Object id -CEQ $id
-            $recipe.commands[0].path | Should -BeExactly 'tools/Invoke-GitMirrorNativeOrigins.ps1'
+            $recipe.commands[0].path | Should -BeExactly 'tools/Set-GitMirrorTestOrigin.ps1'
             $recipe.commands[0].stage | Should -BeExactly setup
             $recipe.cleanupCommands[-1].arguments | Should -Contain Restore
         }
         foreach ($id in @('GM-PROXY-OWNER-FIRST', 'GM-PROXY-OLD-CHECKOUT', 'GM-PROXY-NO-HOST-SERVICE')) {
             $recipe = $actual.nativeRecipes | Where-Object id -CEQ $id
-            @($recipe.commands | Where-Object path -CEQ 'tools/Invoke-GitMirrorNativeOrigins.ps1').Count | Should -Be 0
+            @($recipe.commands | Where-Object path -CEQ 'tools/Set-GitMirrorTestOrigin.ps1').Count | Should -Be 0
         }
     }
 
@@ -426,7 +426,7 @@ Describe 'Native qualification executes identified production commands and measu
     }
 
     It 'refuses service mutations without an explicit disposable-target acknowledgment' {
-        $path = Join-Path $script:RepositoryRoot 'tools/Test-GitMirrorNativeService.ps1'
+        $path = Join-Path $script:RepositoryRoot 'tools/Invoke-GitMirrorServiceTest.ps1'
         { & $path -Repository example/repo -OutputPath (Join-Path $TestDrive forbidden.json) } |
             Should -Throw '*explicitly disposable*'
         Test-Path (Join-Path $TestDrive forbidden.json) | Should -BeFalse
@@ -446,7 +446,7 @@ Describe 'Native qualification executes identified production commands and measu
 Describe 'Focused release suites cannot pass with missing discovery or lost tests' {
     BeforeAll {
         $ast = [Management.Automation.Language.Parser]::ParseFile(
-            (Join-Path $script:RepositoryRoot 'tools/Invoke-CrossRepoGate.ps1'), [ref]$null, [ref]$null)
+            (Join-Path $script:RepositoryRoot 'tools/Invoke-CrossRepositoryGate.ps1'), [ref]$null, [ref]$null)
         $helper = $ast.Find({ param($node)
                 $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
                 $node.Name -ceq 'Get-FocusedPesterCompleteness'

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4225e4e5-9e96-476f-b10c-41d45c8308df
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -39,7 +39,7 @@
     this cannot pass against a guard that has been widened or deleted
     somewhere else in the file.
 
-    Read from test/service/Invoke-HostServiceRuntime.ps1, the tracked
+    Read from test/service/Start-HostServiceListener.ps1, the tracked
     runtime the service runs.
 
     Throw-based assertions (no Should), so the file runs standalone.
@@ -49,7 +49,7 @@
 BeforeAll {
 $here      = Split-Path -Parent $PSCommandPath
 $repoRoot  = Split-Path -Parent (Split-Path -Parent $here)
-$svcPath   = Join-Path $repoRoot 'test/service/Invoke-HostServiceRuntime.ps1'
+$svcPath   = Join-Path $repoRoot 'test/service/Start-HostServiceListener.ps1'
 $statusDir = Join-Path $repoRoot 'test/status'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking

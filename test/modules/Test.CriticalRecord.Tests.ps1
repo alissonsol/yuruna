@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42334199-853f-4548-a2c0-8f411e948509
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,7 +44,7 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.CriticalRecord.psm1') -Force -DisableNameChecking
     # Captured before any Mock: a filtered mock alone fails the calls its
     # filter does not match, and this suite relies on the real command there.
-    $script:RealWaitIoTask = & (Get-Module Test.CriticalRecord) { Get-Command Wait-YurunaCriticalIoTask }
+    $script:RealWaitIoTask = & (Get-Module Test.CriticalRecord) { Get-Command Wait-YurunaCriticalIOTask }
     $script:ModulePath = Join-Path $here 'Test.CriticalRecord.psm1'
     $script:Pwsh = (Get-Process -ID $PID).Path
     if (-not $script:Pwsh) { $script:Pwsh = 'pwsh' }
@@ -481,7 +481,7 @@ Describe 'Write-YurunaCriticalRecord -- refusals write nothing' {
         $dir = New-RecordDir
         $tick  = [ref]0L
         $clock = { $tick.Value }.GetNewClosure()
-        $deadline = New-YurunaDeadline -TotalMilliseconds 900 -ClockTicks $clock
+        $deadline = New-YurunaDeadline -TotalMs 900 -ClockTicks $clock
         $w = Write-YurunaCriticalRecord -Path (Join-Path $dir 'a.record') -Kind $script:Kind -Payload @{ n = 1 } -ExpectedGeneration 0 -Deadline $deadline -Confirm:$false
         $w.Committed | Should -Be $false
         $w.Reason    | Should -Be 'deadline-exhausted'
@@ -535,8 +535,8 @@ Describe 'Durability -- flushes are reported, power loss is never claimed withou
 
     It 'commits without confirmed flushes under ProcessCrash when a flush times out' {
         $dir = New-RecordDir
-        Mock -ModuleName Test.CriticalRecord Wait-YurunaCriticalIoTask -MockWith { & $script:RealWaitIoTask @PesterBoundParameters }
-        Mock -ModuleName Test.CriticalRecord Wait-YurunaCriticalIoTask -ParameterFilter { $Operation -eq 'flush-temp' } -MockWith {
+        Mock -ModuleName Test.CriticalRecord Wait-YurunaCriticalIOTask -MockWith { & $script:RealWaitIoTask @PesterBoundParameters }
+        Mock -ModuleName Test.CriticalRecord Wait-YurunaCriticalIOTask -ParameterFilter { $Operation -eq 'flush-temp' } -MockWith {
             $null = $Task.Wait(5000)
             [pscustomobject]@{ Completed = $false; TimedOut = $true; Result = $null; Exception = $null }
         }
@@ -550,8 +550,8 @@ Describe 'Durability -- flushes are reported, power loss is never claimed withou
         $dir = New-RecordDir
         $path = Join-Path $dir 'a.record'
         $null = Write-TestRecord -Path $path -Payload @{ n = 1 } -Expected 0
-        Mock -ModuleName Test.CriticalRecord Wait-YurunaCriticalIoTask -MockWith { & $script:RealWaitIoTask @PesterBoundParameters }
-        Mock -ModuleName Test.CriticalRecord Wait-YurunaCriticalIoTask -ParameterFilter { $Operation -eq 'replace-current' } -MockWith {
+        Mock -ModuleName Test.CriticalRecord Wait-YurunaCriticalIOTask -MockWith { & $script:RealWaitIoTask @PesterBoundParameters }
+        Mock -ModuleName Test.CriticalRecord Wait-YurunaCriticalIOTask -ParameterFilter { $Operation -eq 'replace-current' } -MockWith {
             $null = $Task.Wait(5000)
             [pscustomobject]@{ Completed = $false; TimedOut = $true; Result = $null; Exception = $null }
         }
@@ -575,8 +575,8 @@ Describe 'Durability -- flushes are reported, power loss is never claimed withou
                 $ok.Committed  | Should -Be $true
                 $ok.Durability | Should -Be 'power-loss'
             }
-            Mock -ModuleName Test.CriticalRecord Wait-YurunaCriticalIoTask -MockWith { & $script:RealWaitIoTask @PesterBoundParameters }
-        Mock -ModuleName Test.CriticalRecord Wait-YurunaCriticalIoTask -ParameterFilter { $Operation -eq 'flush-temp' } -MockWith {
+            Mock -ModuleName Test.CriticalRecord Wait-YurunaCriticalIOTask -MockWith { & $script:RealWaitIoTask @PesterBoundParameters }
+        Mock -ModuleName Test.CriticalRecord Wait-YurunaCriticalIOTask -ParameterFilter { $Operation -eq 'flush-temp' } -MockWith {
                 $null = $Task.Wait(5000)
                 [pscustomobject]@{ Completed = $false; TimedOut = $true; Result = $null; Exception = $null }
             }
@@ -636,7 +636,7 @@ Describe 'Dependency closure' {
 param([string]$ModulePath, [string]$Path)
 $ErrorActionPreference = 'Stop'
 Import-Module $ModulePath -DisableNameChecking
-if (-not (Initialize-YurunaCriticalRecordIo)) { Write-Output 'INIT=False'; exit 1 }
+if (-not (Initialize-YurunaCriticalRecordIO)) { Write-Output 'INIT=False'; exit 1 }
 $w = Write-YurunaCriticalRecord -Path $Path -Kind 'closure.check' -Payload @{ ok = $true } -ExpectedGeneration 0 -Confirm:$false
 if (-not $w.Committed) { Write-Output "WRITE=$($w.Reason)"; exit 1 }
 $r = Read-YurunaCriticalRecord -Path $Path -Kind 'closure.check'

@@ -537,14 +537,14 @@ func NewHTTPProber(port int) Prober {
 		// or not it will name itself, so a failed read here costs the id, not
 		// the find.
 		var reg struct {
-			HostID   string `json:"hostId"`
-			Hostname string `json:"hostname"`
-			HostType string `json:"hostType"`
+			HostID       string `json:"hostID"`
+			Hostname     string `json:"hostname"`
+			HostPlatform string `json:"hostPlatform"`
 		}
 		if err := getJSON(ctx, client, base+registrationPath, registrationTimeout, &reg); err == nil {
 			host.HostID = strings.TrimSpace(reg.HostID)
 			host.Hostname = strings.TrimSpace(reg.Hostname)
-			host.HostType = strings.TrimPrefix(strings.TrimSpace(reg.HostType), "host.")
+			host.HostPlatform = strings.TrimPrefix(strings.TrimSpace(reg.HostPlatform), "host.")
 		}
 		return host, true
 	}

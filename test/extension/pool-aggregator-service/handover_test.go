@@ -30,9 +30,9 @@ func handoverState(t *testing.T) *poolState {
 	t.Helper()
 	s := newPoolState("default", 8080)
 	s.handoverFile = filepath.Join(t.TempDir(), "handovers.json")
-	s.authToken = "test-secret"
-	s.view().Hosts[oldHandoverID] = &hostView{HostId: oldHandoverID, BaseURL: "http://192.0.2.10:8080", CurrentIP: "192.0.2.10", Reachable: false}
-	s.view().Hosts[newHandoverID] = &hostView{HostId: newHandoverID, BaseURL: "http://192.0.2.10:8080", CurrentIP: "192.0.2.10", Reachable: true}
+	s.internalAuthenticationKey = "test-secret"
+	s.view().Hosts[oldHandoverID] = &hostView{HostID: oldHandoverID, BaseURL: "http://192.0.2.10:8080", CurrentIP: "192.0.2.10", Reachable: false}
+	s.view().Hosts[newHandoverID] = &hostView{HostID: newHandoverID, BaseURL: "http://192.0.2.10:8080", CurrentIP: "192.0.2.10", Reachable: true}
 	return s
 }
 
@@ -71,11 +71,11 @@ func TestHandoverPersistsRetirementAndCombinesCounts(t *testing.T) {
 	}
 	metrics := httptest.NewRecorder()
 	s.handleMetricsBody(metrics)
-	if !strings.Contains(metrics.Body.String(), `yuruna_pool_cycles_pass_total{pool="default",hostId="`+newHandoverID+`"} 5`) ||
-		!strings.Contains(metrics.Body.String(), `yuruna_pool_cycles_fail_total{pool="default",hostId="`+newHandoverID+`"} 5`) {
+	if !strings.Contains(metrics.Body.String(), `yuruna_pool_cycles_pass_total{pool="default",hostID="`+newHandoverID+`"} 5`) ||
+		!strings.Contains(metrics.Body.String(), `yuruna_pool_cycles_fail_total{pool="default",hostID="`+newHandoverID+`"} 5`) {
 		t.Fatalf("counts were not combined under the current ID: %s", metrics.Body.String())
 	}
-	if strings.Contains(metrics.Body.String(), `yuruna_pool_cycles_pass_total{pool="default",hostId="`+oldHandoverID+`"}`) {
+	if strings.Contains(metrics.Body.String(), `yuruna_pool_cycles_pass_total{pool="default",hostID="`+oldHandoverID+`"}`) {
 		t.Fatal("retired ID still has an exported counter")
 	}
 	restarted := newPoolState("default", 8080)
@@ -142,7 +142,7 @@ func TestHandoverHTTPAuthAndHistory(t *testing.T) {
 		t.Fatalf("idempotent replay = %d", got)
 	}
 	aliases := httptest.NewRecorder()
-	s.handleHostAliases(aliases, httptest.NewRequest(http.MethodGet, "/api/v1/host-aliases?hostId="+newHandoverID, nil))
+	s.handleHostAliases(aliases, httptest.NewRequest(http.MethodGet, "/api/v1/host-aliases?hostID="+newHandoverID, nil))
 	var body struct {
 		CanonicalHostID string   `json:"canonicalHostId"`
 		HostIDs         []string `json:"hostIds"`
@@ -151,7 +151,7 @@ func TestHandoverHTTPAuthAndHistory(t *testing.T) {
 		t.Fatalf("aliases: %s (%v)", aliases.Body.String(), err)
 	}
 	unauthorized := httptest.NewRecorder()
-	s.handleHostHistory(unauthorized, httptest.NewRequest(http.MethodGet, "/api/v1/host-history?hostId="+newHandoverID, nil))
+	s.handleHostHistory(unauthorized, httptest.NewRequest(http.MethodGet, "/api/v1/host-history?hostID="+newHandoverID, nil))
 	if unauthorized.Code != http.StatusUnauthorized {
 		t.Fatalf("anonymous raw history = %d", unauthorized.Code)
 	}
@@ -173,7 +173,7 @@ func TestHandoverChainReplacesLedgerAndPreservesAllHistoricalIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.view().Hosts[newHandoverID].Reachable = false
-	s.view().Hosts[thirdID] = &hostView{HostId: thirdID, BaseURL: "http://192.0.2.10:8080", CurrentIP: "192.0.2.10", Reachable: true}
+	s.view().Hosts[thirdID] = &hostView{HostID: thirdID, BaseURL: "http://192.0.2.10:8080", CurrentIP: "192.0.2.10", Reachable: true}
 	if err := s.handoverHost(newHandoverID, thirdID); err != nil {
 		t.Fatalf("second handover must replace the existing ledger: %v", err)
 	}
@@ -210,7 +210,7 @@ func TestHostHistoryQueriesBothIdentitiesAndKeepsSourceIDs(t *testing.T) {
 			queriedDuration = time.Duration(end - start)
 			durationMu.Unlock()
 		}
-		_, _ = fmt.Fprintf(w, `{"data":{"result":[{"stream":{"hostId":%q,"src":"cycle"},"values":[["10","old cycle"]]},{"stream":{"hostId":%q,"src":"event"},"values":[["20","new event"]]}]}}`, oldHandoverID, newHandoverID)
+		_, _ = fmt.Fprintf(w, `{"data":{"result":[{"stream":{"hostID":%q,"src":"cycle"},"values":[["10","old cycle"]]},{"stream":{"hostID":%q,"src":"event"},"values":[["20","new event"]]}]}}`, oldHandoverID, newHandoverID)
 	}))
 	defer loki.Close()
 	s.lokiURL = loki.URL + "/loki/api/v1/push"
@@ -220,7 +220,7 @@ func TestHostHistoryQueriesBothIdentitiesAndKeepsSourceIDs(t *testing.T) {
 		want   time.Duration
 	}{{"1h", time.Hour}, {"24h", 24 * time.Hour}, {"7d", 7 * 24 * time.Hour}, {"30d", 30 * 24 * time.Hour}} {
 		t.Run(tc.window, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/api/v1/host-history?hostId="+newHandoverID+"&range="+tc.window, nil)
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/host-history?hostID="+newHandoverID+"&range="+tc.window, nil)
 			req.Header.Set("Authorization", "Bearer test-secret")
 			w := httptest.NewRecorder()
 			s.handleHostHistory(w, req)
@@ -237,7 +237,7 @@ func TestHostHistoryQueriesBothIdentitiesAndKeepsSourceIDs(t *testing.T) {
 				CanonicalHostID string   `json:"canonicalHostId"`
 				HostIDs         []string `json:"hostIds"`
 				Entries         []struct {
-					HostID string `json:"hostId"`
+					HostID string `json:"hostID"`
 					Line   string `json:"line"`
 				} `json:"entries"`
 			}
@@ -270,7 +270,7 @@ func TestHandoverInvalidatesCachedPoolStatsAndCombinesLokiCounts(t *testing.T) {
 	s.handlePoolStats(second, httptest.NewRequest(http.MethodGet, "/api/v1/pool-stats?range=24h", nil))
 	var result struct {
 		Hosts []struct {
-			HostID string `json:"hostId"`
+			HostID string `json:"hostID"`
 			Passed int64  `json:"passed"`
 			Failed int64  `json:"failed"`
 		} `json:"hosts"`
@@ -292,21 +292,21 @@ func TestHandoverMetricsMapRetiredHistoryToTheLiveHost(t *testing.T) {
 	s.handleMetricsBody(w)
 	body := w.Body.String()
 	for _, want := range []string{
-		`yuruna_pool_host_canonical_info{hostId="` + oldHandoverID + `",canonicalHostId="` + newHandoverID + `"}`,
-		`yuruna_pool_host_canonical_info{hostId="` + newHandoverID + `",canonicalHostId="` + newHandoverID + `"}`,
-		`yuruna_pool_host_retired{hostId="` + oldHandoverID + `"} 1`,
+		`yuruna_pool_host_canonical_info{hostID="` + oldHandoverID + `",canonicalHostId="` + newHandoverID + `"}`,
+		`yuruna_pool_host_canonical_info{hostID="` + newHandoverID + `",canonicalHostId="` + newHandoverID + `"}`,
+		`yuruna_pool_host_retired{hostID="` + oldHandoverID + `"} 1`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing dashboard identity metric %s", want)
 		}
 	}
-	if strings.Contains(body, `yuruna_pool_host_info{pool="default",poolGuid="",hostId="`+oldHandoverID+`"`) {
+	if strings.Contains(body, `yuruna_pool_host_info{pool="default",poolGuid="",hostID="`+oldHandoverID+`"`) {
 		t.Fatal("retired host still exported as a live host")
 	}
 }
 
 func TestHandoverDashboardGroupsRetiredCycleCounts(t *testing.T) {
-	raw, err := os.ReadFile("grafana-pool-dashboard.json")
+	raw, err := os.ReadFile("grafana-yuruna-hosts-dashboard.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,16 +335,19 @@ func TestHandoverDashboardGroupsRetiredCycleCounts(t *testing.T) {
 		for _, target := range panel.Targets {
 			expressions[target.RefID] = target.Expr
 		}
-		if !strings.Contains(expressions["A"], "unless on(hostId) yuruna_pool_host_retired") ||
-			!strings.Contains(expressions["C"], "sum by (hostId)") ||
-			!strings.Contains(expressions["D"], "sum by (hostId)") ||
+		if !strings.Contains(expressions["A"], "unless on(hostID) yuruna_pool_host_retired") ||
+			!strings.Contains(expressions["C"], "sum by (hostID)") ||
+			!strings.Contains(expressions["D"], "sum by (hostID)") ||
 			!strings.Contains(expressions["E"], "yuruna_pool_host_canonical_info") {
 			t.Fatalf("host table no longer joins historical counts through the identity mapping: %+v", expressions)
+		}
+		if !strings.Contains(expressions["F"], `degraded="true"`) || !strings.Contains(expressions["G"], "unwrap quarantinedGuestCount") {
+			t.Fatalf("missing partial passes or guest skips: %+v", expressions)
 		}
 		// Grafana merges on every shared field, including __name__. Arithmetic
 		// removes the mapping metric name so it can join host-info rows without
 		// collapsing their missing canonicalHostId values into one blank row.
-		const mappingQuery = "(topk(1, yuruna_pool_host_canonical_info) by (hostId)) * 1"
+		const mappingQuery = "(topk(1, yuruna_pool_host_canonical_info) by (hostID)) * 1"
 		if expressions["E"] != mappingQuery {
 			t.Fatalf("identity mapping must drop its metric name before merging with host info: got %q, want %q", expressions["E"], mappingQuery)
 		}
@@ -372,12 +375,12 @@ func TestHandoverDashboardGroupsRetiredCycleCounts(t *testing.T) {
 	provisioned := string(boot)
 	start := strings.Index(provisioned, "  - path: /var/lib/grafana/dashboards/pool.json")
 	if start < 0 {
-		t.Fatal("provisioned pool dashboard is absent")
+		t.Fatal("provisioned Yuruna hosts dashboard is absent")
 	}
 	provisioned = provisioned[start:]
 	start = strings.Index(provisioned, "    content: |\n")
 	if start < 0 {
-		t.Fatal("provisioned pool dashboard boundaries changed")
+		t.Fatal("provisioned Yuruna hosts dashboard boundaries changed")
 	}
 	provisioned = provisioned[start+len("    content: |\n"):]
 	var lines []string

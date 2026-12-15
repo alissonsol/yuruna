@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42fcd8c5-0a6a-4e17-b89b-9c4d030faa8e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -120,10 +120,10 @@ function ConvertTo-ProxyHostPort {
 }
 
 # Get-PortMapStatePath's no-`-RuntimeDir` branch calls Initialize-YurunaRuntimeDir
-# (owned by test/modules/Test.YurunaDir.psm1). That is a soft, call-time
+# (owned by test/modules/Test.YurunaDirectory.psm1). That is a soft, call-time
 # dependency resolved from the caller's session, NOT imported here: this leaf
 # stays dependency-free, and every host/status caller passes -RuntimeDir so the
-# branch is never taken outside the test harness (which imports Test.YurunaDir).
+# branch is never taken outside the test harness (which imports Test.YurunaDirectory).
 function Get-PortMapStatePath {
 <#
 .SYNOPSIS
@@ -141,7 +141,7 @@ function Get-PortMapStatePath {
     return (Join-Path $RuntimeDir 'caching-proxy-service-port-map.json')
 }
 
-function Test-IsAdministrator {
+function Test-AdministratorAccess {
 <#
 .SYNOPSIS
     Returns $true on Windows when the current process is elevated; $false
@@ -709,7 +709,7 @@ function Get-CachingProxyServicePort {
     }
 }
 
-function Test-Ipv4Address {
+function Test-IPv4Address {
 <#
 .SYNOPSIS
     Strict IPv4 dotted-quad validator.
@@ -728,9 +728,9 @@ function Test-Ipv4Address {
 .OUTPUTS
     [bool]
 .EXAMPLE
-    Test-Ipv4Address '192.168.1.1'        # True
-    Test-Ipv4Address '999.999.999.999'    # False
-    Test-Ipv4Address '01.2.3.4'           # False (leading zero)
+    Test-IPv4Address '192.168.1.1'        # True
+    Test-IPv4Address '999.999.999.999'    # False
+    Test-IPv4Address '01.2.3.4'           # False (leading zero)
 #>
     [CmdletBinding()]
     [OutputType([bool])]
@@ -873,7 +873,7 @@ function Test-IPAddress {
 .DESCRIPTION
     Convenience wrapper for callsites that legitimately accept either
     family -- operator-set env vars, parameters, files written by the
-    harness. Internally combines Test-Ipv4Address and Test-Ipv6Address;
+    harness. Internally combines Test-IPv4Address and Test-Ipv6Address;
     rejects the same edge cases each does (out-of-range octets, garbage
     hex, URL-bracket forms, shortened-IPv4 forms, etc.).
 .OUTPUTS
@@ -888,7 +888,7 @@ function Test-IPAddress {
         [string]$Address
     )
     process {
-        return ((Test-Ipv4Address $Address) -or (Test-Ipv6Address $Address))
+        return ((Test-IPv4Address $Address) -or (Test-Ipv6Address $Address))
     }
 }
 
@@ -929,7 +929,7 @@ function Select-YurunaRoutableAddress {
     foreach ($candidate in $Address) {
         if ([string]::IsNullOrWhiteSpace($candidate)) { continue }
         $trimmed = $candidate.Trim()
-        if (Test-Ipv4Address $trimmed) {
+        if (Test-IPv4Address $trimmed) {
             if ($trimmed -notmatch '^(127\.|169\.254\.)') { $v4 += $trimmed }
             continue
         }
@@ -1007,7 +1007,7 @@ function ConvertTo-Sha512CryptHash {
 
     Platform-specific binary probe (Git for Windows paths, Homebrew
     paths, PATH fallback on Linux) lives here, shared by the three
-    parallel per-host New-VM.ps1 scripts so the path logic stays in one
+    parallel per-host New-GuestVM.ps1 scripts so the path logic stays in one
     place instead of drifting across copies.
 
     The plaintext is briefly visible in the openssl process's argv
@@ -1381,7 +1381,7 @@ function Register-YurunaRenameMac {
     else { $null = $script:RenameMacLedger.Remove("$from|$to") }
 }
 
-function ConvertTo-Ipv4UInt32 {
+function ConvertTo-IPv4UInt32 {
 <#
 .SYNOPSIS
     Convert a dotted-quad IPv4 string to its 32-bit numeric value.
@@ -1400,7 +1400,7 @@ function ConvertTo-Ipv4UInt32 {
 .OUTPUTS
     [System.Nullable[uint32]] the numeric address, or $null.
 .EXAMPLE
-    ConvertTo-Ipv4UInt32 '192.168.64.2'   # 3232251906
+    ConvertTo-IPv4UInt32 '192.168.64.2'   # 3232251906
 #>
     [CmdletBinding()]
     [OutputType([uint32])]
@@ -1410,12 +1410,12 @@ function ConvertTo-Ipv4UInt32 {
         [AllowNull()]
         [string]$Address
     )
-    if (-not (Test-Ipv4Address $Address)) { return $null }
+    if (-not (Test-IPv4Address $Address)) { return $null }
     $o = $Address -split '\.'
     return [uint32](([uint32]$o[0] * 16777216) + ([uint32]$o[1] * 65536) + ([uint32]$o[2] * 256) + [uint32]$o[3])
 }
 
-function Get-HostIpv4Subnet {
+function Get-HostIPv4Subnet {
 <#
 .SYNOPSIS
     Enumerate the live IPv4 subnets the host is directly attached to.
@@ -1442,7 +1442,7 @@ function Get-HostIpv4Subnet {
 
     On a non-macOS host, or when the enumeration yields nothing, an EMPTY
     array is returned. Callers must treat empty as "unknown", never as
-    "nothing is on-link" -- see Get-Ipv4OnLinkVerdict.
+    "nothing is on-link" -- see Get-IPv4OnLinkVerdict.
 .PARAMETER IfconfigText
     Pre-captured `ifconfig` output to parse instead of invoking it. Lets
     callers and tests exercise the parser against a fixed interface table.
@@ -1460,7 +1460,7 @@ function Get-HostIpv4Subnet {
         try {
             $text = (& /sbin/ifconfig 2>$null) -join "`n"
         } catch {
-            Write-Debug "Get-HostIpv4Subnet: ifconfig enumeration failed: $($_.Exception.Message)"
+            Write-Debug "Get-HostIPv4Subnet: ifconfig enumeration failed: $($_.Exception.Message)"
             return @()
         }
     }
@@ -1472,7 +1472,7 @@ function Get-HostIpv4Subnet {
         $addr = $Matches[1]
         $maskHex = $Matches[2]
         if ($addr -match '^(127\.|169\.254\.)') { continue }
-        $addrVal = ConvertTo-Ipv4UInt32 $addr
+        $addrVal = ConvertTo-IPv4UInt32 $addr
         if ($null -eq $addrVal) { continue }
         $maskVal = [uint32][Convert]::ToUInt32($maskHex, 16)
         # A zero mask would make every candidate on-link. Treat it as an
@@ -1493,7 +1493,7 @@ function Get-HostIpv4Subnet {
     return , ([pscustomobject[]]$result)
 }
 
-function Test-TcpConnectOutcome {
+function Get-TcpConnectionOutcome {
 <#
 .SYNOPSIS
     Connect to $IPAddress:$Port within $TimeoutMs and report WHAT happened, not
@@ -1609,10 +1609,10 @@ function Test-TcpConnectOutcome {
 function Get-TcpOutcomeExplanation {
 <#
 .SYNOPSIS
-    One sentence saying what a Test-TcpConnectOutcome result means and where to
+    One sentence saying what a Get-TcpConnectionOutcome result means and where to
     go looking. Shared so every caller phrases the same finding the same way.
 .PARAMETER Outcome
-    A Test-TcpConnectOutcome hashtable.
+    A Get-TcpConnectionOutcome hashtable.
 .PARAMETER Endpoint
     How to name the target in the sentence, e.g. "192.168.64.4:3128".
 .OUTPUTS
@@ -1634,7 +1634,7 @@ function Get-TcpOutcomeExplanation {
     }
 }
 
-function Get-Ipv4OnLinkVerdict {
+function Get-IPv4OnLinkVerdict {
 <#
 .SYNOPSIS
     Decide whether an IPv4 address sits on a subnet the host is attached to.
@@ -1659,13 +1659,13 @@ function Get-Ipv4OnLinkVerdict {
 .PARAMETER IPAddress
     The candidate IPv4 address.
 .PARAMETER Subnet
-    Pre-enumerated host subnets from Get-HostIpv4Subnet. Supplied by
+    Pre-enumerated host subnets from Get-HostIPv4Subnet. Supplied by
     callers that test many candidates against one table, and by tests that
     need a fixed table.
 .OUTPUTS
     [string] 'onlink' | 'offlink' | 'unknown'
 .EXAMPLE
-    Get-Ipv4OnLinkVerdict -IPAddress '192.168.65.42'   # 'offlink' when the
+    Get-IPv4OnLinkVerdict -IPAddress '192.168.65.42'   # 'offlink' when the
                                                        # host has no such NIC
 #>
     [CmdletBinding()]
@@ -1674,10 +1674,10 @@ function Get-Ipv4OnLinkVerdict {
         [Parameter(Mandatory, Position = 0)][AllowEmptyString()][AllowNull()][string]$IPAddress,
         [pscustomobject[]]$Subnet
     )
-    $candidate = ConvertTo-Ipv4UInt32 $IPAddress
+    $candidate = ConvertTo-IPv4UInt32 $IPAddress
     if ($null -eq $candidate) { return 'unknown' }
     $table = $Subnet
-    if (-not $PSBoundParameters.ContainsKey('Subnet')) { $table = Get-HostIpv4Subnet }
+    if (-not $PSBoundParameters.ContainsKey('Subnet')) { $table = Get-HostIPv4Subnet }
     if (-not $table -or $table.Count -eq 0) { return 'unknown' }
     foreach ($s in $table) {
         if (([uint32]($candidate -band $s.MaskValue)) -eq $s.NetworkValue) { return 'onlink' }
@@ -1709,7 +1709,7 @@ function Get-PoolFacingIpv4Segment {
     Returns $null on any inconclusive step (no route, no matching
     interface, no mask available). Callers MUST treat $null as "unknown"
     and permit, never as "nothing is on the segment" -- the same tri-state
-    discipline as Get-Ipv4OnLinkVerdict.
+    discipline as Get-IPv4OnLinkVerdict.
 .PARAMETER ReferenceAddress
     An address to resolve the route toward. Defaults to a documentation
     address (RFC 5737 TEST-NET-1), which is unallocated and therefore
@@ -1718,7 +1718,7 @@ function Get-PoolFacingIpv4Segment {
     proxy) when the pool is reached over a route other than the default.
 .OUTPUTS
     [pscustomobject] with Address, AddressValue, MaskValue, NetworkValue,
-    PrefixLength -- the same shape Get-HostIpv4Subnet emits -- or $null.
+    PrefixLength -- the same shape Get-HostIPv4Subnet emits -- or $null.
 #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -1745,9 +1745,9 @@ function Get-PoolFacingIpv4Segment {
     } finally {
         if ($socket) { $socket.Dispose() }
     }
-    if (-not (Test-Ipv4Address $local)) { return $null }
+    if (-not (Test-IPv4Address $local)) { return $null }
 
-    $addrVal = ConvertTo-Ipv4UInt32 $local
+    $addrVal = ConvertTo-IPv4UInt32 $local
     if ($null -eq $addrVal) { return $null }
     try {
         foreach ($nic in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
@@ -1757,7 +1757,7 @@ function Get-PoolFacingIpv4Segment {
                 # IPv4Mask is not implemented on every platform/interface; a
                 # missing or zero mask would make every address compare as
                 # on-segment, so it is treated as unknown instead.
-                $maskVal = ConvertTo-Ipv4UInt32 ([string]$unicast.IPv4Mask)
+                $maskVal = ConvertTo-IPv4UInt32 ([string]$unicast.IPv4Mask)
                 if ($null -eq $maskVal -or $maskVal -eq [uint32]0) { continue }
                 $prefix = 0
                 for ($bit = 31; $bit -ge 0; $bit--) {
@@ -1776,16 +1776,16 @@ function Get-PoolFacingIpv4Segment {
         Write-Debug "Get-PoolFacingIpv4Segment: interface enumeration failed: $($_.Exception.Message)"
     }
     # macOS fallback: .NET's enumeration is the portable path, but the mask it
-    # reports is not available on every platform/interface. Get-HostIpv4Subnet
+    # reports is not available on every platform/interface. Get-HostIPv4Subnet
     # reads the same interfaces out of ifconfig, where the mask always is.
-    foreach ($subnet in (Get-HostIpv4Subnet)) {
+    foreach ($subnet in (Get-HostIPv4Subnet)) {
         if ($subnet.Address -ne $local) { continue }
         return $subnet
     }
     return $null
 }
 
-function Get-Ipv4PoolSegmentVerdict {
+function Get-IPv4PoolSegmentVerdict {
 <#
 .SYNOPSIS
     Decide whether an IPv4 address is one the REST OF THE LAB could reach,
@@ -1822,7 +1822,7 @@ function Get-Ipv4PoolSegmentVerdict {
         [Parameter(Mandatory, Position = 0)][AllowEmptyString()][AllowNull()][string]$Address,
         [pscustomobject]$Segment
     )
-    $candidate = ConvertTo-Ipv4UInt32 $Address
+    $candidate = ConvertTo-IPv4UInt32 $Address
     if ($null -eq $candidate) { return 'unknown' }
     $seg = $Segment
     if (-not $PSBoundParameters.ContainsKey('Segment')) { $seg = Get-PoolFacingIpv4Segment }
@@ -1869,7 +1869,7 @@ function Select-DhcpLeaseIPAddress {
     acceptable address wins; later names are not consulted.
 .PARAMETER OnLinkVerdict
     Script block taking one IPv4 string and returning 'onlink' | 'offlink' |
-    'unknown'. Defaults to Get-Ipv4OnLinkVerdict against the live host.
+    'unknown'. Defaults to Get-IPv4OnLinkVerdict against the live host.
 .PARAMETER CurrentEthernetMac
     Require an unexpired lease whose type-1 hardware address matches this
     colon-separated Ethernet MAC. DHCP DUIDs do not qualify.
@@ -1888,8 +1888,8 @@ function Select-DhcpLeaseIPAddress {
     if (-not $OnLinkVerdict) {
         # Enumerate once for the whole scan; Get-VMIP runs inside polling
         # loops, and shelling out per candidate block would be a real cost.
-        $subnetTable = Get-HostIpv4Subnet
-        $OnLinkVerdict = { param($ip) Get-Ipv4OnLinkVerdict -IPAddress $ip -Subnet $subnetTable }.GetNewClosure()
+        $subnetTable = Get-HostIPv4Subnet
+        $OnLinkVerdict = { param($ip) Get-IPv4OnLinkVerdict -IPAddress $ip -Subnet $subnetTable }.GetNewClosure()
     }
     $blocks = [regex]::Matches($LeaseText, '\{[^}]*\}')
     $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
@@ -1906,7 +1906,7 @@ function Select-DhcpLeaseIPAddress {
             if ($text -notmatch $namePattern) { continue }
             if ($text -notmatch "(?m)^\s*ip_address=(\d+\.\d+\.\d+\.\d+)\s*$") { continue }
             $ip = [string]$Matches[1]
-            if (-not (Test-Ipv4Address $ip)) { continue }
+            if (-not (Test-IPv4Address $ip)) { continue }
             if ($text -notmatch "(?m)^\s*lease=0x([0-9a-fA-F]+)\s*$") { continue }
             $leaseVal = [Convert]::ToInt64($Matches[1], 16)
             if ($CurrentEthernetMac -and ($leaseVal -le $now -or
@@ -1986,7 +1986,7 @@ function Select-StaleDhcpLeaseBlock {
         if ($wanted.Count -gt 0 -and $wanted -notcontains $blockName) { continue }
         if ($text -notmatch '(?m)^\s*ip_address=(\d+\.\d+\.\d+\.\d+)\s*$') { continue }
         $ip = [string]$Matches[1]
-        if (-not (Test-Ipv4Address $ip)) { continue }
+        if (-not (Test-IPv4Address $ip)) { continue }
         if ($text -notmatch '(?m)^\s*lease=0x([0-9a-fA-F]+)\s*$') { continue }
         [void]$parsed.Add([pscustomobject]@{
             Name        = $blockName
@@ -2067,14 +2067,14 @@ function Get-UtmGuestSeedHostname {
 .SYNOPSIS
     Read the hostname a UTM guest was seeded with, or fall back to the VM name.
 .DESCRIPTION
-    A sequence can pin `variables.hostname`, which the per-guest New-VM
+    A sequence can pin `variables.hostname`, which the per-guest New-YurunaVM
     substitutes into the cloud-init meta-data as `local-hostname:` before
     baking the seed ISO. The guest then DHCP-registers under that name, not
     under the VM name, so anything keyed on the VM name is looking for the
     wrong string.
 
     The baked seed at <bundle>/Data/seed.iso is the only durable record of
-    that value on the host: New-VM removes its private staging workspace
+    that value on the host: New-YurunaVM removes its private staging workspace
     on every exit.
     ISO9660 stores the file uncompressed, so the raw bytes can be searched
     directly -- no `hdiutil attach` and no mount point to clean up.
@@ -2120,7 +2120,7 @@ function ConvertTo-MemoryStartupBytes {
     [int64] byte count.
 .DESCRIPTION
     Normalizes the value of a sequence `variables.memoryStartupBytes` for the
-    per-guest New-VM.ps1 scripts, so an author can write `34359738368`,
+    per-guest New-GuestVM.ps1 scripts, so an author can write `34359738368`,
     `32768MB`, or `32GB` interchangeably. Suffixes are binary (1 KB = 1024
     bytes), matching PowerShell's own `1MB`/`1GB` literals -- so `32GB` yields
     the same 34359738368 the scripts would get from a raw `32GB` literal.
@@ -2171,10 +2171,10 @@ $script:ServiceVMResidentOverheadFactor = 1.24
 # fixed rather than a fraction of installed memory. -- Yuruna.Common.psm1
 $script:HostMemoryReserveMb = 8192
 
-function Get-GuestBuilderMemoryMb {
+function Get-GuestBuilderMemoryMiB {
 <#
 .SYNOPSIS
-    The guest memory size, in MiB, that a per-guest New-VM.ps1 states as a
+    The guest memory size, in MiB, that a per-guest New-GuestVM.ps1 states as a
     literal. 0 when it states none.
 .DESCRIPTION
     The builders ARE the source of truth for how large a service guest is, so
@@ -2215,11 +2215,11 @@ function Get-GuestBuilderMemoryMb {
     # commit. Reading it keeps the arithmetic honest for the builders that took
     # a sizing parameter without turning their number into a guess: a parameter
     # with no literal default still yields nothing here.
-    foreach ($m in [regex]::Matches($Text, '\[int\]\$MemoryMb\s*=\s*(\d+)')) {
+    foreach ($m in [regex]::Matches($Text, '\[int\]\$MemoryMiB\s*=\s*(\d+)')) {
         [void]$sizes.Add([int64]$m.Groups[1].Value)
     }
-    # A builder that hands the size to the shared UTM bundle helper names it as -MemoryMb <MiB>.
-    foreach ($m in [regex]::Matches($Text, '(?<![\w$])-MemoryMb\s+(\d+)\b')) {
+    # A builder that hands the size to the shared UTM bundle helper names it as -MemoryMiB <MiB>.
+    foreach ($m in [regex]::Matches($Text, '(?<![\w$])-MemoryMiB\s+(\d+)\b')) {
         [void]$sizes.Add([int64]$m.Groups[1].Value)
     }
     foreach ($m in [regex]::Matches($Text, "'--memory'\s*,\s*'(\d+)'")) {
@@ -2269,7 +2269,7 @@ function Get-CachingProxyMemoryProfile {
     7 GB cache_mem inside 12 GB leaves roughly 2 GB for the zot registry and
     2 GB for the rest of the stack.
 .PARAMETER Lab
-    Size for a shared lab beacon rather than a host that runs tests itself.
+    Size for a shared Syzygy host rather than a host that runs tests itself.
 .OUTPUTS
     [hashtable] VmMemoryMb, SquidCacheMem (a squid size string).
 #>
@@ -2280,7 +2280,7 @@ function Get-CachingProxyMemoryProfile {
     return @{ VmMemoryMb = 8192;  SquidCacheMem = '3 GB' }
 }
 
-function Get-ServiceVMMemoryMb {
+function Get-ServiceGuestMemoryMiB {
 <#
 .SYNOPSIS
     The guest memory a service VM will be built with on this host, in MiB.
@@ -2288,7 +2288,7 @@ function Get-ServiceVMMemoryMb {
 .DESCRIPTION
     Locates the per-host builder for one service and reads its size out of it.
     The directory is <RepoRoot>/host/<HostFolder>/guest.<Key>-service, which is
-    the same path the Start-*ServiceVM.ps1 scripts hand to the host driver: the
+    the same path the Start-*VM.ps1 scripts hand to the host driver: the
     roster key is the extension area's slug with '-service' dropped, so putting
     it back names the area's guest directory.
 
@@ -2312,11 +2312,11 @@ function Get-ServiceVMMemoryMb {
         [Parameter(Mandatory)][string]$Key
     )
     try {
-        $builder = Join-Path $RepoRoot 'host' -AdditionalChildPath $HostFolder, "guest.$Key-service", 'New-VM.ps1'
+        $builder = Join-Path $RepoRoot 'host' -AdditionalChildPath $HostFolder, "guest.$Key-service", 'New-GuestVM.ps1'
         if (-not (Test-Path -LiteralPath $builder)) { return 0 }
-        return (Get-GuestBuilderMemoryMb -Text (Get-Content -Raw -LiteralPath $builder))
+        return (Get-GuestBuilderMemoryMiB -Text (Get-Content -Raw -LiteralPath $builder))
     } catch {
-        Write-Debug "Get-ServiceVMMemoryMb($HostFolder/$Key): $($_.Exception.Message)"
+        Write-Debug "Get-ServiceGuestMemoryMiB($HostFolder/$Key): $($_.Exception.Message)"
         return 0
     }
 }
@@ -2349,7 +2349,7 @@ function Select-SetupServiceVMKey {
     downloadAgentService.enabled as the config states it: $true/$false when the
     operator said so, $null when the key is absent. Unstated resolves by mode --
     on for a lab, off for a standalone host (start it by hand with
-    Start-DownloadAgentServiceVM.ps1 when wanted).
+    Start-DownloadAgentVM.ps1 when wanted).
 .OUTPUTS
     [string[]] roster keys.
 #>
@@ -2395,36 +2395,36 @@ function Get-ServiceVMMemoryVerdict {
     earlier setup that this one no longer starts still holds its memory, and is
     not in this sum -- the figure is about the plan, not a snapshot of the host.
 .PARAMETER Service
-    One row per service to be started, with Name (roster key) and MemoryMb.
-    MemoryMb of 0 means the size could not be read; those rows are named in the
+    One row per service to be started, with Name (roster key) and MemoryMiB.
+    MemoryMiB of 0 means the size could not be read; those rows are named in the
     message and make the total a floor rather than being guessed at.
-.PARAMETER HostMemoryMb
-    Installed physical memory, from Get-HostPhysicalMemoryMb. 0 when unknown.
+.PARAMETER HostMemoryMiB
+    Installed physical memory, from Get-HostPhysicalMemoryMiB. 0 when unknown.
 .OUTPUTS
-    [pscustomobject] Level, CommittedMb, ResidentMb, HostMemoryMb, RemainingMb,
+    [pscustomobject] Level, CommittedMb, ResidentMb, HostMemoryMiB, RemainingMb,
     ReserveMb, NeededMb, Message, Summary.
 #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][AllowEmptyCollection()][AllowNull()][pscustomobject[]]$Service,
-        [Parameter(Mandatory)][int]$HostMemoryMb
+        [Parameter(Mandatory)][int]$HostMemoryMiB
     )
     $rows      = @($Service | Where-Object { $_ -and $_.Name })
-    $known     = @($rows | Where-Object { [int]$_.MemoryMb -gt 0 })
-    $unsized   = @($rows | Where-Object { [int]$_.MemoryMb -le 0 } | ForEach-Object { [string]$_.Name })
+    $known     = @($rows | Where-Object { [int]$_.MemoryMiB -gt 0 })
+    $unsized   = @($rows | Where-Object { [int]$_.MemoryMiB -le 0 } | ForEach-Object { [string]$_.Name })
     $committed = 0
-    foreach ($row in $known) { $committed += [int]$row.MemoryMb }
+    foreach ($row in $known) { $committed += [int]$row.MemoryMiB }
     $resident  = [int][Math]::Round($committed * $script:ServiceVMResidentOverheadFactor)
     $reserve   = [int]$script:HostMemoryReserveMb
-    $remaining = [int]$HostMemoryMb - $resident
+    $remaining = [int]$HostMemoryMiB - $resident
     $needed    = $resident + $reserve
     $gb        = { param($mb) Format-YurunaOperatorMessage -Key 'automation.memory_size' -FormatValues ([double]$mb / 1024) -FormatBindings @{ size = '0:0.0' } }
 
     # The per-service breakdown is what makes the total checkable by hand -- and
     # is dropped for a single service, where it would only restate the total.
     $list = if ($known.Count -gt 1) {
-        ' (' + (($known | ForEach-Object { '{0} {1}' -f $_.Name, (& $gb ([int]$_.MemoryMb)) }) -join ', ') + ')'
+        ' (' + (($known | ForEach-Object { '{0} {1}' -f $_.Name, (& $gb ([int]$_.MemoryMiB)) }) -join ', ') + ')'
     } else { '' }
     # Named, not folded into the total. A service whose builder could not be read
     # still starts, so the figures are a floor and the operator is told which
@@ -2437,14 +2437,14 @@ function Get-ServiceVMMemoryVerdict {
         Level        = 'unknown'
         CommittedMb  = $committed
         ResidentMb   = $resident
-        HostMemoryMb = [int]$HostMemoryMb
+        HostMemoryMiB = [int]$HostMemoryMiB
         RemainingMb  = $remaining
         ReserveMb    = $reserve
         NeededMb     = $needed
         Message      = ''
         Summary      = ''
     }
-    if ($known.Count -eq 0 -or $HostMemoryMb -le 0) {
+    if ($known.Count -eq 0 -or $HostMemoryMiB -le 0) {
         $missing = if ($rows.Count -eq 0) { (Format-YurunaOperatorMessage -Key 'automation.operator_41fce0708182b250') }
                    elseif ($known.Count -eq 0) { (Format-YurunaOperatorMessage -Key 'automation.operator_1fde11cd758abf02' -Arguments @{ join = "$($unsized -join ', ')" }) }
                    else { (Format-YurunaOperatorMessage -Key 'automation.operator_00010ebe540ede32') }
@@ -2462,12 +2462,12 @@ function Get-ServiceVMMemoryVerdict {
     }
     if ($remaining -ge $reserve) {
         $verdict.Level   = 'ok'
-        $verdict.Message = (Format-YurunaOperatorMessage -Key 'automation.operator_4aff59adcc34fceb' -Arguments @{ count = $known.Count } -FormatValues ((& $gb $HostMemoryMb), $plan, $known.Count, (& $gb $committed), $list,
+        $verdict.Message = (Format-YurunaOperatorMessage -Key 'automation.operator_4aff59adcc34fceb' -Arguments @{ count = $known.Count } -FormatValues ((& $gb $HostMemoryMiB), $plan, $known.Count, (& $gb $committed), $list,
                             (& $gb $resident), (& $gb $remaining), $floorNote) -FormatBindings @{ hostMemoryMb = '0'; plan = '1'; committed = '3'; list = '4'; resident = '5'; remaining = '6'; floorNote = '7' })
         # Phrased without an article in front of the host size: the figure is
         # formatted at run time and '8.0 GB' would need 'an' where '32.0 GB'
         # needs 'a'.
-        $verdict.Summary = (Format-YurunaOperatorMessage -Key 'automation.operator_11aa67846cf16f87' -FormatValues ((& $gb $committed), (& $gb $HostMemoryMb), (& $gb $remaining)) -FormatBindings @{ committed = '0'; hostMemoryMb = '1'; remaining = '2' })
+        $verdict.Summary = (Format-YurunaOperatorMessage -Key 'automation.operator_11aa67846cf16f87' -FormatValues ((& $gb $committed), (& $gb $HostMemoryMiB), (& $gb $remaining)) -FormatBindings @{ committed = '0'; hostMemoryMb = '1'; remaining = '2' })
         return [pscustomobject]$verdict
     }
 
@@ -2478,7 +2478,7 @@ function Get-ServiceVMMemoryVerdict {
     $shared = @($rows | Where-Object { $_.Name -in @('stash', 'download-agent') })
     if (-not $isLab -and $shared.Count -gt 0) {
         $sharedMb = 0
-        foreach ($row in $shared) { $sharedMb += [int][Math]::Max(0, [int]$row.MemoryMb) }
+        foreach ($row in $shared) { $sharedMb += [int][Math]::Max(0, [int]$row.MemoryMiB) }
         $sharedSize = if ($sharedMb -gt 0) { " ($(& $gb $sharedMb))" } else { '' }
         # Named off the PLAN, not off the pair the setting is capable of dropping.
         # A run whose download agent is already switched off would otherwise be
@@ -2489,7 +2489,7 @@ function Get-ServiceVMMemoryVerdict {
         [void]$lever.Add((Format-YurunaOperatorMessage -Key 'automation.operator_a07107e65b3dc315' -Arguments @{ sharedNames = "$sharedNames"; count = $shared.Count; sharedSize = "$sharedSize" }))
     }
     if ($names -contains 'download-agent') {
-        $daMb = [int][Math]::Max(0, [int](@($rows | Where-Object { $_.Name -eq 'download-agent' })[0].MemoryMb))
+        $daMb = [int][Math]::Max(0, [int](@($rows | Where-Object { $_.Name -eq 'download-agent' })[0].MemoryMiB))
         $daSize = if ($daMb -gt 0) { " ($(& $gb $daMb))" } else { '' }
         [void]$lever.Add((Format-YurunaOperatorMessage -Key 'automation.operator_2cf639068f11200e' -Arguments @{ daSize = "$daSize" }))
     }
@@ -2500,20 +2500,20 @@ function Get-ServiceVMMemoryVerdict {
     $shortfall = if ($remaining -ge 0) {
         (Format-YurunaOperatorMessage -Key 'automation.operator_44b14d5da1878689' -FormatValues ((& $gb $remaining)) -FormatBindings @{ value = '0' })
     } else {
-        (Format-YurunaOperatorMessage -Key 'automation.operator_7564908a891ca5fd' -FormatValues ((& $gb $resident), (& $gb $HostMemoryMb), (& $gb ([Math]::Abs($remaining)))) -FormatBindings @{ resident = '0'; hostMemoryMb = '1'; remaining = '2' })
+        (Format-YurunaOperatorMessage -Key 'automation.operator_7564908a891ca5fd' -FormatValues ((& $gb $resident), (& $gb $HostMemoryMiB), (& $gb ([Math]::Abs($remaining)))) -FormatBindings @{ resident = '0'; hostMemoryMb = '1'; remaining = '2' })
     }
     $verdict.Level   = 'warn'
-    $verdict.Message = (Format-YurunaOperatorMessage -Key 'automation.operator_d79ea1202ce9e895' -Arguments @{ count = $known.Count } -FormatValues ($shortfall, (& $gb $HostMemoryMb), $plan, $known.Count, (& $gb $committed), $list,
+    $verdict.Message = (Format-YurunaOperatorMessage -Key 'automation.operator_d79ea1202ce9e895' -Arguments @{ count = $known.Count } -FormatValues ($shortfall, (& $gb $HostMemoryMiB), $plan, $known.Count, (& $gb $committed), $list,
                         (& $gb $resident), (& $gb $reserve), (& $gb $needed), $levers, $floorNote) -FormatBindings @{ shortfall = '0'; hostMemoryMb = '1'; plan = '2'; committed = '4'; list = '5'; resident = '6'; reserve = '7'; needed = '8'; levers = '9'; floorNote = '10' })
     $verdict.Summary = if ($remaining -ge 0) {
-        (Format-YurunaOperatorMessage -Key 'automation.operator_c61cf155a222f155' -FormatValues ((& $gb $committed), (& $gb $HostMemoryMb), (& $gb $remaining), (& $gb $reserve)) -FormatBindings @{ committed = '0'; hostMemoryMb = '1'; remaining = '2'; reserve = '3' })
+        (Format-YurunaOperatorMessage -Key 'automation.operator_c61cf155a222f155' -FormatValues ((& $gb $committed), (& $gb $HostMemoryMiB), (& $gb $remaining), (& $gb $reserve)) -FormatBindings @{ committed = '0'; hostMemoryMb = '1'; remaining = '2'; reserve = '3' })
     } else {
-        (Format-YurunaOperatorMessage -Key 'automation.operator_93fe53da38102f00' -FormatValues ((& $gb $committed), (& $gb $HostMemoryMb), (& $gb ([Math]::Abs($remaining)))) -FormatBindings @{ committed = '0'; hostMemoryMb = '1'; remaining = '2' })
+        (Format-YurunaOperatorMessage -Key 'automation.operator_93fe53da38102f00' -FormatValues ((& $gb $committed), (& $gb $HostMemoryMiB), (& $gb ([Math]::Abs($remaining)))) -FormatBindings @{ committed = '0'; hostMemoryMb = '1'; remaining = '2' })
     }
     return [pscustomobject]$verdict
 }
 
-function Get-HostPhysicalMemoryMb {
+function Get-HostPhysicalMemoryMiB {
 <#
 .SYNOPSIS
     Installed physical memory in MiB, or 0 when this host will not report it.
@@ -2561,7 +2561,7 @@ function Get-HostPhysicalMemoryMb {
             return 0
         }
     } catch {
-        Write-Debug "Get-HostPhysicalMemoryMb: $($_.Exception.Message)"
+        Write-Debug "Get-HostPhysicalMemoryMiB: $($_.Exception.Message)"
     }
     return 0
 }
@@ -3017,7 +3017,7 @@ function Invoke-BoundedNativeCommand {
     issued must not read as a tool that failed to answer.
 .OUTPUTS
     [hashtable] @{ ExitCode; StdOut; StdErr; TimedOut; Started; DrainTimedOut;
-    KillFailed; OutputTruncated; ElapsedMs; DeadlineExhausted; ProcessId;
+    KillFailed; OutputTruncated; ElapsedMs; DeadlineExhausted; ProcessID;
     StartError; StartWin32Error; CleanupPending; KillRequestedAtMs;
     KillTaskStatus; KillTaskSucceeded; ExitObserved }.
     Started is $false when the command could not be found or launched, or
@@ -3029,7 +3029,7 @@ function Invoke-BoundedNativeCommand {
     means the kill threw, or the child was not observed to exit before the
     cap. OutputTruncated means a stream was cut at MaxCapturedChars.
     DeadlineExhausted means nothing was launched because the shared deadline
-    had under one second left. ProcessId is the direct child's PID, 0 when
+    had under one second left. ProcessID is the direct child's PID, 0 when
     nothing started. StartError retains the launch exception detail, and
     StartWin32Error the system error code of a launch the system refused (0
     otherwise), so a caller can classify that refusal by its code.
@@ -3060,7 +3060,7 @@ function Invoke-BoundedNativeCommand {
     $result = @{
         ExitCode = -1; StdOut = ''; StdErr = ''; TimedOut = $false; Started = $false
         DrainTimedOut = $false; KillFailed = $false; OutputTruncated = $false; ElapsedMs = 0
-        DeadlineExhausted = $false; ProcessId = 0; StartError = ''; StartWin32Error = 0; CleanupPending = $false; OutputHandlerError = ''
+        DeadlineExhausted = $false; ProcessID = 0; StartError = ''; StartWin32Error = 0; CleanupPending = $false; OutputHandlerError = ''
         KillRequestedAtMs = -1L; KillTaskStatus = 'NotStarted'; KillTaskSucceeded = $false; ExitObserved = $false
     }
     $startedAtTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
@@ -3123,7 +3123,7 @@ function Invoke-BoundedNativeCommand {
         return $result
     }
     $result.Started   = $true
-    $result.ProcessId = [int]$proc.Id
+    $result.ProcessID = [int]$proc.Id
     $processStartTicks = 0L
     try { $processStartTicks = $proc.StartTime.ToUniversalTime().Ticks } catch { $null = $_ }
     # Closed rather than left open and empty: a child that reads stdin gets EOF
@@ -3172,7 +3172,7 @@ function Invoke-BoundedNativeCommand {
         try { $alreadyGone = $proc.HasExited } catch { $alreadyGone = $false }
         if (-not $alreadyGone) {
             $killThrew = $true
-            Write-Verbose "Invoke-BoundedNativeCommand: arming cleanup for '$resolved' (pid $($result.ProcessId)) failed: $($_.Exception.Message)"
+            Write-Verbose "Invoke-BoundedNativeCommand: arming cleanup for '$resolved' (pid $($result.ProcessID)) failed: $($_.Exception.Message)"
         }
     }
 
@@ -3288,7 +3288,7 @@ function Invoke-BoundedNativeCommand {
         # Tree enumeration may be the operation that stalled. An independently
         # opened, identity-checked handle can still stop the direct client.
         if (-not $exited -and $processStartTicks -gt 0) {
-            $null = [Yuruna.NativeCleanup]::KillDirect($result.ProcessId, $processStartTicks)
+            $null = [Yuruna.NativeCleanup]::KillDirect($result.ProcessID, $processStartTicks)
         }
     } else {
         # Reaching here without a kill means the loop only ended after the
@@ -3392,10 +3392,10 @@ function New-YurunaDeadline {
 
     The Child set carves phases out of one monotonic budget so no phase can
     outlive the whole: the child expires ReserveMilliseconds before its
-    parent, and no later than TotalMilliseconds from now when that is given.
+    parent, and no later than TotalMs from now when that is given.
     A child is never later than its parent and may already be expired; that
     is a zero remaining time, not an error. It inherits the parent's clock.
-.PARAMETER TotalMilliseconds
+.PARAMETER TotalMs
     Budget set: the budget from the current tick. Child set: an optional
     upper bound on the child's own length, measured from now.
 .PARAMETER ClockTicks
@@ -3416,7 +3416,7 @@ function New-YurunaDeadline {
     param(
         [Parameter(Mandatory, ParameterSetName = 'Budget')]
         [Parameter(ParameterSetName = 'Child')]
-        [ValidateRange(0, [long]::MaxValue)][long]$TotalMilliseconds,
+        [ValidateRange(0, [long]::MaxValue)][long]$TotalMs,
         [Parameter(ParameterSetName = 'Budget')][scriptblock]$ClockTicks,
         [Parameter(Mandatory, ParameterSetName = 'Child')]
         [ValidateScript({ $null -ne $_.PSObject.Properties['ExpiryTick'] })]
@@ -3427,15 +3427,15 @@ function New-YurunaDeadline {
     if ($PSCmdlet.ParameterSetName -eq 'Child') {
         $clock  = if ($Parent.ClockTicks) { $Parent.ClockTicks } else { { [Environment]::TickCount64 } }
         $expiry = Get-YurunaSaturatedTick -Base ([long]$Parent.ExpiryTick) -Offset (-$ReserveMilliseconds)
-        if ($PSBoundParameters.ContainsKey('TotalMilliseconds')) {
+        if ($PSBoundParameters.ContainsKey('TotalMs')) {
             $now = [long](& $clock)
-            $expiry = [Math]::Min($expiry, (Get-YurunaSaturatedTick -Base $now -Offset $TotalMilliseconds))
+            $expiry = [Math]::Min($expiry, (Get-YurunaSaturatedTick -Base $now -Offset $TotalMs))
         }
         return New-YurunaDeadlineFromExpiry -ExpiryTick $expiry -ClockTicks $clock
     }
     $clock = if ($ClockTicks) { $ClockTicks } else { { [Environment]::TickCount64 } }
     $now = [long](& $clock)
-    return New-YurunaDeadlineFromExpiry -ExpiryTick (Get-YurunaSaturatedTick -Base $now -Offset $TotalMilliseconds) -ClockTicks $clock
+    return New-YurunaDeadlineFromExpiry -ExpiryTick (Get-YurunaSaturatedTick -Base $now -Offset $TotalMs) -ClockTicks $clock
 }
 
 function New-YurunaDeadlineFromExpiry {
@@ -3586,7 +3586,7 @@ function Wait-YurunaDeadlineInterval {
     return ((Get-YurunaDeadlineRemainingMs -Deadline $Deadline) -gt 0)
 }
 
-function Get-YurunaPlatformName {
+function Get-YurunaOSName {
 <#
 .SYNOPSIS
     The current OS as the lowercase platform token the private-state and
@@ -3602,7 +3602,7 @@ function Get-YurunaPlatformName {
     return 'linux'
 }
 
-function Get-YurunaIoFailureKind {
+function Get-YurunaIOFailureKind {
 <#
 .SYNOPSIS
     Classify a file-system exception into the small set of outcomes a caller
@@ -3641,7 +3641,7 @@ function Get-YurunaIoFailureKind {
         [Parameter(Mandatory)][ValidateNotNull()][System.Exception]$Exception,
         [ValidateSet('linux', 'macos', 'windows')][string]$Platform
     )
-    if (-not $Platform) { $Platform = Get-YurunaPlatformName }
+    if (-not $Platform) { $Platform = Get-YurunaOSName }
     $current = $Exception
     for ($depth = 0; $depth -lt 16; $depth++) {
         $inner = $null
@@ -3791,7 +3791,7 @@ function Test-YurunaPathWithin {
         [Parameter(Mandatory)][string]$Container,
         [ValidateSet('linux', 'macos', 'windows')][string]$Platform
     )
-    if (-not $Platform) { $Platform = Get-YurunaPlatformName }
+    if (-not $Platform) { $Platform = Get-YurunaOSName }
     $comparison = if ($Platform -eq 'linux') { [StringComparison]::Ordinal } else { [StringComparison]::OrdinalIgnoreCase }
     $separators = [char[]]@([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
     $p = $Path.TrimEnd($separators)
@@ -3828,7 +3828,7 @@ function Get-YurunaPathDriveInfo {
     try {
         $canonical = Resolve-YurunaCanonicalPath -Path $Path
         if (-not $canonical.Resolved) { return [pscustomobject]$record }
-        $platform = Get-YurunaPlatformName
+        $platform = Get-YurunaOSName
         $best = $null
         foreach ($drive in [System.IO.DriveInfo]::GetDrives()) {
             $name = [string]$drive.Name
@@ -3909,7 +3909,7 @@ function Get-YurunaPathOwnerID {
         [ValidateRange(1, 60)][int]$TimeoutSeconds = 5,
         [ValidateSet('linux', 'macos', 'windows')][string]$Platform
     )
-    if (-not $Platform) { $Platform = Get-YurunaPlatformName }
+    if (-not $Platform) { $Platform = Get-YurunaOSName }
     $present = [System.IO.Directory]::Exists($Path) -or [System.IO.File]::Exists($Path) -or
         [bool]([System.IO.FileInfo]::new($Path).LinkTarget)
     if (-not $present) { return [pscustomobject]@{ Resolved = $false; OwnerId = $null; Reason = 'not-found' } }
@@ -3977,7 +3977,7 @@ function Get-YurunaCurrentOwnerID {
             $record.OwnerId  = [string]$identity.User.Value
             $record.UserName = [string]$identity.Name
             $record.IsRoot   = ($record.OwnerId -eq 'S-1-5-18')
-            $record.Elevated = [bool](Test-IsAdministrator)
+            $record.Elevated = [bool](Test-AdministratorAccess)
             $record.Resolved = $true
             $record.Reason   = 'ok'
         } catch {
@@ -4037,7 +4037,7 @@ function Get-YurunaPasswdHome {
         [ValidateSet('linux', 'macos', 'windows')][string]$Platform,
         [ValidateRange(1, 60)][int]$TimeoutSeconds = 15
     )
-    if (-not $Platform) { $Platform = Get-YurunaPlatformName }
+    if (-not $Platform) { $Platform = Get-YurunaOSName }
     if ($Platform -eq 'windows') {
         $profileDir = [Environment]::GetFolderPath('UserProfile')
         if ([string]::IsNullOrWhiteSpace($profileDir)) { return $null }
@@ -4141,7 +4141,7 @@ function Test-YurunaUserPrivateGroup {
         [ValidateSet('linux', 'macos', 'windows')][string]$Platform,
         [ValidateRange(1, 60)][int]$TimeoutSeconds = 5
     )
-    if (-not $Platform) { $Platform = Get-YurunaPlatformName }
+    if (-not $Platform) { $Platform = Get-YurunaOSName }
     if ($Platform -ne 'linux') { return $false }
     $userName = [string]$CurrentOwner.UserName
     if (-not $CurrentOwner.Resolved -or [string]::IsNullOrEmpty($userName) -or $GroupID -notmatch '^\d+$') {
@@ -4234,7 +4234,7 @@ function Confirm-YurunaPrivateDirectory {
                 # interval in which group or other users can enter.
                 $null = [IO.Directory]::CreateDirectory($Path, $ownerOnly)
             }
-        } catch { $result.Reason = 'create-failed'; $result.IoKind = Get-YurunaIoFailureKind $_.Exception; return [pscustomobject]$result }
+        } catch { $result.Reason = 'create-failed'; $result.IoKind = Get-YurunaIOFailureKind $_.Exception; return [pscustomobject]$result }
     }
     # A new DirectoryInfo sees provider state afresh. A short visibility lag
     # after creation can make an immediate Exists check say false.
@@ -4281,7 +4281,7 @@ function Confirm-YurunaPrivateDirectory {
                 }
                 if ($mode -ne $ownerOnly) { $result.Reason = 'permission-failed'; return [pscustomobject]$result }
             }
-        } catch { $result.Reason = 'permission-failed'; $result.IoKind = Get-YurunaIoFailureKind $_.Exception; return [pscustomobject]$result }
+        } catch { $result.Reason = 'permission-failed'; $result.IoKind = Get-YurunaIOFailureKind $_.Exception; return [pscustomobject]$result }
     }
     $result.Resolved = $true; $result.Reason = 'ok'
     return [pscustomobject]$result
@@ -4394,7 +4394,7 @@ function Move-YurunaLegacyPrivateStateRoot {
             }
         }
     } catch {
-        return (& $refuse 'migration-pending' (Get-YurunaIoFailureKind -Exception $_.Exception))
+        return (& $refuse 'migration-pending' (Get-YurunaIOFailureKind -Exception $_.Exception))
     }
 
     $handles = [System.Collections.Generic.List[IO.FileStream]]::new()
@@ -4415,7 +4415,7 @@ function Move-YurunaLegacyPrivateStateRoot {
                 # Only a creating resolve reaches the lock probe, so the
                 # operator always sees which process to stop.
                 Write-Warning (Format-YurunaOperatorMessage -Key 'automation.private_state_migration_lock_held' -Arguments @{ legacy = $legacy; lockFile = $lockFile })
-                return (& $refuse 'migration-pending' (Get-YurunaIoFailureKind -Exception $_.Exception))
+                return (& $refuse 'migration-pending' (Get-YurunaIOFailureKind -Exception $_.Exception))
             }
         }
 
@@ -4507,7 +4507,7 @@ function Move-YurunaLegacyPrivateStateRoot {
         [IO.Directory]::Move($legacy, $Root)
     } catch {
         Write-Verbose "Move-YurunaLegacyPrivateStateRoot: '$legacy' was not moved: $($_.Exception.Message)"
-        return (& $refuse 'migration-pending' (Get-YurunaIoFailureKind -Exception $_.Exception))
+        return (& $refuse 'migration-pending' (Get-YurunaIOFailureKind -Exception $_.Exception))
     } finally {
         & $release
     }
@@ -4618,7 +4618,7 @@ function Get-YurunaPrivateStateRoot {
         FileSystem = $null; DriveType = $null; OwnerVerified = $false
         HomeVerified = if ($VerifyHome) { 'unverified' } else { 'not-requested' }
     }
-    $platform = Get-YurunaPlatformName
+    $platform = Get-YurunaOSName
     $createAllowed = -not ($NoCreate -or (Test-YurunaCallerWhatIf -Cmdlet $PSCmdlet))
     $homeDir = if ($PSBoundParameters.ContainsKey('HomePath')) { $HomePath } else { $HOME }
     if ([string]::IsNullOrWhiteSpace($homeDir)) {
@@ -4699,7 +4699,7 @@ function Get-YurunaPrivateStateRoot {
         try {
             $parentMode = [System.IO.File]::GetUnixFileMode($stateDir)
         } catch {
-            $record.IoKind = Get-YurunaIoFailureKind -Exception $_.Exception
+            $record.IoKind = Get-YurunaIOFailureKind -Exception $_.Exception
             $record.Reason = 'parent-untrusted'
             return [pscustomobject]$record
         }
@@ -4802,7 +4802,7 @@ function Get-YurunaPrivateStatePath {
 
     $record = [ordered]@{}
     foreach ($property in $root.PSObject.Properties) { $record[$property.Name] = $property.Value }
-    $platform = Get-YurunaPlatformName
+    $platform = Get-YurunaOSName
     $directory = $root.Path
     $canonicalDirectory = $root.CanonicalPath
     $fail = {
@@ -4979,7 +4979,7 @@ function Invoke-YurunaTcpProbeSet {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Target,
-        [Parameter(Mandatory)][ValidateRange(0, 600000)][int]$TimeoutMilliseconds
+        [Parameter(Mandatory)][ValidateRange(0, 600000)][int]$TimeoutMs
     )
     $outcome = @{}
     $pending = [System.Collections.Generic.List[object]]::new()
@@ -4989,7 +4989,7 @@ function Invoke-YurunaTcpProbeSet {
             $address = [string]$t.Address
             $port = [int]$t.Port
             if ([string]::IsNullOrWhiteSpace($address) -or $port -le 0 -or $port -gt 65535) { $outcome[$id] = 'no-address'; continue }
-            if ($TimeoutMilliseconds -le 0) { $outcome[$id] = 'timeout'; continue }
+            if ($TimeoutMs -le 0) { $outcome[$id] = 'timeout'; continue }
             $client = [System.Net.Sockets.TcpClient]::new()
             try {
                 $ip = $null
@@ -5002,7 +5002,7 @@ function Invoke-YurunaTcpProbeSet {
         }
         if ($pending.Count -gt 0) {
             $tasks = [System.Threading.Tasks.Task[]]@($pending | ForEach-Object { $_.Task })
-            try { $null = [System.Threading.Tasks.Task]::WaitAll($tasks, $TimeoutMilliseconds) } catch { $null = $_ }
+            try { $null = [System.Threading.Tasks.Task]::WaitAll($tasks, $TimeoutMs) } catch { $null = $_ }
             foreach ($entry in $pending) {
                 $status = $entry.Task.Status
                 $outcome[$entry.Id] = if ($status -eq [System.Threading.Tasks.TaskStatus]::RanToCompletion -and $entry.Client.Connected) { 'answered' }
@@ -5241,7 +5241,7 @@ function Get-YurunaRuntimeIpcEntry {
     .SYNOPSIS
         Parse one temp-folder entry name as a .NET runtime IPC entry.
     .OUTPUTS
-        [pscustomobject] @{ Kind; ProcessId; Key; ProcessName } or $null for
+        [pscustomobject] @{ Kind; ProcessID; Key; ProcessName } or $null for
         any other name. Key is the owner's start-time key from the name, or
         $null for the PowerShell host pipe, whose name carries a different
         encoding but ends with the owner's process name instead.
@@ -5256,7 +5256,7 @@ function Get-YurunaRuntimeIpcEntry {
         if (-not [int]::TryParse($match.Groups['pid'].Value, [ref]$processID) -or $processID -le 0) { return $null }
         $key = if ($match.Groups['key'].Success) { $match.Groups['key'].Value } else { $null }
         $processName = if ($match.Groups['name'].Success) { $match.Groups['name'].Value } else { $null }
-        return [pscustomobject]@{ Kind = $kind; ProcessId = $processID; Key = $key; ProcessName = $processName }
+        return [pscustomobject]@{ Kind = $kind; ProcessID = $processID; Key = $key; ProcessName = $processName }
     }
     return $null
 }
@@ -5296,7 +5296,7 @@ function Get-YurunaRuntimeIpcOwnerState {
         [string]$ProcRoot = '/proc',
         [ValidateSet('linux', 'macos', 'windows')][string]$Platform
     )
-    if (-not $Platform) { $Platform = Get-YurunaPlatformName }
+    if (-not $Platform) { $Platform = Get-YurunaOSName }
     if ($Platform -eq 'linux') {
         $statPath = [System.IO.Path]::Combine($ProcRoot, "$ProcessID", 'stat')
         if (-not [System.IO.File]::Exists($statPath)) {
@@ -5402,7 +5402,7 @@ function Remove-YurunaOrphanedRuntimeIpc {
         [string]$ProcRoot = '/proc',
         [ValidateSet('linux', 'macos', 'windows')][string]$Platform
     )
-    if (-not $Platform) { $Platform = Get-YurunaPlatformName }
+    if (-not $Platform) { $Platform = Get-YurunaOSName }
     $summary = [ordered]@{
         Applicable = ($Platform -ne 'windows'); Examined = 0; Removed = 0; KeptAlive = 0
         SkippedForeign = 0; Failed = 0; ByKind = [ordered]@{}; Roots = [string[]]@()
@@ -5431,7 +5431,7 @@ function Remove-YurunaOrphanedRuntimeIpc {
             # A regular file or directory under one of these names is not the
             # runtime's, whatever it is called.
             if ([string]$stat.ItemType -notin @('NamedPipe', 'Socket')) { $summary.SkippedForeign++; continue }
-            if ((Get-YurunaRuntimeIpcOwnerState -ProcessID $entry.ProcessId -Key $entry.Key -ProcessName $entry.ProcessName -ProcRoot $ProcRoot -Platform $Platform) -ne 'dead') {
+            if ((Get-YurunaRuntimeIpcOwnerState -ProcessID $entry.ProcessID -Key $entry.Key -ProcessName $entry.ProcessName -ProcRoot $ProcRoot -Platform $Platform) -ne 'dead') {
                 $summary.KeptAlive++
                 continue
             }
@@ -5464,15 +5464,15 @@ $script:YurunaStaleTempPattern = [ordered]@{
     'dhcp-capture'          = @{ Pattern = '^yuruna-dhcp-.+\.(?:etl|pcap)$'; Source = 'host/windows.hyper-v/modules/Yuruna.Host.psm1'; Literal = 'yuruna-dhcp-' }
     # A bounded Hyper-V call's request, left behind when its caller was killed
     # before the child read and deleted it.
-    'hyperv-call'           = @{ Pattern = '^yuruna-hyperv-call-[0-9a-f]{32}\.xml$'; Source = 'host/windows.hyper-v/modules/Yuruna.Host.LifecycleHelpers.ps1'; Literal = 'yuruna-hyperv-call-' }
+    'hyperv-call'           = @{ Pattern = '^yuruna-hyperv-call-[0-9a-f]{32}\.xml$'; Source = 'host/windows.hyper-v/modules/Import-LifecycleHelper.ps1'; Literal = 'yuruna-hyperv-call-' }
     'squid-ca'              = @{ Pattern = '^yuruna-squid-ca(?:-[0-9a-f]{32})?\.pem$'; Source = 'host/modules/Yuruna.HostDownload.psm1'; Literal = 'yuruna-squid-ca-' }
-    'status-bounce'         = @{ Pattern = '^yuruna-status-bounce-\d+\.log(?:\.out|\.err)?$'; Source = 'test/modules/Test.ConfigServiceSync.psm1'; Literal = 'yuruna-status-bounce-' }
-    'host-performance'      = @{ Pattern = '^yuruna-host-performance-\d{8}T\d{6}Z-[0-9a-f]{32}$'; Source = 'automation/Collect-HostPerformance.ps1'; Literal = 'yuruna-host-performance-' }
+    'status-bounce'         = @{ Pattern = '^yuruna-status-bounce-\d+\.log(?:\.out|\.err)?$'; Source = 'test/modules/Test.HostConfigSync.psm1'; Literal = 'yuruna-status-bounce-' }
+    'host-performance'      = @{ Pattern = '^yuruna-host-performance-\d{8}T\d{6}Z-[0-9a-f]{32}$'; Source = 'automation/Export-HostPerformanceEvidence.ps1'; Literal = 'yuruna-host-performance-' }
     'preflight-sidecar'     = @{ Pattern = '^yuruna-preflight-[0-9a-f]{32}\.json$'; Source = 'test/modules/Test.ConfigPreflight.psm1'; Literal = 'yuruna-preflight-' }
     'execpolicy-log'        = @{ Pattern = '^yuruna-execpolicy-.+-\d+\.log$'; Source = 'test/New-LocalTestUser.ps1'; Literal = 'yuruna-execpolicy-' }
-    'move-cache-askpass'    = @{ Pattern = '^yuruna-move-cache-[0-9a-f]{32}$'; Source = 'test/service/Move-CachingProxyService.ps1'; Literal = 'yuruna-move-cache-' }
+    'move-cache-askpass'    = @{ Pattern = '^yuruna-move-cache-[0-9a-f]{32}$'; Source = 'test/service/Move-SquidCache.ps1'; Literal = 'yuruna-move-cache-' }
     'gpg-home'              = @{ Pattern = '^yuruna-gpg-[0-9a-f]{32}$'; Source = 'host/modules/Yuruna.Image.psm1'; Literal = 'yuruna-gpg-' }
-    'installer-copy'        = @{ Pattern = '^yuruna-windows-hyper-v-[0-9a-f]{32}\.ps1$'; Source = 'install/windows.hyper-v.ps1'; Literal = 'yuruna-windows-hyper-v-' }
+    'installer-copy'        = @{ Pattern = '^yuruna-windows-hyper-v-[0-9a-f]{32}\.ps1$'; Source = 'install/Install-YurunaHyperVHost.ps1'; Literal = 'yuruna-windows-hyper-v-' }
     # tapOn's doubled copy of a frame, left behind when its process was
     # killed before the finally that removes it ran.
     'tapon-frame'           = @{ Pattern = '^yuruna-tapon-[0-9a-f]{32}\.png$'; Source = 'test/modules/Test.SequenceEngine.psm1'; Literal = 'yuruna-tapon-' }
@@ -5486,11 +5486,11 @@ $script:YurunaStaleTempPattern = [ordered]@{
     'go-stage'              = @{ Pattern = '^yuruna-gotest-[0-9a-f]{32}$'; Source = 'tools/Invoke-GoTest.ps1'; Literal = 'yuruna-gotest-' }
     'go-test-temp'          = @{ Pattern = '^yrn-go-[0-9a-f]{12}$'; Source = 'tools/Invoke-GoTest.ps1'; Literal = 'yrn-go-' }
     'lint-batch'            = @{ Pattern = '^yuruna-lint-[0-9a-f]{32}$'; Source = 'tools/Invoke-Lint.ps1'; Literal = 'yuruna-lint-' }
-    'a11y-profile'          = @{ Pattern = '^yuruna-a11y-[0-9a-f]{12}$'; Source = 'tools/Invoke-A11yCheck.ps1'; Literal = 'yuruna-a11y-' }
+    'a11y-profile'          = @{ Pattern = '^yuruna-a11y-[0-9a-f]{12}$'; Source = 'tools/Invoke-AccessibilityCheck.ps1'; Literal = 'yuruna-a11y-' }
     'browser-profile'       = @{ Pattern = '^yuruna-browser-profile-[0-9a-f]{32}$'; Source = 'test/modules/Test.Assert.psm1'; Literal = 'yuruna-browser-profile' }
     'parser-test'           = @{ Pattern = '^yrn-(?:parser-follow|parser-missing|truncate)-\d+$'; Source = 'test/extension/caching-proxy-parser-service/main_linux_test.go'; Literal = 'yrn-parser-follow-' }
     'project-map-test'      = @{ Pattern = '^yuruna-project-map-[0-9a-f]{32}$'; Source = 'test/modules/Test.ProjectLocaleMap.Tests.ps1'; Literal = 'yuruna-project-map' }
-    'dlagent-test'          = @{ Pattern = '^yrn-dlagent(?:-client)?-\d+$'; Source = 'test/modules/Test.DownloadAgentService.Tests.ps1'; Literal = 'yrn-dlagent-client-' }
+    'dlagent-test'          = @{ Pattern = '^yrn-dlagent(?:-client)?-\d+$'; Source = 'test/modules/Test.DownloadAgent.Tests.ps1'; Literal = 'yrn-dlagent-client-' }
     'configpreflight-test'  = @{ Pattern = '^yuruna-configpreflight-[0-9a-f]{32}$'; Source = 'test/modules/Test.ConfigPreflight.Tests.ps1'; Literal = 'yuruna-configpreflight' }
     'image-test'            = @{ Pattern = '^yuruna-image-test-[0-9a-f]{32}$'; Source = 'host/modules/Yuruna.Image.Tests.ps1'; Literal = 'yuruna-image-test' }
     'non-destructive-test'  = @{ Pattern = '^yuruna-non-destructive-[0-9a-f]{32}$'; Source = 'test/modules/Test.HostServiceNonDestructive.Tests.ps1'; Literal = 'yuruna-non-destructive' }
@@ -5718,7 +5718,7 @@ function New-YurunaVirtualizationStartResult {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [ValidateSet('started', 'already-running', 'refused', 'failed', 'unknown', 'unavailable', 'preview', '')][string]$Outcome = '',
         [AllowEmptyString()][string]$Reason = '',
         [Parameter(Mandatory)][string]$Layout,
@@ -5740,7 +5740,7 @@ function New-YurunaVirtualizationStartResult {
     return [pscustomobject]@{
         PSTypeName    = 'Yuruna.VirtualizationStartResult'
         schemaVersion = 1
-        hostType      = $HostType
+        hostPlatform      = $HostPlatform
         outcome       = $Outcome
         reason        = $Reason
         layout        = $Layout
@@ -5750,7 +5750,7 @@ function New-YurunaVirtualizationStartResult {
     }
 }
 
-function Test-Utf8TextByte {
+function Get-Utf8TextIssue {
     <#
     .SYNOPSIS
         Returns encoding, normalization, control, and bidi-balance problems.
@@ -5850,7 +5850,7 @@ function New-YurunaVirtualizationProbeRecord {
     .SYNOPSIS
         Build the common probe schema from driver evidence and a sanitized diagnostic.
     .DESCRIPTION
-        The one builder of the record every driver's Test-VirtualizationResponsive
+        The one builder of the record every driver's Invoke-VirtualizationProbe
         returns and the repair worker synthesizes. Its consumers branch on the
         state and the reason, so both are checked here: a state outside the three
         the schema names, or a reason that is not a lowercase token, is a driver
@@ -5861,7 +5861,7 @@ function New-YurunaVirtualizationProbeRecord {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][ValidateSet('Responsive', 'Unresponsive', 'Undetermined')][string]$State,
         [Parameter(Mandatory)][ValidatePattern('^[a-z][a-z0-9-]{0,63}$', Options = 'None')][string]$Reason,
         [bool]$Started,
@@ -5877,7 +5877,7 @@ function New-YurunaVirtualizationProbeRecord {
     return [pscustomobject]@{
         PSTypeName        = 'Yuruna.VirtualizationProbe'
         schemaVersion     = 1
-        hostType          = $HostType
+        hostPlatform          = $HostPlatform
         state             = $State
         reason            = $Reason
         started           = $Started
@@ -5897,4 +5897,4 @@ function New-YurunaVirtualizationProbeRecord {
 # operator's own SUDO_PROMPT is kept.
 if (-not $env:SUDO_PROMPT) { $env:SUDO_PROMPT = Get-YurunaSudoPrompt }
 
-Export-ModuleMember -Function New-YurunaVirtualizationProbeRecord, Save-YurunaHostProxyBackup, Read-YurunaHostProxyBackup, Remove-YurunaHostProxyBackup, ConvertFrom-YurunaPemCertificate, Test-Utf8TextByte, Test-YurunaServiceHealth, Invoke-YurunaTcpProbeSet, Get-YurunaProcessIdentityLiveness, Get-YurunaProcessStartUtc, Test-YurunaPidFileLockLive, Enter-YurunaPidFileLock, Exit-YurunaPidFileLock, Get-YurunaPlatformName, Format-YurunaVirtualizationProbeDiagnostic, New-YurunaVirtualizationStartAction, New-YurunaVirtualizationStartResult, New-YurunaTimestampedBackup, Get-HostProxyBackupPath, ConvertTo-ProxyHostPort, Get-PortMapStatePath, Test-IsAdministrator, Get-PwshApplicationPath, Get-SudoPwshArgumentList, Get-YurunaSudoPrompt, Write-YurunaSudoNotice, Request-YurunaSudoAuthorization, Invoke-YurunaSudo, Test-YurunaSudoRefusal, Test-YurunaCanPrompt, Assert-YurunaPromptable, Get-CachingProxyServicePort, Get-CachingProxyMemoryProfile, Test-Ipv4Address, Test-Ipv6Address, Format-IPUrlHost, Test-IPAddress, Select-YurunaRoutableAddress, ConvertTo-Sha512CryptHash, Get-YurunaGitInstallRoot, Get-YurunaHostDataRoot, ConvertTo-YurunaMacAddress, Get-YurunaHostMacSeed, Get-YurunaGuestMacAddress, Test-YurunaGuestMacMatchesName, Resolve-YurunaRenameMac, Register-YurunaRenameMac, ConvertTo-Ipv4UInt32, Get-HostIpv4Subnet, Get-Ipv4OnLinkVerdict, Get-PoolFacingIpv4Segment, Get-Ipv4PoolSegmentVerdict, Test-TcpConnectOutcome, Get-TcpOutcomeExplanation, Select-DhcpLeaseIPAddress, Select-StaleDhcpLeaseBlock, Remove-DhcpLeaseBlockText, Get-UtmGuestSeedHostname, ConvertTo-MemoryStartupBytes, Get-GuestBuilderMemoryMb, Get-ServiceVMMemoryMb, Select-SetupServiceVMKey, Get-ServiceVMMemoryVerdict, Get-HostPhysicalMemoryMb, Select-NameByPrefix, Get-YurunaServiceVMName, Test-YurunaSyzygyServiceVMName, Invoke-BoundedNativeCommand, Get-BoundedNativeOutputLine, Test-BoundedNativeResultComplete, New-YurunaDeadline, New-YurunaDeadlineFromExpiry, Get-YurunaDeadlineRemainingMs, Test-YurunaDeadlineExpired, Get-YurunaDeadlineBoundedSeconds, Wait-YurunaDeadlineInterval, Get-YurunaIoFailureKind, Get-YurunaTempRoot, Get-YurunaRuntimeIpcEntry, Get-YurunaRuntimeIpcOwnerState, Test-YurunaProcessNameMatch, Remove-YurunaOrphanedRuntimeIpc, Test-YurunaPowerShellTranscriptFile, Remove-YurunaStaleTempEntry, Get-YurunaStaleTempPattern, Resolve-YurunaCanonicalPath, Get-YurunaPathDriveInfo, Get-YurunaPathOwnerID, Get-YurunaCurrentOwnerID, Get-YurunaPrivateStateRoot, Get-YurunaPrivateStatePath, Get-YurunaGuestChannelKey, Get-YurunaGuestChannelProof
+Export-ModuleMember -Function New-YurunaVirtualizationProbeRecord, Save-YurunaHostProxyBackup, Read-YurunaHostProxyBackup, Remove-YurunaHostProxyBackup, ConvertFrom-YurunaPemCertificate, Get-Utf8TextIssue, Test-YurunaServiceHealth, Invoke-YurunaTcpProbeSet, Get-YurunaProcessIdentityLiveness, Get-YurunaProcessStartUtc, Test-YurunaPidFileLockLive, Enter-YurunaPidFileLock, Exit-YurunaPidFileLock, Get-YurunaOSName, Format-YurunaVirtualizationProbeDiagnostic, New-YurunaVirtualizationStartAction, New-YurunaVirtualizationStartResult, New-YurunaTimestampedBackup, Get-HostProxyBackupPath, ConvertTo-ProxyHostPort, Get-PortMapStatePath, Test-AdministratorAccess, Get-PwshApplicationPath, Get-SudoPwshArgumentList, Get-YurunaSudoPrompt, Write-YurunaSudoNotice, Request-YurunaSudoAuthorization, Invoke-YurunaSudo, Test-YurunaSudoRefusal, Test-YurunaCanPrompt, Assert-YurunaPromptable, Get-CachingProxyServicePort, Get-CachingProxyMemoryProfile, Test-IPv4Address, Test-Ipv6Address, Format-IPUrlHost, Test-IPAddress, Select-YurunaRoutableAddress, ConvertTo-Sha512CryptHash, Get-YurunaGitInstallRoot, Get-YurunaHostDataRoot, ConvertTo-YurunaMacAddress, Get-YurunaHostMacSeed, Get-YurunaGuestMacAddress, Test-YurunaGuestMacMatchesName, Resolve-YurunaRenameMac, Register-YurunaRenameMac, ConvertTo-IPv4UInt32, Get-HostIPv4Subnet, Get-IPv4OnLinkVerdict, Get-PoolFacingIpv4Segment, Get-IPv4PoolSegmentVerdict, Get-TcpConnectionOutcome, Get-TcpOutcomeExplanation, Select-DhcpLeaseIPAddress, Select-StaleDhcpLeaseBlock, Remove-DhcpLeaseBlockText, Get-UtmGuestSeedHostname, ConvertTo-MemoryStartupBytes, Get-GuestBuilderMemoryMiB, Get-ServiceGuestMemoryMiB, Select-SetupServiceVMKey, Get-ServiceVMMemoryVerdict, Get-HostPhysicalMemoryMiB, Select-NameByPrefix, Get-YurunaServiceVMName, Test-YurunaSyzygyServiceVMName, Invoke-BoundedNativeCommand, Get-BoundedNativeOutputLine, Test-BoundedNativeResultComplete, New-YurunaDeadline, New-YurunaDeadlineFromExpiry, Get-YurunaDeadlineRemainingMs, Test-YurunaDeadlineExpired, Get-YurunaDeadlineBoundedSeconds, Wait-YurunaDeadlineInterval, Get-YurunaIOFailureKind, Get-YurunaTempRoot, Get-YurunaRuntimeIpcEntry, Get-YurunaRuntimeIpcOwnerState, Test-YurunaProcessNameMatch, Remove-YurunaOrphanedRuntimeIpc, Test-YurunaPowerShellTranscriptFile, Remove-YurunaStaleTempEntry, Get-YurunaStaleTempPattern, Resolve-YurunaCanonicalPath, Get-YurunaPathDriveInfo, Get-YurunaPathOwnerID, Get-YurunaCurrentOwnerID, Get-YurunaPrivateStateRoot, Get-YurunaPrivateStatePath, Get-YurunaGuestChannelKey, Get-YurunaGuestChannelProof

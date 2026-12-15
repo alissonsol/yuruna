@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a887fd-7c8d-47f1-9a01-ca5c0ab67d4a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -176,7 +176,7 @@ Describe 'Test.Provenance' {
             $e   = Get-ProvenanceEmission -BaseImagePath $img
             Assert-Equal -Expected 1 -Actual $e.Warnings.Count
             Assert-Equal -Expected 'base image provenance file not present' -Actual $e.Warnings[0] `
-                -Because 'the "file" wording is what tells the operator Get-Image.ps1 never wrote a sidecar'
+                -Because 'the "file" wording is what tells the operator Initialize-GuestImage.ps1 never wrote a sidecar'
             Assert-Equal -Expected 0 -Actual $e.Information.Count -Because 'no Provenance: line when there is nothing to report'
         }
 
@@ -195,6 +195,16 @@ Describe 'Test.Provenance' {
             Assert-Equal -Expected 1 -Actual $e.Warnings.Count
             Assert-Equal -Expected 'base image provenance not present' -Actual $e.Warnings[0]
             Assert-Equal -Expected 0 -Actual $e.Information.Count -Because 'a blank url must never be emitted as "Provenance: "'
+        }
+
+        It 'keeps credentials and temporary download parameters out of the transcript and guest status' {
+            $url = 'https://user:secret@cdn.example.test:8443/images/Win11_ARM64.iso?sig=private#session'
+            $img = New-ImageFixture -Root $script:provRoot -ImageName 'signed.iso' -SidecarLine @('Win11_ARM64.iso', $url)
+            $e = Get-ProvenanceEmission -BaseImagePath $img
+            $e.Information | Should -BeExactly 'Provenance: https://cdn.example.test:8443/images/Win11_ARM64.iso'
+            $provenance = Get-BaseImageProvenance -BaseImagePath $img
+            $provenance.Url | Should -BeExactly 'https://cdn.example.test:8443/images/Win11_ARM64.iso'
+            (Get-Content -LiteralPath $provenance.ProvenancePath)[1] | Should -BeExactly $url
         }
 
         It 'emits the url on the information stream so it lands in the transcript at the default logLevel' {

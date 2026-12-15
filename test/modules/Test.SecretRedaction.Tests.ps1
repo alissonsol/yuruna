@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42dda4ab-eeef-4463-b75b-b245fb068a0f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -116,8 +116,8 @@ Describe 'a workload deployment whose command carries a secret' {
     It 'writes the secret to no tool log, console line or failure record' {
         $all = @(InModuleScope Yuruna.Workload -Parameters @{ Root = $script:Root; Secret = $script:Secret } {
             $deployment = @{ kubectl = 'create secret generic registry --from-literal=password=${env:registryPassword}' }
-            Invoke-WorkloadToolDeployment -kind (Resolve-YurunaDeploymentKind -Deployment $deployment) -project_root $Root `
-                -config_subfolder 'lab' -contextName 'fixture-context' -deployment $deployment `
+            Invoke-WorkloadToolDeployment -kind (Resolve-YurunaDeploymentKind -Deployment $deployment) -ProjectRoot $Root `
+                -ConfigSubfolder 'lab' -contextName 'fixture-context' -deployment $deployment `
                 -deploymentVars ([ordered]@{ registryPassword = $Secret }) -sw ([System.Diagnostics.Stopwatch]::StartNew())
         } 6>&1)
         $information = @($all | Where-Object { $_ -is [System.Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData })

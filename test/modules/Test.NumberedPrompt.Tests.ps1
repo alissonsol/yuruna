@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 429a0138-4da8-433d-a255-a9a00736c55a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -144,7 +144,7 @@ Describe 'Read-YurunaYesNo' {
     Context '-Destructive' {
         It 'cancels a pool worker conversion when the operator types Yes without CONFIRM' {
             $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-            $source = [IO.File]::ReadAllText((Join-Path $repoRoot 'test/pool/Convert-ToPoolWorker.ps1'))
+            $source = [IO.File]::ReadAllText((Join-Path $repoRoot 'test/pool/ConvertTo-PoolWorker.ps1'))
             $start = $source.IndexOf('# --- REGION: 1b. Consent', [StringComparison]::Ordinal)
             $start | Should -BeGreaterThan -1
             $end = $source.IndexOf('# --- REGION: 2. Sync configuration from the reference host', $start, [StringComparison]::Ordinal)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d40efa-2d27-4f91-93ff-3707aaa44c6b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -74,7 +74,7 @@ $script:TypedField = @{
     timestamp           = 'string'
     event               = 'string'
     cycleStartTimeUtc       = 'string'
-    runId               = 'string'
+    runID               = 'string'
     cycleFolder         = 'string'
     cycleNumber         = 'int'
     stepNumber          = 'int'
@@ -93,7 +93,7 @@ $script:TypedField = @{
     verbDefaultSuggestedRecoveries = 'array'
     vmName              = 'string'
     guestKey            = 'string'
-    hostType            = 'string'
+    hostPlatform            = 'string'
     action              = 'string'
     description         = 'string'
     sequenceName        = 'string'
@@ -138,7 +138,7 @@ $script:TypedField = @{
     runnerState         = 'string'
     fromState           = 'string'
     toState             = 'string'
-    # The boot sweep's account of a cycle whose runner was ended from outside
+    # The startup recovery's account of a cycle whose runner was ended from outside
     # (host_restart, runner_ended_by_signal): what ended it (signal or
     # host-restart), the signal the runner's exit record named and when, how
     # long the host then ran without a runner, how the runner was
@@ -262,7 +262,7 @@ $script:RunnerStateEnum = @(
     'idle', 'cycle-start', 'in-cycle', 'cycle-end', 'fault', 'paused'
 )
 
-function Test-CycleEventSchema {
+function Get-CycleEventSchemaViolation {
     <#
     .SYNOPSIS
         Validate a single NDJSON event record. Returns the violations
@@ -342,7 +342,7 @@ function Get-CycleEventSchemaDescriptor {
         Returns the live schema definition as a hashtable. Read-only
         contract for dashboards / CI / introspection tooling that
         wants to know which fields are required and what the typed
-        contract is, without re-deriving it from Test-CycleEventSchema's
+        contract is, without re-deriving it from Get-CycleEventSchemaViolation's
         switch.
     #>
     [CmdletBinding()]
@@ -358,4 +358,4 @@ function Get-CycleEventSchemaDescriptor {
     }
 }
 
-Export-ModuleMember -Function Test-CycleEventSchema, Get-CycleEventSchemaDescriptor
+Export-ModuleMember -Function Get-CycleEventSchemaViolation, Get-CycleEventSchemaDescriptor

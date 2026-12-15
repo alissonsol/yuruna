@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 428b7f5c-e722-4d67-858d-b11427a01f39
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1033,7 +1033,7 @@ Describe 'reclone_project' {
 
     It 'uses the URL of an access record that says ok when the context has none' {
         $fx = New-CloneFixture -Base $script:Base -ProjectUrl ''
-        [System.IO.File]::WriteAllText((Join-Path $fx.Runtime 'project.access.json'), '{"url":"https://example.invalid/pool/assigned.git","status":"ok","assignedBy":{"poolId":"p1"},"checkedAt":"2026-10-04T10:00:00Z"}')
+        [System.IO.File]::WriteAllText((Join-Path $fx.Runtime 'project.access.json'), '{"url":"https://example.invalid/pool/assigned.git","status":"ok","assignedBy":{"poolID":"p1"},"checkedAt":"2026-10-04T10:00:00Z"}')
         $out = Invoke-RecoveryAction -Name 'reclone_project' -Context (@{ Result = $script:Result } + $fx.Context) -RuntimeDir $fx.Runtime
         $out.Decision | Should -Be 'applied'
         @($fx.Log | Where-Object { $_ -like 'update:*' }) | Should -Be @("update:$($fx.Framework)|https://example.invalid/pool/assigned.git")
@@ -1242,14 +1242,14 @@ Describe 'end_failure_pause_early' {
 
     It 'loads the remediation dispatcher on first use when the process does not have it' {
         Remove-Module Test.Remediation -Force -ErrorAction SilentlyContinue
-        Get-Command -Name Test-AutoRemediationAllowed -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        Get-Command -Name Test-AutomaticRepairAllowed -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         @(Get-RecoveryPlan -Result (New-TestResult -FailureClass 'wait_timeout' -Stage 'cycle' -Reason 'timed out')) | Should -Contain 'end_failure_pause_early'
-        Get-Command -Name Test-AutoRemediationAllowed -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty
+        Get-Command -Name Test-AutomaticRepairAllowed -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty
     }
 
     It 'applies to exactly the failure classes the dispatcher lists as safe to retry' {
         Import-Module (Join-Path $here 'Test.Remediation.psm1') -Force -DisableNameChecking -Global
-        $allowed = @((Get-AutoRemediationAllowList).Keys)
+        $allowed = @((Get-AutomaticRepairAllowList).Keys)
         $allowed.Count | Should -BeGreaterThan 0
         foreach ($class in @(Get-FailureClassEnum)) {
             $plan = @(Get-RecoveryPlan -Result (New-TestResult -FailureClass $class -Stage 'cycle' -Reason 'x'))
@@ -1267,7 +1267,7 @@ Describe 'end_failure_pause_early' {
     }
 
     It 'applies nowhere when the dispatcher cannot be loaded' {
-        Mock -ModuleName Test.RecoveryActions Get-Command { $null } -ParameterFilter { $Name -eq 'Test-AutoRemediationAllowed' }
+        Mock -ModuleName Test.RecoveryActions Get-Command { $null } -ParameterFilter { $Name -eq 'Test-AutomaticRepairAllowed' }
         Mock -ModuleName Test.RecoveryActions Import-Module { }
         @(Get-RecoveryPlan -Result (New-TestResult -FailureClass 'wait_timeout' -Stage 'cycle' -Reason 'timed out')) | Should -Not -Contain 'end_failure_pause_early'
     }

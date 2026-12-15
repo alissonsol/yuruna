@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ca3251-686b-4dc2-8cb3-c234aec016e5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -36,8 +36,8 @@ $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $PSCommandPath
 $script:TestRoot = Split-Path -Parent $here
 $script:Sources = @{}
-foreach ($rel in 'Debug-TestSequence.ps1', 'Invoke-TestProject.ps1', 'modules/Invoke-TestRunnerInnerLoop.ps1', 'modules/Invoke-CycleWorker.ps1',
-                 'modules/Test.RunnerInnerLoop.psm1', 'modules/Test.RunnerOuterLoop.psm1', 'modules/Test.Prelude.psm1') {
+foreach ($rel in 'Debug-TestSequence.ps1', 'Invoke-ProjectCycle.ps1', 'modules/Invoke-InnerRunner.ps1', 'modules/Invoke-CycleWorker.ps1',
+                 'modules/Test.InnerRunner.psm1', 'modules/Test.OuterRunner.psm1', 'modules/Test.Prelude.psm1') {
     $script:Sources[$rel] = Get-Content -LiteralPath (Join-Path $script:TestRoot $rel) -Raw
 }
 
@@ -73,24 +73,24 @@ Describe 'Every entry point goes through the shared steps' {
         # Each early exit saves first; the main run saves in its finally block.
         ([regex]::Matches($text, 'Save-SequenceRecoveryResult -ExitCode')).Count | Should -BeGreaterOrEqual 5
     }
-    It 'Invoke-TestProject runs its cycle through the runner and records its result when it stops' {
-        $calls = Get-CommandName 'Invoke-TestProject.ps1'
+    It 'Invoke-ProjectCycle runs its cycle through the runner and records its result when it stops' {
+        $calls = Get-CommandName 'Invoke-ProjectCycle.ps1'
         $calls | Should -Contain 'Invoke-OuterCycleDispatch'
         $calls | Should -Contain 'Get-OneShotCycleExitCode'
         $calls | Should -Not -Contain 'Invoke-CycleCheckoutStep'
         $calls | Should -Not -Contain 'Update-ProjectClone'
-        $text = $script:Sources['Invoke-TestProject.ps1']
+        $text = $script:Sources['Invoke-ProjectCycle.ps1']
         $text | Should -Match 'Save-RecoveryResult -EntryPoint project -ExitCode \$Code'
         $text | Should -Match 'Save-RecoveryResult -EntryPoint project -ExitCode \$exitCode'
     }
     It 'the inner runner asks admission through the step and exits with the step''s code' {
-        $calls = Get-CommandName 'modules/Invoke-TestRunnerInnerLoop.ps1'
+        $calls = Get-CommandName 'modules/Invoke-InnerRunner.ps1'
         $calls | Should -Contain 'Invoke-CycleAdmissionStep'
         $calls | Should -Not -Contain 'Invoke-HostVMAdmission'
-        $script:Sources['modules/Invoke-TestRunnerInnerLoop.ps1'] | Should -Match 'exit \$admissionStep\.ExitCode'
+        $script:Sources['modules/Invoke-InnerRunner.ps1'] | Should -Match 'exit \$admissionStep\.ExitCode'
     }
     It 'the inner runner module takes its checkout and replay decisions from the steps' {
-        $calls = Get-CommandName 'modules/Test.RunnerInnerLoop.psm1'
+        $calls = Get-CommandName 'modules/Test.InnerRunner.psm1'
         $calls | Should -Contain 'Invoke-CycleCheckoutStep'
         $calls | Should -Contain 'Resolve-CycleReplayStep'
         $calls | Should -Not -Contain 'Update-ProjectClone'
@@ -103,12 +103,12 @@ Describe 'Every entry point goes through the shared steps' {
         $calls | Should -Contain 'Publish-CycleOutcomeRecord'
         $calls | Should -Not -Contain 'Publish-OuterCycleOutcome'
     }
-    It 'the outer loop reports and recovers through the contract and the ledger' {
-        $calls = Get-CommandName 'modules/Test.RunnerOuterLoop.psm1'
+    It 'the outer runner reports and recovers through the contract and the ledger' {
+        $calls = Get-CommandName 'modules/Test.OuterRunner.psm1'
         foreach ($name in 'Read-CycleOutcomeRecord', 'Read-VMAdmissionRecord', 'ConvertTo-RunnerRecoveryResult', 'Write-RecoveryResult', 'Invoke-RecoveryForResult', 'Invoke-RecoveryAction', 'Complete-RecoveryFingerprint') {
             $calls | Should -Contain $name
         }
-        $script:Sources['modules/Test.RunnerOuterLoop.psm1'] | Should -Not -Match 'remediationAutoSkips\s*=\s*0' -Because 'the retry budget lives in the ledger, which a restart does not reset'
+        $script:Sources['modules/Test.OuterRunner.psm1'] | Should -Not -Match 'remediationAutoSkips\s*=\s*0' -Because 'the retry budget lives in the ledger, which a restart does not reset'
     }
 }
 
@@ -118,11 +118,11 @@ Describe 'The module sets carry the contract' {
     ) {
         Get-ModuleSet $Kind | Should -Contain 'Test.RecoveryContract.psm1'
     }
-    It 'loads the ledger and the repairs before the outer loop that calls them' {
+    It 'loads the ledger and the repairs before the outer runner that calls them' {
         $set = Get-ModuleSet 'Outer'
         $set | Should -Contain 'Test.RecoveryLedger.psm1'
         $set | Should -Contain 'Test.RecoveryActions.psm1'
-        $loop = [array]::IndexOf($set, 'Test.RunnerOuterLoop.psm1')
+        $loop = [array]::IndexOf($set, 'Test.OuterRunner.psm1')
         foreach ($name in 'Test.RecoveryContract.psm1', 'Test.RecoveryLedger.psm1', 'Test.RecoveryActions.psm1') {
             [array]::IndexOf($set, $name) | Should -BeLessThan $loop
         }

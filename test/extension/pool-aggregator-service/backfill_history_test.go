@@ -55,7 +55,7 @@ func TestBackfillRestoresStatusHistoryWhenCycleFilesAreUnavailable(t *testing.T)
 				historyMu.Lock()
 				defer historyMu.Unlock()
 				_ = json.NewEncoder(w).Encode(map[string]any{"pool": "red", "hosts": []any{map[string]any{
-					"hostId": bfHostA, "baseUrl": host.URL, "reachable": true,
+					"hostID": bfHostA, "baseUrl": host.URL, "reachable": true,
 					"status": map[string]any{"host": "host.macos.utm", "overallStatus": "pass", "history": history},
 				}}})
 			}))
@@ -197,7 +197,7 @@ func TestBackfillStatusHistoryDefersToCycleEvidence(t *testing.T) {
 	clock := func() time.Time { return now }
 	loki := newFakeLoki(clock)
 	loki.seed(cycleTransitionPayload("red", &hostStatus{
-		HostId: bfHostA, CycleStartTimeUTC: "2026-10-02T10:00:00Z", StartedAt: "2026-10-02T10:00:00Z",
+		HostID: bfHostA, CycleStartTimeUTC: "2026-10-02T10:00:00Z", StartedAt: "2026-10-02T10:00:00Z",
 		FinishedAt: "2026-10-02T10:20:00Z", OverallStatus: "pass",
 	}, "http://host", bfAt("2026-10-02T10:21:00Z")))
 	lokiSrv := httptest.NewServer(loki)
@@ -276,7 +276,7 @@ func TestBackfillCountsOnlyTheEventsAHostWrote(t *testing.T) {
 	clock := func() time.Time { return now }
 	loki := newFakeLoki(clock)
 	loki.seed(map[string]any{"streams": []map[string]any{{
-		"stream": map[string]string{"pool": "red", "hostId": bfHostA, "src": "event"},
+		"stream": map[string]string{"pool": "red", "hostID": bfHostA, "src": "event"},
 		"values": [][]string{{strconv.FormatInt(bfAt("2026-11-12T10:00:05Z").UnixNano(), 10),
 			`{"event":"cycle_start","timestamp":"2026-11-12T10:00:05Z","cycleStartTimeUtc":"2026-11-12T10:00:00Z"}`}},
 	}}})

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a2d2ac-e1a1-44dc-a05c-9ab1449c99c9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -60,7 +60,7 @@ Describe 'Send-PoolEventBatch (best-effort guards)' {
 
 Describe 'forget-host client (best-effort guards)' {
     It 'Send-PoolForgetRequest returns 0 on an unusable CA (never throws)' {
-        Assert-Equal 0 (Send-PoolForgetRequest -Url 'https://192.0.2.1:9400/api/v1/forget-host?hostId=42' -CACertPath 'nope.crt' -Token 't')
+        Assert-Equal 0 (Send-PoolForgetRequest -Url 'https://192.0.2.1:9400/api/v1/forget-host?hostID=42' -CACertPath 'nope.crt' -Token 't')
     }
     It 'Invoke-PoolForgetHost reports not-ok with a reason when the aggregator/CA is unreachable' {
         # 192.0.2.1 is TEST-NET-1 (RFC 5737) -- guaranteed unroutable, so the CA fetch

@@ -59,7 +59,7 @@ const (
 	// surplus is the whole clock-skew tolerance: an equal bound would refuse a
 	// freshly minted proof on any machine whose clock trails the proxy. The
 	// minted expiry still governs how long one lives. Same value as the
-	// host-side verifier (Test.ConfigServiceSync\Test-YurunaControlProof).
+	// host-side verifier (Test.HostConfigSync\Test-YurunaControlProof).
 	ControlProofMaxTTL = 20 * time.Minute
 
 	// labTokenTimeout bounds the outbound check. The login route holds a client

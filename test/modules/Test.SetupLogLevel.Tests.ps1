@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42bd03c8-a33c-4517-9a8b-e97307c8b49f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Structural Pester guard: install/setup.ps1 takes -logLevel, and the level it
+    Structural Pester guard: install/Invoke-YurunaSetup.ps1 takes -LogLevel, and the level it
     resolves reaches every script it starts.
 .DESCRIPTION
     A setup run is one parent and a dozen children in their own pwsh processes.
@@ -29,7 +29,7 @@
     carrying this process's environment.
 
     That makes the chain silently breakable from either end: a child that stops
-    calling Use-LogLevelFromEnv goes quiet at -logLevel Debug, and a relaunch
+    calling Use-LogLevelFromEnv goes quiet at -LogLevel Debug, and a relaunch
     that stops forwarding the argument drops the level at exactly the point a
     Windows run starts doing the work worth watching. Both failures look like
     "the flag did nothing", which is indistinguishable from a run that had
@@ -43,7 +43,7 @@
 BeforeAll {
 $here     = Split-Path -Parent $PSCommandPath
 $repoRoot = (Resolve-Path (Join-Path -Path $here -ChildPath '..' -AdditionalChildPath '..')).Path
-$setup    = Join-Path $repoRoot 'install/setup.ps1'
+$setup    = Join-Path $repoRoot 'install/Invoke-YurunaSetup.ps1'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
@@ -57,7 +57,7 @@ function Get-ScriptAst {
 $script:setupAst = Get-ScriptAst -Path $setup
 $script:setupSrc = Get-Content -LiteralPath $setup -Raw
 
-# Every repo script install/setup.ps1 starts in a child pwsh. Read from the
+# Every repo script install/Invoke-YurunaSetup.ps1 starts in a child pwsh. Read from the
 # Invoke-RepoScript / Invoke-ServiceVMReset call sites rather than listed by
 # hand, so a step added to the setup is held to the same contract without
 # anyone remembering to add it here.
@@ -79,15 +79,15 @@ function Get-SetupChildScriptName {
 
 }
 
-Describe 'setup -logLevel -- the parameter exists and carries the whole cascade' {
+Describe 'setup -LogLevel -- the parameter exists and carries the whole cascade' {
 
-    It 'declares -logLevel over the five canonical levels' {
+    It 'declares -LogLevel over the five canonical levels' {
         $param = $script:setupAst.ParamBlock.Parameters |
-            Where-Object { $_.Name.VariablePath.UserPath -eq 'logLevel' }
-        Assert-True ($null -ne $param) 'install/setup.ps1 must take -logLevel'
+            Where-Object { $_.Name.VariablePath.UserPath -ceq 'LogLevel' }
+        Assert-True ($null -ne $param) 'install/Invoke-YurunaSetup.ps1 must take -LogLevel'
         $validate = $param.Attributes |
             Where-Object { $_.TypeName.Name -match '^ValidateSet$' } | Select-Object -First 1
-        Assert-True ($null -ne $validate) '-logLevel must be constrained by a ValidateSet, so a typo fails at bind time'
+        Assert-True ($null -ne $validate) '-LogLevel must be constrained by a ValidateSet, so a typo fails at bind time'
         $values = @($validate.PositionalArguments | ForEach-Object { $_.Value })
         foreach ($level in 'Error', 'Warning', 'Information', 'Verbose', 'Debug') {
             Assert-True ($values -contains $level) "the ValidateSet must offer '$level'"
@@ -102,7 +102,7 @@ Describe 'setup -logLevel -- the parameter exists and carries the whole cascade'
     It 'forwards the resolved level across the Windows elevated relaunch' {
         # The relaunch is the one hop the environment does not survive: RunAs
         # builds the process through the AppInfo service.
-        Assert-True ($script:setupSrc -match "relaunchArgs \+= @\('-logLevel'") `
+        Assert-True ($script:setupSrc -match "relaunchArgs \+= @\('-LogLevel'") `
             'the elevated run must be given the level as an argument, like it is given -LogPath'
     }
 
@@ -112,7 +112,7 @@ Describe 'setup -logLevel -- the parameter exists and carries the whole cascade'
     }
 }
 
-Describe 'setup -logLevel -- every script the setup starts honors the inherited level' {
+Describe 'setup -LogLevel -- every script the setup starts honors the inherited level' {
 
     It 'each child script calls Use-LogLevelFromEnv' {
         $missing = [System.Collections.Generic.List[string]]::new()
@@ -137,7 +137,7 @@ Describe 'setup -logLevel -- every script the setup starts honors the inherited 
         }
         Assert-True ($checked -ge 8) "expected to find the setup's child scripts under test/; found $checked"
         Assert-True ($missing.Count -eq 0) `
-            "these scripts run under setup.ps1 but ignore `$env:YURUNA_LOG_LEVEL, so -logLevel Debug leaves them silent: $($missing -join ', ')"
+            "these scripts run under Invoke-YurunaSetup.ps1 but ignore `$env:YURUNA_LOG_LEVEL, so -LogLevel Debug leaves them silent: $($missing -join ', ')"
     }
 }
 

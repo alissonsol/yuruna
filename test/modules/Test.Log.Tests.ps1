@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4246d32b-8525-4736-8ed7-b3883787ca97
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@
     Throw-based assertions (Pester 5+). The builder
     is pure, so no cycle event stream / disk is involved; a fixed -Timestamp
     keeps the assertions deterministic. The schema-validity case proves a
-    `degradation` event passes Test-CycleEventSchema with zero violations.
+    `degradation` event passes Get-CycleEventSchemaViolation with zero violations.
 #>
 
 BeforeAll {
@@ -119,7 +119,7 @@ Describe 'New-YurunaDegradationRecord' {
     It 'produces a record that passes the cycle-event schema with zero violations' {
         $r = New-YurunaDegradationRecord -Dependency 'capture-feed' -Primary 'live-framebuffer' `
             -Fallback 'console-restart' -Reason 'frozen feed' -Severity 'soft' -Timestamp '2026-06-08T12:00:00Z'
-        $violations = @(Test-CycleEventSchema -Record $r)
+        $violations = @(Get-CycleEventSchemaViolation -Record $r)
         Assert-Equal -Expected 0 -Actual $violations.Count -Because "schema violations: $($violations -join '; ')"
     }
 
@@ -134,7 +134,7 @@ Describe 'New-YurunaDegradationRecord' {
         $r = New-YurunaDegradationRecord -Dependency 'dhcp-capture' -Primary 'armed-window' -Fallback 'none' `
             -Reason 'the window could not be armed' -VMName 'test-guest-01' -Timestamp '2026-06-08T12:00:00Z'
         Assert-Equal -Expected 'test-guest-01' -Actual $r.vmName -Because 'a pool query has to say which guest lost the evidence'
-        $violations = @(Test-CycleEventSchema -Record $r)
+        $violations = @(Get-CycleEventSchemaViolation -Record $r)
         Assert-Equal -Expected 0 -Actual $violations.Count -Because "schema violations: $($violations -join '; ')"
         $hostWide = New-YurunaDegradationRecord -Dependency 'caching-proxy-service' -Primary 'squid' -Fallback 'direct-internet'
         Assert-False ($hostWide.Contains('vmName')) 'a degradation about no guest keeps its shape'
@@ -151,6 +151,17 @@ Describe 'New-YurunaDegradationRecord' {
 }
 
 Describe 'Stop-LogFile last_failure.json archiving' {
+
+    It 'retains the cycle outcome and marks passes that skipped quarantined guests' {
+        $fx = New-ArchiveFixture
+        try {
+            Stop-LogFile -Outcome 'pass' -QuarantinedGuestCount 2 -Confirm:$false
+            $endRecord = Get-Content -LiteralPath (Join-Path $fx.Final 'cycle.events.ndjson') | ConvertFrom-Json | Where-Object event -EQ 'cycle_end'
+            $endRecord.outcome | Should -Be 'pass'
+            $endRecord.degraded | Should -BeTrue
+            $endRecord.quarantinedGuestCount | Should -Be 2
+        } finally { Restore-ArchiveFixture -Fixture $fx }
+    }
 
     It 'archives the cycle last_failure.json + manifests it as kind=failure on a non-pass outcome' {
         $fx = New-ArchiveFixture -RootFailureJson '{"schemaVersion":2,"failureClass":"ocr_timeout","context":{"causeDetail":{"ocrTail":"yt2sqluser@host:~$"}}}'
@@ -169,7 +180,7 @@ Describe 'Stop-LogFile last_failure.json archiving' {
         try {
             [System.IO.File]::WriteAllText(
                 (Join-Path $fx.Tmp 'last_remediation.json'),
-                ('{"schemaVersion":1,"runId":"' + $fx.RunId + '","failureClass":"ocr_timeout","recommendation":"restart_from_snapshot","autoApply":false}'),
+                ('{"schemaVersion":1,"runID":"' + $fx.RunId + '","failureClass":"ocr_timeout","recommendation":"restart_from_snapshot","autoApply":false}'),
                 [System.Text.UTF8Encoding]::new($false))
             Stop-LogFile -Outcome 'fail' -Reason 'remediation-archive-test' -Confirm:$false
             Assert-True (Test-Path (Join-Path $fx.Final 'last_remediation.json')) 'last_remediation.json archived into the cycle folder'
@@ -190,7 +201,7 @@ Describe 'Stop-LogFile last_failure.json archiving' {
         try {
             [System.IO.File]::WriteAllText(
                 (Join-Path $fx.Tmp 'last_remediation.json'),
-                '{"schemaVersion":1,"runId":"11111111-2222-3333-4444-555555555555","failureClass":"unknown","recommendation":"pause_and_inspect","autoApply":false}',
+                '{"schemaVersion":1,"runID":"11111111-2222-3333-4444-555555555555","failureClass":"unknown","recommendation":"pause_and_inspect","autoApply":false}',
                 [System.Text.UTF8Encoding]::new($false))
             Stop-LogFile -Outcome 'fail' -Reason 'inherited-remediation-test' -Confirm:$false
             Assert-True (-not (Test-Path (Join-Path $fx.Final 'last_remediation.json'))) 'a remediation stamped with another run must not be archived'
@@ -472,9 +483,9 @@ Describe 'Copy-CycleFailureRecord' {
 
 Describe 'Format-CycleFolderBaseName (hostname-free cycle folder)' {
 
-    It 'uses the opaque hostId as the 4th segment, not the hostname' {
+    It 'uses the opaque hostID as the 4th segment, not the hostname' {
         $name = Format-CycleFolderBaseName -CycleNumber 1058 -CycleStartTimeUtc '2026-06-10T15:46:13Z' -HostID '4253419c1f0b45a08260f36a1521a857'
-        Assert-Equal -Expected '001058.2026-06-10.15-46-13.4253419c1f0b45a08260f36a1521a857' -Actual $name -Because 'hostId in the 4th segment, zero-padded cycle number'
+        Assert-Equal -Expected '001058.2026-06-10.15-46-13.4253419c1f0b45a08260f36a1521a857' -Actual $name -Because 'hostID in the 4th segment, zero-padded cycle number'
     }
 
     It 'keeps the 4-segment shape the rotation/recovery patterns require' {
@@ -482,9 +493,9 @@ Describe 'Format-CycleFolderBaseName (hostname-free cycle folder)' {
         Assert-True ($name -match '^\d{6}\..+\..+\..+$') "must satisfy the recovery glob: $name"
     }
 
-    It 'falls back to a placeholder (never empty / never the hostname) when no hostId is established' {
+    It 'falls back to a placeholder (never empty / never the hostname) when no hostID is established' {
         $name = Format-CycleFolderBaseName -CycleNumber 1 -CycleStartTimeUtc '2026-06-10T15:46:13Z' -HostID ''
-        Assert-Equal -Expected '000001.2026-06-10.15-46-13.unknown-host' -Actual $name -Because 'empty hostId -> unknown-host placeholder'
+        Assert-Equal -Expected '000001.2026-06-10.15-46-13.unknown-host' -Actual $name -Because 'empty hostID -> unknown-host placeholder'
         Assert-True ($name -match '^\d{6}\..+\..+\..+$') 'placeholder still satisfies the 4-segment pattern'
     }
 }
@@ -547,14 +558,14 @@ Describe 'Add-OcrHistoryFrame keeps the earliest frames of a guest' {
         $cycle = Join-Path $TestDrive 'diagnostic-only'
         $relative = Invoke-InCycleFolder -CycleFolder $cycle -LogDir (Join-Path $TestDrive 'diagnostic-log') -Action {
             Save-StepFailureEvidence -VMName 'vm-01' -Label 'step2-attempt1' -Confirm:$false -DiagnosticRecord @{
-                vmName = 'vm-01'; hostType = 'host.ubuntu.kvm'; architecture = 'Arm64'; vmState = 'running'; unrelatedSecret = 'fixture-secret-value'
+                vmName = 'vm-01'; hostPlatform = 'host.ubuntu.kvm'; architecture = 'Arm64'; vmState = 'running'; unrelatedSecret = 'fixture-secret-value'
                 consoleSecondOpinion = @{ Verdict = 'guest-wedged'; QemuPid = 12; CpuPercent = 782; FramesChanged = $false; unrelatedSecret = 'fixture-secret-value' }
             }
         }
         $relative | Should -Be 'vm-01/failed_step2-attempt1'
         $record = Get-Content -Raw -LiteralPath (Join-Path $cycle "$relative/vm-diagnostics.json") | ConvertFrom-Json
         $record.vmName | Should -Be 'vm-01'
-        $record.hostType | Should -Be 'host.ubuntu.kvm'
+        $record.hostPlatform | Should -Be 'host.ubuntu.kvm'
         $record.architecture | Should -Be 'Arm64'
         $record.vmState | Should -Be 'running'
         $record.consoleSecondOpinion.Verdict | Should -Be 'guest-wedged'
@@ -566,8 +577,8 @@ Describe 'Add-OcrHistoryFrame keeps the earliest frames of a guest' {
             function New-YurunaDeadline {
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                     Justification = 'Test stub: returns an in-memory deadline marker; no external state.')]
-                param($TotalMilliseconds)
-                @{ Budget = $TotalMilliseconds }
+                param($TotalMs)
+                @{ Budget = $TotalMs }
             }
             function Save-UtmControlSnapshot {
                 [CmdletBinding(SupportsShouldProcess)]
@@ -581,7 +592,7 @@ Describe 'Add-OcrHistoryFrame keeps the earliest frames of a guest' {
         $cycle = Join-Path $TestDrive 'utm-diagnostic'
         $relative = Invoke-InCycleFolder -CycleFolder $cycle -LogDir (Join-Path $TestDrive 'utm-log') -Action {
             Save-StepFailureEvidence -VMName 'vm-01' -Label 'step2-attempt1' -Confirm:$false -DiagnosticRecord @{
-                vmName = 'vm-01'; hostType = 'host.macos.utm'; architecture = 'Arm64'; vmState = 'running'; captureStartupSnapshot = $true
+                vmName = 'vm-01'; hostPlatform = 'host.macos.utm'; architecture = 'Arm64'; vmState = 'running'; captureStartupSnapshot = $true
                 consoleSecondOpinion = @{ Verdict = 'guest-wedged'; CpuPercent = 782 }
             }
         }
@@ -609,7 +620,7 @@ Describe 'Add-OcrHistoryFrame keeps the earliest frames of a guest' {
         $cycle = Join-Path $TestDrive 'utm-diagnostic-failure'
         $relative = Invoke-InCycleFolder -CycleFolder $cycle -LogDir (Join-Path $TestDrive 'utm-failed-log') -Action {
             Save-StepFailureEvidence -VMName 'vm-01' -Label 'step2-attempt1' -Confirm:$false -DiagnosticRecord @{
-                vmName = 'vm-01'; hostType = 'host.macos.utm'; captureStartupSnapshot = $true; consoleSecondOpinion = @{ Verdict = 'guest-wedged' }
+                vmName = 'vm-01'; hostPlatform = 'host.macos.utm'; captureStartupSnapshot = $true; consoleSecondOpinion = @{ Verdict = 'guest-wedged' }
             }
         }
         $relative | Should -Be 'vm-01/failed_step2-attempt1'
@@ -630,7 +641,7 @@ Describe 'Add-OcrHistoryFrame keeps the earliest frames of a guest' {
         }
         $cycle = Join-Path $TestDrive 'diagnostic-preview'
         $relative = Invoke-InCycleFolder -CycleFolder $cycle -LogDir (Join-Path $TestDrive 'preview-log') -Action {
-            Save-StepFailureEvidence -VMName 'vm-01' -Label 'step2-attempt1' -WhatIf -DiagnosticRecord @{ vmName = 'vm-01'; hostType = 'host.macos.utm'; captureStartupSnapshot = $true }
+            Save-StepFailureEvidence -VMName 'vm-01' -Label 'step2-attempt1' -WhatIf -DiagnosticRecord @{ vmName = 'vm-01'; hostPlatform = 'host.macos.utm'; captureStartupSnapshot = $true }
         }
         $relative | Should -BeNullOrEmpty
         Test-Path $cycle | Should -BeFalse
@@ -642,8 +653,8 @@ Describe 'Add-OcrHistoryFrame keeps the earliest frames of a guest' {
             function New-YurunaDeadline {
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                     Justification = 'Test stub: returns an in-memory deadline marker; no external state.')]
-                param($TotalMilliseconds)
-                @{ Budget = $TotalMilliseconds }
+                param($TotalMs)
+                @{ Budget = $TotalMs }
             }
             function Save-UtmControlSnapshot {
                 [CmdletBinding(SupportsShouldProcess)]
@@ -657,7 +668,7 @@ Describe 'Add-OcrHistoryFrame keeps the earliest frames of a guest' {
         $cycle = Join-Path $TestDrive 'ordinary-wait'
         $relative = Invoke-InCycleFolder -CycleFolder $cycle -LogDir (Join-Path $TestDrive 'ordinary-log') -Action {
             Save-StepFailureEvidence -VMName 'vm-01' -Label 'step8-attempt1' -Confirm:$false -DiagnosticRecord @{
-                vmName = 'vm-01'; hostType = 'host.macos.utm'; consoleSecondOpinion = @{ Verdict = 'guest-wedged' }
+                vmName = 'vm-01'; hostPlatform = 'host.macos.utm'; consoleSecondOpinion = @{ Verdict = 'guest-wedged' }
             }
         }
         $relative | Should -Be 'vm-01/failed_step8-attempt1'
@@ -803,7 +814,7 @@ Describe 'Save-StepFailureEvidence keeps the serial console a cold restart would
         try {
             $relative = Invoke-InSerialCycle -CycleFolder $cycle -Action {
                 Save-StepFailureEvidence -VMName 'vm-01' -Label 'step18-attempt1' -Confirm:$false -DiagnosticRecord @{
-                    vmName = 'vm-01'; hostType = 'host.windows.hyper-v'; architecture = 'Arm64'; vmState = 'running'; captureStartupSnapshot = $true }
+                    vmName = 'vm-01'; hostPlatform = 'host.windows.hyper-v'; architecture = 'Arm64'; vmState = 'running'; captureStartupSnapshot = $true }
             }
         } finally { $reader.Dispose() }
         $relative | Should -Be 'vm-01/failed_step18-attempt1'
@@ -832,7 +843,7 @@ Describe 'Save-StepFailureEvidence keeps the serial console a cold restart would
         $cycle = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $relative = Invoke-InSerialCycle -CycleFolder $cycle -Action {
             Save-StepFailureEvidence -VMName 'vm-01' -Label 'step2-attempt1' -Confirm:$false -DiagnosticRecord @{
-                vmName = 'vm-01'; hostType = 'host.windows.hyper-v'; captureStartupSnapshot = $Snapshot; consoleSecondOpinion = @{ Verdict = 'guest-static' } }
+                vmName = 'vm-01'; hostPlatform = 'host.windows.hyper-v'; captureStartupSnapshot = $Snapshot; consoleSecondOpinion = @{ Verdict = 'guest-static' } }
         }
         $relative | Should -Be 'vm-01/failed_step2-attempt1'
         Test-Path -LiteralPath (Join-Path $cycle "$relative/serial-console.log") | Should -BeFalse
@@ -844,7 +855,7 @@ Describe 'Save-StepFailureEvidence keeps the serial console a cold restart would
         . (Get-Module Test.Log) { Remove-Item -LiteralPath function:\Get-VMSerialCaptureLogPath -ErrorAction SilentlyContinue }
         $cycle = Join-Path $TestDrive 'serial-no-verb'
         $relative = Invoke-InSerialCycle -CycleFolder $cycle -Action {
-            Save-StepFailureEvidence -VMName 'vm-01' -Label 'step2-attempt1' -Confirm:$false -DiagnosticRecord @{ vmName = 'vm-01'; hostType = 'host.ubuntu.kvm'; captureStartupSnapshot = $true }
+            Save-StepFailureEvidence -VMName 'vm-01' -Label 'step2-attempt1' -Confirm:$false -DiagnosticRecord @{ vmName = 'vm-01'; hostPlatform = 'host.ubuntu.kvm'; captureStartupSnapshot = $true }
         }
         @(Get-ChildItem -LiteralPath (Join-Path $cycle $relative) -Name) | Should -Be @('vm-diagnostics.json')
         (Read-AttemptDiagnostic -Folder (Join-Path $cycle $relative)).serialCapture | Should -BeNullOrEmpty -Because 'a host without a live capture records nothing'
@@ -855,7 +866,7 @@ Describe 'Save-StepFailureEvidence keeps the serial console a cold restart would
         & (Get-Module Test.Log) { param($p) $script:SerialFixture.Path = $p } $unreadable
         $cycle = Join-Path $TestDrive 'serial-unreadable'
         $relative = Invoke-InSerialCycle -CycleFolder $cycle -Action {
-            Save-StepFailureEvidence -VMName 'vm-01' -Label 'step2-attempt1' -Confirm:$false -DiagnosticRecord @{ vmName = 'vm-01'; hostType = 'host.windows.hyper-v'; captureStartupSnapshot = $true }
+            Save-StepFailureEvidence -VMName 'vm-01' -Label 'step2-attempt1' -Confirm:$false -DiagnosticRecord @{ vmName = 'vm-01'; hostPlatform = 'host.windows.hyper-v'; captureStartupSnapshot = $true }
         }
         $relative | Should -Be 'vm-01/failed_step2-attempt1'
         Test-Path -LiteralPath (Join-Path $cycle "$relative/vm-diagnostics.json") | Should -BeTrue

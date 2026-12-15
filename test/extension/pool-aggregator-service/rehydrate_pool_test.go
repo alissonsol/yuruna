@@ -32,9 +32,9 @@ func TestRehydrateRegisteredPoolsPreservesCountsIncidentsAndDeduplication(t *tes
 		Values [][2]string       `json:"values"`
 	}
 	streams := []stream{
-		{map[string]string{"pool": "red-lab", "src": "cycle"}, [][2]string{{stamp, `{"hostId":"` + passHost + `","cycleStartTimeUtc":"pass-cycle","overallStatus":"pass","baseUrl":"http://192.0.2.10:8080"}`}}},
-		{map[string]string{"pool": "blue-lab", "src": "cycle"}, [][2]string{{stamp, `{"hostId":"` + failHost + `","cycleStartTimeUtc":"fail-cycle","overallStatus":"fail","failureClass":"network_timeout","baseUrl":"http://192.0.2.11:8080"}`}}},
-		{map[string]string{"pool": "blue-lab", "src": "incident"}, [][2]string{{stamp, fmt.Sprintf(`{"hostId":%q,"event":"incident_open","incidentId":"original-incident","startedAt":%q,"failCount":3,"dominantClass":"network_timeout"}`, failHost, started.Format(time.RFC3339))}}},
+		{map[string]string{"pool": "red-lab", "src": "cycle"}, [][2]string{{stamp, `{"hostID":"` + passHost + `","cycleStartTimeUtc":"pass-cycle","overallStatus":"pass","baseUrl":"http://192.0.2.10:8080"}`}}},
+		{map[string]string{"pool": "blue-lab", "src": "cycle"}, [][2]string{{stamp, `{"hostID":"` + failHost + `","cycleStartTimeUtc":"fail-cycle","overallStatus":"fail","failureClass":"network_timeout","baseUrl":"http://192.0.2.11:8080"}`}}},
+		{map[string]string{"pool": "blue-lab", "src": "incident"}, [][2]string{{stamp, fmt.Sprintf(`{"hostID":%q,"event":"incident_open","incidentId":"original-incident","startedAt":%q,"failCount":3,"dominantClass":"network_timeout"}`, failHost, started.Format(time.RFC3339))}}},
 		{map[string]string{"pool": "default", "src": "incident"}, [][2]string{{stamp, fmt.Sprintf(`{"event":"pool_incident_open","incidentId":"original-pool-incident","startedAt":%q,"affectedHostCount":3,"class":"network_timeout"}`, started.Format(time.RFC3339))}}},
 	}
 	selector := regexp.MustCompile(`pool(=~|=)"([^"]*)"`)
@@ -108,9 +108,9 @@ func TestRehydrateRegisteredPoolsPreservesCountsIncidentsAndDeduplication(t *tes
 			}
 			switch r.URL.Path {
 			case "/runtime/status.json":
-				body = fmt.Sprintf(`{"hostId":%q,"cycleStartTimeUtc":%q,"overallStatus":%q,"lastFailure":{"failureClass":"network_timeout"}}`, hid, cycle, status)
+				body = fmt.Sprintf(`{"hostID":%q,"cycleStartTimeUtc":%q,"overallStatus":%q,"lastFailure":{"failureClass":"network_timeout"}}`, hid, cycle, status)
 			case "/runtime/host.registration.json":
-				body = fmt.Sprintf(`{"poolId":%q}`, pool)
+				body = fmt.Sprintf(`{"poolID":%q}`, pool)
 			default:
 				code = http.StatusNotFound
 			}

@@ -487,8 +487,8 @@
       "message": "Host {value1} não responde mais em {value2}; {value3} responde.\n\nMudar a associação para o ID e esquecer este?"
     },
     "pool.hostid_42_30hex": {
-      "sourceHash": "cd1c3d62b8ba8c1260ca771e906be1dc055665884acc41da6c4f0a123697e040",
-      "message": "hostId (42+30hex)"
+      "sourceHash": "3ea348758a7375e7ba3af291288f3f6d704e4b98b06b736a4530a582b0c91d2e",
+      "message": "hostID (42+30hex)"
     },
     "pool.hostname": {
       "sourceHash": "3a2eb44c521b75a348e793de1184d5ef6040ff4d7736bf4db9f4b95000b499b6",
@@ -648,8 +648,8 @@
       "message": "Rede"
     },
     "pool.never_enrolled_a_lab_token_run_set_labtoken_ps1_on_the_host": {
-      "sourceHash": "20b6516b971ee6622d9acdd2c351874cbb92d8ca343b8ca1d2c3df93a76a1dc8",
-      "message": "Nunca matriculou um token do laboratório -- execute o Set-LabToken.ps1 no host."
+      "sourceHash": "209ba50f4d21d77b9b0777b704339af8028d671ee5720ecffc30449ca4427399",
+      "message": "Nunca matriculou um token do laboratório -- execute o Register-LabHost.ps1 no host."
     },
     "pool.no_hosts_discovered_yet": {
       "sourceHash": "fa833b4087538ab45cb020eb06b30b51811b13f0c1df88e8414f62c2a75a071e",
@@ -710,6 +710,11 @@
     "pool.pages": {
       "sourceHash": "79a09fd2aa8179ab67207fe9c97a816f89dc957265dff4cd7952fd34a946e849",
       "message": "Páginas"
+    },
+    "pool.partial_coverage": {
+      "sourceHash": "ad81bc96a924a2d66d43840cba2fa9d92c3119ce71271ee18edd8828b80c09db",
+      "message": "Aprovações com cobertura parcial: {count}",
+      "origin": "machine"
     },
     "pool.pass": {
       "sourceHash": "5a716fa9054fc50ce9d1071cf669d7bb0f644c44a9c84771c7dc51dce9c97428",
@@ -835,6 +840,11 @@
     "pool.pwsh_resolved": {
       "sourceHash": "a2bf1cf7f945884996f8dd3461ff7f466e9c1b32501166bbf03e2efc12c048f5",
       "message": "pwsh (resolvido)"
+    },
+    "pool.quarantine_skips": {
+      "sourceHash": "3f6b5fc51e142500a8d2e46e243aae58b0d55e9c307be3d1b662822cd77ff78f",
+      "message": "Execuções de convidados ignoradas por quarentena: {count}",
+      "origin": "machine"
     },
     "pool.re_keyed": {
       "sourceHash": "c16ce9cba1ec390aa3bd320069e42d6a168cfe12aec593ee8ad8687e0a3ea14d",
@@ -1219,61 +1229,61 @@
       "origin": "machine"
     },
     "pool.host_repair_body_invalid": {
-      "sourceHash": "27048042b4b7086a14c2e87ca3f2a8a76736a3a2dbbd09f1f01826a454af2a7e",
-      "message": "A solicitação de reparo deve ser um objeto JSON de strings contendo apenas hostId, requestId, tier e maxRung ({detail})."
+      "sourceHash": "3ff86d60fa48ac61a9cfeb303bbcd3d95d5ade2cc3202c0865ea780c18336fe6",
+      "message": "A solicitação de reparo deve ser um objeto JSON de strings contendo apenas hostID, requestId, tier e maxRung ({detail})."
     },
     "pool.host_repair_busy": {
-      "sourceHash": "0ff5c5eeb2e5a44954429cddda7d90fe54d1daa674d747a280f41aab17a78141",
-      "message": "O hospedeiro {hostId} já está processando a solicitação de reparo {activeRequestId}; acompanhe essa solicitação em vez de iniciar outra."
+      "sourceHash": "7a361d0db51ec506e7f1eff6012c18f094655107f4c30bb0db1adc650f8587a9",
+      "message": "O hospedeiro {hostID} já está processando a solicitação de reparo {activeRequestId}; acompanhe essa solicitação em vez de iniciar outra."
     },
     "pool.host_repair_control_proof_unavailable": {
-      "sourceHash": "460bb5ae241e6b6cd0c4eca4d860ba655d5c730ae9a62889db90ce018f42d673",
-      "message": "Não foi possível obter uma prova de controle para o hospedeiro {hostId} ({detail})."
+      "sourceHash": "a02d5c43072a1603157af06438313dfa69144aaee734fc71df297cf964c42c45",
+      "message": "Não foi possível obter uma prova de controle para o hospedeiro {hostID} ({detail})."
     },
     "pool.host_repair_field_unsupported": {
-      "sourceHash": "38a3bbb093f0f357186fe7020d0c22c6ef2d29c41ef0554c36f1de72a8a4f4ab",
+      "sourceHash": "2cd552a9a55fcde3ba2d05157c685647ec019577fa084bad2445a19c6837e1f4",
       "message": "A solicitação de reparo contém o campo não suportado {field}; as opções de reparo forçado e de parada forçada nunca são aceitas remotamente."
     },
     "pool.host_repair_host_address_unknown": {
-      "sourceHash": "9dc18bc36ef7106c1617f141015dbb0ec3d2f06d730748d0129846799afc0e07",
-      "message": "O agregador do grupo conhece o hospedeiro {hostId}, mas não tem um endereço para ele."
+      "sourceHash": "78db68bf14e9084f24ff1655780c0626b610aa8617548ebae082c77831048219",
+      "message": "O agregador do grupo conhece o hospedeiro {hostID}, mas não tem um endereço para ele."
     },
     "pool.host_repair_host_id_invalid": {
-      "sourceHash": "3b0109de00f8f913fed9dd9a49518cff9fa032c3efe599bcf9b9359c2e9f82d2",
-      "message": "O hostId deve ser um id de hospedeiro de 32 caracteres hexadecimais.",
+      "sourceHash": "3770a1567741733384ae689b0e2a270cfa378ebc26d08cc9aa3a589fe70aa97d",
+      "message": "O hostID deve ser um id de hospedeiro de 32 caracteres hexadecimais.",
       "origin": "machine"
     },
     "pool.host_repair_host_refused": {
-      "sourceHash": "1d27446eee4231507dd8fb3ba830ac393da2d60cf4ebf9b0fc956f254f16d057",
-      "message": "O hospedeiro {hostId} recusou o reparo (HTTP {status}, {hostReason})."
+      "sourceHash": "58b75faf7c211a6574b80f3b9f5531507944077dbd9eeb274d4a275d91badcbe",
+      "message": "O hospedeiro {hostID} recusou o reparo (HTTP {status}, {hostReason})."
     },
     "pool.host_repair_host_unavailable": {
-      "sourceHash": "96c4d278b66a48321d6b37996b243830d61e6cb694f09eca6598414dba330290",
-      "message": "O hospedeiro {hostId} não conseguiu iniciar o reparo (HTTP {status}, {hostReason}); tente novamente com o mesmo id da solicitação {requestId}."
+      "sourceHash": "ee2bb1eaf44034abf28c68c4447e6c8e1e0769338cb2c8f0a3fcc4df9bfda938",
+      "message": "O hospedeiro {hostID} não conseguiu iniciar o reparo (HTTP {status}, {hostReason}); tente novamente com o mesmo id da solicitação {requestID}."
     },
     "pool.host_repair_host_unknown": {
-      "sourceHash": "7f7f99d0e379a1effbade8f61f900069a23d6afc99c8691fdd50be1150fb104b",
-      "message": "O agregador do grupo não conhece o hospedeiro {hostId}."
+      "sourceHash": "f11dbd5b38d482c05bbb3f6d565ad95ee7a6e86edd797e26178cfb2666598154",
+      "message": "O agregador do grupo não conhece o hospedeiro {hostID}."
     },
     "pool.host_repair_host_unreachable": {
-      "sourceHash": "2a99a80a1d8d2f33330b7baa748c8ba75eadd7404afad3898256e4defb8697f8",
-      "message": "O hospedeiro {hostId} não respondeu; tente novamente com o mesmo id da solicitação {requestId}."
+      "sourceHash": "ca86cc2b3afed58004788ac38fb51608378b5d36ce030224cca76c77377a2585",
+      "message": "O hospedeiro {hostID} não respondeu; tente novamente com o mesmo id da solicitação {requestID}."
     },
     "pool.host_repair_mint_failed": {
-      "sourceHash": "bb4eac28afd5edff0afb1d22fb91bc893f47783b281c2b82dd68afc67825e1ed",
-      "message": "Este serviço não conseguiu assinar a solicitação de reparo para o hospedeiro {hostId}."
+      "sourceHash": "850aa4d311dc01c6e96ed855bdc4bee827be3dcda54952b71948daafc0f5d3ef",
+      "message": "Este serviço não conseguiu assinar a solicitação de reparo para o hospedeiro {hostID}."
     },
     "pool.host_repair_reply_invalid": {
-      "sourceHash": "5be0438d740d879df62774c732b060755d7866a17a6d34e205669ea361c9c438",
-      "message": "O hospedeiro {hostId} enviou uma resposta que este serviço não consegue usar ({detail})."
+      "sourceHash": "0e629d6f4b29ea46efe42837c68baf9553d7dc281cca2097cf70bb8b6edca00e",
+      "message": "O hospedeiro {hostID} enviou uma resposta que este serviço não consegue usar ({detail})."
     },
     "pool.host_repair_request_closed": {
-      "sourceHash": "1e7495e21e5c07a1d3f357313401ca84ade5285a336858f7f61dcecd4a1b88b7",
-      "message": "A solicitação {requestId} no hospedeiro {hostId} já terminou ({state}, {verdict}); gere um novo id de solicitação para reparar novamente."
+      "sourceHash": "621b103f2bdb89d5afe5640642d1160ef04e90c7f3b560bb31a00c6fe5a95ac9",
+      "message": "A solicitação {requestID} no hospedeiro {hostID} já terminou ({state}, {verdict}); gere um novo id de solicitação para reparar novamente."
     },
     "pool.host_repair_request_conflict": {
-      "sourceHash": "eeaef110ea6c5d9d1875da08b3d2c7c9e08681935073895c0af557e7bce2d3eb",
-      "message": "A solicitação {requestId} já foi usada com outro nível ou outro teto; reenvie a política original ou gere um novo id de solicitação."
+      "sourceHash": "673aaa532f66a0eb2c5111adc86947e3b983141b02ba00108bc5cf38334d9f80",
+      "message": "A solicitação {requestID} já foi usada com outro nível ou outro teto; reenvie a política original ou gere um novo id de solicitação."
     },
     "pool.host_repair_request_id_invalid": {
       "sourceHash": "92f5aa0515e8c3c28966d4e115fa875d3beefa57660b038bae713e8a395d580e",
@@ -1292,16 +1302,16 @@
       "message": "Somente o nível restart pode ser solicitado remotamente; o nível full é apenas local."
     },
     "pool.host_repair_unavailable": {
-      "sourceHash": "304dbc3c629bc4fdbc4c531cb691340e9aa2054ab4aef2ff9bfbefbe7c3e7672",
-      "message": "O hospedeiro {hostId} não anuncia suporte ao reparo remoto ({reason})."
+      "sourceHash": "9ac6d52ffc58a6d84571d360e3cbf41741a7ddfc6d5d275b1fa65fc50c023e2c",
+      "message": "O hospedeiro {hostID} não anuncia suporte ao reparo remoto ({reason})."
     },
     "pool.host_update_body_invalid": {
-      "sourceHash": "ba28c957f1e589f48c60a704d18fb9e0acb9a678df0946584f5c5fc8b239bc02",
+      "sourceHash": "f3803f57cc6a7f066c0eb0aa6a1c4cfad52ed4ae10d6636146463807b9f85950",
       "origin": "machine",
-      "message": "A solicitação de atualização deve ser um único objeto JSON com apenas hostId, requestId, scope, drainSeconds e expectCommit, cada um uma vez ({detail})."
+      "message": "A solicitação de atualização deve ser um único objeto JSON com apenas hostID, requestId, scope, drainSeconds e expectCommit, cada um uma vez ({detail})."
     },
     "pool.host_update_field_unsupported": {
-      "sourceHash": "fc99980e00a5bb63febd671861ece31ff02247ab1e1688386dc430939bdf9baf",
+      "sourceHash": "666f662893db17969506d67d8e857e32e4e2d3f8ba937ce40f5eb088377ad028",
       "origin": "machine",
       "message": "A solicitação de atualização trouxe o campo não suportado {field}."
     },
@@ -1331,34 +1341,34 @@
       "message": "A atualização remota de hospedeiro está desativada: este serviço não possui chave de assinatura de atualização ou credencial de operador ({path})."
     },
     "pool.host_update_unavailable": {
-      "sourceHash": "74facbaad0fe33d123f4d279d444f16c01a54430d6abb6d0ec9a439cfe8de105",
+      "sourceHash": "af2f0ad0e8a00661b5a69aa1de082ef0c3d72bed49efa8dd87ebccef6e21e5bb",
       "origin": "machine",
-      "message": "O hospedeiro {hostId} não pode aceitar uma atualização remota agora ({reason})."
+      "message": "O hospedeiro {hostID} não pode aceitar uma atualização remota agora ({reason})."
     },
     "pool.host_update_mint_failed": {
-      "sourceHash": "51d442d8ce8f1fa78b9435bdb1b482039fdee7bff22e010d0516bb3d89bd4d78",
+      "sourceHash": "2db9d782e992356b1c420a276f82c4efdbcdc1bf2c05e1550866e839e0012486",
       "origin": "machine",
-      "message": "Este serviço não conseguiu assinar a solicitação de atualização para o hospedeiro {hostId}."
+      "message": "Este serviço não conseguiu assinar a solicitação de atualização para o hospedeiro {hostID}."
     },
     "pool.host_update_busy": {
-      "sourceHash": "7169e8f6eb0fe54c0a6c1e94c5c3b8c64bee70136e387aab4a85698804a27f39",
+      "sourceHash": "5668f9d0d0c723d1a85672bfe66f98597a34aa6a1763a451bd7380208ea4fbbe",
       "origin": "machine",
-      "message": "O hospedeiro {hostId} está ocupado com a solicitação {activeRequestId}; acompanhe essa solicitação em vez de iniciar outra."
+      "message": "O hospedeiro {hostID} está ocupado com a solicitação {activeRequestId}; acompanhe essa solicitação em vez de iniciar outra."
     },
     "pool.host_update_request_conflict": {
-      "sourceHash": "6e8918d70002d078207f3875f9f885bd9ebabacacd63cc9d712069154132b3c6",
+      "sourceHash": "756392cb7fce0acc6b9a0b991783a83ca24961bf71883029db016271cb4be9b6",
       "origin": "machine",
-      "message": "A solicitação {requestId} já foi usada com outro escopo, limite de drenagem ou commit esperado; reenvie a solicitação original ou inicie uma nova."
+      "message": "A solicitação {requestID} já foi usada com outro escopo, limite de drenagem ou commit esperado; reenvie a solicitação original ou inicie uma nova."
     },
     "pool.host_update_host_refused": {
-      "sourceHash": "49ae982dfb6b5ac2be356e454983bb75a71b33e5d2562254b77163f39fb00ef8",
+      "sourceHash": "19080f0caed9ca62d281edcd8e941bf11f2543d5807d4fdbddea19993ec66ac5",
       "origin": "machine",
-      "message": "O hospedeiro {hostId} recusou a atualização (HTTP {status}, {hostReason})."
+      "message": "O hospedeiro {hostID} recusou a atualização (HTTP {status}, {hostReason})."
     },
     "pool.host_update_host_unavailable": {
-      "sourceHash": "166cdeda3607ffe287544d4c6a862302e3339e7e339b95be01870f71da231cee",
+      "sourceHash": "8f8e497ab91ea923bc02f27e42e1bd721f75717e0be8d693ce6fbf6c176ff6fd",
       "origin": "machine",
-      "message": "O hospedeiro {hostId} não conseguiu enfileirar a atualização (HTTP {status}, {hostReason}); tente novamente com o mesmo id de solicitação {requestId}."
+      "message": "O hospedeiro {hostID} não conseguiu enfileirar a atualização (HTTP {status}, {hostReason}); tente novamente com o mesmo id de solicitação {requestID}."
     },
     "pool.host_update_page_title": {
       "sourceHash": "a800f7fc621fd731e3343485360fda3c1610498ec850b8afe54a1391b75abb98",
@@ -1432,9 +1442,9 @@
       "message": "{seconds} s ({minutes} min)"
     },
     "pool.host_update_not_offered": {
-      "sourceHash": "6075130dc0f22194a450b839ecf93a993d161fac9207eb69801b7a1c394c5b64",
+      "sourceHash": "b698a54df67dbd0ff368259db6ad4251ecb8d966b02611e015990e4a0cffc054",
       "origin": "machine",
-      "message": "O hospedeiro {hostId} não pode aceitar uma atualização remota agora ({reason})."
+      "message": "O hospedeiro {hostID} não pode aceitar uma atualização remota agora ({reason})."
     },
     "pool.host_update_loading": {
       "sourceHash": "3c278fc3bbcf83b82e8cd323c51e682f62d4fd9b74a39d6af14db0334092d90a",
@@ -1452,14 +1462,14 @@
       "message": "Assinando e enviando a atualização…"
     },
     "pool.host_update_sent": {
-      "sourceHash": "339a8d93884d0156bd673738ff0dcf96583530bae7760ab458ead1dc7e44d1d1",
+      "sourceHash": "60c507e02e1c77129985473c8362555e87f0e40b5a36a0b43bb56b5c890f974a",
       "origin": "machine",
-      "message": "O hospedeiro {hostId} enfileirou a atualização {requestId}; abrindo a página Diagnósticos dele."
+      "message": "O hospedeiro {hostID} enfileirou a atualização {requestID}; abrindo a página Diagnósticos dele."
     },
     "pool.host_update_completed": {
-      "sourceHash": "f6772a2fd39f2fe11c70551c4f1a5cb9355804858c9e45a7ea2a9f7f3024e8f5",
+      "sourceHash": "12ebb9010ccfc8d31dde98b727993736c7556cdba197a94451407c0b39451f2a",
       "origin": "machine",
-      "message": "A solicitação {requestId} já terminou no hospedeiro {hostId} ({verdict})."
+      "message": "A solicitação {requestID} já terminou no hospedeiro {hostID} ({verdict})."
     },
     "pool.host_update_action": {
       "sourceHash": "683d21f268652edf555bd3ae8583746df16c0e5006d6b4f252bfdf2c5a9100e1",

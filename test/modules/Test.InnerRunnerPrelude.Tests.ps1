@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a8a29c-b477-4fc9-8825-b4aabcec2cc6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@
     is checked, and failure exits honor the canonical Get-EntryPointExitCode
     contract.
 .DESCRIPTION
-    Invoke-TestRunnerInnerLoop.ps1 is an entry script (top-level flow, not a function)
+    Invoke-InnerRunner.ps1 is an entry script (top-level flow, not a function)
     so it is not invoked in-process here; the tests parse it and assert the
     required SHAPE via AST nodes rather than raw text, so a code comment cannot
     satisfy a guard.
@@ -42,7 +42,7 @@
 
 BeforeAll {
 $here    = Split-Path -Parent $PSCommandPath
-$script = Join-Path $here 'Invoke-TestRunnerInnerLoop.ps1'
+$script = Join-Path $here 'Invoke-InnerRunner.ps1'
 Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
 # --- REGION: https://yuruna.link/42d69dfa-0015

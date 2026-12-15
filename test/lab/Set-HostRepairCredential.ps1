@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f92ea6-5c9c-4bf9-bc5d-26645804dc86
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,7 +20,7 @@
 .SYNOPSIS
     Provision what remote host repair and remote host update need: the
     signing authority, the update signing key and the operator credential for
-    pool-control, one verifier key per host, and each host's pool-control
+    pool-control, one repair verification key per host, and each host's pool-control
     record.
 .DESCRIPTION
     See https://yuruna.link/42010605-007c.
@@ -33,13 +33,13 @@
     Where the authority lives. Default: the private root's authority
     directory ($HOME/.yuruna/host-repair/authority).
 .PARAMETER ExportHostKey
-    Write one host's verifier key to -OutputPath.
+    Write one host's repair verification key to -OutputPath.
 .PARAMETER HostID
     The host whose key -ExportHostKey writes (the id pool-control lists).
 .PARAMETER OutputPath
     The key file to create; an existing file is refused.
 .PARAMETER InstallHostKey
-    Install this host's verifier key, from -KeyPath or derived from
+    Install this host's repair verification key, from -KeyPath or derived from
     -AuthorityDirectory.
 .PARAMETER KeyPath
     A key file written by -ExportHostKey.
@@ -47,7 +47,7 @@
     Where this host's host.uuid lives. Default: $env:YURUNA_RUNTIME_DIR, else
     test/status/runtime.
 .PARAMETER RemoveHostKey
-    Delete this host's verifier key.
+    Delete this host's repair verification key.
 .PARAMETER NewUpdateSigningKey
     Create pool-control's host update signing key in -AuthorityDirectory and
     print the public key line each host installs.
@@ -123,7 +123,7 @@ $ConfirmPreference = 'None'
 $repoRoot = [IO.Path]::GetFullPath([IO.Path]::Combine($PSScriptRoot, '..', '..'))
 Import-Module (Join-Path $repoRoot 'automation/Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -Global -Force -DisableNameChecking
-Import-Module (Join-Path $repoRoot 'test/modules/Test.HostRepairAuth.psm1') -Global -Force -DisableNameChecking
+Import-Module (Join-Path $repoRoot 'test/modules/Test.HostOperationAuthorization.psm1') -Global -Force -DisableNameChecking
 
 # --- REGION: Get-HostRepairCredentialPrivateRoot
 function Get-HostRepairCredentialPrivateRoot {
@@ -133,7 +133,7 @@ function Get-HostRepairCredentialPrivateRoot {
     [CmdletBinding()]
     [OutputType([string])]
     param([bool]$Preview)
-    if ($Preview) { return [IO.Path]::GetDirectoryName((Get-YurunaHostRepairVerifierKeyPath)) }
+    if ($Preview) { return [IO.Path]::GetDirectoryName((Get-RepairVerificationKeyPath)) }
     $root = Get-YurunaPrivateStateRoot
     if (-not $root.Resolved) {
         throw (Format-YurunaOperatorMessage -Key 'exceptions.host_repair_auth_private_root_unavailable' -Arguments @{ reason = "$($root.Reason)" })
@@ -191,7 +191,7 @@ try {
                 $exitCode = 1
             } elseif ($r.Written) {
                 Write-Output (Format-YurunaOperatorMessage -Key 'runner.host_repair_credential_host_key_exported' -Arguments @{
-                        hostId = "$($r.HostId)"; keyTag = "$($r.KeyTag)"; path = "$($r.Path)" })
+                        hostID = "$($r.HostID)"; keyTag = "$($r.KeyTag)"; path = "$($r.Path)" })
             }
         }
         { $_ -in 'InstallFromFile', 'InstallFromAuthority' } {
@@ -211,12 +211,12 @@ try {
                 $keyText = ConvertTo-YurunaHostRepairHostKeyLine -HostID $thisHost -Key $derived
             }
             $root = Get-HostRepairCredentialPrivateRoot -Preview $preview
-            $install = @{ KeyText = $keyText; HostId = $thisHost; PrivateRoot = $root; WhatIf = $preview; Confirm = $false }
+            $install = @{ KeyText = $keyText; HostID = $thisHost; PrivateRoot = $root; WhatIf = $preview; Confirm = $false }
             if ($KeyPath) { $install['SourcePath'] = $KeyPath }
-            $r = Install-YurunaHostRepairVerifierKey @install
+            $r = Install-RepairVerificationKey @install
             if ($r.Installed) {
                 Write-Output (Format-YurunaOperatorMessage -Key 'runner.host_repair_credential_host_key_installed' -Arguments @{
-                        hostId = "$($r.HostId)"; keyTag = "$($r.KeyTag)" })
+                        hostID = "$($r.HostID)"; keyTag = "$($r.KeyTag)" })
             }
         }
         'NewUpdateSigningKey' {
@@ -255,7 +255,7 @@ try {
         }
         'Remove' {
             $root = Get-HostRepairCredentialPrivateRoot -Preview $true
-            $r = Remove-YurunaHostRepairVerifierKey -PrivateRoot $root -WhatIf:$preview -Confirm:$false
+            $r = Remove-RepairVerificationKey -PrivateRoot $root -WhatIf:$preview -Confirm:$false
             if ($r.Removed) {
                 Write-Output (Format-YurunaOperatorMessage -Key 'runner.host_repair_credential_host_key_removed')
             }
@@ -271,7 +271,7 @@ try {
             }
             $shownHost = if ($thisHost) { $thisHost } else { '-' }
             Write-Output (Format-YurunaOperatorMessage -Key 'runner.host_repair_credential_status' -Arguments @{
-                    hostId = "$shownHost"; state = "$($state.Remote)"; reason = "$($state.Reason)"; authorityState = "$authorityState" })
+                    hostID = "$shownHost"; state = "$($state.Remote)"; reason = "$($state.Reason)"; authorityState = "$authorityState" })
             $record = Get-YurunaHostUpdateRemoteState
             $signingKeyState = 'absent'
             if ([IO.File]::Exists([IO.Path]::Combine($dir, 'update-signing.key'))) {

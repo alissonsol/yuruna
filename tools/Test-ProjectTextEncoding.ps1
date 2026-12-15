@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b6f7e1-08a5-4d37-b2c9-6f0a314e8d75
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -122,7 +122,7 @@ foreach ($relative in $paths) {
         continue
     }
     $bytes = [IO.File]::ReadAllBytes($full)
-    foreach ($problem in @(Test-Utf8TextByte -Bytes $bytes)) {
+    foreach ($problem in @(Get-Utf8TextIssue -Bytes $bytes)) {
         $findings.Add("$relative $problem")
     }
 }

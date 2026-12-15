@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4266a8d2-4adb-4edb-a8b6-0875ae9138c8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    The KVM driver's Test-VirtualizationResponsive probe (record schema 1) and
+    The KVM driver's Invoke-VirtualizationProbe probe (record schema 1) and
     the bounded Get-VMState precedence: a denied, timed-out, truncated or
     unrecognized answer is 'unknown', never 'absent'; only a completed
     not-found response is 'absent'.
@@ -120,10 +120,10 @@ AfterAll {
     Remove-YurunaTestTempDir $script:FakeBinDir
 }
 
-Describe 'Test-VirtualizationResponsive -- real libvirtd on this host' -Tag 'Host:linux' {
+Describe 'Invoke-VirtualizationProbe -- real libvirtd on this host' -Tag 'Host:linux' {
     It 'reports Responsive against a genuinely reachable libvirtd' {
         if (-not $script:HasRealLibvirt) { Set-ItResult -Skipped -Because 'no reachable libvirtd on this host'; return }
-        $r = Test-VirtualizationResponsive
+        $r = Invoke-VirtualizationProbe
         $r.state       | Should -Be 'Responsive'
         $r.reason      | Should -Be 'responsive'
         $r.started     | Should -Be $true
@@ -163,17 +163,17 @@ Describe 'Test-VirtualizationResponsive -- real libvirtd on this host' -Tag 'Hos
 }
 
 # Runs POSIX stand-in executables and shell installers that Windows cannot launch.
-Describe 'Test-VirtualizationResponsive -- record shape and connection pin' -Skip:$IsWindows {
+Describe 'Invoke-VirtualizationProbe -- record shape and connection pin' -Skip:$IsWindows {
     BeforeEach { $script:OrigPath = Save-YurunaTestEnvironment -Name 'PATH' }
     AfterEach  { Restore-YurunaTestEnvironment -Saved $script:OrigPath }
 
     It 'returns a schema-1 record carrying every field and every KVM evidence key' {
         New-FakeVirsh "printf 'vm-a\n'`nexit 0"
         Use-FakeVirsh
-        $r = Test-VirtualizationResponsive -TimeoutSeconds 10
+        $r = Invoke-VirtualizationProbe -TimeoutSeconds 10
         $r.PSObject.TypeNames | Should -Contain 'Yuruna.VirtualizationProbe'
         $r.schemaVersion | Should -Be 1
-        $r.hostType | Should -Be 'host.ubuntu.kvm'
+        $r.hostPlatform | Should -Be 'host.ubuntu.kvm'
         $r.state | Should -Be 'Responsive'
         $r.corroborated | Should -BeFalse
         $r.deadlineExhausted | Should -BeFalse
@@ -196,7 +196,7 @@ Describe 'Test-VirtualizationResponsive -- record shape and connection pin' -Ski
         $priorAll = Save-YurunaTestEnvironment -Name 'LC_ALL'
         try {
             $env:LC_ALL = 'de_DE.UTF-8'
-            $r = Test-VirtualizationResponsive -TimeoutSeconds 10
+            $r = Invoke-VirtualizationProbe -TimeoutSeconds 10
         } finally { Restore-YurunaTestEnvironment -Saved $priorAll }
         $r.state | Should -Be 'Responsive'
         $argv = @(Get-Content -LiteralPath $argvFile)
@@ -212,7 +212,7 @@ Describe 'Test-VirtualizationResponsive -- record shape and connection pin' -Ski
         $long = 'x' * 3000
         New-FakeVirsh ("printf '\033[31merror: something odd\033[0m\n\ttab\r\n$long\n' 1>&2`nexit 1")
         Use-FakeVirsh
-        $r = Test-VirtualizationResponsive -TimeoutSeconds 10
+        $r = Invoke-VirtualizationProbe -TimeoutSeconds 10
         $r.reason | Should -Be 'provider-error'
         $r.diagnostic.Length | Should -BeLessOrEqual 1024
         $r.diagnostic | Should -Not -Match '[\x00-\x1F\x7F]'
@@ -221,13 +221,13 @@ Describe 'Test-VirtualizationResponsive -- record shape and connection pin' -Ski
 }
 
 # Runs POSIX stand-in executables and shell installers that Windows cannot launch.
-Describe 'Test-VirtualizationResponsive -- classification (fake virsh)' -Skip:$IsWindows {
+Describe 'Invoke-VirtualizationProbe -- classification (fake virsh)' -Skip:$IsWindows {
     BeforeEach { $script:OrigPath = Save-YurunaTestEnvironment -Name 'PATH' }
     AfterEach  { Restore-YurunaTestEnvironment -Saved $script:OrigPath }
 
     It 'reports missing-client, not a false Responsive or a hang, when virsh is not on PATH' {
         $env:PATH = '/nonexistent-yrn-test-path'
-        $r = Test-VirtualizationResponsive
+        $r = Invoke-VirtualizationProbe
         $r.state    | Should -Be 'Undetermined'
         $r.reason   | Should -Be 'missing-client'
         $r.started  | Should -Be $false
@@ -244,7 +244,7 @@ Describe 'Test-VirtualizationResponsive -- classification (fake virsh)' -Skip:$I
         New-FakeVirsh ("echo `"$Line`" 1>&2`nexit 1")
         Use-FakeVirsh
         Mock -ModuleName Yuruna.Host Get-KvmLibvirtGroupEvidence { 'active' }
-        $r = Test-VirtualizationResponsive -TimeoutSeconds 10
+        $r = Invoke-VirtualizationProbe -TimeoutSeconds 10
         $r.state  | Should -Be 'Undetermined'
         $r.reason | Should -Be 'permission-denied'
         $r.evidence.socket | Should -Be 'denied'
@@ -260,7 +260,7 @@ Describe 'Test-VirtualizationResponsive -- classification (fake virsh)' -Skip:$I
         Use-FakeVirsh
         $script:GroupState = $State
         Mock -ModuleName Yuruna.Host Get-LibvirtGroupState { $script:GroupState }
-        $r = Test-VirtualizationResponsive -TimeoutSeconds 10
+        $r = Invoke-VirtualizationProbe -TimeoutSeconds 10
         $r.reason | Should -Be 'permission-denied'
         $r.evidence.libvirtGroup | Should -Be $Expected
         Should -Invoke -ModuleName Yuruna.Host Get-LibvirtGroupState -Times 1 -Exactly -ParameterFilter { $TimeoutSeconds -ge 1 -and $TimeoutSeconds -le 5 }
@@ -278,10 +278,10 @@ Describe 'Test-VirtualizationResponsive -- classification (fake virsh)' -Skip:$I
             $deadline = $null
             $sw = [Diagnostics.Stopwatch]::StartNew()
             if ($UseDeadline) {
-                $deadline = New-YurunaDeadline -TotalMilliseconds 4000
-                $r = Test-VirtualizationResponsive -TimeoutSeconds 60 -Deadline $deadline
+                $deadline = New-YurunaDeadline -TotalMs 4000
+                $r = Invoke-VirtualizationProbe -TimeoutSeconds 60 -Deadline $deadline
             } else {
-                $r = Test-VirtualizationResponsive -TimeoutSeconds 4
+                $r = Invoke-VirtualizationProbe -TimeoutSeconds 4
             }
             $sw.Stop()
         } finally {
@@ -299,7 +299,7 @@ Describe 'Test-VirtualizationResponsive -- classification (fake virsh)' -Skip:$I
         New-FakeGroupTool -Name 'getent' -Body 'exit 2'
         Use-FakeVirsh
         try {
-            $r = Test-VirtualizationResponsive -TimeoutSeconds 10
+            $r = Invoke-VirtualizationProbe -TimeoutSeconds 10
         } finally {
             Remove-FakeGroupTool
         }
@@ -318,7 +318,7 @@ Describe 'Test-VirtualizationResponsive -- classification (fake virsh)' -Skip:$I
                 'libvirtd.service' = [pscustomobject]@{ LoadState = 'loaded'; ActiveState = 'inactive'; SubState = 'dead'; UnitFileState = 'enabled' }
                 'libvirtd.socket'  = [pscustomobject]@{ LoadState = 'loaded'; ActiveState = 'inactive'; SubState = 'dead'; UnitFileState = 'enabled' } } }
         }
-        $r = Test-VirtualizationResponsive -TimeoutSeconds 10
+        $r = Invoke-VirtualizationProbe -TimeoutSeconds 10
         $r.state | Should -Be 'Unresponsive'
         $r.reason | Should -Be 'app-stopped'
         $r.evidence.socket | Should -Be $Socket
@@ -338,7 +338,7 @@ Describe 'Test-VirtualizationResponsive -- classification (fake virsh)' -Skip:$I
                 'libvirtd.service' = [pscustomobject]@{ LoadState = 'loaded'; ActiveState = 'inactive'; SubState = 'dead'; UnitFileState = 'enabled' }
                 'libvirtd.socket'  = [pscustomobject]@{ LoadState = 'loaded'; ActiveState = $script:SocketActiveState; SubState = 'listening'; UnitFileState = 'enabled' } } }
         }
-        $r = Test-VirtualizationResponsive -TimeoutSeconds 10
+        $r = Invoke-VirtualizationProbe -TimeoutSeconds 10
         $r.state | Should -Be 'Undetermined'
         $r.reason | Should -Be 'provider-error'
     }
@@ -346,7 +346,7 @@ Describe 'Test-VirtualizationResponsive -- classification (fake virsh)' -Skip:$I
     It 'classifies an unrecognized nonzero exit as Undetermined/provider-error' {
         New-FakeVirsh "echo 'error: internal error: something unexpected happened' 1>&2`nexit 1"
         Use-FakeVirsh
-        $r = Test-VirtualizationResponsive -TimeoutSeconds 10
+        $r = Invoke-VirtualizationProbe -TimeoutSeconds 10
         $r.state  | Should -Be 'Undetermined'
         $r.reason | Should -Be 'provider-error'
         $r.evidence.exitCode | Should -Be 1
@@ -356,7 +356,7 @@ Describe 'Test-VirtualizationResponsive -- classification (fake virsh)' -Skip:$I
         New-FakeVirsh 'sleep 30'
         Use-FakeVirsh
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        $r = Test-VirtualizationResponsive -TimeoutSeconds 2
+        $r = Invoke-VirtualizationProbe -TimeoutSeconds 2
         $sw.Stop()
         $r.state    | Should -Be 'Unresponsive'
         $r.reason   | Should -Be 'timeout'
@@ -369,7 +369,7 @@ Describe 'Test-VirtualizationResponsive -- classification (fake virsh)' -Skip:$I
         New-FakeVirsh "(sleep 8 &)`nexit 0"
         Use-FakeVirsh
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        $r = Test-VirtualizationResponsive -TimeoutSeconds 2
+        $r = Invoke-VirtualizationProbe -TimeoutSeconds 2
         $sw.Stop()
         $r.state  | Should -Be 'Undetermined'
         $r.reason | Should -Be 'invalid-response'
@@ -380,7 +380,7 @@ Describe 'Test-VirtualizationResponsive -- classification (fake virsh)' -Skip:$I
     It 'launches nothing and reports deadline-exhausted when the shared deadline has no second left' {
         New-FakeVirsh 'exit 0'
         Use-FakeVirsh
-        $r = Test-VirtualizationResponsive -Deadline (New-YurunaDeadline -TotalMilliseconds 500)
+        $r = Invoke-VirtualizationProbe -Deadline (New-YurunaDeadline -TotalMs 500)
         $r.state | Should -Be 'Undetermined'
         $r.reason | Should -Be 'deadline-exhausted'
         $r.deadlineExhausted | Should -BeTrue
@@ -392,7 +392,7 @@ Describe 'Test-VirtualizationResponsive -- classification (fake virsh)' -Skip:$I
         New-FakeVirsh 'exit 0'
         Use-FakeVirsh
         Mock -ModuleName Yuruna.Host Invoke-VirshBounded { throw 'probe plumbing exploded' }
-        $r = Test-VirtualizationResponsive -TimeoutSeconds 5
+        $r = Invoke-VirtualizationProbe -TimeoutSeconds 5
         $r.state | Should -Be 'Undetermined'
         $r.reason | Should -Be 'provider-error'
         $r.diagnostic | Should -Match 'probe plumbing exploded'
@@ -402,7 +402,7 @@ Describe 'Test-VirtualizationResponsive -- classification (fake virsh)' -Skip:$I
         New-FakeVirsh 'sleep 30'
         Use-FakeVirsh
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        $r = Test-VirtualizationResponsive -TimeoutSeconds 60 -Deadline (New-YurunaDeadline -TotalMilliseconds 2500)
+        $r = Invoke-VirtualizationProbe -TimeoutSeconds 60 -Deadline (New-YurunaDeadline -TotalMs 2500)
         $sw.Stop()
         $r.reason | Should -Be 'timeout'
         $sw.ElapsedMilliseconds | Should -BeLessThan 7000
@@ -491,14 +491,14 @@ Describe 'KVM driver contract surface' {
     It 'exports every contract verb, including the rung-2 start verb' {
         $module = Get-Module Yuruna.Host
         $exported = @($module.ExportedFunctions.Keys)
-        $exported | Should -Contain 'Test-VirtualizationResponsive'
+        $exported | Should -Contain 'Invoke-VirtualizationProbe'
         $exported | Should -Contain 'Start-VirtualizationServiceIfStopped'
-        Assert-YurunaHostContractCoverage -HostType 'ubuntu.kvm' -Module $module -ExportedFunction $exported -WarningAction SilentlyContinue |
+        Assert-YurunaHostContractCoverage -HostPlatform 'ubuntu.kvm' -Module $module -ExportedFunction $exported -WarningAction SilentlyContinue |
             Should -BeTrue
     }
 
     It 'keeps the probe read-only and bounded: no ShouldProcess, and a -Deadline parameter' {
-        $command = Get-Command -Name Test-VirtualizationResponsive -Module Yuruna.Host
+        $command = Get-Command -Name Invoke-VirtualizationProbe -Module Yuruna.Host
         $command.Parameters.Keys | Should -Contain 'Deadline'
         $command.Parameters.Keys | Should -Not -Contain 'WhatIf'
     }
@@ -521,7 +521,7 @@ Describe 'Get-LibvirtGroupState -- bounded group reads' {
             'getent group libvirt' = @{ ExitCode = 0; StdOut = "libvirt:x:973:alice,ytest`n" }
         }
         Mock -ModuleName Test.HostCondition.Linux New-YurunaDeadline {
-            New-YurunaDeadlineFromExpiry -ExpiryTick ($script:FakeNow + $TotalMilliseconds) -ClockTicks { $script:FakeNow }
+            New-YurunaDeadlineFromExpiry -ExpiryTick ($script:FakeNow + $TotalMs) -ClockTicks { $script:FakeNow }
         }
         Mock -ModuleName Test.HostCondition.Linux Invoke-BoundedNativeCommand {
             $line = ($FilePath + ' ' + ($ArgumentList -join ' '))
@@ -611,7 +611,7 @@ Describe 'Assert-LinuxHostConditionSet -- diagnosis under socket activation' {
             function global:Write-HostClockDriftWarning {
                 <# .SYNOPSIS
                     Stand-in for the host-condition facade's clock warning. #>
-                [CmdletBinding()] param([string]$HostType) Write-Verbose "clock drift check skipped for $HostType"
+                [CmdletBinding()] param([string]$HostPlatform) Write-Verbose "clock drift check skipped for $HostPlatform"
             }
             $script:ClockStub = $true
         }
@@ -637,7 +637,7 @@ Describe 'Assert-LinuxHostConditionSet -- diagnosis under socket activation' {
     }
 
     It 'diagnoses the stale group session, not the daemon, when libvirtd idles behind its socket' {
-        Assert-LinuxHostConditionSet -HostType 'host.ubuntu.kvm' -ErrorAction SilentlyContinue | Should -BeFalse
+        Assert-LinuxHostConditionSet -HostPlatform 'host.ubuntu.kvm' -ErrorAction SilentlyContinue | Should -BeFalse
         $script:ConditionKeys | Should -Contain 'runner.operator_6086c8f7e49eae24'
         $script:ConditionKeys | Should -Not -Contain 'runner.operator_5bd775f79ee13443'
     }
@@ -646,7 +646,7 @@ Describe 'Assert-LinuxHostConditionSet -- diagnosis under socket activation' {
         Mock -ModuleName Test.HostCondition.Linux Get-LibvirtGroupState {
             @{ ActiveGroups = @(); LibvirtMembers = @(); CurrentUser = ''; Resolved = $false }
         }
-        Assert-LinuxHostConditionSet -HostType 'host.ubuntu.kvm' -ErrorAction SilentlyContinue | Should -BeFalse
+        Assert-LinuxHostConditionSet -HostPlatform 'host.ubuntu.kvm' -ErrorAction SilentlyContinue | Should -BeFalse
         $script:ConditionKeys | Should -Contain 'runner.operator_71200c53c662e070'
         $script:ConditionKeys | Should -Not -Contain 'runner.operator_af9331d7fcad1b25'
         $script:ConditionKeys | Should -Not -Contain 'runner.operator_6086c8f7e49eae24'
@@ -656,13 +656,13 @@ Describe 'Assert-LinuxHostConditionSet -- diagnosis under socket activation' {
         Mock -ModuleName Test.HostCondition.Linux Get-LibvirtGroupState {
             @{ ActiveGroups = @('ytest'); LibvirtMembers = @(); CurrentUser = 'ytest'; Resolved = $true }
         }
-        Assert-LinuxHostConditionSet -HostType 'host.ubuntu.kvm' -ErrorAction SilentlyContinue | Should -BeFalse
+        Assert-LinuxHostConditionSet -HostPlatform 'host.ubuntu.kvm' -ErrorAction SilentlyContinue | Should -BeFalse
         $script:ConditionKeys | Should -Contain 'runner.operator_af9331d7fcad1b25'
     }
 
     It 'still blames the daemon when neither libvirtd nor its socket runs' {
         $script:SocketState = 'inactive'
-        Assert-LinuxHostConditionSet -HostType 'host.ubuntu.kvm' -ErrorAction SilentlyContinue | Should -BeFalse
+        Assert-LinuxHostConditionSet -HostPlatform 'host.ubuntu.kvm' -ErrorAction SilentlyContinue | Should -BeFalse
         $script:ConditionKeys | Should -Contain 'runner.operator_5bd775f79ee13443'
     }
 }

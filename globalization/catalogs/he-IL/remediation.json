@@ -149,8 +149,8 @@
       "message": "אם החיבור מחדש נכשל פעמיים, עברו אל operator_intervention_required"
     },
     "remediation.operator_daf1c9bf1f1bad50": {
-      "sourceHash": "4410634762d19e3d970c2da9abb1f9feedd6832bd6f30ed6c3d97d3d22991533",
-      "message": "מחקו ארכיוני מחזורים ישנים בשיתוף תחת hosts/⁦<hostId>⁩⁦/cycles/⁩ -- אלו תיקיות שאינן ניתנות לשינוי, ולכן בטוח להסיר תיקיות שלמות",
+      "sourceHash": "a9033f84259e48aabeec6a71642f3ae64561332155fb7e2ae8f46390b596097c",
+      "message": "מחקו ארכיוני מחזורים ישנים בשיתוף תחת hosts/⁦<hostID>⁩⁦/cycles/⁩ -- אלו תיקיות שאינן ניתנות לשינוי, ולכן בטוח להסיר תיקיות שלמות",
       "origin": "machine"
     },
     "remediation.operator_db0130b0bf3d4958": {
@@ -215,9 +215,9 @@
       "message": "snapshot_restore_failed במכונה {vmName}: תת־מערכת תמונות המצב עצמה אינה תקינה. השחזור האוטומטי אינו יכול להמשיך ללא פעולת שחזור בסיסית תקינה."
     },
     "remediation.operator_efc4491d25c27bc3": {
-      "sourceHash": "c0e4bdc2c7e035a6a27b1ecddaa13364dda1e2d9e614a3ccf8e7bc7e67338f88",
+      "sourceHash": "fbe79a7072fa027e95a6c104273295b2d6bb22259920edab0d7562a1bafa8328",
       "origin": "machine",
-      "message": "  ההפעלה נחסמה כדי שהמחזור לא ירוץ ללא לוח בקרת המצב / פקדי נקודות העצירה שלו.\n  לפתרון, עצרו את התהליך הזה (ייתכן שהוא שייך למשתמש אחר), או הגדירו ערך אחר\n  עבור ⁦hostService.port⁩ בקובץ ⁦config/current/test.config.yml⁩ והריצו מחדש."
+      "message": "  ההפעלה נחסמה כדי שהמחזור לא ירוץ ללא דף המצב / פקדי נקודות העצירה שלו.\n  לפתרון, עצרו את התהליך הזה (ייתכן שהוא שייך למשתמש אחר), או הגדירו ערך אחר\n  עבור ⁦hostService.port⁩ בקובץ ⁦config/current/test.config.yml⁩ והריצו מחדש."
     },
     "remediation.operator_f0a29d5f6e38b4ec": {
       "sourceHash": "2615c3e912289d5d34c8c8245a3183b62ee304586d9bc624bd99776950223f5a",
@@ -342,7 +342,7 @@
       "message": "הריצו את הרצף ב-VM חדשה; אורח שהקרנל שלו נתקע אינו מתאושש"
     },
     "remediation.kernel_stall_action_family": {
-      "sourceHash": "e2a3feb409c0b4ce6e61bfefcf9400aa63b6d6d38cc23d4a8bf8b024f556e05b",
+      "sourceHash": "7417a5ec2c2ded87455521b5b1dbab0f2ec39553ddeecd4f83838939806750f2",
       "message": "במארח ⁦ARM64 Hyper-V⁩, קראו את הסעיף על תקיעות קרנל של האורח ב-⁦docs/host-hyperv.md⁩ (⁦https://yuruna.link/42dc5bb9-0014⁩) כדי לתארך את התקיעה ולזהות את צורתה"
     },
     "remediation.ocr_timeout_kernel_stall_rationale": {
@@ -411,8 +411,8 @@
       "message": "ודאו שתמונת המצב בשם שצוין קיימת ועקבית"
     },
     "remediation.operator_2fa001ad26748ebc": {
-      "sourceHash": "f38d5cdd0dcdaaea22c90846dfe9ad30a432f37014c81b2c3fae5afcef0984d6",
-      "message": "המתינו 5-30 s עם שונות אקראית (ראו ⁦Get-PollDelay⁩)"
+      "sourceHash": "3e907753f60968a99b5d7602c03f1daa185883af293536a5651e5e18b528e559",
+      "message": "המתינו 5-30 s עם שונות אקראית (ראו ⁦Get-PollDelayMs⁩)"
     },
     "remediation.operator_31b3d0d03fc33e59": {
       "sourceHash": "58742480d4f3b389ad2515ac94cc4748aa56576e6a72905911e86420f3617d78",
@@ -662,8 +662,8 @@
       "message": "lsof -nP -iTCP:{port} (בכל מצב) -> ריק"
     },
     "remediation.operator_abd632fb4ee5d5b1": {
-      "sourceHash": "c8b9c5c23123b250b1e9b37921f1e6313c56445c5d0eec2d07003d7817eb03c8",
-      "message": "host_io_blocked אצל {vmName}: הפקודות ⁦Send-Key⁩ / ⁦Send-Text⁩ / ⁦Send-Click⁩ לא הצליחו להעביר קלט לאורח. סביר שנקודת האחיזה של התעבורה (שקע VNC, ממשק CIM למקלדת Hyper-V) כבר אינה תקפה."
+      "sourceHash": "581f5a78a645932b84be29e8ea4e087644d2afebb636e4f719383287d180d3a9",
+      "message": "host_io_blocked אצל {vmName}: הפקודות ⁦Send-VMKey⁩ / ⁦Send-VMText⁩ / ⁦Send-VMClick⁩ לא הצליחו להעביר קלט לאורח. סביר שנקודת האחיזה של התעבורה (שקע VNC, ממשק CIM למקלדת Hyper-V) כבר אינה תקפה."
     },
     "remediation.operator_ae1a107543e2b1da": {
       "sourceHash": "5a5ff57ffec095197497dc8efb28fb5e47dd113851b50fd4fbedef4a715762e1",
@@ -746,6 +746,10 @@
       "sourceHash": "a0b153ba81d5e39ad1edf6b83e5055b55997ea899c746373607b95405d75aa9e",
       "message": "חדשו את פעולת המריץ ברגע שפועל מחזור חיים חוזר לענות; המחזור הבא בודק את ערוץ הבקרה לפני שהוא בונה דבר"
     },
+    "remediation.image_media_required_action": {
+      "sourceHash": "dc167ca042f1be256da7c583732cc0b69ba173817ebeef84ebf52226539ef957",
+      "message": "יש להוריד מאתר הספק את קובץ ה־ISO לארכיטקטורה שצוינה. יש להעתיק אותו לתיקייה המצוינת ולוודא שהאורח פועל בתום ההסגר."
+    },
     "remediation.source_integrity_rationale": {
       "sourceHash": "45447a5b7c3491544e1cc8846e649d814321c90d08a3278c630ae2d7c9ded6e0",
       "message": "source_integrity: אימות המקור נכשל. יש לשמור את העותק המותקן ולבדוק את הראיות לפני ניסיון נוסף. {detail}"
@@ -763,8 +767,8 @@
       "message": "{vmName} לא הגיע למצב העצירה שהשלב המתין לו: האורח התעלם מבקשת הכיבוי, והמתנה נוספת לא תשנה זאת. כיבוי מהמארח כן יכול לשנות זאת."
     },
     "remediation.vm_not_stopped_action_power": {
-      "sourceHash": "399b9963fefc5899d338efe0f266d9c5ea82915ff4f0464948ee714849948360",
-      "message": "כבו את המכונה הווירטואלית מהמארח -- שלב ⁦stopVm⁩ עם ⁦forceOnTimeout: true⁩ עושה זאת ברצף, או כבו אותה ממנהל המכונות הווירטואליות -- והריצו את השלב שוב."
+      "sourceHash": "d7509cb50dbc728c907f0155efea93ff4ac5f4c14299c6e121221b3c1dc02eb8",
+      "message": "כבו את המכונה הווירטואלית מהמארח -- שלב ⁦stopVM⁩ עם ⁦forceOnTimeout: true⁩ עושה זאת ברצף, או כבו אותה ממנהל המכונות הווירטואליות -- והריצו את השלב שוב."
     },
     "remediation.vm_not_stopped_action_inspect": {
       "sourceHash": "15879774c917340e974da8827f0752cbe47da1a3c47659d751689a71d933031b",

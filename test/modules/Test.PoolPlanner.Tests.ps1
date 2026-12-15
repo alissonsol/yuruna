@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42fa11cf-0b8e-4cd0-886d-508a27923c57
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     Pester coverage for pooled execution: the pool planner's pure
-    compat/selection logic, HostId-scoped VM naming, the per-guest keystroke
+    compat/selection logic, HostID-scoped VM naming, the per-guest keystroke
     merge, the pool manifest contract (writer, reader, target-pool guard), and
     Resolve-CyclePlan / Get-CycleOrchestrationList against a minimal sequence
     fixture.
@@ -90,7 +90,7 @@ workload: []
     "sequences:`n  - install`n" | Set-Content (Join-Path $projTest 'test.runner.yml')
     ($Compat | ConvertTo-Yaml) | Set-Content (Join-Path $projTest 'guests.compatibility.yml')
     # Guest folder so Test-GuestFolder passes for ubuntu on a kvm host.
-    $null = New-Item -ItemType Directory -Force -Path (Join-Path $root (Join-Path (Get-HostFolder 'host.ubuntu.kvm') 'guest.ubuntu.server.24'))
+    $null = New-Item -ItemType Directory -Force -Path (Join-Path $root (Join-Path (Get-HostDriverPath 'host.ubuntu.kvm') 'guest.ubuntu.server.24'))
     return @{ Root = $root; SequencesDir = (Join-Path $root 'sequences') }
 }
 
@@ -128,10 +128,10 @@ workload: []
 }
 
 Describe 'Get-PoolHostHypervisor + Get-CompatibleHypervisorList' {
-    It 'derives the hypervisor token from the host type' {
-        Assert-Equal -Expected 'hyper-v' -Actual (Get-PoolHostHypervisor -HostType 'host.windows.hyper-v') -Because 'hyper-v'
-        Assert-Equal -Expected 'kvm'     -Actual (Get-PoolHostHypervisor -HostType 'host.ubuntu.kvm') -Because 'kvm'
-        Assert-Equal -Expected 'utm'     -Actual (Get-PoolHostHypervisor -HostType 'host.macos.utm') -Because 'utm'
+    It 'derives the hypervisor token from the host platform' {
+        Assert-Equal -Expected 'hyper-v' -Actual (Get-PoolHostHypervisor -HostPlatform 'host.windows.hyper-v') -Because 'hyper-v'
+        Assert-Equal -Expected 'kvm'     -Actual (Get-PoolHostHypervisor -HostPlatform 'host.ubuntu.kvm') -Because 'kvm'
+        Assert-Equal -Expected 'utm'     -Actual (Get-PoolHostHypervisor -HostPlatform 'host.macos.utm') -Because 'utm'
     }
     It 'returns the rule list, or $null when no rule / no file' {
         Assert-Equal -Expected 'hyper-v' -Actual (Get-CompatibleHypervisorList -Compatibility $Compat -GuestKey 'guest.windows.11')[0] -Because 'win11 rule'
@@ -142,13 +142,13 @@ Describe 'Get-PoolHostHypervisor + Get-CompatibleHypervisorList' {
 
 Describe 'Test-GuestCompatibleWithHost (permit when no rule)' {
     It 'matches the host hypervisor against the rule' {
-        Assert-True  (Test-GuestCompatibleWithHost -Compatibility $Compat -GuestKey 'guest.windows.11' -HostType 'host.windows.hyper-v') 'win11 on hyper-v'
-        Assert-False (Test-GuestCompatibleWithHost -Compatibility $Compat -GuestKey 'guest.windows.11' -HostType 'host.ubuntu.kvm') 'win11 on kvm'
-        Assert-True  (Test-GuestCompatibleWithHost -Compatibility $Compat -GuestKey 'guest.ubuntu.server.24' -HostType 'host.ubuntu.kvm') 'ubuntu on kvm'
+        Assert-True  (Test-GuestCompatibleWithHost -Compatibility $Compat -GuestKey 'guest.windows.11' -HostPlatform 'host.windows.hyper-v') 'win11 on hyper-v'
+        Assert-False (Test-GuestCompatibleWithHost -Compatibility $Compat -GuestKey 'guest.windows.11' -HostPlatform 'host.ubuntu.kvm') 'win11 on kvm'
+        Assert-True  (Test-GuestCompatibleWithHost -Compatibility $Compat -GuestKey 'guest.ubuntu.server.24' -HostPlatform 'host.ubuntu.kvm') 'ubuntu on kvm'
     }
     It 'permits a guest with no rule (advisory) and when no compat file' {
-        Assert-True (Test-GuestCompatibleWithHost -Compatibility $Compat -GuestKey 'guest.no.rule' -HostType 'host.ubuntu.kvm') 'no rule -> permit'
-        Assert-True (Test-GuestCompatibleWithHost -Compatibility $null -GuestKey 'guest.windows.11' -HostType 'host.ubuntu.kvm') 'no file -> permit'
+        Assert-True (Test-GuestCompatibleWithHost -Compatibility $Compat -GuestKey 'guest.no.rule' -HostPlatform 'host.ubuntu.kvm') 'no rule -> permit'
+        Assert-True (Test-GuestCompatibleWithHost -Compatibility $null -GuestKey 'guest.windows.11' -HostPlatform 'host.ubuntu.kvm') 'no file -> permit'
     }
 }
 
@@ -156,27 +156,27 @@ Describe 'Select-RunnableGuestList (folder AND capability AND compat, stable ord
     It 'keeps only guests passing all three gates, in candidate order' {
         $folder = @{ 'guest.windows.11'=$true; 'guest.ubuntu.server.24'=$true; 'guest.amazon.linux.2023'=$false }
         $cap    = @{ 'guest.windows.11'=$true; 'guest.ubuntu.server.24'=$true; 'guest.amazon.linux.2023'=$true }
-        $r = Select-RunnableGuestList -CandidateGuests $script:RunnableCandidates -FolderPresent $folder -CapabilitySupported $cap -Compatibility $Compat -HostType 'host.ubuntu.kvm'
+        $r = Select-RunnableGuestList -CandidateGuests $script:RunnableCandidates -FolderPresent $folder -CapabilitySupported $cap -Compatibility $Compat -HostPlatform 'host.ubuntu.kvm'
         Assert-Equal -Expected 1 -Actual $r.Count -Because 'only ubuntu (win11 incompatible on kvm, amazon no folder)'
         Assert-Equal -Expected 'guest.ubuntu.server.24' -Actual $r[0] -Because 'ubuntu kept'
     }
     It 'drops a guest failing the capability gate' {
         $folder = @{ 'guest.ubuntu.server.24'=$true }
         $cap    = @{ 'guest.ubuntu.server.24'=$false }
-        $r = Select-RunnableGuestList -CandidateGuests @('guest.ubuntu.server.24') -FolderPresent $folder -CapabilitySupported $cap -Compatibility $Compat -HostType 'host.ubuntu.kvm'
+        $r = Select-RunnableGuestList -CandidateGuests @('guest.ubuntu.server.24') -FolderPresent $folder -CapabilitySupported $cap -Compatibility $Compat -HostPlatform 'host.ubuntu.kvm'
         Assert-Equal -Expected 0 -Actual $r.Count -Because 'capability false -> dropped'
     }
 }
 
-Describe 'Get-TestVMName -HostID (guest key verbatim; HostId-scoped on pool)' {
-    It 'carries the guest key through verbatim when HostId is absent/empty' {
+Describe 'Get-TestVMName -HostID (guest key verbatim; HostID-scoped on pool)' {
+    It 'carries the guest key through verbatim when HostID is absent/empty' {
         $single = Get-TestVMName -GuestKey 'guest.ubuntu.server.24'
         Assert-Equal -Expected 'test-guest.ubuntu.server.24-01' -Actual $single -Because 'guest key verbatim + ordinal'
-        Assert-Equal -Expected $single -Actual (Get-TestVMName -GuestKey 'guest.ubuntu.server.24' -HostID '') -Because 'empty HostId == single-host'
+        Assert-Equal -Expected $single -Actual (Get-TestVMName -GuestKey 'guest.ubuntu.server.24' -HostID '') -Because 'empty HostID == single-host'
     }
-    It 'inserts an 8-char alphanumeric host segment when HostId is set' {
+    It 'inserts an 8-char alphanumeric host segment when HostID is set' {
         $n = Get-TestVMName -GuestKey 'guest.ubuntu.server.24' -HostID '42abcdef0123456789abcdef01234567'
-        Assert-Equal -Expected 'test-guest.ubuntu.server.24-42abcdef-01' -Actual $n -Because 'HostId-scoped'
+        Assert-Equal -Expected 'test-guest.ubuntu.server.24-42abcdef-01' -Actual $n -Because 'HostID-scoped'
         Assert-True ($n -match '^[A-Za-z0-9.\-]+$') 'name is validator-safe (alnum/dot/hyphen)'
     }
     It 'rejects a prefix carrying a shell metacharacter' {
@@ -216,9 +216,9 @@ Describe 'Manifest readers + Write-YurunaPoolManifest' {
     It 'reads a valid pool manifest and returns $null on missing/bad' {
         $d = New-TempDir
         try {
-            '{"poolId":"lab","poolGuid":"42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071","repositories":{"frameworkUrl":"https://x/f","projectUrl":"https://x/p"}}' | Set-Content (Join-Path $d 'pool.manifest.json')
+            '{"poolID":"lab","poolGuid":"42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071","repositories":{"frameworkUrl":"https://x/f","projectUrl":"https://x/p"}}' | Set-Content (Join-Path $d 'pool.manifest.json')
             $m = Read-YurunaPoolManifest -RuntimeDir $d
-            Assert-Equal -Expected 'lab' -Actual $m['poolId'] -Because 'poolId read'
+            Assert-Equal -Expected 'lab' -Actual $m['poolID'] -Because 'poolID read'
             Assert-Equal -Expected 'https://x/p' -Actual $m['repositories']['projectUrl'] -Because 'repositories projectUrl read'
             Assert-Null (Read-YurunaPoolManifest -RuntimeDir (Join-Path $d 'nope')) 'missing dir -> null'
             'not json {' | Set-Content (Join-Path $d 'pool.manifest.json')
@@ -230,16 +230,16 @@ Describe 'Manifest readers + Write-YurunaPoolManifest' {
         $savedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         try {
             $env:YURUNA_RUNTIME_DIR = $d
-            $pool = [ordered]@{ poolId='lab'; poolGuid='42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; repositories=[ordered]@{ frameworkUrl='https://x/f'; projectUrl='https://x/p' }; config=[ordered]@{} }
+            $pool = [ordered]@{ poolID='lab'; poolGuid='42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; repositories=[ordered]@{ frameworkUrl='https://x/f'; projectUrl='https://x/p' }; config=[ordered]@{} }
             $null = Write-YurunaPoolManifest -Pool $pool -Confirm:$false
             $path = Join-Path $d 'pool.manifest.json'
             Assert-True (Test-Path $path) 'manifest written'
             $back = Read-YurunaPoolManifest -RuntimeDir $d
-            Assert-Equal -Expected 'lab' -Actual $back['poolId'] -Because 'roundtrip poolId'
+            Assert-Equal -Expected 'lab' -Actual $back['poolID'] -Because 'roundtrip poolID'
             Assert-Equal -Expected 'https://x/f' -Actual $back['repositories']['frameworkUrl'] -Because 'roundtrip frameworkUrl'
             Assert-Equal -Expected 'https://x/p' -Actual $back['repositories']['projectUrl'] -Because 'roundtrip projectUrl'
             # A pool with no repositories -> stale manifest removed
-            $null = Write-YurunaPoolManifest -Pool ([ordered]@{ poolId='lab'; poolGuid='42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071' }) -Confirm:$false
+            $null = Write-YurunaPoolManifest -Pool ([ordered]@{ poolID='lab'; poolGuid='42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071' }) -Confirm:$false
             Assert-False (Test-Path $path) 'a pool without repositories clears the manifest'
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment; Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
@@ -249,7 +249,7 @@ Describe 'Resolve-CyclePlan (one entry per baseline guest, cascaded variables)' 
     It 'produces one entry per baseline guest with the cascaded variables and null keystroke' {
         $fx = New-PlannerFixture
         try {
-            $plan = (Resolve-CyclePlan -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostType 'host.ubuntu.kvm')
+            $plan = (Resolve-CyclePlan -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostPlatform 'host.ubuntu.kvm')
             Assert-Equal -Expected 2 -Actual $plan.Count -Because 'two guests from the baseline'
             $u = $plan | Where-Object { $_.guestKey -eq 'guest.ubuntu.server.24' } | Select-Object -First 1
             Assert-Equal -Expected 'baseuser' -Actual $u.effectiveVariables['username'] -Because 'cascaded username'
@@ -264,11 +264,11 @@ Describe 'Get-CycleOrchestrationList + Resolve-CyclePlan orchestration handling'
         $fx = New-OrchestrationFixture
         try {
             "sequences:`n  - demo.end-to-end`n" | Set-Content $fx.RunnerYml
-            $orch = @((Get-CycleOrchestrationList -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostType 'host.ubuntu.kvm'))
+            $orch = @((Get-CycleOrchestrationList -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostPlatform 'host.ubuntu.kvm'))
             Assert-Equal -Expected 1 -Actual $orch.Count -Because 'one orchestration entry'
             Assert-Equal -Expected 'demo.end-to-end' -Actual $orch[0].name -Because 'orchestration name'
             Assert-True (Test-Path $orch[0].path) 'orchestration path resolves'
-            $plan = @((Resolve-CyclePlan -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostType 'host.ubuntu.kvm'))
+            $plan = @((Resolve-CyclePlan -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostPlatform 'host.ubuntu.kvm'))
             Assert-Equal -Expected 0 -Actual $plan.Count -Because 'orchestration contributes no per-guest plan entries'
         } finally { Remove-Item -LiteralPath $fx.Root -Recurse -Force -ErrorAction SilentlyContinue }
     }
@@ -276,15 +276,15 @@ Describe 'Get-CycleOrchestrationList + Resolve-CyclePlan orchestration handling'
         $fx = New-OrchestrationFixture
         try {
             "sequences:`n  - install`n" | Set-Content $fx.RunnerYml
-            $orch = @((Get-CycleOrchestrationList -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostType 'host.ubuntu.kvm'))
+            $orch = @((Get-CycleOrchestrationList -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostPlatform 'host.ubuntu.kvm'))
             Assert-Equal -Expected 0 -Actual $orch.Count -Because 'a guest sequence is not an orchestration'
             # Bare assignment is the collection form that preserves the true
             # count: wrapping this ,@()-array return in @(...) would fabricate
             # Count 1 for any real count (0, 1, or many), misclassifying a
             # guest-only config as an orchestration mix. Pin the contract.
-            $orchBare = Get-CycleOrchestrationList -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostType 'host.ubuntu.kvm'
+            $orchBare = Get-CycleOrchestrationList -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostPlatform 'host.ubuntu.kvm'
             Assert-Equal -Expected 0 -Actual $orchBare.Count -Because 'bare-assignment preserves the true (zero) orchestration count'
-            $plan = @((Resolve-CyclePlan -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostType 'host.ubuntu.kvm'))
+            $plan = @((Resolve-CyclePlan -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostPlatform 'host.ubuntu.kvm'))
             Assert-Equal -Expected 1 -Actual $plan.Count -Because 'the guest sequence yields one plan entry'
         } finally { Remove-Item -LiteralPath $fx.Root -Recurse -Force -ErrorAction SilentlyContinue }
     }
@@ -292,8 +292,8 @@ Describe 'Get-CycleOrchestrationList + Resolve-CyclePlan orchestration handling'
         $fx = New-OrchestrationFixture
         try {
             "sequences:`n  - demo.end-to-end`n  - install`n" | Set-Content $fx.RunnerYml
-            $orch = @((Get-CycleOrchestrationList -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostType 'host.ubuntu.kvm'))
-            $plan = @((Resolve-CyclePlan -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostType 'host.ubuntu.kvm'))
+            $orch = @((Get-CycleOrchestrationList -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostPlatform 'host.ubuntu.kvm'))
+            $plan = @((Resolve-CyclePlan -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostPlatform 'host.ubuntu.kvm'))
             Assert-Equal -Expected 1 -Actual $orch.Count -Because 'the orchestration entry is listed'
             Assert-Equal -Expected 1 -Actual $plan.Count -Because 'the guest entry still yields a plan entry'
         } finally { Remove-Item -LiteralPath $fx.Root -Recurse -Force -ErrorAction SilentlyContinue }
@@ -301,15 +301,15 @@ Describe 'Get-CycleOrchestrationList + Resolve-CyclePlan orchestration handling'
 }
 
 Describe 'Write-YurunaPoolManifest repositories contract' {
-    It 'writes exactly poolId, poolGuid, repositories, config and writtenAtUtc, with trimmed URLs' {
+    It 'writes exactly poolID, poolGuid, repositories, config and writtenAtUtc, with trimmed URLs' {
         $d = New-TempDir
         $savedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         try {
             $env:YURUNA_RUNTIME_DIR = $d
-            $pool = [ordered]@{ poolId='lab'; poolGuid='42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; repositories=[ordered]@{ frameworkUrl=' https://x/f '; projectUrl='https://x/p' } }
+            $pool = [ordered]@{ poolID='lab'; poolGuid='42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; repositories=[ordered]@{ frameworkUrl=' https://x/f '; projectUrl='https://x/p' } }
             Assert-True (Write-YurunaPoolManifest -Pool $pool -Confirm:$false) 'the writer reports a written manifest'
             $back = Read-YurunaPoolManifest -RuntimeDir $d
-            Assert-Equal -Expected 'config,poolGuid,poolId,repositories,writtenAtUtc' -Actual (Get-OrdinalKeyList -Map $back) -Because 'the manifest keys are a contract with the inner runner'
+            Assert-Equal -Expected 'config,poolGuid,poolID,repositories,writtenAtUtc' -Actual (Get-OrdinalKeyList -Map $back) -Because 'the manifest keys are a contract with the inner runner'
             Assert-Equal -Expected 'frameworkUrl,projectUrl' -Actual (Get-OrdinalKeyList -Map $back['repositories']) -Because 'repositories carries exactly the URL pair'
             Assert-Equal -Expected 'https://x/f' -Actual $back['repositories']['frameworkUrl'] -Because 'surrounding whitespace is trimmed'
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment; Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
@@ -327,8 +327,8 @@ Describe 'Write-YurunaPoolManifest repositories contract' {
                 'https://x/p'
             )
             foreach ($repositories in $incomplete) {
-                '{"poolId":"lab"}' | Set-Content $path
-                $pool = [ordered]@{ poolId='lab'; poolGuid='42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; repositories=$repositories }
+                '{"poolID":"lab"}' | Set-Content $path
+                $pool = [ordered]@{ poolID='lab'; poolGuid='42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; repositories=$repositories }
                 Assert-False (Write-YurunaPoolManifest -Pool $pool -Confirm:$false) 'no manifest for an incomplete pair'
                 Assert-False (Test-Path $path) 'an incomplete pair clears a stale manifest'
             }
@@ -340,8 +340,8 @@ Describe 'Write-YurunaPoolManifest repositories contract' {
         try {
             $env:YURUNA_RUNTIME_DIR = $d
             $path = Join-Path $d 'pool.manifest.json'
-            '{"poolId":"default"}' | Set-Content $path
-            $pool = [ordered]@{ poolId='default'; poolGuid='42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; repositories=[ordered]@{ frameworkUrl='https://x/f'; projectUrl='https://x/p' } }
+            '{"poolID":"default"}' | Set-Content $path
+            $pool = [ordered]@{ poolID='default'; poolGuid='42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'; repositories=[ordered]@{ frameworkUrl='https://x/f'; projectUrl='https://x/p' } }
             $warnings = $null
             $written = Write-YurunaPoolManifest -Pool $pool -AutoEnrollTargetPoolID 'default' -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
             Assert-False $written 'no manifest is written for the target pool'
@@ -354,7 +354,7 @@ Describe 'Write-YurunaPoolManifest repositories contract' {
     It 'is read under the same key by the inner runner' {
         # A key mismatch between this writer and its only reader does not fail
         # anything: every pooled host silently runs its own project instead.
-        $src = [IO.File]::ReadAllText((Join-Path $here 'Test.RunnerInnerLoop.psm1'))
+        $src = [IO.File]::ReadAllText((Join-Path $here 'Test.InnerRunner.psm1'))
         Assert-True ($src.Contains("`$poolManifestForRepos['repositories']")) 'the pooled repos override reads a different manifest key'
         Assert-True ($src.Contains("`$poolManifest['repositories']")) 'the pooled-cycle flag reads a different manifest key'
     }
@@ -366,7 +366,7 @@ Describe 'Read-YurunaGuestCompatibility + Select-RunnableGuestList against a pro
         try {
             $compat = Read-YurunaGuestCompatibility -RepoRoot $fx.Root
             Assert-Equal -Expected 'hyper-v' -Actual (Get-CompatibleHypervisorList -Compatibility $compat -GuestKey 'guest.windows.11')[0] -Because 'the project rule is read'
-            Assert-False (Test-GuestCompatibleWithHost -Compatibility $compat -GuestKey 'guest.windows.11' -HostType 'host.ubuntu.kvm') 'win11 is not runnable on kvm per the file'
+            Assert-False (Test-GuestCompatibleWithHost -Compatibility $compat -GuestKey 'guest.windows.11' -HostPlatform 'host.ubuntu.kvm') 'win11 is not runnable on kvm per the file'
             Remove-Item -LiteralPath (Join-Path $fx.Root 'project/test/guests.compatibility.yml') -Force
             Assert-Null (Read-YurunaGuestCompatibility -RepoRoot $fx.Root) 'no file -> null (permissive)'
         } finally { Remove-Item -LiteralPath $fx.Root -Recurse -Force -ErrorAction SilentlyContinue }
@@ -374,15 +374,15 @@ Describe 'Read-YurunaGuestCompatibility + Select-RunnableGuestList against a pro
     It 'keeps only the guests this host can run from a resolved plan' {
         $fx = New-PlannerFixture
         try {
-            $plan = Resolve-CyclePlan -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostType 'host.ubuntu.kvm'
+            $plan = Resolve-CyclePlan -RepoRoot $fx.Root -SequencesDir $fx.SequencesDir -HostPlatform 'host.ubuntu.kvm'
             $candidates = Get-CyclePlanGuestList -Plan $plan
             $folder = @{}; $cap = @{}
             foreach ($g in $candidates) {
-                $folder[$g] = [bool](Test-GuestFolder -RepoRoot $fx.Root -HostType 'host.ubuntu.kvm' -GuestKey $g)
+                $folder[$g] = [bool](Test-GuestFolder -RepoRoot $fx.Root -HostPlatform 'host.ubuntu.kvm' -GuestKey $g)
                 $cap[$g] = $true
             }
             $runnable = Select-RunnableGuestList -CandidateGuests $candidates -FolderPresent $folder -CapabilitySupported $cap `
-                -Compatibility (Read-YurunaGuestCompatibility -RepoRoot $fx.Root) -HostType 'host.ubuntu.kvm'
+                -Compatibility (Read-YurunaGuestCompatibility -RepoRoot $fx.Root) -HostPlatform 'host.ubuntu.kvm'
             Assert-Equal -Expected 1 -Actual $runnable.Count -Because 'windows.11 is incompatible on kvm; ubuntu has its folder'
             Assert-Equal -Expected 'guest.ubuntu.server.24' -Actual $runnable[0] -Because 'ubuntu kept'
         } finally { Remove-Item -LiteralPath $fx.Root -Recurse -Force -ErrorAction SilentlyContinue }

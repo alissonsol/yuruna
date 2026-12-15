@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e9ac75-3fda-482e-9c3e-944aff26fe2a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@
     See https://yuruna.link/42010605-0085.
 .PARAMETER ReferenceHost
     Network name or IP address of the pool host to copy the config from. Any
-    host type -- converting between them is the point.
+    host platform -- converting between them is the point.
 .PARAMETER ReferencePort
     The reference host's service port: the host service of a pool host, or
     the Syzygy service of a Syzygy reference host. The per-host script's
@@ -32,12 +32,12 @@
     Internal authentication key, used to fetch a missing vault credential from the
     reference host. The per-host script falls back to this host's own vault copy,
     then to a prompt. The convenient way to obtain the token on a new host is
-    test/lab/Set-LabToken.ps1 with the dashboard's Lab token; this parameter takes
+    test/lab/Register-LabHost.ps1 with the dashboard's Lab token; this parameter takes
     the RAW key value, the host-to-host path for when the aggregator is not
     reachable.
 .PARAMETER SaveInternalAuthenticationKey
     Store -InternalAuthenticationKey in THIS host's vault as the internal-auth-key (via the
-    Set-InternalAuthKey provisioning) before syncing config, and bounce the host
+    Set-InternalAuthenticationKey provisioning) before syncing config, and bounce the host
     service so it takes effect immediately. This is the DEFAULT whenever
     -InternalAuthenticationKey is supplied and the host is joining the pool, so a joined host
     is reachable from the dashboard instead of accepting control only from
@@ -57,7 +57,7 @@
 .PARAMETER NonInteractive
     Never prompt; skip anything needing operator input, with a warning.
 .PARAMETER SkipValidation
-    Skip the Test-Config.ps1 run the per-host script finishes with.
+    Skip the Test-RunnerConfig.ps1 run the per-host script finishes with.
 .PARAMETER NoPool
     Sync the reference config but do NOT join the pool (drops the pool +
     networkStorage nodes: no NAS mount, no replication, no pool registration).
@@ -73,7 +73,7 @@
     Without it, an entry already present here survives when nothing can be
     fetched -- right for a host repairing its config, wrong for one converting
     away from standalone, where that entry is the password this host minted for a
-    share it used to serve itself. Passed by test/pool/Convert-ToPoolWorker.ps1, which
+    share it used to serve itself. Passed by test/pool/ConvertTo-PoolWorker.ps1, which
     fails the conversion on an unconverged user.
 .PARAMETER RemainingArguments
     Anything not declared here is forwarded to the per-host script verbatim
@@ -118,7 +118,7 @@ $ErrorActionPreference = 'Stop'
 # --- REGION: Log level from environment
 # See https://yuruna.link/42162449-0004
 # Honor the caller's logLevel, published as $env:YURUNA_LOG_LEVEL by whatever
-# entry point started this script (install/setup.ps1).
+# entry point started this script (install/Invoke-YurunaSetup.ps1).
 Import-Module (Join-Path $PSScriptRoot '../modules/Test.LogLevel.psm1') -Global -Force -DisableNameChecking
 Use-LogLevelFromEnv
 
@@ -129,7 +129,7 @@ Import-Module -Name (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScript
 # See https://yuruna.link/42010605-0083
 Import-Module -Name (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
 $hostTarget = Resolve-YurunaHostScript -ScriptName 'Sync-HostConfiguration.ps1'
-if ($hostTarget.RequiresElevation -and $IsWindows -and -not (Test-IsAdministrator)) {
+if ($hostTarget.RequiresElevation -and $IsWindows -and -not (Test-AdministratorAccess)) {
     throw ("$($hostTarget.RelativePath) requires Administrator, and this session is not elevated. " +
            "Re-run the same command from an elevated PowerShell (Start-Process pwsh -Verb RunAs).")
 }
@@ -149,10 +149,10 @@ if ($persistToken) {
         throw "-SaveInternalAuthenticationKey requires -InternalAuthenticationKey (the internal authentication key to store in this host's vault)."
     }
     Import-Module (Join-Path $PSScriptRoot '../extension/authentication/default.psm1') -Global -Force -DisableNameChecking
-    Import-Module (Join-Path $PSScriptRoot '../modules/Test.ConfigServiceSync.psm1') -Global -Force -DisableNameChecking
-    $tokenArgs = @{ Token = $InternalAuthenticationKey; BounceHostService = $true }
+    Import-Module (Join-Path $PSScriptRoot '../modules/Test.HostConfigSync.psm1') -Global -Force -DisableNameChecking
+    $tokenArgs = @{ InternalAuthenticationKey = $InternalAuthenticationKey; RestartHostService = $true }
     if ($PSBoundParameters.ContainsKey('WhatIf')) { $tokenArgs['WhatIf'] = $PSBoundParameters['WhatIf'] }
-    $provision = Set-InternalAuthKey @tokenArgs
+    $provision = Set-InternalAuthenticationKey @tokenArgs
     if (-not $WhatIfPreference -and -not $provision.ok) {
         throw "Internal authentication key provisioning failed (keyChanged=$($provision.keyChanged), verified=$($provision.verified))."
     }

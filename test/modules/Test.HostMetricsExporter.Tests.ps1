@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b0e5d4-7c31-4e9a-8f06-3ad2716be5c1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -517,7 +517,7 @@ Describe 'existing Windows exporter recovery with portable operating-system boun
         $records.Count | Should -Be 1
         $records[0].Status | Should -BeExactly Present
         Should -Invoke Set-YurunaHostMetricsExporter -ModuleName Test.HostCondition.Windows -Times 1 -Exactly -ParameterFilter {
-            $SkipInstall -and $TimeoutSec -ge 30 -and $TimeoutSec -le 90
+            $SkipInstall -and $TimeoutSeconds -ge 30 -and $TimeoutSeconds -le 90
         }
     }
     It 'reports failed convergence of an existing service without failing the cycle' {
@@ -592,14 +592,14 @@ Describe 'existing Windows exporter recovery with portable operating-system boun
         }
         $script:MetricsForwardedInformation = @()
         Mock Write-Information -ModuleName Test.HostMetricsExporter { $script:MetricsForwardedInformation += [string]$MessageData }
-        $records = @(Set-YurunaHostMetricsExporter -ConfigIP '192.0.2.42' -EnvIP '192.0.2.43' -SkipInstall -TimeoutSec 42 -Confirm:$false)
+        $records = @(Set-YurunaHostMetricsExporter -ConfigIP '192.0.2.42' -EnvIP '192.0.2.43' -SkipInstall -TimeoutSeconds 42 -Confirm:$false)
         $records.Count | Should -Be 1
         $records[0].Ensured | Should -BeTrue
         $script:MetricsForwardedInformation | Should -Contain 'command line: previous -> desired'
         Should -Invoke Invoke-BoundedNativeCommand -ModuleName Test.HostMetricsExporter -Times 1 -Exactly -ParameterFilter {
             $TimeoutSeconds -eq 42 -and $Environment.YURUNA_METRICS_CONFIG_IP -eq '192.0.2.42' -and
                 $Environment.YURUNA_METRICS_ENV_IP -eq '192.0.2.43' -and $Environment.YURUNA_METRICS_SKIP_INSTALL -eq 'True' -and
-                $ArgumentList[-1] -match 'Set-YurunaHostMetricsExporter' -and $ArgumentList[-1] -notmatch '-TimeoutSec'
+                $ArgumentList[-1] -match 'Set-YurunaHostMetricsExporter' -and $ArgumentList[-1] -notmatch '-TimeoutSeconds'
         }
     }
     It 'does not trust a successful-looking but incomplete worker result (<Flag>)' -ForEach @(
@@ -608,7 +608,7 @@ Describe 'existing Windows exporter recovery with portable operating-system boun
         $script:MetricsIncompleteResult = @{Started=$true;ExitCode=0;StdOut='{"Installed":true,"Running":true,"Ensured":true,"Changed":false,"Message":"ready"}';StdErr=''}
         $script:MetricsIncompleteResult[$Flag] = $true
         Mock Invoke-BoundedNativeCommand -ModuleName Test.HostMetricsExporter { $script:MetricsIncompleteResult }
-        $result = Set-YurunaHostMetricsExporter -SkipInstall -TimeoutSec 42 -Confirm:$false
+        $result = Set-YurunaHostMetricsExporter -SkipInstall -TimeoutSeconds 42 -Confirm:$false
         $result.Ensured | Should -BeFalse
         $result.Message | Should -Match 'host-metrics-convergence-incomplete.*timeoutSeconds=42'
     }
@@ -619,13 +619,13 @@ Describe 'existing Windows exporter recovery with portable operating-system boun
         Mock Invoke-BoundedNativeCommand -ModuleName Test.HostMetricsExporter {
             @{Started=$true;ExitCode=0;StdOut=$Payload;StdErr=''}
         }.GetNewClosure()
-        $result = Set-YurunaHostMetricsExporter -SkipInstall -TimeoutSec 42 -Confirm:$false
+        $result = Set-YurunaHostMetricsExporter -SkipInstall -TimeoutSeconds 42 -Confirm:$false
         $result.Ensured | Should -BeFalse
         $result.Message | Should -BeExactly host-metrics-convergence-invalid-result
     }
     It 'does not launch a convergence worker during a preview' {
         Mock Invoke-BoundedNativeCommand -ModuleName Test.HostMetricsExporter { throw 'A preview launched a worker.' }
-        $result = Set-YurunaHostMetricsExporter -SkipInstall -TimeoutSec 42 -WhatIf 6>$null
+        $result = Set-YurunaHostMetricsExporter -SkipInstall -TimeoutSeconds 42 -WhatIf 6>$null
         $result.Changed | Should -BeFalse
         Should -Invoke Invoke-BoundedNativeCommand -ModuleName Test.HostMetricsExporter -Times 0 -Exactly
     }
@@ -818,9 +818,9 @@ if ($IsWindows) {
         It 'abandons an install that outlasts its bound without failing anything' {
             Mock Get-Service -ModuleName Test.HostMetricsExporter { $null }
             Mock Invoke-YurunaWingetInstall -ModuleName Test.HostMetricsExporter {
-                [pscustomobject]@{ Started = $true; TimedOut = $true; ExitCode = $null; Message = "winget did not finish within $TimeoutSec seconds and was stopped" }
+                [pscustomobject]@{ Started = $true; TimedOut = $true; ExitCode = $null; Message = "winget did not finish within $TimeoutSeconds seconds and was stopped" }
             }
-            $r = Install-YurunaHostMetricsExporter -TimeoutSec 45 6>$null
+            $r = Install-YurunaHostMetricsExporter -TimeoutSeconds 45 6>$null
             Assert-Equal -Expected 'failed' -Actual $r.Outcome
             Assert-False $r.Installed 'a stopped install left nothing behind'
             Assert-Match '45 seconds' $r.Reason 'the bound is reported, not merely applied'
@@ -831,7 +831,7 @@ if ($IsWindows) {
             $script:SeenTimeout = 0
             Mock Get-Service -ModuleName Test.HostMetricsExporter { $null }
             Mock Invoke-YurunaWingetInstall -ModuleName Test.HostMetricsExporter {
-                $script:SeenTimeout = $TimeoutSec
+                $script:SeenTimeout = $TimeoutSeconds
                 [pscustomobject]@{ Started = $true; TimedOut = $false; ExitCode = 1; Message = 'winget exited 1' }
             }
             $null = Install-YurunaHostMetricsExporter 6>$null
@@ -995,7 +995,7 @@ if ($IsWindows) {
             Mock Set-YurunaHostMetricsExporter -ModuleName Test.HostCondition.Windows { [pscustomobject]@{ Ensured = $true } }
             $null = Initialize-WindowsHostMetricsExporter
             Should -Invoke -CommandName Set-YurunaHostMetricsExporter -ModuleName Test.HostCondition.Windows -Times 1 -Exactly -Scope It `
-                -ParameterFilter { $SkipInstall -and $TimeoutSec -eq 60 }
+                -ParameterFilter { $SkipInstall -and $TimeoutSeconds -eq 60 }
         }
         It 'does configure the one it just installed' {
             Mock Install-YurunaHostMetricsExporter -ModuleName Test.HostCondition.Windows {
@@ -1059,48 +1059,48 @@ Describe 'Initialize-HostMetricsExporter, the dispatcher' {
     # overwrites the previous one. Clearing between them is not an option:
     # the registry's Clear drops every platform's registration, including
     # the real ones the rest of this process relies on.
-    It 'does nothing at all for a host type that registers no provider' {
-        Initialize-HostMetricsExporter -HostType 'host.test.absent' 3>$null
+    It 'does nothing at all for a host platform that registers no provider' {
+        Initialize-HostMetricsExporter -HostPlatform 'host.test.absent' 3>$null
         Assert-True $true 'a host with no provider returns before touching anything'
     }
     It 'does nothing for a provider that registers no metrics-exporter slot' {
-        Register-HostConditionProvider -HostType 'host.test.metrics' -Assert { $true } -AssertMinimum { $true }
-        Initialize-HostMetricsExporter -HostType 'host.test.metrics' 3>$null
+        Register-HostConditionProvider -HostPlatform 'host.test.metrics' -Assert { $true } -AssertMinimum { $true }
+        Initialize-HostMetricsExporter -HostPlatform 'host.test.metrics' 3>$null
         Assert-True $true 'an empty slot returns before invoking anything'
     }
     It 'announces an install where somebody can see it, and not on the value it returns' {
-        Register-HostConditionProvider -HostType 'host.test.metrics' -Assert { $true } -AssertMinimum { $true } `
+        Register-HostConditionProvider -HostPlatform 'host.test.metrics' -Assert { $true } -AssertMinimum { $true } `
             -MetricsExporter { [pscustomobject]@{ Status = 'Installed'; Reason = 'installed it' } }
-        $returned = @(Initialize-HostMetricsExporter -HostType 'host.test.metrics' 6>&1)
+        $returned = @(Initialize-HostMetricsExporter -HostPlatform 'host.test.metrics' 6>&1)
         Assert-Equal -Expected 1 -Actual $returned.Count 'the announcement is emitted once'
         Assert-Match 'exporter installed' "$($returned[0])" 'and it says what happened'
-        $value = @(Initialize-HostMetricsExporter -HostType 'host.test.metrics' 6>$null)
+        $value = @(Initialize-HostMetricsExporter -HostPlatform 'host.test.metrics' 6>$null)
         Assert-Equal -Expected 0 -Actual $value.Count 'nothing reaches the success stream, which the call site discards'
     }
     It 'warns with the reason on an outcome an operator has to act on' {
-        Register-HostConditionProvider -HostType 'host.test.metrics' -Assert { $true } -AssertMinimum { $true } `
+        Register-HostConditionProvider -HostPlatform 'host.test.metrics' -Assert { $true } -AssertMinimum { $true } `
             -MetricsExporter { [pscustomobject]@{ Status = 'Unavailable'; Reason = 'winget is not available to this account' } }
-        $warnings = @(Initialize-HostMetricsExporter -HostType 'host.test.metrics' 3>&1)
+        $warnings = @(Initialize-HostMetricsExporter -HostPlatform 'host.test.metrics' 3>&1)
         Assert-Equal -Expected 1 -Actual $warnings.Count
         Assert-Match 'winget is not available to this account' "$($warnings[0])" 'a warning that cannot name the reason is a warning nobody can act on'
     }
     It 'is quiet on the outcome that happens every cycle' {
-        Register-HostConditionProvider -HostType 'host.test.metrics' -Assert { $true } -AssertMinimum { $true } `
+        Register-HostConditionProvider -HostPlatform 'host.test.metrics' -Assert { $true } -AssertMinimum { $true } `
             -MetricsExporter { [pscustomobject]@{ Status = 'Present'; Reason = 'already registered' } }
-        $noise = @(Initialize-HostMetricsExporter -HostType 'host.test.metrics' 3>&1 6>&1)
+        $noise = @(Initialize-HostMetricsExporter -HostPlatform 'host.test.metrics' 3>&1 6>&1)
         Assert-Equal -Expected 0 -Actual $noise.Count 'a line every twelve minutes forever is a log nobody reads'
     }
     It 'still announces when a provider leaks an extra value' {
-        Register-HostConditionProvider -HostType 'host.test.metrics' -Assert { $true } -AssertMinimum { $true } `
+        Register-HostConditionProvider -HostPlatform 'host.test.metrics' -Assert { $true } -AssertMinimum { $true } `
             -MetricsExporter { 'a stray line'; [pscustomobject]@{ Status = 'Installed'; Reason = 'installed it' } }
-        $returned = @(Initialize-HostMetricsExporter -HostType 'host.test.metrics' 6>&1)
+        $returned = @(Initialize-HostMetricsExporter -HostPlatform 'host.test.metrics' 6>&1)
         Assert-Equal -Expected 1 -Actual $returned.Count
         Assert-Match 'exporter installed' "$($returned[0])" 'a stray line must degrade the message, never silence it'
     }
     It 'turns a throwing provider into a warning' {
-        Register-HostConditionProvider -HostType 'host.test.metrics' -Assert { $true } -AssertMinimum { $true } `
+        Register-HostConditionProvider -HostPlatform 'host.test.metrics' -Assert { $true } -AssertMinimum { $true } `
             -MetricsExporter { throw 'the provider exploded' }
-        $warnings = @(Initialize-HostMetricsExporter -HostType 'host.test.metrics' 3>&1)
+        $warnings = @(Initialize-HostMetricsExporter -HostPlatform 'host.test.metrics' 3>&1)
         Assert-Equal -Expected 1 -Actual $warnings.Count
         Assert-Match 'the provider exploded' "$($warnings[0])" 'the dispatcher owes the cycle that it cannot fail it'
     }

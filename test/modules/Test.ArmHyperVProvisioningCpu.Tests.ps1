@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ee3a5e-8d68-44a7-b9d5-2584bc194d84
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,15 +42,15 @@ Describe 'Ubuntu 26 ARM64 Hyper-V processor phases' {
     It 'caps only the initial Ubuntu 26 provisioning VM at one processor' {
         $src = Get-Content -Raw -LiteralPath $script:newVMPath
         Assert-True ($src -match 'Limit-HyperVLinuxGuestCoreCount\s+-RequestedCores\s+\$vmCores\s+-MaximumCores\s+1') `
-            'Ubuntu 26 New-VM must use the one-vCPU provisioning cap'
+            'Ubuntu 26 New-YurunaVM must use the one-vCPU provisioning cap'
     }
 
     It 'powers off cleanly and restores two processors on both console and SSH paths' {
         foreach ($sequencePath in $script:sequencePaths) {
             $src = Get-Content -Raw -LiteralPath $sequencePath
-            Assert-True ($src -match '(?m)^\s+- action:\s+stopVm') "$sequencePath must request the shutdown through the host driver"
+            Assert-True ($src -match '(?m)^\s+- action:\s+stopVM') "$sequencePath must request the shutdown through the host driver"
             Assert-True ($src -notmatch 'sudo poweroff') "$sequencePath must not type a power-off the guest can silently drop"
-            Assert-True ($src -match '(?s)action:\s+startVm.*arm64HyperVProcessorCount:\s+2') `
+            Assert-True ($src -match '(?s)action:\s+startVM.*arm64HyperVProcessorCount:\s+2') `
                 "$sequencePath must restore the two-vCPU Kubernetes minimum"
             Assert-True ($src -notmatch 'sudo reboot now') `
                 "$sequencePath must not race the offline processor update with a guest-owned reboot"
@@ -80,14 +80,14 @@ Describe 'Ubuntu 26 ARM64 Hyper-V processor phases' {
 
     It 'waits for stopped state, applies the ARM64 transition, then starts through the host driver' {
         $src = Get-Content -Raw -LiteralPath $script:handlerPath
-        $registration = [regex]::Match($src, "(?s)Register-SequenceAction -Name 'startVm'.*?(?=Register-SequenceAction -Name 'breakpoint')")
-        Assert-True $registration.Success 'startVm action registration must exist'
+        $registration = [regex]::Match($src, "(?s)Register-SequenceAction -Name 'startVM'.*?(?=Register-SequenceAction -Name 'breakpoint')")
+        Assert-True $registration.Success 'startVM action registration must exist'
         $body = $registration.Value
-        Assert-True ($body -match 'Get-VMState') 'startVm must observe the shutdown boundary'
-        Assert-True ($body -match "HostType\s+-eq\s+'host\.windows\.hyper-v'") 'the resize must stay Hyper-V-specific'
-        Assert-True ($body -match 'Set-HyperVArm64LinuxGuestProcessorCount') 'startVm must invoke the ARM64 helper'
+        Assert-True ($body -match 'Get-VMState') 'startVM must observe the shutdown boundary'
+        Assert-True ($body -match "HostPlatform\s+-eq\s+'host\.windows\.hyper-v'") 'the resize must stay Hyper-V-specific'
+        Assert-True ($body -match 'Set-HyperVArm64LinuxGuestProcessorCount') 'startVM must invoke the ARM64 helper'
         $resizeIndex = $body.IndexOf('Set-HyperVArm64LinuxGuestProcessorCount -VMName')
-        $startIndex = $body.IndexOf('$startResult = Start-VM')
+        $startIndex = $body.IndexOf('$startResult = Start-YurunaVM')
         Assert-True ($resizeIndex -ge 0 -and $startIndex -ge 0) 'both ordered call sites must be present'
         Assert-True ($resizeIndex -lt $startIndex) `
             'the offline resize must happen before the VM is started'

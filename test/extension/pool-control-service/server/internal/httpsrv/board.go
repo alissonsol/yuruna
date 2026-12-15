@@ -26,9 +26,11 @@ var boardRanges = map[string]bool{"1h": true, "24h": true, "7d": true, "30d": tr
 
 // aggHostStat is one per-host row from the aggregator's /api/v1/pool-stats.
 type aggHostStat struct {
-	HostID string `json:"hostId"`
-	Passed int64  `json:"passed"`
-	Failed int64  `json:"failed"`
+	HostID                string `json:"hostID"`
+	Passed                int64  `json:"passed"`
+	Failed                int64  `json:"failed"`
+	Degraded              int64  `json:"degraded"`
+	QuarantinedGuestCount int64  `json:"quarantinedGuestCount"`
 }
 
 // aggPoolStats is the aggregator's pool-stats envelope.
@@ -40,14 +42,16 @@ type aggPoolStats struct {
 
 // boardCard is one pool as the board renders it.
 type boardCard struct {
-	PoolID         string `json:"poolId"`
-	PoolGUID       string `json:"poolGuid"`
-	Display        string `json:"displayName"`
-	HostsTotal     int    `json:"hostsTotal"`
-	HostsReporting int    `json:"hostsReporting"`
-	Passed         int64  `json:"passed"`
-	Failed         int64  `json:"failed"`
-	Total          int64  `json:"total"`
+	PoolID                string `json:"poolID"`
+	PoolGUID              string `json:"poolGuid"`
+	Display               string `json:"displayName"`
+	HostsTotal            int    `json:"hostsTotal"`
+	HostsReporting        int    `json:"hostsReporting"`
+	Passed                int64  `json:"passed"`
+	Failed                int64  `json:"failed"`
+	Total                 int64  `json:"total"`
+	Degraded              int64  `json:"degraded"`
+	QuarantinedGuestCount int64  `json:"quarantinedGuestCount"`
 	// SuccessPct is a POINTER so "no terminal cycle in range" serializes as
 	// null and the UI can render n/a. A float 0 would render as 0.00%, and an
 	// idle pool must never read as catastrophically failing -- nor as a
@@ -68,7 +72,7 @@ type boardCard struct {
 type configurationDoc struct {
 	OK    bool `json:"ok"`
 	Pools []struct {
-		PoolID          string   `json:"poolId"`
+		PoolID          string   `json:"poolID"`
 		PoolGUID        string   `json:"poolGuid"`
 		Display         string   `json:"displayName"`
 		Members         []string `json:"members"`
@@ -82,21 +86,21 @@ type configurationDoc struct {
 	} `json:"pools"`
 	AutoEnrollment struct {
 		Enabled      bool     `json:"enabled"`
-		TargetPoolID string   `json:"targetPoolId"`
+		TargetPoolID string   `json:"targetPoolID"`
 		Excluded     []string `json:"excluded"`
 	} `json:"autoEnrollment"`
 }
 
 // hostRegistration is the part of a host's self-report the board uses.
 type hostRegistration struct {
-	HostID string `json:"hostId"`
+	HostID string `json:"hostID"`
 	// Hostname is the machine name the host's own status page shows. It comes
 	// from the host itself and never from the pool: the aggregator drops it, so
 	// its unauthenticated pool view stays hostname-free.
 	Hostname string `json:"hostname"`
-	// HostType is the prefixed form ("host.ubuntu.kvm"), the same value the
+	// HostPlatform is the prefixed form ("host.ubuntu.kvm"), the same value the
 	// aggregator carries in pool-status.
-	HostType      string `json:"hostType"`
+	HostPlatform  string `json:"hostPlatform"`
 	ProjectAccess *struct {
 		URL    string `json:"url"`
 		Status string `json:"status"`
@@ -140,11 +144,9 @@ func (s *Server) handleBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	status, _ := s.pool.Status(r.Context())
 
-	passedBy := map[string]int64{}
-	failedBy := map[string]int64{}
+	statsByHost := map[string]aggHostStat{}
 	for _, h := range stats.Hosts {
-		passedBy[h.HostID] = h.Passed
-		failedBy[h.HostID] = h.Failed
+		statsByHost[h.HostID] = h
 	}
 	reporting := map[string]bool{}
 	baseURLOf := map[string]string{}
@@ -178,7 +180,7 @@ func (s *Server) handleBoard(w http.ResponseWriter, r *http.Request) {
 		}
 		return &reg
 	})
-	accessDenied := map[string]bool{} // hostId -> cannot read the pool's project
+	accessDenied := map[string]bool{} // hostID -> cannot read the pool's project
 	for i, reg := range regs {
 		if reg != nil && reg.ProjectAccess != nil && reg.ProjectAccess.Status == "denied" {
 			accessDenied[ids[i]] = true
@@ -199,8 +201,11 @@ func (s *Server) handleBoard(w http.ResponseWriter, r *http.Request) {
 			if reporting[m] {
 				c.HostsReporting++
 			}
-			c.Passed += passedBy[m]
-			c.Failed += failedBy[m]
+			h := statsByHost[m]
+			c.Passed += h.Passed
+			c.Failed += h.Failed
+			c.Degraded += h.Degraded
+			c.QuarantinedGuestCount += h.QuarantinedGuestCount
 			if accessDenied[m] {
 				c.Blocked = append(c.Blocked, m)
 			}
@@ -231,11 +236,11 @@ func (s *Server) handleBoard(w http.ResponseWriter, r *http.Request) {
 
 // boardHost is one row of the Hosts page.
 type boardHost struct {
-	HostID string `json:"hostId"`
+	HostID string `json:"hostID"`
 	// Hostname is the host's own machine name, as its status page shows it, and
 	// is empty on an unauthenticated read -- see handleHosts.
 	Hostname string `json:"hostname"`
-	// Type is the host type WITHOUT its "host." prefix ("ubuntu.kvm"). The
+	// Type is the host platform WITHOUT its "host." prefix ("ubuntu.kvm"). The
 	// prefix is on every value and so distinguishes none of them.
 	Type string `json:"type"`
 	// Control is the WIRE value (ready/none/mismatch/skew/unknown), not the
@@ -282,10 +287,10 @@ type boardHost struct {
 	PreviousHostIDs []string `json:"previousHostIds,omitempty"`
 }
 
-// hostTypeLabel drops the "host." prefix a host serializes its type with, for
-// the registration record's copy of it (pool.Host.HostType already does this
+// hostPlatformLabel drops the "host." prefix a host serializes its platform with, for
+// the registration record's copy of it (pool.Host.HostPlatform already does this
 // for the aggregator's).
-func hostTypeLabel(raw string) string {
+func hostPlatformLabel(raw string) string {
 	return strings.TrimPrefix(strings.TrimSpace(raw), "host.")
 }
 
@@ -416,7 +421,7 @@ func (s *Server) handleHosts(w http.ResponseWriter, r *http.Request) {
 		if base != "" {
 			seenBase[base] = true
 		}
-		row := boardHost{HostID: h.HostID, Type: h.HostType(), Control: h.Control, Repair: h.Repair, Pool: poolOf[h.HostID], Address: h.CurrentIP, PreviousHostIDs: h.PreviousHostIDs}
+		row := boardHost{HostID: h.HostID, Type: h.HostPlatform(), Control: h.Control, Repair: h.Repair, Pool: poolOf[h.HostID], Address: h.CurrentIP, PreviousHostIDs: h.PreviousHostIDs}
 		if row.Repair.Availability == "" {
 			row.Repair = pool.UnobservedRepair()
 		}
@@ -436,7 +441,7 @@ func (s *Server) handleHosts(w http.ResponseWriter, r *http.Request) {
 			// A host whose status.json the aggregator could not read still
 			// names its own type here, and the two values have one source.
 			if row.Type == "" {
-				row.Type = hostTypeLabel(reg.HostType)
+				row.Type = hostPlatformLabel(reg.HostPlatform)
 			}
 		}
 		rows = append(rows, row)
@@ -461,7 +466,7 @@ func (s *Server) handleHosts(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok": true, "hosts": rows, "pools": pools,
-		"targetPoolId":     strings.TrimSpace(doc.AutoEnrollment.TargetPoolID),
+		"targetPoolID":     strings.TrimSpace(doc.AutoEnrollment.TargetPoolID),
 		"statusError":      statusErr,
 		"hostnamesVisible": hostnamesVisible,
 	})
@@ -473,7 +478,7 @@ func (s *Server) handleHosts(w http.ResponseWriter, r *http.Request) {
 // picker: remove from the current pool, then add to the chosen one.
 //
 // Choosing "(none)" ALSO records the host in autoEnrollment.excluded[] -- via
-// Remove-HostFromPool's atomic remove-and-exclude operation. Without
+// Remove-PoolMembership's atomic remove-and-exclude operation. Without
 // that write the sweep would put the host straight back within a minute and the
 // UI would look broken.
 func (s *Server) handleMoveHost(w http.ResponseWriter, r *http.Request) {
@@ -482,10 +487,10 @@ func (s *Server) handleMoveHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.HostID == "" {
-		writeErr(w, http.StatusBadRequest, "hostId is required")
+		writeErr(w, http.StatusBadRequest, "hostID is required")
 		return
 	}
-	if !cliValues(w, cliField{"hostId", body.HostID, false}, cliField{"poolId", body.PoolID, false}) {
+	if !cliValues(w, cliField{"hostID", body.HostID, false}, cliField{"poolID", body.PoolID, false}) {
 		return
 	}
 	doc, err := s.readConfigurationDoc(r.Context())
@@ -550,7 +555,7 @@ func (s *Server) handleAdoptRekey(w http.ResponseWriter, r *http.Request) {
 	if !cliValues(w, cliField{"oldHostId", oldID, false}, cliField{"newHostId", newID, false}) {
 		return
 	}
-	if s.opts.AuthToken == "" {
+	if s.opts.InternalAuthenticationKey == "" {
 		writeErr(w, http.StatusServiceUnavailable, "the internal authentication key is required to retire the old host identity")
 		return
 	}
@@ -572,7 +577,7 @@ func (s *Server) handleAdoptRekey(w http.ResponseWriter, r *http.Request) {
 			CanonicalHostID string   `json:"canonicalHostId"`
 			HostIDs         []string `json:"hostIds"`
 		}
-		if err := s.pool.Get(r.Context(), "/api/v1/host-aliases?hostId="+url.QueryEscape(oldID), &alias); err == nil && alias.CanonicalHostID == newID {
+		if err := s.pool.Get(r.Context(), "/api/v1/host-aliases?hostID="+url.QueryEscape(oldID), &alias); err == nil && alias.CanonicalHostID == newID {
 			for _, id := range alias.HostIDs {
 				if id == oldID {
 					alreadyHanded = true
@@ -625,7 +630,7 @@ func (s *Server) handleAdoptRekey(w http.ResponseWriter, r *http.Request) {
 	if oldPool != "" && newPool == "" {
 		moved = oldPool
 	}
-	if err := s.pool.HandoverHost(r.Context(), oldID, newID, s.opts.AuthToken); err != nil {
+	if err := s.pool.HandoverHost(r.Context(), oldID, newID, s.opts.InternalAuthenticationKey); err != nil {
 		writeErr(w, http.StatusBadGateway, "pool membership may have moved, but the aggregator could not retire the old identity; retry adopt-rekey: "+err.Error())
 		return
 	}
@@ -633,7 +638,7 @@ func (s *Server) handleAdoptRekey(w http.ResponseWriter, r *http.Request) {
 		CanonicalHostID string   `json:"canonicalHostId"`
 		HostIDs         []string `json:"hostIds"`
 	}
-	if err := s.pool.Get(r.Context(), "/api/v1/host-aliases?hostId="+url.QueryEscape(oldID), &confirmed); err != nil || confirmed.CanonicalHostID != newID {
+	if err := s.pool.Get(r.Context(), "/api/v1/host-aliases?hostID="+url.QueryEscape(oldID), &confirmed); err != nil || confirmed.CanonicalHostID != newID {
 		writeErr(w, http.StatusBadGateway, "the aggregator did not confirm the durable identity alias; retry adopt-rekey")
 		return
 	}
@@ -668,22 +673,22 @@ func (s *Server) handleAdoptRekey(w http.ResponseWriter, r *http.Request) {
 // handleHostHistory exposes merged cycle and event history only to an
 // authenticated operator. The aggregator checks the internal bearer too.
 func (s *Server) handleHostHistory(w http.ResponseWriter, r *http.Request) {
-	if s.opts.AuthToken == "" {
+	if s.opts.InternalAuthenticationKey == "" {
 		writeErr(w, http.StatusServiceUnavailable, "host history is unavailable without the internal authentication key")
 		return
 	}
-	id := strings.TrimSpace(r.URL.Query().Get("hostId"))
+	id := strings.TrimSpace(r.URL.Query().Get("hostID"))
 	window := strings.TrimSpace(r.URL.Query().Get("range"))
 	if window == "" {
 		window = "30d"
 	}
 	if id == "" || !boardRanges[window] {
-		writeErr(w, http.StatusBadRequest, "hostId and a supported range are required")
+		writeErr(w, http.StatusBadRequest, "hostID and a supported range are required")
 		return
 	}
 	var history any
-	path := "/api/v1/host-history?hostId=" + url.QueryEscape(id) + "&range=" + url.QueryEscape(window)
-	if err := s.pool.GetAuthenticated(r.Context(), path, s.opts.AuthToken, &history); err != nil {
+	path := "/api/v1/host-history?hostID=" + url.QueryEscape(id) + "&range=" + url.QueryEscape(window)
+	if err := s.pool.GetAuthenticated(r.Context(), path, s.opts.InternalAuthenticationKey, &history); err != nil {
 		writeErr(w, http.StatusBadGateway, err.Error())
 		return
 	}

@@ -2,14 +2,14 @@
 // Copyright (c) 2019-2026 by Alisson Sol et al.
 // GUID: 42c5db5a-d926-4e64-9f2c-612f61c04fdc
 
-// Host resolution. A stash's hostId is an opaque UUID; to build the remote-host
+// Host resolution. A stash's hostID is an opaque UUID; to build the remote-host
 // deep-link the UI turns it into a reachable stash-UI base URL by reusing the
-// pool aggregator's existing hostId->address mapping rather than storing
+// pool aggregator's existing hostID->address mapping rather than storing
 // addresses in stash metadata.
 //
 // This is BEST-EFFORT and never a hard dependency: an unset or unreachable
 // aggregator, or one that has not discovered the host (its discovery is
-// proxy-traffic-driven), yields no URL and the UI shows the hostId alone.
+// proxy-traffic-driven), yields no URL and the UI shows the hostID alone.
 //
 // The address comes from the pool's own merge of the host's registration and
 // the stash service's live presence announce, so resolution works even while a

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f41a3a-96b8-4ab6-ac90-5f5f7b020de7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -137,7 +137,7 @@ $script:ResolveDir = Join-Path $script:NotifyTempRoot 'resolve'
 
 Describe 'Format-FailureMessage' {
     It 'builds a plain-text body from the scalar fields' {
-        $body = Format-FailureMessage -HostType 'host.windows.hyper-v' -Hostname 'BOX-01' -GuestKey 'ubuntu-24' `
+        $body = Format-FailureMessage -HostPlatform 'host.windows.hyper-v' -Hostname 'BOX-01' -GuestKey 'ubuntu-24' `
             -StepName 'waitForText' -ErrorMessage 'timed out waiting for login:' -CycleStartTimeUtc 'cycle-000042' -GitCommit 'abc1234'
         Assert-True ($body -match '(?m)^Host:\s+host\.windows\.hyper-v$')
         Assert-True ($body -match '(?m)^Machine:\s+BOX-01$')
@@ -148,7 +148,7 @@ Describe 'Format-FailureMessage' {
         Assert-True ($body -match '(?m)^Commit:\s+abc1234$')
     }
     It 'appends no machine-readable trailer for a legacy caller with no payload' {
-        $body = Format-FailureMessage -HostType 'ht' -Hostname 'h' -GuestKey 'g' -StepName 's' -ErrorMessage 'e' -CycleStartTimeUtc 'c' -GitCommit 'gc'
+        $body = Format-FailureMessage -HostPlatform 'ht' -Hostname 'h' -GuestKey 'g' -StepName 's' -ErrorMessage 'e' -CycleStartTimeUtc 'c' -GitCommit 'gc'
         Assert-True ($body -notmatch 'yuruna-failure-json') 'the legacy body is untouched'
         Assert-True ($body -notmatch 'yuruna-failure-summary')
     }
@@ -162,7 +162,7 @@ Describe 'Format-FailureMessage' {
             suggestedRecoveries  = @('restart guest', 'recreate guest')
             repro                = @{ command = 'pwsh test/Debug-TestSequence.ps1 -Guest ubuntu-24' }
         }
-        $body = Format-FailureMessage -HostType 'ht' -Hostname 'h' -GuestKey 'g' -StepName 's' -ErrorMessage 'e' -CycleStartTimeUtc 'c' -GitCommit 'gc' -EventData $data
+        $body = Format-FailureMessage -HostPlatform 'ht' -Hostname 'h' -GuestKey 'g' -StepName 's' -ErrorMessage 'e' -CycleStartTimeUtc 'c' -GitCommit 'gc' -EventData $data
         Assert-True ($body -match '(?m)^failureClass:\s+ssh_timeout$')
         Assert-True ($body -match '(?m)^classificationSource:\s+rules$')
         Assert-True ($body -match '(?m)^severity:\s+hard$')
@@ -174,14 +174,14 @@ Describe 'Format-FailureMessage' {
         Assert-True ($body -match '"failureClass": "ssh_timeout"')
     }
     It 'lifts a flat reproCommand when the payload has no nested repro block' {
-        $body = Format-FailureMessage -HostType 'ht' -Hostname 'h' -GuestKey 'g' -StepName 's' -ErrorMessage 'e' -CycleStartTimeUtc 'c' -GitCommit 'gc' `
-            -EventData @{ reproCommand = 'pwsh test/Test-Config.ps1' }
-        Assert-True ($body -match '(?m)^repro:\s+pwsh test/Test-Config\.ps1$')
+        $body = Format-FailureMessage -HostPlatform 'ht' -Hostname 'h' -GuestKey 'g' -StepName 's' -ErrorMessage 'e' -CycleStartTimeUtc 'c' -GitCommit 'gc' `
+            -EventData @{ reproCommand = 'pwsh test/Test-RunnerConfig.ps1' }
+        Assert-True ($body -match '(?m)^repro:\s+pwsh test/Test-RunnerConfig\.ps1$')
     }
     It 'leaves the summary fields blank rather than failing on a partial payload' {
         # A bootstrap failure ships before classification has run; the trailer
         # still has to render.
-        $body = Format-FailureMessage -HostType 'ht' -Hostname 'h' -GuestKey 'g' -StepName 's' -ErrorMessage 'e' -CycleStartTimeUtc 'c' -GitCommit 'gc' `
+        $body = Format-FailureMessage -HostPlatform 'ht' -Hostname 'h' -GuestKey 'g' -StepName 's' -ErrorMessage 'e' -CycleStartTimeUtc 'c' -GitCommit 'gc' `
             -EventData @{ severity = 'hard' }
         Assert-True ($body -match '(?m)^severity:\s+hard$')
         Assert-True ($body -match '(?m)^failureClass:\s*$') 'a missing field renders empty, it does not throw'
@@ -205,7 +205,7 @@ Describe 'Get-FailureEventData' {
     It 'builds a minimal schema-v2 payload for a bootstrap failure with no cycle folder' {
         # GitPull / ProjectClone fire before Start-LogFile, so there is no
         # last_failure.json to classify from -- a partial payload still ships.
-        $p = Get-FailureEventData -HostType 'host.ubuntu.kvm' -Hostname 'BOX' -StepName 'GitPull' `
+        $p = Get-FailureEventData -HostPlatform 'host.ubuntu.kvm' -Hostname 'BOX' -StepName 'GitPull' `
             -ErrorMessage 'clone failed' -CycleStartTimeUtc 'c1' -GitCommit 'abc' `
             -DefaultFailureClass 'git_failure' -DefaultSeverity 'hard'
         Assert-Equal -Expected 2 -Actual $p['schemaVersion']
@@ -232,7 +232,7 @@ Describe 'Get-FailureEventData' {
             description         = 'no route to host'
             suggestedRecoveries = @('restart guest')
             guestKey            = 'guest-from-file'
-            hostType            = 'host-from-file'
+            hostPlatform            = 'host-from-file'
         } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $script:PayloadFailureFile -Encoding utf8NoBOM
 
         $p = Get-FailureEventData -CycleFolder $PayloadDir -Hostname 'BOX' -CycleStartTimeUtc 'cycle-000042' -GitCommit 'g1' -ProjectCommit 'p1'
@@ -253,35 +253,35 @@ Describe 'Get-FailureEventData' {
             @{ schemaVersion = 2; failureClass = 'ocr_timeout'; severity = 'hard'; stepNumber = 5; sequenceName = 'start.guest.ubuntu.server.26' } |
                 ConvertTo-Json | Set-Content -LiteralPath $script:PayloadLogRootFailureFile -Encoding utf8NoBOM
 
-            $live = Get-FailureEventData -CycleFolder $PayloadDir -Hostname 'BOX' -StepName 'Start-GuestOS'
+            $live = Get-FailureEventData -CycleFolder $PayloadDir -Hostname 'BOX' -StepName 'Invoke-GuestOSSequence'
             Assert-Equal -Expected 'ocr_timeout' -Actual $live['failureClass'] -Because 'while the cycle runs the record is at the log root'
             Assert-Equal -Expected 5 -Actual $live['stepNumber']
             Assert-Equal -Expected 'start.guest.ubuntu.server.26' -Actual $live['sequenceName']
 
             @{ schemaVersion = 2; failureClass = 'ssh_timeout'; severity = 'hard' } |
                 ConvertTo-Json | Set-Content -LiteralPath $script:PayloadFailureFile -Encoding utf8NoBOM
-            $archived = Get-FailureEventData -CycleFolder $PayloadDir -Hostname 'BOX' -StepName 'Start-GuestOS'
+            $archived = Get-FailureEventData -CycleFolder $PayloadDir -Hostname 'BOX' -StepName 'Invoke-GuestOSSequence'
             Assert-Equal -Expected 'ssh_timeout' -Actual $archived['failureClass'] -Because 'the cycle-folder copy provably belongs to this cycle; the shared root does not'
         } finally {
             Remove-Item -LiteralPath $script:PayloadLogRoot -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
     It 'keeps the file values for identity fields the caller left empty' {
-        @{ actionVerb = 'sshWaitReady'; action = 'ssh connect'; guestKey = 'guest-from-file'; hostType = 'host-from-file' } |
+        @{ actionVerb = 'sshWaitReady'; action = 'ssh connect'; guestKey = 'guest-from-file'; hostPlatform = 'host-from-file' } |
             ConvertTo-Json | Set-Content -LiteralPath $script:PayloadFailureFile -Encoding utf8NoBOM
 
         $p = Get-FailureEventData -CycleFolder $PayloadDir -Hostname 'BOX'
         Assert-Equal -Expected 'guest-from-file' -Actual $p['guestKey']
-        Assert-Equal -Expected 'host-from-file' -Actual $p['hostType']
+        Assert-Equal -Expected 'host-from-file' -Actual $p['hostPlatform']
         Assert-Equal -Expected 'sshWaitReady' -Actual $p['stepName'] -Because 'an empty StepName falls back to the actionVerb'
         Assert-Equal -Expected 'ssh connect' -Actual $p['errorMessage'] -Because 'an empty ErrorMessage falls back to the action'
     }
     It 'lets the caller override the identity fields the file recorded' {
-        @{ guestKey = 'guest-from-file'; hostType = 'host-from-file'; actionVerb = 'sshWaitReady' } |
+        @{ guestKey = 'guest-from-file'; hostPlatform = 'host-from-file'; actionVerb = 'sshWaitReady' } |
             ConvertTo-Json | Set-Content -LiteralPath $script:PayloadFailureFile -Encoding utf8NoBOM
 
-        $p = Get-FailureEventData -CycleFolder $PayloadDir -HostType 'host.macos.utm' -GuestKey 'ubuntu-26' -StepName 'waitForText'
-        Assert-Equal -Expected 'host.macos.utm' -Actual $p['hostType']
+        $p = Get-FailureEventData -CycleFolder $PayloadDir -HostPlatform 'host.macos.utm' -GuestKey 'ubuntu-26' -StepName 'waitForText'
+        Assert-Equal -Expected 'host.macos.utm' -Actual $p['hostPlatform']
         Assert-Equal -Expected 'ubuntu-26' -Actual $p['guestKey']
         Assert-Equal -Expected 'waitForText' -Actual $p['stepName']
     }
@@ -348,7 +348,7 @@ Describe 'Get-FailureEventData per-guest attribution' {
             Set-Content -LiteralPath (Join-Path $script:AttrCycle 'last_failure.json') -Encoding utf8NoBOM
         '{"schemaVersion":2,"failureClass":"ssh_timeout","vmName":"vm-a","guestKey":"guest.a"}' |
             Set-Content -LiteralPath (Join-Path $script:AttrCycle 'vm-a/last_failure.json') -Encoding utf8NoBOM
-        $p = Get-FailureEventData -CycleFolder $script:AttrCycle -GuestKey 'guest.a' -VMName 'vm-a' -StepName 'Start-GuestOS'
+        $p = Get-FailureEventData -CycleFolder $script:AttrCycle -GuestKey 'guest.a' -VMName 'vm-a' -StepName 'Invoke-GuestOSSequence'
         Assert-Equal -Expected 'ssh_timeout' -Actual $p['failureClass'] -Because 'the copy inside the guest folder provably belongs to that guest'
     }
 
@@ -361,7 +361,7 @@ Describe 'Get-FailureEventData per-guest attribution' {
         '{"schemaVersion":2,"failureClass":"provisioning_failure","vmName":"vm-a","guestKey":"guest.a"}' |
             Set-Content -LiteralPath (Join-Path $script:AttrCycle 'last_failure.json') -Encoding utf8NoBOM
         $p = Get-FailureEventData -CycleFolder $script:AttrCycle -GuestKey 'guest.b' -VMName 'vm-b' `
-            -StepName 'Start-GuestOS' -ErrorMessage 'warm-resume target sequence not found'
+            -StepName 'Invoke-GuestOSSequence' -ErrorMessage 'warm-resume target sequence not found'
         Assert-Equal -Expected 'unknown' -Actual $p['failureClass'] -Because 'no record of its own means no classified cause, not another guest cause'
         Assert-Equal -Expected 'guest.b' -Actual $p['guestKey']
     }
@@ -369,7 +369,7 @@ Describe 'Get-FailureEventData per-guest attribution' {
     It 'refuses a log-root record that names a different guest' {
         '{"schemaVersion":2,"failureClass":"provisioning_failure","vmName":"vm-a","guestKey":"guest.a"}' |
             Set-Content -LiteralPath (Join-Path $script:AttrLogRoot 'last_failure.json') -Encoding utf8NoBOM
-        $p = Get-FailureEventData -CycleFolder $script:AttrCycle -GuestKey 'guest.b' -VMName 'vm-b' -StepName 'New-VM'
+        $p = Get-FailureEventData -CycleFolder $script:AttrCycle -GuestKey 'guest.b' -VMName 'vm-b' -StepName 'New-YurunaVM'
         Assert-Equal -Expected 'unknown' -Actual $p['failureClass'] -Because 'the shared root is shared across guests as well as cycles'
     }
 
@@ -377,7 +377,7 @@ Describe 'Get-FailureEventData per-guest attribution' {
         # A host-stage failure belongs to every guest that runs after it.
         '{"schemaVersion":2,"failureClass":"host_condition_unmet","vmName":"","guestKey":""}' |
             Set-Content -LiteralPath (Join-Path $script:AttrCycle 'last_failure.json') -Encoding utf8NoBOM
-        $p = Get-FailureEventData -CycleFolder $script:AttrCycle -GuestKey 'guest.b' -VMName 'vm-b' -StepName 'Start-GuestOS'
+        $p = Get-FailureEventData -CycleFolder $script:AttrCycle -GuestKey 'guest.b' -VMName 'vm-b' -StepName 'Invoke-GuestOSSequence'
         Assert-Equal -Expected 'host_condition_unmet' -Actual $p['failureClass']
     }
 
@@ -514,7 +514,7 @@ Describe 'Send-CycleFailureNotification' {
                 Synchronous  = [bool]$Synchronous
             }
         }
-        Send-CycleFailureNotification -HostType 'host.windows.hyper-v' -SubjectSuffix 'ubuntu-24 / waitForText' `
+        Send-CycleFailureNotification -HostPlatform 'host.windows.hyper-v' -SubjectSuffix 'ubuntu-24 / waitForText' `
             -GuestKey 'ubuntu-24' -StepName 'waitForText' -ErrorMessage 'timed out' -CycleStartTimeUtc 'cycle-000042' -GitCommit 'abc1234' `
             -DefaultFailureClass 'ocr_timeout' -DefaultSeverity 'hard'
 
@@ -534,7 +534,7 @@ Describe 'Send-CycleFailureNotification' {
             Initialize-NotifyCapture -Value @{ EventData = $EventData; EventNote = $EventNote }
         }
         $payload = @{ failureClass = 'ssh_timeout'; severity = 'hard'; remediationAttempted = 'restart-guest' }
-        Send-CycleFailureNotification -HostType 'host.ubuntu.kvm' -SubjectSuffix 'g / s' -GuestKey 'g' -StepName 's' `
+        Send-CycleFailureNotification -HostPlatform 'host.ubuntu.kvm' -SubjectSuffix 'g / s' -GuestKey 'g' -StepName 's' `
             -ErrorMessage 'boom' -CycleStartTimeUtc 'c' -GitCommit 'gc' -EventData $payload
 
         $cap = Get-NotifyCapture
@@ -550,7 +550,7 @@ Describe 'Send-CycleFailureNotification' {
             Initialize-NotifyCapture -Value @{ EventNote = $EventNote }
         }
         $payload = @{ failureClass = 'unknown'; action = 'FALLBACK-ACTION'; actionVerb = 'FALLBACK-VERB' }
-        Send-CycleFailureNotification -HostType 'ht' -SubjectSuffix 'GitPull' -ErrorMessage '' -StepName '' `
+        Send-CycleFailureNotification -HostPlatform 'ht' -SubjectSuffix 'GitPull' -ErrorMessage '' -StepName '' `
             -CycleStartTimeUtc 'c' -GitCommit 'gc' -EventData $payload
 
         $body = (Get-NotifyCapture).EventNote

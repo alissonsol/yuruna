@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d72ff5-6cb1-4b14-bcba-89b71d42a68f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,11 +18,11 @@
 
 BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
-    Import-Module (Join-Path $PSScriptRoot 'Test.CachingProxyService.psm1') -Force
-    Import-Module (Join-Path $PSScriptRoot 'Test.ConfigSync.psm1') -Force -Global -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot 'Test.CachingProxy.psm1') -Force
+    Import-Module (Join-Path $PSScriptRoot 'Test.TemplateReconciliation.psm1') -Force -Global -DisableNameChecking
     $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     $script:English = (Get-Content -LiteralPath (Join-Path $script:RepoRoot 'globalization/catalogs/en-US/runner.json') -Raw | ConvertFrom-Json -AsHashtable).messages
-    & (Get-Module Test.CachingProxyService) {
+    & (Get-Module Test.CachingProxy) {
         # Define the provider boundaries without loading an actual provider or
         # touching this checkout's vault. Every test replaces these with mocks.
         function script:Import-Extension { param($Area, [switch]$RequireSingle) $null = $Area, $RequireSingle; throw 'Unexpected authentication import' }
@@ -51,7 +51,7 @@ BeforeAll {
             throw 'Unexpected mapping write'
         }
     }
-    $startAst = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot 'test/service/Start-CachingProxyServiceVM.ps1')
+    $startAst = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot 'test/service/Start-CacheVM.ps1')
     $tokenStep = $startAst.EndBlock.Statements | Where-Object {
         $_ -is [Management.Automation.Language.IfStatementAst] -and $_.Extent.Text.Contains('Initialize-CachingProxyGitMirrorToken')
     } | Select-Object -First 1
@@ -64,18 +64,18 @@ BeforeAll {
     $script:StartDecisions = if ($tokenStep -and $relaunch) { [scriptblock]::Create($tokenStep.Extent.Text + "`n" + $relaunch.Extent.Text) } else { $null }
     $script:AdoptCondition = if ($adopt) { [scriptblock]::Create($adopt.Clauses[0].Item1.Extent.Text) } else { $null }
 
-    function Invoke-TokenStartFixture {
+    function Invoke-GitMirrorTokenFixture {
         [CmdletBinding()]
         param([switch]$SkipGitMirrorTokenPrompt)
         $null = $SkipGitMirrorTokenPrompt
         if (-not $script:StartDecisions -or -not $script:AdoptCondition) {
-            throw 'Start-CachingProxyServiceVM is missing token configuration or its lifecycle decisions.'
+            throw 'Start-CacheVM is missing token configuration or its lifecycle decisions.'
         }
         $ForceRebuild = $false
-        function Get-HostType { 'host.ubuntu.kvm' }
+        function Get-HostPlatform { 'host.ubuntu.kvm' }
         function Invoke-LibvirtGroupReExecIfNeeded {
-            param([string]$HostType, [string]$ScriptPath, $BoundParameters)
-            $null = $HostType, $ScriptPath
+            param([string]$HostPlatform, [string]$ScriptPath, $BoundParameters)
+            $null = $HostPlatform, $ScriptPath
             $script:RelaunchCalls++
             $script:ForwardedRebuild = [bool]$BoundParameters['ForceRebuild']
         }
@@ -98,8 +98,8 @@ Describe 'optional GitHub mirror token configuration' {
         $script:ForwardedRebuild = $false
         $script:RelaunchCalls = 0
         $script:Reports = [Collections.Generic.List[object]]::new()
-        Mock Test-YurunaCanPrompt -ModuleName Test.CachingProxyService { $script:CanPrompt }
-        Mock Read-Host -ModuleName Test.CachingProxyService {
+        Mock Test-YurunaCanPrompt -ModuleName Test.CachingProxy { $script:CanPrompt }
+        Mock Read-Host -ModuleName Test.CachingProxy {
             param($Prompt, [switch]$AsSecureString)
             $script:Reads.Add(@{ Prompt = $Prompt; Secure = [bool]$AsSecureString })
             if ($null -eq $script:Reply) { return $null }
@@ -107,41 +107,41 @@ Describe 'optional GitHub mirror token configuration' {
             foreach ($character in $script:Reply.ToCharArray()) { $secure.AppendChar($character) }
             return $secure
         }
-        Mock Import-Module -ModuleName Test.CachingProxyService { $script:Events.Add('module') }
-        Mock Import-Extension -ModuleName Test.CachingProxyService {
+        Mock Import-Module -ModuleName Test.CachingProxy { $script:Events.Add('module') }
+        Mock Import-Extension -ModuleName Test.CachingProxy {
             if ($script:Failure -eq 'import') { throw "Provider leaked $script:Reply" }
             $script:Events.Add('provider'); 'default'
         }
-        Mock Get-EffectiveUser -ModuleName Test.CachingProxyService {
+        Mock Get-EffectiveUser -ModuleName Test.CachingProxy {
             param($LogicalUser)
             if ($script:Failure -eq 'metadata') { throw "Provider leaked $script:Reply" }
             @{ vaultKey = [string]$script:Mappings[$LogicalUser] }
         }
-        Mock Test-VaultEntry -ModuleName Test.CachingProxyService {
+        Mock Test-VaultEntry -ModuleName Test.CachingProxy {
             param($VaultKey)
             $script:Entries.ContainsKey($VaultKey) -and -not [string]::IsNullOrEmpty($script:Entries[$VaultKey].password)
         }
-        Mock Get-Password -ModuleName Test.CachingProxyService { throw 'Optional tokens must never be auto-generated or retrieved for comparison.' }
-        Mock Set-Password -ModuleName Test.CachingProxyService {
+        Mock Get-Password -ModuleName Test.CachingProxy { throw 'Optional tokens must never be auto-generated or retrieved for comparison.' }
+        Mock Set-Password -ModuleName Test.CachingProxy {
             if ($script:Failure -eq 'write') { throw "Provider leaked $NewPassword" }
             $previous = if ($script:Entries.ContainsKey($Username)) { $script:Entries[$Username].password } else { '' }
             $script:Entries[$Username] = @{ password = $NewPassword; previousPassword = $previous }
             $script:Events.Add("write:$Username")
         }
-        Mock Set-UserVaultKey -ModuleName Test.CachingProxyService {
+        Mock Set-UserVaultKey -ModuleName Test.CachingProxy {
             param($LogicalUser, $VaultKey)
             if ($script:Failure -eq 'mapping') { throw "Provider leaked $script:Reply" }
             $script:Mappings[$LogicalUser] = $VaultKey
             $script:Events.Add("map:$LogicalUser"); $true
         }
-        Mock Format-YurunaOperatorMessage -ModuleName Test.CachingProxyService {
+        Mock Format-YurunaOperatorMessage -ModuleName Test.CachingProxy {
             param($Key, $Arguments)
             $message = [string]$script:English[$Key].message
             if (-not $message) { throw "Missing English message $Key" }
             if ($Arguments) { foreach ($keyName in $Arguments.Keys) { $message = $message.Replace("{$keyName}", [string]$Arguments[$keyName]) } }
             $message
         }
-        Mock Write-Information -ModuleName Test.CachingProxyService {
+        Mock Write-Information -ModuleName Test.CachingProxy {
             param($MessageData)
             $script:Reports.Add(@{ Message = [string]$MessageData; Writes = @($script:Events | Where-Object { $_ -like 'write:*' }).Count })
         }
@@ -163,7 +163,7 @@ Describe 'optional GitHub mirror token configuration' {
         Assert-False (Initialize-CachingProxyGitMirrorToken -Confirm:$false)
         Assert-Equal 'fixture-old-token' $script:Entries['operator.github'].password
         Assert-Equal 0 $script:Events.Count
-        Should -Invoke Get-Password -ModuleName Test.CachingProxyService -Times 0 -Exactly
+        Should -Invoke Get-Password -ModuleName Test.CachingProxy -Times 0 -Exactly
     }
     It 'treats closed optional input as preserving current authentication' {
         $script:Reply = $null
@@ -184,14 +184,14 @@ Describe 'optional GitHub mirror token configuration' {
     }
     It 'skips the cache prompt when its caller has already reviewed settings' {
         $script:Reply = 'fixture-unexpected-token'
-        $result = Invoke-TokenStartFixture -SkipGitMirrorTokenPrompt
+        $result = Invoke-GitMirrorTokenFixture -SkipGitMirrorTokenPrompt
         Assert-Equal 0 $script:Reads.Count
         Assert-Equal 0 $script:Events.Count
         Assert-Equal 1 $script:RelaunchCalls
         Assert-False $result.ForceRebuild
     }
     It 'reads only PAT metadata from the active authentication provider' {
-        Mock Resolve-ExtensionMethod -ModuleName Test.CachingProxyService {
+        Mock Resolve-ExtensionMethod -ModuleName Test.CachingProxy {
             {
                 param($LogicalUser)
                 if ($LogicalUser -cne 'github-mirror-token') { throw 'Unexpected logical user' }
@@ -201,19 +201,19 @@ Describe 'optional GitHub mirror token configuration' {
         $status = Get-CachingProxyGitMirrorTokenStatus
         Assert-True $status.Configured
         Assert-Equal 'fixture/vault.yml' $status.Path
-        Should -Invoke Import-Extension -ModuleName Test.CachingProxyService -Times 1 -Exactly -ParameterFilter {
+        Should -Invoke Import-Extension -ModuleName Test.CachingProxy -Times 1 -Exactly -ParameterFilter {
             $Area -eq 'authentication' -and $RequireSingle
         }
-        Should -Invoke Resolve-ExtensionMethod -ModuleName Test.CachingProxyService -Times 1 -Exactly -ParameterFilter {
+        Should -Invoke Resolve-ExtensionMethod -ModuleName Test.CachingProxy -Times 1 -Exactly -ParameterFilter {
             $Area -eq 'authentication' -and $ExtensionName -eq 'default' -and $Method -eq 'GetStoredCredentialStatus'
         }
-        Should -Invoke Get-Password -ModuleName Test.CachingProxyService -Times 0 -Exactly
+        Should -Invoke Get-Password -ModuleName Test.CachingProxy -Times 0 -Exactly
     }
     It 'reports unavailable PAT status for a provider without the optional capability' {
         $status = Get-CachingProxyGitMirrorTokenStatus
         $status.Configured | Should -BeNullOrEmpty
         $status.Path | Should -BeExactly ''
-        Should -Invoke Get-Password -ModuleName Test.CachingProxyService -Times 0 -Exactly
+        Should -Invoke Get-Password -ModuleName Test.CachingProxy -Times 0 -Exactly
     }
     It 'preserves an operator vault mapping and reports masked replacement before writing' {
         $script:Reply = 'fixture-new-token'
@@ -228,8 +228,8 @@ Describe 'optional GitHub mirror token configuration' {
         Assert-Equal 0 $replacement[0].Writes 'the replacement report precedes the provider write'
         Assert-True (($script:Reports.Message -join "`n") -like '*15 minutes*discards the warm cache*')
         Assert-False (($script:Reports.Message -join "`n") -match 'fixture-(old|new)-token')
-        Should -Invoke Set-UserVaultKey -ModuleName Test.CachingProxyService -Times 0 -Exactly
-        Should -Invoke Get-Password -ModuleName Test.CachingProxyService -Times 0 -Exactly
+        Should -Invoke Set-UserVaultKey -ModuleName Test.CachingProxy -Times 0 -Exactly
+        Should -Invoke Get-Password -ModuleName Test.CachingProxy -Times 0 -Exactly
     }
     It 'stores an explicit token under the logical key and publishes a nonempty mapping' {
         $script:Reply = 'fixture-new-token'
@@ -245,8 +245,8 @@ Describe 'optional GitHub mirror token configuration' {
         Assert-True (Initialize-CachingProxyGitMirrorToken -Confirm:$false)
         Assert-Equal 'fixture-padded-token' $script:Entries[' operator.github '].password
         Assert-False $script:Entries.ContainsKey('operator.github') 'the writer must use the same untrimmed key as the seed reader'
-        Should -Invoke Set-UserVaultKey -ModuleName Test.CachingProxyService -Times 0 -Exactly
-        Mock Get-Password -ModuleName Test.CachingProxyService {
+        Should -Invoke Set-UserVaultKey -ModuleName Test.CachingProxy -Times 0 -Exactly
+        Mock Get-Password -ModuleName Test.CachingProxy {
             param($Username)
             $key = if ($script:Mappings[$Username]) { $script:Mappings[$Username] } else { $Username }
             $script:Entries[$key].password
@@ -259,12 +259,12 @@ Describe 'optional GitHub mirror token configuration' {
         $script:Mappings['github-mirror-token'] = 'github-mirror-token'
         $script:Entries['github-mirror-token'] = @{ password = 'fixture-same-token' }
         Assert-True (Initialize-CachingProxyGitMirrorToken -Confirm:$false) 'a host vault value is not evidence that the VM uses that value'
-        Should -Invoke Get-Password -ModuleName Test.CachingProxyService -Times 0 -Exactly
+        Should -Invoke Get-Password -ModuleName Test.CachingProxy -Times 0 -Exactly
     }
     It 'makes the explicit token available through the real protected seed generator' {
         $script:Reply = 'fixture-seed-token'
         Assert-True (Initialize-CachingProxyGitMirrorToken -Confirm:$false)
-        Mock Get-Password -ModuleName Test.CachingProxyService {
+        Mock Get-Password -ModuleName Test.CachingProxy {
             param($Username)
             $key = if ($script:Mappings[$Username]) { $script:Mappings[$Username] } else { $Username }
             $script:Entries[$key].password
@@ -302,13 +302,13 @@ Describe 'optional GitHub mirror token configuration' {
     }
     It 'forwards a supplied-token rebuild through the actual Start script relaunch and adoption decisions' {
         $script:Reply = 'fixture-new-token'
-        $result = Invoke-TokenStartFixture
+        $result = Invoke-GitMirrorTokenFixture
         Assert-True $result.ForceRebuild
         Assert-True $script:ForwardedRebuild 'the noninteractive libvirt child must retain the requested rebuild'
         Assert-False $result.AdoptAllowed 'a healthy VM must not preserve its old baked authentication'
     }
     It 'retains the actual Start script adoption path when Enter preserves authentication' {
-        $result = Invoke-TokenStartFixture
+        $result = Invoke-GitMirrorTokenFixture
         Assert-False $result.ForceRebuild
         Assert-False $script:ForwardedRebuild
         Assert-True $result.AdoptAllowed
@@ -317,7 +317,7 @@ Describe 'optional GitHub mirror token configuration' {
     It 'stops the actual Start script before relaunch or adoption when storing the explicit token fails' {
         $script:Reply = 'fixture-private-token'
         $script:Failure = 'write'
-        Assert-Throw { Invoke-TokenStartFixture } 'Could not configure'
+        Assert-Throw { Invoke-GitMirrorTokenFixture } 'Could not configure'
         Assert-Equal 0 $script:RelaunchCalls
         Assert-False $script:ForwardedRebuild
         Assert-False (($script:Reports.Message -join "`n") -match 'fixture-private-token')

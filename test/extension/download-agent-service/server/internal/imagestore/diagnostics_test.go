@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"runtime"
@@ -71,6 +72,40 @@ func TestObserveSeesAttemptsThatNeverStartAChild(t *testing.T) {
 }
 
 // --- REGION: Agent surface
+func TestDiagnosticViewsDoNotPublishSignedWindowsLinks(t *testing.T) {
+	stub := newFidoStub(t, stubEcho)
+	stub.setURL(t, signedURL1)
+	a := newTestAgent(t, Options{PoolDir: t.TempDir(), Fido: stub.cfg})
+	at, err := a.FidoTest(t.Context(), ArchAMD64)
+	if err != nil || at.URL != signedURL1 {
+		t.Fatal("the resolver must retain the signed link to fetch the ISO")
+	}
+	a.opts.ProxyHTTPS = "https://user:password@proxy.invalid:1234/token?auth=private"
+	var logged string
+	a.opts.Logf = func(format string, args ...any) { logged = fmt.Sprintf(format, args...) }
+	a.logf("proxy fetch of %s failed", signedURL1)
+	if strings.Contains(logged, "SIGNATURE-ONE") || !strings.Contains(logged, signedName) {
+		t.Fatal("the log must retain the filename without the signed query")
+	}
+	a.lastErr[windowsID.Key()] = "download " + signedURL1 + " failed"
+	a.resolver.Fido.Interpreter = append(a.resolver.Fido.Interpreter, signedURL1)
+	a.resolver.Fido.Gate.Do(t.Context(), ArchARM64, true, func(context.Context) FidoAttempt {
+		return FidoAttempt{Error: "failed: " + signedURL1}
+	})
+	rep := a.Diagnostics(t.Context())
+	if rep.ProxyHTTPS != "https://proxy.invalid:1234" {
+		t.Fatal("proxy diagnostics must show only the endpoint")
+	}
+	at.Stderr = "diagnostic " + signedURL1
+	row := a.decorate(Entry{ID: windowsID, Sidecar: &Sidecar{SourceURL: signedURL1}}, fixedNow)
+	for _, v := range []any{at, rep, row} {
+		data, err := json.Marshal(v)
+		if err != nil || strings.Contains(string(data), "SIGNATURE-ONE") {
+			t.Fatal("resolver output, URL or error exposed a signed query in diagnostics")
+		}
+	}
+}
+
 func TestFidoTestArmsAndClearsTheRememberedFailure(t *testing.T) {
 	stub := newFidoStub(t, stubEcho)
 	a := newTestAgent(t, Options{PoolDir: t.TempDir(), Fido: stub.cfg})
@@ -84,11 +119,11 @@ func TestFidoTestArmsAndClearsTheRememberedFailure(t *testing.T) {
 	if at.Error == "" {
 		t.Fatal("an empty stub must fail the resolve")
 	}
-	if reason := a.familyUnavailable(ImageID{ImageKey: KeyWindows11}); reason == "" {
+	if reason := a.familyUnavailable(ImageID{ImageKey: KeyWindows11, Arch: ArchAMD64}); reason == "" {
 		t.Fatal("a failed test must arm the remembered failure")
 	}
 	rep := a.Diagnostics(context.Background())
-	if rep.RememberedFailure == nil || rep.LastFidoAttempt == nil {
+	if len(rep.RememberedFailures) != 1 || rep.RememberedFailures[0].Arch != ArchAMD64 || rep.LastFidoAttempt == nil {
 		t.Fatalf("report = %+v, want the failure and the attempt surfaced", rep)
 	}
 	if rep.LastFidoAttempt.Error != at.Error {
@@ -102,10 +137,10 @@ func TestFidoTestArmsAndClearsTheRememberedFailure(t *testing.T) {
 	if err != nil || at.Error != "" || at.URL != signedURL1 {
 		t.Fatalf("FidoTest after fix = %+v (%v), want success", at, err)
 	}
-	if reason := a.familyUnavailable(ImageID{ImageKey: KeyWindows11}); reason != "" {
+	if reason := a.familyUnavailable(ImageID{ImageKey: KeyWindows11, Arch: ArchAMD64}); reason != "" {
 		t.Fatalf("family still unavailable (%q) after a successful test", reason)
 	}
-	if rep := a.Diagnostics(context.Background()); rep.RememberedFailure != nil {
+	if rep := a.Diagnostics(context.Background()); len(rep.RememberedFailures) != 0 {
 		t.Fatal("a successful test must clear the remembered failure from the report")
 	}
 
@@ -151,9 +186,11 @@ func TestCanceledFidoDiagnosticsPreservesFamilyHealth(t *testing.T) {
 				stub := newFidoStub(t, stubHang)
 				a := newTestAgent(t, Options{PoolDir: t.TempDir(), Fido: stub.cfg})
 				if prior != "" {
-					a.noteFidoOutcome(fmt.Errorf("%s", prior))
+					a.resolver.Fido.Gate.Do(t.Context(), "x64", false, func(context.Context) FidoAttempt {
+						return FidoAttempt{Arch: "x64", Error: prior}
+					})
 				}
-				id := ImageID{ImageKey: KeyWindows11}
+				id := ImageID{ImageKey: KeyWindows11, Arch: ArchAMD64}
 				before := a.familyUnavailable(id)
 				ctx, cancel := context.WithCancel(context.Background())
 				defer cancel()

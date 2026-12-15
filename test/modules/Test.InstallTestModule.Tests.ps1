@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42318205-4701-4ec4-97ce-64b0837ff71b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -59,7 +59,7 @@ BeforeAll {
     if (-not $pinTable) { throw 'YurunaGalleryModulePin not found in tools/Install-TestModule.ps1' }
     . ([scriptblock]::Create($pinTable.Extent.Text))
     $preflight = Join-Path $script:RepoRoot 'tools/Invoke-Preflight.ps1'
-    foreach ($name in @('Select-ModuleVersion', 'Get-VersionBoundProblem', 'Get-PowerShellFloor')) {
+    foreach ($name in @('Select-ModuleVersion', 'Get-VersionBoundProblem', 'Get-PowerShellMinimumVersion')) {
         $ast = Get-YurunaTestFunctionAst -Path $preflight -FunctionName $name
         if (-not $ast) { throw "$name not found in tools/Invoke-Preflight.ps1" }
         . ([scriptblock]::Create($ast.Extent.Text))
@@ -364,11 +364,11 @@ pwsh() { [[ -f "$FAKE_ROOT/pwsh.out" ]] && cat "$FAKE_ROOT/pwsh.out"; return "${
 
 Describe 'Install-YurunaTestModule in the Windows installer' {
     BeforeAll {
-        $ast = Get-YurunaTestFunctionAst -Path (Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1') -FunctionName 'Install-YurunaTestModule'
-        if (-not $ast) { throw 'Install-YurunaTestModule not found in install/windows.hyper-v.ps1' }
+        $ast = Get-YurunaTestFunctionAst -Path (Join-Path $script:RepoRoot 'install/Install-YurunaHyperVHost.ps1') -FunctionName 'Install-YurunaTestModule'
+        if (-not $ast) { throw 'Install-YurunaTestModule not found in install/Install-YurunaHyperVHost.ps1' }
         . ([scriptblock]::Create($ast.Extent.Text))
         function Write-Step { param([string]$m) Write-Output "STEP $m" }
-        function Write-Warn { param([string]$m) $script:Warned.Add($m) }
+        function Write-InstallerWarning { param([string]$m) $script:Warned.Add($m) }
         function Add-InstallIssue { param([string]$Message) $script:Issues.Add($Message) }
         # A stand-in for tools/Install-TestModule.ps1, run by a real child pwsh.
         function New-ModuleScriptRoot {
@@ -462,7 +462,7 @@ Describe 'Invoke-Preflight bounds for Pester' {
 Describe 'Invoke-Preflight floor for pwsh' {
     BeforeAll {
         $script:Preflight = Join-Path $script:RepoRoot 'tools/Invoke-Preflight.ps1'
-        $script:Floor = Get-PowerShellFloor -Path (Join-Path $script:RepoRoot 'automation/Yuruna.Requirement.yml')
+        $script:Floor = Get-PowerShellMinimumVersion -Path (Join-Path $script:RepoRoot 'automation/Yuruna.Requirement.yml')
 
         # Runs the preflight with a stand-in pwsh first on PATH that reports
         # $Version, and returns the pwsh row's line with the run's exit code.
@@ -492,9 +492,9 @@ Describe 'Invoke-Preflight floor for pwsh' {
         $yml = Join-Path $TestDrive 'Yuruna.Requirement.yml'
         [IO.File]::WriteAllText($yml, "requirements:`n  - tool: `"git`"`n    version: `"2.53.0`"`n" +
             "  - tool: `"PowerShell`"`n    command: |-`n      x`n    version: `"7.7.0 (Core)`"`n")
-        Assert-StringEqual -Expected '7.7.0' -Actual (Get-PowerShellFloor -Path $yml) 'the floor is the number in the PowerShell entry'
+        Assert-StringEqual -Expected '7.7.0' -Actual (Get-PowerShellMinimumVersion -Path $yml) 'the floor is the number in the PowerShell entry'
         [IO.File]::WriteAllText($yml, "requirements:`n  - tool: `"git`"`n    version: `"2.53.0`"`n")
-        { Get-PowerShellFloor -Path $yml } | Should -Throw -ExpectedMessage '*No PowerShell minimum version*'
+        { Get-PowerShellMinimumVersion -Path $yml } | Should -Throw -ExpectedMessage '*No PowerShell minimum version*'
     }
 
     It 'holds the patch level a three-part floor names' {

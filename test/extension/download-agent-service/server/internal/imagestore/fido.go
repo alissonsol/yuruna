@@ -165,7 +165,7 @@ const attemptStreamLimit = 8 << 10
 // FidoAttempt is one complete Fido run, captured for diagnosis: the exact argv,
 // the exit code, both streams, and how long it ran. The one-line error the
 // catalog carries answers "did it work"; this answers "what happened". It
-// exists because Fido inside a guest VM is otherwise a black box -- the
+// exists because Fido inside a guest is otherwise a black box -- the
 // incident class that motivated it printed its refusal to stdout and exited
 // 403 (reported as 147, exit codes being 8-bit), so an error quoting only
 // stderr read as "exit status 147 ()" with the actual refusal discarded.
@@ -250,16 +250,16 @@ func (f FidoConfig) Attempt(ctx context.Context, fidoArch string) FidoAttempt {
 	if runErr != nil {
 		// The refusal often goes to stdout (Fido reports via Write-Host), so an
 		// empty stderr must fall back to stdout or the error hides the reason.
-		detail := briefly(at.Stderr)
+		detail := briefly(diagnosticText(at.Stderr))
 		if detail == "" {
-			detail = briefly(at.Stdout)
+			detail = briefly(diagnosticText(at.Stdout))
 		}
 		at.Error = fmt.Sprintf("Fido failed: %v (%s)", runErr, detail)
 		return at
 	}
 	raw := firstHTTPSURL(stdout.String())
 	if raw == "" {
-		at.Error = fmt.Sprintf("Fido printed no download URL (%s)", briefly(at.Stdout))
+		at.Error = fmt.Sprintf("Fido printed no download URL (%s)", briefly(diagnosticText(at.Stdout)))
 		return at
 	}
 	at.URL = raw

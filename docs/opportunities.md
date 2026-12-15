@@ -73,7 +73,7 @@ validation, or small changes against real recurring pain.
   UP, Loki streams flow, the dashboard renders across >=2 hosts, and killing
   the pool aggregator leaves every runner still testing. The only part of the
   pool MVP not statically checkable; it validates the
-  `(hostId, runId, cycleStartTimeUtc)` join keys on real data.
+  `(hostID, runID, cycleStartTimeUtc)` join keys on real data.
 - **Archive `last_failure.json` per-cycle.** Copy it into each cycle folder
   so matched-pattern / label / OCR-tail detail survives history. Today only
   the flattened `step_failure` event persists -- the one corpus blind spot
@@ -105,7 +105,7 @@ validation, or small changes against real recurring pain.
 - **Enforce the ASCII/no-BOM gate at release time.** [WIP] The check exists
   and runs per-cycle and in a per-clone pre-commit hook; what remains is
   invoking it as a hard precondition in the release script (the
-  authoritative backstop). A UTF-8 BOM on `windows.hyper-v.ps1` makes PS5.1
+  authoritative backstop). A UTF-8 BOM on `Install-YurunaHyperVHost.ps1` makes PS5.1
   `irm | iex` die at line 1 -- denial-of-bootstrap on every fresh host.
 
 <a id="42ffbeba-0007"></a>
@@ -247,14 +247,14 @@ docs / code):
   alongside.
 - **Verb-handler registry migration** -- all 21 sequence verbs moved from
   the inline switch in `Test.SequenceEngine.psm1` to the
-  `Test.SequenceAction` / `Test.SequenceHandler` registry;
+  `Test.Action` / `Test.SequenceHandler` registry;
   `Invoke-Sequence` is now purely the executor.
 - **Cross-driver host-driver shared helpers** -- platform-independent
   download/VM/guest-IP/proxy-probe logic factored into `host/modules/`,
   injecting the one varying platform detail per call. (Backend VM/proxy
   paths stay per-platform by design; the KVM IPv6-bracketing proxy probe is
   intentionally not folded in.)
-- **Multi-host pool harness, Phases 0-6** -- DHCP-resilient `hostId` +
+- **Multi-host pool harness, Phases 0-6** -- DHCP-resilient `hostID` +
   capability record; the self-discovering Go pool aggregator and
   Grafana Yuruna hosts dashboard; per-step NDJSON tail + incident correlation;
   pool configuration schemas, git configuration store, pull-sync shim, and admin CLI
@@ -281,6 +281,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

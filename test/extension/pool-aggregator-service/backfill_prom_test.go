@@ -181,7 +181,7 @@ func TestHostStatusLabelsAreTheScrapedSeries(t *testing.T) {
 	got := hostStatusLabels("red", bfHostA)
 	want := [][2]string{
 		{"__name__", "yuruna_pool_host_status"},
-		{"hostId", bfHostA},
+		{"hostID", bfHostA},
 		{"hostIdDashed", dashedHostID(bfHostA)},
 		{"instance", "localhost:9400"},
 		{"job", "pool-aggregator-service"},

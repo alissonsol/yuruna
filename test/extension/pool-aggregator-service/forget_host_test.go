@@ -17,7 +17,7 @@ func forgetReq(hid, bearer, method string) *http.Request {
 	if m == "" {
 		m = http.MethodPost
 	}
-	req := httptest.NewRequest(m, "/api/v1/forget-host?hostId="+hid, nil)
+	req := httptest.NewRequest(m, "/api/v1/forget-host?hostID="+hid, nil)
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
@@ -28,9 +28,9 @@ func forgetReq(hid, bearer, method string) *http.Request {
 // returns wasPresent=true, and 200s.
 func TestForgetHostRemovesAllState(t *testing.T) {
 	s := newPoolState("default", 8080)
-	s.authToken = "sekret"
+	s.internalAuthenticationKey = "sekret"
 	hid := "42cafe0000000000000000000000dead"
-	s.view().Hosts[hid] = &hostView{HostId: hid, LastSeenUnixMs: time.Now().UnixMilli()}
+	s.view().Hosts[hid] = &hostView{HostID: hid, LastSeenUnixMs: time.Now().UnixMilli()}
 	s.seedCycle(hid, "cyc1", "pass", time.Now(), true)
 	s.countCycles(hid, 2, 1)
 	s.view().FailWindow[hid] = []failRec{{At: time.Now(), Class: "script_error"}}
@@ -45,13 +45,13 @@ func TestForgetHostRemovesAllState(t *testing.T) {
 	}
 	var out struct {
 		Forgotten  bool   `json:"forgotten"`
-		HostId     string `json:"hostId"`
+		HostID     string `json:"hostID"`
 		WasPresent bool   `json:"wasPresent"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatalf("bad json %q: %v", rec.Body.String(), err)
 	}
-	if !out.Forgotten || !out.WasPresent || out.HostId != hid {
+	if !out.Forgotten || !out.WasPresent || out.HostID != hid {
 		t.Fatalf("unexpected result: %+v", out)
 	}
 	passTotals, failTotals := s.view().CycleTotals()
@@ -79,7 +79,7 @@ func mapHas[V any](m map[string]V, k string) bool { _, ok := m[k]; return ok }
 // An absent host is a no-op success with wasPresent=false (idempotent).
 func TestForgetHostAbsentIsWasPresentFalse(t *testing.T) {
 	s := newPoolState("default", 8080)
-	s.authToken = "sekret"
+	s.internalAuthenticationKey = "sekret"
 	rec := httptest.NewRecorder()
 	s.handleForgetHost(rec, forgetReq("42aaaa0000000000000000000000beef", "sekret", ""))
 	if rec.Code != http.StatusOK {
@@ -95,7 +95,7 @@ func TestForgetHostAbsentIsWasPresentFalse(t *testing.T) {
 }
 
 // Auth + validation: no token -> 503, wrong method -> 405, bad bearer -> 401,
-// malformed hostId -> 400.
+// malformed hostID -> 400.
 func TestForgetHostAuthAndValidation(t *testing.T) {
 	hid := "42cafe0000000000000000000000dead"
 
@@ -107,7 +107,7 @@ func TestForgetHostAuthAndValidation(t *testing.T) {
 	}
 
 	s := newPoolState("default", 8080)
-	s.authToken = "sekret"
+	s.internalAuthenticationKey = "sekret"
 
 	rec = httptest.NewRecorder()
 	s.handleForgetHost(rec, forgetReq(hid, "sekret", http.MethodGet))

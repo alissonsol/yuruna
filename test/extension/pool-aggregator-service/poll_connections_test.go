@@ -30,7 +30,7 @@ func TestAPollReusesOneConnectionPerHostAndClosesIt(t *testing.T) {
 		mu.Unlock()
 		switch r.URL.Path {
 		case "/runtime/status.json":
-			fmt.Fprintf(w, `{"hostId":%q,"host":"host.ubuntu.kvm","overallStatus":"pass"}`, hid)
+			fmt.Fprintf(w, `{"hostID":%q,"host":"host.ubuntu.kvm","overallStatus":"pass"}`, hid)
 		case "/control/control-status":
 			fmt.Fprintf(w, `{"ok":true,"tokenConfigured":false,"tokenTag":"","utcNow":%q}`, now.Format(time.RFC3339))
 		default:
@@ -52,7 +52,7 @@ func TestAPollReusesOneConnectionPerHostAndClosesIt(t *testing.T) {
 	u, _ := url.Parse(srv.URL)
 	port, _ := strconv.Atoi(u.Port())
 	s := newPoolState("default", port)
-	s.view().Hosts[hid] = &hostView{HostId: hid, CurrentIP: u.Hostname(), LastSeenUnixMs: now.UnixMilli()}
+	s.view().Hosts[hid] = &hostView{HostID: hid, CurrentIP: u.Hostname(), LastSeenUnixMs: now.UnixMilli()}
 
 	s.pollWithFreshConnections("no-such-squid.log", "", now)
 

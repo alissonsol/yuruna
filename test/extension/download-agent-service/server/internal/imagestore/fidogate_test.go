@@ -50,7 +50,7 @@ func TestOneResolveServesEveryRowThatWantsTheSameArtifact(t *testing.T) {
 	g := NewFidoGate(func() time.Time { return now })
 	att := &countingAttempt{reply: func(int) FidoAttempt { return okAttempt(signedURL1) }}
 
-	// Three host types carry a guest.windows.11 row and all three come due in
+	// Three host platforms carry a guest.windows.11 row and all three come due in
 	// the same scan pass. Without the gate that is three sessions inside a few
 	// seconds from one address, which is the shape Microsoft rejects.
 	for i := 0; i < 3; i++ {

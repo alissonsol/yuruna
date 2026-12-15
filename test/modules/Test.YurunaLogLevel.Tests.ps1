@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42bcb817-e682-432d-ac46-31486e3944be
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -43,8 +43,8 @@ $script:module   = Join-Path $autoDir 'Yuruna.LogLevel.psm1'
 # other would couple the trees; the rank table is duplicated on purpose. This
 # parity guard is what keeps the duplication honest.
 $script:testCascade = Join-Path $here 'Test.LogLevel.psm1'
-$script:entrypoints = 'yuruna','Set-Component','Set-Resource','Set-Workload','Invoke-Clear',
-               'Test-Configuration','Test-Requirement','Test-Runtime'
+$script:entrypoints = 'Invoke-Yuruna','Publish-Component','Deploy-Resource','Deploy-Workload','Remove-DeploymentResource',
+               'Test-DeploymentConfig','Test-Requirement','Test-Runtime'
 # Get-SystemDiagnostic runs as a single downloaded file with no module beside
 # it, so it carries its own copy of the cascade; the parity guard below keeps
 # that copy equal to the leaf.
@@ -97,7 +97,7 @@ Describe 'yuruna-loglevel -- the logLevel cascade lives once in the Yuruna.LogLe
         foreach ($e in $script:entrypoints) {
             $src = Get-Content -LiteralPath (Join-Path $autoDir "$e.ps1") -Raw
             Assert-True ($src -match "Import-Module[^\n]*Yuruna\.LogLevel\.psm1") "$e must import Yuruna.LogLevel"
-            $n = ([regex]::Matches($src, [regex]::Escape('Set-YurunaLogLevel -LogLevel $logLevel'))).Count
+            $n = ([regex]::Matches($src, [regex]::Escape('Set-YurunaLogLevel -LogLevel $LogLevel'))).Count
             Assert-True ($n -eq 1) "$e must call Set-YurunaLogLevel once, found $n"
         }
     }
@@ -108,7 +108,7 @@ Describe 'yuruna-loglevel -- the self-contained diagnostic carries the same casc
         $src = Get-Content -LiteralPath $script:selfContained -Raw
         Assert-True ($src -notmatch 'Import-Module[^\n]*Yuruna\.LogLevel\.psm1') 'Get-SystemDiagnostic must not import Yuruna.LogLevel'
         Assert-True ($src -match '(?m)^function Set-YurunaLogLevel\b') 'Get-SystemDiagnostic must define its own Set-YurunaLogLevel'
-        $n = ([regex]::Matches($src, [regex]::Escape('Set-YurunaLogLevel -LogLevel $logLevel'))).Count
+        $n = ([regex]::Matches($src, [regex]::Escape('Set-YurunaLogLevel -LogLevel $LogLevel'))).Count
         Assert-True ($n -eq 1) "Get-SystemDiagnostic must call Set-YurunaLogLevel once, found $n"
     }
     It 'maps the same level names to the same ranks as the leaf' {

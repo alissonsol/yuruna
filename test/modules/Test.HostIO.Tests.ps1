@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42708dea-607b-47cf-bf37-876b347859d2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,12 +21,12 @@
     Behavioral + structural guards on Test.HostIO.psm1's Invoke-HostIOAction
     dispatch.
 .DESCRIPTION
-    Invoke-HostIOAction runs on the hot send path (every Send-Key / Send-Text /
-    Send-Click). It must do a SINGLE registry lookup and branch on the local
+    Invoke-HostIOAction runs on the hot send path (every Send-VMKey / Send-VMText /
+    Send-VMClick). It must do a SINGLE registry lookup and branch on the local
     reference, not call Test-HostIOActionAvailable (its own lookup) and then look
     the host map up again. The behavioral tests pin the observable contract that
     must survive that optimization:
-      * a registered (HostType, Action) dispatches to its script block, forwarding
+      * a registered (HostPlatform, Action) dispatches to its script block, forwarding
         the arguments hashtable, and returns the block's value;
       * an unregistered Action on a known host throws, listing the available
         actions;
@@ -49,14 +49,14 @@ Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1')
 
 Import-Module $modulePath -Force -DisableNameChecking -ErrorAction SilentlyContinue
 
-# A test-only provider on a namespaced host type so a live registry (if this runs
+# A test-only provider on a namespaced host platform so a live registry (if this runs
 # in-session) is not disturbed. The block echoes an argument so the test can also
 # prove the arguments hashtable is forwarded.
 $script:HostIOStore = Get-Variable -Name 'YurunaHostIOProviders' -Scope Global -ValueOnly
 $script:HadHostIOFixture = $script:HostIOStore.Contains('test.hostio.unit')
 $script:OriginalHostIOFixture = $script:HostIOStore['test.hostio.unit']
 $script:HostIOStore.Remove('test.hostio.unit')
-Register-HostIOProvider -HostType 'test.hostio.unit' -Action 'Send-Probe' -Implementation {
+Register-HostIOProvider -HostPlatform 'test.hostio.unit' -Action 'Send-Probe' -Implementation {
     param([hashtable]$a)
     return [bool]$a.ok
 }
@@ -114,12 +114,12 @@ Describe 'Invoke-HostIOAction dispatch contract (behavioral)' {
     }
 
     It 'dispatches to the registered scriptblock and forwards the arguments hashtable' {
-        Assert-True  (Invoke-HostIOAction -HostType 'test.hostio.unit' -Action 'Send-Probe' -Arguments @{ ok = $true })  'a truthy arg returns the block value'
-        Assert-Equal -Expected $false -Actual (Invoke-HostIOAction -HostType 'test.hostio.unit' -Action 'Send-Probe' -Arguments @{ ok = $false }) -Because 'the arguments hashtable reaches the block'
+        Assert-True  (Invoke-HostIOAction -HostPlatform 'test.hostio.unit' -Action 'Send-Probe' -Arguments @{ ok = $true })  'a truthy arg returns the block value'
+        Assert-Equal -Expected $false -Actual (Invoke-HostIOAction -HostPlatform 'test.hostio.unit' -Action 'Send-Probe' -Arguments @{ ok = $false }) -Because 'the arguments hashtable reaches the block'
     }
     It 'throws listing the available actions when the action is unregistered on a known host' {
         $threw = $false
-        try { Invoke-HostIOAction -HostType 'test.hostio.unit' -Action 'No-Such' }
+        try { Invoke-HostIOAction -HostPlatform 'test.hostio.unit' -Action 'No-Such' }
         catch { $threw = $true; $msg = $_.Exception.Message }
         Assert-True $threw 'an unavailable action must throw'
         Assert-True ($msg -match "not available on 'test\.hostio\.unit'") 'the message names the host'
@@ -135,7 +135,7 @@ Describe 'Invoke-HostIOAction dispatch contract (behavioral)' {
     # guarding. Keep multi-word markers out of the brackets.
     It 'throws with the host-not-registered marker when the host is unknown' {
         $threw = $false
-        try { Invoke-HostIOAction -HostType 'test.hostio.absent-xyz' -Action 'Send-Probe' }
+        try { Invoke-HostIOAction -HostPlatform 'test.hostio.absent-xyz' -Action 'Send-Probe' }
         catch { $threw = $true; $msg = $_.Exception.Message }
         Assert-True $threw 'an unknown host must throw'
         Assert-True ($msg -match 'host not registered') 'the null host map yields the not-registered marker'
@@ -158,12 +158,12 @@ Describe 'The UTM text provider never types a character twice' {
     # VNC wrote before it failed are already in the guest.
     BeforeAll {
         Import-Module (Join-Path $here 'Test.HostIO.Utm.psm1') -Force -DisableNameChecking -Global
-        $script:UtmText = (Get-Variable -Name 'YurunaHostIOProviders' -Scope Global -ValueOnly)['host.macos.utm']['Send-Text']
+        $script:UtmText = (Get-Variable -Name 'YurunaHostIOProviders' -Scope Global -ValueOnly)['host.macos.utm']['Send-VMText']
     }
     BeforeEach {
         $script:UtmCalls = [System.Collections.Generic.List[string]]::new()
-        Mock Send-TextUTM -ModuleName Test.HostIO.Utm { $script:UtmCalls.Add("text:$Text|escape:$([bool]$ShellEscape)"); $true }
-        Mock Send-KeyUTM -ModuleName Test.HostIO.Utm { $script:UtmCalls.Add("key:$KeyName"); $true }
+        Mock Send-TextUtm -ModuleName Test.HostIO.Utm { $script:UtmCalls.Add("text:$Text|escape:$([bool]$ShellEscape)"); $true }
+        Mock Send-KeyUtm -ModuleName Test.HostIO.Utm { $script:UtmCalls.Add("key:$KeyName"); $true }
     }
 
     It 'types only the rest after VNC wrote part of the text' {

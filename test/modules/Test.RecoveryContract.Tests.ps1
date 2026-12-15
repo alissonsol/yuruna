@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42994830-6205-4cf7-a39c-84254b1669c3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -102,16 +102,16 @@ Describe 'Get-FailureFingerprint' {
         Get-FailureFingerprint -FailureClass 'bootstrap_sync' -Stage 'ProjectClone' | Should -Match '^fp1-[0-9a-f]{16}$'
     }
     It 'is the same for the same failure however it is cased or padded' {
-        $a = Get-FailureFingerprint -FailureClass 'bootstrap_sync' -Stage 'ProjectClone' -SequenceName 'Seq' -ActionVerb 'Verb'
-        $b = Get-FailureFingerprint -FailureClass ' BOOTSTRAP_SYNC ' -Stage 'projectclone' -SequenceName ' seq' -ActionVerb 'VERB '
+        $a = Get-FailureFingerprint -FailureClass 'bootstrap_sync' -Stage 'ProjectClone' -SequenceName 'Seq' -StepAction 'Verb'
+        $b = Get-FailureFingerprint -FailureClass ' BOOTSTRAP_SYNC ' -Stage 'projectclone' -SequenceName ' seq' -StepAction 'VERB '
         $b | Should -Be $a
     }
     It 'differs when any input differs' {
-        $base = Get-FailureFingerprint -FailureClass 'wait_timeout' -Stage 's' -SequenceName 'q' -ActionVerb 'v'
-        (Get-FailureFingerprint -FailureClass 'ocr_timeout' -Stage 's' -SequenceName 'q' -ActionVerb 'v') | Should -Not -Be $base
-        (Get-FailureFingerprint -FailureClass 'wait_timeout' -Stage 'other' -SequenceName 'q' -ActionVerb 'v') | Should -Not -Be $base
-        (Get-FailureFingerprint -FailureClass 'wait_timeout' -Stage 's' -SequenceName 'other' -ActionVerb 'v') | Should -Not -Be $base
-        (Get-FailureFingerprint -FailureClass 'wait_timeout' -Stage 's' -SequenceName 'q' -ActionVerb 'other') | Should -Not -Be $base
+        $base = Get-FailureFingerprint -FailureClass 'wait_timeout' -Stage 's' -SequenceName 'q' -StepAction 'v'
+        (Get-FailureFingerprint -FailureClass 'ocr_timeout' -Stage 's' -SequenceName 'q' -StepAction 'v') | Should -Not -Be $base
+        (Get-FailureFingerprint -FailureClass 'wait_timeout' -Stage 'other' -SequenceName 'q' -StepAction 'v') | Should -Not -Be $base
+        (Get-FailureFingerprint -FailureClass 'wait_timeout' -Stage 's' -SequenceName 'other' -StepAction 'v') | Should -Not -Be $base
+        (Get-FailureFingerprint -FailureClass 'wait_timeout' -Stage 's' -SequenceName 'q' -StepAction 'other') | Should -Not -Be $base
     }
     It 'has nothing to key on without a class' {
         Get-FailureFingerprint -FailureClass '' -Stage 'ProjectClone' | Should -Be ''
@@ -376,7 +376,7 @@ Describe 'Get-LastFailureFact' {
         $f = Get-LastFailureFact -LogDir $script:Dir
         $f.FailureClass | Should -Be 'wait_timeout'
         $f.SequenceName | Should -Be 'workload.x'
-        $f.ActionVerb | Should -Be 'waitForText'
+        $f.StepAction | Should -Be 'waitForText'
         $f.Infra | Should -BeFalse
         $f.Stage | Should -Be ''
     }
@@ -460,7 +460,7 @@ Describe 'ConvertTo-RunnerRecoveryResult' {
         $r = Convert-Dispatch @{ Outcome = 'completed'; ExitCode = 1 }
         $r['outcome'] | Should -Be 'failed'
         $r['failureClass'] | Should -Be 'wait_timeout'
-        $r['fingerprint'] | Should -Be (Get-FailureFingerprint -FailureClass wait_timeout -SequenceName 'workload.x' -ActionVerb 'waitForText')
+        $r['fingerprint'] | Should -Be (Get-FailureFingerprint -FailureClass wait_timeout -SequenceName 'workload.x' -StepAction 'waitForText')
         @($r['evidence'] | Where-Object { $_['ref'] -like '*last_failure.json' }).Count | Should -Be 1
     }
     It 'calls a failed infrastructure stage an infrastructure fault' {
@@ -567,7 +567,7 @@ Describe 'ConvertTo-ExitRecoveryResult and Save-RecoveryResult' {
         (ConvertTo-ExitRecoveryResult -EntryPoint sequence -ExitCode 2 -LogDir $script:Log -CycleGeneration (Get-Generation))['outcome'] | Should -Be 'cannot-run'
     }
     It 'reads the configuration gate code of a project run as cannot-run with the gate''s class' {
-        $r = ConvertTo-ExitRecoveryResult -EntryPoint project -ExitCode (Get-ConfigGateFailureExitCode) -LogDir $script:Log -CycleGeneration (Get-Generation)
+        $r = ConvertTo-ExitRecoveryResult -EntryPoint project -ExitCode (Get-PreCycleConfigFailureExitCode) -LogDir $script:Log -CycleGeneration (Get-Generation)
         $r['outcome'] | Should -Be 'cannot-run'
         $r['failureClass'] | Should -Be 'config_gate_failed'
         $r['stage'] | Should -Be 'ConfigGate'
@@ -628,8 +628,8 @@ Describe 'The step functions' {
             if ($PSCmdlet.ShouldProcess($ProjectUrl, 'clone')) { return $global:__rcSteps.Clone }
         }
         function global:Invoke-HostVMAdmission {
-            param([string]$HostType, [string]$ExceptVMName)
-            $global:__rcSteps.Seen['admission'] = @{ HostType = $HostType; ExceptVmName = $ExceptVMName }
+            param([string]$HostPlatform, [string]$ExceptVMName)
+            $global:__rcSteps.Seen['admission'] = @{ HostPlatform = $HostPlatform; ExceptVmName = $ExceptVMName }
             return $global:__rcSteps.Admission
         }
         function Install-PlanStub {
@@ -637,8 +637,8 @@ Describe 'The step functions' {
                 Justification = 'Test fixture: installs a stand-in planner in the global scope; the suite removes it afterwards.')]
             param()
             function global:Resolve-WarmResumeReplayPlan {
-                param($Decision, $Checkpoint, $SequencesDir, $HostType, $RepoRoot, $VMName)
-                $global:__rcSteps.Seen['plan'] = @{ Decision = $Decision; Checkpoint = $Checkpoint; SequencesDir = $SequencesDir; HostType = $HostType; RepoRoot = $RepoRoot; VMName = $VMName }
+                param($Decision, $Checkpoint, $SequencesDir, $HostPlatform, $RepoRoot, $VMName)
+                $global:__rcSteps.Seen['plan'] = @{ Decision = $Decision; Checkpoint = $Checkpoint; SequencesDir = $SequencesDir; HostPlatform = $HostPlatform; RepoRoot = $RepoRoot; VMName = $VMName }
                 return $global:__rcSteps.Plan
             }
         }
@@ -694,16 +694,16 @@ Describe 'The step functions' {
     Context 'Invoke-CycleAdmissionStep' {
         It 'is ok and exits 0 when the host is clear, and hands the wrapped check what it was given' {
             $global:__rcSteps.Admission = [pscustomobject]@{ State = 'clear'; Reason = 'ok'; Occupants = @(); Probes = 1; Detail = '' }
-            $s = Invoke-CycleAdmissionStep -HostType 'host.test' -ExceptVMName 'dev-vm'
+            $s = Invoke-CycleAdmissionStep -HostPlatform 'host.test' -ExceptVMName 'dev-vm'
             $s.Ok | Should -BeTrue
             $s.ExitCode | Should -Be 0
             $s.FailureClass | Should -Be ''
-            $global:__rcSteps.Seen['admission'].HostType | Should -Be 'host.test'
+            $global:__rcSteps.Seen['admission'].HostPlatform | Should -Be 'host.test'
             $global:__rcSteps.Seen['admission'].ExceptVmName | Should -Be 'dev-vm'
         }
         It 'refuses an occupied host with exit 1 and names the VMs' {
             $global:__rcSteps.Admission = [pscustomobject]@{ State = 'occupied'; Reason = 'running-vm'; Occupants = @('vm-a'); Probes = 1; Detail = '' }
-            $s = Invoke-CycleAdmissionStep -HostType 'host.test'
+            $s = Invoke-CycleAdmissionStep -HostPlatform 'host.test'
             $s.Ok | Should -BeFalse
             $s.ExitCode | Should -Be 1
             $s.FailureClass | Should -Be 'vm_admission_occupied'
@@ -712,7 +712,7 @@ Describe 'The step functions' {
         }
         It 'refuses an unknown host with the cannot-run exit code' {
             $global:__rcSteps.Admission = [pscustomobject]@{ State = 'unknown'; Reason = 'inventory-failed'; Occupants = @(); Probes = 3; Detail = 'utmctl did not answer' }
-            $s = Invoke-CycleAdmissionStep -HostType 'host.test'
+            $s = Invoke-CycleAdmissionStep -HostPlatform 'host.test'
             $s.Ok | Should -BeFalse
             $s.ExitCode | Should -Be 2
             $s.FailureClass | Should -Be 'vm_admission_unknown'
@@ -732,14 +732,14 @@ Describe 'The step functions' {
         It 'is ok when the plan has nothing to decline, and hands the planner what it was given' {
             Install-PlanStub
             $global:__rcSteps.Plan = [pscustomobject]@{ ResumeFromStep = 2; Rewound = $true; BoundaryStep = 2; Actions = @('loadDiskSnapshot'); Classes = @('restore-point'); DeclineReason = ''; ReplayClass = '' }
-            $s = Resolve-CycleReplayStep -Decision ([pscustomobject]@{ ResumeSequence = 's' }) -Checkpoint ([pscustomobject]@{ ResumeFromStep = 4; FailureClass = 'wait_timeout' }) -SequencesDir 'D' -HostType 'H' -RepoRoot 'R' -VMName 'V'
+            $s = Resolve-CycleReplayStep -Decision ([pscustomobject]@{ ResumeSequence = 's' }) -Checkpoint ([pscustomobject]@{ ResumeFromStep = 4; FailureClass = 'wait_timeout' }) -SequencesDir 'D' -HostPlatform 'H' -RepoRoot 'R' -VMName 'V'
             $s.Ok | Should -BeTrue
             $s.Reason | Should -Be 'ok'
             $s.Rewound | Should -BeTrue
             $s.ResumeFromStep | Should -Be 2
             $s.BoundaryStep | Should -Be 2
             $seen = $global:__rcSteps.Seen['plan']
-            @($seen.SequencesDir, $seen.HostType, $seen.RepoRoot, $seen.VMName) | Should -Be @('D', 'H', 'R', 'V')
+            @($seen.SequencesDir, $seen.HostPlatform, $seen.RepoRoot, $seen.VMName) | Should -Be @('D', 'H', 'R', 'V')
         }
         It 'carries the reason and class of a declined plan' {
             Install-PlanStub
@@ -753,8 +753,8 @@ Describe 'The step functions' {
 }
 
 Describe 'The shared module is the only home of the moved code' {
-    It 'no longer defines the outcome record functions in the outer loop module' {
-        $text = Get-Content -LiteralPath (Join-Path $here 'Test.RunnerOuterLoop.psm1') -Raw
+    It 'no longer defines the outcome record functions in the outer runner module' {
+        $text = Get-Content -LiteralPath (Join-Path $here 'Test.OuterRunner.psm1') -Raw
         foreach ($name in 'Read-OuterCycleOutcomeRecord', 'Publish-OuterCycleOutcome', 'Get-OuterUnrecordedOutcomeExitCode', 'Read-OuterVmAdmissionRecord') {
             $text | Should -Not -Match ([regex]::Escape($name)) -Because "$name moved to the contract module"
         }

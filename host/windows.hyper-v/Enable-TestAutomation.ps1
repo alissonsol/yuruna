@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4256c18e-dd7e-400d-aa57-445e74e55994
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,7 +33,7 @@
 
 .PARAMETER SkipPoolStorage
     Settings-only run: skip the interactive networkStorage questionnaire at the
-    end. install/setup.ps1 configures storage itself, in its own order, and
+    end. install/Invoke-YurunaSetup.ps1 configures storage itself, in its own order, and
     would otherwise ask the same questions twice.
 
 .PARAMETER NoOperatorPrompt
@@ -170,7 +170,7 @@ if ($NoOperatorPrompt) {
             -PowerShellPath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -ShimPath $shimPath
         $recordedPath = Join-Path (Split-Path -Parent $shimPath) 'task.xml'
         $recorded = if ([System.IO.File]::Exists($recordedPath)) { [System.IO.File]::ReadAllText($recordedPath) } else { $null }
-        $deployment = Test-HostUpdateControllerDeployment -RepoRoot $RepoRoot -Definition $definition -InstalledDefinition $recorded
+        $deployment = Get-HostUpdateControllerDeploymentState -RepoRoot $RepoRoot -Definition $definition -InstalledDefinition $recorded
         if ($deployment -eq 'ready' -and -not (Get-ScheduledTask -TaskName $controllerTask -ErrorAction SilentlyContinue)) { $deployment = 'task-missing' }
     }
     if ($deployment -ne 'ready') {

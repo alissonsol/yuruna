@@ -243,7 +243,7 @@ func discoveredRows(hosts []discovery.Host, seen map[string]bool, seenBase map[s
 		rows = append(rows, boardHost{
 			HostID:     h.HostID,
 			Hostname:   hostname,
-			Type:       h.HostType,
+			Type:       h.HostPlatform,
 			Control:    "unknown",
 			Repair:     pool.UnobservedRepair(),
 			Discovered: true,

@@ -55,7 +55,7 @@ const backfillStateVersion = 1
 // fields reads as a host never listed, which is what it is to this job.
 type backfillHostState struct {
 	Version              int                 `json:"version"`
-	HostID               string              `json:"hostId"`
+	HostID               string              `json:"hostID"`
 	Buckets              map[string][]string `json:"buckets"`
 	Failures             map[string]int      `json:"failures"`
 	Done                 map[string]bool     `json:"done"`

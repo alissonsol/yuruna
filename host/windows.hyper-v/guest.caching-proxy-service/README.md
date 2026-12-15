@@ -4,16 +4,16 @@
 
 Canonical documentation (setup, configuration, monitoring, credentials,
 management): **[Caching](../../../docs/caching.md)**.
-Test-harness wrappers (`Start-CachingProxyServiceVM.ps1`,
-`Test-CachingProxyService.ps1`, `YURUNA_CACHING_PROXY_SERVICE_IP`):
+Test-harness wrappers (`Start-CacheVM.ps1`,
+`Test-CachingProxy.ps1`, `YURUNA_CACHING_PROXY_SERVICE_IP`):
 **[Caching proxy operator guide](../../../docs/caching.md#42f6b05f-003c)**.
 
 Scripts and config in this folder:
 
-- [Get-Image.ps1](Get-Image.ps1) -- base Ubuntu Server cloud image
+- [Initialize-GuestImage.ps1](Initialize-GuestImage.ps1) -- base Ubuntu Server cloud image
   (the host's own architecture, amd64 or arm64; qcow2 -> VHDX, resized to
   512 GB dynamic).
-- [New-VM.ps1](New-VM.ps1) -- creates the Hyper-V VM (12 GB RAM /
+- [New-GuestVM.ps1](New-GuestVM.ps1) -- creates the Hyper-V VM (12 GB RAM /
   core-count-policy vCPUs, min 4 on AMD64, capped at 2 on ARM64) and seeds via cloud-init. Dedicated cache box budgeted
   around Squid's 7 GB `cache_mem` (58 % of RAM).
 - [host/vmconfig/caching-proxy-service.base.user-data](../../vmconfig/caching-proxy-service.base.user-data) -- shared
@@ -28,6 +28,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../README.md)

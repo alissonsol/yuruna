@@ -229,7 +229,7 @@ func DeriveHostKey(authority []byte, hostID string) ([]byte, error) {
 		return nil, fmt.Errorf("%w: empty signing authority", ErrInvalidClaim)
 	}
 	if !hostIDRE.MatchString(hostID) {
-		return nil, fmt.Errorf("%w: hostId", ErrInvalidClaim)
+		return nil, fmt.Errorf("%w: hostID", ErrInvalidClaim)
 	}
 	return mac(authority, hostKeyLabel+hostID), nil
 }
@@ -250,7 +250,7 @@ func proofMessage(hostID, requestID, tier, maxRung, iat, exp string) string {
 
 // Proof is the deterministic core of the repair proof:
 //
-//	yrp1.<hostId>.<requestId>.<tier>.<maxRung>.<iat>.<exp>.<b64u HMAC>
+//	yrp1.<hostID>.<requestId>.<tier>.<maxRung>.<iat>.<exp>.<b64u HMAC>
 //
 // with the HMAC under the host key over the same fields. It validates each
 // field's syntax but not the lifetime, so the verifier's lifetime refusals can
@@ -261,7 +261,7 @@ func Proof(hostKey []byte, c Claims) (string, error) {
 	}
 	switch {
 	case !hostIDRE.MatchString(c.HostID):
-		return "", fmt.Errorf("%w: hostId", ErrInvalidClaim)
+		return "", fmt.Errorf("%w: hostID", ErrInvalidClaim)
 	case !ValidRequestID(c.RequestID):
 		return "", fmt.Errorf("%w: requestId", ErrInvalidClaim)
 	case !ValidTier(c.Tier):
@@ -373,12 +373,12 @@ func ParseSecret(text, prefix string) ([]byte, error) {
 // FormatSecret renders key material as one "<prefix>.<b64u>" line.
 func FormatSecret(prefix string, b []byte) string { return prefix + "." + b64.EncodeToString(b) }
 
-// ParseHostKey reads one "yrpk1.<hostId>.<b64u>" verifier key and returns the
+// ParseHostKey reads one "yrpk1.<hostID>.<b64u>" repair verification key and returns the
 // host it was derived for, which a verifier must compare with its own id.
 func ParseHostKey(text string) (string, []byte, error) {
 	f := strings.Split(text, ".")
 	if len(f) != 3 || f[0] != HostKeyPrefix || !hostIDRE.MatchString(f[1]) {
-		return "", nil, fmt.Errorf("%w: expected one %s.<hostId>.<key> line", ErrSecretMalformed, HostKeyPrefix)
+		return "", nil, fmt.Errorf("%w: expected one %s.<hostID>.<key> line", ErrSecretMalformed, HostKeyPrefix)
 	}
 	b, ok := decodeB64u(f[2])
 	if !ok || len(b) != SecretBytes {
@@ -387,10 +387,10 @@ func ParseHostKey(text string) (string, []byte, error) {
 	return f[1], b, nil
 }
 
-// FormatHostKey renders a host verifier key line.
+// FormatHostKey renders a repair verification key line.
 func FormatHostKey(hostID string, key []byte) (string, error) {
 	if !hostIDRE.MatchString(hostID) {
-		return "", fmt.Errorf("%w: hostId", ErrInvalidClaim)
+		return "", fmt.Errorf("%w: hostID", ErrInvalidClaim)
 	}
 	if len(key) != SecretBytes {
 		return "", fmt.Errorf("%w: host key length", ErrInvalidClaim)

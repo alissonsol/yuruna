@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a0d2cf-242d-40a3-a0db-67424cfde2ac
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -59,7 +59,7 @@ Describe 'sequence prerequisite cycles produce catchable plan failures' {
         Set-Content -LiteralPath (Join-Path $dir 'a.yml') -Value "guestPrerequisites:`n  ubuntu: [$next]`ncomponent: []`nworkload: []"
         Set-Content -LiteralPath (Join-Path $dir 'b.yml') -Value "guestPrerequisites:`n  ubuntu: [a]`ncomponent: []`nworkload: []"
         $failure = $null
-        try { $null = Resolve-NamedSequenceChain -RepoRoot $root -SequencesDir $dir -SequenceName a -OsKey ubuntu }
+        try { $null = Resolve-SequenceDependencyChain -RepoRoot $root -SequencesDir $dir -SequenceName a -OSKey ubuntu }
         catch { $failure = $_ }
         $failure | Should -Not -BeNullOrEmpty
         Test-SequencePlannerFailure $failure | Should -BeTrue
@@ -138,16 +138,16 @@ Describe 'diagnostic console commands retain their original host binding' {
             param($VMName, $Key, $Mechanism)
             if ($VMName -ne 'fixture' -or $Mechanism -ne 'gui') { throw 'incorrect host arguments' }
             $calls.Add($Key)
-            function global:Send-Key { throw 'shadow dispatcher was called' }
+            function global:Send-VMKey { throw 'shadow dispatcher was called' }
             return $true
         }.GetNewClosure()
-        $prior = Get-Item Function:global:Send-Key -ErrorAction SilentlyContinue
+        $prior = Get-Item Function:global:Send-VMKey -ErrorAction SilentlyContinue
         try {
             Reset-GuestTtyPrompt -VMName fixture -SendKey $driver | Should -BeTrue
             ($calls -join ',') | Should -Be 'CtrlC,Enter'
         } finally {
-            Remove-Item Function:Send-Key -ErrorAction SilentlyContinue
-            if ($prior) { Set-Item Function:global:Send-Key -Value $prior.ScriptBlock }
+            Remove-Item Function:Send-VMKey -ErrorAction SilentlyContinue
+            if ($prior) { Set-Item Function:global:Send-VMKey -Value $prior.ScriptBlock }
         }
     }
 }

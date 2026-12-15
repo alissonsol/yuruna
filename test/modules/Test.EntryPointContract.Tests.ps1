@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42eb9613-e03b-4f67-8b89-1b1e1b198727
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -133,7 +133,7 @@ Describe 'localized boundary identity survives changed display prose' {
     BeforeAll {
         Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.Catalog.psm1') -DisableNameChecking
         $priorNoRun = Save-YurunaTestEnvironment -Name 'YURUNA_MCP_SERVER_NO_RUN'
-        try { $env:YURUNA_MCP_SERVER_NO_RUN = '1'; . (Join-Path $script:RepoRoot 'test/service/Start-McpServer.ps1') }
+        try { $env:YURUNA_MCP_SERVER_NO_RUN = '1'; . (Join-Path $script:RepoRoot 'test/service/Start-FrameworkMcpServer.ps1') }
         finally { Restore-YurunaTestEnvironment -Saved $priorNoRun }
     }
     It 'globalization acceptance: no condition branches on rendered prose' {

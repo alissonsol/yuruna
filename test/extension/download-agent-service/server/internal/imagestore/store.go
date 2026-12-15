@@ -39,12 +39,12 @@ const (
 	VerdictNone        = "none"
 )
 
-// Host types are the host/ directory names; nothing else may become a pool
+// Host platforms are the host/ directory names; nothing else may become a pool
 // directory, so a malformed request can never create a stray tree.
 const (
-	HostTypeHyperV = "windows.hyper-v"
-	HostTypeKVM    = "ubuntu.kvm"
-	HostTypeUTM    = "macos.utm"
+	HostPlatformHyperV = "windows.hyper-v"
+	HostPlatformKVM    = "ubuntu.kvm"
+	HostPlatformUTM    = "macos.utm"
 )
 
 // Image keys are the guest folder names, plus the shared extension-image key
@@ -72,8 +72,8 @@ const (
 	VariantDaily  = "daily"
 )
 
-// HostTypes is the closed set of pool directories, in display order.
-var HostTypes = []string{HostTypeHyperV, HostTypeKVM, HostTypeUTM}
+// HostPlatforms is the closed set of pool directories, in display order.
+var HostPlatforms = []string{HostPlatformHyperV, HostPlatformKVM, HostPlatformUTM}
 
 // deleteDeadline bounds the CIFS retry-in-deadline delete idiom: an SMB share
 // can hold a deleted name visible for a moment after the last handle closes, so
@@ -89,15 +89,15 @@ var segmentRE = regexp.MustCompile(`^[a-z0-9][a-zA-Z0-9._-]{0,127}$`)
 
 // ImageID is the full identity of one pool entry.
 type ImageID struct {
-	HostType string `json:"hostType"`
-	ImageKey string `json:"imageKey"`
-	Arch     string `json:"arch"`
-	Variant  string `json:"variant"`
+	HostPlatform string `json:"hostPlatform"`
+	ImageKey     string `json:"imageKey"`
+	Arch         string `json:"arch"`
+	Variant      string `json:"variant"`
 }
 
 // String renders the identity for logs, audit records and flight keys.
 func (id ImageID) String() string {
-	return id.HostType + "/" + id.ImageKey + "/" + id.Arch + "/" + id.Variant
+	return id.HostPlatform + "/" + id.ImageKey + "/" + id.Arch + "/" + id.Variant
 }
 
 // Key is the single-flight / bookkeeping key for this identity.
@@ -107,11 +107,11 @@ func (id ImageID) Key() string { return id.String() }
 // needs exactly this and no more: every arch/variant of one key shares a
 // directory and the artifact inside it is content-named, so requiring an arch
 // there would refuse the very URL the catalog advertises.
-func ValidateLocation(hostType, imageKey string) error {
-	switch hostType {
-	case HostTypeHyperV, HostTypeKVM, HostTypeUTM:
+func ValidateLocation(hostPlatform, imageKey string) error {
+	switch hostPlatform {
+	case HostPlatformHyperV, HostPlatformKVM, HostPlatformUTM:
 	default:
-		return fmt.Errorf("unknown hostType %q", hostType)
+		return fmt.Errorf("unknown hostPlatform %q", hostPlatform)
 	}
 	if !segmentRE.MatchString(imageKey) {
 		return fmt.Errorf("invalid imageKey %q", imageKey)
@@ -119,10 +119,10 @@ func ValidateLocation(hostType, imageKey string) error {
 	return nil
 }
 
-// Validate rejects anything that is not a known host type, a syntactically safe
+// Validate rejects anything that is not a known host platform, a syntactically safe
 // image key, and a known arch/variant pair.
 func (id ImageID) Validate() error {
-	if err := ValidateLocation(id.HostType, id.ImageKey); err != nil {
+	if err := ValidateLocation(id.HostPlatform, id.ImageKey); err != nil {
 		return err
 	}
 	switch id.Arch {
@@ -153,7 +153,7 @@ type Pointer struct {
 type Sidecar struct {
 	SchemaVersion int    `json:"schemaVersion"`
 	ImageKey      string `json:"imageKey"`
-	HostType      string `json:"hostType"`
+	HostPlatform  string `json:"hostPlatform"`
 	Arch          string `json:"arch"`
 	Variant       string `json:"variant"`
 	// ResolvedVariant is the preference the resolver actually landed on, which
@@ -194,10 +194,10 @@ type Entry struct {
 
 // Store is the shared pool layout plus the identity owning local staging files.
 type Store struct {
-	poolDir      string
-	imagesDir    string
-	mountCheck   func() bool
-	stagingOwner string
+	poolDir               string
+	imageStorageDirectory string
+	mountCheck            func() bool
+	stagingOwner          string
 }
 
 // NewStore roots a Store at the pool mount (empty = no pool configured).
@@ -212,10 +212,10 @@ func stagingOwner(identity string) string {
 // PoolDir returns the configured pool mount.
 func (s *Store) PoolDir() string { return s.poolDir }
 
-// ImagesDir returns the Download pool root.
+// ImagesDir returns the image storage directory.
 func (s *Store) ImagesDir() string {
 	if s.mountCheck != nil {
-		return s.imagesDir
+		return s.imageStorageDirectory
 	}
 	return config.ImagesDirFor(s.poolDir)
 }
@@ -245,11 +245,11 @@ func (s *Store) checkMount() error {
 	return nil
 }
 
-// Dir is the directory holding every generation for one (hostType, imageKey).
+// Dir is the directory holding every generation for one (hostPlatform, imageKey).
 // Note that all arch/variant combinations of one key share this directory: the
 // pointer name carries the arch and variant, the artifacts are content-named.
 func (s *Store) Dir(id ImageID) string {
-	return filepath.Join(s.ImagesDir(), id.HostType, id.ImageKey)
+	return filepath.Join(s.ImagesDir(), id.HostPlatform, id.ImageKey)
 }
 
 // PointerPath is the servable pointer for one identity.
@@ -584,7 +584,7 @@ func (s *Store) List() ([]Entry, error) {
 				if !ok {
 					continue
 				}
-				id := ImageID{HostType: hd.Name(), ImageKey: kd.Name(), Arch: arch, Variant: variant}
+				id := ImageID{HostPlatform: hd.Name(), ImageKey: kd.Name(), Arch: arch, Variant: variant}
 				if id.Validate() != nil {
 					continue
 				}
@@ -757,8 +757,8 @@ func (s *Store) retainOnly(id ImageID, keep map[string]bool) (int, error) {
 // referencedGenerations collects the generations named by every pointer in the
 // image directory except `exclude`'s own (pass a zero ImageID to include all).
 func (s *Store) referencedGenerations(exclude ImageID) map[string]bool {
-	dir := s.Dir(ImageID{HostType: exclude.HostType, ImageKey: exclude.ImageKey})
-	if exclude.HostType == "" {
+	dir := s.Dir(ImageID{HostPlatform: exclude.HostPlatform, ImageKey: exclude.ImageKey})
+	if exclude.HostPlatform == "" {
 		return map[string]bool{}
 	}
 	out := map[string]bool{}
@@ -779,7 +779,7 @@ func (s *Store) referencedGenerationsFromEntries(exclude ImageID, ents []os.DirE
 		if arch == exclude.Arch && variant == exclude.Variant {
 			continue
 		}
-		p, found, err := s.ReadPointer(ImageID{HostType: exclude.HostType, ImageKey: exclude.ImageKey, Arch: arch, Variant: variant})
+		p, found, err := s.ReadPointer(ImageID{HostPlatform: exclude.HostPlatform, ImageKey: exclude.ImageKey, Arch: arch, Variant: variant})
 		if err != nil || !found {
 			continue
 		}

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a28f50-90bf-4aa0-a8f6-cda286b79d39
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -368,10 +368,10 @@ Describe 'Download-agent guest keeps image storage separate from pool state' -Ta
         $result.Process.StdOut | Should -Match 'state=.*[/]pool/download-agent-service'
     }
 
-    It 'rejects the wrong images share without remounting or changing its permissions' {
+    It 'rejects the wrong image storage without remounting or changing its permissions' {
         $result = Invoke-DownloadAgentMountFixture wrong-images
         $result.Process.ExitCode | Should -Be 0
-        $result.Process.StdErr | Should -Match 'is not mounted from the configured images share'
+        $result.Process.StdErr | Should -Match 'is not mounted from the configured image storage'
         $result.Calls | Should -Not -Match '(?:install .*|mount ).*[/]images'
         $result.Process.StdOut | Should -Match 'state=.*[/]pool/download-agent-service'
     }
@@ -488,7 +488,7 @@ mountpoint() { [ "$YURUNA_SERVICE_MOUNTED" = true ]; }
 
 Describe 'Windows guest JDK selection follows the native operating system' {
     BeforeAll {
-        $source = Get-Content (Join-Path $script:RepoRoot 'guest/windows.11/windows.11.code.ps1') -Raw
+        $source = Get-Content (Join-Path $script:RepoRoot 'guest/windows.11/Install-WindowsDevelopmentToolchain.ps1') -Raw
         $start = $source.IndexOf('$jdkProcessor =')
         $end = $source.IndexOf('$jdkLts =', $start)
         if ($start -lt 0 -or $end -lt 0) { throw 'Native JDK architecture selection was not found' }
@@ -544,7 +544,7 @@ function Get-CimInstance {
 
 Describe 'Windows guest update architecture follows the native processor' {
     BeforeAll {
-        $source = Get-Content (Join-Path $script:RepoRoot 'guest/windows.11/windows.11.update.ps1') -Raw
+        $source = Get-Content (Join-Path $script:RepoRoot 'guest/windows.11/Update-WindowsGuest.ps1') -Raw
         $start = $source.IndexOf('# --- REGION: Detect architecture')
         $end = $source.IndexOf('# --- REGION: Ensure PowerShell is installed', $start)
         if ($start -lt 0 -or $end -lt 0) { throw 'Guest update architecture phase was not found' }

@@ -7,14 +7,14 @@ Minimal commands. Walkthrough: [Windows 11 guest on macOS UTM host -- Nerd-Level
 concepts: [Hosts -- ...](../../README.md).
 
 **Requirements**: macOS 12+, Apple Silicon (M1+), UTM v4.0+ -- verified
-by `New-VM.ps1`.
+by `New-GuestVM.ps1`.
 
 ## One-time
 
 From `yuruna/host/macos.utm/guest.windows.11` (do not `sudo`):
 
 ```
-pwsh ./Get-Image.ps1
+pwsh ./Initialize-GuestImage.ps1
 ```
 
 Downloads the Windows 11 ARM64 ISO and UTM Guest Tools (SPICE + VirtIO)
@@ -24,8 +24,8 @@ can't fetch -- see [Windows 11 guest on macOS UTM host -- Nerd-Level Details](re
 ## For each VM
 
 ```
-pwsh ./New-VM.ps1                   # default hostname
-pwsh ./New-VM.ps1 -VMName myhost
+pwsh ./New-GuestVM.ps1                   # default hostname
+pwsh ./New-GuestVM.ps1 -VMName myhost
 ```
 
 The script imports `HOSTNAME.utm` into UTM, starts the VM, and sends the
@@ -51,7 +51,7 @@ login). Elevated PowerShell:
 
 ```
 $nc = if ($env:YurunaCacheContent) { "?nocache=$env:YurunaCacheContent" } else { "" }
-irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/guest/windows.11/windows.11.update.ps1$nc" | iex
+irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/guest/windows.11/Update-WindowsGuest.ps1$nc" | iex
 Restart-Computer
 ```
 
@@ -70,6 +70,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../README.md)

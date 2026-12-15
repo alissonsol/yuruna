@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 427d85b1-fda1-4ae0-9a2f-5a950d4da265
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -61,7 +61,7 @@ Import-Module (Join-Path $RepoRoot 'test/modules/Test.Config.psm1')             
 # Resolve-ConfigServiceStart: the configuration service port, as the runner starts it.
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.Prelude.psm1')             -Force -DisableNameChecking
 # Get-YurunaStatusFirewallRuleComment: the comment on every ufw rule Yuruna adds.
-Import-Module (Join-Path $RepoRoot 'test/modules/Test.StatusFirewall.psm1')      -Force -DisableNameChecking
+Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostServiceFirewall.psm1')      -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'automation/Yuruna.Common.psm1')              -Force -DisableNameChecking
 
 if (-not (Assert-SafeToDisable)) { exit 1 }
@@ -80,7 +80,7 @@ if ($queue.Status -notin $journalReadable) {
     exit 1
 }
 if ($queue.Claimed) {
-    Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_update_claimed' -Arguments @{ requestId = "$($queue.Claimed['requestId'])" })
+    Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_update_claimed' -Arguments @{ requestID = "$($queue.Claimed['requestId'])" })
     exit 1
 }
 
@@ -101,15 +101,15 @@ $skipped  = [System.Collections.Generic.List[string]]::new()
 # Pass the script's bound cmdlet: WhatIf preferences do not cross module scope.
 $Script:DisableCmdlet = $PSCmdlet
 
-# --- REGION: Restore-Knob
-function Restore-Knob {
+# --- REGION: Restore-CapturedSetting
+function Restore-CapturedSetting {
     param(
         [Parameter(Mandatory)][string]$Name,
         [Parameter(Mandatory)][string]$Description,
         [Parameter(Mandatory)][scriptblock]$Apply,
         [scriptblock]$Absent
     )
-    Invoke-HostKnobRestore -State $state -Name $Name -Description $Description `
+    Restore-HostAutomationSetting -State $state -Name $Name -Description $Description `
         -Apply $Apply -Absent $Absent -Cmdlet $Script:DisableCmdlet -Restored $restored -Skipped $skipped
 }
 
@@ -134,7 +134,7 @@ $controllerUnit = 'yuruna-host-controller.service'
 $controllerUnitPath = '/etc/systemd/system/yuruna-host-controller.service'
 $controllerRoot = Get-HostUpdateControllerRoot -NoCreate
 $keepController = $false
-# No unit, or one stopped and removed: no controller can be using a sudo rule.
+# No unit, or one stopped and removed: no controller can be using a sudoers rule.
 $controllerGone = -not [System.IO.File]::Exists($controllerUnitPath)
 if ([System.IO.File]::Exists($controllerUnitPath) -and
     $PSCmdlet.ShouldProcess($controllerUnit, (Format-YurunaOperatorMessage -Key 'host.operator_f61cceb0afee5ae4'))) {
@@ -159,11 +159,11 @@ if ([System.IO.File]::Exists($controllerUnitPath) -and
                         status = "$($queueNow.Status)"; detail = $startDetail }))
         } else {
             if ($start.ExitCode -eq 0) {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_update_claimed' -Arguments @{ requestId = "$($queueNow.Claimed['requestId'])" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_update_claimed' -Arguments @{ requestID = "$($queueNow.Claimed['requestId'])" })
                 exit 1
             }
             $skipped.Add((Format-YurunaOperatorMessage -Key 'host.host_controller_update_claimed_not_restarted' -Arguments @{
-                        requestId = "$($queueNow.Claimed['requestId'])"; detail = $startDetail }))
+                        requestID = "$($queueNow.Claimed['requestId'])"; detail = $startDetail }))
         }
     } elseif (-not $failed) {
         foreach ($step in @(@('systemctl', 'disable', $controllerUnit), @('rm', '-f', $controllerUnitPath), @('systemctl', 'daemon-reload'))) {
@@ -177,11 +177,11 @@ if ([System.IO.File]::Exists($controllerUnitPath) -and
         $controllerGone = $true
     }
 }
-# The temporary sudo rule of the full scope, should a host update have left
+# The temporary sudoers rule of the full scope, should a host update have left
 # one: no update is claimed and no controller runs, so none is using it. rm -f
 # also succeeds when there is none, which a test account cannot see in
 # /etc/sudoers.d.
-if ($controllerGone -and -not $keepController -and -not $WhatIfPreference -and -not (Remove-HostUpdateSudoRule -HostType 'host.ubuntu.kvm' -Confirm:$false)) {
+if ($controllerGone -and -not $keepController -and -not $WhatIfPreference -and -not (Remove-HostUpdateSudoersRule -HostPlatform 'host.ubuntu.kvm' -Confirm:$false)) {
     $skipped.Add((Format-YurunaOperatorMessage -Key 'host.host_update_rule_not_removed'))
 }
 if (-not $keepController -and $controllerRoot -and [System.IO.Directory]::Exists($controllerRoot) -and
@@ -206,21 +206,21 @@ if (-not $keepController -and $controllerRoot -and [System.IO.Directory]::Exists
 # --- REGION: GNOME idle / lock / dim
 foreach ($t in (Get-LinuxAutomationGsetting)) {
     $schema = $t[0]; $key = $t[1]
-    Restore-Knob -Name "gsettings/$schema/$key" -Description "gsettings $schema $key" -Apply {
+    Restore-CapturedSetting -Name "gsettings/$schema/$key" -Description "gsettings $schema $key" -Apply {
         param($v)
         if (-not (Get-Command -Name 'gsettings' -ErrorAction SilentlyContinue)) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_8d770e16b147abe9') }
         # gsettings prints values quoted ('nothing') and typed (uint32 0); it
         # also ACCEPTS them in that form, so the captured string round-trips
         # without parsing.
         & gsettings set $schema $key "$v"
-        if ($LASTEXITCODE -ne 0) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_ee375a40b48f886b' -Arguments @{ schema = "$schema"; key = "$key"; v = "$v"; lASTEXITCODE = "$LASTEXITCODE" }) }
+        if ($LASTEXITCODE -ne 0) { throw (Format-YurunaOperatorMessage -Key 'exceptions.host_ee375a40b48f886b' -Arguments @{ schema = "$schema"; key = "$key"; v = "$v"; lastExitCode = "$LASTEXITCODE" }) }
     }.GetNewClosure()
 }
 
 # --- REGION: libvirt services
 # Only ever acted on with a capture in hand: see the header.
 foreach ($unit in @('libvirtd', 'virtlogd')) {
-    Restore-Knob -Name "systemd/$unit" -Description "$unit enabled-state" -Apply {
+    Restore-CapturedSetting -Name "systemd/$unit" -Description "$unit enabled-state" -Apply {
         param($v)
         $was = "$v".Trim()
         if ($was -eq 'enabled') {
@@ -238,7 +238,7 @@ foreach ($unit in @('libvirtd', 'virtlogd')) {
 # The capture is written once, so it can hold no record of a group Enable came
 # to manage later; such a membership is left as it is too.
 foreach ($grp in @('libvirt', 'kvm', 'systemd-journal')) {
-    $knob = Get-HostAutomationKnob -State $state -Name "group/$grp"
+    $knob = Get-HostAutomationSetting -State $state -Name "group/$grp"
     if (-not $knob -or -not $knob.present) { $skipped.Add("Membership of '$grp' (not captured; left as it is)"); continue }
     $prior = "$($knob.value)".Trim()
     if ($prior -ne 'not-a-member') {
@@ -249,7 +249,7 @@ foreach ($grp in @('libvirt', 'kvm', 'systemd-journal')) {
     if (-not $line) { $skipped.Add("Membership of '$grp' (the group no longer exists)"); continue }
     $members = (("$line" -split ':', 4)[3]) -split ','
     if ($members -notcontains $env:USER) { continue }
-    if ($PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'host.operator_50d00b7a87dd80cf' -Arguments @{ uSER = "$env:USER"; grp = "$grp" }), (Format-YurunaOperatorMessage -Key 'host.operator_f61cceb0afee5ae4'))) {
+    if ($PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'host.operator_50d00b7a87dd80cf' -Arguments @{ user = "$env:USER"; grp = "$grp" }), (Format-YurunaOperatorMessage -Key 'host.operator_f61cceb0afee5ae4'))) {
         $r = Invoke-YurunaSudo -Argument @('gpasswd', '-d', $env:USER, $grp) -TolerateBlocked
         if ($r.ExitCode -eq 0) {
             $restored.Add("Removed $env:USER from '$grp' (log out and back in for this shell's group set to catch up)")
@@ -261,8 +261,8 @@ foreach ($grp in @('libvirt', 'kvm', 'systemd-journal')) {
 
 # --- REGION: KVM storage search ACL
 Import-Module (Join-Path $PSScriptRoot 'modules/Yuruna.KvmStorage.psm1') -DisableNameChecking
-$aclKnob = Get-HostAutomationKnob -State $state -Name 'acl/kvm-storage'
-$homeAclKnob = Get-HostAutomationKnob -State $state -Name 'acl/home'
+$aclKnob = Get-HostAutomationSetting -State $state -Name 'acl/kvm-storage'
+$homeAclKnob = Get-HostAutomationSetting -State $state -Name 'acl/home'
 $absentBefore = @(
     if ($aclKnob -and $aclKnob.present) { $aclKnob.value }
     if (-not $aclKnob -and $homeAclKnob -and $homeAclKnob.present -and "$($homeAclKnob.value)".Trim() -eq 'absent') {
@@ -279,7 +279,7 @@ if (-not $absentBefore -or -not (Get-Command -Name 'setfacl' -ErrorAction Silent
         if ($path -cnotin $absentBefore) { continue }
         $acl = Get-KvmStorageSearchAcl -Directory $path
         if (-not $acl -or $acl.Entry -cne '--x') { continue }
-        if ($PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'host.operator_410c0c308f73c958' -Arguments @{ hOME = "$path" }), (Format-YurunaOperatorMessage -Key 'host.operator_f61cceb0afee5ae4'))) {
+        if ($PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'host.operator_410c0c308f73c958' -Arguments @{ home = "$path" }), (Format-YurunaOperatorMessage -Key 'host.operator_f61cceb0afee5ae4'))) {
             & setfacl -n -x 'u:libvirt-qemu' -- $path
             if ($LASTEXITCODE -eq 0) { $restored.Add("Removed the libvirt-qemu search ACL on $path") }
             else { $skipped.Add("libvirt-qemu search ACL on $path (setfacl -x failed, exit $LASTEXITCODE)") }
@@ -350,7 +350,7 @@ if (-not $ufwCmd) {
 }
 
 # --- REGION: Host clock
-Restore-Knob -Name 'timedatectl/ntp' -Description 'timedatectl NTP' -Apply {
+Restore-CapturedSetting -Name 'timedatectl/ntp' -Description 'timedatectl NTP' -Apply {
     param($v)
     $onOff = if ("$v" -match '^(yes|active|true)$') { 'true' } else { 'false' }
     $r = Invoke-YurunaSudo -Argument @('timedatectl', 'set-ntp', $onOff) -TolerateBlocked

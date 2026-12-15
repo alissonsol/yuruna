@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 420a1aa7-8b02-47f6-a89d-1a0d0b35585e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -242,7 +242,7 @@ exec bash -c "${@: -1}"
         Mock Test-Path -ModuleName Test.Diagnostic { & $script:RealTestPath @PesterBoundParameters }
         Mock Test-Path -ModuleName Test.Diagnostic -ParameterFilter { $LiteralPath -like '*yuruna_ed25519' } { return $true }
         Mock Save-HyperVCpuRestartHostContext -ModuleName Test.Diagnostic { return @{status='complete';settings=@{processorCount=2}} }
-        Mock Test-GuestSshPortProbe -ModuleName Test.Diagnostic { return @{connected=$false;error='separate advisory probe'} }
+        Mock Invoke-GuestSshPortProbe -ModuleName Test.Diagnostic { return @{connected=$false;error='separate advisory probe'} }
         $oldPath = Save-YurunaTestEnvironment -Name 'PATH'
         try {
             $env:PATH=$bin+[IO.Path]::PathSeparator+$oldPath.PATH
@@ -287,7 +287,7 @@ exec bash -c "${@: -1}"
             return @{ success=$true; exitCode=0; output=$script:clockOutput }
         }
         Mock Save-HyperVCpuRestartHostContext -ModuleName Test.Diagnostic { return @{ status='complete' } }
-        Mock Test-GuestSshPortProbe -ModuleName Test.Diagnostic { return @{ connected=$true } }
+        Mock Invoke-GuestSshPortProbe -ModuleName Test.Diagnostic { return @{ connected=$true } }
         $capture = Save-GuestCpuRestartEvidence -VMName fixture-vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -Phase after-cpu-restart
         @($script:clockOrder) | Should -Be @('wait:10', 'sample') -Because 'the sample starts once the ten-second wait has ended'
         $capture.sshReadiness.ready | Should -BeTrue
@@ -302,7 +302,7 @@ exec bash -c "${@: -1}"
         Mock 'Test.Ssh\Get-LastSshReadiness' -ModuleName Test.Diagnostic { return @{ cause='probe_timeout'; attempts=1 } }
         Mock Invoke-GuestEvidenceSsh -ModuleName Test.Diagnostic { return @{ success=$false; exitCode=-1; timedOut=$true; output='' } }
         Mock Save-HyperVCpuRestartHostContext -ModuleName Test.Diagnostic { return @{ status='complete' } }
-        Mock Test-GuestSshPortProbe -ModuleName Test.Diagnostic { return @{ connected=$false } }
+        Mock Invoke-GuestSshPortProbe -ModuleName Test.Diagnostic { return @{ connected=$false } }
         $capture = Save-GuestCpuRestartEvidence -VMName fixture-vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive `
             -Phase after-cpu-restart -StepInvocationID step-fixture -SequenceInvocationID sequence-fixture
         $capture.advisoryOnly | Should -BeTrue
@@ -330,7 +330,7 @@ exec bash -c "${@: -1}"
             return @{ success=$false; exitCode=-1; timedOut=$true; output='Invoke-GuestSsh timed out after 8s: fixture-user@192.0.2.10' }
         }
         Mock Save-HyperVCpuRestartHostContext -ModuleName Test.Diagnostic { return @{ status='complete' } }
-        Mock Test-GuestSshPortProbe -ModuleName Test.Diagnostic { return @{ connected=$true } }
+        Mock Invoke-GuestSshPortProbe -ModuleName Test.Diagnostic { return @{ connected=$true } }
         $oldPath = Save-YurunaTestEnvironment -Name 'PATH'
         try {
             $env:PATH = $bin + [IO.Path]::PathSeparator + $oldPath.PATH
@@ -349,7 +349,7 @@ exec bash -c "${@: -1}"
         Mock 'Test.Ssh\Wait-SshReady' -ModuleName Test.Diagnostic { return $true }
         Mock Invoke-GuestEvidenceSsh -ModuleName Test.Diagnostic { return @{ success=$true; exitCode=0; output=$script:clockOutput } }
         Mock Save-HyperVCpuRestartHostContext -ModuleName Test.Diagnostic { return @{ status='complete' } }
-        Mock Test-GuestSshPortProbe -ModuleName Test.Diagnostic { return @{ connected=$true } }
+        Mock Invoke-GuestSshPortProbe -ModuleName Test.Diagnostic { return @{ connected=$true } }
         $capture = Save-GuestCpuRestartEvidence -VMName fixture-vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -Phase before-cpu-restart
         Should -Invoke 'Test.Ssh\Wait-SshReady' -ModuleName Test.Diagnostic -Times 0 -Exactly
         $capture.ContainsKey('sshReadiness') | Should -BeFalse
@@ -368,7 +368,7 @@ exec bash -c "${@: -1}"
         Mock 'Test.Ssh\Get-LastSshReadiness' -ModuleName Test.Diagnostic { return @{ cause = $(if ($script:clockReady) { 'ready' } else { 'probe_timeout' }); attempts = 3 } }
         Mock Invoke-GuestEvidenceSsh -ModuleName Test.Diagnostic { return $script:clockResult }
         Mock Save-HyperVCpuRestartHostContext -ModuleName Test.Diagnostic { return @{ status='complete' } }
-        Mock Test-GuestSshPortProbe -ModuleName Test.Diagnostic { return @{ connected=$true } }
+        Mock Invoke-GuestSshPortProbe -ModuleName Test.Diagnostic { return @{ connected=$true } }
         $capture = Save-GuestCpuRestartEvidence -VMName fixture-vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -Phase after-cpu-restart
         $capture.diagnosticOutcome | Should -Not -Be complete
         $capture.reason | Should -Be $Reason
@@ -391,7 +391,7 @@ function Send-CycleEventSafely { param($EventRecord) $script:clockEvent=$EventRe
         $clockEventRecord.reason | Should -Be 'ssh-timeout'
         $clockEventRecord.sshReadiness.cause | Should -Be 'probe_timeout'
         $clockEventRecord.sshReadiness.waitedSeconds | Should -Be 10.2
-        @(Test-CycleEventSchema -Record $clockEventRecord).Count | Should -Be 0
+        @(Get-CycleEventSchemaViolation -Record $clockEventRecord).Count | Should -Be 0
     }
 
     It 'does not discover an address when no prior SSH address exists' {
@@ -417,7 +417,7 @@ function Send-CycleEventSafely { param($EventRecord) $script:clockEvent=$EventRe
         $context.status | Should -Be timeout
         $script:settingsTimeout | Should -Be 3
         $script:settingsQuery | Should -Match 'Hyper-V\\Get-VMProcessor'
-        $script:settingsQuery | Should -Not -Match 'Set-VM|Start-VM|Stop-VM'
+        $script:settingsQuery | Should -Not -Match 'Set-VM|Start-YurunaVM|Stop-YurunaVM'
         $script:settingsQuery | Should -Not -Match "VM 'literal'"
         Test-Path (Join-Path $TestDrive 'guest.cpu-clock.offline-before-resize.host.json') | Should -BeTrue
     }
@@ -437,7 +437,7 @@ function Send-CycleEventSafely { param($EventRecord) $script:clockEvent=$EventRe
         $clockEventRecord.event | Should -Be guest_clock_accounting
         $clockEventRecord.advisoryOnly | Should -BeTrue
         $clockEventRecord.stepInvocationId | Should -Be step-fixture
-        @(Test-CycleEventSchema -Record $clockEventRecord).Count | Should -Be 0
+        @(Get-CycleEventSchemaViolation -Record $clockEventRecord).Count | Should -Be 0
     }
 
     It 'keeps the clock action successful when capture throws, with no VM restart or workload replay' {
@@ -454,6 +454,6 @@ function Save-GuestCpuRestartEvidence { throw 'Owned fixture capture failure' }
         $context=@{Step=@{phase='after-cpu-restart'}}
         (& $module { param($c) Invoke-ClockAction $c } $context) | Should -BeTrue
         $registration.Extent.Text | Should -Match "ReplaySafety 'observe'"
-        $handler | Should -Not -Match 'Start-VM|Stop-VM|InvokeStepBlock'
+        $handler | Should -Not -Match 'Start-YurunaVM|Stop-YurunaVM|InvokeStepBlock'
     }
 }

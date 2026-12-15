@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42cba348-5965-4459-9ee1-5e87817e17e2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -167,7 +167,7 @@ Describe 'the readiness wait keeps its verdict for the diagnostic' {
         $script:readinessEvent.severity | Should -Be 'soft'
         $script:readinessEvent.stepInvocationId | Should -Be 'step-fixture'
         $script:readinessEvent.sequenceInvocationId | Should -Be 'sequence-fixture'
-        @(Test-CycleEventSchema -Record $script:readinessEvent).Count | Should -Be 0
+        @(Get-CycleEventSchemaViolation -Record $script:readinessEvent).Count | Should -Be 0
     }
     It 'preserves credential expiration classification for an advisory flag of <Advisory>' -TestCases @(
         @{ Advisory=$false }, @{ Advisory=$true }
@@ -203,7 +203,7 @@ Describe 'the restart clock sample probes the SSH port' {
         }
         Mock Save-HyperVCpuRestartHostContext -ModuleName Test.Diagnostic { return @{ status='complete'; settings=@{ processorCount=2 } } }
         Mock 'Test.Ssh\Get-ProvenGuestAddress' -ModuleName Test.Diagnostic { return '192.0.2.10' }
-        Mock Test-GuestSshPortProbe -ModuleName Test.Diagnostic {
+        Mock Invoke-GuestSshPortProbe -ModuleName Test.Diagnostic {
             return @{ address=$Address; port=22; connected=$false; banner=''; elapsedMs=7; error='connection refused' }
         }
         $capture = Test.Diagnostic\Save-GuestCpuRestartEvidence -VMName fixture-vm -GuestKey guest.ubuntu.server.26 -OutputFolder $TestDrive -Phase after-cpu-restart
@@ -211,10 +211,10 @@ Describe 'the restart clock sample probes the SSH port' {
         $capture.sshProbe.connected | Should -BeFalse
         (Get-Content $capture.outPath -Raw) | Should -Match '# SSH port probe: .*"connected":\s*false'
         (Get-Content (Join-Path $TestDrive 'guest.cpu-clock.after-cpu-restart.json') -Raw | ConvertFrom-Json).sshProbe.error | Should -Be 'connection refused'
-        Should -Invoke Test-GuestSshPortProbe -ModuleName Test.Diagnostic -Times 1 -Exactly -ParameterFilter { $Address -eq '192.0.2.10' }
+        Should -Invoke Invoke-GuestSshPortProbe -ModuleName Test.Diagnostic -Times 1 -Exactly -ParameterFilter { $Address -eq '192.0.2.10' }
     }
     It 'reports no address without opening a socket' {
-        $probe = Test.Diagnostic\Test-GuestSshPortProbe -Address ''
+        $probe = Test.Diagnostic\Invoke-GuestSshPortProbe -Address ''
         $probe.connected | Should -BeFalse
         $probe.error | Should -Be 'no address'
         $probe.elapsedMs | Should -Be 0
@@ -223,7 +223,7 @@ Describe 'the restart clock sample probes the SSH port' {
         $port = Get-YurunaTestFreePort
         # Some stacks defer refusal beyond the probe budget; leave time for
         # socket cleanup inside the same overall elapsed assertion.
-        $probe = Test.Diagnostic\Test-GuestSshPortProbe -Address 127.0.0.1 -Port $port -TimeoutMilliseconds 200
+        $probe = Test.Diagnostic\Invoke-GuestSshPortProbe -Address 127.0.0.1 -Port $port -TimeoutMs 200
         $probe.connected | Should -BeFalse
         $probe.error | Should -Not -BeNullOrEmpty
         $probe.elapsedMs | Should -BeLessThan 1500
@@ -250,7 +250,7 @@ c.close()
             while (-not (Test-Path $portFile) -and $deadline.Elapsed.TotalSeconds -lt 5) { Start-Sleep -Milliseconds 100 }
             Test-Path $portFile | Should -BeTrue -Because 'the fixture listener must have started'
             $port = [int](Get-Content $portFile -Raw).Trim()
-            $probe = Test.Diagnostic\Test-GuestSshPortProbe -Address 127.0.0.1 -Port $port -TimeoutMilliseconds 2000
+            $probe = Test.Diagnostic\Invoke-GuestSshPortProbe -Address 127.0.0.1 -Port $port -TimeoutMs 2000
             $probe.connected | Should -BeTrue
             $probe.banner | Should -Match 'SSH-2\.0-fixture'
             $probe.error | Should -BeNullOrEmpty

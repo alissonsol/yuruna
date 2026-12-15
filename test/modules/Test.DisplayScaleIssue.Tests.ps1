@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d9fd1b-9965-414d-a198-47696cfff71b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Pester coverage for the display-scaling readings behind Test-Config's
+    Pester coverage for the display-scaling readings behind Test-RunnerConfig's
     "Display scaling (OCR)" section.
 .DESCRIPTION
     A host desktop above 100% scale hands OCR resampled glyphs through every
@@ -61,7 +61,7 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.HostCondition.Windows.psm1')   -Force -DisableNameChecking
     Import-Module (Join-Path $here 'Test.HostCondition.Mac.psm1')       -Force -DisableNameChecking
 
-    $script:TestConfigSource = Get-Content -LiteralPath (Join-Path $repoRoot 'test/Test-Config.ps1') -Raw
+    $script:TestConfigSource = Get-Content -LiteralPath (Join-Path $repoRoot 'test/Test-RunnerConfig.ps1') -Raw
     $script:WinModulePath    = Join-Path $here 'Test.HostCondition.Windows.psm1'
 
     # Shaped exactly like Get-WindowsDisplayScaleSetting's return, so the rule
@@ -196,7 +196,7 @@ Describe 'Get-MacDisplayScaleIssue' {
     }
 }
 
-Describe 'the Test-Config display scaling section' {
+Describe 'the Test-RunnerConfig display scaling section' {
     It 'keeps the section advisory' {
         # Write-Fail is the only writer that moves the exit code, and no
         # per-cycle assertion refuses a cycle over scaling -- a report that
@@ -204,7 +204,7 @@ Describe 'the Test-Config display scaling section' {
         $section = [regex]::Match($script:TestConfigSource,
             '(?s)# --- REGION: Section 5c.*?(?=# --- REGION: Section 6)').Value
         Assert-True ($section.Length -gt 0) 'the display scaling section has to exist to be checked'
-        Assert-Match 'Write-Warn' $section 'a scaling finding has to reach the operator as a warning'
+        Assert-Match 'Write-InstallerWarning' $section 'a scaling finding has to reach the operator as a warning'
         Assert-True ($section -notmatch 'Write-Fail') 'the section must never move the exit code'
     }
 
@@ -268,7 +268,7 @@ Describe 'display-scale registry application' {
 
     It 'lets the installer preflight read either registry representation' {
         $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $repoRoot 'install/windows.hyper-v.ps1') -FunctionName Test-DisplayScaling
+        $fn = Get-YurunaTestFunctionAst -Path (Join-Path $repoRoot 'install/Install-YurunaHyperVHost.ps1') -FunctionName Test-DisplayScaling
         $conversion = $fn.Find({
             param($node)
             $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$asSignedDword'

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 429fa133-c15e-4841-af1b-b9e9d103e60e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -35,9 +35,9 @@ $script:WorkloadSingleTokenPattern = '^(?:\$\{ext:([A-Za-z0-9_-]+)\.([A-Za-z][A-
 $script:WorkloadDollarSentinel = [string][char]0xE000
 $script:WorkloadSecretMinimumLength = 4
 $script:WorkloadMaxStepChars = 16384
-$script:WorkloadReservedField = @('action', 'description', 'descriptionLocalized', 'fromStep', 'step', 'snippet', 'steps', 'stepsAfterVmRestart', 'on')
-$script:WorkloadReservedVariable = @('vmName', 'hostType', 'guestKey')
-$script:WorkloadScopeVariable = @('vmName', 'hostType', 'guestKey', 'hostname')
+$script:WorkloadReservedField = @('action', 'description', 'descriptionLocalized', 'fromStep', 'step', 'snippet', 'steps', 'stepsAfterVMRestart', 'on')
+$script:WorkloadReservedVariable = @('vmName', 'hostPlatform', 'guestKey')
+$script:WorkloadScopeVariable = @('vmName', 'hostPlatform', 'guestKey', 'hostname')
 # The parsed sequence schema, keyed by its path, write time and length.
 $script:WorkloadSchemaCache = @{ Key = $null; Document = $null }
 # Per engine.log path: the characters written so far and whether the limit was reached.
@@ -139,7 +139,7 @@ function Initialize-WorkloadVariableScope {
     .DESCRIPTION
         The first call for a session (the session has no Journal yet) switches
         the secret filter on, reads the unexpanded variables of the source
-        sequence's chain with Resolve-NamedSequenceChain (never the planner,
+        sequence's chain with Resolve-SequenceDependencyChain (never the planner,
         which can remove a VM), lays the client's variables over them, and
         creates the session keys this module owns. Every call then expands the
         table once with New-SequenceVariableScope, follows the user name into
@@ -162,8 +162,8 @@ function Initialize-WorkloadVariableScope {
         $raw = [ordered]@{}
         if ($Sequence) {
             $chainName = if ([string]$Session.SourceSequence) { [string]$Session.SourceSequence } else { [IO.Path]::GetFileNameWithoutExtension($Sequence) }
-            $chain = Resolve-NamedSequenceChain -RepoRoot $Session.RepoRoot -SequencesDir $Session.SequencesDir -HostType $Session.HostType `
-                -SequenceName $chainName -OsKey $Session.OsKey -TopLevelPath $Sequence
+            $chain = Resolve-SequenceDependencyChain -RepoRoot $Session.RepoRoot -SequencesDir $Session.SequencesDir -HostPlatform $Session.HostPlatform `
+                -SequenceName $chainName -OSKey $Session.OSKey -TopLevelPath $Sequence
             $effective = $chain.effectiveVariables
             if ($effective -is [System.Collections.IDictionary]) {
                 foreach ($key in @($effective.Keys)) { $raw[$key] = $effective[$key] }
@@ -208,7 +208,7 @@ function Initialize-WorkloadVariableScope {
 
     $holder = @{}
     $call = Invoke-WorkloadEngineCall -Session $Session -ScriptBlock ({
-            $holder.Vars = New-SequenceVariableScope -VMName $Session.VMName -HostType $Session.HostType -GuestKey $Session.GuestKey `
+            $holder.Vars = New-SequenceVariableScope -VMName $Session.VMName -HostPlatform $Session.HostPlatform -GuestKey $Session.GuestKey `
                 -SequenceVariables $null -EffectiveVariables $Session.RawVariables
         }.GetNewClosure())
     if ($null -ne $call.Error) {
@@ -256,7 +256,7 @@ function Test-WorkloadVerb {
     if (-not [string]::Equals($canonical, $Action, [StringComparison]::Ordinal)) {
         return (New-WorkloadRefusal -Code 'workload_verb_alias' -Key 'runner.workload_verb_alias' -Arguments @{ action = $Action; canonical = $canonical })
     }
-    if ($Action -cin @('startVm', 'stopVm', 'saveDiskSnapshot', 'loadDiskSnapshot', 'recoverFromSnapshot')) {
+    if ($Action -cin @('startVM', 'stopVM', 'saveDiskSnapshot', 'loadDiskSnapshot', 'recoverFromSnapshot')) {
         return (New-WorkloadRefusal -Code 'workload_verb_denied_vm_state' -Key 'runner.workload_verb_denied_vm_state' -Arguments @{ action = $Action })
     }
     if ($Action -ceq 'breakpoint') {
@@ -813,7 +813,7 @@ function Invoke-WorkloadStepList {
         steps              = [object[]]@($Steps)
     }
     $call = Invoke-WorkloadEngineCall -Session $Session -ShouldStop $ShouldStop -ScriptBlock ({
-            Invoke-Sequence -HostType $Session.HostType -GuestKey $Session.GuestKey -VMName $Session.VMName -SequencePath $label `
+            Invoke-Sequence -HostPlatform $Session.HostPlatform -GuestKey $Session.GuestKey -VMName $Session.VMName -SequencePath $label `
                 -Definition $definition -VariableScope $Session.Vars -Continuation
         }.GetNewClosure())
     $renamed = $false
@@ -1872,7 +1872,7 @@ function Reset-WorkloadSurface {
     $state.Page.Table = $null
 }
 
-function Invoke-WorkloadSessionStartRequest {
+function Open-WorkloadSession {
     <#
     .SYNOPSIS
         The session.start handler: loads the engine once and attaches the session to a running VM.
@@ -1893,14 +1893,14 @@ function Invoke-WorkloadSessionStartRequest {
         ok              = $true
         vmName          = [string]$session.VMName
         guestKey        = [string]$session.GuestKey
-        hostType        = [string]$session.HostType
+        hostPlatform        = [string]$session.HostPlatform
         defaultSurface  = 'screen'
         variables       = [object[]]@($session.RawVariables.Keys | ForEach-Object { [string]$_ })
         otherRunningVms = [object[]]@($r['OtherRunningVms'] | ForEach-Object { [string]$_ })
     }
 }
 
-function Invoke-WorkloadSessionEndRequest {
+function Close-WorkloadSession {
     <#
     .SYNOPSIS
         The session.end handler: ends the session and gives the runtime back; the VM keeps running.
@@ -2123,5 +2123,5 @@ Export-ModuleMember -Function Initialize-WorkloadVariableScope, Get-WorkloadAllo
     Add-WorkloadJournalEntry, Get-WorkloadJournalEntry, Get-WorkloadJournalResult, Get-WorkloadFailureResult, `
     ConvertTo-WorkloadFailureView, Get-WorkloadLastFailure, Enter-WorkloadSensitiveState, Test-WorkloadSensitiveState, `
     Protect-WorkloadReply, Invoke-WorkloadPhraseRequest, Invoke-WorkloadSnapshotRequest, Invoke-WorkloadSuggestRequest, `
-    Save-WorkloadScreenSnapshot, Save-WorkloadPageSnapshot, Reset-WorkloadSurface, Invoke-WorkloadSessionStartRequest, Invoke-WorkloadSessionEndRequest, `
+    Save-WorkloadScreenSnapshot, Save-WorkloadPageSnapshot, Reset-WorkloadSurface, Open-WorkloadSession, Close-WorkloadSession, `
     Invoke-WorkloadSequenceRunRequest, Invoke-WorkloadSequenceSaveRequest

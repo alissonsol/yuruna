@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4298bdda-71c7-493e-b5d5-cd146860d6ea
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,11 +20,11 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.ps
 
 <#
 .SYNOPSIS
-    Shared helpers for the per-platform Remove-OrphanedVMFiles.ps1 scripts.
+    Shared helpers for the per-platform Remove-OrphanedVMArtifact.ps1 scripts.
 .DESCRIPTION
-    The three platform scripts ([host/windows.hyper-v/Remove-OrphanedVMFiles.ps1](../windows.hyper-v/Remove-OrphanedVMFiles.ps1),
-    [host/macos.utm/Remove-OrphanedVMFiles.ps1](../macos.utm/Remove-OrphanedVMFiles.ps1),
-    [host/ubuntu.kvm/Remove-OrphanedVMFiles.ps1](../ubuntu.kvm/Remove-OrphanedVMFiles.ps1))
+    The three platform scripts ([host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1](../windows.hyper-v/Remove-OrphanedVMArtifact.ps1),
+    [host/macos.utm/Remove-OrphanedVMArtifact.ps1](../macos.utm/Remove-OrphanedVMArtifact.ps1),
+    [host/ubuntu.kvm/Remove-OrphanedVMArtifact.ps1](../ubuntu.kvm/Remove-OrphanedVMArtifact.ps1))
     need the same Write-CleanupMessage routing, (on KVM + UTM) [int64] folder
     sizing (Get-VMFolderSize), and (on Hyper-V + UTM) the same
     base-image-name discovery loop, so those helpers live here and stay in
@@ -41,7 +41,7 @@ function Set-VMCleanupQuiet {
     .DESCRIPTION
         The cleanup scripts route their progress chatter through
         Write-CleanupMessage. When the operator passes -Quiet (or when
-        Remove-TestVMFiles.ps1 calls the script with -Quiet for an
+        Remove-TestVM.ps1 calls the script with -Quiet for an
         unattended sweep), messages drop to Write-Verbose so the host
         log stays clean while diagnostics survive on -Verbose.
         Warnings + errors are untouched -- those always represent an
@@ -106,7 +106,7 @@ function Get-VMFolderSize {
 function Resolve-BaseImageName {
     <#
     .SYNOPSIS
-        Discover the base-image filenames the host's Get-Image.ps1 scripts
+        Discover the base-image filenames the host's Initialize-GuestImage.ps1 scripts
         write under host/&lt;short&gt;/guest.&lt;name&gt;/.
     .DESCRIPTION
         Base images follow the convention `host.&lt;short&gt;.guest.&lt;name&gt;`
@@ -123,7 +123,7 @@ function Resolve-BaseImageName {
         orphaned -- would delete the shared image out from under all three
         services.
     .PARAMETER HostScriptDir
-        Absolute path to the directory holding the Remove-OrphanedVMFiles.ps1
+        Absolute path to the directory holding the Remove-OrphanedVMArtifact.ps1
         script (e.g. `&lt;repo-root&gt;/host/windows.hyper-v`). The leaf becomes
         `&lt;short&gt;`; subdirectories matching `guest.*` enumerate the guests.
     .OUTPUTS
@@ -143,7 +143,7 @@ function Resolve-BaseImageName {
     # Shared base image behind every extension service; no guest.* folder owns
     # it, so the stem comes from Yuruna.Image.psm1's canonical helper.
     Import-Module (Join-Path $PSScriptRoot 'Yuruna.Image.psm1') -Force -DisableNameChecking
-    $names.Add((Get-UbuntuExtensionImageBaseName -HostType (Split-Path -Leaf $HostScriptDir)))
+    $names.Add((Get-UbuntuExtensionImageBaseName -HostPlatform (Split-Path -Leaf $HostScriptDir)))
     return @{ HostFolder = $hostFolder; BaseImageNames = $names.ToArray() }
 }
 

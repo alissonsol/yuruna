@@ -23,15 +23,15 @@ import (
 // still carry spaces.
 func TestValuesBoundForACLIRefuseALeadingDash(t *testing.T) {
 	for _, c := range []struct{ method, path, body string }{
-		{"POST", "/api/pool", `{"poolId":"lab","displayName":"-Force"}`},
-		{"POST", "/api/pool", `{"poolId":"-lab"}`},
-		{"POST", "/api/pool", `{"poolId":"lab","configuredState":"paused -Force"}`},
-		{"DELETE", "/api/pool?poolId=-Force", ""},
-		{"POST", "/api/pool/configured-state", `{"poolId":"lab","configuredState":"-Force"}`},
-		{"POST", "/api/pool/host", `{"poolId":"lab","hostId":"-MoveExisting"}`},
-		{"DELETE", "/api/pool/host?poolId=lab&hostId=-Exclude", ""},
-		{"POST", "/api/pool/move-host", `{"hostId":"-x","poolId":"lab"}`},
-		{"POST", "/api/pool/repositories", `{"poolId":"-Clear","frameworkUrl":"","projectUrl":""}`},
+		{"POST", "/api/pool", `{"poolID":"lab","displayName":"-Force"}`},
+		{"POST", "/api/pool", `{"poolID":"-lab"}`},
+		{"POST", "/api/pool", `{"poolID":"lab","configuredState":"paused -Force"}`},
+		{"DELETE", "/api/pool?poolID=-Force", ""},
+		{"POST", "/api/pool/configured-state", `{"poolID":"lab","configuredState":"-Force"}`},
+		{"POST", "/api/pool/host", `{"poolID":"lab","hostID":"-MoveExisting"}`},
+		{"DELETE", "/api/pool/host?poolID=lab&hostID=-Exclude", ""},
+		{"POST", "/api/pool/move-host", `{"hostID":"-x","poolID":"lab"}`},
+		{"POST", "/api/pool/repositories", `{"poolID":"-Clear","frameworkUrl":"","projectUrl":""}`},
 	} {
 		f := &fakeConfiguration{ret: configuration.Result{OK: true}}
 		srv := newTestServer(f)
@@ -44,7 +44,7 @@ func TestValuesBoundForACLIRefuseALeadingDash(t *testing.T) {
 	f := &fakeConfiguration{ret: configuration.Result{OK: true}}
 	srv := newTestServer(f)
 	defer srv.Close()
-	if resp, _ := do(t, "POST", srv.URL+"/api/pool", `{"poolId":"lab","displayName":"Lab pool - west"}`); resp.StatusCode != http.StatusOK || f.lastCall != "NewPool" {
+	if resp, _ := do(t, "POST", srv.URL+"/api/pool", `{"poolID":"lab","displayName":"Lab pool - west"}`); resp.StatusCode != http.StatusOK || f.lastCall != "NewPool" {
 		t.Fatalf("a display name with spaces and an inner dash = %d, call %q; want it relayed", resp.StatusCode, f.lastCall)
 	}
 }

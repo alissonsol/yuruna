@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42507b72-36d6-40f8-9a02-4a16e5a058b9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -37,7 +37,7 @@
 
     Valid transitions:
 
-      idle        -> cycle-start, fault   (fault when boot recovery
+      idle        -> cycle-start, fault   (fault when startup recovery
                                            sees a stale prior state)
       cycle-start -> in-cycle, fault, paused
       in-cycle    -> cycle-end, fault
@@ -51,10 +51,10 @@
 
     Each transition writes runner.state.json atomically (via the
     state-file helper) and emits a `runner_state_transition` NDJSON
-    event that an off-host consumer joins on `(runId, cycleStartTimeUtc)`.
+    event that an off-host consumer joins on `(runID, cycleStartTimeUtc)`.
 
-    Pairs with boot recovery: on outer startup, Initialize-Runner-
-    State reads the prior state file. If it shows a different runId
+    Pairs with startup recovery: on outer startup, Initialize-Runner-
+    State reads the prior state file. If it shows a different runID
     (= a prior runner wrote it and crashed without resetting), a
     synthetic `<prior-state> -> fault -> idle` transition pair lands
     so a downstream consumer sees the crash explicitly, not as a
@@ -177,9 +177,9 @@ function Initialize-RunnerState {
     .DESCRIPTION
         Three cases on startup:
           1. No prior state file -> write 'idle' fresh.
-          2. Prior file, prior runId == current runId -> defensive
+          2. Prior file, prior runID == current runID -> defensive
              no-op (re-import in the same process).
-          3. Prior file, prior runId != current runId AND prior state
+          3. Prior file, prior runID != current runID AND prior state
              not 'idle' -> the prior outer crashed mid-lifecycle.
              Emit a synthetic <prior-state> -> fault transition AND
              a fault -> idle transition so a downstream consumer
@@ -194,17 +194,17 @@ function Initialize-RunnerState {
     if (-not $PSCmdlet.ShouldProcess('runner.state.json', 'Initialize-RunnerState')) { return $null }
     $myRunID = if ($global:__YurunaRunID) { [string]$global:__YurunaRunID } else { '(unknown)' }
     $prior = Get-RunnerState
-    if ($prior -and $prior.Contains('runId') -and ([string]$prior['runId'] -eq $myRunID)) {
+    if ($prior -and $prior.Contains('runID') -and ([string]$prior['runID'] -eq $myRunID)) {
         return $prior
     }
     if ($prior -and $prior.Contains('current') -and ([string]$prior['current'] -ne 'idle')) {
         $staleState = [string]$prior['current']
         $stalePid   = if ($prior.Contains('writerPid')) { [int]$prior['writerPid'] } else { 0 }
-        $staleRunID = if ($prior.Contains('runId'))     { [string]$prior['runId'] } else { '(unknown)' }
+        $staleRunID = if ($prior.Contains('runID'))     { [string]$prior['runID'] } else { '(unknown)' }
         # Synthetic transitions: the crash itself is unobservable
         # post-hoc, so we emit two events that frame it cleanly:
         # 1) <stale> -> fault  (the crash boundary)
-        # 2) fault   -> idle   (the boot recovery resolution)
+        # 2) fault   -> idle   (the startup recovery resolution)
         if (Get-Command Send-CycleEventSafely -ErrorAction SilentlyContinue) {
             Send-CycleEventSafely -EventRecord @{
                 timestamp     = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
@@ -224,7 +224,7 @@ function Initialize-RunnerState {
     $fresh = @{
         current    = 'idle'
         since      = (Get-Date).ToUniversalTime().ToString('o')
-        runId      = $myRunID
+        runID      = $myRunID
         writerPid  = $PID
         history    = @()
     }
@@ -309,7 +309,7 @@ function Set-RunnerState {
     $newState = @{
         current   = $To
         since     = $now
-        runId     = $myRunID
+        runID     = $myRunID
         writerPid = $PID
         history   = $history
     }

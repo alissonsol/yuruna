@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ed1667-e5c7-4bea-b28b-0e6c1706de72
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -244,7 +244,7 @@ function Get-MacDefaultsCommandArgument {
     while ($i -lt $DefaultsArgs.Count) {
         $token = "$($DefaultsArgs[$i])"
         if ($token -eq '-currentHost') { $selector += $token; $i++; continue }
-        # -host takes the host name as a separate token; both belong ahead of
+        # -host takes the hostname as a separate token; both belong ahead of
         # the verb, and splitting them would produce `defaults -host read <name>`.
         if ($token -eq '-host' -and ($i + 1) -lt $DefaultsArgs.Count) {
             $selector += $token
@@ -610,8 +610,8 @@ function Assert-ScreenLock {
     acceptable (or not on macOS). Prints instructions and returns $false
     otherwise.
     #>
-    param([string]$HostType)
-    if ($HostType -ne "host.macos.utm") { return $true }
+    param([string]$HostPlatform)
+    if ($HostPlatform -ne "host.macos.utm") { return $true }
 
     $issues = @(Get-MacScreenLockIssue)
     if ($issues.Count -eq 0) { return $true }
@@ -683,7 +683,7 @@ function Get-MacUtmLifetimeIssue {
     # second sends the operator to re-run a host setup that is refused in
     # exactly the same way and reports the same two lines again. The grant
     # itself is named, and its repair rendered, by the operator-grant registry.
-    if ((Test-MacUtmAppDataGrant) -eq 'denied') {
+    if ((Get-MacUtmAppDataGrant) -eq 'denied') {
         return [string[]]@(
             ("UTM's preferences cannot be read from here, so App Nap suppression and the last-window-closed setting can be neither checked nor applied: " +
              "macOS gates access to another app's container data and $(Get-MacTccSubjectName) does not hold it. " +
@@ -733,8 +733,8 @@ function Assert-MacUtmLifetime {
     $true when it will (or when this is not a macOS UTM host). Prints
     instructions and returns $false otherwise.
     #>
-    param([string]$HostType)
-    if ($HostType -ne "host.macos.utm") { return $true }
+    param([string]$HostPlatform)
+    if ($HostPlatform -ne "host.macos.utm") { return $true }
 
     $issues = @(Get-MacUtmLifetimeIssue)
     if ($issues.Count -eq 0) { return $true }
@@ -953,7 +953,7 @@ function Test-MacSudoAvailable {
     refreshes the timestamp.
 
     Bounded, because -n only removes the password prompt: sudo can still
-    stall resolving the host name or reading a directory-service account, and
+    stall resolving the hostname or reading a directory-service account, and
     a probe that waits there stalls the caller it exists to protect. A probe
     that could not finish reads as "cannot elevate".
 .PARAMETER TimeoutSeconds
@@ -1334,7 +1334,7 @@ function Get-MacUtmctlRemediation {
     The exact shell command that puts `utmctl` on PATH.
     .DESCRIPTION
     One string, three consumers -- Set-MacUtmctlLink's failure warning,
-    Test-MacHostMinimum's warning and Test-Config's failure line. An operator
+    Test-MacHostMinimum's warning and Test-RunnerConfig's failure line. An operator
     who is told to fix this reads whichever of the three their entry point
     prints, and a command that differs between them is one they have to
     reconcile before they can trust any of it.
@@ -1501,7 +1501,7 @@ function Set-MacHostConditionSet {
 
     # --- REGION: utmctl on PATH
     # Required, and first: every later VM operation shells out to utmctl, and
-    # both the cycle gate and Test-Config refuse a host without it. Doing it
+    # both the cycle gate and Test-RunnerConfig refuse a host without it. Doing it
     # here is what makes the remediation those two print -- "rerun
     # Enable-TestAutomation.ps1" -- true.
     if (-not (Set-MacUtmctlLink)) { $unmet.Add((Format-YurunaOperatorMessage -Key 'runner.operator_0f623ab3104195e4')) }
@@ -2000,7 +2000,7 @@ function Set-MacHostConditionSet {
     if ($changed) {
         Write-Information ""
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_21f984bad0cf171b')
-        Write-Information "  Assert-MacHostConditionSet -HostType 'host.macos.utm'"
+        Write-Information "  Assert-MacHostConditionSet -HostPlatform 'host.macos.utm'"
     }
 
     # A preview changed nothing, so it has nothing to report as unmet: the
@@ -2177,7 +2177,7 @@ function Invoke-MacBoundedTool {
     return [pscustomobject]@{ Text = "$text".Trim(); TimedOut = $false; Started = $true; ExitCode = [int]$outcome.ExitCode }
 }
 
-function Test-MacAccessibilityGrant {
+function Get-MacAccessibilityGrant {
     <#
     .SYNOPSIS
     'granted' / 'denied' / 'unknown' for Accessibility, without prompting.
@@ -2211,7 +2211,7 @@ function Test-MacAccessibilityGrant {
     return 'unknown'
 }
 
-function Test-MacScreenRecordingGrant {
+function Get-MacScreenRecordingGrant {
     <#
     .SYNOPSIS
     'granted' / 'denied' for Screen Recording, without prompting.
@@ -2249,7 +2249,7 @@ var r = `$.CGPreflightScreenCaptureAccess();
         $probe = Invoke-MacBoundedTool -Tool 'osascript' -Arguments @('-l', 'JavaScript', '-e', $jxaPre) `
             -Context 'Screen Recording grant probe' -IncludeError
         if ($probe.TimedOut) { $undetermined = $true }
-        Write-Debug "Test-MacScreenRecordingGrant: CGPreflight returned '$($probe.Text)'"
+        Write-Debug "Get-MacScreenRecordingGrant: CGPreflight returned '$($probe.Text)'"
         if ($probe.Text -eq 'true') { return 'granted' }
     } catch {
         Write-Debug "CGPreflight check failed: $_"
@@ -2278,7 +2278,7 @@ if (!list) { 'false' } else {
         $probe = Invoke-MacBoundedTool -Tool 'osascript' -Arguments @('-l', 'JavaScript', '-e', $jxa) `
             -Context 'Screen Recording window enumeration' -IncludeError
         if ($probe.TimedOut) { $undetermined = $true }
-        Write-Debug "Test-MacScreenRecordingGrant: enumeration fallback returned '$($probe.Text)'"
+        Write-Debug "Get-MacScreenRecordingGrant: enumeration fallback returned '$($probe.Text)'"
         if ($probe.Text -eq 'true') { return 'granted' }
     } catch {
         Write-Debug "Window-title enumeration failed: $_"
@@ -2296,7 +2296,7 @@ function Get-MacUtmContainerPreferencePath {
     ~/Library/Preferences. `defaults com.utmapp.UTM` resolves to this same file
     -- its own error text names it -- which is why a bare-domain call and a
     path call succeed and fail together. Named once here because the probe
-    below and Rename-VM's on-disk surgery have to address the same file.
+    below and Rename-YurunaVM's on-disk surgery have to address the same file.
     .OUTPUTS
     [string]
     #>
@@ -2306,7 +2306,7 @@ function Get-MacUtmContainerPreferencePath {
     return (Join-Path $HOME 'Library/Containers/com.utmapp.UTM/Data/Library/Preferences/com.utmapp.UTM.plist')
 }
 
-function Test-MacUtmAppDataGrant {
+function Get-MacUtmAppDataGrant {
     <#
     .SYNOPSIS
     Whether this process can open UTM's preference container: 'granted',
@@ -2358,7 +2358,7 @@ function Get-MacOperatorGrant {
     Every macOS permission the harness needs that only a person can give.
     .DESCRIPTION
     The registry binds stable grant identities to their presentation and
-    consent handlers. The config gate and the per-cycle assertion render the
+    consent handlers. The pre-cycle configuration check and the per-cycle assertion render the
     same fields, so another consumer does not need its own grant wording.
 
     Fields:
@@ -2391,7 +2391,7 @@ function Get-MacOperatorGrant {
             DeepLink   = 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility'
             Why        = (Format-YurunaOperatorMessage -Key 'runner.operator_90f52d873e84afab')
             Blocking   = $true
-            Probe      = { Test-MacAccessibilityGrant }
+            Probe      = { Get-MacAccessibilityGrant }
             Prompt     = {
                 # AXIsProcessTrustedWithOptions with kAXTrustedCheckOptionPrompt
                 # is the only supported way to make the dialog appear.
@@ -2418,7 +2418,7 @@ var key = `$.CFStringCreateWithCString(null, 'AXTrustedCheckOptionPrompt', 0);
             DeepLink   = 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'
             Why        = (Format-YurunaOperatorMessage -Key 'runner.operator_97cd7aeae7eea571')
             Blocking   = $true
-            Probe      = { Test-MacScreenRecordingGrant }
+            Probe      = { Get-MacScreenRecordingGrant }
             Prompt     = {
                 $jxa = @"
 ObjC.import('CoreGraphics');
@@ -2476,7 +2476,7 @@ try { ObjC.bindFunction('CGRequestScreenCaptureAccess', ['bool', []]); } catch (
             DeepLink   = 'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles'
             Why        = (Format-YurunaOperatorMessage -Key 'runner.operator_d3562959a11587fe')
             Blocking   = $true
-            Probe      = { Test-MacUtmAppDataGrant }
+            Probe      = { Get-MacUtmAppDataGrant }
             Prompt     = {
                 # Opening the container is what raises the request; the probe
                 # performs the same access the harness already performs every
@@ -2542,7 +2542,7 @@ function Get-MacOperatorGrantInstruction {
     .DESCRIPTION
     THE one renderer. Every consumer prints what this returns; none writes its
     own wording. -Compact collapses the repair into a single line for a caller
-    whose failure channel carries one string (the config gate's FAIL rows) --
+    whose failure channel carries one string (the pre-cycle configuration check's FAIL rows) --
     which is why the compact form still names the pane and the application
     rather than pointing at the long form.
     .OUTPUTS
@@ -2743,8 +2743,8 @@ function Assert-Accessibility {
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([string]$HostType)
-    if ($HostType -ne "host.macos.utm") { return $true }
+    param([string]$HostPlatform)
+    if ($HostPlatform -ne "host.macos.utm") { return $true }
     return (Assert-MacOperatorGrant -ID 'Accessibility')
 }
 
@@ -2761,8 +2761,8 @@ function Assert-MacUtmAppData {
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([string]$HostType)
-    if ($HostType -ne "host.macos.utm") { return $true }
+    param([string]$HostPlatform)
+    if ($HostPlatform -ne "host.macos.utm") { return $true }
     return (Assert-MacOperatorGrant -ID 'UtmAppData')
 }
 
@@ -2778,8 +2778,8 @@ function Assert-ScreenRecording {
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([string]$HostType)
-    if ($HostType -ne "host.macos.utm") { return $true }
+    param([string]$HostPlatform)
+    if ($HostPlatform -ne "host.macos.utm") { return $true }
     return (Assert-MacOperatorGrant -ID 'ScreenRecording')
 }
 
@@ -2847,20 +2847,20 @@ function Assert-MacHostConditionSet {
     failure. Also reports the host clock -- warn-only, never a reason to
     refuse. Invoke once at startup and again before each cycle.
     #>
-    param([string]$HostType)
+    param([string]$HostPlatform)
     $script:HostConditionFailure = $null
-    if ($HostType -ne "host.macos.utm") { return $true }
+    if ($HostPlatform -ne "host.macos.utm") { return $true }
 
     # --- REGION: Accessibility, Screen Recording and screen-lock gates
     # In order; the first refusal is the condition the cycle is filed under.
     # The screen-lock and UTM-lifetime gates leave their issue lines as the
     # detail.
     $gates = [ordered]@{
-        'accessibility'    = { Assert-Accessibility   -HostType $HostType }
-        'screen-recording' = { Assert-ScreenRecording -HostType $HostType }
-        'screen-lock'      = { Assert-ScreenLock      -HostType $HostType }
-        'utm-app-data'     = { Assert-MacUtmAppData   -HostType $HostType }
-        'utm-lifetime'     = { Assert-MacUtmLifetime  -HostType $HostType }
+        'accessibility'    = { Assert-Accessibility   -HostPlatform $HostPlatform }
+        'screen-recording' = { Assert-ScreenRecording -HostPlatform $HostPlatform }
+        'screen-lock'      = { Assert-ScreenLock      -HostPlatform $HostPlatform }
+        'utm-app-data'     = { Assert-MacUtmAppData   -HostPlatform $HostPlatform }
+        'utm-lifetime'     = { Assert-MacUtmLifetime  -HostPlatform $HostPlatform }
     }
     foreach ($condition in $gates.Keys) {
         $script:HostConditionDetail = ''
@@ -2874,7 +2874,7 @@ function Assert-MacHostConditionSet {
     # Warn-only and once per cycle: the repair needs a privilege this process
     # cannot ask for, so a drifted host runs and says so rather than refusing
     # every cycle until an operator notices.
-    Write-HostClockDriftWarning -HostType $HostType
+    Write-HostClockDriftWarning -HostPlatform $HostPlatform
 
     return $true
 }
@@ -2904,7 +2904,7 @@ function Test-MacHostMinimum {
         Lighter than Assert-MacHostConditionSet (which also gates on
         Accessibility / Screen Recording TCC grants + display-sleep
         / screen-lock) -- this exists for one-off operator helpers
-        (Remove-OrphanedVMFiles.ps1 etc.) where the TCC + screen
+        (Remove-OrphanedVMArtifact.ps1 etc.) where the TCC + screen
         checks would prompt unnecessarily during interactive
         maintenance.
     #>
@@ -2923,4 +2923,4 @@ function Test-MacHostMinimum {
     return $ok
 }
 
-Export-ModuleMember -Function Assert-ScreenLock, Get-MacScreenLockIssue, Get-MacHostConditionFailure, Assert-MacUtmLifetime, Get-MacUtmLifetimeIssue, Assert-MacUtmAppData, Test-MacUtmAppDataGrant, Get-MacUtmContainerPreferencePath, Initialize-SudoCache, Test-MacSudoAvailable, Get-MacHostSettingSudoReason, Get-MacPmsetGuardList, Get-MacDefaultsCommandArgument, Set-MacHostConditionSet, Set-MacUtmctlLink, Get-MacUtmctlRemediation, Set-MacScreenLockState, Get-MacScreenLockManualCommand, Get-MacSessionKind, Get-MacTccSubjectName, Get-MacOperatorGrant, Get-MacOperatorGrantState, Get-MacOperatorGrantInstruction, Assert-MacOperatorGrant, Invoke-MacOperatorGrantAssist, Assert-Accessibility, Assert-ScreenRecording, Assert-MacHostConditionSet, Test-MacHostMinimum, Sync-MacHostClock, Get-MacDisplayScaleProfile, Get-MacDisplayScaleIssue, Invoke-MacBoundedTool, Get-MacUtmctlBundlePath
+Export-ModuleMember -Function Assert-ScreenLock, Get-MacScreenLockIssue, Get-MacHostConditionFailure, Assert-MacUtmLifetime, Get-MacUtmLifetimeIssue, Assert-MacUtmAppData, Get-MacUtmAppDataGrant, Get-MacUtmContainerPreferencePath, Initialize-SudoCache, Test-MacSudoAvailable, Get-MacHostSettingSudoReason, Get-MacPmsetGuardList, Get-MacDefaultsCommandArgument, Set-MacHostConditionSet, Set-MacUtmctlLink, Get-MacUtmctlRemediation, Set-MacScreenLockState, Get-MacScreenLockManualCommand, Get-MacSessionKind, Get-MacTccSubjectName, Get-MacOperatorGrant, Get-MacOperatorGrantState, Get-MacOperatorGrantInstruction, Assert-MacOperatorGrant, Invoke-MacOperatorGrantAssist, Assert-Accessibility, Assert-ScreenRecording, Assert-MacHostConditionSet, Test-MacHostMinimum, Sync-MacHostClock, Get-MacDisplayScaleProfile, Get-MacDisplayScaleIssue, Invoke-MacBoundedTool, Get-MacUtmctlBundlePath

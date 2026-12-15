@@ -175,7 +175,7 @@ func TestADeleteFailureNamesNoSharePath(t *testing.T) {
 	resp := deleteStash(t, c, ts.URL+"/api/stashes/"+remote+"/"+pad4(y)+"/"+pad2(int(mo))+"/"+pad2(d)+"/rr03")
 	readFailure(t, resp, "stash.api_delete_failed", stashRoot, "permission denied")
 
-	body := `{"stashes":[{"hostId":"` + remote + `","year":"` + pad4(y) + `","month":"` + pad2(int(mo)) + `","day":"` + pad2(d) + `","id":"rr03"}]}`
+	body := `{"stashes":[{"hostID":"` + remote + `","year":"` + pad4(y) + `","month":"` + pad2(int(mo)) + `","day":"` + pad2(d) + `","id":"rr03"}]}`
 	resp, err := c.Post(ts.URL+"/api/stashes/delete", "application/json", strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
@@ -214,7 +214,7 @@ func TestADeleteOfNothingKeepsTheNotFoundCode(t *testing.T) {
 	if resp.StatusCode != http.StatusNotFound || body.Code != "stash.api_stash_not_found" {
 		t.Fatalf("delete of nothing = %d %+v, want 404 stash.api_stash_not_found", resp.StatusCode, body)
 	}
-	bulk := `{"stashes":[{"hostId":"` + testHostID + `","year":"2026","month":"06","day":"16","id":"abcd"}]}`
+	bulk := `{"stashes":[{"hostID":"` + testHostID + `","year":"2026","month":"06","day":"16","id":"abcd"}]}`
 	resp2, err := c.Post(ts.URL+"/api/stashes/delete", "application/json", strings.NewReader(bulk))
 	if err != nil {
 		t.Fatal(err)

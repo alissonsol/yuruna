@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42cccee0-5874-465b-83ed-85e8f9c9e9d3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -48,7 +48,7 @@ $script:LastPoolLookup = $null
     Self-describing hook; keep ListenPort in sync with main.go, the .service
     unit, the Prometheus scrape target, and the README.
 #>
-function Get-PoolAggregatorServiceManifest {
+function Get-PoolAggregatorManifest {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param()
@@ -71,12 +71,12 @@ function Get-PoolAggregatorServiceManifest {
             Status = '/api/v1/pool-status'
             ExtensionHosts = '/api/v1/extension-hosts'
             LabToken = '/api/v1/lab-token'
-            FrameworkRing = '/api/v1/framework-ring'
+            CanaryRing = '/api/v1/framework-ring'
         }
         InstallPath = '/usr/local/bin/pool-aggregator-service'
         ServicePath = '/etc/systemd/system/pool-aggregator-service.service'
         # Pool members are auto-discovered from the squid access log + a host
-        # service probe -- no static host list. Identity is the stable hostId, so
+        # service probe -- no static host list. Identity is the stable hostID, so
         # a DHCP-served LAN (changing / reused IPs) collapses to one member.
         DiscoverFrom = '/var/log/squid/yuruna_access.log'
     }
@@ -140,19 +140,19 @@ function Get-PoolExtensionHost {
 
     Set-PoolLookupOutcome -Outcome 'none' -Confirm:$false
     if ($BaseUrl) { return (Get-PoolExtensionHostFrom -BaseUrl $BaseUrl -Area $Area -TimeoutSeconds $TimeoutSeconds) }
-    if (-not (Get-Command Get-PoolAggregatorServiceSeedUrl -ErrorAction SilentlyContinue)) {
+    if (-not (Get-Command Get-PoolAggregatorSeedUrl -ErrorAction SilentlyContinue)) {
         $cachingProxy = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'modules' |
-            Join-Path -ChildPath 'Test.CachingProxyService.psm1'
+            Join-Path -ChildPath 'Test.CachingProxy.psm1'
         if (Test-Path -LiteralPath $cachingProxy) {
             Import-Module $cachingProxy -Global -Force -DisableNameChecking -Verbose:$false
         }
     }
-    if (-not (Get-Command Get-PoolAggregatorServiceSeedUrl -ErrorAction SilentlyContinue)) {
-        Set-PoolLookupOutcome -Outcome 'no-aggregator' -Detail 'Test.CachingProxyService not loadable' -Confirm:$false
-        Write-Verbose "Get-PoolExtensionHost: Test.CachingProxyService not loadable; cannot resolve the aggregator."
+    if (-not (Get-Command Get-PoolAggregatorSeedUrl -ErrorAction SilentlyContinue)) {
+        Set-PoolLookupOutcome -Outcome 'no-aggregator' -Detail 'Test.CachingProxy not loadable' -Confirm:$false
+        Write-Verbose "Get-PoolExtensionHost: Test.CachingProxy not loadable; cannot resolve the aggregator."
         return ''
     }
-    $base = Get-PoolAggregatorServiceSeedUrl
+    $base = Get-PoolAggregatorSeedUrl
     if ([string]::IsNullOrWhiteSpace($base)) {
         Set-PoolLookupOutcome -Outcome 'no-aggregator' -Detail 'no caching-proxy-service address known' -Confirm:$false
         Write-Verbose "Get-PoolExtensionHost: no caching-proxy-service address known, so no aggregator to ask."
@@ -194,7 +194,7 @@ function Get-PoolExtensionHostFrom {
     Set-PoolLookupOutcome -Outcome 'none' -Confirm:$false
     # Route from the manifest, not a second literal: a copy here is a copy that
     # keeps answering the old path after the map is corrected.
-    $route = (Get-PoolAggregatorServiceManifest).Endpoints.ExtensionHosts
+    $route = (Get-PoolAggregatorManifest).Endpoints.ExtensionHosts
     $bases = @(@($BaseUrl, ($BaseUrl -replace '^https:', 'http:')) | Select-Object -Unique)
     foreach ($base in $bases) {
     $uri = "$($base.TrimEnd('/'))$route`?area=$([uri]::EscapeDataString($Area))"
@@ -275,4 +275,4 @@ function Set-PoolLookupOutcome {
     }
 }
 
-Export-ModuleMember -Function Get-PoolAggregatorServiceManifest, Get-PoolExtensionHost, Get-PoolExtensionHostFrom, Get-PoolExtensionHostLastOutcome
+Export-ModuleMember -Function Get-PoolAggregatorManifest, Get-PoolExtensionHost, Get-PoolExtensionHostFrom, Get-PoolExtensionHostLastOutcome

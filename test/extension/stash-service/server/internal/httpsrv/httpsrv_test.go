@@ -32,12 +32,12 @@ import (
 	"yuruna.com/test/extension/extension-sdk/labgate"
 )
 
-const testHostID = "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" // 32 hex, hostId-shaped
+const testHostID = "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" // 32 hex, hostID-shaped
 
 // testVersion stands in for the framework version the guest build stamps in
 // through -ldflags. A daemon that loses that wiring reports the zero value and
 // the UI footer shows nothing, which no other assertion here would notice.
-const testVersion = "2026.12.13"
+const testVersion = "2026.12.14"
 
 func newTestUI(t *testing.T) (*httptest.Server, *Server, string) {
 	return newTestUIHost(t, testHostID)
@@ -157,7 +157,7 @@ func TestCreateListGetRawDeleteText(t *testing.T) {
 	var created struct {
 		OK        bool   `json:"ok"`
 		ID        string `json:"id"`
-		HostID    string `json:"hostId"`
+		HostID    string `json:"hostID"`
 		Permalink string `json:"permalink"`
 	}
 	decode(t, resp, &created)
@@ -235,9 +235,9 @@ func TestCreateListGetRawDeleteText(t *testing.T) {
 	}
 }
 
-// The dev/local-fallback host ID ("share-local") is not hostId-shaped; the
+// The dev/local-fallback host ID ("share-local") is not hostID-shaped; the
 // detail/raw/delete routes must still resolve it (regression guard for the
-// over-strict hostId shape check).
+// over-strict hostID shape check).
 func TestLocalNonHexHostIDResolves(t *testing.T) {
 	ts, _, _ := newTestUIHost(t, "share-local")
 	resp, err := http.Post(ts.URL+"/api/stashes", "application/x-www-form-urlencoded",
@@ -247,7 +247,7 @@ func TestLocalNonHexHostIDResolves(t *testing.T) {
 	}
 	var created struct {
 		OK        bool   `json:"ok"`
-		HostID    string `json:"hostId"`
+		HostID    string `json:"hostID"`
 		Permalink string `json:"permalink"`
 	}
 	decode(t, resp, &created)
@@ -426,7 +426,7 @@ func TestDeleteBatchPartialFailure(t *testing.T) {
 
 	body := `{"stashes":[` +
 		batchItem(t, first) + `,` +
-		`{"hostId":"` + testHostID + `","year":"2026","month":"06","day":"16","id":"zzzz"},` +
+		`{"hostID":"` + testHostID + `","year":"2026","month":"06","day":"16","id":"zzzz"},` +
 		batchItem(t, second) + `]}`
 	resp, err := unlocked(t, ts).Post(ts.URL+"/api/stashes/delete", "application/json", strings.NewReader(body))
 	if err != nil {
@@ -472,7 +472,7 @@ func TestDeleteBatchPartialFailure(t *testing.T) {
 func TestDeleteBatchGuards(t *testing.T) {
 	ts, _, _ := newTestUI(t)
 	locked, err := http.Post(ts.URL+"/api/stashes/delete", "application/json",
-		strings.NewReader(`{"stashes":[{"hostId":"`+testHostID+`","year":"2026","month":"06","day":"16","id":"abcd"}]}`))
+		strings.NewReader(`{"stashes":[{"hostID":"`+testHostID+`","year":"2026","month":"06","day":"16","id":"abcd"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -485,7 +485,7 @@ func TestDeleteBatchGuards(t *testing.T) {
 	for name, body := range map[string]string{
 		"empty":    `{"stashes":[]}`,
 		"not json": `nonsense`,
-		"too many": `{"stashes":[` + strings.Repeat(`{"hostId":"h","year":"2026","month":"06","day":"16","id":"abcd"},`, maxBatchDelete) + `{"hostId":"h","year":"2026","month":"06","day":"16","id":"abcd"}]}`,
+		"too many": `{"stashes":[` + strings.Repeat(`{"hostID":"h","year":"2026","month":"06","day":"16","id":"abcd"},`, maxBatchDelete) + `{"hostID":"h","year":"2026","month":"06","day":"16","id":"abcd"}]}`,
 	} {
 		resp, perr := c.Post(ts.URL+"/api/stashes/delete", "application/json", strings.NewReader(body))
 		if perr != nil {
@@ -497,9 +497,9 @@ func TestDeleteBatchGuards(t *testing.T) {
 		}
 	}
 
-	// A traversal in the hostId is refused per stash, not acted on.
+	// A traversal in the hostID is refused per stash, not acted on.
 	resp, err := c.Post(ts.URL+"/api/stashes/delete", "application/json",
-		strings.NewReader(`{"stashes":[{"hostId":"../../etc","year":"2026","month":"06","day":"16","id":"abcd"}]}`))
+		strings.NewReader(`{"stashes":[{"hostID":"../../etc","year":"2026","month":"06","day":"16","id":"abcd"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -624,7 +624,7 @@ func TestShortAliasAndDateScoping(t *testing.T) {
 	full := tail(created.Permalink)            // <host>/<y>/<m>/<d>/<id>
 	short := full[strings.Index(full, "/")+1:] // <y>/<m>/<d>/<id>
 
-	// The short alias without the hostId resolves to the same local stash
+	// The short alias without the hostID resolves to the same local stash
 	// (see https://yuruna.link/429e934f-0014).
 	var got struct {
 		Stash StashView `json:"stash"`
@@ -785,7 +785,7 @@ func batchItem(t *testing.T, permalink string) string {
 	if len(parts) != 5 {
 		t.Fatalf("permalink %q is not host/y/m/d/id", permalink)
 	}
-	return `{"hostId":"` + parts[0] + `","year":"` + parts[1] + `","month":"` + parts[2] +
+	return `{"hostID":"` + parts[0] + `","year":"` + parts[1] + `","month":"` + parts[2] +
 		`","day":"` + parts[3] + `","id":"` + parts[4] + `"}`
 }
 
@@ -812,7 +812,7 @@ func postFile(t *testing.T, base, name, body string) string {
 }
 
 // TestHostInfo covers the footer's host-facts endpoint: ok=true, the local
-// hostId, the daemon version, and a serverIps STRING (newline-separated lines,
+// hostID, the daemon version, and a serverIps STRING (newline-separated lines,
 // possibly empty in a sandboxed CI with no non-loopback interface -- the
 // contract is the shape, not a specific address). What this browser may DO is
 // deliberately not here; that is /api/session's answer, and it changes under a
@@ -824,14 +824,14 @@ func TestHostInfo(t *testing.T) {
 		LocalHostID string `json:"localHostId"`
 		Version     string `json:"version"`
 		ServerIps   string `json:"serverIps"`
-		HostName    string `json:"hostName"`
+		Hostname    string `json:"hostName"`
 	}
 	getJSON(t, ts.URL+"/api/hostinfo", &info)
 	if !info.OK || info.LocalHostID != testHostID || info.Version != testVersion {
 		t.Fatalf("hostinfo should carry the host id and version; got %+v", info)
 	}
-	if info.HostName != hostinfo.HostName() {
-		t.Fatalf("hostinfo hostName = %q, want %q (the page header shows it)", info.HostName, hostinfo.HostName())
+	if info.Hostname != hostinfo.Hostname() {
+		t.Fatalf("hostinfo hostName = %q, want %q (the page header shows it)", info.Hostname, hostinfo.Hostname())
 	}
 	// Every reported line must be a comma-list of parseable IPs (no stray
 	// whitespace, no link-local/loopback leaking through).
@@ -1003,7 +1003,7 @@ func TestARequestNamingAnotherHostIsRefused(t *testing.T) {
 // A name an operator configured for this VM is served; a name nobody
 // configured still is not.
 func TestConfiguredNamesAreServed(t *testing.T) {
-	ts, _, _ := newTestUIOptions(t, testHostID, Options{AggregatorURL: fakeAggregator(t), AllowedHostNames: []string{"stash.lab"}})
+	ts, _, _ := newTestUIOptions(t, testHostID, Options{AggregatorURL: fakeAggregator(t), AllowedHostnames: []string{"stash.lab"}})
 	if r := requestNaming(t, ts, http.MethodGet, "/api/stashes", "stash.lab", "", nil); r.StatusCode != http.StatusOK {
 		t.Fatalf("GET /api/stashes naming the configured stash.lab = %d, want 200", r.StatusCode)
 	}

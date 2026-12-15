@@ -1,10 +1,10 @@
 #!/bin/bash
-# Version: 2026.12.13
+# Version: 2026.12.14
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42b6e20a-0c70-4d03-ad67-d64c73c4ba78
 # Dependency pins for guest provisioning; service-VM seeds carry their own pins.
-# Keep each export unquoted and without spaces for Check-DependencyVersion.ps1 parsing.
+# Keep each export unquoted and without spaces for Compare-DependencyVersion.ps1 parsing.
 # A *_SHA256* pin belongs to the version pin above it: bumping the version means
 # replacing its digests from the source the comment names.
 # --- REGION: https://yuruna.link/4220a755-0008

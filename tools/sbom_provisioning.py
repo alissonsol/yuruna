@@ -55,7 +55,7 @@ def _eligible(path: str) -> bool:
         return False
     if lower.startswith("test/") and not (
         lower.startswith("test/service/") or lower.startswith("test/lab/")
-        or PurePosixPath(lower).name in {"initialize-lab.ps1", "amisad.lab.psm1", "amisad.hostcommon.ps1"}
+        or PurePosixPath(lower).name in {"initialize-amisadlab.ps1", "amisad.lab.psm1", "import-amisadhosthelper.ps1"}
         # This module installs optional SMB host prerequisites; the other test
         # modules remain excluded from provisioning inventory.
         or lower == "test/modules/test.locallabstorage.psm1"
@@ -302,7 +302,7 @@ def _target(path: str, command: str = "") -> tuple[str, str]:
     else:
         bucket = "hosts"
     patterns = (
-        (r"(?:windows\.hyper-v|windows\.11)", "windows"),
+        (r"(?:windows\.hyper-v|windows\.11|^install/install-yurunahypervhost\.ps1$)", "windows"),
         (r"(?:macos\.utm|macos\.26)", "macos"),
         (r"amazon\.linux\.2023", "amazon-linux-2023"),
         (r"ubuntu\.server\.(24|26)", None),
@@ -370,7 +370,7 @@ class _Collector:
                              "Host requirement floor; platform applicability and probe are declared in this manifest; not an installed version",
                              bucket="hosts", constraint=">=" + version[0])
                 else:
-                    self.note(path, number, f"Host requirement {tool}: unparsed version floor {floor[1]}")
+                    self.note(path, number, f"Host requirement {tool}: unparsed minimum version {floor[1]}")
                 tool = None
 
     def guest_pins(self, path: str, text: str):

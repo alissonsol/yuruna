@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42caf871-b327-4fe1-9fdb-2ee70289ee2b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -305,7 +305,7 @@ Describe 'A UTM registration whose bundle is gone (host.macos.utm)' -Tag 'Host:l
         try {
             Invoke-WithGhostEnvironment {
                 $sw = [Diagnostics.Stopwatch]::StartNew()
-                $record = Get-VMStateRecord -VMName 'state-vm' -Deadline (New-YurunaDeadline -TotalMilliseconds 2500) -WarningAction SilentlyContinue
+                $record = Get-VMStateRecord -VMName 'state-vm' -Deadline (New-YurunaDeadline -TotalMs 2500) -WarningAction SilentlyContinue
                 Assert-True ($sw.Elapsed.TotalSeconds -lt 6) "bounded ($($sw.Elapsed.TotalSeconds) s)"
                 Assert-StringEqual 'unknown' $record.State
                 Assert-StringEqual 'timeout' $record.Reason
@@ -400,7 +400,7 @@ Describe 'The removal path never trusts a utmctl delete exit code' {
         # start is delegated to a retrying helper, and pinning the literal verb
         # here would make this guard fail for a refactor that preserves exactly
         # the ordering it exists to protect.
-        $startMatch = [regex]::Match($body, 'Invoke-UtmVMStartWithRetry|utmctl start')
+        $startMatch = [regex]::Match($body, 'Start-UtmVMWithRetry|utmctl start')
         Assert-True ($startMatch.Success) 'the start is still there'
         Assert-True ($probeAt -ge 0 -and $probeAt -lt $startMatch.Index) 'and the probe happens before any start is attempted'
     }

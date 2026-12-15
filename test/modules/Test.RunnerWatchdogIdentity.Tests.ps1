@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4226ec4a-0d3b-407b-80ff-4b853f0a15cc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -160,7 +160,7 @@ Describe 'Watchdog gates disarm and kill on the armed identity' {
 # it started.
 Describe 'The cycle process records the inner it starts' {
     It 'writes inner.start and then inner.pid for the started process before waiting on it' {
-        $ast = Get-YurunaTestFileAst -Path (Join-Path $here 'Test.RunnerOuterLoop.psm1')
+        $ast = Get-YurunaTestFileAst -Path (Join-Path $here 'Test.OuterRunner.psm1')
         $text = $ast.Extent.Text
         $start = $text.IndexOf('[Diagnostics.Process]::Start($innerStart)')
         $record = $text.IndexOf('Write-YurunaProcessStartRecord -Path $innerStartFile -ProcessID $innerProcess.Id', $start)
@@ -191,8 +191,12 @@ Describe 'Watchdog measures heartbeat staleness without local wall-clock time' {
 }
 
 Describe 'Watchdog records a proven stop for the current attempt' {
-    It 'persists the armed identity, phase and timeout before stopping a stale child' {
-        $dir = Join-Path $TestDrive 'watchdog-stop'
+    It 'persists the armed identity, phase and timeout before stopping a stale child in <Case>' -ForEach @(
+        @{ Case = 'preamble'; Phase = 'config-gate'; Generation = 'runner:2' }
+        @{ Case = 'image'; Phase = ''; Generation = 'runner:2' }
+        @{ Case = 'later-step'; Phase = ''; Generation = 'runner:1' }
+    ) {
+        $dir = Join-Path $TestDrive "watchdog-stop-$Case"
         $null = New-Item -ItemType Directory -Path $dir -Force
         $child = $null; $watchdog = $null
         try {
@@ -201,18 +205,36 @@ Describe 'Watchdog records a proven stop for the current attempt' {
             foreach ($arg in @('-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 45')) { $start.ArgumentList.Add($arg) }
             $child = [Diagnostics.Process]::Start($start)
             Set-Content -LiteralPath (Join-Path $dir 'inner.pid') -Value $child.Id
-            Set-Content -LiteralPath (Join-Path $dir 'runner.phase') -Value 'config-gate'
+            if ($Phase) { Set-Content -LiteralPath (Join-Path $dir 'runner.phase') -Value $Phase }
+            @{
+                innerPid = $child.Id; attemptGeneration = $Generation; guestKey = 'guest.windows.11'
+                imageKey = 'virtio-win'; phase = 'transfer'; bytes = 1048576; totalBytes = 2097152
+                retryCount = 1; uri = 'https://example.invalid/secret?sig=private-value'
+            } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dir 'runner.image-progress.json')
             Set-Content -LiteralPath (Join-Path $dir 'runner.stepHeartbeat') -Value 'stale'
             (Get-Item -LiteralPath (Join-Path $dir 'runner.stepHeartbeat')).LastWriteTimeUtc = [DateTime]::UtcNow.AddSeconds(-30)
             $watchdog = Start-Watchdog -StepTimeoutSeconds 20 -PreambleTimeoutSeconds 1 -PollSeconds 1 -RuntimeDir $dir -CycleGeneration 'runner:2' -Confirm:$false
             $null = Wait-Job -Job $watchdog -Timeout 15
             $watchdog.State | Should -Be 'Completed'
             $record = Get-Content -Raw -LiteralPath (Join-Path $dir 'runner.watchdog-kill.json') | ConvertFrom-Json
-            $record.failureClass | Should -Be 'preamble_stall'
-            $record.phase | Should -Be 'config-gate'
+            if ($Phase) {
+                $record.failureClass | Should -Be 'preamble_stall'
+                $record.phase | Should -Be 'config-gate'
+                $record.timeoutSeconds | Should -Be 1
+            } else {
+                $record.failureClass | Should -Be 'wait_timeout'
+                $record.phase | Should -BeNullOrEmpty
+                $record.timeoutSeconds | Should -Be 20
+            }
+            if ($Case -eq 'image') {
+                $record.description | Should -Match 'guest.windows.11.*virtio-win.*transfer.*1048576.*2097152'
+                $record.description | Should -Match 'retryCount=1'
+            } else {
+                $record.description | Should -Not -Match 'guest.windows.11'
+            }
+            ($record | ConvertTo-Json) | Should -Not -Match 'private-value'
             $record.attemptGeneration | Should -Be 'runner:2'
             $record.innerPid | Should -Be $child.Id
-            $record.timeoutSeconds | Should -Be 1
             $record.stepHeartbeatAgeSeconds | Should -BeGreaterThan 20
             $child.WaitForExit(5000) | Should -BeTrue
         } finally {

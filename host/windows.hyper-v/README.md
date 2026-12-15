@@ -6,14 +6,14 @@ VM, guest workload pattern) live in [Hosts -- ...](../README.md).
 
 ## Host architecture
 
-AMD64 and ARM64 hosts are both supported. Each `Get-Image.ps1` reads the
+AMD64 and ARM64 hosts are both supported. Each `Initialize-GuestImage.ps1` reads the
 host architecture and downloads the matching installation image; Hyper-V has no
 cross-architecture emulation, so the host's architecture is also the
 guest's and there is no flag to force the other one. The image lands
-under the same file name either way, so `New-VM.ps1` is identical on both.
+under the same file name either way, so `New-GuestVM.ps1` is identical on both.
 
 One guest needs an extra step on ARM64: Amazon Linux 2023 publishes no
-ARM64 Hyper-V image, so its `Get-Image.ps1` pulls the ARM64 KVM cloud
+ARM64 Hyper-V image, so its `Initialize-GuestImage.ps1` pulls the ARM64 KVM cloud
 image and converts it to VHDX with `qemu-img`. The QEMU tools below are
 not optional on either architecture, though -- Hyper-V boots VHDX and the
 Ubuntu cloud image the extension-service guests share ships as qcow2, so
@@ -25,19 +25,19 @@ From a fresh **Windows PowerShell** (or `pwsh`):
 
 ```
 $nc = if ($env:YurunaCacheContent) { "?nocache=$env:YurunaCacheContent" } else { "" }
-irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/windows.hyper-v.ps1$nc" | iex
+irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/Install-YurunaHyperVHost.ps1$nc" | iex
 ```
 
 Installs PowerShell 7, Git, Windows ADK Deployment Tools (for
 `oscdimg.exe`), QEMU tools (for `qemu-img`, used by every
-extension-service `Get-Image.ps1` and on ARM64 also by
-`guest.amazon.linux.2023/Get-Image.ps1`), and Tesseract OCR via `winget`;
+extension-service `Initialize-GuestImage.ps1` and on ARM64 also by
+`guest.amazon.linux.2023/Initialize-GuestImage.ps1`), and Tesseract OCR via `winget`;
 enables **Microsoft-Hyper-V-All** via `dism.exe`; clones the repo to
 `%USERPROFILE%\git\yuruna`; seeds `config\current\test.config.yml`. Idempotent;
 elevation requested once. Disabling display timeout and screen lock
 for unattended runs is a separate opt-in step -- run
 [`Enable-TestAutomation.ps1`](Enable-TestAutomation.ps1) manually
-after install, or let `pwsh install/setup.ps1` do it as one step of a
+after install, or let `pwsh install/Invoke-YurunaSetup.ps1` do it as one step of a
 guided [standalone-host or lab setup](../../install/README.md#guided-setup).
 
 Then follow [Hosts -- ...](../README.md#install-one-liner-convention). On
@@ -63,7 +63,7 @@ listener it stops and starts. `Enable-TestAutomation.ps1`, run as Administrator,
 it on every run:
 
 - it deploys `%ProgramData%\yuruna\host-controller\shim.ps1` (a copy of
-  [`test/lab/yuruna-host-controller-shim.ps1`](../../test/lab/yuruna-host-controller-shim.ps1))
+  [`test/lab/Start-HostUpdateSupervisor.ps1`](../../test/lab/Start-HostUpdateSupervisor.ps1))
   and a first snapshot of the controller's code (`versions\<hash>\`, named in `current`).
   The folder is owned by Administrators and only Administrators and SYSTEM can write it,
   because the task starts the shim from there elevated; a folder of that name with any
@@ -101,7 +101,7 @@ session. Ctrl+C there stops the runner as it stops one started by hand.
 
 A host update with the scope `full` also runs the installer of the checkout and
 `Enable-TestAutomation.ps1 -SkipPoolStorage -NoOperatorPrompt` after the source update.
-The controller copies `install\windows.hyper-v.ps1` into a new folder,
+The controller copies `install\Install-YurunaHyperVHost.ps1` into a new folder,
 `%ProgramData%\yuruna\host-update-<request id>-<attempt>`, that only Administrators and
 SYSTEM can write, checks the copy by hash, and runs it under PowerShell 7 with `-Unattended
 -YurunaDir <checkout>`; the copies go when the update ends. Unattended, the installer asks
@@ -109,7 +109,7 @@ nothing, runs no `git` command on the checkout, stops nothing (a runner still ru
 it with `runner_present`), leaves `test\status` and the test VMs alone, opens no window,
 editor or shell, and does not wait before it exits. When winget offers a newer PowerShell 7,
 the installer only records it; the controller then stops the listener and exits with 77,
-and the shim runs `windows.hyper-v.ps1 -Unattended -UpgradePowerShell` from that copy under
+and the shim runs `Install-YurunaHyperVHost.ps1 -Unattended -UpgradePowerShell` from that copy under
 Windows PowerShell. A failed upgrade is a remark: the old PowerShell keeps running. When the
 installer had to enable Hyper-V, the update ends as `reboot_required` once the runner's start
 is refused: restart Windows, then start the runner.
@@ -130,7 +130,7 @@ and removes the task and, once no controller holds its lock, the controller fold
 
 See [Hosts -- ...](../README.md#optional-cache-vm) and
 [Caching](../../docs/caching.md). Once the caching proxy is
-running, the Ubuntu Server `New-VM.ps1` scripts auto-detect it and
+running, the Ubuntu Server `New-GuestVM.ps1` scripts auto-detect it and
 inject the proxy URL into the seed ISO.
 
 <a id="next-create-a-guest-vm"></a>
@@ -150,6 +150,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../README.md)

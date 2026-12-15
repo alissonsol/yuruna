@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 423a6cde-29dc-4785-ab44-40941cf303ec
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
     Part of the sequence engine suites: Test.SequenceEngine.Tests.ps1 holds
     their setup and says what they protect.
 
-    Run through tools/_InvokeOneSuite.ps1 and inspect its NUnit result file.
+    Run through tools/Invoke-SingleTestSuite.ps1 and inspect its NUnit result file.
 #>
 
 BeforeAll {
@@ -69,7 +69,7 @@ Describe 'Wait-ForText -SinceStepStart ignores what was already on screen' {
             function Get-VMScreenshot {
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
                     Justification = 'Stub: the signature has to match the real helper so the caller binds.')]
-                param($VMName, $OutFile, $HostType)
+                param($VMName, $OutFile, $HostPlatform)
                 Set-Content -LiteralPath $OutFile -Value ('png{0}' -f $script:TextProbe.Poll) -NoNewline
                 return $true
             }

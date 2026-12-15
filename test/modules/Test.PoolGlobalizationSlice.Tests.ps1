@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b0f66e-8f3f-4913-bbbf-f26bbcff321d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -74,9 +74,9 @@ function Invoke-PoolPseudoPage {
   window.fetch = function (url) {
     var data;
     if (url === '/api/hosts') {
-      data = { ok: true, pools: ['lab'], targetPoolId: '', hostnamesVisible: false,
+      data = { ok: true, pools: ['lab'], targetPoolID: '', hostnamesVisible: false,
         statusError: 'aggregate \u2069\u202E spoof',
-        hosts: [{ hostId: '42cc', hostname: '', type: 'ubuntu.kvm', control: 'ready', access: 'denied', pool: 'lab' }] };
+        hosts: [{ hostID: '42cc', hostname: '', type: 'ubuntu.kvm', control: 'ready', access: 'denied', pool: 'lab' }] };
     } else if (url === '/api/hosts/facts') {
       data = { ok: true, hosts: { '42cc': { ok: true,
         frameworkAccess: 'repo \u2069\u202E spoof', frameworkAccessState: 'readable',
@@ -353,13 +353,13 @@ Describe 'the shipped board and Pools pages render each pool''s repositories' {
             ok = $true; range = '24h'; statsError = ''
             cards = @(
                 [ordered]@{
-                    poolId = 'lab'; displayName = 'Lab'; hostsTotal = 1; hostsReporting = 1
+                    poolID = 'lab'; displayName = 'Lab'; hostsTotal = 1; hostsReporting = 1
                     successPct = 100; total = 1; failed = 0
                     frameworkUrl = 'https://example.test/framework'
                     projectUrl = "https://example.test/project/$attack/spoof"; blocked = @()
                 }
                 [ordered]@{
-                    poolId = 'own'; displayName = 'Own'; hostsTotal = 1; hostsReporting = 1
+                    poolID = 'own'; displayName = 'Own'; hostsTotal = 1; hostsReporting = 1
                     successPct = 100; total = 1; failed = 0
                     frameworkUrl = ''; projectUrl = ''; blocked = @('42cc')
                 }
@@ -408,13 +408,13 @@ Describe 'the shipped board and Pools pages render each pool''s repositories' {
         $state = [ordered]@{
             ok = $true
             pools = @([ordered]@{
-                    poolId = 'hostile'; poolGuid = ('42' + ('1' * 30)); displayName = 'Hostile'
+                    poolID = 'hostile'; poolGuid = ('42' + ('1' * 30)); displayName = 'Hostile'
                     members = @('42' + ('2' * 30))
                     repositories = [ordered]@{
                         frameworkUrl = 'https://example.test/framework'; projectUrl = 'https://example.test/project'
                     }
                 })
-            autoEnrollment = [ordered]@{ enabled = $true; targetPoolId = 'default'; excluded = @() }
+            autoEnrollment = [ordered]@{ enabled = $true; targetPoolID = 'default'; excluded = @() }
         }
         $start = [char]0x2068
         $end = [char]0x2069
@@ -446,7 +446,7 @@ Describe 'the shipped board and Pools pages render each pool''s repositories' {
         $payload = [ordered]@{
             ok = $true; range = '24h'; statsError = "stats $attack spoof"
             cards = @([ordered]@{
-                    poolId = 'lab'; displayName = 'Lab'; hostsTotal = 1
+                    poolID = 'lab'; displayName = 'Lab'; hostsTotal = 1
                     hostsReporting = 1; successPct = 100; total = 1; failed = 0
                     frameworkUrl = ''; projectUrl = ''; blocked = @()
                 })
@@ -467,7 +467,7 @@ Describe 'the shipped board and Pools pages render each pool''s repositories' {
         $state = [ordered]@{
             ok = $true
             pools = @([ordered]@{
-                    poolId = 'lab'; poolGuid = ('42' + ('1' * 30)); displayName = 'Lab'; members = @()
+                    poolID = 'lab'; poolGuid = ('42' + ('1' * 30)); displayName = 'Lab'; members = @()
                     repositories = [ordered]@{
                         frameworkUrl = 'https://example.test/framework'; projectUrl = 'https://example.test/project'
                     }

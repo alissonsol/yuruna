@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4252ca7f-dcdd-4cf0-893b-f8d1bb64deb4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Guards the standalone dashboard hosts alias and the URL setup.ps1 prints.
+    Guards the standalone dashboard hosts alias and the URL Invoke-YurunaSetup.ps1 prints.
 .DESCRIPTION
     The dashboard is the one address an operator types by hand and bookmarks,
     and it is a DHCP lease: without an alias the bookmark is wrong the next time
@@ -30,7 +30,7 @@
     install -- and the address is printed alongside it, because the moment the
     name IS the broken thing is exactly when the address is needed.
 
-    The two functions are lifted out of setup.ps1 by AST and re-defined here, so
+    The two functions are lifted out of Invoke-YurunaSetup.ps1 by AST and re-defined here, so
     these run the real implementations rather than a restatement of them.
 
     Throw-based assertions (no Should), so the file runs standalone.
@@ -40,7 +40,7 @@
 BeforeAll {
 $here     = Split-Path -Parent $PSCommandPath
 $repoRoot = Split-Path -Parent (Split-Path -Parent $here)
-$setupPs1 = Join-Path $repoRoot 'install/setup.ps1'
+$setupPs1 = Join-Path $repoRoot 'install/Invoke-YurunaSetup.ps1'
 Import-Module (Join-Path $repoRoot 'automation/Yuruna.Globalization.psm1') -Global -DisableNameChecking
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
@@ -158,7 +158,7 @@ Describe 'the dashboard URL setup prints' {
     }
 }
 
-Describe 'setup.ps1 publishes the alias where the proxy address is settled' {
+Describe 'Invoke-YurunaSetup.ps1 publishes the alias where the proxy address is settled' {
 
     It 'names the alias once, and uses that one name everywhere' {
         Assert-True ($script:SetupSource -match "\`$Script:DashboardAliasName\s*=\s*'yuruna-dash'") `
@@ -171,7 +171,7 @@ Describe 'setup.ps1 publishes the alias where the proxy address is settled' {
     }
 
     It 'writes it only on a standalone run' {
-        # A lab beacon's proxy is shared, and the other machines reach it through
+        # A Syzygy host's proxy is shared, and the other machines reach it through
         # vmStart.cachingProxyIPAddress rather than a name each would have to publish.
         Assert-True ($script:SetupSource -match '(?s)if \(-not \$isLab\) \{\s*\r?\n\s*\[void\]\(Invoke-SetupStep -Name "Point the \$Script:DashboardAliasName alias') `
             'the alias step must be gated on a standalone run'

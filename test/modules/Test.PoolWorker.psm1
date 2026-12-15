@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f1c309-1ba8-498f-b2f0-a6425d163096
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -67,7 +67,7 @@
 # services", and the extension half of it is discovered from the area manifests
 # -- so a service added to the framework joins this teardown by existing.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
-Import-Module (Join-Path $PSScriptRoot 'Test.ServiceVm.psm1')        -Force -DisableNameChecking -Verbose:$false
+Import-Module (Join-Path $PSScriptRoot 'Test.ServiceGuest.psm1')        -Force -DisableNameChecking -Verbose:$false
 Import-Module (Join-Path $PSScriptRoot 'Test.ServiceCensus.psm1')    -DisableNameChecking -Verbose:$false
 Import-Module (Join-Path $PSScriptRoot 'Test.ExtensionService.psm1') -Force -DisableNameChecking -Verbose:$false
 # Get-PoolStorageServerName: the share-path grammar lives in one module, so this
@@ -91,7 +91,7 @@ Import-Module (Join-Path -Path (Split-Path -Parent (Split-Path -Parent $PSScript
 # The hosts-file names a standalone bring-up publishes that a worker has no use
 # for. The two storage aliases are handled by NAME rather than by this list --
 # a lab's NAS may legitimately carry the same name, and the sync repoints it --
-# so only the dashboard alias is unconditional here. install/setup.ps1 publishes
+# so only the dashboard alias is unconditional here. install/Invoke-YurunaSetup.ps1 publishes
 # it from the local proxy's lease, and the proxy is the first VM this conversion
 # retires, so it is dangling by definition the moment the teardown runs.
 $script:StandaloneOnlyAlias = @('yuruna-dash')
@@ -111,7 +111,7 @@ function Get-PoolWorkerAdvertisementPlan {
         keeping on purpose.
     .DESCRIPTION
         Driven by the MARKERS, not by the service teardown, and that is the whole
-        point. Each Stop-*ServiceVM.ps1 clears its own marker, so a conversion that
+        point. Each Stop-*VM.ps1 clears its own marker, so a conversion that
         retires a VM also stops advertising it -- but a host whose VMs are already
         gone (removed by hand, lost with a hypervisor reinstall, or retired by an
         earlier half-finished conversion) has nothing left to run a stop script
@@ -184,13 +184,13 @@ function Get-PoolWorkerLocalShareName {
 
 <#
 .SYNOPSIS
-    The Stop-*ServiceVM.ps1 that retires what a roster entry's StartScript
+    The Stop-*VM.ps1 that retires what a roster entry's StartScript
     builds, or '' when the name does not have that shape. Pure.
 .DESCRIPTION
     Derived rather than listed. The roster carries StartScript because a
     reboot sweep needs it; adding a parallel StopScript field would be a second
     place for the pairing to drift, and the pairing is a naming convention the
-    whole tree already keeps (install/setup.ps1's Invoke-ServiceVMEnsure states
+    whole tree already keeps (install/Invoke-YurunaSetup.ps1's Invoke-ServiceVMEnsure states
     both names for exactly the same pairs).
 
     Anything not matching 'Start-<something>.ps1' yields '' so the caller reports
@@ -344,7 +344,7 @@ function Get-PoolWorkerAliasPlan {
     Whether this host has actually become a pool worker. Pure: takes the
     observed facts, returns the verdict and the operator-actionable reasons.
 .DESCRIPTION
-    The check a conversion needs and Test-Config cannot give: Test-Config
+    The check a conversion needs and Test-RunnerConfig cannot give: Test-RunnerConfig
     validates the FILE, and every failure below is a machine that carries a
     perfectly valid worker configuration while behaving like a standalone.
 
@@ -406,7 +406,7 @@ function Get-PoolWorkerReadinessVerdict {
         } else {
             "is still registered on this host (state: $state)"
         }
-        [void]$problem.Add("The $($svc.DisplayName) VM ($($svc.VMName)) $observed. A local service VM wins the address lookup over the pool's, so this host would keep using its own instead of the lab's -- and its cycles would pass while doing it. Re-run the conversion, or retire the VM with its own test/Stop-*ServiceVM.ps1.")
+        [void]$problem.Add("The $($svc.DisplayName) VM ($($svc.VMName)) $observed. A local service VM wins the address lookup over the pool's, so this host would keep using its own instead of the lab's -- and its cycles would pass while doing it. Re-run the conversion, or retire the VM with its own test/Stop-*VM.ps1.")
     }
 
     [void]$checked.Add('extension advertisements cleared')
@@ -430,7 +430,7 @@ function Get-PoolWorkerReadinessVerdict {
     foreach ($tier in @($UnmountedTier)) {
         $t = "$tier".Trim()
         if (-not $t) { continue }
-        [void]$problem.Add("The $t tier is configured but is not mounted at its localPath, so this host would run cycles that cannot reach the lab's $t storage -- replication and stash uploads buffer locally and are lost with the VM. Re-run this script, or see the mount error in test/Test-Config.ps1.")
+        [void]$problem.Add("The $t tier is configured but is not mounted at its localPath, so this host would run cycles that cannot reach the lab's $t storage -- replication and stash uploads buffer locally and are lost with the VM. Re-run this script, or see the mount error in test/Test-RunnerConfig.ps1.")
     }
 
     [void]$checked.Add('credentials converged on the reference host')
@@ -501,7 +501,7 @@ function Get-PoolWorkerServiceState {
 <#
 .SYNOPSIS
     Retires the local service VMs named by a teardown plan, by running each
-    service's own Stop-*ServiceVM.ps1. Returns one result record per service.
+    service's own Stop-*VM.ps1. Returns one result record per service.
 .DESCRIPTION
     The stop scripts are reused rather than reimplemented because each one does
     more than stop a VM: it clears the extension marker, refreshes
@@ -509,7 +509,7 @@ function Get-PoolWorkerServiceState {
     aggregator poll, removes the VM AND its on-disk files, and -- for the
     caching proxy -- tears down the host proxy settings and the yuruna-managed
     port forwards. Every one of those is part of the conversion, and none of
-    them is discoverable from a Remove-VM call.
+    them is discoverable from a Remove-YurunaVM call.
 
     Each runs in a CHILD pwsh. They are entry-point scripts that call
     Initialize-YurunaHost and import their own module set globally; running four
@@ -521,7 +521,7 @@ function Get-PoolWorkerServiceState {
     [pscustomobject[]] Key, DisplayName, Action ('retired', 'absent',
     'unretirable', 'failed', 'whatif'), ExitCode, Message.
 #>
-function Invoke-PoolWorkerServiceTeardown {
+function Remove-PoolWorkerServiceGuest {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject[]])]
     param(
@@ -550,7 +550,7 @@ function Invoke-PoolWorkerServiceTeardown {
         if ($item.Action -eq 'unretirable') {
             [void]$results.Add([pscustomobject]@{ Key = $item.Key; DisplayName = $item.DisplayName
                 Action = 'unretirable'; ExitCode = -1
-                Message = (Format-YurunaOperatorMessage -Key 'runner.operator_fbf5c280d19e1f44' -Arguments @{ vMName = "$($item.VMName)"; startScript = "$($item.StartScript)" }) })
+                Message = (Format-YurunaOperatorMessage -Key 'runner.operator_fbf5c280d19e1f44' -Arguments @{ vmName = "$($item.VMName)"; startScript = "$($item.StartScript)" }) })
             continue
         }
         # The roster and the extension configs name the stop script; the service
@@ -573,7 +573,7 @@ function Invoke-PoolWorkerServiceTeardown {
                 Action = 'failed'; ExitCode = -1; Message = (Format-YurunaOperatorMessage -Key 'runner.operator_8d7d1c9ce77605c6') })
             continue
         }
-        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_fd84f55857e825f1' -Arguments @{ displayName = "$($item.DisplayName)"; vMName = "$($item.VMName)"; state = "$($item.State)" }) -InformationAction Continue
+        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_fd84f55857e825f1' -Arguments @{ displayName = "$($item.DisplayName)"; vmName = "$($item.VMName)"; state = "$($item.State)" }) -InformationAction Continue
         $arguments = @('-NoProfile', '-File', $script)
         if (Test-YurunaSyzygyServiceVMName -VMName $item.VMName) { $arguments += '-VMName', $item.VMName }
         & $pwshExe @arguments | Out-Host
@@ -625,7 +625,7 @@ function Get-PoolWorkerAdvertisedArea {
     regenerates host.registration.json so the withdrawal reaches the aggregator
     on its next poll instead of waiting for a cycle.
 .DESCRIPTION
-    The same two writes each Stop-*ServiceVM.ps1 performs, applied to what this
+    The same two writes each Stop-*VM.ps1 performs, applied to what this
     host still CLAIMS rather than to what it just stopped -- because the claims
     that outlive their VM are precisely the ones no stop script will ever be run
     for. Idempotent: a host advertising nothing gets an empty plan and no write.
@@ -649,7 +649,7 @@ function Clear-PoolWorkerAdvertisement {
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Plan,
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter()][AllowEmptyString()][string]$RuntimeDir = $env:YURUNA_RUNTIME_DIR,
-        [Parameter()][AllowEmptyString()][string]$HostType
+        [Parameter()][AllowEmptyString()][string]$HostPlatform
     )
     $results = [System.Collections.Generic.List[pscustomobject]]::new()
     $cleared = 0
@@ -680,11 +680,11 @@ function Clear-PoolWorkerAdvertisement {
     if ($cleared -gt 0 -and (Get-Command Write-HostRegistrationRecord -ErrorAction SilentlyContinue)) {
         try {
             # Write-HostRegistrationRecord resolves the host ID from a global the
-            # entry point sets, rather than calling into Test.YurunaDir itself.
+            # entry point sets, rather than calling into Test.YurunaDirectory itself.
             if (Get-Command Get-YurunaHostID -ErrorAction SilentlyContinue) {
                 Set-Variable -Name '__YurunaHostID' -Scope Global -Value (Get-YurunaHostID)
             }
-            if (Write-HostRegistrationRecord -HostType $HostType -RepoRoot $RepoRoot) {
+            if (Write-HostRegistrationRecord -HostPlatform $HostPlatform -RepoRoot $RepoRoot) {
                 Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_da650bd0ef8da5a0') -InformationAction Continue
             }
         } catch {
@@ -843,7 +843,7 @@ function Get-PoolWorkerServedShare {
     param([Parameter(Mandatory)][AllowEmptyCollection()][AllowNull()][object[]]$Tier)
     $served = [System.Collections.Generic.List[string]]::new()
     $platform = ''
-    try { $platform = Get-LocalLabStoragePlatform } catch { Write-Verbose "Get-PoolWorkerServedShare(platform): $($_.Exception.Message)" }
+    try { $platform = Get-LocalLabStorageOS } catch { Write-Verbose "Get-PoolWorkerServedShare(platform): $($_.Exception.Message)" }
     if (-not $platform) { return [string[]]@($served) }
     foreach ($t in @($Tier)) {
         $name = "$($t.ShareName)".Trim()
@@ -983,7 +983,7 @@ function Invoke-PoolWorkerShareWithdrawal {
     Mounts each configured tier from the lab's storage, creating the tier's
     target folder on the share when the share does not have it yet.
 .DESCRIPTION
-    The same two initializers test/Test-Config.ps1 runs, in the same order, so a
+    The same two initializers test/Test-RunnerConfig.ps1 runs, in the same order, so a
     tier this leaves mounted is a tier the cycle gate agrees is mounted.
     Initialize-PoolStorageTargetFolder goes first because a share path that
     names a directory inside a share ('//ypool-nas/work/yuruna.pool') cannot be
@@ -1073,7 +1073,7 @@ function Get-PoolWorkerUnmountedTier {
     local interface). Best-effort; any resolver error is $false.
 .DESCRIPTION
     Used to catch a converted host whose vmStart.cachingProxyIPAddress still names its
-    own proxy. Loopback alone is not enough: install/setup.ps1 writes the proxy
+    own proxy. Loopback alone is not enough: install/Invoke-YurunaSetup.ps1 writes the proxy
     VM's LAN lease into that key, so the value to recognize is a routable
     address that happens to be this machine's.
 #>
@@ -1114,7 +1114,7 @@ function Test-PoolWorkerAddressIsThisHost {
 .OUTPUTS
     [pscustomobject] Ready, Problem, Checked.
 #>
-function Test-PoolWorkerReady {
+function Get-PoolWorkerReadiness {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
@@ -1135,7 +1135,7 @@ function Test-PoolWorkerReady {
     try {
         if ($RuntimeDir) { $active = @((Get-ActiveExtensionService -RuntimeDir $RuntimeDir).Areas) }
     } catch {
-        Write-Verbose "Test-PoolWorkerReady(active extensions): $($_.Exception.Message)"
+        Write-Verbose "Get-PoolWorkerReadiness(active extensions): $($_.Exception.Message)"
     }
     if ($active.Count -gt 0) {
         $active = @(Get-PoolWorkerAdvertisementPlan -AdvertisedArea $active -ExemptArea $ExemptArea |
@@ -1179,8 +1179,8 @@ Export-ModuleMember -Function `
     Get-PoolWorkerStopScriptName, Get-PoolWorkerServiceTeardownPlan, Get-PoolWorkerAliasPlan, `
     Get-PoolWorkerAdvertisementPlan, Get-PoolWorkerAdvertisedArea, Get-PoolWorkerLocalShareName, `
     Get-PoolWorkerCachingProxyArea, `
-    Get-PoolWorkerReadinessVerdict, Get-PoolWorkerServiceState, Invoke-PoolWorkerServiceTeardown, `
+    Get-PoolWorkerReadinessVerdict, Get-PoolWorkerServiceState, Remove-PoolWorkerServiceGuest, `
     Clear-PoolWorkerAdvertisement, Remove-PoolWorkerAlias, Get-PoolWorkerConfiguredServer, `
     Get-PoolWorkerStorageTier, Get-PoolWorkerServedShare, Get-PoolWorkerManagedShare, Get-PoolWorkerUnmountedTier, `
     Clear-PoolWorkerSupersededMount, Invoke-PoolWorkerShareWithdrawal, Connect-PoolWorkerStorage, `
-    Test-PoolWorkerAddressIsThisHost, Test-PoolWorkerReady
+    Test-PoolWorkerAddressIsThisHost, Get-PoolWorkerReadiness

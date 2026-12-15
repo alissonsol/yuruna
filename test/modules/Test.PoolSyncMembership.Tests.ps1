@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f48182-9ec5-4e1c-bd71-e3bf9945ef6e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -65,33 +65,33 @@ function Get-MemberAccessCount {
 
 Describe 'Resolve-YurunaPoolForHost normalizes members and matches ordinal-exact' {
     It 'matches a bare-string member' {
-        $configuration = @{ pools = @(@{ poolId = 'p1'; members = @($script:TestHostID, '42other') }) }
-        (Resolve-YurunaPoolForHost -Configuration $configuration -HostID $script:TestHostID).poolId | Should -Be 'p1'
+        $configuration = @{ pools = @(@{ poolID = 'p1'; members = @($script:TestHostID, '42other') }) }
+        (Resolve-YurunaPoolForHost -Configuration $configuration -HostID $script:TestHostID).poolID | Should -Be 'p1'
     }
-    It 'matches a structured member carrying a hostId key' {
-        $configuration = @{ pools = @(@{ poolId = 'p2'; members = @(@{ hostId = $script:TestHostID; name = 'n' }) }) }
-        (Resolve-YurunaPoolForHost -Configuration $configuration -HostID $script:TestHostID).poolId | Should -Be 'p2'
+    It 'matches a structured member carrying a hostID key' {
+        $configuration = @{ pools = @(@{ poolID = 'p2'; members = @(@{ hostID = $script:TestHostID; name = 'n' }) }) }
+        (Resolve-YurunaPoolForHost -Configuration $configuration -HostID $script:TestHostID).poolID | Should -Be 'p2'
     }
     It 'matches a structured member carrying a name key' {
-        $configuration = @{ pools = @(@{ poolId = 'p3'; members = @(@{ name = $script:TestHostID }) }) }
-        (Resolve-YurunaPoolForHost -Configuration $configuration -HostID $script:TestHostID).poolId | Should -Be 'p3'
+        $configuration = @{ pools = @(@{ poolID = 'p3'; members = @(@{ name = $script:TestHostID }) }) }
+        (Resolve-YurunaPoolForHost -Configuration $configuration -HostID $script:TestHostID).poolID | Should -Be 'p3'
     }
     It 'does NOT match a differently-cased member (ordinal-exact identity)' {
-        $configuration = @{ pools = @(@{ poolId = 'p4'; members = @($script:TestHostID.ToUpper()) }) }
+        $configuration = @{ pools = @(@{ poolID = 'p4'; members = @($script:TestHostID.ToUpper()) }) }
         Resolve-YurunaPoolForHost -Configuration $configuration -HostID $script:TestHostID | Should -BeNullOrEmpty
     }
     It 'returns $null when no member matches' {
-        $configuration = @{ pools = @(@{ poolId = 'p5'; members = @('42someoneelse') }) }
+        $configuration = @{ pools = @(@{ poolID = 'p5'; members = @('42someoneelse') }) }
         Resolve-YurunaPoolForHost -Configuration $configuration -HostID $script:TestHostID | Should -BeNullOrEmpty
     }
 }
 
 Describe 'Test-PoolConfigurationHasMember distinguishes populated from empty membership' {
     It 'is true when a pool lists at least one member' {
-        (Test-PoolConfigurationHasMember -Configuration @{ pools = @(@{ poolId = 'p'; members = @('42x') }) }) | Should -Be $true
+        (Test-PoolConfigurationHasMember -Configuration @{ pools = @(@{ poolID = 'p'; members = @('42x') }) }) | Should -Be $true
     }
     It 'is false when every pool has an empty members list' {
-        (Test-PoolConfigurationHasMember -Configuration @{ pools = @(@{ poolId = 'p'; members = @() }) }) | Should -Be $false
+        (Test-PoolConfigurationHasMember -Configuration @{ pools = @(@{ poolID = 'p'; members = @() }) }) | Should -Be $false
     }
     It 'is false when the configuration has no pools' {
         (Test-PoolConfigurationHasMember -Configuration @{ }) | Should -Be $false

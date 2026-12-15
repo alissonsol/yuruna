@@ -8,7 +8,7 @@
       "commands": [
         {
           "source": "candidate",
-          "path": "tools/Test-GitMirrorNativeService.ps1",
+          "path": "tools/Invoke-GitMirrorServiceTest.ps1",
           "arguments": ["-Repository", "${MirrorRepository}", "-OutputPath", "${ServiceEvidencePath}", "-DisposableTarget"],
           "timeoutSeconds": 240
         }

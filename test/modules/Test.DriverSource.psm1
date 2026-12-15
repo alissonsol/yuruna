@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42accc6c-6914-4c57-a2a1-9768c3dc7bd0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
 
 $script:DriverNames = @('macos.utm', 'ubuntu.kvm', 'windows.hyper-v')
 # The one form a driver uses to load a part: a whole line, at module level.
-$script:PartLinePattern = '^\. \(Join-Path \$PSScriptRoot ''(Yuruna\.Host\.[A-Za-z]+\.ps1)''\)\s*$'
+$script:PartLinePattern = '^\. \(Join-Path \$PSScriptRoot ''(Import-[A-Za-z]+Helper\.ps1)''\)\s*$'
 
 function Get-YurunaDriverRepoRoot {
     [CmdletBinding()]

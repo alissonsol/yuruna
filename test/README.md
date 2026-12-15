@@ -25,9 +25,9 @@ upload behavior and limits.
 ## Where the scripts are
 
 `test/` itself holds only the seven commands reached for daily --
-`Start-TestRunner.ps1`, `Invoke-TestProject.ps1`, `Debug-TestSequence.ps1`,
-`Test-Config.ps1`, `Test-CachingProxyService.ps1`,
-`New-LocalTestUser.ps1`, `Remove-TestVMFiles.ps1`. Everything else is grouped
+`Start-TestRunner.ps1`, `Invoke-ProjectCycle.ps1`, `Debug-TestSequence.ps1`,
+`Test-RunnerConfig.ps1`, `Test-CachingProxy.ps1`,
+`New-LocalTestUser.ps1`, `Remove-TestVM.ps1`. Everything else is grouped
 by what it acts on:
 
 | Folder | Holds |
@@ -52,14 +52,14 @@ Windows requires elevation; macOS does not.
 ## Host setup
 
 Four host-neutral entry points. Each detects the host and runs that host's
-copy of the script from `host/<host type>/`, so the same command works on
+copy of the script from `host/<host platform>/`, so the same command works on
 every host:
 
 ```
 pwsh test/lab/Enable-TestAutomation.ps1                        # prepare this host for unattended runs
 pwsh test/lab/Disable-TestAutomation.ps1                       # ... and put those host settings back
 pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host> # copy another pool host's test.config.yml
-pwsh test/lab/Remove-OrphanedVMFiles.ps1                       # delete files left by VMs that are already gone
+pwsh test/lab/Remove-OrphanedVMArtifact.ps1                    # delete files left by VMs that are already gone
 ```
 
 Arguments (`-WhatIf` among them) are forwarded to the per-host script, which
@@ -70,12 +70,12 @@ owns the behavior and documents it:
 `Enable-TestAutomation` and `Sync-HostConfiguration` must be run from an
 elevated PowerShell.
 
-`Remove-OrphanedVMFiles` only sweeps files whose VM is already gone. To stop
-and unregister the test VMs *and* sweep, use `pwsh test/Remove-TestVMFiles.ps1`.
+`Remove-OrphanedVMArtifact` only sweeps files whose VM is already gone. To stop
+and unregister the test VMs *and* sweep, use `pwsh test/Remove-TestVM.ps1`.
 
 ## Configuration
 
-Run `pwsh test/Test-Config.ps1` from the checkout root to create the
+Run `pwsh test/Test-RunnerConfig.ps1` from the checkout root to create the
 owner-only current copy. Edit `config/current/test.config.yml` to configure
 this host.
 
@@ -93,7 +93,7 @@ Which guests run, and in what order, comes from the `sequences:` list in
 Either way any `guest.<name>` is valid as long as
 `host/<short-host>/<guestKey>/` exists on the current host -- the runner
 discovers guests by folder, not a hard-coded list. Adding a new guest = creating
-the folder with `Get-Image.ps1` + `New-VM.ps1`; no harness code change.
+the folder with `Initialize-GuestImage.ps1` + `New-GuestVM.ps1`; no harness code change.
 
 ### Notifications (Resend)
 
@@ -111,8 +111,8 @@ the folder with `Get-Image.ps1` + `New-VM.ps1`; no harness code change.
 ### Validate
 
 ```
-pwsh test/Test-Config.ps1            # Live notification send
-pwsh test/Test-Config.ps1 -SkipSend  # Skip the send
+pwsh test/Test-RunnerConfig.ps1            # Live notification send
+pwsh test/Test-RunnerConfig.ps1 -SkipSend  # Skip the send
 ```
 
 Each check prints `[PASS]`, `[WARN]`, or `[FAIL]`.
@@ -143,7 +143,7 @@ pwsh test/Start-TestRunner.ps1                       # default
 pwsh test/Start-TestRunner.ps1 -NoGitPull            # dev mode
 pwsh test/Start-TestRunner.ps1 -NoHostService      # headless
 pwsh test/Start-TestRunner.ps1 -CycleDelaySeconds 60
-pwsh test/Start-TestRunner.ps1 -logLevel Debug
+pwsh test/Start-TestRunner.ps1 -LogLevel Debug
 ```
 
 `logLevel` (Error|Warning|Information|Verbose|Debug) controls which
@@ -169,7 +169,7 @@ and assign already-developed test sequences to it, see the operator guide
   cycle planner. Full architecture: [Test Modules](modules/README.md).
   Action reference + per-host
   [Yuruna.Host](../host) contract notes (snapshot + rename behavior,
-  screen I/O divergence): [Sequence actions and host contracts](../docs/test-sequences.md).
+  screen I/O divergence): [Actions and host contracts](../docs/test-sequences.md).
 
 ## Logging
 
@@ -185,6 +185,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

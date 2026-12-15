@@ -21,12 +21,12 @@ class PesterSelection(unittest.TestCase):
             suite = root / 'fixture.ps1'
             suite.write_text("Describe 'native fixture' { It 'passes' { 1 | Should -Be 1 } }")
             result = root / 'result.xml'
-            command = ['pwsh', '-NoProfile', '-File', str(ROOT / 'tools/_InvokeOneSuite.ps1'), '-Suite', str(suite), '-Xml', str(result)]
+            command = ['pwsh', '-NoProfile', '-File', str(ROOT / 'tools/Invoke-SingleTestSuite.ps1'), '-Suite', str(suite), '-Xml', str(result)]
             run = subprocess.run(command, env={**os.environ, 'PSModulePath': str(root) + os.pathsep + module_path}, capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertTrue(result.exists())
             result.unlink()
-            expression = f"$env:PSModulePath='{root}'; & '{ROOT}/tools/_InvokeOneSuite.ps1' -Suite '{suite}' -Xml '{result}'; exit $LASTEXITCODE"
+            expression = f"$env:PSModulePath='{root}'; & '{ROOT}/tools/Invoke-SingleTestSuite.ps1' -Suite '{suite}' -Xml '{result}'; exit $LASTEXITCODE"
             run = subprocess.run(['pwsh', '-NoProfile', '-Command', expression], capture_output=True, text=True)
             self.assertNotEqual(run.returncode, 0)
             self.assertIn('Pester 6.x is required', run.stdout + run.stderr)

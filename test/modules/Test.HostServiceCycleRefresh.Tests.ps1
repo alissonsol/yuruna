@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 423f54e6-56bb-471f-b619-23c0a5564178
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -46,7 +46,7 @@ BeforeAll {
 
 Describe 'the per-cycle host-service refresh no longer forces a relaunch' {
     It 'binds no Start-YurunaHostServiceIfEnabled call to -Restart' {
-        $ast = Get-YurunaTestFileAst -Path (Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1')
+        $ast = Get-YurunaTestFileAst -Path (Join-Path $PSScriptRoot 'Test.InnerRunner.psm1')
         $calls = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Start-YurunaHostServiceIfEnabled' }, $true))
         $calls.Count | Should -BeGreaterThan 0
         foreach ($call in $calls) {
@@ -61,7 +61,7 @@ Describe 'the launcher still relaunches on stale code or a dead server, which is
         $text | Should -Match ([regex]::Escape('if ($currentSha -and $persistedSha -and ($currentSha -eq $persistedSha))'))
     }
     It 'still imports Test.Config.psm1, so an operator edit to test.config.yml needs no restart either' {
-        $text = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'test/service/Invoke-HostServiceRuntime.ps1')
+        $text = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'test/service/Start-HostServiceListener.ps1')
         $text | Should -Match "Import-Module \(Join-Path .*RepoRoot 'test/modules/Test\.Config\.psm1'\)"
     }
 }
@@ -74,7 +74,7 @@ Describe 'the other two callers keep their own relaunch flags' {
         Test-CommandBindsSwitch -Command $calls[0] -Name 'Restart' | Should -BeTrue
     }
     It 'the startup path still omits -Restart' {
-        $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot 'test/modules/Invoke-TestRunnerInnerLoop.ps1')
+        $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot 'test/modules/Invoke-InnerRunner.ps1')
         $calls = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Start-YurunaHostServiceIfEnabled' }, $true))
         $calls.Count | Should -Be 1
         Test-CommandBindsSwitch -Command $calls[0] -Name 'Restart' | Should -BeFalse

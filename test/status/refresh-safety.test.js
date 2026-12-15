@@ -57,6 +57,29 @@ async function delayedRefresh() {
   await settle();
   assert.strictEqual(reads, initialReads + 2, 'completed and failed renders both permit the next refresh');
 }
+async function partialCoverage() {
+  const env = fixture();
+  const current = JSON.parse(JSON.stringify(statusDoc));
+  current.overallStatus = 'pass';
+  current.degraded = true;
+  current.quarantinedGuestCount = 1;
+  current.guests[0].status = 'pass';
+  current.guests.push({guestKey:'guest.windows.11', status:'skipped', quarantined:true, steps:[]});
+  current.history = [
+    {overallStatus:'pass', degraded:true, quarantinedGuestCount:1},
+    {overallStatus:'fail', quarantinedGuestCount:2}
+  ];
+  env.update(current);
+  env.boot();
+  await settle();
+  const label = count => env.box.YurunaI18n.t('status.partial_coverage', {count});
+  assert.strictEqual(env.byId['banner-text'].textContent, label(1));
+  assert.ok(env.byId['cycle-timestamp'].innerHTML.includes(label(1)), 'current pass lacks the quarantine count');
+  const rows = env.byId['history-body'].innerHTML.split('</tr>');
+  assert.ok(rows[0].includes(label(1)), 'partial pass lost its coverage in history');
+  assert.ok(rows[1].includes('badge fail') && !rows[1].includes(label(2)), 'a failed cycle keeps its verdict');
+}
+
 async function latestHeldSnapshot() {
   const env = fixture();
   const list = env.byId['sequence-list'];
@@ -126,6 +149,6 @@ function configurationInputSafety() {
   keydown({key: 'Escape', stopPropagation() {}});
   assert.strictEqual(discarded, 1);
 }
-Promise.resolve().then(delayedRefresh).then(latestHeldSnapshot).then(configurationInputSafety).then(() => {
+Promise.resolve().then(delayedRefresh).then(partialCoverage).then(latestHeldSnapshot).then(configurationInputSafety).then(() => {
   console.log('PASS: status refresh exclusion, latest held repaint, Continue wiring, Escape and enum safety');
 }).catch(error => { console.error(error.stack); process.exitCode = 1; });

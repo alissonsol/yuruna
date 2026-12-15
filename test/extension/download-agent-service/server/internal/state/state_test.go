@@ -32,7 +32,7 @@ func TestRecordAppendsOneJSONLineAndRefreshesStatus(t *testing.T) {
 	now := time.Now()
 	s.Record(now, AuditEntry{
 		AtUTC: now.UTC().Format(time.RFC3339), Action: "delete",
-		HostType: "ubuntu.kvm", ImageKey: "guest.ubuntu.server.26", Arch: "amd64", Variant: "stable",
+		HostPlatform: "ubuntu.kvm", ImageKey: "guest.ubuntu.server.26", Arch: "amd64", Variant: "stable",
 		Outcome: "ok",
 	})
 	s.Record(now, AuditEntry{AtUTC: now.UTC().Format(time.RFC3339), Action: "prune", Outcome: "ok"})
@@ -74,7 +74,7 @@ func TestTargetCarriesTheFullIdentity(t *testing.T) {
 	dir := t.TempDir()
 	s := New(dir, "agent-a", time.Now())
 	s.Record(time.Now(), AuditEntry{
-		Action: "refresh", HostType: "macos.utm", ImageKey: "ubuntu.extension.26",
+		Action: "refresh", HostPlatform: "macos.utm", ImageKey: "ubuntu.extension.26",
 		Arch: "arm64", Variant: "stable", Outcome: "ok",
 	})
 	if got := s.Health().LastTarget; got != "macos.utm/ubuntu.extension.26/arm64/stable" {

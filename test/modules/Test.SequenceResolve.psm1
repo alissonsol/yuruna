@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42eb20ad-6a27-430a-ba01-796c50a077ed
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -274,7 +274,7 @@ function Get-FlatSequenceCandidate {
 .PARAMETER Name
     Sequence basename without extension, e.g. "workload.guest.ubuntu.server.24"
     or "workload.guest.ubuntu.server.24.ssh".
-.PARAMETER HostType
+.PARAMETER HostPlatform
     Optional. When supplied, host-specific variants (<Name>.<host-short>.yml)
     are tried before the unsuffixed file.
 .PARAMETER RepoRoot
@@ -285,15 +285,15 @@ function Resolve-SequencePath {
     param(
         [Parameter(Mandatory)][string]$SequencesDir,
         [Parameter(Mandatory)][string]$Name,
-        [string]$HostType,
+        [string]$HostPlatform,
         [string]$RepoRoot
     )
-    # When a HostType is provided, prefer a host-specific sequence file
-    # (filename suffix == HostType minus the 'host.' prefix). This lets a single
-    # GuestKey ship divergent sequences across hosts. When $HostType is
+    # When a HostPlatform is provided, prefer a host-specific sequence file
+    # (filename suffix == HostPlatform minus the 'host.' prefix). This lets a single
+    # GuestKey ship divergent sequences across hosts. When $HostPlatform is
     # null/empty the host-specific candidate is skipped.
     $hostShort = $null
-    if ($HostType) { $hostShort = $HostType -replace '^host\.','' }
+    if ($HostPlatform) { $hostShort = $HostPlatform -replace '^host\.','' }
 
     # Default RepoRoot to parent of SequencesDir's parent (test/sequences -> test -> repo).
     if (-not $RepoRoot) {
@@ -331,11 +331,11 @@ function Get-SequenceSearchPath {
     param(
         [Parameter(Mandatory)][string]$SequencesDir,
         [Parameter(Mandatory)][string]$Name,
-        [string]$HostType,
+        [string]$HostPlatform,
         [string]$RepoRoot
     )
     $hostShort = $null
-    if ($HostType) { $hostShort = $HostType -replace '^host\.','' }
+    if ($HostPlatform) { $hostShort = $HostPlatform -replace '^host\.','' }
     if (-not $RepoRoot) {
         $maybeTest = Split-Path -Parent $SequencesDir
         if ($maybeTest) { $RepoRoot = Split-Path -Parent $maybeTest }
@@ -412,7 +412,7 @@ function Get-StepLeadAction {
 }
 
 function Test-StepListNeedsExpansion {
-    # True when $Steps (or a nested retry.steps / stepsAfterVmRestart list) holds
+    # True when $Steps (or a nested retry.steps / stepsAfterVMRestart list) holds
     # an entry that is not a plain action step: a `{snippet: ...}`, a sentence
     # (`step:`), an entry without `action`, or one that is not a map. Lets
     # Read-SequenceFile skip the clone-and-expand path entirely for a sequence of
@@ -424,7 +424,7 @@ function Test-StepListNeedsExpansion {
         if ($s -isnot [System.Collections.IDictionary]) { return $true }
         if ($s.Contains('snippet') -or $s.Contains('step') -or -not $s.Contains('action')) { return $true }
         if ($s.Contains('steps') -and (Test-StepListNeedsExpansion $s['steps'])) { return $true }
-        if ($s.Contains('stepsAfterVmRestart') -and (Test-StepListNeedsExpansion $s['stepsAfterVmRestart'])) { return $true }
+        if ($s.Contains('stepsAfterVMRestart') -and (Test-StepListNeedsExpansion $s['stepsAfterVMRestart'])) { return $true }
     }
     return $false
 }
@@ -587,7 +587,7 @@ function Get-SequencePhraseLibrary {
     return (Get-StepPhraseLibrary -Source $source)
 }
 
-function Assert-SentenceStepForm {
+function Assert-StepSentence {
     <#
     .SYNOPSIS
         Refuses a step sentence whose keys or values the schema would refuse.
@@ -683,7 +683,7 @@ function Expand-StepList {
             if (-not $Phrase.Allowed) {
                 throw (New-SequencePlannerException -Key 'runner.step_sentence_invalid' -Arguments @{ location = "$location"; reason = 'not-guest-sequence'; detail = 'guestPrerequisites' })
             }
-            Assert-SentenceStepForm -Step $step -Location $location
+            Assert-StepSentence -Step $step -Location $location
             if ($null -eq $Phrase.Library) { $Phrase.Library = Get-SequencePhraseLibrary -SequencePath $SeqPath }
             $resolveArgument = @{
                 Sentence       = [string]$step['step']
@@ -696,11 +696,11 @@ function Expand-StepList {
             if ($step.Contains('descriptionLocalized')) { $resolveArgument.DescriptionLocalized = $step['descriptionLocalized'] }
             foreach ($generated in @(Resolve-StepPhrase @resolveArgument)) { [void]$out.Add($generated) }
         }
-        elseif ($step.Contains('steps') -or $step.Contains('stepsAfterVmRestart')) {
+        elseif ($step.Contains('steps') -or $step.Contains('stepsAfterVMRestart')) {
             $clone = [ordered]@{}
             foreach ($k in $step.Keys) {
                 if ($k -eq 'steps') { $clone['steps'] = @(Expand-StepList -Steps $step['steps'] -Map $Map -Visiting $Visiting -SeqPath $SeqPath -Depth ($Depth + 1) -Trail "$Trail[$position].steps" -Phrase $Phrase) }
-                elseif ($k -eq 'stepsAfterVmRestart') { $clone['stepsAfterVmRestart'] = @(Expand-StepList -Steps $step['stepsAfterVmRestart'] -Map $Map -Visiting $Visiting -SeqPath $SeqPath -Depth ($Depth + 1) -Trail "$Trail[$position].stepsAfterVmRestart" -Phrase $Phrase) }
+                elseif ($k -eq 'stepsAfterVMRestart') { $clone['stepsAfterVMRestart'] = @(Expand-StepList -Steps $step['stepsAfterVMRestart'] -Map $Map -Visiting $Visiting -SeqPath $SeqPath -Depth ($Depth + 1) -Trail "$Trail[$position].stepsAfterVMRestart" -Phrase $Phrase) }
                 else                { $clone[$k] = Copy-YamlNode $step[$k] }
             }
             [void]$out.Add($clone)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42bc0769-be96-4f3c-b97b-00bf8860751f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,12 +23,12 @@
 .DESCRIPTION
     ConvertTo-LowerHex lives in test/modules/Test.Hash.psm1 (a stateless leaf so a
     -Force re-import is a no-op). Test.Config (content-hash cache key + snapshot-slot
-    filename), Test.Perf (sidecar tag), and Test.OcrEngine (source-hash key) each
+    filename), Test.Performance (sidecar tag), and Test.OcrEngine (source-hash key) each
     import Test.Hash and delegate the byte[] -> hex encode instead of open-coding the
     BitConverter::ToString -> replace '-' -> ToLowerInvariant idiom. These AST/source
     guards assert: the helper is defined + exported once in Test.Hash with a single
     raw BitConverter::ToString; Test.Config no longer defines it, imports Test.Hash,
-    and both its hash sites delegate the right bytes; and Test.Perf / Test.OcrEngine
+    and both its hash sites delegate the right bytes; and Test.Performance / Test.OcrEngine
     import Test.Hash and call the shared converter. AST/source-only -- no module
     import, no file system. The throw-based Assert-True helper is script-scoped so this
     runs under Pester 6.x.
@@ -40,7 +40,7 @@ $repoRoot   = (Resolve-Path (Join-Path -Path $here -ChildPath '..' -AdditionalCh
 $modulesDir = Join-Path $repoRoot 'test/modules'
 $script:hashPath   = Join-Path $modulesDir 'Test.Hash.psm1'
 $configPath = Join-Path $modulesDir 'Test.Config.psm1'
-$script:perfPath   = Join-Path $modulesDir 'Test.Perf.psm1'
+$script:perfPath   = Join-Path $modulesDir 'Test.Performance.psm1'
 $script:ocrPath    = Join-Path $modulesDir 'Test.OcrEngine.psm1'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
@@ -130,13 +130,13 @@ Describe 'config-hash -- Test.Config delegates to the shared converter' {
     }
 }
 
-Describe 'config-hash -- Test.Perf and Test.OcrEngine delegate to the shared converter' {
-    It 'Test.Perf imports Test.Hash and its sidecar tag converts via ConvertTo-LowerHex' {
+Describe 'config-hash -- Test.Performance and Test.OcrEngine delegate to the shared converter' {
+    It 'Test.Performance imports Test.Hash and its sidecar tag converts via ConvertTo-LowerHex' {
         $src = Get-Content -LiteralPath $script:perfPath -Raw
-        Assert-True ($src -match 'Import-Module[^\n]*Test\.Hash\.psm1') 'Test.Perf must import Test.Hash'
+        Assert-True ($src -match 'Import-Module[^\n]*Test\.Hash\.psm1') 'Test.Performance must import Test.Hash'
         $perfAst = Get-ModuleAst -Path $script:perfPath
-        Assert-True (Test-AstCallsCommand -Ast $perfAst -CommandName 'ConvertTo-LowerHex') 'Test.Perf must use the shared converter'
-        Assert-True ((Get-BitConverterToStringCount -Ast $perfAst) -eq 0) 'Test.Perf should not open-code the encode'
+        Assert-True (Test-AstCallsCommand -Ast $perfAst -CommandName 'ConvertTo-LowerHex') 'Test.Performance must use the shared converter'
+        Assert-True ((Get-BitConverterToStringCount -Ast $perfAst) -eq 0) 'Test.Performance should not open-code the encode'
     }
     It 'Test.OcrEngine imports Test.Hash and Get-OcrSourceHashKey converts via ConvertTo-LowerHex' {
         $src = Get-Content -LiteralPath $script:ocrPath -Raw

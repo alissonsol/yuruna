@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 424389c7-e56a-4c48-9b73-1d24e21c6aa1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,7 +42,7 @@ BeforeAll {
 $here = Split-Path -Parent $PSCommandPath
 Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $here 'Test.SingleFlightLock.psm1') -Force -Global -DisableNameChecking
-Import-Module (Join-Path $here 'Test.StatusControlRoute.psm1') -Force -Global -DisableNameChecking
+Import-Module (Join-Path $here 'Test.HostControlRoute.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $here 'Test.SingleInstance.psm1') -Global -DisableNameChecking
 
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
@@ -103,8 +103,8 @@ Describe 'the non-destructive start reaches no destructive call' {
     }
 
     It 'keeps every stop, takeover, sweep, rewrite, elevation and unbounded native call behind a Normal-only condition' {
-        $destructive = @('Stop-Process', 'Resolve-PortOrphan', 'Add-PortMap', 'Remove-PortMap', 'Set-YurunaStatusFirewallRule',
-            'git', 'hostname', 'sudo', 'Initialize-YurunaHost', 'Enter-CachingProxyServiceLock', 'Test-CachingProxyServiceAvailable')
+        $destructive = @('Stop-Process', 'Resolve-PortOrphan', 'Add-PortForwarding', 'Remove-PortForwarding', 'Set-YurunaStatusFirewallRule',
+            'git', 'hostname', 'sudo', 'Initialize-YurunaHost', 'Enter-CachingProxyLock', 'Resolve-CachingProxyUrl')
         $findings = @()
         $visited = @{}
         $commands = $script:ParentAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true)
@@ -126,7 +126,7 @@ Describe 'the non-destructive start reaches no destructive call' {
                 if (-not (Test-NonDestructiveGuarded -Node $member)) { $findings += "line $($member.Extent.StartLineNumber): $text" }
             }
         }
-        foreach ($name in @('Stop-Process', 'Resolve-PortOrphan', 'Add-PortMap', 'Remove-PortMap', 'Set-YurunaStatusFirewallRule', 'git', 'hostname', 'sudo')) {
+        foreach ($name in @('Stop-Process', 'Resolve-PortOrphan', 'Add-PortForwarding', 'Remove-PortForwarding', 'Set-YurunaStatusFirewallRule', 'git', 'hostname', 'sudo')) {
             Assert-True ($visited[$name] -ge 1) "the scan found no $name call, so it proves nothing about it"
         }
         Assert-NoFinding $findings 'a call the non-destructive start must never make is reachable in that mode'
@@ -250,7 +250,7 @@ Describe 'the non-destructive start in its own process' {
             throw 'no free TCP port between 20000 and 29999'
         }
 
-        function Invoke-NonDestructiveStart {
+        function Invoke-NonDestructiveHostFixture {
             <#
             .SYNOPSIS
                 Run the launcher as its own process under the scratch HOME and runtime.
@@ -314,7 +314,7 @@ Describe 'the non-destructive start in its own process' {
             $holder.ExclusiveAddressUse = $true
             $holder.Start()
             $before = Get-RuntimeSnapshot -Scratch $scratch
-            $run = Invoke-NonDestructiveStart -Scratch $scratch -Argument (Get-NonDestructiveArgument -Scratch $scratch -Port $port)
+            $run = Invoke-NonDestructiveHostFixture -Scratch $scratch -Argument (Get-NonDestructiveArgument -Scratch $scratch -Port $port)
             Assert-Equal 2 $run.ExitCode "unexpected exit: $($run.Output)"
             $expectedOutcome = if ($IsWindows -and $run.Result.outcome -eq 'port-privilege-required') { 'port-privilege-required' } else { 'port-conflict' }
             Assert-StringEqual $expectedOutcome $run.Result.outcome
@@ -368,17 +368,17 @@ Describe 'the non-destructive start in its own process' {
                 [IO.File]::WriteAllText($leasePath, ($record | ConvertTo-Json -Compress))
             }
             & $writeLease 'busy' 30000
-            $full = Invoke-NonDestructiveStart -Scratch $scratch -Argument @('-Port', "$port")
+            $full = Invoke-NonDestructiveHostFixture -Scratch $scratch -Argument @('-Port', "$port")
             Assert-Equal 0 $full.ExitCode "unexpected exit: $($full.Output)"
             Assert-True ($full.Output -match 'archive/fixture\.zip') "the start names the request the listener is serving: $($full.Output)"
             Assert-False $standIn.HasExited 'a full start leaves a listener that is serving a request running'
-            $busy = Invoke-NonDestructiveStart -Scratch $scratch -Argument ((Get-NonDestructiveArgument -Scratch $scratch -Port $port) + '-ReplaceWedged')
+            $busy = Invoke-NonDestructiveHostFixture -Scratch $scratch -Argument ((Get-NonDestructiveArgument -Scratch $scratch -Port $port) + '-ReplaceWedged')
             Assert-Equal 2 $busy.ExitCode "unexpected exit: $($busy.Output)"
             Assert-StringEqual 'existing-unresponsive' $busy.Result.outcome
             Assert-StringEqual 'lease-busy' $busy.Result.reason
             Assert-False $standIn.HasExited 'a busy listener is not replaced'
             & $writeLease 'idle' 200000
-            $replaced = Invoke-NonDestructiveStart -Scratch $scratch -Argument ((Get-NonDestructiveArgument -Scratch $scratch -Port $port -DeadlineMs 45000) + '-ReplaceWedged')
+            $replaced = Invoke-NonDestructiveHostFixture -Scratch $scratch -Argument ((Get-NonDestructiveArgument -Scratch $scratch -Port $port -DeadlineMs 45000) + '-ReplaceWedged')
             if ($replaced.Result.outcome -eq 'port-privilege-required') {
                 Assert-True $IsWindows 'wildcard URL reservations are a Windows privilege boundary'
             } else {
@@ -396,7 +396,7 @@ Describe 'the non-destructive start in its own process' {
             # launched; the scratch pidfile names it once its command line
             # proves it runs this test's launcher.
             if (-not $listenerProcess) {
-                $ownership = Get-StatusServerOwnership -PidFile (Join-Path $scratch.Runtime 'server.pid') -ExpectedScriptPath (Join-Path $scratch.Runtime '.host-service.ps1')
+                $ownership = Get-HostServiceOwnership -PidFile (Join-Path $scratch.Runtime 'server.pid') -ExpectedScriptPath (Join-Path $scratch.Runtime '.host-service.ps1')
                 if ($ownership.State -eq 'AliveOwned' -and $ownership.Reason -eq 'command-line') { $listenerProcess = Get-Process -ID $ownership.Pid -ErrorAction SilentlyContinue }
             }
             if ($listenerProcess) { try { $listenerProcess.Kill(); [void]$listenerProcess.WaitForExit(5000) } catch { $null = $_ } }
@@ -432,7 +432,7 @@ while (`$listener.IsListening) {
             Assert-True $ready 'the stand-in server never answered'
             [IO.File]::WriteAllText((Join-Path $scratch.Runtime 'server.pid'), [string]$standIn.Id)
             $before = Get-RuntimeSnapshot -Scratch $scratch
-            $run = Invoke-NonDestructiveStart -Scratch $scratch -Argument (Get-NonDestructiveArgument -Scratch $scratch -Port $port)
+            $run = Invoke-NonDestructiveHostFixture -Scratch $scratch -Argument (Get-NonDestructiveArgument -Scratch $scratch -Port $port)
             Assert-Equal 0 $run.ExitCode "unexpected exit: $($run.Output)"
             Assert-StringEqual 'existing-ready' $run.Result.outcome
             Assert-StringEqual 'command-line' $run.Result.reason 'the process-identity classifier ran and the command line confirmed the owner'
@@ -455,7 +455,7 @@ while (`$listener.IsListening) {
         $scratch = New-NonDestructiveScratch
         try {
             [IO.File]::WriteAllText((Join-Path $scratch.Runtime 'server.pid'), 'garbage')
-            $run = Invoke-NonDestructiveStart -Scratch $scratch -Argument (Get-NonDestructiveArgument -Scratch $scratch -Port (Get-FreePort))
+            $run = Invoke-NonDestructiveHostFixture -Scratch $scratch -Argument (Get-NonDestructiveArgument -Scratch $scratch -Port (Get-FreePort))
             Assert-Equal 2 $run.ExitCode "unexpected exit: $($run.Output)"
             Assert-StringEqual 'unknown-owner' $run.Result.outcome
             Assert-StringEqual 'garbage' ([IO.File]::ReadAllText((Join-Path $scratch.Runtime 'server.pid'))) 'an unidentified pidfile is never removed'
@@ -473,7 +473,7 @@ while (`$listener.IsListening) {
             # address beacon from announcing this temporary port to a pool.
             $beaconLock = [IO.File]::Open((Join-Path $scratch.Runtime 'hostaddress.beacon.lock'),
                 [IO.FileMode]::CreateNew, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
-            $run = Invoke-NonDestructiveStart -Scratch $scratch -Argument (Get-NonDestructiveArgument -Scratch $scratch -Port $port -DeadlineMs 45000)
+            $run = Invoke-NonDestructiveHostFixture -Scratch $scratch -Argument (Get-NonDestructiveArgument -Scratch $scratch -Port $port -DeadlineMs 45000)
             if ($run.Result.outcome -eq 'port-privilege-required') {
                 Assert-True $IsWindows 'wildcard URL reservations are a Windows privilege boundary'
                 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -497,7 +497,7 @@ while (`$listener.IsListening) {
                 $control = Invoke-RestMethod -Uri "http://localhost:$port/control/control-status" -TimeoutSec 5
                 Assert-NotNull $control.repair 'the generated listener serves the repair capability'
                 [IO.File]::WriteAllText((Join-Path $scratch.Runtime 'server.sha'), 'older-checkout')
-                $again = Invoke-NonDestructiveStart -Scratch $scratch -Argument (Get-NonDestructiveArgument -Scratch $scratch -Port $port)
+                $again = Invoke-NonDestructiveHostFixture -Scratch $scratch -Argument (Get-NonDestructiveArgument -Scratch $scratch -Port $port)
                 Assert-Equal 0 $again.ExitCode "unexpected second exit: $($again.Output)"
                 Assert-StringEqual 'existing-ready' $again.Result.outcome
                 Assert-Equal $listenerProcess.Id $again.Result.pid 'a changed commit never replaces the live listener'
@@ -514,7 +514,7 @@ while (`$listener.IsListening) {
             # A failed outcome assertion must still release a listener that
             # started. Trust the scratch pidfile only after its live command
             # line and start time identify this test's generated script.
-            $ownership = Get-StatusServerOwnership -PidFile (Join-Path $scratch.Runtime 'server.pid') `
+            $ownership = Get-HostServiceOwnership -PidFile (Join-Path $scratch.Runtime 'server.pid') `
                 -ExpectedScriptPath (Join-Path $scratch.Runtime '.host-service.ps1')
             if ($ownership.State -eq 'AliveOwned' -and $ownership.Reason -eq 'command-line') {
                 $candidate = Get-Process -ID $ownership.Pid -ErrorAction SilentlyContinue
@@ -544,7 +544,7 @@ while (`$listener.IsListening) {
             $held = Enter-YurunaSingleFlightLock -Path $lockPath.Path
             Assert-True $held.Held "the test could not take the startup lock: $($held.Reason)"
             $watch = [System.Diagnostics.Stopwatch]::StartNew()
-            $run = Invoke-NonDestructiveStart -Scratch $scratch -Argument (Get-NonDestructiveArgument -Scratch $scratch -Port (Get-FreePort))
+            $run = Invoke-NonDestructiveHostFixture -Scratch $scratch -Argument (Get-NonDestructiveArgument -Scratch $scratch -Port (Get-FreePort))
             $watch.Stop()
             Assert-Equal 2 $run.ExitCode "unexpected exit: $($run.Output)"
             Assert-True ($watch.Elapsed.TotalSeconds -lt 15) "admission-busy exceeded its startup bound: $($watch.Elapsed.TotalSeconds)s"
@@ -566,7 +566,7 @@ while (`$listener.IsListening) {
             $held = Enter-YurunaSingleFlightLock -Path $lockPath.Path
             Assert-True $held.Held
             $before = Get-RuntimeSnapshot -Scratch $scratch
-            $run = Invoke-NonDestructiveStart -Scratch $scratch -Argument @('-Port', [string](Get-FreePort))
+            $run = Invoke-NonDestructiveHostFixture -Scratch $scratch -Argument @('-Port', [string](Get-FreePort))
             Assert-True ($run.ExitCode -ne 0) 'a normal start must not proceed without serialization'
             Assert-Match 'held-elsewhere' $run.Output
             Assert-Match 'concurrent start\.' $run.Output
@@ -583,7 +583,7 @@ while (`$listener.IsListening) {
         $scratch = New-NonDestructiveScratch
         try {
             $inside = Join-Path $scratch.Runtime 'result.json'
-            $run = Invoke-NonDestructiveStart -Scratch $scratch -Argument @('-NonDestructive', '-Port', "$(Get-FreePort)", '-ResultPath', $inside)
+            $run = Invoke-NonDestructiveHostFixture -Scratch $scratch -Argument @('-NonDestructive', '-Port', "$(Get-FreePort)", '-ResultPath', $inside)
             Assert-Equal 1 $run.ExitCode "unexpected exit: $($run.Output)"
             Assert-False (Test-Path -LiteralPath $inside) 'no result is written into the served runtime directory'
         } finally { Remove-YurunaTestTempDir $scratch.Root }
@@ -592,7 +592,7 @@ while (`$listener.IsListening) {
     It 'refuses without an owning runtime directory, and says so in its result' {
         $scratch = New-NonDestructiveScratch
         try {
-            $run = Invoke-NonDestructiveStart -Scratch $scratch -NoRuntime -Argument (Get-NonDestructiveArgument -Scratch $scratch -Port (Get-FreePort))
+            $run = Invoke-NonDestructiveHostFixture -Scratch $scratch -NoRuntime -Argument (Get-NonDestructiveArgument -Scratch $scratch -Port (Get-FreePort))
             Assert-Equal 1 $run.ExitCode "unexpected exit: $($run.Output)"
             Assert-StringEqual 'invalid-invocation' $run.Result.outcome
             Assert-StringEqual 'runtime-unresolved' $run.Result.reason
@@ -602,10 +602,10 @@ while (`$listener.IsListening) {
     It 'refuses -NonDestructive with -Restart, and an unknown switch, as binding errors' {
         $scratch = New-NonDestructiveScratch
         try {
-            $both = Invoke-NonDestructiveStart -Scratch $scratch -Argument @('-NonDestructive', '-Restart', '-Port', '1')
+            $both = Invoke-NonDestructiveHostFixture -Scratch $scratch -Argument @('-NonDestructive', '-Restart', '-Port', '1')
             Assert-NotEqual 0 $both.ExitCode
             Assert-Match 'Parameter set cannot be resolved|AmbiguousParameterSet' $both.Output
-            $unknown = Invoke-NonDestructiveStart -Scratch $scratch -Argument @('-NonDestructive', '-Port', '1', '-Bogus')
+            $unknown = Invoke-NonDestructiveHostFixture -Scratch $scratch -Argument @('-NonDestructive', '-Port', '1', '-Bogus')
             Assert-NotEqual 0 $unknown.ExitCode
             Assert-Match 'A parameter cannot be found|NamedParameterNotFound' $unknown.Output
             Assert-Null $unknown.Result 'a refused binding runs nothing'

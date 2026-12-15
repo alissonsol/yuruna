@@ -25,7 +25,7 @@ var crossLanguageRoute = map[string]string{
 	"Status":         "/api/v1/pool-status",
 	"ExtensionHosts": "/api/v1/extension-hosts",
 	"LabToken":       "/api/v1/lab-token",
-	"FrameworkRing":  "/api/v1/framework-ring",
+	"CanaryRing":     "/api/v1/framework-ring",
 }
 
 // TestCrossLanguageRouteNamesPinned fails when a route constant changes value.
@@ -38,7 +38,7 @@ func TestCrossLanguageRouteNamesPinned(t *testing.T) {
 		"Status":         routePoolStatus,
 		"ExtensionHosts": routeExtensionHosts,
 		"LabToken":       routeLabToken,
-		"FrameworkRing":  routeFrameworkRing,
+		"CanaryRing":     routeCanaryRing,
 	}
 	if len(got) != len(crossLanguageRoute) {
 		t.Fatalf("route vector has %d entries, constants cover %d", len(crossLanguageRoute), len(got))
@@ -61,7 +61,7 @@ func TestCrossLanguageRoutesAreRegisteredByConstant(t *testing.T) {
 		t.Fatalf("read main.go: %v", err)
 	}
 	body := string(src)
-	for _, name := range []string{"routeHealth", "routeMetrics", "routePoolStatus", "routeExtensionHosts", "routeLabToken", "routeFrameworkRing"} {
+	for _, name := range []string{"routeHealth", "routeMetrics", "routePoolStatus", "routeExtensionHosts", "routeLabToken", "routeCanaryRing"} {
 		if !strings.Contains(body, "mux.HandleFunc("+name+",") {
 			t.Errorf("no mux registration uses %s; the constant and the served path can now differ", name)
 		}

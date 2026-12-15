@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c69a51-1c69-4dba-ad62-2dda7b368e9c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -170,7 +170,7 @@ function Write-Fail {
     })
 }
 
-function Write-Warn {
+function Write-InstallerWarning {
     <#
     .SYNOPSIS
         Emit and count a warning. Save ordinary warnings when a section is
@@ -368,4 +368,4 @@ function Exit-WithSummary {
     exit $Code
 }
 
-Export-ModuleMember -Function Write-OutputDiagnostic, Write-FailureSidecar, Reset-OutputState, Initialize-OutputState, Get-OutputState, Write-Pass, Write-Fail, Write-Warn, Write-Info, Write-Section, Write-Summary, Exit-WithSummary
+Export-ModuleMember -Function Write-OutputDiagnostic, Write-FailureSidecar, Reset-OutputState, Initialize-OutputState, Get-OutputState, Write-Pass, Write-Fail, Write-InstallerWarning, Write-Info, Write-Section, Write-Summary, Exit-WithSummary

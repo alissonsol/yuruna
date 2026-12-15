@@ -135,7 +135,7 @@ func (p *PoolIndex) DeepScan(from, to time.Time) ([]Item, bool) {
 	return items, partial
 }
 
-// scan walks <stashRoot>/<hostId>/files/yyyy/mm/dd and reads every sidecar
+// scan walks <stashRoot>/<hostID>/files/yyyy/mm/dd and reads every sidecar
 // in an accepted day folder. Directory descent is pruned by the day filter
 // so an out-of-window scan never opens those day folders. The local host's
 // folder is skipped (its records come from the live index).
@@ -304,7 +304,7 @@ func appendDaySidecars(items []Item, dir, hostID string) ([]Item, bool) {
 	return items, false
 }
 
-// looksLikeHostID accepts only hostId-shaped directory names (hex, length
+// looksLikeHostID accepts only hostID-shaped directory names (hex, length
 // >= 16 -- the runtime/host.uuid format). This keeps the dev/local-fallback
 // case (siblings like buffer/, metadata/) from being mis-scanned as hosts.
 func looksLikeHostID(name string) bool {
@@ -352,7 +352,7 @@ type listFilter struct {
 	PathMeta     string // substring
 	ContentClass string
 	Status       string
-	Host         string // facet: "" = all; localHostID or a remote hostId
+	Host         string // facet: "" = all; localHostID or a remote hostID
 	From         time.Time
 	To           time.Time
 }

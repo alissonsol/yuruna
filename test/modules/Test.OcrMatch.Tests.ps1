@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 428a8fea-36e6-48a4-aa62-2004e6035a54
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -258,7 +258,7 @@ Describe 'Test-OcrMatch' {
     # and the full dotted name reaches the console solely in the /etc/issue
     # banner above the prompt -- so a pattern carrying it matches while the
     # banner is on screen and stops the moment it scrolls.
-    It 'a dotted host name stops matching its own login prompt once the banner scrolls' {
+    It 'a dotted hostname stops matching its own login prompt once the banner scrolls' {
         $fqdn = 'test-guest.ubuntu.server.26-01 login:'
         Assert-Equal -Expected $true  -Actual (Test-OcrMatch -Text "Ubuntu 26.04.1 LTS test-guest.ubuntu.server.26-01 tty1`ntest-guest login:" -Pattern $fqdn)
         Assert-Equal -Expected $false -Actual (Test-OcrMatch -Text "[  OK  ] Started Login Service.`ntest-guest login:" -Pattern $fqdn)
@@ -356,7 +356,7 @@ Describe 'Test-CombinedOcrMatch' {
             $env:YURUNA_TEST_OCR_CALLS = "$($env:YURUNA_TEST_OCR_CALLS),unit-fake-a".Trim(',')
             if ($env:YURUNA_TEST_OCR_A -eq '__throw__') { throw 'unit-fake-a: simulated engine failure' }
             $env:YURUNA_TEST_OCR_A
-        } -IsAvailable { $true }
+        } -AvailabilityProbe { $true }
 
         Register-OcrProvider -Name 'unit-fake-b' -Invoke {
             param([string]$ImagePath)
@@ -364,7 +364,7 @@ Describe 'Test-CombinedOcrMatch' {
             $env:YURUNA_TEST_OCR_CALLS = "$($env:YURUNA_TEST_OCR_CALLS),unit-fake-b".Trim(',')
             if ($env:YURUNA_TEST_OCR_B -eq '__throw__') { throw 'unit-fake-b: simulated engine failure' }
             $env:YURUNA_TEST_OCR_B
-        } -IsAvailable { $true }
+        } -AvailabilityProbe { $true }
 
         $env:YURUNA_OCR_ENGINES = 'unit-fake-a,unit-fake-b'
         $env:YURUNA_TEST_OCR_A = 'alpha engine sees the login prompt'
@@ -725,14 +725,14 @@ Describe 'Test-CombinedOcrMatch -FallbackReuse' {
             $null = $ImagePath
             $env:YURUNA_TEST_OCR_CALLS = "$($env:YURUNA_TEST_OCR_CALLS),unit-fake-a".Trim(',')
             $env:YURUNA_TEST_OCR_A
-        } -IsAvailable { $true }
+        } -AvailabilityProbe { $true }
         Register-OcrProvider -Name 'unit-fake-b' -Invoke {
             param([string]$ImagePath)
             $null = $ImagePath
             $env:YURUNA_TEST_OCR_CALLS = "$($env:YURUNA_TEST_OCR_CALLS),unit-fake-b".Trim(',')
             if ($env:YURUNA_TEST_OCR_B_DELAY_MS) { Start-Sleep -Milliseconds ([int]$env:YURUNA_TEST_OCR_B_DELAY_MS) }
             $env:YURUNA_TEST_OCR_B
-        } -IsAvailable { $true }
+        } -AvailabilityProbe { $true }
         function Get-FallbackRunCount { @(($env:YURUNA_TEST_OCR_CALLS -split ',') | Where-Object { $_ -eq 'unit-fake-b' }).Count }
     }
     AfterAll {

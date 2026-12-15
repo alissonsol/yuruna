@@ -86,7 +86,7 @@ function poolState(box, state) {
   box.Y.api = (url, opts) => url === '/api/state' ? Promise.resolve(JSON.parse(JSON.stringify(state))) : api(url, opts);
 }
 async function repositoryColumn() {
-  const pool = {poolId: 'default', poolGuid: '426d17ef0b88426b922180dad1a9e921', displayName: 'Default', members: ['426d17ef0b88426b922180dad1a9e921'],
+  const pool = {poolID: 'default', poolGuid: '426d17ef0b88426b922180dad1a9e921', displayName: 'Default', members: ['426d17ef0b88426b922180dad1a9e921'],
     repositories: {frameworkUrl: 'https://f.test', projectUrl: 'https://p.test'}};
 
   // The boxes show the saved pair, framework over project, and Save waits for a change.
@@ -142,7 +142,7 @@ async function repositoryColumn() {
   fire(rowAction(env, 'set-repositories'), 'click');
   await settle();
   assert.strictEqual(observed.writes.length, 2, 'both empty is a clear');
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(observed.writes[1].opts.body)), {poolId: 'default', frameworkUrl: '', projectUrl: ''});
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(observed.writes[1].opts.body)), {poolID: 'default', frameworkUrl: '', projectUrl: ''});
   assert.ok(/own project/.test(asked[1]), 'a clear says the members go back to their own projects: ' + asked[1]);
 
   // A declined question sends nothing and keeps the text.
@@ -195,7 +195,7 @@ async function repositoryColumn() {
   // The auto-enrollment target pool takes no pair: boxes off, the note, no Save.
   env = load('pools.html', (box, byId) => {
     observed = instrument(box, byId);
-    poolState(box, {ok: true, pools: [Object.assign({}, pool, {repositories: undefined})], autoEnrollment: {enabled: true, targetPoolId: 'default', excluded: []}});
+    poolState(box, {ok: true, pools: [Object.assign({}, pool, {repositories: undefined})], autoEnrollment: {enabled: true, targetPoolID: 'default', excluded: []}});
   });
   await settle();
   boxes = repositoryBoxes(env);
@@ -210,7 +210,7 @@ async function repositoryColumn() {
   env = load('pools.html', (box, byId) => {
     observed = instrument(box, byId);
     box.confirm = question => { clearAsked.push(question); return true; };
-    poolState(box, {ok: true, pools: [pool], autoEnrollment: {enabled: true, targetPoolId: 'default', excluded: []}});
+    poolState(box, {ok: true, pools: [pool], autoEnrollment: {enabled: true, targetPoolID: 'default', excluded: []}});
   });
   await settle();
   boxes = repositoryBoxes(env);
@@ -221,7 +221,7 @@ async function repositoryColumn() {
   await settle();
   assert.strictEqual(observed.writes.length, 1);
   assert.strictEqual(observed.writes[0].url, '/api/pool/repositories');
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(observed.writes[0].opts.body)), {poolId: 'default', frameworkUrl: '', projectUrl: ''});
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(observed.writes[0].opts.body)), {poolID: 'default', frameworkUrl: '', projectUrl: ''});
   assert.strictEqual(clearAsked.length, 0, 'clearing the target pool changes nothing its members run');
 }
 async function mutationConfirmation(file, action, rowFeedback) {
@@ -254,7 +254,7 @@ async function confirmationsAndBudgets() {
   }, 'pool-rows');
   assert.strictEqual(repositories.writes[0].url, '/api/pool/repositories');
   assert.deepStrictEqual(JSON.parse(JSON.stringify(repositories.writes[0].opts.body)),
-    {poolId: 'default', frameworkUrl: 'https://fixture.test/framework', projectUrl: 'https://fixture.test/project'},
+    {poolID: 'default', frameworkUrl: 'https://fixture.test/framework', projectUrl: 'https://fixture.test/project'},
     'the pair is sent trimmed, under the pool it was typed for');
   const hosts = await mutationConfirmation('hosts.html', env => {
     const select = nodes(env.byId['host-rows'], n => n.tagName === 'SELECT')[0];
@@ -287,9 +287,9 @@ async function hostsRunnerColumn() {
     const api = box.Y.api;
     box.Y.api = (url, opts) => {
       if (url === '/api/hosts') {
-        return Promise.resolve({ok: true, pools: ['default'], targetPoolId: 'default', hostnamesVisible: true, hosts: [
-          {hostId: reported, hostname: 'one', type: 'kvm', pool: 'default', control: 'ready'},
-          {hostId: silent, hostname: 'two', type: 'kvm', pool: 'default', control: 'ready'}]});
+        return Promise.resolve({ok: true, pools: ['default'], targetPoolID: 'default', hostnamesVisible: true, hosts: [
+          {hostID: reported, hostname: 'one', type: 'kvm', pool: 'default', control: 'ready'},
+          {hostID: silent, hostname: 'two', type: 'kvm', pool: 'default', control: 'ready'}]});
       }
       if (url === '/api/hosts/facts') {
         return Promise.resolve({ok: true, hosts: {
@@ -449,7 +449,7 @@ async function statusBarrier() {
     await settle();
     assert.strictEqual(requests.length, 1);
     assert.strictEqual(requests[0].url, '/api/pool/host-control');
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(requests[0].opts.body)), {poolId: 'default', action: 'pause-after-step'});
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(requests[0].opts.body)), {poolID: 'default', action: 'pause-after-step'});
     const barrier = barriers(env)[0];
     assert.strictEqual(barrier.getAttribute('aria-busy'), 'true');
     assert.ok(barrier.contains(env.box.document.activeElement), outcome + ': keyboard focus moves inside the barrier');
@@ -471,12 +471,12 @@ async function statusBarrier() {
     afterPost = true;
     if (outcome === 'rejected') post.reject(new Error('host command refused'));
     else post.resolve({ok: outcome !== 'partial', requested: 2, applied: outcome === 'partial' ? 1 : 2,
-      failed: outcome === 'partial' ? 1 : 0, hosts: outcome === 'partial' ? [{hostId: 'host-two', ok: false, error: 'host is offline'}] : []});
+      failed: outcome === 'partial' ? 1 : 0, hosts: outcome === 'partial' ? [{hostID: 'host-two', ok: false, error: 'host is offline'}] : []});
     await settle();
     if (outcome !== 'read-throws') {
       assert.strictEqual(barriers(env).length, 1, outcome + ': POST completion keeps the page blocked through configuration read');
       if (outcome === 'read-rejected') stateRead.reject(new Error('configuration read refused'));
-      else stateRead.resolve({ok: true, pools: [{poolId: 'default', poolGuid: '426d17ef0b88426b922180dad1a9e921', members: ['host-one', 'host-two']}]});
+      else stateRead.resolve({ok: true, pools: [{poolID: 'default', poolGuid: '426d17ef0b88426b922180dad1a9e921', members: ['host-one', 'host-two']}]});
       await settle();
       if (outcome !== 'read-rejected') {
         assert.strictEqual(barriers(env).length, 1, outcome + ': fresh rows stay blocked while host states are outstanding');

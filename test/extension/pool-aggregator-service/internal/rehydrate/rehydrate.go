@@ -123,7 +123,7 @@ func (s *Reader) Cycles(lokiPushURL, pool string, window time.Duration, now time
 
 	s.st.Do(func(view *poolstate.View) {
 		restored, capped := 0, 0
-		// Last-known baseUrl (host IP) per hostId, newest wins: every transition line
+		// Last-known baseUrl (host IP) per hostID, newest wins: every transition line
 		// already carries baseUrl, so the same query that restores counts also recovers
 		// where each host was, letting the first poll re-probe an idle host that is not
 		// in the squid log. Seeded into view.Hosts after the loop.
@@ -133,26 +133,26 @@ func (s *Reader) Cycles(lokiPushURL, pool string, window time.Duration, now time
 			capped += len(st.Values)
 			for _, v := range st.Values {
 				var e struct {
-					HostId            string `json:"hostId"`
+					HostID            string `json:"hostID"`
 					CycleStartTimeUTC string `json:"cycleStartTimeUtc"`
 					OverallStatus     string `json:"overallStatus"`
 					FailureClass      string `json:"failureClass"`
 					BaseUrl           string `json:"baseUrl"`
 				}
-				if json.Unmarshal([]byte(v[1]), &e) != nil || e.HostId == "" || e.CycleStartTimeUTC == "" {
+				if json.Unmarshal([]byte(v[1]), &e) != nil || e.HostID == "" || e.CycleStartTimeUTC == "" {
 					continue
 				}
-				key := poolstate.CycleKey(e.HostId, e.CycleStartTimeUTC)
+				key := poolstate.CycleKey(e.HostID, e.CycleStartTimeUTC)
 				evTime := now
 				if ns, perr := strconv.ParseInt(v[0], 10, 64); perr == nil {
 					evTime = time.Unix(0, ns)
 				}
 				view.ObserveCycle(key, e.OverallStatus, evTime)
-				if e.BaseUrl != "" && (latestBaseAt[e.HostId].IsZero() || evTime.After(latestBaseAt[e.HostId])) {
-					latestBase[e.HostId] = e.BaseUrl
-					latestBaseAt[e.HostId] = evTime
+				if e.BaseUrl != "" && (latestBaseAt[e.HostID].IsZero() || evTime.After(latestBaseAt[e.HostID])) {
+					latestBase[e.HostID] = e.BaseUrl
+					latestBaseAt[e.HostID] = evTime
 				}
-				if hostpoll.IsTerminal(e.OverallStatus) && view.CountTerminal(key, e.HostId, e.OverallStatus == "pass") {
+				if hostpoll.IsTerminal(e.OverallStatus) && view.CountTerminal(key, e.HostID, e.OverallStatus == "pass") {
 					if e.OverallStatus != "pass" {
 						// Seed the incident fail-window with recent fails so an
 						// incident in progress at restart is reconstructed (with its class;
@@ -162,14 +162,14 @@ func (s *Reader) Cycles(lokiPushURL, pool string, window time.Duration, now time
 							if cls == "" {
 								cls = "unknown"
 							}
-							view.RecordFail(view.CanonicalHostID(e.HostId), failRec{At: evTime, Class: cls})
+							view.RecordFail(view.CanonicalHostID(e.HostID), failRec{At: evTime, Class: cls})
 						}
 					}
 					restored++
 				}
 			}
 		}
-		// Re-seed the volatile host view: each hostId with a recovered last-known IP
+		// Re-seed the volatile host view: each hostID with a recovered last-known IP
 		// becomes a probe candidate for the first poll (skips any already in the view).
 		seeded := 0
 		for hid, base := range latestBase {
@@ -270,13 +270,13 @@ func (s *Reader) ApplyPoolAlertLines(streams []lokiStream) int {
 			}
 			var e struct {
 				Event      string `json:"event"`
-				IncidentId string `json:"incidentId"`
+				IncidentID string `json:"incidentId"`
 				StartedAt  string `json:"startedAt"`
 			}
 			if json.Unmarshal([]byte(v[1]), &e) != nil || (e.Event != "pool_alert_fired" && e.Event != "pool_alert_rearmed") {
 				continue
 			}
-			byPool[pool] = latest{ns: ns, event: e.Event, id: e.IncidentId, start: e.StartedAt}
+			byPool[pool] = latest{ns: ns, event: e.Event, id: e.IncidentID, start: e.StartedAt}
 		}
 	}
 	restored := 0
@@ -318,13 +318,13 @@ func (s *Reader) ApplyIncidentLines(streams [][][2]string, now time.Time) int {
 
 	restored := 0
 	s.st.Do(func(view *poolstate.View) {
-		decided := map[string]bool{} // hostId -> latest lifecycle line already applied
+		decided := map[string]bool{} // hostID -> latest lifecycle line already applied
 		poolDecided := false         // the latest pool-scoped line already applied
 		for _, ln := range lines {
 			var e struct {
 				Event             string         `json:"event"`
-				IncidentId        string         `json:"incidentId"`
-				HostId            string         `json:"hostId"`
+				IncidentID        string         `json:"incidentId"`
+				HostID            string         `json:"hostID"`
 				StartedAt         string         `json:"startedAt"`
 				FailCount         int            `json:"failCount"`
 				AffectedHostCount int            `json:"affectedHostCount"`
@@ -341,7 +341,7 @@ func (s *Reader) ApplyIncidentLines(streams [][][2]string, now time.Time) int {
 				}
 				return now
 			}
-			// Pool-wide lifecycle lines (one stream, scope=pool, no hostId).
+			// Pool-wide lifecycle lines (one stream, scope=pool, no hostID).
 			if e.Event == "pool_incident_open" || e.Event == "pool_incident_resolved" {
 				if poolDecided {
 					continue
@@ -349,7 +349,7 @@ func (s *Reader) ApplyIncidentLines(streams [][][2]string, now time.Time) int {
 				poolDecided = true
 				if e.Event == "pool_incident_open" {
 					started := parseStarted()
-					id := e.IncidentId
+					id := e.IncidentID
 					if id == "" {
 						id = incident.PoolID(started)
 					}
@@ -359,19 +359,19 @@ func (s *Reader) ApplyIncidentLines(streams [][][2]string, now time.Time) int {
 				continue
 			}
 			// Per-host lifecycle lines.
-			if e.HostId == "" || view.ReplacedBy(e.HostId) != "" || decided[e.HostId] {
+			if e.HostID == "" || view.ReplacedBy(e.HostID) != "" || decided[e.HostID] {
 				continue // only the most recent line per host decides current state
 			}
-			decided[e.HostId] = true
+			decided[e.HostID] = true
 			if e.Event != "incident_open" {
 				continue // latest line is a resolve (or unknown) -> host not in incident
 			}
 			started := parseStarted()
-			id := e.IncidentId
+			id := e.IncidentID
 			if id == "" {
-				id = incident.ID(e.HostId, started)
+				id = incident.ID(e.HostID, started)
 			}
-			view.RestoreIncident(e.HostId, id, started, e.FailCount, e.ClassHistogram, e.DominantClass)
+			view.RestoreIncident(e.HostID, id, started, e.FailCount, e.ClassHistogram, e.DominantClass)
 			restored++
 		}
 	})
@@ -426,27 +426,27 @@ func (s *Reader) Presence(lokiPushURL, pool string, window time.Duration, now ti
 
 // ApplyPresenceLines seeds unreachable host stubs from the presence-beacon streams
 // -- each element is one Loki stream's [ts,line] values, newest-first. A host has a
-// single presence stream, so the FIRST line seen per hostId is its newest address.
+// single presence stream, so the FIRST line seen per hostID is its newest address.
 // Split from the HTTP fetch (like ApplyIncidentLines) so it is unit-testable without
 // a live Loki. Takes the view's lock.
 func (s *Reader) ApplyPresenceLines(streams [][][2]string, now time.Time) int {
 	seeded := 0
 	s.st.Do(func(view *poolstate.View) {
-		decided := map[string]bool{} // hostId -> newest presence line already applied
+		decided := map[string]bool{} // hostID -> newest presence line already applied
 		for _, values := range streams {
 			for _, v := range values { // newest-first within a stream
 				var e struct {
-					HostId  string `json:"hostId"`
+					HostID  string `json:"hostID"`
 					BaseUrl string `json:"baseUrl"`
 				}
-				if json.Unmarshal([]byte(v[1]), &e) != nil || e.HostId == "" || e.BaseUrl == "" {
+				if json.Unmarshal([]byte(v[1]), &e) != nil || e.HostID == "" || e.BaseUrl == "" {
 					continue
 				}
-				if decided[e.HostId] {
+				if decided[e.HostID] {
 					continue // only the newest line per host decides the seed IP
 				}
-				decided[e.HostId] = true
-				if SeedHostStub(view, e.HostId, e.BaseUrl, now) {
+				decided[e.HostID] = true
+				if SeedHostStub(view, e.HostID, e.BaseUrl, now) {
 					seeded++
 				}
 			}
@@ -471,7 +471,7 @@ func (s *Reader) Announces(lokiPushURL, pool string, now time.Time) {
 	params.Set("start", strconv.FormatInt(now.Add(-s.announceTtl).UnixNano(), 10))
 	params.Set("end", strconv.FormatInt(now.UnixNano(), 10))
 	params.Set("limit", "5000")
-	params.Set("direction", "backward") // newest-first: the first line per (hostId,area) is the latest
+	params.Set("direction", "backward") // newest-first: the first line per (hostID,area) is the latest
 
 	client := newInternalHTTPClient(pushTimeout)
 	ctx, cancel := context.WithTimeout(context.Background(), pushTimeout)
@@ -504,7 +504,7 @@ func (s *Reader) Announces(lokiPushURL, pool string, now time.Time) {
 
 // ApplyAnnounceLines restores announce entries from {src=announce} streams --
 // each element one Loki stream's [ts,line] values, newest-first. The newest
-// line per (hostId, area) decides: active restores the entry with the LINE's
+// line per (hostID, area) decides: active restores the entry with the LINE's
 // timestamp as its freshness (so the TTL reap stays truthful), a goodbye
 // leaves it absent. Values are re-validated with the same gates as a live
 // announce -- Loki retention is not a trust boundary. Split from the HTTP
@@ -516,16 +516,16 @@ func (s *Reader) ApplyAnnounceLines(streams [][][2]string, now time.Time) int {
 		for _, values := range streams {
 			for _, v := range values { // newest-first within a stream
 				var e struct {
-					HostId string `json:"hostId"`
+					HostID string `json:"hostID"`
 					Area   string `json:"area"`
 					Target string `json:"target"`
 					Active bool   `json:"active"`
 				}
 				if json.Unmarshal([]byte(v[1]), &e) != nil ||
-					!announceHostIDRE.MatchString(e.HostId) || !announceAreaRE.MatchString(e.Area) {
+					!announceHostIDRE.MatchString(e.HostID) || !announceAreaRE.MatchString(e.Area) {
 					continue
 				}
-				key := announceKey(e.HostId, e.Area)
+				key := announceKey(e.HostID, e.Area)
 				if decided[key] {
 					continue
 				}
@@ -543,7 +543,7 @@ func (s *Reader) ApplyAnnounceLines(streams [][][2]string, now time.Time) int {
 				if ns, perr := strconv.ParseInt(v[0], 10, 64); perr == nil {
 					ts = time.Unix(0, ns)
 				}
-				if view.RestoreAnnounce(e.HostId, e.Area, target, ts, maxAnnounce) {
+				if view.RestoreAnnounce(e.HostID, e.Area, target, ts, maxAnnounce) {
 					restored++
 				}
 			}

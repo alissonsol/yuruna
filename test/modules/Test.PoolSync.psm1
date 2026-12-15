@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4238dc49-0c94-4ba6-a7be-b24343a6ca42
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -163,14 +163,14 @@ function Get-YurunaPoolConfig {
         block, enabled:false unless -IgnoreEnabled, or an empty configurationRepositoryUrl).
     .DESCRIPTION
         Accepts a parsed mapping or reads the current test-config document.
-        The pool config carries no poolId: membership lives in pools.yml members[].
+        The pool config carries no poolID: membership lives in pools.yml members[].
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
         [Parameter()][AllowNull()]$Config,
         # Return the normalized object even when enabled is false, as long as
-        # configurationRepositoryUrl is set -- for preflight validation (Test-Config) of the
+        # configurationRepositoryUrl is set -- for preflight validation (Test-RunnerConfig) of the
         # connection before an operator flips enabled to true. The returned
         # object's Enabled field still reflects the real flag. The runner never
         # passes this, so a false enabled stays a no-op there.
@@ -232,10 +232,10 @@ function ConvertTo-PoolConfigurationSchemaV4 {
     foreach ($pool in @($Doc['pools'])) {
         if ($pool -isnot [System.Collections.IDictionary] -or -not $pool.Contains('desiredState')) { continue }
         if ($pool.Contains('configuredState') -and [string]$pool['desiredState'] -cne [string]$pool['configuredState']) {
-            throw (Format-YurunaOperatorMessage -Key 'exceptions.pool_configuration_state_conflict' -Arguments @{ poolId = [string]$pool['poolId'] })
+            throw (Format-YurunaOperatorMessage -Key 'exceptions.pool_configuration_state_conflict' -Arguments @{ poolID = [string]$pool['poolID'] })
         }
         if ($version -eq 4) {
-            throw (Format-YurunaOperatorMessage -Key 'exceptions.pool_configuration_legacy_state' -Arguments @{ poolId = [string]$pool['poolId'] })
+            throw (Format-YurunaOperatorMessage -Key 'exceptions.pool_configuration_legacy_state' -Arguments @{ poolID = [string]$pool['poolID'] })
         }
     }
     if ($version -eq 4) { return $Doc }
@@ -273,13 +273,13 @@ function ConvertTo-PoolConfigurationSchemaV4 {
 }
 
 # Resolve-YurunaPoolForHost is the PURE core: given parsed pool configuration and this
-# host's stable hostId, return the pool object whose members[] contains the hostId
+# host's stable hostID, return the pool object whose members[] contains the hostID
 # (the single-source-of-truth lookup), or $null. No I/O; unit-testable.
 function Resolve-YurunaPoolForHost {
     <#
     .SYNOPSIS
-        The pure core lookup: given parsed pool configuration and this host's stable hostId,
-        returns the pool object whose members[] contains the hostId (the single source of
+        The pure core lookup: given parsed pool configuration and this host's stable hostID,
+        returns the pool object whose members[] contains the hostID (the single source of
         truth), or $null. No I/O; unit-testable.
     #>
     [CmdletBinding()]
@@ -290,22 +290,22 @@ function Resolve-YurunaPoolForHost {
     )
     if ([string]::IsNullOrWhiteSpace($HostID)) { return $null }
     if (-not ($Configuration -is [System.Collections.IDictionary]) -or -not $Configuration.Contains('pools')) { return $null }
-    # A host belongs to AT MOST one pool (enforced by Add-HostToPool /
-    # Test-PoolConfiguration). Collect every pool that lists this hostId so a multi-pool
+    # A host belongs to AT MOST one pool (enforced by Add-PoolMembership /
+    # Test-PoolConfiguration). Collect every pool that lists this hostID so a multi-pool
     # authoring slip is surfaced loudly instead of silently first-match-wins.
     # $poolMatches (NOT $matches -- that shadows PowerShell's automatic regex var).
     $poolMatches = New-Object System.Collections.Generic.List[object]
     foreach ($pool in @($Configuration['pools'])) {
         if (-not ($pool -is [System.Collections.IDictionary])) { continue }
         foreach ($member in @($pool['members'])) {
-            # A member entry is either a bare hostId string or a mapping carrying a
-            # hostId/name key; normalize to the identity string before comparing, so a
+            # A member entry is either a bare hostID string or a mapping carrying a
+            # hostID/name key; normalize to the identity string before comparing, so a
             # structured entry does not silently fail the bare-string assumption. Compare
-            # ordinal-exact: hostId is a generated lowercase 42-prefixed hex string (32
+            # ordinal-exact: hostID is a generated lowercase 42-prefixed hex string (32
             # chars), so an exact match is the correct identity test and a case/format
             # difference is a real authoring error, not a variant to accept.
             $memberID = if ($member -is [System.Collections.IDictionary]) {
-                if ($member.Contains('hostId'))  { [string]$member['hostId'] }
+                if ($member.Contains('hostID'))  { [string]$member['hostID'] }
                 elseif ($member.Contains('name')) { [string]$member['name'] }
                 else { '' }
             } else { [string]$member }
@@ -316,8 +316,8 @@ function Resolve-YurunaPoolForHost {
     $winner = $poolMatches[0]
     if ($poolMatches.Count -gt 1) {
         $ids = @()
-        foreach ($pm in $poolMatches) { $ids += [string]$pm['poolId'] }
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_5a025273229840cf' -Arguments @{ hostId = "$HostID"; join = "$($ids -join ', ')"; poolId = "$([string]$winner['poolId'])" })
+        foreach ($pm in $poolMatches) { $ids += [string]$pm['poolID'] }
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_5a025273229840cf' -Arguments @{ hostID = "$HostID"; join = "$($ids -join ', ')"; poolID = "$([string]$winner['poolID'])" })
     }
     return $winner
 }
@@ -328,7 +328,7 @@ function Test-PoolConfigurationHasMember {
         Pure: $true when the parsed pool configuration lists at least one member in any pool.
     .DESCRIPTION
         Lets the caller tell "this host is genuinely absent from a populated members[]"
-        (a probable hostId authoring typo, worth a warning) apart from "the configuration lists
+        (a probable hostID authoring typo, worth a warning) apart from "the configuration lists
         no members at all". No I/O; unit-testable.
     #>
     [CmdletBinding()]
@@ -392,10 +392,10 @@ function ConvertTo-PoolGatingRecord {
     return $rec
 }
 
-function ConvertTo-PoolFrameworkRingRecord {
+function ConvertTo-PoolCanaryRingRecord {
     <#
     .SYNOPSIS
-        Normalizes the operator-authored pools.yml frameworkRing block to the record
+        Normalizes the operator-authored pools.yml canaryRing block to the record
         pool.state.json carries to the framework update: lowercase canary hostIds and
         the required pass count. $null when the block is absent or not usable, so a
         malformed ring never changes how a host updates.
@@ -416,7 +416,7 @@ function ConvertTo-PoolFrameworkRingRecord {
 
 # Write-YurunaPoolState persists the per-cycle pull result to
 # runtime/pool.state.json so the FRESH inner-runner process (which writes the host
-# registration record) can stamp the derived poolId + gating without re-pulling --
+# registration record) can stamp the derived poolID + gating without re-pulling --
 # the file system is the cross-process channel (the inner process does not inherit the
 # outer's $global). Atomic via Test.StateFile when available, else a direct write.
 # Gating is null when the pool authored none (so registration carries no gating ->
@@ -425,7 +425,7 @@ function Write-YurunaPoolState {
     <#
     .SYNOPSIS
         Persists the per-cycle pull result to runtime/pool.state.json so the fresh
-        inner-runner process can stamp the derived poolId + gating without re-pulling --
+        inner-runner process can stamp the derived poolID + gating without re-pulling --
         the file system is the cross-process channel. Atomic via Test.StateFile when
         available, else a direct write. Returns $true on success. Gating is null when the
         pool authored none.
@@ -435,27 +435,27 @@ function Write-YurunaPoolState {
     param(
         [Parameter()][AllowNull()][string]$PoolID,
         [Parameter(Mandatory)][string]$ConfiguredState,
-        [Parameter(Mandatory)][bool]$ConfigurationOk,
+        [Parameter(Mandatory)][bool]$ConfigurationSynced,
         [Parameter()][AllowNull()]$Gating,
         [Parameter()][AllowNull()][string]$PoolGuid,
-        # The normalized frameworkRing record, or $null when the pool authored none.
-        [Parameter()][AllowNull()]$FrameworkRing
+        # The normalized canaryRing record, or $null when the pool authored none.
+        [Parameter()][AllowNull()]$CanaryRing
     )
     $runtimeDir = $env:YURUNA_RUNTIME_DIR
     if ([string]::IsNullOrWhiteSpace($runtimeDir)) { return $false }
     $path = Join-Path $runtimeDir 'pool.state.json'
     if (-not $PSCmdlet.ShouldProcess($path, (Format-YurunaOperatorMessage -Key 'runner.operator_566ac18cb90d8da9'))) { return $false }
     $state = [ordered]@{
-        poolId       = $PoolID
+        poolID       = $PoolID
         poolGuid     = $PoolGuid
         configuredState = $ConfiguredState
-        configurationOk     = $ConfigurationOk
+        configurationOk     = $ConfigurationSynced
         gating       = $Gating
         lastSyncUtc  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
     }
     # Written only for a pool that authored a ring, so every other pool's state
     # file keeps its existing shape.
-    if ($null -ne $FrameworkRing) { $state['frameworkRing'] = $FrameworkRing }
+    if ($null -ne $CanaryRing) { $state['canaryRing'] = $CanaryRing }
     if (Get-Command Write-YurunaStateFileJson -ErrorAction SilentlyContinue) {
         return [bool](Write-YurunaStateFileJson -Path $path -InputObject $state -Depth 4 -Confirm:$false)
     }
@@ -484,7 +484,7 @@ function Write-YurunaPoolManifest {
     [OutputType([bool])]
     param(
         [Parameter()][AllowNull()]$Pool,
-        # autoEnrollment.targetPoolId from the configuration doc, when the store
+        # autoEnrollment.targetPoolID from the configuration doc, when the store
         # declares one. Supplied by the caller because only it has read the
         # document; empty on every store that has not opted into auto-enrollment,
         # which makes the guard below inert.
@@ -500,8 +500,8 @@ function Write-YurunaPoolManifest {
     # otherwise reach here and repoint the host. Ignore them loudly rather than
     # obey them -- a host that lands in the target pool automatically must keep
     # running its own project.
-    if ($repositories -and $AutoEnrollTargetPoolID -and ([string]$Pool['poolId'] -eq $AutoEnrollTargetPoolID)) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_68f76316350291c3' -Arguments @{ poolId = "$($Pool['poolId'])" })
+    if ($repositories -and $AutoEnrollTargetPoolID -and ([string]$Pool['poolID'] -eq $AutoEnrollTargetPoolID)) {
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_68f76316350291c3' -Arguments @{ poolID = "$($Pool['poolID'])" })
         $repositories = $null
     }
     # Both URLs must be nonblank. The runner never validates the store against
@@ -523,9 +523,9 @@ function Write-YurunaPoolManifest {
     if (-not $PSCmdlet.ShouldProcess($path, (Format-YurunaOperatorMessage -Key 'runner.operator_6fc9e3d7a9f00bc4'))) { return $false }
     # The fresh inner-runner process reads this object and nothing else from
     # the configuration, so these key names are a contract with the "Pooled repos
-    # override" region of Test.RunnerInnerLoop.psm1.
+    # override" region of Test.InnerRunner.psm1.
     $manifest = [ordered]@{
-        poolId       = [string]$Pool['poolId']
+        poolID       = [string]$Pool['poolID']
         poolGuid     = [string]$Pool['poolGuid']
         repositories = [ordered]@{
             frameworkUrl = $frameworkUrl
@@ -545,7 +545,7 @@ function Write-YurunaPoolManifest {
 
 # Sync-YurunaPoolConfiguration is the per-cycle PULL, called IN-PROCESS at the outer
 # loop's cycle start. Clone-or-fetch the bare configuration repo (bounded), parse
-# pools.yml, find this host's pool by hostId, persist the derived poolId +
+# pools.yml, find this host's pool by hostID, persist the derived poolID +
 # configuredState to runtime/pool.state.json, and RETURN the pool object (or $null).
 # Graceful degradation: a remote that is down/unreachable falls back to the
 # last-good cloned pools.yml if present (stale-but-safe), else returns $null so the
@@ -553,9 +553,9 @@ function Write-YurunaPoolManifest {
 function Sync-YurunaPoolConfiguration {
     <#
     .SYNOPSIS
-        The per-cycle pull, called in-process at the outer loop's cycle start: clone-or-
+        The per-cycle pull, called in-process at the outer runner's cycle start: clone-or-
         fetch the bare configuration repo (bounded), parse pools.yml, find this host's pool by
-        hostId, persist the derived poolId + configuredState to runtime/pool.state.json, and
+        hostID, persist the derived poolID + configuredState to runtime/pool.state.json, and
         return the pool object (or $null). Falls back to the last-good cached pools.yml
         when the remote is unreachable, else cycles as a single host. Never throws.
     #>
@@ -619,7 +619,7 @@ function Sync-YurunaPoolConfiguration {
     $poolsPath = Join-Path $clone 'pools.yml'
     if (-not (Test-Path -LiteralPath $poolsPath)) {
         # No configuration available (first pull failed, nothing cached): behave single-host.
-        $null = Write-YurunaPoolState -PoolID $null -ConfiguredState 'run' -ConfigurationOk:$pullOk -Confirm:$false
+        $null = Write-YurunaPoolState -PoolID $null -ConfiguredState 'run' -ConfigurationSynced:$pullOk -Confirm:$false
         $null = Write-YurunaPoolManifest -Pool $null -Confirm:$false   # clear stale manifest -> single-host
         if (-not $pullOk) {
             $why = if ($rc -eq 124) { 'timed out' } elseif ($rc -eq -1) { 'git not runnable' } else { "git rc=$rc" }
@@ -646,18 +646,18 @@ function Sync-YurunaPoolConfiguration {
         }
     } catch {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_075bc59a36ee3ca1' -Arguments @{ message = "$($_.Exception.Message)" })
-        $null = Write-YurunaPoolState -PoolID $null -ConfiguredState 'run' -ConfigurationOk:$false -Confirm:$false
+        $null = Write-YurunaPoolState -PoolID $null -ConfiguredState 'run' -ConfigurationSynced:$false -Confirm:$false
         $null = Write-YurunaPoolManifest -Pool $null -Confirm:$false
         return $null
     }
     $pool = Resolve-YurunaPoolForHost -Configuration $configuration -HostID $HostID
     if (-not $pool -and (Test-PoolConfigurationHasMember -Configuration $configuration)) {
         # pools.yml parsed and lists members, but none is this host: almost always a
-        # hostId spelling/case typo in the configuration repo rather than a deliberate exclusion.
+        # hostID spelling/case typo in the configuration repo rather than a deliberate exclusion.
         # Surface it so the authoring error is observable instead of silently single-host.
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_47955cec68775797' -Arguments @{ hostId = "$HostID" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_47955cec68775797' -Arguments @{ hostID = "$HostID" })
     }
-    $poolID   = if ($pool) { [string]$pool['poolId'] } else { $null }
+    $poolID   = if ($pool) { [string]$pool['poolID'] } else { $null }
     $poolGuid = if ($pool) { [string]$pool['poolGuid'] } else { $null }
     $state  = Resolve-YurunaPoolConfiguredState -Pool $pool
     # Carry the authored gating policy (the advisory alert thresholds) to the
@@ -667,16 +667,16 @@ function Sync-YurunaPoolConfiguration {
     $gating = if (($pool -is [System.Collections.IDictionary]) -and $pool.Contains('gating')) {
         ConvertTo-PoolGatingRecord -Gating $pool['gating']
     } else { $null }
-    $ring = if (($pool -is [System.Collections.IDictionary]) -and $pool.Contains('frameworkRing')) {
-        ConvertTo-PoolFrameworkRingRecord -Ring $pool['frameworkRing']
+    $ring = if (($pool -is [System.Collections.IDictionary]) -and $pool.Contains('canaryRing')) {
+        ConvertTo-PoolCanaryRingRecord -Ring $pool['canaryRing']
     } else { $null }
-    $null = Write-YurunaPoolState -PoolID $poolID -PoolGuid $poolGuid -ConfiguredState $state -ConfigurationOk:$pullOk -Gating $gating -FrameworkRing $ring -Confirm:$false
+    $null = Write-YurunaPoolState -PoolID $poolID -PoolGuid $poolGuid -ConfiguredState $state -ConfigurationSynced:$pullOk -Gating $gating -CanaryRing $ring -Confirm:$false
     # Publish (or clear, when this host is unpooled or its pool carries no
     # repositories) the pool's framework and project repositories for the
     # inner runner. The target-pool id is read from the same parsed document so
     # the manifest writer can refuse repositories on it (defense in depth --
     # neither the admin CLI nor Test-PoolConfiguration runs on this host).
-    $autoTarget = if (($configuration -is [System.Collections.IDictionary]) -and $configuration['autoEnrollment']) { [string]$configuration['autoEnrollment']['targetPoolId'] } else { '' }
+    $autoTarget = if (($configuration -is [System.Collections.IDictionary]) -and $configuration['autoEnrollment']) { [string]$configuration['autoEnrollment']['targetPoolID'] } else { '' }
     $null = Write-YurunaPoolManifest -Pool $pool -AutoEnrollTargetPoolID $autoTarget -Confirm:$false
     return $pool
 }
@@ -687,4 +687,4 @@ Export-ModuleMember -Function `
     Resolve-YurunaPoolForHost, Resolve-YurunaPoolConfiguredState, `
     Test-PoolConfigurationHasMember, `
     Write-YurunaPoolState, Write-YurunaPoolManifest, Invoke-PoolSyncGit, Invoke-PoolSyncGitCapture, `
-    ConvertTo-PoolGatingRecord, ConvertTo-PoolFrameworkRingRecord, ConvertTo-PoolConfigurationSchemaV4
+    ConvertTo-PoolGatingRecord, ConvertTo-PoolCanaryRingRecord, ConvertTo-PoolConfigurationSchemaV4

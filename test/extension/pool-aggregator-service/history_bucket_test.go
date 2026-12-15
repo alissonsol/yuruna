@@ -150,7 +150,7 @@ func TestPickFolderFromListingStillFallsBackToOldest(t *testing.T) {
 	}
 }
 
-// The boot sweep keeps a cycle whose runner died as <identity>.aborted.<UTC>, and
+// The startup recovery keeps a cycle whose runner died as <identity>.aborted.<UTC>, and
 // the host's /log/ index lists only that folder for it, folding any archive copy,
 // named by the bare identity, into the local entry. A click inside that cycle has
 // to land on the kept folder; skipping the suffixed name lands on the cycle before.
@@ -275,7 +275,7 @@ func TestGoCycleUsesTheIndexBeforeTheHost(t *testing.T) {
 	s := newPoolState("default", 8080)
 	s.httpClient = srv.Client()
 	s.backfillStateDir = dir
-	s.view().Hosts[histHostID] = &hostView{HostId: histHostID, BaseURL: srv.URL, Reachable: true,
+	s.view().Hosts[histHostID] = &hostView{HostID: histHostID, BaseURL: srv.URL, Reachable: true,
 		Status: &hostStatus{CycleStartTimeUTC: "2026-09-16T01:30:30Z", StartedAt: "2026-09-16T01:30:30Z", CycleFolderUrl: "log/001856.2026-09-16.01-30-30." + histHostID + ".incomplete/"}}
 	click := histAt("2026-09-13T01:00:00Z").UnixMilli()
 	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/go/cycle?host=%s&t=%d", histHostID, click), nil)

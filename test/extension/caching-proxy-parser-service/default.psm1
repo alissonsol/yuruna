@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4253a6e6-83fb-4271-9b88-d30712d73323
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,11 +42,11 @@
     the listen port baked into the systemd unit, and the URL path
     surfaces the running service exposes.
 .DESCRIPTION
-    Used as a self-describing hook by the caching-proxy-service New-VM templating
+    Used as a self-describing hook by the caching-proxy-service New-YurunaVM templating
     step + by anyone wanting to confirm the source tree on disk before
     a cycle starts. Pure data -- no I/O, no side effects.
 #>
-function Get-CachingProxyParserServiceManifest {
+function Get-SquidAccessLogParserManifest {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param()
@@ -72,4 +72,4 @@ function Get-CachingProxyParserServiceManifest {
     }
 }
 
-Export-ModuleMember -Function Get-CachingProxyParserServiceManifest
+Export-ModuleMember -Function Get-SquidAccessLogParserManifest

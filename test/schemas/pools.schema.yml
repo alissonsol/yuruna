@@ -8,13 +8,13 @@ description: >
   The slow-changing pool CONFIGURATION, authored by the operator (pool admin CLI) and
   pulled by each runner over the LAN from the bare git repo on the caching-proxy-service.
   `members[]` (a list of stable hostIds) is the SINGLE source of truth for which
-  host belongs to which pool: a runner finds its own pool by locating its hostId
+  host belongs to which pool: a runner finds its own pool by locating its hostID
   here (a host belongs to AT MOST one pool); the aggregator labels each host's
   telemetry by the same mapping. `configuredState` gates the runner
   (run/paused/drain); `repositories` (the pool's framework and project
   repository URLs) is what a pooled host runs; `config` overrides the
   per-host cycle knobs; `gating` is the advisory pool alert/quorum policy
-  the aggregator + host notifier act on; `frameworkRing` names the canary
+  the aggregator + host notifier act on; `canaryRing` names the canary
   members that track the framework tip while the others wait for canary passes.
 
 type: object
@@ -49,7 +49,7 @@ properties:
         description: >
           Master switch for the auto-enrollment sweep across this LAN. Default
           false: the feature ships off and is turned on deliberately.
-      targetPoolId:
+      targetPoolID:
         type: string
         pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
         description: >
@@ -73,11 +73,11 @@ $defs:
 
   pool:
     type: object
-    required: [poolId, poolGuid]
+    required: [poolID, poolGuid]
     additionalProperties: false
     properties:
 
-      poolId:
+      poolID:
         type: string
         pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
         description: >
@@ -89,8 +89,8 @@ $defs:
         type: string
         pattern: "^42[0-9a-fA-F]{6}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
         description: >
-          Stable 42-prefixed GUID minted at pool creation. Unlike poolId it is
-          opaque and never reused. Distinct from poolId so the pool GUID and
+          Stable 42-prefixed GUID minted at pool creation. Unlike poolID it is
+          opaque and never reused. Distinct from poolID so the pool GUID and
           telemetry label can evolve independently.
 
       displayName:
@@ -102,7 +102,7 @@ $defs:
         description: >
           Stable hostIds (42-prefixed 32-hex, from runtime/host.uuid) in this
           pool. The single source of truth for membership; order is not
-          significant. A host learns its own pool by finding its hostId here.
+          significant. A host learns its own pool by finding its hostID here.
         items:
           type: string
           pattern: "^42[0-9a-fA-F]{30}$"
@@ -132,9 +132,9 @@ $defs:
       config:
         type: object
         description: >
-          Per-pool overrides of the cycle.* knobs. The runner's outer loop merges
+          Per-pool overrides of the cycle.* knobs. The outer runner merges
           config.cycle over each host's test.config.yml (override WINS: pool >
-          config > default), so a pool can engage auto-remediation or tighten the step
+          config > default), so a pool can engage automatic repair or tighten the step
           timeout fleet-wide without editing every host.
         additionalProperties: false
         properties:
@@ -176,7 +176,7 @@ $defs:
                 minimum: 0
                 description: Seconds below the threshold before the pool is "degraded". Default 1800.
 
-      frameworkRing:
+      canaryRing:
         type: object
         description: >
           Optional canary ring for framework updates. Without it every member

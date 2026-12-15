@@ -97,7 +97,7 @@ commit installers that fail their signed-hash check.
 
 - When the location of the release signing key on the machine is known,
   because the operator stated it or the agent's own records on that machine
-  name it, re-sign without asking: run `tools/Update-YurunaReleasePins.ps1`
+  name it, re-sign without asking: run `tools/Update-YurunaReleaseManifest.ps1`
   with `-PrivateKeyPath` (add `-SkipPins` when the release pins must not move)
   and confirm it reports the signature as self-verified.
 - When the key's location is not known, regenerate the manifest with

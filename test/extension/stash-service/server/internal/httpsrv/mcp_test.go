@@ -98,7 +98,7 @@ func TestPathParameterToolsResolveTheirPlaceholders(t *testing.T) {
 		t.Fatal("stash_get is gone, or its inputSchema is not an object")
 	}
 	props, _ := schema["properties"].(map[string]any)
-	for _, want := range []string{"hostId", "year", "month", "day", "id"} {
+	for _, want := range []string{"hostID", "year", "month", "day", "id"} {
 		if _, ok := props[want]; !ok {
 			t.Errorf("stash_get no longer declares the %q path argument", want)
 		}

@@ -2,7 +2,7 @@
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 4287ebad-ce15-48a8-b90a-5c26849907cb
-"""Origin transfer and restoration regression tests without a live proxy VM."""
+"""Origin transfer and restoration regression tests without a live cache VM."""
 import importlib.util
 import io
 import os
@@ -64,7 +64,7 @@ class OriginTests(unittest.TestCase):
                 return '123' if args[:2]==('systemctl','show') else ''
             with patch.object(origins,'BASE',published),patch.object(origins,'STATE',state),patch.object(origins,'DROPINS',dropins),patch.object(origins,'command',side_effect=command),patch.object(origins.os,'chown'),patch.object(origins.pwd,'getpwnam') as user,patch.object(origins.grp,'getgrnam') as group,patch.object(Path,'read_bytes',read_bytes):
                 user.return_value.pw_uid=os.getuid(); group.return_value.gr_gid=os.getgid()
-                result=origins.prepare({'runId':run_id,'repositories':repositories},archive_bytes([('framework.bundle',bundle.read_bytes(),tarfile.REGTYPE),('project.bundle',bundle.read_bytes(),tarfile.REGTYPE)]))
+                result=origins.prepare({'runID':run_id,'repositories':repositories},archive_bytes([('framework.bundle',bundle.read_bytes(),tarfile.REGTYPE),('project.bundle',bundle.read_bytes(),tarfile.REGTYPE)]))
             self.assertTrue(result['passed'])
             self.assertEqual(reads,2)
             for entry in result['repositories']:
@@ -125,7 +125,7 @@ class OriginTests(unittest.TestCase):
                     self.assertFalse(owned.exists())
                     self.assertTrue((published/run_id).exists())
             with patch.object(origins,'BASE',published),patch.object(origins,'STATE',state),patch.object(origins,'DROPINS',dropins),patch.object(origins,'command',side_effect=command):
-                result=origins.restore({'runId':run_id})
+                result=origins.restore({'runID':run_id})
             self.assertTrue(result['restored'])
             self.assertFalse((published/run_id).exists())
             self.assertTrue((published/'other-run').exists())
@@ -137,7 +137,7 @@ class OriginTests(unittest.TestCase):
             for path in (state/run_id,published/run_id,dropins): path.mkdir(parents=True)
             with patch.object(origins,'BASE',published),patch.object(origins,'STATE',state),patch.object(origins,'DROPINS',dropins),patch.object(origins,'command',side_effect=RuntimeError('restart failed')):
                 with self.assertRaisesRegex(RuntimeError,'restart failed'):
-                    origins.restore({'runId':run_id})
+                    origins.restore({'runID':run_id})
             self.assertTrue((state/run_id).exists())
             self.assertTrue((published/run_id).exists())
 

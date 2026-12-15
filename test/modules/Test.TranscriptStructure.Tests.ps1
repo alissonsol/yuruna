@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e7a1d5-3b90-4c68-8f24-05c6b93e1a7d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -215,7 +215,7 @@ Describe 'localized transcript notification and MCP boundaries' {
         Import-Module (Join-Path $here 'Test.Notify.psm1') -DisableNameChecking
         Import-Module (Join-Path $here 'Test.Catalog.psm1') -DisableNameChecking
         $priorNoRun = Save-YurunaTestEnvironment -Name 'YURUNA_MCP_SERVER_NO_RUN'
-        try { $env:YURUNA_MCP_SERVER_NO_RUN = '1'; . (Join-Path $script:RepoRoot 'test/service/Start-McpServer.ps1') }
+        try { $env:YURUNA_MCP_SERVER_NO_RUN = '1'; . (Join-Path $script:RepoRoot 'test/service/Start-FrameworkMcpServer.ps1') }
         finally { Restore-YurunaTestEnvironment -Saved $priorNoRun }
         Get-Module -Name 'default' -All | Remove-Module -Force -ErrorAction SilentlyContinue
         Import-Module (Join-Path $script:RepoRoot 'test/extension/notification/default.psm1') -DisableNameChecking
@@ -233,7 +233,7 @@ Describe 'localized transcript notification and MCP boundaries' {
             $result.note | Should -BeExactly (Format-CatalogMessage -Key 'runner.mcp_refused' -Locale 'en-US')
             $result.stderr | Should -BeExactly "`u{5916}`u{90e8}"
         }
-        $body = Format-FailureMessage -HostType 'host.fixture' -Hostname 'vm.fixture' -GuestKey 'guest.fixture' -StepName 'step.fixture' -ErrorMessage "`u{5916}`u{90e8} <script>&" -CycleStartTimeUtc '2026-09-18T00:00:00Z' -GitCommit 'abc123' -EventData @{ failureClass = 'future_code'; severity = 'hard'; external = "`u{5916}`u{90e8} <script>&" }
+        $body = Format-FailureMessage -HostPlatform 'host.fixture' -Hostname 'vm.fixture' -GuestKey 'guest.fixture' -StepName 'step.fixture' -ErrorMessage "`u{5916}`u{90e8} <script>&" -CycleStartTimeUtc '2026-09-18T00:00:00Z' -GitCommit 'abc123' -EventData @{ failureClass = 'future_code'; severity = 'hard'; external = "`u{5916}`u{90e8} <script>&" }
         $body | Should -Match 'Yuruna Test Failure'
         $trailer = [regex]::Match($body, '(?s)--- yuruna-failure-json ---\s*(.*?)\s*--- end yuruna-failure-json ---')
         $trailer.Success | Should -BeTrue

@@ -135,8 +135,8 @@ configMaps, pods, etc.); once it has the intended behavior, encode it as
 `kubectl patch` statements.
 
 **Debugging localhost** -- resetting Docker's Kubernetes cluster and
-re-connecting contexts often helps. `automation/context-copy.ps1
--sourceContext <src> -destinationContext <dst>`; context names live in
+re-connecting contexts often helps. `automation/Copy-KubernetesContext.ps1
+-SourceContext <src> -DestinationContext <dst>`; context names live in
 `resources.output.yml`. See
 [docker/for-mac#4903](https://github.com/docker/for-mac/issues/4903).
 
@@ -146,7 +146,7 @@ re-connecting contexts often helps. `automation/context-copy.ps1
 **Ubuntu latest-point-release picker sorts on the parsed version, not
 the filename string** -- `Resolve-UbuntuServerStableImage` in
 [`host/modules/Yuruna.UbuntuImage.psm1`](../host/modules/Yuruna.UbuntuImage.psm1)
-(consumed by every per-guest `Get-Image.ps1` across Hyper-V, UTM and
+(consumed by every per-guest `Initialize-GuestImage.ps1` across Hyper-V, UTM and
 KVM -- noble + resolute) resolves the "latest stable" ISO by
 regex-matching `ubuntu-[\d.]+-live-server-<arch>\.iso` on the release
 directory listing, then sorting matches on the `[version]` parsed from
@@ -166,8 +166,8 @@ rewrite; one edit in the shared module affects every per-guest caller.
 
 Spawning a child pwsh with any std stream redirected (including
 `& pwsh ... *> $null`)
-turns handle inheritance ON for that child. `Invoke-HostServiceBounce` in
-[`test/modules/Test.ConfigServiceSync.psm1`](../test/modules/Test.ConfigServiceSync.psm1)
+turns handle inheritance ON for that child. `Restart-HostService` in
+[`test/modules/Test.HostConfigSync.psm1`](../test/modules/Test.HostConfigSync.psm1)
 runs `Start-HostService.ps1 -Restart` in a child pwsh, and the host
 service it starts is a grandchild that outlives the bounce by design. With
 inheritance on, that service inherits the write end of the caller's stdout
@@ -207,14 +207,14 @@ The trap fires in both directions:
 
 - **Caller loses its view.** `Initialize-YurunaHost` (from
   `test/modules/Test.HostContract.psm1`) cascades into
-  `host/<host type>/modules/Yuruna.Host.psm1`, which nested-imports
-  `test/modules/Test.CachingProxyService.psm1` **without** `-Global`. Any script
-  that imported `Test.CachingProxyService` for itself loses
-  `Read-CachingProxyServiceState`, `Save-CachingProxyServiceState`,
-  `Invoke-CachingProxyServiceProbe`, and `Get-CachingProxyServiceStatePath` the moment
+  `host/<host platform>/modules/Yuruna.Host.psm1`, which nested-imports
+  `test/modules/Test.CachingProxy.psm1` **without** `-Global`. Any script
+  that imported `Test.CachingProxy` for itself loses
+  `Read-CachingProxyState`, `Save-CachingProxyState`,
+  `Invoke-CachingProxyServiceProbe`, and `Get-CachingProxyStatePath` the moment
   `Initialize-YurunaHost` runs.
 - **Foreign modules lose theirs.** A script `&`-invoked from a module
-  context (the inner cycle runner calling `Remove-TestVMFiles.ps1`, or the
+  context (the inner runner calling `Remove-TestVM.ps1`, or the
   host service calling into the host contract) that does a `-Force`
   import *without* `-Global` pulls the module out of the global table for
   every unrelated module, so a later contract call from `Test.SequenceEngine`
@@ -225,10 +225,10 @@ The trap fires in both directions:
 always pass `-Global` when a script that may be invoked from a module
 context imports a shared module.
 
-Sites that depend on this ordering: `test/service/Start-CachingProxyServiceVM.ps1`,
-`test/service/Stop-CachingProxyServiceVM.ps1`, `test/service/Repair-CachingProxyServiceForwarder.ps1`,
-`test/Test-CachingProxyService.ps1`, `test/service/Start-HostService.ps1`,
-`test/Remove-TestVMFiles.ps1`, `test/lab/Set-LabToken.ps1`.
+Sites that depend on this ordering: `test/service/Start-CacheVM.ps1`,
+`test/service/Stop-CacheVM.ps1`, `test/service/Repair-CachingProxyForwarder.ps1`,
+`test/Test-CachingProxy.ps1`, `test/service/Start-HostService.ps1`,
+`test/Remove-TestVM.ps1`, `test/lab/Register-LabHost.ps1`.
 
 Symptoms when the re-import is missing are silent, because the
 surrounding `try` usually swallows the resolution error:
@@ -236,8 +236,8 @@ surrounding `try` usually swallows the resolution error:
 - `Start-HostService.ps1` leaves `runtime/caching-proxy-service.txt` at whatever
   the previous run wrote, so the status-page banner reports "not detected"
   while the runner's own banner -- running in `Yuruna.Host`'s session, where
-  `Read-CachingProxyServiceState` *is* visible -- correctly reports "detected".
-- `Start-CachingProxyServiceVM.ps1` skips persisting the discovered cache IP, so
+  `Read-CachingProxyState` *is* visible -- correctly reports "detected".
+- `Start-CacheVM.ps1` skips persisting the discovered cache IP, so
   guest provisioners and the host service's fast path re-run full
   discovery on every cycle.
 
@@ -253,7 +253,7 @@ advertises a service that does not exist, then blames whatever runs next
 (cloud-init, a daemon build, a NAS mount) for a guest that never booted.
 
 The fix is to verify the transition rather than the exit code: the host
-contract's `Start-VM` (`Start-UtmVM`) retries and parses `utmctl status`,
+contract's `Start-YurunaVM` (`Start-UtmVM`) retries and parses `utmctl status`,
 and every service bring-up follows it with `Wait-VMRunning` before doing
 anything downstream. Do not hand-roll `open` + `utmctl start`; that path
 also skips the custom-QEMU-args dialog watchdog, without which UTM blocks
@@ -376,6 +376,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

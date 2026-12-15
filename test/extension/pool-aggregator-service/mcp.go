@@ -103,12 +103,12 @@ func (s *poolState) mcpRegistry() *mcp.Registry {
 			"resolved through the same body the click follows, against the host's CURRENT address, so one survives a host " +
 			"address change exactly as the redirect does.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{` +
-			`"hostId":{"type":"string","description":"host id as listed by pool_status"},` +
+			`"hostID":{"type":"string","description":"host id as listed by pool_status"},` +
 			`"atUtcMillis":{"type":"integer","description":"instant to resolve, in MILLISECONDS since the Unix epoch; omit for the current cycle"},` +
 			`"pool":{"type":"string","description":"pool to scope the lookup to; omit for the default"}},` +
-			`"required":["hostId"],"additionalProperties":false}`),
+			`"required":["hostID"],"additionalProperties":false}`),
 		OutputSchema: json.RawMessage(`{"type":"object","properties":{` +
-			`"hostId":{"type":"string"},` +
+			`"hostID":{"type":"string"},` +
 			`"cycleStartTimeUtc":{"type":"string","description":"RFC 3339 UTC start of the resolved cycle; absent when a past cycle was resolved from its folder alone"},` +
 			`"resultsUrl":{"type":"string","description":"the cycle results, from the durable archive when one is committed and from the host otherwise"},` +
 			`"hostStatusUrl":{"type":"string","description":"the host's status page root; carries NO control proof, unlike the dashboard link"},` +
@@ -117,7 +117,7 @@ func (s *poolState) mcpRegistry() *mcp.Registry {
 		Handler: mcp.FromRouteWithArgs(s.handleCycleLinks, http.MethodGet, routePoolCycleLinks,
 			func(args json.RawMessage) (string, error) {
 				var in struct {
-					HostId      string `json:"hostId"`
+					HostID      string `json:"hostID"`
 					AtUtcMillis int64  `json:"atUtcMillis"`
 					Pool        string `json:"pool"`
 				}
@@ -126,14 +126,14 @@ func (s *poolState) mcpRegistry() *mcp.Registry {
 						return "", &mcp.ReasonError{Reason: "invalid-arguments", Message: err.Error()}
 					}
 				}
-				if strings.TrimSpace(in.HostId) == "" {
-					return "", &mcp.ReasonError{Reason: "invalid-arguments", Message: "hostId is required"}
+				if strings.TrimSpace(in.HostID) == "" {
+					return "", &mcp.ReasonError{Reason: "invalid-arguments", Message: "hostID is required"}
 				}
 				// The route names the click's own parameters; the tool spells them
 				// out because "t" and "host" mean nothing to a caller who never saw
 				// the dashboard that mints them.
 				q := url.Values{}
-				q.Set("host", in.HostId)
+				q.Set("host", in.HostID)
 				if in.AtUtcMillis > 0 {
 					q.Set("t", strconv.FormatInt(in.AtUtcMillis, 10))
 				}

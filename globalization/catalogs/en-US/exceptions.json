@@ -91,11 +91,11 @@
       "lifecycle": "active"
     },
     "exceptions.host_1c714189825ec0e2": {
-      "message": "Hyper-V\\Remove-VM failed for '{vMName}': {message}\nLive Hyper-V state:\n{diag}",
-      "description": "Whole operator-visible throw failure in host/windows.hyper-v/guest.pool-control-service/New-VM.ps1; preserve command names, error identity, paths, and external details.",
+      "message": "Hyper-V\\Remove-VM failed for '{vmName}': {message}\nLive Hyper-V state:\n{diag}",
+      "description": "Whole operator-visible throw failure in host/windows.hyper-v/guest.pool-control-service/New-GuestVM.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active",
       "placeholders": {
-        "vMName": {
+        "vmName": {
           "type": "detail",
           "trust": "external",
           "example": "$VMName"
@@ -114,7 +114,7 @@
     },
     "exceptions.host_29df6c21ee80406c": {
       "message": "download wrote no file to {tmp}",
-      "description": "Whole operator-visible throw failure in host/ubuntu.kvm/guest.windows.11/Get-Image.ps1; preserve command names, error identity, paths, and external details.",
+      "description": "Whole operator-visible throw failure in host/ubuntu.kvm/guest.windows.11/Initialize-GuestImage.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active",
       "placeholders": {
         "tmp": {
@@ -148,7 +148,7 @@
     },
     "exceptions.host_3229f8d0887eda42": {
       "message": "Fido did not return a download URL.",
-      "description": "Whole operator-visible throw failure in host/macos.utm/guest.windows.11/Get-Image.ps1; preserve command names, error identity, paths, and external details.",
+      "description": "Whole operator-visible throw failure in host/macos.utm/guest.windows.11/Initialize-GuestImage.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active"
     },
     "exceptions.host_34a5ef05cab6ab38": {
@@ -215,7 +215,7 @@
       }
     },
     "exceptions.host_4e1b665678bb8be4": {
-      "message": "defaults write {dLabel} failed (exit {lASTEXITCODE})",
+      "message": "defaults write {dLabel} failed (exit {lastExitCode})",
       "description": "Whole operator-visible throw failure in host/macos.utm/Disable-TestAutomation.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active",
       "placeholders": {
@@ -224,7 +224,7 @@
           "trust": "external",
           "example": "$dLabel"
         },
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -266,16 +266,16 @@
       }
     },
     "exceptions.host_607d7ff275d56f40": {
-      "message": "Get-Image.ps1 for guest.macos.26 only runs on macOS (Apple Virtualization required).",
-      "description": "Whole operator-visible Write-Error failure in host/macos.utm/guest.macos.26/Get-Image.ps1; preserve command names, error identity, paths, and external details.",
+      "message": "Initialize-GuestImage.ps1 for guest.macos.26 only runs on macOS (Apple Virtualization required).",
+      "description": "Whole operator-visible Write-Error failure in host/macos.utm/guest.macos.26/Initialize-GuestImage.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active"
     },
     "exceptions.host_634b857addaa8df5": {
-      "message": "Hyper-V\\Remove-VM returned success for '{vMName}' but Get-VM still finds it; aborting before re-creation.",
-      "description": "Whole operator-visible throw failure in host/windows.hyper-v/guest.pool-control-service/New-VM.ps1; preserve command names, error identity, paths, and external details.",
+      "message": "Hyper-V\\Remove-VM returned success for '{vmName}' but Get-VM still finds it; aborting before re-creation.",
+      "description": "Whole operator-visible throw failure in host/windows.hyper-v/guest.pool-control-service/New-GuestVM.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active",
       "placeholders": {
-        "vMName": {
+        "vmName": {
           "type": "detail",
           "trust": "external",
           "example": "$VMName"
@@ -301,7 +301,7 @@
     },
     "exceptions.host_6ac6dfe19b3c2194": {
       "message": "Invalid -ExposeVirtualizationExtensions '{exposeVirtualizationExtensions}': expected 'true' or 'false'.",
-      "description": "Whole operator-visible Write-Error failure in host/windows.hyper-v/guest.ubuntu.server.26/New-VM.ps1; preserve command names, error identity, paths, and external details.",
+      "description": "Whole operator-visible Write-Error failure in host/windows.hyper-v/guest.ubuntu.server.26/New-GuestVM.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active",
       "placeholders": {
         "exposeVirtualizationExtensions": {
@@ -317,8 +317,8 @@
       "lifecycle": "active"
     },
     "exceptions.host_74d716391a86a463": {
-      "message": "New-VM.ps1 for guest.macos.26 only runs on macOS (Apple Virtualization required).",
-      "description": "Whole operator-visible Write-Error failure in host/macos.utm/guest.macos.26/New-VM.ps1; preserve command names, error identity, paths, and external details.",
+      "message": "New-GuestVM.ps1 for guest.macos.26 only runs on macOS (Apple Virtualization required).",
+      "description": "Whole operator-visible Write-Error failure in host/macos.utm/guest.macos.26/New-GuestVM.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active"
     },
     "exceptions.host_75249e3feb95694e": {
@@ -367,7 +367,7 @@
     },
     "exceptions.host_870df3a8573355af": {
       "message": "Download failed: file not found.",
-      "description": "Whole operator-visible throw failure in host/macos.utm/guest.windows.11/Get-Image.ps1; preserve command names, error identity, paths, and external details.",
+      "description": "Whole operator-visible throw failure in host/macos.utm/guest.windows.11/Initialize-GuestImage.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active"
     },
     "exceptions.host_8829c3d9ffaef2dd": {
@@ -377,7 +377,7 @@
     },
     "exceptions.host_88d0b2dc03ee17c2": {
       "message": "virtio-win.iso download failed after {attempts}/{maxAttempts} attempt(s) [lastExit={lastExit}]: {detail}\n  last-attempt output:\n    {tail}\n  full per-attempt log: {dlLog}",
-      "description": "Whole operator-visible throw failure in host/ubuntu.kvm/guest.windows.11/Get-Image.ps1; preserve command names, error identity, paths, and external details.",
+      "description": "Whole operator-visible throw failure in host/ubuntu.kvm/guest.windows.11/Initialize-GuestImage.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active",
       "placeholders": {
         "attempts": {
@@ -414,7 +414,7 @@
     },
     "exceptions.host_88e5a12c10f16189": {
       "message": "Downloaded file is suspiciously small (< 1 GB). It may not be a valid ISO.",
-      "description": "Whole operator-visible throw failure in host/macos.utm/guest.windows.11/Get-Image.ps1; preserve command names, error identity, paths, and external details.",
+      "description": "Whole operator-visible throw failure in host/macos.utm/guest.windows.11/Initialize-GuestImage.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active"
     },
     "exceptions.host_8c0479442a041d98": {
@@ -434,7 +434,7 @@
     },
     "exceptions.host_8fa181c2fe215cd1": {
       "message": "Invalid configured language '{languageRaw}'.",
-      "description": "Whole operator-visible throw failure in host/macos.utm/guest.pool-control-service/New-VM.ps1; preserve command names, error identity, paths, and external details.",
+      "description": "Whole operator-visible throw failure in host/macos.utm/guest.pool-control-service/New-GuestVM.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active",
       "placeholders": {
         "languageRaw": {
@@ -445,11 +445,11 @@
       }
     },
     "exceptions.host_9174df31c5ee6350": {
-      "message": "virsh destroy + undefine left '{vMName}' defined; aborting before re-creation.\ndominfo:\n{dominfo}",
-      "description": "Whole operator-visible throw failure in host/ubuntu.kvm/guest.pool-control-service/New-VM.ps1; preserve command names, error identity, paths, and external details.",
+      "message": "virsh destroy + undefine left '{vmName}' defined; aborting before re-creation.\ndominfo:\n{dominfo}",
+      "description": "Whole operator-visible throw failure in host/ubuntu.kvm/guest.pool-control-service/New-GuestVM.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active",
       "placeholders": {
-        "vMName": {
+        "vmName": {
           "type": "detail",
           "trust": "external",
           "example": "$VMName"
@@ -499,11 +499,11 @@
       }
     },
     "exceptions.host_9aec44ead873e6bc": {
-      "message": "genisoimage (autounattend) failed (exit {lASTEXITCODE})",
-      "description": "Whole operator-visible Write-Error failure in host/ubuntu.kvm/guest.windows.11/New-VM.ps1; preserve command names, error identity, paths, and external details.",
+      "message": "genisoimage (autounattend) failed (exit {lastExitCode})",
+      "description": "Whole operator-visible Write-Error failure in host/ubuntu.kvm/guest.windows.11/New-GuestVM.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active",
       "placeholders": {
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -573,7 +573,7 @@
     },
     "exceptions.host_a937232a82280ebc": {
       "message": "download produced an empty file at {tmp}",
-      "description": "Whole operator-visible throw failure in host/ubuntu.kvm/guest.windows.11/Get-Image.ps1; preserve command names, error identity, paths, and external details.",
+      "description": "Whole operator-visible throw failure in host/ubuntu.kvm/guest.windows.11/Initialize-GuestImage.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active",
       "placeholders": {
         "tmp": {
@@ -697,7 +697,7 @@
     },
     "exceptions.host_d35eaa0aac5124a8": {
       "message": "Downloaded file is too small ({spiceSize} bytes). It may not be a valid ISO.",
-      "description": "Whole operator-visible throw failure in host/macos.utm/guest.windows.11/Get-Image.ps1; preserve command names, error identity, paths, and external details.",
+      "description": "Whole operator-visible throw failure in host/macos.utm/guest.windows.11/Initialize-GuestImage.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active",
       "placeholders": {
         "spiceSize": {
@@ -708,11 +708,11 @@
       }
     },
     "exceptions.host_d43d0cab95add9be": {
-      "message": "Cannot verify removal of '{vMName}': virsh list failed: {join}",
-      "description": "Whole operator-visible throw failure in host/ubuntu.kvm/guest.pool-control-service/New-VM.ps1; preserve command names, error identity, paths, and external details.",
+      "message": "Cannot verify removal of '{vmName}': virsh list failed: {join}",
+      "description": "Whole operator-visible throw failure in host/ubuntu.kvm/guest.pool-control-service/New-GuestVM.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active",
       "placeholders": {
-        "vMName": {
+        "vmName": {
           "type": "detail",
           "trust": "external",
           "example": "$VMName"
@@ -726,7 +726,7 @@
     },
     "exceptions.host_dd6d74db4a58cc9d": {
       "message": "Fido.ps1 hash mismatch (pinned v1.72): expected {fidoSha256}, got {fidoActual}",
-      "description": "Whole operator-visible throw failure in host/macos.utm/guest.windows.11/Get-Image.ps1; preserve command names, error identity, paths, and external details.",
+      "description": "Whole operator-visible throw failure in host/macos.utm/guest.windows.11/Initialize-GuestImage.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active",
       "placeholders": {
         "fidoSha256": {
@@ -793,11 +793,11 @@
       }
     },
     "exceptions.host_ede3d2a333ea0452": {
-      "message": "Test-UtmVMRegistered: registration state for '{vMName}' could not be determined (missing client, denied probe, timeout, or unrecognized response). Call Get-UtmVMRegistrationState directly to handle 'Unknown' explicitly instead of reading this as absence.",
+      "message": "Test-UtmVMRegistered: registration state for '{vmName}' could not be determined (missing client, denied probe, timeout, or unrecognized response). Call Get-UtmVMRegistrationState directly to handle 'Unknown' explicitly instead of reading this as absence.",
       "description": "Whole operator-visible throw failure in host/macos.utm/modules/Yuruna.Host.psm1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active",
       "placeholders": {
-        "vMName": {
+        "vmName": {
           "type": "detail",
           "trust": "external",
           "example": "$VMName"
@@ -805,7 +805,7 @@
       }
     },
     "exceptions.host_ee375a40b48f886b": {
-      "message": "gsettings set {schema} {key} '{v}' failed (exit {lASTEXITCODE})",
+      "message": "gsettings set {schema} {key} '{v}' failed (exit {lastExitCode})",
       "description": "Whole operator-visible throw failure in host/ubuntu.kvm/Disable-TestAutomation.ps1; preserve command names, error identity, paths, and external details.",
       "lifecycle": "active",
       "placeholders": {
@@ -824,7 +824,7 @@
           "trust": "external",
           "example": "$v"
         },
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -845,7 +845,7 @@
     },
     "exceptions.host_repair_auth_authority_incomplete": {
       "message": "Wrote {path} but not {pendingPath} ({detail}); run -NewAuthority -Rotate to write both again.",
-      "description": "Exception thrown by test/modules/Test.HostRepairAuth.psm1 when creating or rotating the repair authority staged both secret files but only the first could be moved into place, so the authority and the operator credential no longer come from one run. Keep the switch names -NewAuthority and -Rotate. detail is the failing .NET exception type.",
+      "description": "Exception thrown by test/modules/Test.HostOperationAuthorization.psm1 when creating or rotating the repair signing authority staged both secret files but only the first could be moved into place, so the authority and the operator credential no longer come from one run. Keep the switch names -NewAuthority and -Rotate. detail is the failing .NET exception type.",
       "lifecycle": "active",
       "placeholders": {
         "path": {
@@ -866,8 +866,8 @@
       }
     },
     "exceptions.host_repair_auth_authority_missing": {
-      "message": "No repair authority found under {path}; create one with -NewAuthority first.",
-      "description": "Exception thrown by test/modules/Test.HostRepairAuth.psm1 when the repair signing authority file is absent from the authority directory. Keep the switch name -NewAuthority.",
+      "message": "No repair signing authority found under {path}; create one with -NewAuthority first.",
+      "description": "Exception thrown by test/modules/Test.HostOperationAuthorization.psm1 when the repair signing authority file is absent from the authority directory. Keep the switch name -NewAuthority.",
       "lifecycle": "active",
       "placeholders": {
         "path": {
@@ -878,8 +878,8 @@
       }
     },
     "exceptions.host_repair_auth_host_id_mismatch": {
-      "message": "The repair verifier key was issued for host {keyHostId}, but this host is {hostId}; export a key for this host instead.",
-      "description": "Exception thrown by test/modules/Test.HostRepairAuth.psm1 when an operator installs a repair verifier key derived for a different host.",
+      "message": "The repair verification key was issued for host {keyHostId}, but this host is {hostID}; export a key for this host instead.",
+      "description": "Exception thrown by test/modules/Test.HostOperationAuthorization.psm1 when an operator installs a repair verification key derived for a different host.",
       "lifecycle": "active",
       "placeholders": {
         "keyHostId": {
@@ -887,7 +887,7 @@
           "trust": "internal",
           "example": "42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
         },
-        "hostId": {
+        "hostID": {
           "type": "identifier",
           "trust": "internal",
           "example": "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -908,19 +908,19 @@
     },
     "exceptions.host_repair_auth_invalid_claim": {
       "message": "Repair proof field {field} is not valid.",
-      "description": "Exception thrown by test/modules/Test.HostRepairAuth.psm1 when a repair proof, key derivation or export is given a field (hostId, requestId, tier, maxRung, instant, authority) with invalid syntax. The field is a protocol field name; keep it.",
+      "description": "Exception thrown by test/modules/Test.HostOperationAuthorization.psm1 when a repair proof, key derivation or export is given a field (hostID, requestId, tier, maxRung, instant, authority) with invalid syntax. The field is a protocol field name; keep it.",
       "lifecycle": "active",
       "placeholders": {
         "field": {
           "type": "identifier",
           "trust": "internal",
-          "example": "hostId"
+          "example": "hostID"
         }
       }
     },
     "exceptions.host_repair_auth_key_malformed": {
-      "message": "{path} is not a repair authority or verifier key file (expected one line starting with {prefix}).",
-      "description": "Exception thrown by test/modules/Test.HostRepairAuth.psm1 and test/lab/Set-HostRepairCredential.ps1 when a repair secret or key file is not exactly one line of the expected kind. prefix is the secret kind marker such as yrpk1; keep it.",
+      "message": "{path} is not a repair signing authority or repair verification key file (expected one line starting with {prefix}).",
+      "description": "Exception thrown by test/modules/Test.HostOperationAuthorization.psm1 and test/lab/Set-HostRepairCredential.ps1 when a repair secret or key file is not exactly one line of the expected kind. prefix is the secret kind marker such as yrpk1; keep it.",
       "lifecycle": "active",
       "placeholders": {
         "path": {
@@ -937,7 +937,7 @@
     },
     "exceptions.host_repair_auth_key_permissions_open": {
       "message": "{path} is readable by other users; restrict it to its owner (chmod 600) and retry.",
-      "description": "Exception thrown by test/modules/Test.HostRepairAuth.psm1 when a repair secret file grants access to users other than its owner. chmod 600 is a command; keep it.",
+      "description": "Exception thrown by test/modules/Test.HostOperationAuthorization.psm1 when a repair secret file grants access to users other than its owner. chmod 600 is a command; keep it.",
       "lifecycle": "active",
       "placeholders": {
         "path": {
@@ -948,8 +948,8 @@
       }
     },
     "exceptions.host_repair_auth_key_unusable": {
-      "message": "The repair authority or verifier key file {path} cannot be used ({reason}).",
-      "description": "Exception thrown by test/modules/Test.HostRepairAuth.psm1 and test/lab/Set-HostRepairCredential.ps1 when a repair secret or key file exists but cannot be read as one: it is a symbolic link, not a regular file, larger than a key file can be, unreadable, or (for a transported key) absent. reason is an untranslated token: reparse-point, not-regular, too-large, unreadable or absent.",
+      "message": "The repair signing authority or repair verification key file {path} cannot be used ({reason}).",
+      "description": "Exception thrown by test/modules/Test.HostOperationAuthorization.psm1 and test/lab/Set-HostRepairCredential.ps1 when a repair secret or key file exists but cannot be read as one: it is a symbolic link, not a regular file, larger than a key file can be, unreadable, or (for a transported key) absent. reason is an untranslated token: reparse-point, not-regular, too-large, unreadable or absent.",
       "lifecycle": "active",
       "placeholders": {
         "path": {
@@ -966,7 +966,7 @@
     },
     "exceptions.host_repair_auth_key_write_failed": {
       "message": "Could not write {path} with owner-only permissions ({detail}).",
-      "description": "Exception thrown by test/modules/Test.HostRepairAuth.psm1 when a repair secret file cannot be created owner-only, written, flushed or moved into place; nothing partial is left behind. detail is the failing .NET exception type.",
+      "description": "Exception thrown by test/modules/Test.HostOperationAuthorization.psm1 when a repair secret file cannot be created owner-only, written, flushed or moved into place; nothing partial is left behind. detail is the failing .NET exception type.",
       "lifecycle": "active",
       "placeholders": {
         "path": {
@@ -983,7 +983,7 @@
     },
     "exceptions.host_repair_auth_private_root_unavailable": {
       "message": "The private state root could not be secured ({reason}); no repair secret was written.",
-      "description": "Exception thrown by test/modules/Test.HostRepairAuth.psm1 and test/lab/Set-HostRepairCredential.ps1 when the private state root that holds repair secrets is absent, a link, or cannot be created and secured. reason is a short code.",
+      "description": "Exception thrown by test/modules/Test.HostOperationAuthorization.psm1 and test/lab/Set-HostRepairCredential.ps1 when the private state root that holds repair secrets is absent, a link, or cannot be created and secured. reason is a short code.",
       "lifecycle": "active",
       "placeholders": {
         "reason": {
@@ -995,7 +995,7 @@
     },
     "exceptions.host_update_auth_signing_key_unusable": {
       "message": "The host update signing key {path} cannot be used ({reason}); create one with -NewUpdateSigningKey.",
-      "description": "Exception thrown by test/modules/Test.HostRepairAuth.psm1 and test/lab/Set-HostRepairCredential.ps1 when the update signing key is absent, a link, readable by other users, too large, unreadable, not one PKCS#8 RSA key, or smaller than 3072 bits. reason is an untranslated token: absent, reparse-point, permissions-open, too-large, unreadable, malformed or too-small.",
+      "description": "Exception thrown by test/modules/Test.HostOperationAuthorization.psm1 and test/lab/Set-HostRepairCredential.ps1 when the update signing key is absent, a link, readable by other users, too large, unreadable, not one PKCS#8 RSA key, or smaller than 3072 bits. reason is an untranslated token: absent, reparse-point, permissions-open, too-large, unreadable, malformed or too-small.",
       "lifecycle": "active",
       "placeholders": {
         "path": {
@@ -1012,7 +1012,7 @@
     },
     "exceptions.host_update_auth_url_invalid": {
       "message": "{url} is not a pool control service address: give an absolute http or https URL of at most 256 bytes with no user name, query or fragment.",
-      "description": "Exception thrown by test/modules/Test.HostRepairAuth.psm1 Install-YurunaPoolControlRecord when -PoolControlUrl cannot be the pool-control base URL.",
+      "description": "Exception thrown by test/modules/Test.HostOperationAuthorization.psm1 Install-YurunaPoolControlRecord when -PoolControlUrl cannot be the pool-control base URL.",
       "lifecycle": "active",
       "placeholders": {
         "url": {
@@ -1024,7 +1024,7 @@
     },
     "exceptions.host_update_auth_public_key_invalid": {
       "message": "The pool control service public key must be the one yupk1 line -NewUpdateSigningKey printed, holding an RSA key of at least 3072 bits.",
-      "description": "Exception thrown by test/modules/Test.HostRepairAuth.psm1 Install-YurunaPoolControlRecord when -PublicKey is not a usable yupk1 line. Keep yupk1 and -NewUpdateSigningKey.",
+      "description": "Exception thrown by test/modules/Test.HostOperationAuthorization.psm1 Install-YurunaPoolControlRecord when -PublicKey is not a usable yupk1 line. Keep yupk1 and -NewUpdateSigningKey.",
       "lifecycle": "active"
     },
     "exceptions.host_repair_relaunch_parameter_unsupported": {
@@ -1109,7 +1109,7 @@
     },
     "exceptions.runner_0ace35c12511a385": {
       "message": "New-YurunaConfigServerCertificate: -WhatIf declined minting and no server leaf exists yet.",
-      "description": "Whole operator-visible throw in test/modules/Test.ConfigServiceCA.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
+      "description": "Whole operator-visible throw in test/modules/Test.ConfigurationServiceCA.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active"
     },
     "exceptions.runner_0c36e11e9915d052": {
@@ -1137,7 +1137,7 @@
       }
     },
     "exceptions.runner_0f52ca7e110a77a5": {
-      "message": "Could not secure SSH private key '{sshKeyPath}': chmod exited {lASTEXITCODE} ({join})",
+      "message": "Could not secure SSH private key '{sshKeyPath}': chmod exited {lastExitCode} ({join})",
       "description": "Whole operator-visible throw in test/modules/Test.Ssh.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active",
       "placeholders": {
@@ -1146,7 +1146,7 @@
           "trust": "external",
           "example": "$script:SshKeyPath"
         },
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -1159,8 +1159,8 @@
       }
     },
     "exceptions.runner_1365372513779503": {
-      "message": "Get-YurunaConfigCADir: cannot resolve the runtime directory (set $env:{setting} or import Test.YurunaDir).",
-      "description": "Whole operator-visible throw in test/modules/Test.ConfigServiceCA.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
+      "message": "Get-ConfigurationServiceCADirectory: cannot resolve the runtime directory (set $env:{setting} or import Test.YurunaDirectory).",
+      "description": "Whole operator-visible throw in test/modules/Test.ConfigurationServiceCA.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active",
       "placeholders": {
         "setting": {
@@ -1210,7 +1210,7 @@
       }
     },
     "exceptions.runner_187b34999bcb56f2": {
-      "message": "Invoke-TestRunnerInnerLoop.ps1 not found at {innerScript}",
+      "message": "Invoke-InnerRunner.ps1 not found at {innerScript}",
       "description": "Whole operator-visible Write-Error in test/modules/Invoke-CycleWorker.ps1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active",
       "placeholders": {
@@ -1330,7 +1330,7 @@
     },
     "exceptions.runner_2b1a4abe77bcd371": {
       "message": "caching proxy returned status={statusCode} length={rawContentLength}",
-      "description": "Whole operator-visible throw in test/modules/Test.CachingProxyService.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
+      "description": "Whole operator-visible throw in test/modules/Test.CachingProxy.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active",
       "placeholders": {
         "statusCode": {
@@ -1346,7 +1346,7 @@
       }
     },
     "exceptions.runner_2e7c522081d7df58": {
-      "message": "Host I/O action '{action}' is not available on '{hostType}' (available actions: {known}).",
+      "message": "Host I/O action '{action}' is not available on '{hostPlatform}' (available actions: {known}).",
       "description": "Whole operator-visible throw in test/modules/Test.HostIO.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active",
       "placeholders": {
@@ -1355,10 +1355,10 @@
           "trust": "external",
           "example": "$Action"
         },
-        "hostType": {
+        "hostPlatform": {
           "type": "detail",
           "trust": "external",
-          "example": "$HostType"
+          "example": "$HostPlatform"
         },
         "known": {
           "type": "detail",
@@ -1436,8 +1436,8 @@
       }
     },
     "exceptions.runner_44419ed3590574a4": {
-      "message": "Sequence action '{name}' has no Handler script block registered.",
-      "description": "Whole operator-visible throw in test/modules/Test.SequenceAction.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
+      "message": "Action '{name}' has no Handler script block registered.",
+      "description": "Whole operator-visible throw in test/modules/Test.Action.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active",
       "placeholders": {
         "name": {
@@ -1523,19 +1523,19 @@
       }
     },
     "exceptions.runner_58320111b08e6feb": {
-      "message": "Initialize-YurunaConfigCA: -WhatIf declined minting and no CA exists yet.",
-      "description": "Whole operator-visible throw in test/modules/Test.ConfigServiceCA.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
+      "message": "Initialize-ConfigurationServiceCA: -WhatIf declined minting and no CA exists yet.",
+      "description": "Whole operator-visible throw in test/modules/Test.ConfigurationServiceCA.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active"
     },
     "exceptions.runner_62eaa799b46f377c": {
-      "message": "Yuruna.Host.psm1 not found for {hostType} (looked at {modulePath}). Cannot dispatch host operations.",
+      "message": "Yuruna.Host.psm1 not found for {hostPlatform} (looked at {modulePath}). Cannot dispatch host operations.",
       "description": "Whole operator-visible throw in test/modules/Test.HostBootstrap.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active",
       "placeholders": {
-        "hostType": {
+        "hostPlatform": {
           "type": "detail",
           "trust": "external",
-          "example": "$HostType"
+          "example": "$HostPlatform"
         },
         "modulePath": {
           "type": "detail",
@@ -1546,7 +1546,7 @@
     },
     "exceptions.runner_6305b986d1a90039": {
       "message": "caching proxy CA is not a valid X509 PEM",
-      "description": "Whole operator-visible throw in test/modules/Test.CachingProxyService.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
+      "description": "Whole operator-visible throw in test/modules/Test.CachingProxy.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active"
     },
     "exceptions.runner_636858bd74711c9e": {
@@ -1596,11 +1596,11 @@
       }
     },
     "exceptions.runner_7387b2930b7001c9": {
-      "message": "chmod 600 on credentials file failed (rc={lASTEXITCODE})",
+      "message": "chmod 600 on credentials file failed (rc={lastExitCode})",
       "description": "Whole operator-visible throw in test/modules/Test.PoolStorage.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active",
       "placeholders": {
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -1822,7 +1822,7 @@
       }
     },
     "exceptions.runner_a4fb11bebe1b1114": {
-      "message": "seeding push to '{path}' failed (exit {lASTEXITCODE}). {detail}",
+      "message": "seeding push to '{path}' failed (exit {lastExitCode}). {detail}",
       "description": "Whole operator-visible throw in test/modules/Test.PoolAdmin.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active",
       "placeholders": {
@@ -1831,7 +1831,7 @@
           "trust": "external",
           "example": "$Path"
         },
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -1975,7 +1975,7 @@
       }
     },
     "exceptions.runner_d3b174912efd30ac": {
-      "message": "git init --bare failed for '{path}' (exit {lASTEXITCODE}). {detail}",
+      "message": "git init --bare failed for '{path}' (exit {lastExitCode}). {detail}",
       "description": "Whole operator-visible throw in test/modules/Test.PoolAdmin.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active",
       "placeholders": {
@@ -1984,7 +1984,7 @@
           "trust": "external",
           "example": "$Path"
         },
-        "lASTEXITCODE": {
+        "lastExitCode": {
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
@@ -1997,8 +1997,8 @@
       }
     },
     "exceptions.runner_d4288d81f5c5acb3": {
-      "message": "Sequence action '{name}' is not registered.",
-      "description": "Whole operator-visible throw in test/modules/Test.SequenceAction.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
+      "message": "Action '{name}' is not registered.",
+      "description": "Whole operator-visible throw in test/modules/Test.Action.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active",
       "placeholders": {
         "name": {
@@ -2109,7 +2109,7 @@
       }
     },
     "exceptions.runner_e80a19e94ca9be85": {
-      "message": "Composed VM name '{vmName}' has characters outside [A-Za-z0-9._-]; fix vmStart.testVmNamePrefix ('{prefix}') -- VM names must be shell-safe.",
+      "message": "Composed VM name '{vmName}' has characters outside [A-Za-z0-9._-]; fix vmStart.testVMNamePrefix ('{prefix}') -- VM names must be shell-safe.",
       "description": "Whole operator-visible throw in test/modules/Test.HostDetection.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active",
       "placeholders": {
@@ -2278,13 +2278,13 @@
     },
     "exceptions.setup_service_vm_preserved": {
       "message": "{service}: left intact because {reason}; nothing was stopped, removed or rebuilt. Resolve the hypervisor problem and re-run, or pass -Rebuild to replace it.",
-      "description": "Exception thrown inside the setup step action in install/setup.ps1 (Invoke-ServiceVMEnsure) when the service VM is preserved instead of rebuilt; the step fails and dependents block; reason is one of the automation.setup_service_vm_reason_* clauses; preserve -Rebuild verbatim.",
+      "description": "Exception thrown inside the setup step action in install/Invoke-YurunaSetup.ps1 (Invoke-ServiceVMEnsure) when the service VM is preserved instead of rebuilt; the step fails and dependents block; reason is one of the automation.setup_service_vm_reason_* clauses; preserve -Rebuild verbatim.",
       "lifecycle": "active",
       "placeholders": {
         "service": {
           "type": "text",
           "trust": "internal",
-          "example": "caching-proxy service"
+          "example": "caching proxy"
         },
         "reason": {
           "type": "detail",
@@ -2295,7 +2295,7 @@
     },
     "exceptions.setup_service_vm_preserved_retry": {
       "message": "{service}: left intact because {reason}; nothing was stopped, removed or rebuilt. Re-run once that has cleared, or pass -Rebuild to replace it.",
-      "description": "Exception thrown inside the setup step action in install/setup.ps1 (Invoke-ServiceVMEnsure) when the service VM is preserved because its operation lock is held by another start or stop, or cannot be taken at all; the step fails and dependents block; reason is one of the automation.setup_service_vm_reason_* clauses; preserve -Rebuild verbatim.",
+      "description": "Exception thrown inside the setup step action in install/Invoke-YurunaSetup.ps1 (Invoke-ServiceVMEnsure) when the service VM is preserved because its operation lock is held by another start or stop, or cannot be taken at all; the step fails and dependents block; reason is one of the automation.setup_service_vm_reason_* clauses; preserve -Rebuild verbatim.",
       "lifecycle": "active",
       "placeholders": {
         "service": {
@@ -2311,11 +2311,11 @@
       }
     },
     "exceptions.pool_configuration_state_conflict": {
-      "message": "Pool '{poolId}' declares conflicting desiredState and configuredState values; remove the obsolete field after choosing the intended configuredState.",
+      "message": "Pool '{poolID}' declares conflicting desiredState and configuredState values; remove the obsolete field after choosing the intended configuredState.",
       "description": "Pool configuration schema transition diagnostic. The obsolete desiredState field and current configuredState field are literal serialized names.",
       "lifecycle": "active",
       "placeholders": {
-        "poolId": {
+        "poolID": {
           "type": "detail",
           "trust": "external",
           "example": "default"
@@ -2323,11 +2323,11 @@
       }
     },
     "exceptions.pool_configuration_legacy_state": {
-      "message": "Pool '{poolId}' uses desiredState in schemaVersion 4; use configuredState.",
+      "message": "Pool '{poolID}' uses desiredState in schemaVersion 4; use configuredState.",
       "description": "Pool configuration schema transition diagnostic. The obsolete desiredState field and current configuredState field are literal serialized names.",
       "lifecycle": "active",
       "placeholders": {
-        "poolId": {
+        "poolID": {
           "type": "detail",
           "trust": "external",
           "example": "default"

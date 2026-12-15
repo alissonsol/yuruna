@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b72cec-e0ff-41c1-b348-08961daa46af
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1315,7 +1315,7 @@ Describe 'recovery_action events' {
         $events.Count | Should -Be 2
         foreach ($e in $events) {
             $e.ContainsKey('failureClass') | Should -BeFalse
-            $violations = @(Test-CycleEventSchema -Record $e)
+            $violations = @(Get-CycleEventSchemaViolation -Record $e)
             $violations.Count | Should -Be 0 -Because "the event must pass the schema: $($violations -join '; ')"
         }
         @((Read-RecoveryLedger -RuntimeDir $script:Dir).Records | ForEach-Object { [string]$_['failureClass'] } | Select-Object -Unique) | Should -Be @('cycle_spawn_failed')
@@ -1328,7 +1328,7 @@ Describe 'recovery_action events' {
         $events = @($global:__recoveryEvents)
         $events.Count | Should -Be 2
         foreach ($e in $events) {
-            $violations = @(Test-CycleEventSchema -Record $e)
+            $violations = @(Get-CycleEventSchemaViolation -Record $e)
             $violations.Count | Should -Be 0 -Because "the event must pass the schema: $($violations -join '; ')"
         }
     }

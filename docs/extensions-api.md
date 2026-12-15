@@ -31,12 +31,12 @@ status, and fetch/body processing remains bounded by the request timeout.
 |------------------------|----------------|------------------|
 | `authentication`       | `default`      | `${ext:authentication.GetPassword(<user>)}` / `NewRandomPassword()` / `SetPassword()` -- vault read/write for sequences. The `default` extension stores per-cycle ephemeral test-VM passwords in plaintext YAML **by design**; see [Authentication -- Test-harness vault threat model](authentication.md#427ac634-000d) for the trust boundary. Wire a different extension (DPAPI / keyring / external secret manager) before driving any production system from a sequence. |
 | `notification`         | `default`      | `Send-Notification -EventCode -EventMessage`; iterates the subscriber list and delivers each one through its declared transport. The `default` extension implements exactly one, `email` via Resend; any other value in `transports.yml` warns `Unknown transport` and delivers nothing. An empty or missing subscriber list is a silent no-op (`Verbose` only), so a first-run user with no config filled in yet gets no errors. Wire a new one by adding a branch here. |
-| `caching-proxy-parser-service` | `default`      | Tails the Squid access log into a 100-entry in-memory ring and serves it on `:9302` as JSON (`/recent-requests`) plus a self-contained HTML page. The Grafana **Recent 100 requests** panel continues to read Loki, which Alloy feeds from the Squid log. Ships a stdlib-only Go daemon (`parse.go` + `main_linux.go` + `caching-proxy-parser-service.service`) built into the cache VM; the PowerShell `default.psm1` is the host-side wrapper, exporting `Get-CachingProxyParserServiceManifest`. Nothing is persisted by the parser: the ring is its retention policy. |
+| `caching-proxy-parser-service` | `default`      | Tails the Squid access log into a 100-entry in-memory ring and serves it on `:9302` as JSON (`/recent-requests`) plus a self-contained HTML page. The Grafana **Recent 100 requests** panel continues to read Loki, which Alloy feeds from the Squid log. Ships a stdlib-only Go daemon (`parse.go` + `main_linux.go` + `caching-proxy-parser-service.service`) built into the cache VM; the PowerShell `default.psm1` is the host-side wrapper, exporting `Get-SquidAccessLogParserManifest`. Nothing is persisted by the parser: the ring is its retention policy. |
 | `caching-proxy-service` | `default`     | The **management plane** for the cache VM -- the area that made that VM self-describing instead of a hard-coded roster row. A stdlib+SDK Go daemon on `:9310` reports Squid's runtime summary (via the manager API), the offline / no-upstream switch state, and zot's catalog, canary and cache warming records; it owns the two operator switches, which used to be SSH-only. Nothing that serves traffic moved: Squid (`:3128`/`:3129`), zot (`:5000`), Grafana, Prometheus, Loki and the exporters are untouched. Runs either on the cache VM (`--mode local`) or on another host that can reach those APIs (`--mode remote`, read-only -- see [below](#42fffc2c-000e)). |
-| `stash-service`        | `default`      | Receives `scp`/`sftp`-uploaded artifacts (diagnostic bundles, screenshots) into a stash-storage-backed stash. Ships a Go daemon under [`server/`](../test/extension/stash-service/server/) (legacy SCP **and** SFTP, files on the ystash-nas share + VM-local SQLite index/sidecars) brought up by `Start-StashServiceVM` + cloud-init, plus the PowerShell wrapper `default.psm1`. |
-| `pool-aggregator-service`      | `default`      | Read-only multi-host **pool view** (`Get-PoolAggregatorServiceManifest`) plus the pool half of the service lookup below (`Get-PoolExtensionHost`). Ships a stdlib-only Go daemon that runs on the cache VM (pool services host): it auto-discovers pool members from the Squid access log, probes each one's host service, identifies on the stable `hostId`, and pushes cycle-status transitions to Loki. See [`pool-aggregator-service/README.md`](../test/extension/pool-aggregator-service/README.md). |
+| `stash-service`        | `default`      | Receives `scp`/`sftp`-uploaded artifacts (diagnostic bundles, screenshots) into a stash-storage-backed stash. Ships a Go daemon under [`server/`](../test/extension/stash-service/server/) (legacy SCP **and** SFTP, files on the ystash-nas share + VM-local SQLite index/sidecars) brought up by `Start-StashVM` + cloud-init, plus the PowerShell wrapper `default.psm1`. |
+| `pool-aggregator-service`      | `default`      | Read-only multi-host **pool view** (`Get-PoolAggregatorManifest`) plus the pool half of the service lookup below (`Get-PoolExtensionHost`). Ships a stdlib-only Go daemon that runs on the cache VM (pool services host): it auto-discovers pool members from the Squid access log, probes each one's host service, identifies on the stable `hostID`, and pushes cycle-status transitions to Loki. See [`pool-aggregator-service/README.md`](../test/extension/pool-aggregator-service/README.md). |
 | `pool-control-service` | `default`      | The operator board for **pool configuration**: which pools exist, which hosts belong to them, which framework and project repositories each one runs. Ships a stdlib-only Go daemon on its own `yuruna-pool-control-service` VM that drives the pool-configuration git store by shelling out to the pool-admin CLIs, with a web UI whose mutating actions unlock with the dashboard's rotating Lab token. The PowerShell `default.psm1` is the host-side pair -- `Get-PoolControlServiceInfo` (status stub) and `Test-PoolControlServiceHost` (the `/healthz` preflight). See [pool-admin.md](pool-admin.md#pool-control-service). |
-| `download-agent-service`       | `default`      | Pool-wide **guest-image downloader**: a stdlib-only Go daemon on its own `yuruna-download-agent-service` VM that keeps guest images fresh on the images share and serves them to hosts over HTTP. Its audit and service state stay on the pool share. Mutating actions in its web UI unlock with the dashboard's rotating Lab token. The PowerShell `default.psm1` is the host-side pair -- `Get-DownloadAgentServiceInfo` (status stub) and `Test-DownloadAgentServiceHost` (the `/healthz` preflight). See [download-agent.md](download-agent.md). |
+| `download-agent-service`       | `default`      | Pool-wide **guest-image downloader**: a stdlib-only Go daemon on its own `yuruna-download-agent-service` VM that keeps guest images fresh in image storage and serves them to hosts over HTTP. Its audit and service state stay on the pool share. Mutating actions in its web UI unlock with the dashboard's rotating Lab token. The PowerShell `default.psm1` is the host-side pair -- `Get-DownloadAgentInfo` (status stub) and `Test-DownloadAgentHost` (the `/healthz` preflight). See [download-agent.md](download-agent.md). |
 | `digest`               | `default`      | SHA-256 values a sequence step carries to a guest in its launch command, so a guest script can verify what it downloads before it extracts, installs or runs it: `${ext:digest.GetFileSha256(<path>)}`, `${ext:digest.GetArchiveSha256(project)}`, `${ext:digest.GetPublishedSha256(<name>)}`, plus the `digest.PublishGuestFileSha256` step for an artifact one guest builds and another downloads. The digest travels the same typed channel as the script's own, never the HTTP the bytes arrive on. See [`digest/README.md`](../test/extension/digest/README.md). |
 
 <a id="42fffc2c-0003"></a>
@@ -70,7 +70,7 @@ test/extension/
 +-- caching-proxy-parser-service/
 |   +-- caching-proxy-parser-service.contract.yml
 |   +-- caching-proxy-parser-service.service    # systemd unit for the in-VM Go daemon
-|   +-- go.mod                          # Go daemon source (built into the proxy VM)
+|   +-- go.mod                          # Go daemon source (built into the cache VM)
 |   +-- parse.go                        # regex, ring, counters, handlers -- no build tag
 |   +-- main_linux.go                   # the tailer + main; needs syscall.Stat_t for logrotate
 |   +-- main_other.go                   # non-Linux entry point, so the module still builds
@@ -81,26 +81,26 @@ test/extension/
 |   +-- caching-proxy-service.contract.yml
 |   +-- caching-proxy-service.service   # systemd unit for the in-VM Go daemon
 |   +-- go.mod                          # flat module at the area root, like its two
-|   |                                   # neighbors in the proxy VM -- that VM has no
+|   |                                   # neighbors in the cache VM -- that VM has no
 |   |                                   # framework checkout, so cloud-init fetches the
 |   |                                   # sources file by file and builds them in place
 |   +-- main.go, squid.go, switches.go, registry.go
 |   +-- main_test.go, squid_test.go
 |   +-- default.psm1                    # host-side info stub + /healthz preflight
 +-- stash-service/
-|   +-- stash-service.contract.yml      # requiredFunction: the info stub, Resolve-Host,
+|   +-- stash-service.contract.yml      # requiredFunctions: the info stub, Resolve-StashServiceAddress,
 |   |                                   # the /healthz preflight, the address publisher
 |   +-- server/                         # Go daemon: main.go + internal/{...}, go.mod + go.sum
 |   |                                   # (the one service module with third-party deps),
 |   |                                   # and its own README.md
 |   +-- default.psm1                    # host-side wrapper
 +-- pool-aggregator-service/
-|   +-- pool-aggregator-service.contract.yml    # requiredFunction: Get-PoolAggregatorServiceManifest
+|   +-- pool-aggregator-service.contract.yml    # requiredFunctions: Get-PoolAggregatorManifest
 |   +-- pool-aggregator-service.service         # systemd unit for the proxy-host Go daemon
 |   +-- go.mod, main.go                 # stdlib-only Go daemon source: main.go plus handover.go,
 |   |                                   # mcp.go, localization.go, backfill*.go and internal/catalog/
 |   +-- *_test.go                       # 32 test files beside it
-|   +-- grafana-pool-dashboard.json     # companion Grafana dashboard
+|   +-- grafana-yuruna-hosts-dashboard.json     # companion Grafana dashboard
 |   +-- README.md
 |   +-- default.psm1                    # host-side wrapper
 +-- pool-control-service/
@@ -108,11 +108,11 @@ test/extension/
 |   +-- server/                         # Go daemon (main.go + internal/{...}, incl. configuration)
 |   +-- default.psm1                    # host-side status stub + /healthz preflight
 +-- download-agent-service/
-|   +-- download-agent-service.contract.yml     # requiredFunction: Get-DownloadAgentServiceInfo
+|   +-- download-agent-service.contract.yml     # requiredFunctions: Get-DownloadAgentInfo
 |   +-- server/                         # Go daemon (main.go + internal/{...}, incl. imagestore)
 |   +-- default.psm1                    # host-side status stub + /healthz preflight
 +-- digest/
-|   +-- digest.contract.yml             # requiredFunction: the three Get-*Sha256 readers + Publish-GuestFileSha256
+|   +-- digest.contract.yml             # requiredFunctions: the three Get-*Sha256 readers + Publish-GuestFileSha256
 |   +-- README.md
 |   +-- default.psm1                    # 4 exports: Get-FileSha256, Get-ArchiveSha256,
 |                                       # Get-PublishedSha256, Publish-GuestFileSha256
@@ -219,15 +219,15 @@ service:
   #                                   # pool-aggregator manifest declares
   healthPort: 80                      # the port a CONSUMER connects to
   healthPath: /healthz
-  startScript: Start-StashServiceVM.ps1   # a NAME; the harness resolves it under test/service/
-  stopScript: Stop-StashServiceVM.ps1
+  startScript: Start-StashVM.ps1   # a NAME; the harness resolves it under test/service/
+  stopScript: Stop-StashVM.ps1
   markerBaseUrlKey: stashServiceBaseUrl
   beaconInterval: 2m                  # must stay under the aggregator's 5-minute health grace
   writeGate: none                     # or lab-token -- see the rule below
 ```
 
 That one block feeds the service-VM roster the reboot sweep and the cleanup
-guard read ([`Test.ServiceVm.psm1`](../test/modules/Test.ServiceVm.psm1)), the
+guard read ([`Test.ServiceGuest.psm1`](../test/modules/Test.ServiceGuest.psm1)), the
 service marker's shape, and the write-gate posture. An area **without** the
 block is code the cycle loads (`authentication`, `notification`) -- not
 something the pool can locate or restart, so returning nothing for those is the
@@ -259,10 +259,10 @@ Go module. The packages a service uses directly:
 
 | Package | What a service gets |
 |---|---|
-| `beacon` | `POST /announce` presence: hello at boot, re-announce every interval (any failed announce retried on a doubling catch-up cadence), `active:false` goodbye. The aggregator it announces to is seeded once, at `New-VM` time -- see [When the caching proxy is rebuilt](#when-the-caching-proxy-is-rebuilt). |
+| `beacon` | `POST /announce` presence: hello at boot, re-announce every interval (any failed announce retried on a doubling catch-up cadence), `active:false` goodbye. The aggregator it announces to is seeded once, at `New-YurunaVM` time -- see [When the caching proxy is rebuilt](#when-the-caching-proxy-is-rebuilt). |
 | `pool` | The read client for the **information provider**: `Status`, `ExtensionHost(s)`, `ExtensionTarget`, `Healthz`, and `Get`/`GetURL` for untyped routes. |
 | `labgate` | The write gate: `Require`, `RequireBearer`, `HandleLogin`, `Session`. |
-| `hostcheck` | The Host-header allowlist against DNS rebinding, wrapped around a daemon's whole mux: any address, `localhost`, the machine's host name and its first label, and the names the service is configured with pass; any other name answers `421` (`auth.host_not_served`) before a route runs. A loopback peer's `X-Forwarded-Host` names, which a reverse proxy on the same machine forwards, are judged too. |
+| `hostcheck` | The Host-header allowlist against DNS rebinding, wrapped around a daemon's whole mux: any address, `localhost`, the machine's hostname and its first label, and the names the service is configured with pass; any other name answers `421` (`auth.host_not_served`) before a route runs. A loopback peer's `X-Forwarded-Host` names, which a reverse proxy on the same machine forwards, are judged too. |
 | `hostrepair` | Remote host repair authorization: the versioned repair proof (`Proof`, `Verify` with an explicit clock and a two-sided skew), the `Signer` that mints it from the signing authority, the secret-file loader, and the operator credential `Gate` that reads only `X-Yuruna-Operator-Credential`. Only pool control service imports it; see [Remote host repair](pool-admin.md#remote-host-repair). |
 | `hostupdate` | Remote host update authorization: the `yup1` proof (`Proof`, `Verify` with an explicit clock and a two-sided skew) signed with RSA PKCS#1 v1.5 and SHA-256, the `Signer` that mints it from pool control service's update signing key, the owner-only key loader, and the `yupk1` public key line a host's pool control service record carries. Its golden vectors in `hostupdate/testdata` are shared with the PowerShell verifier. |
 
@@ -436,7 +436,7 @@ telemetry-only ([below](#post-announce-pool-aggregator-service)).
    (`YURUNA_HOST_ID`), which is where the daemon's `--aggregator-url` and
    `--host-id` come from.
 5. Add the `area` -> `displayName` value-mapping to
-   [`grafana-pool-dashboard.json`](../test/extension/pool-aggregator-service/grafana-pool-dashboard.json)
+   [`grafana-yuruna-hosts-dashboard.json`](../test/extension/pool-aggregator-service/grafana-yuruna-hosts-dashboard.json)
    and its inline copy, so the Extension hosts cell reads the label rather than
    the slug.
 
@@ -475,7 +475,7 @@ Otherwise warning-plus-zero would put `<service>: PASS` in a run summary for
 a failed service, because the caller records the script's exit code as the
 step's outcome.
 
-**An IP is not readiness.** `New-VM` confirms the VM has an address, but the
+**An IP is not readiness.** `New-YurunaVM` confirms the VM has an address, but the
 daemon still has to build INSIDE the guest -- apt, the Go toolchain, the build
 itself, a CIFS mount, then a systemd start -- which takes several minutes on
 first boot. Probe `:80` until it actually serves before declaring success.
@@ -524,9 +524,9 @@ three. It must stay under the aggregator's five-minute health grace; see
 [the manifest](#1-the-manifest----what-the-area-declares).
 
 The names the stash and download agent daemons answer to in `Host`, besides any
-address, the VM's host name and `localhost`, are not a guest variable: the
+address, the VM's hostname and `localhost`, are not a guest variable: the
 building host bakes them into `/etc/yuruna/service-host-names.env` from its own
-configuration ([`vmStart.serviceHostNames`](test-config.md#42b11c32-0015)), and
+configuration ([`vmStart.serviceHostnames`](test-config.md#42b11c32-0015)), and
 the bring-up passes them as `--allowed-host-names`. The cache VM's
 management daemon takes the same file.
 
@@ -558,7 +558,7 @@ file on a share -- never a local socket, never a systemd call -- so the same
 binary answers from the cache VM or from a machine that can reach it.
 
 **The data plane never moves.** Squid (`:3128`, `:3129`), zot (`:5000`),
-Grafana, Prometheus, Loki and the exporters stay on the caching proxy
+Grafana, Prometheus, Loki and the exporters stay on the cache
 VM in either mode. What relocates is the management plane: reading state and
 flipping switches. Moving it buys isolation -- a management plane that survives
 the box it reports on -- and costs a network hop per read.
@@ -614,7 +614,7 @@ suites assert the two match.
 | `stash-service` | `POST :80/mcp` | `stash_list`, `stash_get`, `stash_host`, `stash_hostinfo`, `stash_session`, and the gated `stash_refresh` |
 | `pool-control-service` | `POST :80/mcp` | `pool_control_board`, `pool_control_hosts`, `pool_control_host_facts`, `pool_control_state`, `pool_control_diagnostics`, `pool_control_hostinfo`, `pool_control_scan_status`, `pool_control_host_control_state`, and the gated `pool_control_add_host`, `pool_control_move_host`, `pool_control_remove_host`, `pool_control_set_host_control`, `pool_control_set_pool_repositories`, `pool_control_repair_host` (listed only while remote repair is provisioned), and `pool_control_update_host` (listed only while remote host update is provisioned) |
 | `download-agent-service` | `POST :80/mcp` | `download_agent_status`, `download_agent_images`, `download_agent_image`, `download_agent_session`, `download_agent_diagnostics`, `download_agent_hostinfo`, and the gated `download_agent_refresh_image` / `download_agent_prune_image` |
-| core framework | `test/service/Start-McpServer.ps1` (stdio) | the ten `automation/` entry points |
+| core framework | `test/service/Start-FrameworkMcpServer.ps1` (stdio) | the ten `automation/` entry points |
 | workload authoring | `test/service/Start-WorkloadMcpServer.ps1` (stdio) | the eleven `workload_*` tools |
 
 `caching-proxy-parser-service` is deliberately absent: it has no auth story at
@@ -688,7 +688,7 @@ That server also reads each entry point the way that entry point actually
 answers, because they are not uniform: `Test-Runtime` has no exit statement and
 reports its verdict as the last pipeline object; `Get-SystemDiagnostic` always
 exits 0, so a zero means the report was produced and never that the host is
-well; `Check-DependencyVersion` emits JSON natively and is passed through; and
+well; `Compare-DependencyVersion` emits JSON natively and is passed through; and
 `Set-HostAlias` writes no transcript, so a thrown error is its only failure
 signal. Reading any of those by exit code alone reports the wrong thing.
 
@@ -700,7 +700,7 @@ signal. Reading any of those by exit code alone reports the wrong thing.
 writing tests against a running guest. It serves eleven `workload_*` tools
 and holds at most one session. It runs as two processes. The front end
 answers the client and never touches a VM; the worker,
-`test/service/Invoke-WorkloadSession.ps1`, starts at `workload_session_start`,
+`test/service/Start-WorkloadSessionWorker.ps1`, starts at `workload_session_start`,
 ends at `workload_session_end`, holds the runtime's one-shot lease in between
 and runs every step. A worker that exits, hangs or writes a malformed frame
 ends the session, and the front end goes on answering.
@@ -733,7 +733,7 @@ keeps the newest 20 session folders. The server speaks MCP `2025-06-18`.
   "mcpServers": {
     "yuruna-core": {
       "command": "pwsh",
-      "args": ["-NoProfile", "-File", "test/service/Start-McpServer.ps1"]
+      "args": ["-NoProfile", "-File", "test/service/Start-FrameworkMcpServer.ps1"]
     },
     "yuruna-workload": { "command": "pwsh", "args": ["-NoProfile", "-File", "test/service/Start-WorkloadMcpServer.ps1"] },
     "yuruna-pool": { "url": "http://<proxy>:9400/mcp" },
@@ -782,7 +782,7 @@ default branch. The seed
 compiles the source it accepts into the daemon. The public fallback can deploy
 an older published snapshot than the one the host intended to build.
 
-For a local build, start the Syzygy service before `New-VM` bakes and boots
+For a local build, start the Syzygy service before `New-YurunaVM` bakes and boots
 the guest. The bring-up keeps the `{ShouldStart; Port}` record so the
 framework-source gate probes the port the launcher resolved from the same
 configuration read.
@@ -792,8 +792,8 @@ Two checks bracket the build, and only one of them is evidence:
 - **Before the build**, `Assert-GuestFrameworkSource` refuses a bring-up whose
   guest could not possibly reach this host's enlistment. It is a cheap early
   stop that saves the long in-guest build, nothing more. It cannot prove which
-  address the seed will end up baking, because that is resolved per host type
-  inside `New-VM.ps1`.
+  address the seed will end up baking, because that is resolved per host platform
+  inside `New-GuestVM.ps1`.
 - **After the daemon serves**, `Assert-ServiceVMFrameworkSource` reads what the
   guest ACTUALLY did (`/etc/yuruna/framework-source`, written by the seed and
   left world-readable so the unprivileged service account can read it) against
@@ -858,7 +858,7 @@ foreach ($address in $addresses) {
 
 `-ExtensionArea` is the **extension area slug** naming the kind of service
 (`stash-service`, `pool-control-service`, `download-agent-service`) -- unrelated
-to the host platform `Get-HostType` returns (`host.windows.hyper-v`).
+to the host platform `Get-HostPlatform` returns (`host.windows.hyper-v`).
 
 The answer is a **list, nearest first**, and may be empty:
 
@@ -876,7 +876,7 @@ contributes nothing.
 
 A list rather than one answer, because only the caller can say which
 address is usable: it holds the probe (the stash preflight demands
-`/healthz`, and `Test-DownloadAgentServiceHost` gates every download agent
+`/healthz`, and `Test-DownloadAgentHost` gates every download agent
 candidate the same way), it may prefer a particular subnet, and it usually has a
 site-specific last resort to append. **Every entry is a hint, never a
 promise** -- prove one before committing a cycle to it. The lookup
@@ -892,8 +892,8 @@ quote are dropped: they end up composed into URLs, `scp` targets and
 single-quoted guest env lines, where such a value corrupts the command
 rather than failing it.
 
-The stash extension's `Resolve-Host` (what
-`${ext:stash-service.ResolveHost(<vm>)}` expands to) consults it last,
+The stash extension's `Resolve-StashServiceAddress` (what
+`${ext:stash-service.ResolveStashServiceAddress(<vm>)}` expands to) consults it last,
 after the local VM and the address the cycle's preflight already verified.
 
 <a id="42fffc2c-0015"></a>
@@ -947,7 +947,7 @@ Two checks close it, at the two places that can each see one half:
 
 - the **owning host** refuses to advertise an address off its own
   pool-facing network (`Update-StashServiceMarkerAddress`, judged by
-  `Get-Ipv4PoolSegmentVerdict`), so the address never enters
+  `Get-IPv4PoolSegmentVerdict`), so the address never enters
   `host.registration.json`. It only *refuses*, never insists: an
   undeterminable segment permits, and the service stays usable locally;
 - the **aggregator** refuses any address it cannot reach itself, whichever
@@ -966,7 +966,7 @@ keeps the failure legible, as `yuruna_pool_extension_unreachable` and a
 `suppressed` entry in `/api/v1/extension-hosts`'s `services` -- "advertised
 at X, which does not answer" rather than a silent absence.
 
-`Test-Config.ps1`'s *Extension services (pool registry)* section reports
+`Test-RunnerConfig.ps1`'s *Extension services (pool registry)* section reports
 what the pool holds -- including a registration it has refused, and one it
 still advertises that this host cannot reach -- so the whole class is
 visible before a cycle starts rather than after one fails.
@@ -1035,7 +1035,7 @@ instead: it adds the manifest, the SDK and the marker on top of these steps.
 
 `HandleAnnounce` in `test/extension/pool-aggregator-service/internal/routes/ingest.go` is the
 extension-presence write surface: a service VM (e.g. the stash service's
-beacon) POSTs `{hostId, area, targetPort, active}` on boot, every beacon
+beacon) POSTs `{hostID, area, targetPort, active}` on boot, every beacon
 period, and with `active=false` at shutdown, so the dashboard's Extension
 hosts row survives the owning host's host service being down (the state
 a host reboot routinely leaves behind). The route is deliberately open
@@ -1049,7 +1049,7 @@ Containment instead:
    (loopback, link-local, multicast and non-URL values are rejected `400`).
 2. **Telemetry-only** -- paints a dashboard row and redirect target; no
    control plane, host probing, or cycle accounting.
-3. **Bounded** -- tiny body cap, strict hostId/area charsets, at most
+3. **Bounded** -- tiny body cap, strict hostID/area charsets, at most
    `maxAnnounce` entries, TTL reap.
 4. **Goodbyes only remove an entry the same source owns.**
 5. **Confirmed before it is answered** -- the handler probes a newly
@@ -1080,7 +1080,7 @@ view after its last contact; the reap drops the row on the next poll. Two values
 follow it rather than being configured separately, so they cannot be ordered
 wrongly:
 
-- the **per-cycle dedup state** (which `hostId|cycleStartTimeUtc` pairs have been counted)
+- the **per-cycle dedup state** (which `hostID|cycleStartTimeUtc` pairs have been counted)
   is kept one hour past the row, so a host that is reaped and then re-appears
   cannot re-count a terminal cycle it was already counted for;
 - the Loki lookback resolving a departed host's address for dashboard deep links
@@ -1111,14 +1111,14 @@ on `flag provided but not defined`.
 
 ### When the caching proxy is rebuilt
 
-The beacon's aggregator URL is baked into the guest seed at `New-VM` time
-(`Get-PoolAggregatorServiceSeedUrl` -> `YURUNA_AGGREGATOR_URL` in
+The beacon's aggregator URL is baked into the guest seed at `New-YurunaVM` time
+(`Get-PoolAggregatorSeedUrl` -> `YURUNA_AGGREGATOR_URL` in
 `/etc/yuruna/pool.env` -> `--aggregator-url`) and is never re-resolved in-guest.
 So whether an extension host re-registers itself turns on the rebuilt proxy's
 address, not on the rebuild:
 
 - **Same address** -- yes, unprompted, within one beacon period (2 min). The
-  handler accepts an announce from a `hostId` the pool has never seen and
+  handler accepts an announce from a `hostID` the pool has never seen and
   confirms the target itself, so the row needs no prior discovery. The
   *registration*-sourced row takes longer: a rebuilt proxy starts with an empty
   Squid log and an empty Loki, so the owning host is re-discovered only once it
@@ -1129,13 +1129,13 @@ address, not on the rebuild:
   proxy's MAC to a DHCP reservation
   ([caching.md](caching.md#pinning-the-cache-vms-ip-stable-mac--dhcp-reservation))
   so the rebuild keeps its address, or re-run the service's
-  `Start-*ServiceVM.ps1`, which rebuilds the VM through `New-VM.ps1` and re-bakes
+  `Start-*VM.ps1`, which rebuilds the VM through `New-GuestVM.ps1` and re-bakes
   the current one.
 
 Hosts themselves need neither: host-side consumers re-resolve the proxy on every
 run. Enrollment is separate -- a rebuilt proxy keeps the internal authentication key
 its builder's vault holds; only a builder whose vault holds none mints a new one, and
-then each other host stays *onsite* until `Set-LabToken.ps1` re-enrolls it
+then each other host stays *onsite* until `Register-LabHost.ps1` re-enrolls it
 ([control-routes.md](control-routes.md#enabling-remote-control-on-a-host)).
 
 <a id="42fffc2c-001d"></a>
@@ -1143,7 +1143,7 @@ then each other host stays *onsite* until `Set-LabToken.ps1` re-enrolls it
 ## POST /api/v1/host-announce (pool-aggregator-service)
 
 The host-level counterpart to `/announce`: a **host** POSTs
-`{"hostId":"<42-hex>","hostServicePort":<port>}` when its address changes, when its
+`{"hostID":"<42-hex>","hostServicePort":<port>}` when its address changes, when its
 host service starts, and on a periodic beacon.
 
 It exists because Squid-log discovery is pull-only, and so lags exactly when it
@@ -1160,17 +1160,17 @@ Containment mirrors `/announce`, with one gate deliberately stronger:
    body, so an announcer can only advertise itself.
 2. **Confirmed, not believed -- on identity.** `/announce` probes `/healthz`;
    this one fetches the announced address's own `/runtime/status.json` and
-   requires the `hostId` THERE to equal the claimed one. The claim being made is
+   requires the `hostID` THERE to equal the claimed one. The claim being made is
    an identity, so identity is what gets checked: a machine that cannot serve
    that host's `status.json` cannot rename itself into that host's place.
-3. **Bounded.** Same body cap and hostId charset as `/announce`.
+3. **Bounded.** Same body cap and hostID charset as `/announce`.
 4. **No bearer**, for the same reason `/announce` has none -- requiring the
    internal authentication key would kill the beacon in exactly the labs that need it. The
    route relocates an existing identity and confers no control-plane capability.
 
-`400` covers a malformed body, a bad hostId or `hostServicePort`, an address the pool
+`400` covers a malformed body, a bad hostID or `hostServicePort`, an address the pool
 could not route to, an address that did not serve `status.json`, and an address
-that served a *different* hostId. `503` when `-announce-ttl` is `0`. As with
+that served a *different* hostID. `503` when `-announce-ttl` is `0`. As with
 `/announce`, a 2xx means **recorded**, not merely received.
 
 <a id="42fffc2c-001e"></a>
@@ -1197,7 +1197,7 @@ an enrolling host has no reason to trust that CA yet -- so nothing else
 on the path can answer the exchange and plant a token the host would
 then honor for control proofs. It also keeps the key off the
 wire in the clear when the proxy runs plain HTTP (no TLS leaf).
-`pwsh test/lab/Set-LabToken.ps1 -LabToken <code>` is the client
+`pwsh test/lab/Register-LabHost.ps1 -LabToken <code>` is the client
 (`Unprotect-LabTokenEnvelope` opens the envelope; a seal that does not
 authenticate is refused, never stored); `-lab-token-rotate 0` disables
 the exchange and the dashboard tile.
@@ -1216,7 +1216,7 @@ attempt and sweep all sources at most once per failure window.
 
 The shared stop implementation is `test/service/Stop-ExtensionService.ps1`, which
 handles both VM and host-process deployments. The
-public `Stop-*ServiceVM.ps1` commands remain compatible entrypoints. The caching
+public `Stop-*VM.ps1` commands remain compatible entrypoints. The caching
 proxy helper `runCommandUnbounded` explicitly retains its existing unbounded
 execution contract; its HTTP clients are named `httpClient`.
 
@@ -1226,6 +1226,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

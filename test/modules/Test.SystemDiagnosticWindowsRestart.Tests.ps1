@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 420b7f4c-f7a7-4d74-adbd-98df8429a2ce
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@
     reads from the registry the update build revision, which tells the two
     sides apart, and DisplayVersion, which names the feature release, and
     whether a servicing key says a restart is owed; the JSON sidecar carries
-    the same reading, where the boot sweep of a later runner looks for the
+    the same reading, where the startup recovery of a later runner looks for the
     build an aborted cycle ran on.
 
     The helpers are lifted out of the shipped script and driven with a mocked
@@ -43,7 +43,7 @@ BeforeAll {
 
     # Get-SystemDiagnostic is a top-to-bottom script, so dot-sourcing it would
     # run every probe. Only the helpers under test are lifted out of it.
-    foreach ($helper in 'Get-WindowsOsFact', 'Get-WindowsRestartPendingLine', 'Get-ProblemJson') {
+    foreach ($helper in 'Get-WindowsOSFact', 'Get-WindowsRestartPendingLine', 'Get-ProblemJson') {
         $definition = Get-YurunaTestFunctionAst -Path $script:DiagPath -FunctionName $helper
         if (-not $definition) { throw "Get-SystemDiagnostic.ps1 no longer defines $helper." }
         . ([scriptblock]::Create($definition.Extent.Text))
@@ -68,21 +68,21 @@ Describe 'the Windows build and pending restart' {
     }
 
     It 'reads the build with its update revision, and DisplayVersion, from the CurrentVersion key' {
-        $fact = Get-WindowsOsFact
+        $fact = Get-WindowsOSFact
         $fact.build | Should -BeExactly '26300.9974'
         $fact.displayVersion | Should -BeExactly '26H2'
         Should -Invoke Get-ItemProperty -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq $script:VersionKey }
     }
 
     It 'probes exactly the two servicing keys that mark an owed restart' {
-        $null = Get-WindowsOsFact
+        $null = Get-WindowsOSFact
         Should -Invoke Test-Path -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq $script:RequiredKey }
         Should -Invoke Test-Path -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq $script:PendingKey }
         Should -Invoke Test-Path -Times 2 -Exactly -ParameterFilter { $LiteralPath -like 'HKLM:*' }
     }
 
     It 'says no restart is pending when neither key exists' {
-        $fact = Get-WindowsOsFact
+        $fact = Get-WindowsOSFact
         $fact.restartPending | Should -BeFalse
         @($fact.restartPendingSources).Count | Should -Be 0
         Get-WindowsRestartPendingLine -Fact $fact | Should -BeExactly 'MSG|automation.system_diagnostic_restart_not_pending'
@@ -97,7 +97,7 @@ Describe 'the Windows build and pending restart' {
         $null = $Case
         $script:Present = $Present
         Mock Test-Path { $script:Present -contains (Split-Path -Leaf $LiteralPath) } -ParameterFilter { $LiteralPath -like 'HKLM:*' }
-        $fact = Get-WindowsOsFact
+        $fact = Get-WindowsOSFact
         $fact.restartPending | Should -BeTrue
         (@($fact.restartPendingSources) -join ', ') | Should -BeExactly $Sources
         Get-WindowsRestartPendingLine -Fact $fact | Should -BeExactly "MSG|automation.system_diagnostic_restart_pending|sources=$Sources"
@@ -107,7 +107,7 @@ Describe 'the Windows build and pending restart' {
         Mock Get-ItemProperty { throw 'Requested registry access is not allowed.' } -ParameterFilter { $LiteralPath -eq $script:VersionKey }
         Mock Test-Path { throw 'Requested registry access is not allowed.' } -ParameterFilter { $LiteralPath -eq $script:RequiredKey }
         Mock Test-Path { $true } -ParameterFilter { $LiteralPath -eq $script:PendingKey }
-        $fact = Get-WindowsOsFact
+        $fact = Get-WindowsOSFact
         $fact.build | Should -BeExactly ''
         $fact.displayVersion | Should -BeExactly ''
         @($fact.restartPendingSources) | Should -Be @('Component Based Servicing\RebootPending')
@@ -116,7 +116,7 @@ Describe 'the Windows build and pending restart' {
 
     It 'keeps the build without a revision when the key has no UBR' {
         Mock Get-ItemProperty { [pscustomobject]@{ CurrentBuild = '26300'; DisplayVersion = '' } } -ParameterFilter { $LiteralPath -eq $script:VersionKey }
-        (Get-WindowsOsFact).build | Should -BeExactly '26300'
+        (Get-WindowsOSFact).build | Should -BeExactly '26300'
     }
 }
 
@@ -165,7 +165,7 @@ Describe 'the Windows HOST section prints it' {
 
     It 'in the OS line, with the full build and the DisplayVersion' {
         $text = $script:WindowsBranch.Extent.Text
-        $text | Should -Match '\$script:WindowsOsFact = Get-WindowsOsFact'
+        $text | Should -Match '\$script:WindowsOsFact = Get-WindowsOSFact'
         $text | Should -Match '-Key ''automation\.operator_a4e0c8c241287bb7'' -FormatValues \(\$caption, \$build\)'
     }
 

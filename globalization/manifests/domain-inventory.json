@@ -8,9 +8,9 @@
   "totals": {
     "domains": 16,
     "files": 578,
-    "candidates": 11067,
-    "fragments": 2304,
-    "catalogCalls": 6074,
+    "candidates": 11109,
+    "fragments": 2315,
+    "catalogCalls": 6080,
     "pages": 16,
     "markdown": 139,
     "yamlFields": 192
@@ -60,8 +60,8 @@
       "repository": "yuruna",
       "present": true,
       "files": 6,
-      "candidates": 904,
-      "fragments": 298,
+      "candidates": 906,
+      "fragments": 300,
       "catalogCalls": 82,
       "pages": 5,
       "markdown": 0,
@@ -69,11 +69,11 @@
       "topFiles": [
         {
           "file": "test/status/pt-BR.status.js",
-          "candidates": 457
+          "candidates": 458
         },
         {
           "file": "test/status/yuruna.common.js",
-          "candidates": 419
+          "candidates": 420
         },
         {
           "file": "test/status/he-IL.status.js",
@@ -94,7 +94,7 @@
       "repository": "yuruna",
       "present": true,
       "files": 25,
-      "candidates": 733,
+      "candidates": 734,
       "fragments": 267,
       "catalogCalls": 141,
       "pages": 0,
@@ -102,23 +102,23 @@
       "yamlFields": 0,
       "topFiles": [
         {
-          "file": "test/service/Start-CachingProxyServiceVM.ps1",
+          "file": "test/service/Start-CacheVM.ps1",
           "candidates": 171
         },
         {
-          "file": "test/service/Invoke-HostServiceRuntime.ps1",
+          "file": "test/service/Start-HostServiceListener.ps1",
           "candidates": 121
         },
         {
-          "file": "test/service/Move-CachingProxyService.ps1",
+          "file": "test/service/Move-SquidCache.ps1",
           "candidates": 115
         },
         {
-          "file": "test/service/Start-ExtensionService.stash.ps1",
+          "file": "test/service/Invoke-StashService.ps1",
           "candidates": 47
         },
         {
-          "file": "test/service/Start-ExtensionService.pool-control.ps1",
+          "file": "test/service/Invoke-PoolControlService.ps1",
           "candidates": 41
         }
       ]
@@ -128,20 +128,20 @@
       "repository": "yuruna",
       "present": true,
       "files": 37,
-      "candidates": 1210,
-      "fragments": 429,
-      "catalogCalls": 199,
+      "candidates": 1215,
+      "fragments": 434,
+      "catalogCalls": 201,
       "pages": 6,
       "markdown": 0,
       "yamlFields": 0,
       "topFiles": [
         {
           "file": "test/extension/pool-control-service/server/internal/httpsrv/web/assets/pt-BR.pool.js",
-          "candidates": 741
+          "candidates": 744
         },
         {
           "file": "test/extension/pool-control-service/server/internal/httpsrv/web/assets/common.js",
-          "candidates": 234
+          "candidates": 236
         },
         {
           "file": "test/extension/pool-control-service/server/internal/httpsrv/mcp.go",
@@ -162,8 +162,8 @@
       "repository": "yuruna",
       "present": true,
       "files": 38,
-      "candidates": 879,
-      "fragments": 224,
+      "candidates": 880,
+      "fragments": 225,
       "catalogCalls": 66,
       "pages": 3,
       "markdown": 1,
@@ -171,7 +171,7 @@
       "topFiles": [
         {
           "file": "test/extension/stash-service/server/internal/httpsrv/web/assets/pt-BR.stash.js",
-          "candidates": 543
+          "candidates": 544
         },
         {
           "file": "test/extension/stash-service/server/internal/httpsrv/web/assets/common.js",
@@ -196,16 +196,16 @@
       "repository": "yuruna",
       "present": true,
       "files": 35,
-      "candidates": 775,
-      "fragments": 237,
-      "catalogCalls": 82,
+      "candidates": 777,
+      "fragments": 238,
+      "catalogCalls": 81,
       "pages": 2,
       "markdown": 0,
       "yamlFields": 0,
       "topFiles": [
         {
           "file": "test/extension/download-agent-service/server/internal/httpsrv/web/assets/pt-BR.download.js",
-          "candidates": 530
+          "candidates": 531
         },
         {
           "file": "test/extension/download-agent-service/server/internal/httpsrv/web/assets/common.js",
@@ -246,7 +246,7 @@
           "candidates": 24
         },
         {
-          "file": "test/extension/caching-proxy-service/landing.go",
+          "file": "test/extension/caching-proxy-service/lab_dashboard.go",
           "candidates": 21
         },
         {
@@ -298,8 +298,8 @@
       "repository": "yuruna",
       "present": true,
       "files": 28,
-      "candidates": 469,
-      "fragments": 130,
+      "candidates": 470,
+      "fragments": 131,
       "catalogCalls": 14,
       "pages": 0,
       "markdown": 1,
@@ -307,7 +307,7 @@
       "topFiles": [
         {
           "file": "test/extension/extension-sdk/webui/assets/yuruna.core.js",
-          "candidates": 397
+          "candidates": 398
         },
         {
           "file": "test/extension/extension-sdk/i18n/message.go",
@@ -350,9 +350,9 @@
       "repository": "yuruna",
       "present": true,
       "files": 157,
-      "candidates": 3173,
-      "fragments": 363,
-      "catalogCalls": 2616,
+      "candidates": 3197,
+      "fragments": 364,
+      "catalogCalls": 2617,
       "pages": 0,
       "markdown": 1,
       "yamlFields": 0,
@@ -367,15 +367,15 @@
         },
         {
           "file": "test/modules/Test.SequenceHandler.psm1",
-          "candidates": 135
+          "candidates": 136
         },
         {
           "file": "test/modules/Test.PoolStorage.psm1",
-          "candidates": 115
+          "candidates": 116
         },
         {
-          "file": "test/modules/Test.RunnerInnerLoop.psm1",
-          "candidates": 108
+          "file": "test/modules/Test.InnerRunner.psm1",
+          "candidates": 109
         }
       ]
     },
@@ -384,15 +384,15 @@
       "repository": "yuruna",
       "present": true,
       "files": 107,
-      "candidates": 1006,
+      "candidates": 1011,
       "fragments": 140,
-      "catalogCalls": 1992,
+      "catalogCalls": 1996,
       "pages": 0,
       "markdown": 28,
       "yamlFields": 0,
       "topFiles": [
         {
-          "file": "host/windows.hyper-v/modules/Yuruna.Host.Capture.ps1",
+          "file": "host/windows.hyper-v/modules/Import-CaptureHelper.ps1",
           "candidates": 119
         },
         {
@@ -404,12 +404,12 @@
           "candidates": 46
         },
         {
-          "file": "host/windows.hyper-v/modules/Yuruna.Host.LifecycleHelpers.ps1",
+          "file": "host/windows.hyper-v/modules/Import-LifecycleHelper.ps1",
           "candidates": 46
         },
         {
           "file": "host/modules/Yuruna.DownloadAgent.psm1",
-          "candidates": 44
+          "candidates": 45
         }
       ]
     },
@@ -418,7 +418,7 @@
       "repository": "yuruna",
       "present": true,
       "files": 43,
-      "candidates": 514,
+      "candidates": 515,
       "fragments": 17,
       "catalogCalls": 738,
       "pages": 0,
@@ -460,23 +460,23 @@
       "yamlFields": 0,
       "topFiles": [
         {
-          "file": "install/windows.hyper-v.ps1",
+          "file": "install/Install-YurunaHyperVHost.ps1",
           "candidates": 381
         },
         {
-          "file": "install/setup.ps1",
+          "file": "install/Invoke-YurunaSetup.ps1",
           "candidates": 228
         },
         {
-          "file": "guest/windows.11/windows.11.update.ps1",
+          "file": "guest/windows.11/Update-WindowsGuest.ps1",
           "candidates": 49
         },
         {
-          "file": "guest/windows.11/windows.11.k8s.ps1",
+          "file": "guest/windows.11/Install-WindowsKubernetesToolchain.ps1",
           "candidates": 37
         },
         {
-          "file": "guest/windows.11/windows.11.code.ps1",
+          "file": "guest/windows.11/Install-WindowsDevelopmentToolchain.ps1",
           "candidates": 20
         }
       ]

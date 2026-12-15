@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ffd71c-f88c-4908-9c29-47d3a28662d0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -106,7 +106,7 @@ $script:YurunaGalleryModulePin = @{
     'PSScriptAnalyzer' = @{ Version = '1.25.0'; Sha512 = '5/tXMmLmBLqymRSuYpIdJLl8L4i1GbQSd7QD72zhY/FLfRs23HNEmmjlrlqNlQKJGxDCZBMf0YE63ym/ExwWYw==' }
 }
 
-# This function also lives in install/windows.hyper-v.ps1, which must run alone
+# This function also lives in install/Install-YurunaHyperVHost.ps1, which must run alone
 # before any checkout exists; Test.HostGitInstall keeps the two copies equal.
 function Install-YurunaPinnedGalleryModule {
     <#

@@ -271,7 +271,7 @@ if value is not None and value is not False:
         work = self.root / 'author'
         self.git('init', '-q', '--initial-branch=main', work)
         doc = work / 'pools.yml'
-        doc.write_text('schemaVersion: 4\npools:\n- poolId: lab\n  configuredState: paused\n'
+        doc.write_text('schemaVersion: 4\npools:\n- poolID: lab\n  configuredState: paused\n'
                        '  members: [42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]\n')
         self.git('-C', work, 'add', 'pools.yml')
         self.git('-C', work, '-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid',
@@ -286,7 +286,7 @@ Import-Module (Join-Path $Repo 'test/modules/Test.PoolSync.psm1') -DisableNameCh
 Import-Module powershell-yaml
 $env:YURUNA_RUNTIME_DIR = $Runtime
 $cfg = @{ pool = @{ enabled = $true; configurationRepositoryUrl = $Url; localClonePath = (Join-Path $Runtime 'clone') } }
-$pool = Sync-YurunaPoolConfiguration -Config $cfg -HostId '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+$pool = Sync-YurunaPoolConfiguration -Config $cfg -HostID '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 if (-not $pool) { throw 'No pool configuration was received' }
 $pool.configuredState | ConvertTo-Json -Compress
 ''')

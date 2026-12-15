@@ -109,7 +109,7 @@ func rpAggregator(t *testing.T, hosts map[string]string, repair string) *httptes
 		case strings.HasSuffix(r.URL.Path, "/pool-status"):
 			var rows []string
 			for id, base := range hosts {
-				row := `{"hostId":"` + id + `","baseUrl":"` + base + `","control":"ready"`
+				row := `{"hostID":"` + id + `","baseUrl":"` + base + `","control":"ready"`
 				if repair != "" {
 					row += `,"repair":` + repair
 				}
@@ -146,7 +146,7 @@ func rpServer(t *testing.T, target *rpTarget, o rpOpts) (*Server, *httptest.Serv
 		hosts = map[string]string{}
 	}
 	agg := rpAggregator(t, hosts, o.repair)
-	s := New(ctlConfiguration(rpHost), Options{AggregatorURL: agg.URL, AuthToken: testBearer, Store: o.store,
+	s := New(ctlConfiguration(rpHost), Options{AggregatorURL: agg.URL, InternalAuthenticationKey: testBearer, Store: o.store,
 		RepairAuthority: o.authority, OperatorCredential: o.credential, RepairAuthorityFile: "/etc/yuruna/host-repair/authority.key"})
 	srv := httptest.NewServer(s.Handler())
 	t.Cleanup(srv.Close)
@@ -183,7 +183,7 @@ func bothCredentials() map[string]string {
 }
 
 func rpBody(extra string) string {
-	return `{"hostId":"` + rpHost + `","requestId":"` + rpRequest + `","tier":"restart","maxRung":"start-if-stopped"` + extra + `}`
+	return `{"hostID":"` + rpHost + `","requestId":"` + rpRequest + `","tier":"restart","maxRung":"start-if-stopped"` + extra + `}`
 }
 
 // Without a signing authority the route answers a named 503 after both gates;
@@ -228,7 +228,7 @@ func TestTheLabKeyCannotRepair(t *testing.T) {
 			t.Errorf("%s: %d %v", name, resp.StatusCode, m)
 		}
 	}
-	res := mcpCall(t, srv.URL, s, `{"hostId":"`+rpHost+`","requestId":"`+rpRequest+`","tier":"restart"}`, map[string]string{"Authorization": "Bearer " + testBearer})
+	res := mcpCall(t, srv.URL, s, `{"hostID":"`+rpHost+`","requestId":"`+rpRequest+`","tier":"restart"}`, map[string]string{"Authorization": "Bearer " + testBearer})
 	if reason := refusalReason(res); reason != hostrepair.ReasonCredentialRequired {
 		t.Errorf("MCP with the lab key only: %v", res)
 	}
@@ -273,7 +273,7 @@ func TestALegacyProofOpensNoSessionAndAProofSessionCannotRepair(t *testing.T) {
 	if resp.StatusCode != http.StatusUnauthorized || m["reason"] != hostrepair.ReasonCredentialRequired {
 		t.Fatalf("session on the route: %d %v", resp.StatusCode, m)
 	}
-	res := mcpCall(t, srv.URL, s, `{"hostId":"`+rpHost+`","requestId":"`+rpRequest+`","tier":"restart"}`, nil, cookie)
+	res := mcpCall(t, srv.URL, s, `{"hostID":"`+rpHost+`","requestId":"`+rpRequest+`","tier":"restart"}`, nil, cookie)
 	if refusalReason(res) != hostrepair.ReasonCredentialRequired {
 		t.Fatalf("session on MCP: %v", res)
 	}
@@ -300,19 +300,19 @@ func TestRepairBodyIsStrict(t *testing.T) {
 		"configPath":       {rpBody(`,"configPath":"/tmp/x"`), 400, "pool.host_repair_field_unsupported"},
 		"HOSTID duplicate": {rpBody(`,"HOSTID":"` + rpOtherHost + `"`), 400, "pool.host_repair_body_invalid"},
 		"duplicate key":    {rpBody(`,"tier":"restart"`), 400, "pool.host_repair_body_invalid"},
-		"non-string value": {`{"hostId":"` + rpHost + `","requestId":"` + rpRequest + `","tier":"restart","maxRung":4}`, 400, "pool.host_repair_body_invalid"},
-		"boolean value":    {`{"hostId":"` + rpHost + `","requestId":"` + rpRequest + `","tier":true}`, 400, "pool.host_repair_body_invalid"},
+		"non-string value": {`{"hostID":"` + rpHost + `","requestId":"` + rpRequest + `","tier":"restart","maxRung":4}`, 400, "pool.host_repair_body_invalid"},
+		"boolean value":    {`{"hostID":"` + rpHost + `","requestId":"` + rpRequest + `","tier":true}`, 400, "pool.host_repair_body_invalid"},
 		"trailing garbage": {rpBody("") + `x`, 400, "pool.host_repair_body_invalid"},
 		"second object":    {rpBody("") + `{}`, 400, "pool.host_repair_body_invalid"},
 		"array":            {`[` + rpBody("") + `]`, 400, "pool.host_repair_body_invalid"},
-		"too large":        {`{"hostId":"` + rpHost + `","pad":"` + strings.Repeat("x", 4097) + `"}`, 413, "pool.host_repair_body_invalid"},
-		"tier full":        {`{"hostId":"` + rpHost + `","requestId":"` + rpRequest + `","tier":"full"}`, 400, "pool.host_repair_tier_unsupported"},
-		"no tier":          {`{"hostId":"` + rpHost + `","requestId":"` + rpRequest + `"}`, 400, "pool.host_repair_tier_unsupported"},
-		"bad uuid":         {`{"hostId":"` + rpHost + `","requestId":"` + strings.ToUpper(rpRequest) + `","tier":"restart"}`, 400, "pool.host_repair_request_id_invalid"},
-		"no request id":    {`{"hostId":"` + rpHost + `","tier":"restart"}`, 400, "pool.host_repair_request_id_invalid"},
-		"bad host id":      {`{"hostId":"42","requestId":"` + rpRequest + `","tier":"restart"}`, 400, "pool.host_repair_host_id_invalid"},
-		"rung reboot":      {`{"hostId":"` + rpHost + `","requestId":"` + rpRequest + `","tier":"restart","maxRung":"reboot"}`, 400, "pool.host_repair_rung_unsupported"},
-		"rung reinstall":   {`{"hostId":"` + rpHost + `","requestId":"` + rpRequest + `","tier":"restart","maxRung":"reinstall"}`, 400, "pool.host_repair_rung_unsupported"},
+		"too large":        {`{"hostID":"` + rpHost + `","pad":"` + strings.Repeat("x", 4097) + `"}`, 413, "pool.host_repair_body_invalid"},
+		"tier full":        {`{"hostID":"` + rpHost + `","requestId":"` + rpRequest + `","tier":"full"}`, 400, "pool.host_repair_tier_unsupported"},
+		"no tier":          {`{"hostID":"` + rpHost + `","requestId":"` + rpRequest + `"}`, 400, "pool.host_repair_tier_unsupported"},
+		"bad uuid":         {`{"hostID":"` + rpHost + `","requestId":"` + strings.ToUpper(rpRequest) + `","tier":"restart"}`, 400, "pool.host_repair_request_id_invalid"},
+		"no request id":    {`{"hostID":"` + rpHost + `","tier":"restart"}`, 400, "pool.host_repair_request_id_invalid"},
+		"bad host id":      {`{"hostID":"42","requestId":"` + rpRequest + `","tier":"restart"}`, 400, "pool.host_repair_host_id_invalid"},
+		"rung reboot":      {`{"hostID":"` + rpHost + `","requestId":"` + rpRequest + `","tier":"restart","maxRung":"reboot"}`, 400, "pool.host_repair_rung_unsupported"},
+		"rung reinstall":   {`{"hostID":"` + rpHost + `","requestId":"` + rpRequest + `","tier":"restart","maxRung":"reinstall"}`, 400, "pool.host_repair_rung_unsupported"},
 	}
 	for name, c := range cases {
 		resp, m, _ := rpPost(t, srv.URL+"/api/host/repair", c.body, bothCredentials())
@@ -321,7 +321,7 @@ func TestRepairBodyIsStrict(t *testing.T) {
 		}
 	}
 	// A body of exactly the cap is read, then judged on its content.
-	exact := `{"hostId":"` + rpHost + `","requestId":"` + rpRequest + `","tier":"restart","maxRung":"probe"}`
+	exact := `{"hostID":"` + rpHost + `","requestId":"` + rpRequest + `","tier":"restart","maxRung":"probe"}`
 	exact += strings.Repeat(" ", 4096-len(exact))
 	if resp, m, _ := rpPost(t, srv.URL+"/api/host/repair", exact, bothCredentials()); resp.StatusCode != http.StatusAccepted {
 		t.Errorf("a 4096-byte body: %d %v", resp.StatusCode, m)
@@ -330,7 +330,7 @@ func TestRepairBodyIsStrict(t *testing.T) {
 		t.Fatalf("refused bodies reached the host: %d calls", target.count())
 	}
 	// A dashed or uppercase host ID names the same host.
-	if resp, m, _ := rpPost(t, srv.URL+"/api/host/repair", `{"hostId":"42AAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA","requestId":"`+rpRequest+`","tier":"restart"}`, bothCredentials()); resp.StatusCode != http.StatusAccepted || m["hostId"] != rpHost {
+	if resp, m, _ := rpPost(t, srv.URL+"/api/host/repair", `{"hostID":"42AAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA","requestId":"`+rpRequest+`","tier":"restart"}`, bothCredentials()); resp.StatusCode != http.StatusAccepted || m["hostID"] != rpHost {
 		t.Errorf("dashed host id: %d %v", resp.StatusCode, m)
 	}
 }
@@ -346,19 +346,19 @@ func TestRepairNeedsAnAdvertisedCapability(t *testing.T) {
 		code   string
 		reason string
 	}{
-		"unknown host":        {configured(rpUsable), "42cccccccccccccccccccccccccccccc", 404, "pool.host_repair_host_unknown", ""},
-		"no address":          {configured(rpUsable), rpOtherHost, 409, "pool.host_repair_host_address_unknown", ""},
-		"old aggregator":      {configured(""), rpHost, 409, "pool.host_repair_unavailable", pool.RepairReasonNeverObserved},
-		"expired observation": {configured(`{"protocol":1,"availability":"unavailable","reason":"observation_expired","ceiling":"reclaim","remote":"provisioned","state":"idle"}`), rpHost, 409, "pool.host_repair_unavailable", pool.RepairReasonObservationExpired},
-		"no qualified rung":   {configured(`{"protocol":1,"availability":"unavailable","reason":"no_qualified_rung","remote":"provisioned","state":"idle"}`), rpHost, 409, "pool.host_repair_unavailable", "no_qualified_rung"},
-		"no verifier key":     {configured(`{"protocol":1,"availability":"available","ceiling":"reclaim","remote":"missing","state":"idle"}`), rpHost, 409, "pool.host_repair_unavailable", "repair_remote_unprovisioned"},
-		"unqualified host":    {configured(`{"protocol":1,"availability":"available","ceiling":"reclaim","remote":"unqualified","state":"idle"}`), rpHost, 409, "pool.host_repair_unavailable", "repair_remote_unqualified"},
-		"other protocol":      {configured(`{"protocol":2,"availability":"available","ceiling":"reclaim","remote":"provisioned","state":"idle"}`), rpHost, 409, "pool.host_repair_unavailable", pool.RepairReasonProtocolUnsupported},
+		"unknown host":               {configured(rpUsable), "42cccccccccccccccccccccccccccccc", 404, "pool.host_repair_host_unknown", ""},
+		"no address":                 {configured(rpUsable), rpOtherHost, 409, "pool.host_repair_host_address_unknown", ""},
+		"old aggregator":             {configured(""), rpHost, 409, "pool.host_repair_unavailable", pool.RepairReasonNeverObserved},
+		"expired observation":        {configured(`{"protocol":1,"availability":"unavailable","reason":"observation_expired","ceiling":"reclaim","remote":"provisioned","state":"idle"}`), rpHost, 409, "pool.host_repair_unavailable", pool.RepairReasonObservationExpired},
+		"no qualified rung":          {configured(`{"protocol":1,"availability":"unavailable","reason":"no_qualified_rung","remote":"provisioned","state":"idle"}`), rpHost, 409, "pool.host_repair_unavailable", "no_qualified_rung"},
+		"no repair verification key": {configured(`{"protocol":1,"availability":"available","ceiling":"reclaim","remote":"missing","state":"idle"}`), rpHost, 409, "pool.host_repair_unavailable", "repair_remote_unprovisioned"},
+		"unqualified host":           {configured(`{"protocol":1,"availability":"available","ceiling":"reclaim","remote":"unqualified","state":"idle"}`), rpHost, 409, "pool.host_repair_unavailable", "repair_remote_unqualified"},
+		"other protocol":             {configured(`{"protocol":2,"availability":"available","ceiling":"reclaim","remote":"provisioned","state":"idle"}`), rpHost, 409, "pool.host_repair_unavailable", pool.RepairReasonProtocolUnsupported},
 	}
 	for name, c := range cases {
 		target := newRPTarget(t)
 		_, srv := rpServer(t, target, c.opts)
-		body := `{"hostId":"` + c.host + `","requestId":"` + rpRequest + `","tier":"restart"}`
+		body := `{"hostID":"` + c.host + `","requestId":"` + rpRequest + `","tier":"restart"}`
 		resp, m, _ := rpPost(t, srv.URL+"/api/host/repair", body, bothCredentials())
 		if resp.StatusCode != c.status || m["code"] != c.code {
 			t.Errorf("%s: %d %v", name, resp.StatusCode, m)
@@ -371,7 +371,7 @@ func TestRepairNeedsAnAdvertisedCapability(t *testing.T) {
 		}
 	}
 	// An aggregator that cannot be read refuses the same way.
-	dead := New(ctlConfiguration(rpHost), Options{AggregatorURL: "http://127.0.0.1:1", AuthToken: testBearer,
+	dead := New(ctlConfiguration(rpHost), Options{AggregatorURL: "http://127.0.0.1:1", InternalAuthenticationKey: testBearer,
 		RepairAuthority: rpAuthority, OperatorCredential: rpCredential})
 	srv := httptest.NewServer(dead.Handler())
 	defer srv.Close()
@@ -388,7 +388,7 @@ func TestRepairCarriesBothProofsToTheHost(t *testing.T) {
 	_, srv := rpServer(t, target, configured(rpUsable))
 	resp, m, _ := rpPost(t, srv.URL+"/api/host/repair", rpBody(""), bothCredentials())
 	if resp.StatusCode != http.StatusAccepted || m["ok"] != true || m["action"] != hostctl.RepairActionSpawned ||
-		m["requestId"] != rpRequest || m["hostId"] != rpHost || m["stateUrl"] != target.srv.URL+"/runtime/host-repair.state.json" {
+		m["requestId"] != rpRequest || m["hostID"] != rpHost || m["stateUrl"] != target.srv.URL+"/runtime/host-repair.state.json" {
 		t.Fatalf("reply: %d %v", resp.StatusCode, m)
 	}
 	if target.count() != 1 {
@@ -421,7 +421,7 @@ func TestRepairCarriesBothProofsToTheHost(t *testing.T) {
 	// No ceiling defaults to the highest remote rung, which the proof binds.
 	target2 := newRPTarget(t)
 	_, srv2 := rpServer(t, target2, configured(rpUsable))
-	rpPost(t, srv2.URL+"/api/host/repair", `{"hostId":"`+rpHost+`","requestId":"`+rpRequest+`","tier":"restart"}`, bothCredentials())
+	rpPost(t, srv2.URL+"/api/host/repair", `{"hostID":"`+rpHost+`","requestId":"`+rpRequest+`","tier":"restart"}`, bothCredentials())
 	if target2.count() != 1 || !strings.Contains(target2.headers[0].Get(hostrepair.ProofHeader), ".restart.restart-broker.") {
 		t.Fatalf("default ceiling: %v", target2.headers)
 	}
@@ -495,7 +495,7 @@ func TestRepairAuditCarriesNoSecret(t *testing.T) {
 	o.store = store
 	_, srv := rpServer(t, target, o)
 	var replies []string
-	for _, body := range []string{rpBody(""), rpBody(`,"force":"yes"`), `{"hostId":"42cccccccccccccccccccccccccccccc","requestId":"` + rpRequest + `","tier":"restart"}`} {
+	for _, body := range []string{rpBody(""), rpBody(`,"force":"yes"`), `{"hostID":"42cccccccccccccccccccccccccccccc","requestId":"` + rpRequest + `","tier":"restart"}`} {
 		_, _, raw := rpPost(t, srv.URL+"/api/host/repair", body, bothCredentials())
 		replies = append(replies, raw)
 	}
@@ -531,15 +531,15 @@ func TestPoolWideControlStillRefusesRepairWhenConfigured(t *testing.T) {
 	target := newRPTarget(t)
 	h := newCtlHost(t, "")
 	agg := rpAggregator(t, map[string]string{rpHost: h.srv.URL}, rpUsable)
-	s := New(ctlConfiguration(rpHost), Options{AggregatorURL: agg.URL, AuthToken: testBearer, RepairAuthority: rpAuthority, OperatorCredential: rpCredential})
+	s := New(ctlConfiguration(rpHost), Options{AggregatorURL: agg.URL, InternalAuthenticationKey: testBearer, RepairAuthority: rpAuthority, OperatorCredential: rpCredential})
 	srv := httptest.NewServer(s.Handler())
 	defer srv.Close()
-	resp, m, _ := rpPost(t, srv.URL+"/api/pool/host-control", `{"poolId":"lab","action":"repair"}`, bothCredentials())
+	resp, m, _ := rpPost(t, srv.URL+"/api/pool/host-control", `{"poolID":"lab","action":"repair"}`, bothCredentials())
 	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(m["error"].(string), "not available through pool-wide control") {
 		t.Fatalf("HTTP: %d %v", resp.StatusCode, m)
 	}
 	tool, _ := s.mcpRegistry().Get("pool_control_set_host_control")
-	if _, err := tool.Handler(context.Background(), json.RawMessage(`{"poolId":"lab","action":"repair"}`)); err == nil ||
+	if _, err := tool.Handler(context.Background(), json.RawMessage(`{"poolID":"lab","action":"repair"}`)); err == nil ||
 		!strings.Contains(err.Error(), "not available through pool-wide control") {
 		t.Fatalf("MCP: %v", err)
 	}
@@ -591,19 +591,19 @@ func TestRepairToolIsGatedLikeTheRoute(t *testing.T) {
 		}
 	}
 
-	res := mcpCall(t, srv.URL, s, `{"hostId":"`+rpHost+`","requestId":"`+rpRequest+`","tier":"restart","force":"true"}`, bothCredentials())
+	res := mcpCall(t, srv.URL, s, `{"hostID":"`+rpHost+`","requestId":"`+rpRequest+`","tier":"restart","force":"true"}`, bothCredentials())
 	if refusalReason(res) != "invalid-arguments" {
 		t.Fatalf("force argument: %v", res)
 	}
-	res = mcpCall(t, srv.URL, s, `{"hostId":"`+rpHost+`","requestId":"`+rpRequest+`","tier":"restart","maxRung":2}`, bothCredentials())
+	res = mcpCall(t, srv.URL, s, `{"hostID":"`+rpHost+`","requestId":"`+rpRequest+`","tier":"restart","maxRung":2}`, bothCredentials())
 	if refusalReason(res) != "invalid-arguments" {
 		t.Fatalf("non-string argument: %v", res)
 	}
-	res = mcpCall(t, srv.URL, s, `{"hostId":"`+rpHost+`","requestId":"`+rpRequest+`","tier":"full","tier":"restart"}`, bothCredentials())
+	res = mcpCall(t, srv.URL, s, `{"hostID":"`+rpHost+`","requestId":"`+rpRequest+`","tier":"full","tier":"restart"}`, bothCredentials())
 	if refusalReason(res) != "invalid-arguments" {
 		t.Fatalf("repeated argument: %v", res)
 	}
-	res = mcpCall(t, srv.URL, s, `{"hostId":"`+rpHost+`","requestId":"`+rpRequest+`","tier":"restart","maxRung":"start-if-stopped"}`,
+	res = mcpCall(t, srv.URL, s, `{"hostID":"`+rpHost+`","requestId":"`+rpRequest+`","tier":"restart","maxRung":"start-if-stopped"}`,
 		map[string]string{hostrepair.CredentialHeader: rpCredential})
 	if refusalReason(res) != "unauthorized" {
 		t.Fatalf("operator credential without the write credential: %v", res)
@@ -611,7 +611,7 @@ func TestRepairToolIsGatedLikeTheRoute(t *testing.T) {
 	if target.count() != 0 {
 		t.Fatalf("a refused tool call reached the host %d times", target.count())
 	}
-	res = mcpCall(t, srv.URL, s, `{"hostId":"`+rpHost+`","requestId":"`+rpRequest+`","tier":"restart","maxRung":"start-if-stopped"}`, bothCredentials())
+	res = mcpCall(t, srv.URL, s, `{"hostID":"`+rpHost+`","requestId":"`+rpRequest+`","tier":"restart","maxRung":"start-if-stopped"}`, bothCredentials())
 	result, ok := res["result"].(map[string]any)
 	if !ok || result["isError"] != false {
 		t.Fatalf("both credentials: %v", res)
@@ -621,7 +621,7 @@ func TestRepairToolIsGatedLikeTheRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, viaRoute, _ := rpPost(t, srv.URL+"/api/host/repair", rpBody(""), bothCredentials())
-	for _, k := range []string{"ok", "action", "hostId", "requestId", "stateUrl", "retryable"} {
+	for _, k := range []string{"ok", "action", "hostID", "requestId", "stateUrl", "retryable"} {
 		if viaTool[k] != viaRoute[k] {
 			t.Errorf("%s: tool %v, route %v", k, viaTool[k], viaRoute[k])
 		}
@@ -637,7 +637,7 @@ func TestReadRoutesCarryRepairButNoSecret(t *testing.T) {
 	target := newRPTarget(t)
 	s, srv := rpServer(t, target, configured(rpUsable))
 	s.discovered.Add(discovery.Host{Address: "192.0.2.77", BaseURL: "http://192.0.2.77:8080", HostID: "42dddddddddddddddddddddddddddddd"}, time.Now())
-	s.configuration = &fakeConfiguration{stateRes: configuration.Result{OK: true, Stdout: `{"ok":true,"pools":[{"poolId":"lab","members":["` + rpHost + `","42eeeeeeeeeeeeeeeeeeeeeeeeeeeeee"]}]}`}}
+	s.configuration = &fakeConfiguration{stateRes: configuration.Result{OK: true, Stdout: `{"ok":true,"pools":[{"poolID":"lab","members":["` + rpHost + `","42eeeeeeeeeeeeeeeeeeeeeeeeeeeeee"]}]}`}}
 	resp, err := http.Get(srv.URL + "/api/hosts")
 	if err != nil {
 		t.Fatal(err)
@@ -646,7 +646,7 @@ func TestReadRoutesCarryRepairButNoSecret(t *testing.T) {
 	resp.Body.Close()
 	var doc struct {
 		Hosts []struct {
-			HostID     string          `json:"hostId"`
+			HostID     string          `json:"hostID"`
 			Discovered bool            `json:"discovered"`
 			Repair     pool.HostRepair `json:"repair"`
 		} `json:"hosts"`
@@ -746,7 +746,7 @@ func TestRepairFailureDetailIsABoundedToken(t *testing.T) {
 	// which need the key this case withholds.
 	target := newRPTarget(t)
 	agg := rpAggregator(t, map[string]string{rpHost: target.srv.URL}, rpUsable)
-	s := New(ctlConfiguration(rpHost), Options{AggregatorURL: agg.URL, AuthTokenFile: "/etc/yuruna/token-file-marker",
+	s := New(ctlConfiguration(rpHost), Options{AggregatorURL: agg.URL, InternalAuthenticationKeyFile: "/etc/yuruna/token-file-marker",
 		RepairAuthority: rpAuthority, OperatorCredential: rpCredential})
 	rec := httptest.NewRecorder()
 	s.handleHostRepair(rec, httptest.NewRequest(http.MethodPost, "/api/host/repair", strings.NewReader(rpBody(""))))
@@ -804,7 +804,7 @@ func TestRepairFailureTokens(t *testing.T) {
 
 	// Without the internal key and without an aggregator to ask, the error
 	// keeps its operator text for the pool-wide route and names its token.
-	s := New(ctlConfiguration(rpHost), Options{AuthTokenFile: "/etc/yuruna/token-file-marker"})
+	s := New(ctlConfiguration(rpHost), Options{InternalAuthenticationKeyFile: "/etc/yuruna/token-file-marker"})
 	_, err = s.controlProofs(context.Background(), []string{rpHost}, map[string]string{}, "")
 	if err == nil || !strings.Contains(err.Error(), "token-file-marker") {
 		t.Fatalf("controlProof error text: %v", err)

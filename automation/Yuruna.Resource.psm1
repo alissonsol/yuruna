@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 426a341c-7627-4ced-878b-96844d5d7165
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,10 +17,10 @@
 #requires -version 7
 
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Globalization.psm1') -DisableNameChecking
-$yuruna_root = Resolve-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath "..")
-$validationModulePath = Join-Path -Path $yuruna_root -ChildPath "automation/Yuruna.Validation.psm1"
+$yurunaRoot = Resolve-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath "..")
+$validationModulePath = Join-Path -Path $yurunaRoot -ChildPath "automation/Yuruna.Validation.psm1"
 Import-Module -Name $validationModulePath
-Import-Module -Name (Join-Path -Path $PSScriptRoot -ChildPath "Invoke-DynamicExpression")
+Import-Module -Name (Join-Path -Path $PSScriptRoot -ChildPath "Yuruna.DynamicExpression.psm1")
 # Loaded -Global so downstream modules and the parent shell can use
 # New-YurunaResultManifest and Test-YurunaResultManifestOk on the values
 # this module returns.
@@ -35,7 +35,7 @@ Import-Module (Join-Path $PSScriptRoot 'Yuruna.Common.psm1') -Global -Force
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Retry.psm1') -Global -Force
 # The deployment phase ledger: a retry after a later phase failed reuses this
 # phase's pass when its inputs and outputs are unchanged.
-Import-Module (Join-Path $PSScriptRoot 'Yuruna.DeployLedger.psm1') -Global -Force
+Import-Module (Join-Path $PSScriptRoot 'Yuruna.DeploymentPhaseLedger.psm1') -Global -Force
 
 $globalVariables = [ordered]@{}
 
@@ -78,8 +78,8 @@ function Publish-ResourceListHelper {
     [OutputType([hashtable])]
     [CmdletBinding(PositionalBinding=$false)]
     param (
-        [string] $project_root,
-        [string] $config_subfolder,
+        [string] $ProjectRoot,
+        [string] $ConfigSubfolder,
         [bool] $isInitialization
     )
 
@@ -88,23 +88,23 @@ function Publish-ResourceListHelper {
     # apply variables, run tofu apply there (creates local .terraform that
     # tofu destroy will reuse).
 
-    $resourcesFile = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/resources.yml"
+    $resourcesFile = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/resources.yml"
     if (-Not (Test-Path -Path $resourcesFile)) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_b400ae75394f002b' -Arguments @{ resourcesFile = "$resourcesFile" }); return (New-YurunaResultManifest -Success $false -ErrorMessage "File not found: $resourcesFile" -FailureClass 'config_error'); }
-    $yaml = ConvertFrom-File $resourcesFile
+    $yaml = Read-YamlFile $resourcesFile
 
     if ($isInitialization) {
         $script:globalVariables = [ordered]@{}
-        # runId is the configuration's identity: resource names carry it, so one
+        # runID is the configuration's identity: resource names carry it, so one
         # drawn again at every run made the second run create a second set of
         # resources beside the first, which nothing then managed or destroyed.
         # The value an earlier run recorded is kept.
         $recordedRunID = $null
-        $recordedOutputFile = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/resources.output.yml"
+        $recordedOutputFile = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/resources.output.yml"
         if (Test-Path -LiteralPath $recordedOutputFile) {
-            $recorded = ConvertFrom-File $recordedOutputFile
+            $recorded = Read-YamlFile $recordedOutputFile
             if ($recorded -is [System.Collections.IDictionary] -and $recorded['globalVariables'] -is [System.Collections.IDictionary] -and
-                -not [string]::IsNullOrWhiteSpace([string]$recorded['globalVariables']['runId'])) {
-                $recordedRunID = [string]$recorded['globalVariables']['runId']
+                -not [string]::IsNullOrWhiteSpace([string]$recorded['globalVariables']['runID'])) {
+                $recordedRunID = [string]$recorded['globalVariables']['runID']
             }
         }
         # Global variables are saved expanded after first time so resources.output
@@ -112,8 +112,8 @@ function Publish-ResourceListHelper {
         if ((-Not ($null -eq $yaml.globalVariables)) -and (-Not ($null -eq $yaml.globalVariables.Keys))) {
             $keys = @($yaml.globalVariables.Keys)
             foreach ($key in $keys) {
-                $value = if ($key -ceq 'runId' -and $recordedRunID) {
-                    Write-Verbose "resources.globalVariables[runId] keeps $recordedRunID, recorded by an earlier run."
+                $value = if ($key -ceq 'runID' -and $recordedRunID) {
+                    Write-Verbose "resources.globalVariables[runID] keeps $recordedRunID, recorded by an earlier run."
                     $recordedRunID
                 } else { $ExecutionContext.InvokeCommand.ExpandString($yaml.globalVariables[$key]) }
                 Write-Debug "resources.globalVariables[$key] = $value"
@@ -124,10 +124,10 @@ function Publish-ResourceListHelper {
         }
     }
     else {
-        $resourcesOutputFile = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/resources.output.yml"
+        $resourcesOutputFile = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/resources.output.yml"
         $yamlExpanded = @{}
         if (Test-Path -LiteralPath $resourcesOutputFile) {
-            $previousOutputs = ConvertFrom-File $resourcesOutputFile
+            $previousOutputs = Read-YamlFile $resourcesOutputFile
             if ($previousOutputs -isnot [System.Collections.IDictionary] -or $previousOutputs.Count -eq 0) {
                 throw "Resource output manifest must be a nonempty mapping: $resourcesOutputFile"
             }
@@ -147,9 +147,9 @@ function Publish-ResourceListHelper {
         if ([string]::IsNullOrEmpty($resourceName)) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_8673902ca1f57300' -Arguments @{ resourcesFile = "$resourcesFile" }); return (New-YurunaResultManifest -Success $false -ErrorMessage "Resource without name in file: $resourcesFile" -FailureClass 'config_error'); }
         # Empty template: just naming an already-existing resource
         if (![string]::IsNullOrEmpty($resourceTemplate)) {
-            $templateFolder = Join-Path -Path $project_root -ChildPath "resources/$resourceTemplate" -ErrorAction SilentlyContinue
+            $templateFolder = Join-Path -Path $ProjectRoot -ChildPath "resources/$resourceTemplate" -ErrorAction SilentlyContinue
             if (($null -eq $templateFolder) -or (-Not (Test-Path -Path $templateFolder))) {
-                $templateFolder = Join-Path -Path $yuruna_root  -ChildPath "global/resources/$resourceTemplate" -ErrorAction SilentlyContinue
+                $templateFolder = Join-Path -Path $yurunaRoot  -ChildPath "global/resources/$resourceTemplate" -ErrorAction SilentlyContinue
                 if (($null -eq $templateFolder) -or (-Not (Test-Path -Path $templateFolder))) {
                     Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_d227328570c74937' -Arguments @{ resourceTemplate = "$resourceTemplate"; resourcesFile = "$resourcesFile" });
                     return (New-YurunaResultManifest -Success $false -ErrorMessage "Resources template not found: $resourceTemplate (used in $resourcesFile)" -FailureClass 'config_error');
@@ -173,7 +173,7 @@ function Publish-ResourceListHelper {
             # the .workfolder.complete marker, the -ErrorAction Stop rule
             # and the tofu silent-cascade trap it guards against:
             # docs/architecture.md#atomic-resource-work-folder-staging
-            $workFolderRoot = Join-Path -Path $project_root -ChildPath ".yuruna/$config_subfolder/resources/$resourceName"
+            $workFolderRoot = Join-Path -Path $ProjectRoot -ChildPath ".yuruna/$ConfigSubfolder/resources/$resourceName"
             $workFolderNew  = "$workFolderRoot.new"
             $workFolderOld  = "$workFolderRoot.old"
             # SIGKILL between the two swap moves leaves only <workFolder>.old
@@ -182,7 +182,7 @@ function Publish-ResourceListHelper {
             # against a stateless folder and destroying live cloud resources.
             # Full signature: docs/architecture.md#atomic-resource-work-folder-staging
             if (-not (Test-Path -LiteralPath $workFolderRoot) -and (Test-Path -LiteralPath $workFolderOld)) {
-                Write-Verbose "Set-Resource: recovering '$resourceName' from .old (prior-cycle SIGKILL between swap moves)."
+                Write-Verbose "Deploy-Resource: recovering '$resourceName' from .old (prior-cycle SIGKILL between swap moves)."
                 Move-Item -LiteralPath $workFolderOld -Destination $workFolderRoot -Force
             }
             # A folder that was initialized before -- a run again after a pass,
@@ -425,7 +425,7 @@ function Get-ResourceOutputEvidence {
     param([string]$ProjectRoot, [string]$ConfigSubfolder)
     $outputFile = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/resources.output.yml"
     if (-not (Test-Path -LiteralPath $outputFile -PathType Leaf)) { return $null }
-    $outputs = ConvertFrom-File $outputFile
+    $outputs = Read-YamlFile $outputFile
     $names = @()
     if ($outputs -is [System.Collections.IDictionary]) {
         # An empty mapping is the ownership placeholder of an apply that did
@@ -464,40 +464,40 @@ function Test-ResourceOutputPresent {
 .DESCRIPTION
     The inputs are resources.yml and the project and framework template
     folders; a retry after a later phase failed reuses an earlier pass while
-    they and its outputs are unchanged (Yuruna.DeployLedger). A tofu call
+    they and its outputs are unchanged (Yuruna.DeploymentPhaseLedger). A tofu call
     stopped at its deadline ends the phase as tool_timeout.
 #>
 function Publish-ResourceList {
     [OutputType([hashtable])]
     param (
-        $project_root,
-        $config_subfolder
+        $ProjectRoot,
+        $ConfigSubfolder
     )
-    $projectRoot = [string]$project_root
-    $configSubfolder = [string]$config_subfolder
+    $resolvedProjectRoot = [string]$ProjectRoot
+    $resolvedConfigSubfolder = [string]$ConfigSubfolder
     $inputPath = [ordered]@{
-        'config/resources.yml' = Join-Path -Path $projectRoot -ChildPath "config/$configSubfolder/resources.yml"
-        'project/resources'    = Join-Path -Path $projectRoot -ChildPath 'resources'
-        'framework/resources'  = Join-Path -Path "$yuruna_root" -ChildPath 'global/resources'
+        'config/resources.yml' = Join-Path -Path $resolvedProjectRoot -ChildPath "config/$resolvedConfigSubfolder/resources.yml"
+        'project/resources'    = Join-Path -Path $resolvedProjectRoot -ChildPath 'resources'
+        'framework/resources'  = Join-Path -Path "$yurunaRoot" -ChildPath 'global/resources'
     }
-    return (Invoke-YurunaDeployPhase -ProjectRoot $projectRoot -ConfigSubfolder $configSubfolder -Phase 'resources' -InputPath $inputPath `
-        -Operation { Invoke-ResourceListPublish $project_root $config_subfolder } `
-        -Evidence { Get-ResourceOutputEvidence -ProjectRoot $projectRoot -ConfigSubfolder $configSubfolder } `
-        -OutputTest { param($Evidence) Test-ResourceOutputPresent -ProjectRoot $projectRoot -ConfigSubfolder $configSubfolder -Evidence $Evidence })
+    return (Invoke-YurunaDeployPhase -ProjectRoot $resolvedProjectRoot -ConfigSubfolder $resolvedConfigSubfolder -Phase 'resources' -InputPath $inputPath `
+        -Operation { Invoke-ResourceListPublish $ProjectRoot $ConfigSubfolder } `
+        -Evidence { Get-ResourceOutputEvidence -ProjectRoot $resolvedProjectRoot -ConfigSubfolder $resolvedConfigSubfolder } `
+        -OutputTest { param($Evidence) Test-ResourceOutputPresent -ProjectRoot $resolvedProjectRoot -ConfigSubfolder $resolvedConfigSubfolder -Evidence $Evidence })
 }
 
 function Invoke-ResourceListPublish {
     [OutputType([hashtable])]
     param (
-        $project_root,
-        $config_subfolder
+        $ProjectRoot,
+        $ConfigSubfolder
     )
 
     $sw = [Diagnostics.Stopwatch]::StartNew()
     Write-Debug "---- Publishing Resources"
     # Two-pass tofu run; see
     # https://yuruna.link/42d69dfa-0034
-    if (!(Confirm-ResourceList $project_root $config_subfolder)) { return (New-YurunaResultManifest -Success $false -ErrorMessage "Confirm-ResourceList failed for $project_root / $config_subfolder" -FailureClass 'config_error' -DurationMs $sw.ElapsedMilliseconds); }
+    if (!(Confirm-ResourceList $ProjectRoot $ConfigSubfolder)) { return (New-YurunaResultManifest -Success $false -ErrorMessage "Confirm-ResourceList failed for $ProjectRoot / $ConfigSubfolder" -FailureClass 'config_error' -DurationMs $sw.ElapsedMilliseconds); }
 
     # Unattended-mode signal: silences tofu's interactive hints and the
     # curses progress UI (the latter trips pwsh-on-Linux Write-Progress).
@@ -508,23 +508,23 @@ function Invoke-ResourceListPublish {
     # `tofu init` calls reuse already-fetched plugins instead of re-downloading
     # (survives the registry-5xx-burst class a per-attempt retry cannot).
     if (-not $env:TF_PLUGIN_CACHE_DIR) {
-        $defaultPluginCache = Join-Path -Path $project_root -ChildPath ".yuruna/tofu-plugin-cache"
+        $defaultPluginCache = Join-Path -Path $ProjectRoot -ChildPath ".yuruna/tofu-plugin-cache"
         $null = New-Item -ItemType Directory -Force -Path $defaultPluginCache -ErrorAction SilentlyContinue
         Set-Item -Path Env:TF_PLUGIN_CACHE_DIR -Value (Resolve-Path -LiteralPath $defaultPluginCache).Path
     }
 
-    $resourcesFile = Join-Path -Path $project_root -ChildPath "config/$config_subfolder/resources.yml"
+    $resourcesFile = Join-Path -Path $ProjectRoot -ChildPath "config/$ConfigSubfolder/resources.yml"
     if (-Not (Test-Path -Path $resourcesFile)) { Write-Information (Format-YurunaOperatorMessage -Key 'automation.operator_b400ae75394f002b' -Arguments @{ resourcesFile = "$resourcesFile" }); return (New-YurunaResultManifest -Success $false -ErrorMessage "File not found: $resourcesFile" -FailureClass 'config_error' -DurationMs $sw.ElapsedMilliseconds); }
-    $workFolder = Join-Path -Path $project_root -ChildPath ".yuruna/$config_subfolder/resources"
+    $workFolder = Join-Path -Path $ProjectRoot -ChildPath ".yuruna/$ConfigSubfolder/resources"
     $null = New-Item -ItemType Directory -Force -Path $workFolder -ErrorAction SilentlyContinue
     $workFolder = Resolve-Path -Path $workFolder
     New-YurunaTimestampedBackup -SourceFile $resourcesFile -WorkFolder $workFolder -Prefix 'resources'
 
     # Helper returns a result manifest -- branch on its .success key
     # (Test-YurunaResultManifestOk handles null/missing-key defensively).
-    $initResult = Publish-ResourceListHelper -project_root $project_root -config_subfolder $config_subfolder -isInitialization $true
+    $initResult = Publish-ResourceListHelper -ProjectRoot $ProjectRoot -ConfigSubfolder $ConfigSubfolder -isInitialization $true
     if (Test-YurunaResultManifestOk $initResult) {
-        $applyResult = Publish-ResourceListHelper -project_root $project_root -config_subfolder $config_subfolder -isInitialization $false
+        $applyResult = Publish-ResourceListHelper -ProjectRoot $ProjectRoot -ConfigSubfolder $ConfigSubfolder -isInitialization $false
         # Preserve the helper's failureClass/errorMessage/exitCode but stamp
         # the outer wall-clock duration so the manifest reflects total work.
         $applyResult['durationMs'] = $sw.ElapsedMilliseconds

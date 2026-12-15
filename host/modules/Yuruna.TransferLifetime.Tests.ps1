@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f1b39c-5884-49aa-8979-f180da646601
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -29,6 +29,109 @@ BeforeAll {
     function Close-StalledResponder {
         param($Responder)
         $null = Stop-YurunaTestHttpResponder $Responder
+    }
+}
+Describe 'Save-YurunaVMImage reports measured work to the active runner' {
+    BeforeAll {
+        Import-Module (Join-Path $PSScriptRoot 'Yuruna.HostProvision.psm1') -DisableNameChecking
+        function Invoke-ImageChild {
+            param([string]$Body)
+            $folder = Join-Path $TestDrive 'fixture/guest.fixture'
+            $null = New-Item -ItemType Directory -Path $folder -Force
+            $module = Join-Path $PSScriptRoot 'Yuruna.HostDownload.psm1'
+            Set-Content -LiteralPath (Join-Path $folder 'Initialize-GuestImage.ps1') -Value @(
+                "Import-Module '$($module.Replace("'", "''"))' -DisableNameChecking"
+                $Body
+            )
+            $script:Lines = [Collections.Generic.List[string]]::new()
+            $result = Invoke-GuestImageScript -HostSubdir fixture -GuestKey guest.fixture -RepoRoot $TestDrive -Force -Confirm:$false `
+                -ResolveImagePath { $null } -WriteLine { param($Line) $script:Lines.Add([string]$Line) }
+            $result.success | Should -BeTrue -Because ($script:Lines -join ' ')
+            foreach ($line in $script:Lines) {
+                if ($line.StartsWith('[image] ')) { $line.Substring(8) | ConvertFrom-Json }
+            }
+        }
+    }
+    BeforeEach {
+        $script:SavedImageEnv = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR', 'YURUNA_LOG_DIR', 'YURUNA_CYCLE_GENERATION'
+        $env:YURUNA_RUNTIME_DIR = $TestDrive
+        $env:YURUNA_LOG_DIR = $TestDrive
+        $env:YURUNA_CYCLE_GENERATION = [guid]::NewGuid().ToString('N')
+        $script:Heartbeat = Join-Path $TestDrive 'runner.stepHeartbeat'
+        [IO.File]::WriteAllText($script:Heartbeat, 'seed')
+    }
+    AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedImageEnv }
+
+    It 'renews the heartbeat on slow progress, never on repeated polls or a retry replaying old bytes' {
+        $rows = @(Invoke-ImageChild -Body @'
+foreach ($bytes in 0, 3, 3, 1, 6) {
+    Write-YurunaImageProgress -Phase agent -ImageKey guest.windows.11 -Bytes $bytes -TotalBytes 12
+    Start-Sleep -Milliseconds 150
+}
+'@)
+        $progress = @($rows | Where-Object phase -EQ 'agent')
+        $progress.Count | Should -BeGreaterOrEqual 3
+        $progress[0].lastProgressUtc | Should -BeNullOrEmpty
+        $first = $progress | Where-Object bytes -EQ 3 | Select-Object -First 1
+        $first.lastProgressUtc | Should -Not -BeNullOrEmpty
+        foreach ($row in @($progress | Where-Object { $_.bytes -in 1, 3 })) {
+            $row.lastProgressUtc | Should -Be $first.lastProgressUtc
+        }
+        $progress[-1].bytes | Should -Be 6
+        $progress[-1].lastProgressUtc | Should -BeGreaterThan $first.lastProgressUtc
+        $progress[-1].bytesPerSecond | Should -BeGreaterThan 0
+        $progress[-1].elapsedSeconds | Should -BeGreaterThan 0
+        [IO.File]::ReadAllText($script:Heartbeat) | Should -Not -Be 'seed'
+        Test-Path (Join-Path $TestDrive 'runner.image-progress.json') | Should -BeFalse
+    }
+    It 'leaves the heartbeat stale through a silent response and records no invented progress' {
+        $server = Get-StalledResponder -NoHeaders
+        try {
+            $rows = @(Invoke-ImageChild -Body @"
+try { Invoke-YurunaResumableDownload -Uri '$($server.Url)?token=private-value' -OutFile '$TestDrive/unused' -IdleTimeoutSeconds 1 -MaxAttempt 1 }
+catch { Write-Output `$_.Exception.Message }
+"@)
+            $rows[-1].phase | Should -Be 'transfer'
+            $rows[-1].lastProgressUtc | Should -BeNullOrEmpty
+            [IO.File]::ReadAllText($script:Heartbeat) | Should -Be 'seed'
+            ($script:Lines -join ' ') | Should -Not -Match 'private-value'
+        } finally { Close-StalledResponder $server }
+    }
+    It 'delivers progress while the child is still waiting for more bytes and honors the total deadline' {
+        $server = Get-StalledResponder
+        try {
+            $rows = @(Invoke-ImageChild -Body @"
+try {
+    Invoke-YurunaResumableDownload -Uri '$($server.Url)' -OutFile '$TestDrive/slow' -IdleTimeoutSeconds 15 -Deadline ([datetime]::UtcNow.AddSeconds(3))
+    exit 2
+} catch {
+    # Read the parent record before this child exits. Buffered progress
+    # flushed at exit cannot keep an active download alive.
+    `$active = Get-Content -Raw -LiteralPath (Join-Path `$env:YURUNA_RUNTIME_DIR 'runner.image-progress.json') | ConvertFrom-Json
+    if (`$active.bytes -ne 10 -or -not `$active.lastProgressUtc) { exit 3 }
+    if ([IO.File]::ReadAllText('$script:Heartbeat') -eq 'seed') { exit 4 }
+}
+"@)
+            $rows[-1].bytes | Should -Be 10
+            $rows[-1].totalBytes | Should -Be 100000
+            $rows[-1].bytesPerSecond | Should -BeGreaterThan 0
+            Test-Path "$TestDrive/slow" | Should -BeFalse
+        } finally { Close-StalledResponder $server }
+    }
+    It 'records resumed bytes, total and retries without a signed address' {
+        $server = Start-YurunaTestHttpResponder -Reply @(
+            "HTTP/1.1 200 OK`r`nContent-Length: 10`r`nConnection: close`r`n`r`n12345",
+            "HTTP/1.1 206 Partial Content`r`nContent-Length: 5`r`nContent-Range: bytes 5-9/10`r`nConnection: close`r`n`r`n67890")
+        try {
+            $rows = @(Invoke-ImageChild -Body "Invoke-YurunaResumableDownload -Uri '$($server.BaseUrl)/disk?sig=private-value' -OutFile '$TestDrive/resume.iso' -AssumeImmutable")
+            $rows[-1].phase | Should -Be 'transfer'
+            $rows[-1].retryCount | Should -Be 1
+            $rows[-1].bytes | Should -Be 10
+            $rows[-1].totalBytes | Should -Be 10
+            $rows[-1].guestKey | Should -Be 'guest.fixture'
+            ($script:Lines -join ' ') | Should -Not -Match 'private-value'
+            [IO.File]::ReadAllText($script:Heartbeat) | Should -Not -Be 'seed'
+        } finally { $null = Stop-YurunaTestHttpResponder $server }
     }
 }
 Describe 'Download bodies obey total and idle deadlines' {

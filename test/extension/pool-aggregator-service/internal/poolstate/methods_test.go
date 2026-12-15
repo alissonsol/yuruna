@@ -50,7 +50,7 @@ func TestHostRecordsKeepTheirInvariants(t *testing.T) {
 		t.Fatal("a refused write still added a row")
 	}
 	hv := v.EnsureHost("42a")
-	if hv == nil || hv.HostId != "42a" || v.EnsureHost("42a") != hv {
+	if hv == nil || hv.HostID != "42a" || v.EnsureHost("42a") != hv {
 		t.Fatal("EnsureHost did not add one record and return it again")
 	}
 	hv.Reachable, hv.CurrentIP = true, "192.0.2.5"
@@ -119,7 +119,7 @@ func TestHostRecordsKeepTheirInvariants(t *testing.T) {
 	if v.PoolLabel("42y", "default") != "default" {
 		t.Fatal("PoolLabel did not fall back")
 	}
-	v.Hosts["42y"].PoolId = "lab"
+	v.Hosts["42y"].PoolID = "lab"
 	if v.PoolLabel("42y", "default") != "lab" || v.PoolLabel("42zz", "default") != "default" {
 		t.Fatal("PoolLabel did not read the advertised pool")
 	}
@@ -295,7 +295,7 @@ func TestRingFactsAreBounded(t *testing.T) {
 	}
 }
 
-// The two spellings of one hostId round-trip, and anything else passes
+// The two spellings of one hostID round-trip, and anything else passes
 // through untouched.
 func TestHostIDSpellings(t *testing.T) {
 	plain := "42aabbccddeeff00112233445566778899"[:32]

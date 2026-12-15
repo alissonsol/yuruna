@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 420935c1-4b35-484c-b68d-3295385f8efd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,11 +18,11 @@
 
 <#
 .SYNOPSIS
-    Guards the teardown contract between Set-Resource and Clear-Configuration:
+    Guards the teardown contract between Deploy-Resource and Clear-Configuration:
     resources.output.yml carries one top-level key per deployed resource, and
     teardown must enumerate exactly those keys.
 .DESCRIPTION
-    Set-Resource writes resources.output.yml as a `globalVariables` map plus one
+    Deploy-Resource writes resources.output.yml as a `globalVariables` map plus one
     `<expandedResourceName>: <tofu outputs>` block per resource it created. It
     never writes a `resources:` list -- that shape belongs to the forward
     resources.yml. Selecting `$yaml.resources` here therefore always yields null,
@@ -42,12 +42,12 @@ $here     = Split-Path -Parent $PSCommandPath
 $repoRoot = (Resolve-Path (Join-Path -Path $here -ChildPath '..' -AdditionalChildPath '..')).Path
 $autoDir  = Join-Path $repoRoot 'automation'
 
-Import-Module (Join-Path $autoDir 'Import.Yaml.psm1') -Force
+Import-Module (Join-Path $autoDir 'Yuruna.Yaml.psm1') -Force
 Import-Module (Join-Path $autoDir 'Yuruna.Clear.psm1') -Force
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
-# Build a project whose resources.output.yml matches what Set-Resource emits.
+# Build a project whose resources.output.yml matches what Deploy-Resource emits.
 function New-ResourceOutputFixture {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Test helper: creates a throwaway temp project the calling It block deletes in its finally.')]

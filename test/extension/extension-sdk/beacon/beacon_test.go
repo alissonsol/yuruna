@@ -21,7 +21,7 @@ import (
 // announceRec is one decoded /announce body a test aggregator captured.
 type announceRec struct {
 	SchemaVersion int    `json:"schemaVersion"`
-	HostID        string `json:"hostId"`
+	HostID        string `json:"hostID"`
 	Area          string `json:"area"`
 	TargetPort    int    `json:"targetPort"`
 	Active        bool   `json:"active"`
@@ -90,7 +90,7 @@ func TestEnabledRequiresURLHostIDAndInterval(t *testing.T) {
 	}{
 		{"all set", New("http://127.0.0.1:9400", "hid", "stash-service", 80, time.Minute), true},
 		{"no url", New("", "hid", "stash-service", 80, time.Minute), false},
-		{"no hostId", New("http://127.0.0.1:9400", "", "stash-service", 80, time.Minute), false},
+		{"no hostID", New("http://127.0.0.1:9400", "", "stash-service", 80, time.Minute), false},
 		{"zero interval", New("http://127.0.0.1:9400", "hid", "stash-service", 80, 0), false},
 		{"nothing configured", New("", "", "stash-service", 80, 0), false},
 	}

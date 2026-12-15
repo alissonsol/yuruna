@@ -104,7 +104,7 @@ re-running the host setup changes it -- the write is refused the same way each
 time. The POSIX mode is not the signal either: the plist is owned by the
 account at `-rw-------` and still will not open. Grant **Full Disk Access** to
 the terminal application, then fully quit it (Cmd-Q) and relaunch -- macOS does
-not honor that grant in an already-running process. Rename-VM edits the same
+not honor that grant in an already-running process. Rename-YurunaVM edits the same
 container, so it is blocked by the same missing grant.
 
 With the container readable, re-run the host setup, which re-applies all of it
@@ -117,11 +117,11 @@ pwsh test/lab/Enable-TestAutomation.ps1
 Quit and reopen UTM afterwards: it reads both of those preferences at launch,
 so a UTM that was running while they were written keeps its old behavior until
 it is next started. Stop the service VMs first rather than quitting UTM under
-them (`test/service/Stop-CachingProxyServiceVM.ps1`,
-`test/service/Stop-StashServiceVM.ps1`) -- see
+them (`test/service/Stop-CacheVM.ps1`,
+`test/service/Stop-StashVM.ps1`) -- see
 [Service VMs come back `suspended` after UTM is quit](#service-vms-come-back-suspended-after-utm-is-quit).
 
-`pwsh test/Test-Config.ps1` reports the upgrade under **Host setup freshness**
+`pwsh test/Test-RunnerConfig.ps1` reports the upgrade under **Host setup freshness**
 when the host was set up on an earlier major version, so the shared cause is
 named once before the sections that report its consequences.
 
@@ -191,14 +191,14 @@ So the harness does everything short of that:
   you to re-run and find out.
 - **One registry, one wording.** Detection and instructions live in
   `Get-MacOperatorGrant` (`test/modules/Test.HostCondition.Mac.psm1`). Both
-  `Test-Config.ps1` and the per-cycle `Assert-HostConditionSet` render from it,
+  `Test-RunnerConfig.ps1` and the per-cycle `Assert-HostConditionSet` render from it,
   so the gate and the runner cannot describe the same permission differently.
   Adding another grant is one entry in that registry and nothing else.
 
 Automation -> UTM is the one exception to "the gate reports it": macOS offers no
 way to *read* that grant that does not itself raise the dialog, and a gate that
 pops a modal before every cycle would hang an unattended host on a question
-nobody is there to answer. `Test-Config.ps1` lists it so the prompt is expected;
+nobody is there to answer. `Test-RunnerConfig.ps1` lists it so the prompt is expected;
 `Enable-TestAutomation.ps1` triggers it while you are at the machine.
 
 If a grant is toggled ON and the check still refuses, the usual causes are: the
@@ -232,7 +232,7 @@ To see what is there: `sudo ls /etc/sudoers.d | grep yuruna`.
 
 ## `utmctl missing on PATH` -- the gate fails on a Mac where UTM is installed
 
-`Test-Config.ps1` reports `[PASS] UTM.app installed.` and, one line later,
+`Test-RunnerConfig.ps1` reports `[PASS] UTM.app installed.` and, one line later,
 `[FAIL] utmctl missing on PATH`; `Start-TestRunner.ps1` then refuses with
 **Pre-cycle configuration check FAILED**. Nothing is broken about the UTM install --
 UTM keeps its command line **inside the app bundle**, at
@@ -325,7 +325,7 @@ so its private state retains its existing permissions.
 
 ## Cleaning up old files
 
-Run `Remove-OrphanedVMFiles.ps1`. It removes per-VM artifacts (bundles, ISOs, etc.) for any VM that no longer exists. Downloaded base images are KEPT so later `Get-Image.ps1` runs don't re-download them; refresh one with the matching `Get-Image.ps1`.
+Run `Remove-OrphanedVMArtifact.ps1`. It removes per-VM artifacts (bundles, ISOs, etc.) for any VM that no longer exists. Downloaded base images are KEPT so later `Initialize-GuestImage.ps1` runs don't re-download them; refresh one with the matching `Initialize-GuestImage.ps1`.
 
 <a id="42885ada-0009"></a>
 
@@ -448,7 +448,7 @@ Symptom in the cycle log:
 
 ```
 cachingProxyIPAddress: 192.168.7.46
-guest.<os> Start-VM: PASS ==> IP: 192.168.64.4
+guest.<os> Start-YurunaVM: PASS ==> IP: 192.168.64.4
 Failure pattern matched: 'NONZERO SCRIPT EXIT:' -- aborting wait early
 ```
 
@@ -557,7 +557,7 @@ Two things quit UTM, and each has its own guard:
    stays resident instead, and `Assert-HostConditionSet` fails a host
    where it drifts back off. UTM reads the key at launch, so a UTM
    already running keeps its old behavior until it is next started.
-2. **The framework quitting it on purpose.** `Rename-VM` has to take UTM
+2. **The framework quitting it on purpose.** `Rename-YurunaVM` has to take UTM
    down to edit its Registry plist (`utmctl` has no rename verb), and
    `install/macos.utm.sh` has to take it down to upgrade the cask. The
    rename path captures the running service VMs first and calls
@@ -638,7 +638,7 @@ address therefore reaches the dashboard on the next cycle, not the current one.
 ## macOS guest install: embedded Swift VZMacOSInstaller helper
 
 The macOS 26 guest is restored by an embedded Swift helper
-(`host/macos.utm/guest.macos.26/New-VM.ps1`) that drives
+(`host/macos.utm/guest.macos.26/New-GuestVM.ps1`) that drives
 `VZMacOSInstaller`: it loads the IPSW (`VZMacOSRestoreImage.load(from:)`),
 picks `mostFeaturefulSupportedConfiguration` (VZ rejects an install
 requesting a hardwareModel the host cannot run), sanity-checks the
@@ -686,10 +686,10 @@ What the framework does about it:
 
 - The driver's start retry stops after two consecutive control-channel
   timeouts and returns `kind = apple-event`, `controlHung = $true` in the
-  Start-VM record, with a message that names the restart. A project that
+  Start-YurunaVM record, with a message that names the restart. A project that
   reads the record (AmisAd's `Start-AmisAdEdge` does) skips its remaining
   edges instead of spending three more timeouts on each.
-- `Test-VirtualizationResponsive -LifecycleProbe` sends one `utmctl stop`
+- `Invoke-VirtualizationProbe -LifecycleProbe` sends one `utmctl stop`
   to a VM its own listing shows stopped -- a no-op on a healthy UTM that
   returns at once -- and reports a corroborated `Unresponsive/timeout` when
   that verb hangs. The runner runs it at cycle start and fails the cycle in
@@ -725,7 +725,7 @@ serial devices that never wait for a client. The guest's PL011 UART listens
 on the VM's VNC port plus 1000 (6910..6989) and QEMU's human monitor (HMP) on
 the VNC port plus 2000 (7910..7989); both move with the display when a start
 reassigns it, and `Get-UtmConsolePortFromBundle` reads them from the bundle.
-`Start-VM` arms a reader before UTM powers the VM on, because QEMU drops what
+`Start-YurunaVM` arms a reader before UTM powers the VM on, because QEMU drops what
 the guest writes while no client is attached. The reader appends to
 `serial-console.log` in the VM's folder of the cycle log (`<cycle>/<vm>/`),
 reconnects across restarts and keeps its own account in
@@ -832,7 +832,7 @@ start sequences run only on this host,
 `test/sequences/start.guest.ubuntu.server.24.macos.utm.yml` and
 `test/sequences/start.guest.ubuntu.server.26.macos.utm.yml`. Each is the
 generic file of its release with two steps after the autoinstall answer: a
-`startVm` with `installPowerOff: true`, which waits up to 2400 seconds for
+`startVM` with `installPowerOff: true`, which waits up to 2400 seconds for
 the VM to report stopped, saving a console frame every 30 seconds, and then
 starts it, and a 15-second settle. The installed-login wait and its bounded
 cold restart follow unchanged, as a safety net. A parity case in
@@ -857,9 +857,9 @@ screen has not stopped answering.
 
 To confirm that a cycle took this path, look for `reboot: Power down` at the
 end of the install in `serial-console.log` (the installer's reboot prints
-`reboot: Restarting system` instead), a `startVm` step that lasted about as
+`reboot: Restarting system` instead), a `startVM` step that lasted about as
 long as the install, and no retry at "Wait for installed login prompt". A VM
-built by hand with `New-VM.ps1` ends its install powered off as well: start
+built by hand with `New-GuestVM.ps1` ends its install powered off as well: start
 it again in UTM to reach the login prompt.
 
 The installed system also copies its journal to the PL011 UART the runner's
@@ -904,6 +904,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

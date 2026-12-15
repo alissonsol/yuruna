@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42aa791a-a124-4a3c-98f2-d6d34623c3d2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
 .DESCRIPTION
     Two properties, neither reproducible on the machines this suite normally
     runs on, both asserted against the real function bodies lifted out of
-    install/windows.hyper-v.ps1.
+    install/Install-YurunaHyperVHost.ps1.
 
       * THE DETECTOR MUST NEVER PRODUCE AN EMPTY NAME. The preflight is the
         one part of the installer that runs under Windows PowerShell 5.1,
@@ -61,7 +61,7 @@ BeforeAll {
 $here      = Split-Path -Parent $PSCommandPath
 Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 $repoRoot  = Get-YurunaTestRepoRoot -SuiteDirectory $here
-$installer = Join-Path $repoRoot 'install/windows.hyper-v.ps1'
+$installer = Join-Path $repoRoot 'install/Install-YurunaHyperVHost.ps1'
 if (-not (Test-Path -LiteralPath $installer)) { throw "Installer not found: $installer" }
 
 # The stubs below describe a machine the host is not through the environment
@@ -149,8 +149,8 @@ $script:Prompted    = $false
 
 function Get-HostArchitecture { $script:StubArch }
 function Write-Step    { param([string]$m) $script:Said.Add("STEP $m") }
-function Write-Warn    { param([string]$m) $script:Said.Add("WARN $m") }
-function Write-Die     { param([string]$m) $script:Said.Add("DIE $m"); throw $m }
+function Write-InstallerWarning    { param([string]$m) $script:Said.Add("WARN $m") }
+function Write-InstallerError     { param([string]$m) $script:Said.Add("DIE $m"); throw $m }
 
 function Write-Warning {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '',
@@ -417,7 +417,7 @@ Describe 'installer preflight -- what blocks an install and what only advises' {
 Describe 'installer materialization native argument transport' {
     It 'round trips spaced paths through native argument passing modes' {
         $repoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $PSScriptRoot
-        $installerPath = Join-Path $repoRoot 'install/windows.hyper-v.ps1'
+        $installerPath = Join-Path $repoRoot 'install/Install-YurunaHyperVHost.ps1'
         $source = [IO.File]::ReadAllText($installerPath)
         $ast = Get-YurunaTestFileAst -Path $installerPath
         $assignment = $ast.Find({

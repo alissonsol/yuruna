@@ -14,7 +14,7 @@ import (
 	"yuruna.com/test/extension/pool-aggregator-service/internal/incident"
 )
 
-// The host records are keyed by hostId. Every writer keeps two rules: a
+// The host records are keyed by hostID. Every writer keeps two rules: a
 // retired identity (one handed over to another id) never regains a row, and a
 // row leaves the view together with the per-host state that belongs to it.
 
@@ -27,7 +27,7 @@ func (v *View) EnsureHost(hostID string) *HostView {
 	}
 	hv := v.Hosts[hostID]
 	if hv == nil {
-		hv = &HostView{HostId: hostID}
+		hv = &HostView{HostID: hostID}
 		v.Hosts[hostID] = hv
 	}
 	return hv
@@ -46,7 +46,7 @@ func (v *View) SeedHostStub(hostID, ip, baseURL string, now time.Time) bool {
 	if _, ok := v.Hosts[hostID]; ok {
 		return false
 	}
-	v.Hosts[hostID] = &HostView{HostId: hostID, CurrentIP: ip, BaseURL: baseURL, LastSeenUnixMs: now.UnixMilli()}
+	v.Hosts[hostID] = &HostView{HostID: hostID, CurrentIP: ip, BaseURL: baseURL, LastSeenUnixMs: now.UnixMilli()}
 	return true
 }
 
@@ -142,11 +142,11 @@ func (v *View) RecordSyzygy(r SyzygyReading, now time.Time, ttl time.Duration) {
 	sv := &v.Syzygy
 	sv.Configured, sv.BaseURL, sv.ConfiguredBaseURL = true, r.BaseURL, r.ConfiguredBaseURL
 	if r.Err == "" {
-		if sv.HostId != r.Identity.HostID {
+		if sv.HostID != r.Identity.HostID {
 			sv.ActiveExtensions, sv.ExtensionTargets = nil, nil
 		}
 		sv.Reachable, sv.LastError, sv.LastSeenUnixMs = true, "", now.UnixMilli()
-		sv.HostId, sv.HostType, sv.Version = r.Identity.HostID, r.Identity.HostType, r.Identity.Version
+		sv.HostID, sv.HostPlatform, sv.Version = r.Identity.HostID, r.Identity.HostPlatform, r.Identity.Version
 		sv.NAS = r.Identity.NAS
 		if r.RegOK {
 			sv.ActiveExtensions, sv.ExtensionTargets = r.ActiveExtensions, r.ExtensionTargets
@@ -159,8 +159,8 @@ func (v *View) RecordSyzygy(r SyzygyReading, now time.Time, ttl time.Duration) {
 	// Only the current builder can confirm which directories and accounts to use.
 	sv.NAS = nil
 	stale := now.UnixMilli()-sv.LastSeenUnixMs > ttl.Milliseconds()
-	if stale || (r.ExpectedHostID != "" && sv.HostId != r.ExpectedHostID) {
-		sv.HostId, sv.HostType, sv.Version = "", "", ""
+	if stale || (r.ExpectedHostID != "" && sv.HostID != r.ExpectedHostID) {
+		sv.HostID, sv.HostPlatform, sv.Version = "", "", ""
 		sv.LastSeenUnixMs, sv.ActiveExtensions, sv.ExtensionTargets = 0, nil, nil
 	}
 }
@@ -169,13 +169,13 @@ func (v *View) RecordSyzygy(r SyzygyReading, now time.Time, ttl time.Duration) {
 // known, else fallback (the collector's default): the per-host telemetry label,
 // so each host's data accumulates under its real pool from its first probe.
 func (v *View) PoolLabel(hostID, fallback string) string {
-	if hv := v.Hosts[hostID]; hv != nil && hv.PoolId != "" {
-		return hv.PoolId
+	if hv := v.Hosts[hostID]; hv != nil && hv.PoolID != "" {
+		return hv.PoolID
 	}
 	return fallback
 }
 
-// dashedHostIDRE and plainHostIDRE are the two spellings of one hostId: the
+// dashedHostIDRE and plainHostIDRE are the two spellings of one hostID: the
 // GUID-formatted rendering (8-4-4-4-12) every operator-facing surface shows a
 // full id in, and the undashed 32-hex form the view keys hosts on. DashedHostID
 // renders one, NormalizeHostID folds the other back, and a link built from a
@@ -189,7 +189,7 @@ var (
 // 32 hex characters, undashed.
 func IsPlainHostID(id string) bool { return plainHostIDRE.MatchString(id) }
 
-// NormalizeHostID folds the GUID-formatted spelling of a hostId back to the
+// NormalizeHostID folds the GUID-formatted spelling of a hostID back to the
 // undashed form the view is keyed on, so a deep link resolves whichever
 // spelling a dashboard panel interpolated. Anything not shaped like a dashed
 // 32-hex id passes through untouched: hostIds are opaque by contract.
@@ -200,9 +200,9 @@ func NormalizeHostID(hostID string) string {
 	return hostID
 }
 
-// DashedHostID renders a hostId 8-4-4-4-12, the spelling a full id is shown in
+// DashedHostID renders a hostID 8-4-4-4-12, the spelling a full id is shown in
 // wherever an operator checks one against another screen or pastes it into a
-// command. It is exported beside hostId, never in its place: hostId is the join
+// command. It is exported beside hostID, never in its place: hostID is the join
 // key of every Loki frame and deep link, and re-spelling it would fork those
 // series. An id that is not 32 hex passes through untouched, since an announce
 // may carry any opaque identifier. See https://yuruna.link/42c29d04-0012.

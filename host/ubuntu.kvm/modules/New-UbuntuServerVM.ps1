@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ada8e8-3ff4-49bc-88b3-4e1d20a217de
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@ param(
     [string]$VMName = "ubuntu-server01",
     # A bound URL, including empty for direct fetching, overrides discovery.
     # See https://yuruna.link/42e220c4-0004
-    [string]$CachingProxyServiceUrl,
+    [string]$CachingProxyUrl,
     # Versioned usernames keep release-specific guest logs distinguishable.
     [string]$Username = 'yuuser26',
     # An empty hostname follows the VM name for host-side lookup.
@@ -55,7 +55,7 @@ if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLeve
 
 # --- REGION: Validate the VM name
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_8be0c49190d15cd0' -Arguments @{ vMName = "$VMName" }) -ErrorAction Continue
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_8be0c49190d15cd0' -Arguments @{ vmName = "$VMName" }) -ErrorAction Continue
     exit 1
 }
 
@@ -122,7 +122,7 @@ $Password = $env:YURUNA_GUEST_PASSWORD
 if (-not $Password) {
     Import-Module (Join-Path $repoRoot 'test/modules/Test.Extension.psm1') -Global -Force -Verbose:$false
     $_authActiveName = @(Import-Extension -Area 'authentication' -RequireSingle)[0]
-    $Password = Get-LocalOsPassword -Username $Username
+    $Password = Get-LocalOSPassword -Username $Username
     if (-not $Password) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a8c8c2c47e517a44' -Arguments @{ username = "$Username" }) -ErrorAction Continue; exit 1 }
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_762658980a25b8fb' -Arguments @{ authActiveName = "$_authActiveName" })
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42' -Arguments @{ authentication = "$(Resolve-ExtensionAreaDir -Area 'authentication')" })
@@ -190,10 +190,10 @@ try {
     # See https://yuruna.link/42e220c4-0004
     # A bound URL, including empty for direct fetching, overrides discovery. A missing
     # or stopped cache permits direct fetching; a running but unresponsive cache fails.
-    if (-not $PSBoundParameters.ContainsKey('CachingProxyServiceUrl')) {
-        $CachingProxyServiceUrl = Test-CachingProxyServiceAvailable
-        if (-not $CachingProxyServiceUrl -and
-            (Get-VMState -VMName (Get-CachingProxyServiceVMName)) -eq 'running') {
+    if (-not $PSBoundParameters.ContainsKey('CachingProxyUrl')) {
+        $CachingProxyUrl = Resolve-CachingProxyUrl
+        if (-not $CachingProxyUrl -and
+            (Get-VMState -VMName (Get-CacheVMName)) -eq 'running') {
             Write-Error (Format-YurunaOperatorMessage -Key 'host.kvm_running_cache_unreachable') -ErrorAction Continue
             exit 1
         }
@@ -203,7 +203,7 @@ try {
     # See https://yuruna.link/429f3d06-000a
     # Use the shared apt builder to keep mirror selection and retry budgets identical.
     Import-Module (Join-Path $repoRoot 'automation/Yuruna.GuestSeed.psm1') -Force
-    $AptProxyBlock = New-AptProxyBlock -PrimaryUri $primaryUri -CachingProxyServiceUrl $CachingProxyServiceUrl
+    $AptProxyBlock = New-AptProxyBlock -PrimaryUri $primaryUri -CachingProxyUrl $CachingProxyUrl
 
     # --- REGION: Select the guest network
     # See https://yuruna.link/42e220c4-0004
@@ -224,9 +224,9 @@ try {
     # See https://yuruna.link/4220a755-0015
     # An empty $CACertBase64 is NOT a harmless no-op (curl rc=60 SSL-bump gate).
     $CACertBase64 = ""
-    if ($CachingProxyServiceUrl) {
-        Import-Module -Name (Join-Path $GuestScriptRoot '../../../test/modules/Test.CachingProxyService.psm1') -Force -DisableNameChecking
-        $uri = [System.Uri]$CachingProxyServiceUrl
+    if ($CachingProxyUrl) {
+        Import-Module -Name (Join-Path $GuestScriptRoot '../../../test/modules/Test.CachingProxy.psm1') -Force -DisableNameChecking
+        $uri = [System.Uri]$CachingProxyUrl
         $cacheHost = Format-IPUrlHost $uri.IdnHost
         $ca = Get-CachingProxyServiceCACertBase64 -CacheCAUrl "http://$cacheHost/yuruna-squid-ca.crt" -CacheHost $uri.IdnHost
         $CACertBase64 = $ca.CaCertBase64
@@ -236,7 +236,7 @@ try {
         if ($ca.Refused) {
             # A guest seeded with another root would meet a proxy that bumps with
             # this one; the refusal is reported as source_integrity, not built around.
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.proxy_ca_refused_build' -Arguments @{ vMName = "$VMName"; cacheHost = "$($uri.IdnHost)"; reason = "$($ca.Reason)" }) -ErrorAction Continue
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.proxy_ca_refused_build' -Arguments @{ vmName = "$VMName"; cacheHost = "$($uri.IdnHost)"; reason = "$($ca.Reason)" }) -ErrorAction Continue
             exit (Get-YurunaSourceIntegrityExitCode)
         }
     }
@@ -255,7 +255,7 @@ try {
             SSH_AUTHORIZED_KEY_PLACEHOLDER = $sshPub
             HASH_PLACEHOLDER               = $PasswordHash
             APT_PROXY_BLOCK_PLACEHOLDER    = $AptProxyBlock
-            CACHING_PROXY_URL_PLACEHOLDER  = ($CachingProxyServiceUrl ?? '')
+            CACHING_PROXY_URL_PLACEHOLDER  = ($CachingProxyUrl ?? '')
             CA_CERT_BASE64_PLACEHOLDER     = $CACertBase64
             YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $hostIP
             YURUNA_HOST_SERVICE_PORT_PLACEHOLDER   = $hostPort
@@ -276,7 +276,7 @@ try {
         (Join-Path $seedDir 'user-data') (Join-Path $seedDir 'meta-data') `
         (Join-Path $seedDir 'network-config') 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_3d53fa1f73f89fed' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE" }) -ErrorAction Continue
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_3d53fa1f73f89fed' -Arguments @{ lastExitCode = "$LASTEXITCODE" }) -ErrorAction Continue
         exit 1
     }
     Publish-SeedMediaImage -Workspace $seedWorkspace -Path $seedImg -Confirm:$false
@@ -293,7 +293,7 @@ try {
 
     # --- REGION: Create and configure the libvirt domain
     # See https://yuruna.link/42d69dfa-0008
-    $osVariant = Resolve-KvmOsVariant -Candidates $(if ($Release -eq '26') { @('ubuntu26.04', 'ubuntu24.04', 'ubuntu22.04') } else { @('ubuntu24.04', 'ubuntu22.04') })
+    $osVariant = Resolve-KvmOSVariant -Candidates $(if ($Release -eq '26') { @('ubuntu26.04', 'ubuntu24.04', 'ubuntu22.04') } else { @('ubuntu24.04', 'ubuntu22.04') })
 
     # --- REGION: https://yuruna.link/4220a755-000a
     # Key the MAC by durable guest identity so rebuilds and VM renames keep the DHCP lease.
@@ -360,7 +360,7 @@ try {
     $printExit = if (Test-BoundedNativeResultComplete -Result $printed) { $printed.ExitCode } else { -1 }
     if ($printExit -ne 0) {
         $printedText = @(Get-BoundedNativeOutputLine -Result $printed -IncludeError) -join "`n"
-        $message = Format-YurunaOperatorMessage -Key 'host.operator_bba21c5cbbc83755' -Arguments @{ lASTEXITCODE = "$printExit"; installXml = "$printedText" }
+        $message = Format-YurunaOperatorMessage -Key 'host.operator_bba21c5cbbc83755' -Arguments @{ lastExitCode = "$printExit"; installXml = "$printedText" }
         Write-YurunaProvisionResult -Kind $(if ($printed.Started -and $printExit -eq -1) { 'unresponsive' } else { 'tool' }) -Message $message
         Write-Error $message -ErrorAction Continue
         exit 1
@@ -408,7 +408,7 @@ try {
             $complete = Test-BoundedNativeResultComplete -Result $virsh
             if ($complete -and $virsh.ExitCode -eq 0) { return }
             $exitText = if ($complete) { "$($virsh.ExitCode)" } else { 'no answer' }
-            $message = Format-YurunaOperatorMessage -Key $FailureKey -Arguments @{ lASTEXITCODE = $exitText }
+            $message = Format-YurunaOperatorMessage -Key $FailureKey -Arguments @{ lastExitCode = $exitText }
             Write-YurunaProvisionResult -Kind $(if ($virsh.Started -and -not $complete) { 'unresponsive' } else { 'tool' }) -Message $message
             Write-Error $message -ErrorAction Continue
             exit 1

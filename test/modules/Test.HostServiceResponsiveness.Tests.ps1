@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 421acc52-385e-488d-859e-c51ce10fdcdc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@
 .DESCRIPTION
     The listener handles one request context at a time, so the only proof
     that a pending body or a slow worker cannot park it is a real listener on
-    a real socket. The suite starts a scratch copy of Invoke-HostServiceRuntime.ps1
+    a real socket. The suite starts a scratch copy of Start-HostServiceListener.ps1
     on an ephemeral port with scratch runtime, log and HOME directories. The
     copy shortens the body deadline and binds localhost on Windows. Raw sockets
     supply withheld, trickled and chunked bodies. An HTTP client sends the
@@ -51,7 +51,7 @@ Import-Module (Join-Path $here '../../automation/Yuruna.Configuration.psm1') -Di
 Import-Module (Join-Path $here 'Test.SingleFlightLock.psm1') -Force -DisableNameChecking
 
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
-$script:RuntimePath = Join-Path $script:RepoRoot 'test/service/Invoke-HostServiceRuntime.ps1'
+$script:RuntimePath = Join-Path $script:RepoRoot 'test/service/Start-HostServiceListener.ps1'
 $script:Pwsh = (Get-Process -ID $PID).Path
 $script:HarnessReady = $false
 $script:HarnessSkipReason = ''
@@ -79,14 +79,14 @@ namespace Yuruna.TestFixtures {
 }
 
 $script:StubHostRepair = @'
-function Get-VirtualizationRepairRung { [CmdletBinding()] param([string]$HostType) $null = $HostType
+function Get-VirtualizationRepairRung { [CmdletBinding()] param([string]$HostPlatform) $null = $HostPlatform
     $order = 0
     foreach ($name in @('probe', 'reclaim', 'start-if-stopped', 'restart-if-hung', 'restart-broker', 'reapply-settings', 'reinstall', 'reboot')) {
         [pscustomobject]@{ Name = $name; Order = $order; Available = ($order -le 2) }; $order++ } }
 function Get-HarnessJournal { $path = Join-Path $env:YURUNA_TEST_STUB_DIR 'journal.json'
     if (-not (Test-Path -LiteralPath $path)) { return @{ requests = @(); reservation = $null } }
     return (ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($path)) -AsHashtable) }
-function Get-HostRepairCapability { [CmdletBinding()] param([string]$HostType, [string]$RepoRoot, [string]$JournalPath) $null = $HostType, $RepoRoot, $JournalPath
+function Get-HostRepairCapability { [CmdletBinding()] param([string]$HostPlatform, [string]$RepoRoot, [string]$JournalPath) $null = $HostPlatform, $RepoRoot, $JournalPath
     $journal = Get-HarnessJournal
     $active = @($journal.requests | Where-Object { $_.state -in @('queued', 'running') }).Count -gt 0
     return [ordered]@{ protocol = 1; availability = 'available'; ceiling = 'start-if-stopped'; reason = ''; state = $(if ($active) { 'active' } else { 'idle' }) } }
@@ -108,22 +108,22 @@ function Read-HarnessJournal { $path = Get-HarnessJournalPath
     $journal.requests = @($journal.requests); return $journal }
 function Save-HarnessJournal { param($Journal) [IO.File]::WriteAllText((Get-HarnessJournalPath), (ConvertTo-Json -Compress -Depth 6 -InputObject $Journal)) }
 function Add-HarnessCall { param([string]$Line) Add-Content -LiteralPath (Join-Path $env:YURUNA_TEST_STUB_DIR 'calls.log') -Value $Line }
-function Request-HostRepairAdmission { [CmdletBinding(SupportsShouldProcess)] param([string]$RequestID, [string]$Channel, [string]$Tier, [string]$MaxRung, [string]$RuntimeDir, [string]$HostType, [hashtable]$Context, $AdmissionLock, [int]$AdmissionLockTimeoutMs, [scriptblock]$UtcNow)
-    $null = $RuntimeDir, $HostType, $Context, $AdmissionLock, $UtcNow
+function Request-HostRepairAdmission { [CmdletBinding(SupportsShouldProcess)] param([string]$RequestID, [string]$Channel, [string]$Tier, [string]$MaxRung, [string]$RuntimeDir, [string]$HostPlatform, [hashtable]$Context, $AdmissionLock, [int]$AdmissionLockTimeoutMs, [scriptblock]$UtcNow)
+    $null = $RuntimeDir, $HostPlatform, $Context, $AdmissionLock, $UtcNow
     Add-HarnessCall "admit:$RequestID|$Channel|$Tier|$MaxRung|$AdmissionLockTimeoutMs"
     $journal = Read-HarnessJournal
-    if ($journal.reservation) { return [pscustomobject]@{ Decision = 'busy'; RequestId = $RequestID; ActiveKind = 'start-cycle'; ActiveRequestId = $journal.reservation.operationId; Reason = 'start-cycle-active' } }
+    if ($journal.reservation) { return [pscustomobject]@{ Decision = 'busy'; RequestID = $RequestID; ActiveKind = 'start-cycle'; ActiveRequestId = $journal.reservation.operationId; Reason = 'start-cycle-active' } }
     $known = @($journal.requests | Where-Object { $_.requestId -eq $RequestID }) | Select-Object -First 1
     if ($known) {
-        if ($known.maxRung -ne $MaxRung) { return [pscustomobject]@{ Decision = 'policy-mismatch'; RequestId = $RequestID } }
-        if ($known.state -eq 'completed') { return [pscustomobject]@{ Decision = 'completed'; RequestId = $RequestID; State = 'completed'; Verdict = $known.verdict; Ceiling = $known.maxRung } }
-        if ($known.launch -eq 'launch-failed') { return [pscustomobject]@{ Decision = 'spawn'; RequestId = $RequestID; Attempt = 1; Ceiling = $known.maxRung } }
-        return [pscustomobject]@{ Decision = 'already-claimed'; RequestId = $RequestID; Ceiling = $known.maxRung } }
+        if ($known.maxRung -ne $MaxRung) { return [pscustomobject]@{ Decision = 'policy-mismatch'; RequestID = $RequestID } }
+        if ($known.state -eq 'completed') { return [pscustomobject]@{ Decision = 'completed'; RequestID = $RequestID; State = 'completed'; Verdict = $known.verdict; Ceiling = $known.maxRung } }
+        if ($known.launch -eq 'launch-failed') { return [pscustomobject]@{ Decision = 'spawn'; RequestID = $RequestID; Attempt = 1; Ceiling = $known.maxRung } }
+        return [pscustomobject]@{ Decision = 'already-claimed'; RequestID = $RequestID; Ceiling = $known.maxRung } }
     $active = @($journal.requests | Where-Object { $_.state -in @('queued', 'running') }) | Select-Object -First 1
-    if ($active) { return [pscustomobject]@{ Decision = 'busy'; RequestId = $RequestID; ActiveKind = 'host-repair'; ActiveRequestId = $active.requestId } }
+    if ($active) { return [pscustomobject]@{ Decision = 'busy'; RequestID = $RequestID; ActiveKind = 'host-repair'; ActiveRequestId = $active.requestId } }
     $journal.requests += @{ requestId = $RequestID; maxRung = $MaxRung; state = 'queued'; launch = 'pending'; verdict = '' }
     Save-HarnessJournal $journal
-    return [pscustomobject]@{ Decision = 'spawn'; RequestId = $RequestID; Attempt = 1; Ceiling = $MaxRung } }
+    return [pscustomobject]@{ Decision = 'spawn'; RequestID = $RequestID; Attempt = 1; Ceiling = $MaxRung } }
 function Set-HostRepairLaunchOutcome { [CmdletBinding(SupportsShouldProcess)] param([string]$RequestID, [string]$Outcome, $Launch)
     $null = $Launch; Add-HarnessCall "outcome:$RequestID|$Outcome"
     $journal = Read-HarnessJournal
@@ -154,10 +154,10 @@ function Get-HostUpdateCapability { [CmdletBinding()] param([string]$RepoRoot, [
     $null = $RepoRoot, $RuntimeDir, $JournalPath, $UtcNow
     return [pscustomobject]@{ LockState = (Get-HostUpdateControllerLockState); JournalStatus = 'ok'; ControllerState = $null; Protocol = 1; UpdateState = 'idle' } }
 function Request-HostUpdateAdmission { [CmdletBinding(SupportsShouldProcess)] param([string]$RequestID, [string]$Channel, [string]$Scope, [string]$Drain, [int]$DrainSeconds,
-        [string]$ExpectCommit, [string]$RuntimeDir, [string]$HostType, [int]$AdmissionLockTimeoutMs, [scriptblock]$UtcNow)
-    $null = $RuntimeDir, $HostType, $UtcNow
+        [string]$ExpectCommit, [string]$RuntimeDir, [string]$HostPlatform, [int]$AdmissionLockTimeoutMs, [scriptblock]$UtcNow)
+    $null = $RuntimeDir, $HostPlatform, $UtcNow
     Add-HarnessCall "admit-update:$RequestID|$Channel|$Scope|$Drain|$DrainSeconds|$ExpectCommit|$AdmissionLockTimeoutMs"
-    return [pscustomobject]@{ Decision = 'queued'; RequestId = $RequestID; State = 'queued' } }
+    return [pscustomobject]@{ Decision = 'queued'; RequestID = $RequestID; State = 'queued' } }
 Export-ModuleMember -Function Request-HostRepairAdmission, Set-HostRepairLaunchOutcome, Get-HostRepairPrivateWorkDir, Get-YurunaHostOperationLockPath,
     Request-StartCycleReservation, Set-StartCycleLaunch, Get-HostUpdateControllerLockState, Get-HostUpdateCapability, Request-HostUpdateAdmission
 '@
@@ -220,7 +220,7 @@ function New-HarnessTree {
         $common = $common.Replace($creation, 'if ($Platform -eq ''windows'') { Start-Sleep -Milliseconds 700; $null = [IO.Directory]::CreateDirectory($Path) }')
         [IO.File]::WriteAllText($commonPath, $common)
     }
-    $replaced = @('Test.HostRepair.psm1', 'Test.HostOperationJournal.psm1', 'Test.InnerSpawn.psm1', 'Test.HostMemoryMetrics.psm1', 'Invoke-HostDiagnosticWorker.ps1', 'Invoke-StartCycleWorker.ps1')
+    $replaced = @('Test.HostRepair.psm1', 'Test.HostOperationJournal.psm1', 'Test.InnerSpawn.psm1', 'Test.HostMemoryMetrics.psm1', 'Invoke-HostDiagnosticWorker.ps1', 'Invoke-CycleRequestWorker.ps1')
     foreach ($file in @(Get-ChildItem -LiteralPath $here -File)) {
         if ($replaced -contains $file.Name -or $file.Name -like '*.Tests.ps1') { continue }
         if ($IsWindows) { Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $modules $file.Name) }
@@ -239,7 +239,7 @@ Export-ModuleMember -Function Get-YurunaHostMemoryMetricPayload
     [IO.File]::WriteAllText((Join-Path $tree.Repo 'test/lab/Invoke-HostRepair.ps1'), (Get-StandInWorker -Kind 'repair' -ParamBlock @'
     [string]$RequestID, [long]$DeadlineTickMs, [long]$PreAdmissionDeadlineTickMs
 '@))
-    [IO.File]::WriteAllText((Join-Path $modules 'Invoke-StartCycleWorker.ps1'), (Get-StandInWorker -Kind 'start-cycle' -ParamBlock @'
+    [IO.File]::WriteAllText((Join-Path $modules 'Invoke-CycleRequestWorker.ps1'), (Get-StandInWorker -Kind 'start-cycle' -ParamBlock @'
     [string]$OperationID, [string]$Generation, [string]$RuntimeDir, [string]$CleanupScriptPath, [string]$RunnerScriptPath,
     [string]$WorkingDirectory, [int]$LockWaitSeconds, [int]$CleanupTimeoutSeconds
 '@))
@@ -416,7 +416,7 @@ function Stop-HarnessProcess {
     $commandLine = ''
     try { $commandLine = ([IO.File]::ReadAllText("/proc/$ProcessID/cmdline")).Replace([char]0, ' ') } catch { $commandLine = '' }
     if (-not $commandLine -and $IsWindows) {
-        try { $commandLine = [string](Get-CimInstance -ClassName Win32_Process -Filter "ProcessId=$ProcessID" -ErrorAction Stop).CommandLine } catch { $commandLine = '' }
+        try { $commandLine = [string](Get-CimInstance -ClassName Win32_Process -Filter "ProcessID=$ProcessID" -ErrorAction Stop).CommandLine } catch { $commandLine = '' }
     } elseif (-not $commandLine -and -not $IsLinux) {
         try { $commandLine = [string]((& /bin/ps -o command= -p $ProcessID 2>$null) -join ' ') } catch { $commandLine = '' }
     }
@@ -441,7 +441,7 @@ function Start-Harness {
     # The runtime's own inputs, passed the way the launcher passes them.
     $serverArguments = @(
         '-Port', "$($script:Port)", '-StatusDir', (Join-Path $script:RepoRoot 'test/status'), '-RuntimeDir', $script:Tree.Runtime
-        '-LogDir', $script:Tree.Log, '-RepoRoot', $script:Tree.Repo, '-ServerHostType', 'host.ubuntu.kvm'
+        '-LogDir', $script:Tree.Log, '-RepoRoot', $script:Tree.Repo, '-ServerHostPlatform', 'host.ubuntu.kvm'
         '-ServerConfigPath', $script:Tree.Config, '-WorkerRoot', $script:Tree.Repo
     )
     $server = [IO.File]::ReadAllText($script:RuntimePath)
@@ -971,7 +971,7 @@ Describe 'a live listener stays responsive around bodies and workers' {
             Assert-Match '\|listener\|restart\|after-cycle\|7200\|\|1000$' $admitted[0]
             $raw = Open-RawRequest -Head ("POST /control/host-update HTTP/1.1`r`nHost: $(Get-ForeignHostHeader -Name 'evil.example')`r`nX-Yuruna: 1`r`nContent-Type: application/json`r`nContent-Length: 2`r`n`r`n{}")
             $foreign = Wait-RawResponse -Raw $raw -TimeoutMs 6000
-            Assert-Equal 403 $foreign.Status 'a loopback address under a foreign Host name is not this host itself'
+            Assert-Equal 403 $foreign.Status 'a loopback address under a foreign Hostname is not this host itself'
             Assert-Match 'update_proof_missing' $foreign.Text
             Assert-Equal ($before + 1) (Get-HarnessCall -Prefix 'admit-update:').Count 'only the loopback request reached admission'
         } finally {
@@ -989,7 +989,7 @@ Describe 'a live listener stays responsive around bodies and workers' {
         $uuidPath = Join-Path $script:Tree.Runtime 'host.uuid'
         $hadUuid = [IO.File]::Exists($uuidPath)
         if (-not $hadUuid) { [IO.File]::WriteAllText($uuidPath, '42cccccccccccccccccccccccccccccc') }
-        $hostID = [string](Invoke-HarnessRequest -Path 'control/control-status').Json.hostId
+        $hostID = [string](Invoke-HarnessRequest -Path 'control/control-status').Json.hostID
         Assert-Match '\A[0-9a-f]{32}\z' $hostID
         $sign = {
             param([string]$KeyFile, [string]$RequestID, [string]$Scope)
@@ -1003,7 +1003,7 @@ Describe 'a live listener stays responsive around bodies and workers' {
             } finally { $rsa.Dispose() }
             (@('yup1') + $fields + @([Convert]::ToBase64String($sig).TrimEnd('=').Replace('+', '-').Replace('/', '_'))) -join '.'
         }
-        # A foreign Host name makes the request another machine's to the
+        # A foreign Hostname makes the request another machine's to the
         # route, while the loopback address still passes the transport guard.
         $send = {
             param([string]$Proof, [string]$Body)
@@ -1066,7 +1066,7 @@ Describe 'a live listener stays responsive around bodies and workers' {
         }
         Start-Sleep -Milliseconds 1500
         Assert-True (((Get-StandInPid -Kind 'diagnostic').Count - $before) -le 1) 'a burst of requests launches at most one diagnostic worker'
-        Assert-Equal 1 @($replies.Json.runId | Sort-Object -Unique).Count 'every pending reply names the same run'
+        Assert-Equal 1 @($replies.Json.runID | Sort-Object -Unique).Count 'every pending reply names the same run'
     }
 }
 

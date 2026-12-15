@@ -39,12 +39,12 @@ processamento de fetch e do corpo continua limitado pelo timeout da solicitaçã
 |------------------------|----------------|------------------|
 | `authentication` | `default` | `${ext:authentication.GetPassword(<user>)}` / `NewRandomPassword()` / `SetPassword()` -- leitura e escrita do cofre pelas sequências. A extensão `default` armazena senhas efêmeras das VMs de teste por ciclo em YAML em texto simples **por decisão de projeto**; consulte [Autenticação -- Modelo de ameaças do cofre do executor de testes](../authentication.md#427ac634-000d) para o limite de confiança. Configure outra extensão (DPAPI / chaveiro / gerenciador externo de segredos) antes de controlar qualquer sistema de produção por uma sequência. |
 | `notification` | `default` | `Send-Notification -EventCode -EventMessage`; percorre a lista de assinantes e entrega a cada um pelo transporte declarado. A extensão `default` implementa exatamente um transporte, `email` via Resend; qualquer outro valor em `transports.yml` gera o aviso `Unknown transport` e não entrega nada. Uma lista de assinantes vazia ou ausente não executa nenhuma ação e permanece silenciosa (apenas `Verbose`), de modo que um usuário na primeira execução, sem configuração preenchida, não recebe erros. Para integrar um novo transporte, acrescente uma ramificação aqui. |
-| `caching-proxy-parser-service` | `default` | Acompanha o log de acesso do Squid em um buffer circular de 100 entradas em memória e o serve em `:9302` como JSON (`/recent-requests`) e uma página HTML autossuficiente. O painel **Recent 100 requests** do Grafana continua lendo o Loki, alimentado pelo Alloy a partir do log do Squid. Inclui um daemon Go que usa apenas a biblioteca padrão (`parse.go` + `main_linux.go` + `caching-proxy-parser-service.service`), compilado na VM de cache; o `default.psm1` do PowerShell é o wrapper do hospedeiro e exporta `Get-CachingProxyParserServiceManifest`. O parser não persiste nada: o buffer circular é sua política de retenção. |
-| `caching-proxy-service` | `default` | O **plano de gerenciamento** da VM de cache -- a área que tornou essa VM autodescritiva, em vez de uma linha fixa no cadastro. Um daemon Go com biblioteca padrão e SDK em `:9310` informa o resumo de execução do Squid (pela API de gerenciamento), o estado das opções offline / sem upstream e o catálogo, os registros canary e de pré-aquecimento do zot; ele controla as duas opções do operador, antes disponíveis apenas por SSH. Nenhum serviço que atende tráfego foi movido: Squid (`:3128`/`:3129`), zot (`:5000`), Grafana, Prometheus, Loki e os exportadores permanecem como estavam. É executado na VM de cache (`--mode local`) ou em outro hospedeiro que alcance essas APIs (`--mode remote`, somente leitura -- consulte [abaixo](#42fffc2c-000e)). |
-| `stash-service` | `default` | Recebe artefatos enviados por `scp`/`sftp` (pacotes de diagnóstico, capturas de tela) em um stash respaldado por stash-storage. Inclui um daemon Go em [`server/`](../../test/extension/stash-service/server/) (SCP legado **e** SFTP, arquivos no compartilhamento ystash-nas e índice/arquivos auxiliares SQLite locais à VM), iniciado por `Start-StashServiceVM` + cloud-init, além do wrapper PowerShell `default.psm1`. |
-| `pool-aggregator-service` | `default` | **Visão do grupo** com vários hospedeiros, somente leitura (`Get-PoolAggregatorServiceManifest`), mais a parte do grupo na consulta de serviços abaixo (`Get-PoolExtensionHost`). Inclui um daemon Go que usa apenas a biblioteca padrão e roda na máquina proxy de cache (hospedeiro dos serviços do grupo): descobre automaticamente os membros pelo log de acesso do Squid, consulta o serviço do hospedeiro de cada um, identifica-os pelo `hostId` estável e envia transições de status dos ciclos ao Loki. Consulte [`pool-aggregator-service/README.md`](../../test/extension/pool-aggregator-service/README.md). |
+| `caching-proxy-parser-service` | `default` | Acompanha o log de acesso do Squid em um buffer circular de 100 entradas em memória e o serve em `:9302` como JSON (`/recent-requests`) e uma página HTML autossuficiente. O painel **Recent 100 requests** do Grafana continua lendo o Loki, alimentado pelo Alloy a partir do log do Squid. Inclui um daemon Go que usa apenas a biblioteca padrão (`parse.go` + `main_linux.go` + `caching-proxy-parser-service.service`), compilado na VM de cache; o `default.psm1` do PowerShell é o wrapper do hospedeiro e exporta `Get-SquidAccessLogParserManifest`. O parser não persiste nada: o buffer circular é sua política de retenção. |
+| `caching-proxy-service` | `default` | O **plano de gerenciamento** da VM de cache -- a área que tornou essa VM autodescritiva, em vez de uma linha fixa no cadastro. Um daemon Go com biblioteca padrão e SDK em `:9310` informa o resumo de execução do Squid (pela API de gerenciamento), o estado das opções offline / sem upstream e o catálogo, os registros canary e de aquecimento do cache do zot; ele controla as duas opções do operador, antes disponíveis apenas por SSH. Nenhum serviço que atende tráfego foi movido: Squid (`:3128`/`:3129`), zot (`:5000`), Grafana, Prometheus, Loki e os exportadores permanecem como estavam. É executado na VM de cache (`--mode local`) ou em outro hospedeiro que alcance essas APIs (`--mode remote`, somente leitura -- consulte [abaixo](#42fffc2c-000e)). |
+| `stash-service` | `default` | Recebe artefatos enviados por `scp`/`sftp` (pacotes de diagnóstico, capturas de tela) em um stash respaldado por stash-storage. Inclui um daemon Go em [`server/`](../../test/extension/stash-service/server/) (SCP legado **e** SFTP, arquivos no compartilhamento ystash-nas e índice/arquivos auxiliares SQLite locais à VM), iniciado por `Start-StashVM` + cloud-init, além do wrapper PowerShell `default.psm1`. |
+| `pool-aggregator-service` | `default` | **Visão do grupo** com vários hospedeiros, somente leitura (`Get-PoolAggregatorManifest`), mais a parte do grupo na consulta de serviços abaixo (`Get-PoolExtensionHost`). Inclui um daemon Go que usa apenas a biblioteca padrão e roda na máquina proxy de cache (hospedeiro dos serviços do grupo): descobre automaticamente os membros pelo log de acesso do Squid, consulta o serviço do hospedeiro de cada um, identifica-os pelo `hostID` estável e envia transições de status dos ciclos ao Loki. Consulte [`pool-aggregator-service/README.md`](../../test/extension/pool-aggregator-service/README.md). |
 | `pool-control-service` | `default` | O painel do operador para a **configuração de grupos**: quais grupos existem, quais hospedeiros pertencem a eles e quais repositórios de framework e projeto cada um executa. Inclui um daemon Go que usa apenas a biblioteca padrão em sua própria VM `yuruna-pool-control-service`, que controla o armazenamento git de configuração do grupo executando as CLIs pool-admin, com uma interface web cujas ações de alteração são desbloqueadas pelo token do laboratório rotativo do dashboard. O `default.psm1` do PowerShell é o par do hospedeiro -- `Get-PoolControlServiceInfo` (stub de status) e `Test-PoolControlServiceHost` (verificação prévia de `/healthz`). Consulte [pool-admin.md](../pool-admin.md#pool-control-service). |
-| `download-agent-service` | `default` | **Agente de download** de imagens de convidados para todo o grupo. Um daemon Go que usa apenas a biblioteca padrão roda em sua própria VM `yuruna-download-agent-service`, mantém as imagens atualizadas no compartilhamento de imagens e as disponibiliza aos hospedeiros por HTTP. Os registros de auditoria e o estado do serviço ficam no compartilhamento do grupo. O token rotativo do laboratório, exibido no dashboard, desbloqueia as ações de alteração na interface web. O `default.psm1` do PowerShell fornece `Get-DownloadAgentServiceInfo` (stub de status) e `Test-DownloadAgentServiceHost` (verificação prévia de `/healthz`) no hospedeiro. Consulte [download-agent.md](../download-agent.md). |
+| `download-agent-service` | `default` | **Agente de download** de imagens de convidados para todo o grupo. Um daemon Go que usa apenas a biblioteca padrão roda em sua própria VM `yuruna-download-agent-service`, mantém as imagens atualizadas no compartilhamento de imagens e as disponibiliza aos hospedeiros por HTTP. Os registros de auditoria e o estado do serviço ficam no compartilhamento do grupo. O token rotativo do laboratório, exibido no dashboard, desbloqueia as ações de alteração na interface web. O `default.psm1` do PowerShell fornece `Get-DownloadAgentInfo` (stub de status) e `Test-DownloadAgentHost` (verificação prévia de `/healthz`) no hospedeiro. Consulte [download-agent.md](../download-agent.md). |
 | `digest` | `default` | Valores SHA-256 que uma etapa de sequência leva ao convidado em seu comando de inicialização, para que um script do convidado verifique o que baixa antes de extrair, instalar ou executar: `${ext:digest.GetFileSha256(<path>)}`, `${ext:digest.GetArchiveSha256(project)}`, `${ext:digest.GetPublishedSha256(<name>)}`, mais a etapa `digest.PublishGuestFileSha256` para um artefato que um convidado compila e outro baixa. O digest trafega pelo mesmo canal digitado que o do próprio script, nunca pelo HTTP pelo qual os bytes chegam. Consulte [`digest/README.md`](../../test/extension/digest/README.md). |
 
 <a id="42fffc2c-0003"></a>
@@ -78,7 +78,7 @@ test/extension/
 +-- caching-proxy-parser-service/
 |   +-- caching-proxy-parser-service.contract.yml
 |   +-- caching-proxy-parser-service.service    # systemd unit for the in-VM Go daemon
-|   +-- go.mod                          # Go daemon source (built into the proxy VM)
+|   +-- go.mod                          # Go daemon source (built into the cache VM)
 |   +-- parse.go                        # regex, ring, counters, handlers -- no build tag
 |   +-- main_linux.go                   # the tailer + main; needs syscall.Stat_t for logrotate
 |   +-- main_other.go                   # non-Linux entry point, so the module still builds
@@ -89,26 +89,26 @@ test/extension/
 |   +-- caching-proxy-service.contract.yml
 |   +-- caching-proxy-service.service   # systemd unit for the in-VM Go daemon
 |   +-- go.mod                          # flat module at the area root, like its two
-|   |                                   # neighbors in the proxy VM -- that VM has no
+|   |                                   # neighbors in the cache VM -- that VM has no
 |   |                                   # framework checkout, so cloud-init fetches the
 |   |                                   # sources file by file and builds them in place
 |   +-- main.go, squid.go, switches.go, registry.go
 |   +-- main_test.go, squid_test.go
 |   +-- default.psm1                    # host-side info stub + /healthz preflight
 +-- stash-service/
-|   +-- stash-service.contract.yml      # requiredFunction: the info stub, Resolve-Host,
+|   +-- stash-service.contract.yml      # requiredFunctions: the info stub, Resolve-StashServiceAddress,
 |   |                                   # the /healthz preflight, the address publisher
 |   +-- server/                         # Go daemon: main.go + internal/{...}, go.mod + go.sum
 |   |                                   # (the one service module with third-party deps),
 |   |                                   # and its own README.md
 |   +-- default.psm1                    # host-side wrapper
 +-- pool-aggregator-service/
-|   +-- pool-aggregator-service.contract.yml    # requiredFunction: Get-PoolAggregatorServiceManifest
+|   +-- pool-aggregator-service.contract.yml    # requiredFunctions: Get-PoolAggregatorManifest
 |   +-- pool-aggregator-service.service         # systemd unit for the proxy-host Go daemon
 |   +-- go.mod, main.go                 # stdlib-only Go daemon source: main.go plus handover.go,
 |   |                                   # mcp.go, localization.go, backfill*.go and internal/catalog/
 |   +-- *_test.go                       # 32 test files beside it
-|   +-- grafana-pool-dashboard.json     # companion Grafana dashboard
+|   +-- grafana-yuruna-hosts-dashboard.json     # companion Grafana dashboard
 |   +-- README.md
 |   +-- default.psm1                    # host-side wrapper
 +-- pool-control-service/
@@ -116,11 +116,11 @@ test/extension/
 |   +-- server/                         # Go daemon (main.go + internal/{...}, incl. configuration)
 |   +-- default.psm1                    # host-side status stub + /healthz preflight
 +-- download-agent-service/
-|   +-- download-agent-service.contract.yml     # requiredFunction: Get-DownloadAgentServiceInfo
+|   +-- download-agent-service.contract.yml     # requiredFunctions: Get-DownloadAgentInfo
 |   +-- server/                         # Go daemon (main.go + internal/{...}, incl. imagestore)
 |   +-- default.psm1                    # host-side status stub + /healthz preflight
 +-- digest/
-|   +-- digest.contract.yml             # requiredFunction: the three Get-*Sha256 readers + Publish-GuestFileSha256
+|   +-- digest.contract.yml             # requiredFunctions: the three Get-*Sha256 readers + Publish-GuestFileSha256
 |   +-- README.md
 |   +-- default.psm1                    # 4 exports: Get-FileSha256, Get-ArchiveSha256,
 |                                       # Get-PublishedSha256, Publish-GuestFileSha256
@@ -238,8 +238,8 @@ service:
   #                                   # pool-aggregator manifest declares
   healthPort: 80                      # the port a CONSUMER connects to
   healthPath: /healthz
-  startScript: Start-StashServiceVM.ps1   # a NAME; the harness resolves it under test/service/
-  stopScript: Stop-StashServiceVM.ps1
+  startScript: Start-StashVM.ps1   # a NAME; the harness resolves it under test/service/
+  stopScript: Stop-StashVM.ps1
   markerBaseUrlKey: stashServiceBaseUrl
   beaconInterval: 2m                  # must stay under the aggregator's 5-minute health grace
   writeGate: none                     # or lab-token -- see the rule below
@@ -247,7 +247,7 @@ service:
 
 Esse único bloco alimenta o cadastro de VMs de serviço lido pela varredura
 de reinicialização e pela proteção da limpeza
-([`Test.ServiceVm.psm1`](../../test/modules/Test.ServiceVm.psm1)), a estrutura
+([`Test.ServiceGuest.psm1`](../../test/modules/Test.ServiceGuest.psm1)), a estrutura
 do marcador de serviço e a política de controle de escrita. Uma área
 **sem** esse bloco é código carregado pelo ciclo (`authentication`,
 `notification`) -- não é algo que o grupo possa localizar ou reiniciar;
@@ -284,7 +284,7 @@ módulo Go próprio. Os pacotes usados diretamente por um serviço:
 
 | Pacote | O que o serviço recebe |
 |---|---|
-| `beacon` | Presença por `POST /announce`: saudação na inicialização, novo anúncio a cada intervalo (qualquer anúncio que falhe é repetido em uma cadência de recuperação que dobra) e despedida `active:false`. O agregador que recebe os anúncios é definido uma vez, na criação por `New-VM` -- consulte [Quando o proxy de cache é reconstruído](#when-the-caching-proxy-is-rebuilt). |
+| `beacon` | Presença por `POST /announce`: saudação na inicialização, novo anúncio a cada intervalo (qualquer anúncio que falhe é repetido em uma cadência de recuperação que dobra) e despedida `active:false`. O agregador que recebe os anúncios é definido uma vez, na criação por `New-YurunaVM` -- consulte [Quando o proxy de cache é reconstruído](#when-the-caching-proxy-is-rebuilt). |
 | `pool` | Cliente de leitura para o **provedor de informações**: `Status`, `ExtensionHost(s)`, `ExtensionTarget`, `Healthz` e `Get`/`GetURL` para rotas sem tipagem. |
 | `labgate` | Controle de escrita: `Require`, `RequireBearer`, `HandleLogin`, `Session`. |
 | `hostcheck` | A lista de nomes permitidos no cabeçalho Hospedeiro contra DNS rebinding, aplicada a todo o mux de um daemon: qualquer endereço, `localhost`, o nome de hospedeiro da máquina e seu primeiro rótulo, e os nomes configurados para o serviço são aceitos; qualquer outro nome recebe `421` (`auth.host_not_served`) antes que uma rota seja executada. Os nomes em `X-Forwarded-Host` vindos de um par de loopback, que um proxy reverso na mesma máquina encaminha, também são avaliados. |
@@ -301,7 +301,7 @@ chamador aplica antes de enviar um reparo remoto.
 
 Três decisões ficam em `pool` para que não variem entre consumidores: a
 política de TLS da LAN confiável (o certificado final do agregador é
-assinado pela CA do grupo, em que nenhum convidado confia; por isso, essas
+assinado pela CA do proxy, em que nenhum convidado confia; por isso, essas
 leituras criptografam sem fixar o certificado); `SanitizeBaseURL` em
 **todo** campo de resposta que contenha uma URL, pois essas leituras não
 verificam quem respondeu e a interface apresenta o que recebe como link;
@@ -486,7 +486,7 @@ uso apenas para telemetria
    (`YURUNA_AGGREGATOR_URL`) e `/etc/yuruna/host.env` (`YURUNA_HOST_ID`), de
    onde vêm o `--aggregator-url` e o `--host-id` do daemon.
 5. Acrescente o mapeamento de valor de `area` -> `displayName` a
-   [`grafana-pool-dashboard.json`](../../test/extension/pool-aggregator-service/grafana-pool-dashboard.json)
+   [`grafana-yuruna-hosts-dashboard.json`](../../test/extension/pool-aggregator-service/grafana-yuruna-hosts-dashboard.json)
    e à sua cópia inline, para que a célula Extension hosts mostre o rótulo
    em vez do slug.
 
@@ -530,7 +530,7 @@ Nos demais casos, um aviso seguido de zero inseriria `<service>: PASS` no resumo
 de uma execução para um serviço com falha, pois o chamador registra o código
 de saída do script como resultado da etapa.
 
-**Um IP não comprova prontidão.** `New-VM` confirma que a VM tem um
+**Um IP não comprova prontidão.** `New-YurunaVM` confirma que a VM tem um
 endereço, mas o daemon ainda precisa ser compilado DENTRO do convidado --
 apt, a cadeia de ferramentas Go, a própria compilação, uma montagem CIFS e,
 por fim, a inicialização pelo systemd -- o que leva vários minutos no
@@ -589,7 +589,7 @@ Os nomes aos quais os daemons do stash e do agente de download respondem no
 cabeçalho `Host`, além de qualquer endereço, do nome de hospedeiro da VM e de
 `localhost`, não são uma variável do convidado: o hospedeiro que constrói a VM
 os incorpora em `/etc/yuruna/service-host-names.env` a partir da própria
-configuração ([`vmStart.serviceHostNames`](../test-config.md#42b11c32-0015)), e
+configuração ([`vmStart.serviceHostnames`](../test-config.md#42b11c32-0015)), e
 a inicialização os passa como `--allowed-host-names`. O daemon de gerenciamento
 da VM de cache usa o mesmo arquivo.
 
@@ -638,7 +638,7 @@ qual informa -- e custa um salto de rede por leitura.
 | alterações de opções | grava o arquivo de configuração, `squid -k reconfigure` | **501 `caching-proxy-remote-readonly`** |
 | catálogo do zot | API do zot por loopback | API do zot pela LAN |
 | veredito canary | `/zot-meta` por loopback | `/zot-meta` pela LAN |
-| registro de pré-aquecimento | `/var/lib/yuruna` na máquina | ausente, a menos que o compartilhamento esteja montado |
+| registro de aquecimento do cache | `/var/lib/yuruna` na máquina | ausente, a menos que o compartilhamento esteja montado |
 
 O modo remoto é **somente leitura e recusa a operação, em vez de simular
 sucesso**. O Squid padrão não oferece reconfiguração remota: uma alteração
@@ -689,7 +689,7 @@ daemon verificam que as duas respostas são iguais.
 | `stash-service` | `POST :80/mcp` | `stash_list`, `stash_get`, `stash_host`, `stash_hostinfo`, `stash_session` e a ferramenta com controle de acesso `stash_refresh` |
 | `pool-control-service` | `POST :80/mcp` | `pool_control_board`, `pool_control_hosts`, `pool_control_host_facts`, `pool_control_state`, `pool_control_diagnostics`, `pool_control_hostinfo`, `pool_control_scan_status`, `pool_control_host_control_state` e as ferramentas com controle de acesso `pool_control_add_host`, `pool_control_move_host`, `pool_control_remove_host`, `pool_control_set_host_control`, `pool_control_set_pool_repositories` `pool_control_repair_host` (listada apenas enquanto o reparo remoto está provisionado) e `pool_control_update_host` (listada apenas enquanto a atualização remota do hospedeiro está provisionada) |
 | `download-agent-service` | `POST :80/mcp` | `download_agent_status`, `download_agent_images`, `download_agent_image`, `download_agent_session`, `download_agent_diagnostics`, `download_agent_hostinfo` e as ferramentas com controle de acesso `download_agent_refresh_image` / `download_agent_prune_image` |
-| framework central | `test/service/Start-McpServer.ps1` (stdio) | os dez pontos de entrada de `automation/` |
+| framework central | `test/service/Start-FrameworkMcpServer.ps1` (stdio) | os dez pontos de entrada de `automation/` |
 | autoria de cargas de trabalho | `test/service/Start-WorkloadMcpServer.ps1` (stdio) | as onze ferramentas `workload_*` |
 
 `caching-proxy-parser-service` fica deliberadamente de fora: ele não possui
@@ -777,7 +777,7 @@ real de responder, pois elas não são uniformes: `Test-Runtime` não possui
 uma instrução de saída e informa seu veredito no último objeto do pipeline;
 `Get-SystemDiagnostic` sempre retorna 0, de modo que zero significa que o
 relatório foi produzido, nunca que o hospedeiro está saudável;
-`Check-DependencyVersion` emite JSON nativamente, repassado sem alteração;
+`Compare-DependencyVersion` emite JSON nativamente, repassado sem alteração;
 e `Set-HostAlias` não grava transcript, de modo que uma exceção é seu único
 sinal de falha. Interpretar qualquer um deles apenas pelo código de saída
 informa o resultado errado.
@@ -790,7 +790,7 @@ informa o resultado errado.
 escrever testes contra um convidado em execução. Ele oferece onze ferramentas
 `workload_*` e mantém no máximo uma sessão. Ele roda em dois processos. O
 front-end responde ao cliente e nunca toca uma VM; o worker,
-`test/service/Invoke-WorkloadSession.ps1`, inicia em `workload_session_start`,
+`test/service/Start-WorkloadSessionWorker.ps1`, inicia em `workload_session_start`,
 termina em `workload_session_end`, detém nesse intervalo a concessão avulsa
 do runtime e executa cada passo. Um worker que encerra, trava ou escreve um
 quadro malformado encerra a sessão, e o front-end continua respondendo.
@@ -827,7 +827,7 @@ de sessão mais recentes. O servidor fala MCP `2025-06-18`.
   "mcpServers": {
     "yuruna-core": {
       "command": "pwsh",
-      "args": ["-NoProfile", "-File", "test/service/Start-McpServer.ps1"]
+      "args": ["-NoProfile", "-File", "test/service/Start-FrameworkMcpServer.ps1"]
     },
     "yuruna-workload": { "command": "pwsh", "args": ["-NoProfile", "-File", "test/service/Start-WorkloadMcpServer.ps1"] },
     "yuruna-pool": { "url": "http://<proxy>:9400/mcp" },
@@ -878,7 +878,7 @@ do repositório público no GitHub. O seed compila o daemon a partir do código-
 aceito. O recurso ao repositório público pode implantar uma cópia publicada
 mais antiga que a revisão que o hospedeiro pretendia compilar.
 
-Para uma compilação local, inicie o serviço Syzygy antes de `New-VM`
+Para uma compilação local, inicie o serviço Syzygy antes de `New-YurunaVM`
 preparar e iniciar o convidado. A inicialização mantém o registro
 `{ShouldStart; Port}` para que a verificação da fonte do framework consulte
 a porta que o inicializador determinou na mesma leitura da configuração.
@@ -889,8 +889,8 @@ Duas verificações delimitam a compilação, e apenas uma constitui evidência:
   inicialização cujo convidado não poderia alcançar o checkout desse
   hospedeiro. É uma interrupção antecipada e barata que evita a longa
   compilação no convidado, nada mais. Ela não comprova qual endereço o seed
-  incorporará, pois isso é definido por tipo de hospedeiro dentro de
-  `New-VM.ps1`.
+  incorporará, pois isso é definido por plataforma de hospedeiro dentro de
+  `New-GuestVM.ps1`.
 - **Quando o daemon começa a responder**, `Assert-ServiceVMFrameworkSource` lê o
   que o convidado REALMENTE fez (`/etc/yuruna/framework-source`, gravado
   pelo seed e deixado legível por todos para que a conta não privilegiada
@@ -964,7 +964,7 @@ foreach ($address in $addresses) {
 
 `-ExtensionArea` é o **slug da área de extensão** que identifica o tipo de serviço
 (`stash-service`, `pool-control-service`, `download-agent-service`) — sem relação
-com o tipo de hospedeiro de hipervisor retornado por `Get-HostType` (`host.windows.hyper-v`).
+com a plataforma de hospedeiro retornada por `Get-HostPlatform` (`host.windows.hyper-v`).
 
 A resposta é uma **lista, com os endereços mais próximos primeiro**, e pode estar vazia:
 
@@ -981,7 +981,7 @@ não tem agregador para consultar nem grupo: essa origem não acrescenta nada.
 
 A resposta é uma lista porque apenas o chamador pode determinar qual endereço
 é utilizável: ele dispõe da verificação (a checagem prévia do stash exige
-`/healthz`, e `Test-DownloadAgentServiceHost` verifica cada candidato de
+`/healthz`, e `Test-DownloadAgentHost` verifica cada candidato de
 agente de download da mesma forma), pode preferir uma sub-rede específica e normalmente
 tem uma última alternativa própria do ambiente para acrescentar. **Cada entrada
 é uma indicação, nunca uma promessa** — verifique uma delas antes de destinar
@@ -998,8 +998,8 @@ descartados: eles são incorporados a URLs, destinos de `scp` e linhas de ambien
 do convidado entre aspas simples, nas quais um valor assim corrompe o comando em vez
 de apenas fazê-lo falhar.
 
-O `Resolve-Host` da extensão stash (a expansão de
-`${ext:stash-service.ResolveHost(<vm>)}`) consulta essa função por último,
+O `Resolve-StashServiceAddress` da extensão stash (a expansão de
+`${ext:stash-service.ResolveStashServiceAddress(<vm>)}`) consulta essa função por último,
 depois da VM local e do endereço já verificado pela checagem prévia do ciclo.
 
 <a id="42fffc2c-0015"></a>
@@ -1060,7 +1060,7 @@ uma parte dele:
 
 - o **hospedeiro proprietário** recusa anunciar um endereço fora da própria rede
   voltada para o grupo (`Update-StashServiceMarkerAddress`, avaliado por
-  `Get-Ipv4PoolSegmentVerdict`), de modo que o endereço nunca entra em
+  `Get-IPv4PoolSegmentVerdict`), de modo que o endereço nunca entra em
   `host.registration.json`. Ele apenas *recusa*, nunca impõe uma restrição:
   um segmento indeterminável é permitido, e o serviço continua utilizável localmente;
 - o **agregador** recusa qualquer endereço que ele próprio não consiga alcançar,
@@ -1081,7 +1081,7 @@ por todo esse tempo. Manter a entrada também torna a falha compreensível, como
 de `/api/v1/extension-hosts` — "anunciado em X, que não responde", em vez de uma
 ausência sem explicação.
 
-A seção *Serviços de extensão (registro do grupo)* de `Test-Config.ps1` mostra
+A seção *Serviços de extensão (registro do grupo)* de `Test-RunnerConfig.ps1` mostra
 o que o grupo mantém — inclusive um registro que recusou e outro que ainda anuncia,
 mas que este hospedeiro não consegue alcançar — para que toda essa classe de problemas
 seja visível antes do início de um ciclo, em vez de apenas depois de uma falha.
@@ -1158,7 +1158,7 @@ esse procedimento acrescenta o manifesto, o SDK e o marcador a estas etapas.
 
 `HandleAnnounce` em `test/extension/pool-aggregator-service/internal/routes/ingest.go` é a
 interface de gravação da presença de extensões: uma VM de serviço (por exemplo,
-o beacon do serviço de stash) envia por POST `{hostId, area, targetPort, active}`
+o beacon do serviço de stash) envia por POST `{hostID, area, targetPort, active}`
 na inicialização, a cada período de beacon e com `active=false` no desligamento,
 para que a linha Extension hosts do painel permaneça disponível quando o serviço
 de status do hospedeiro proprietário estiver fora do ar (situação comum após uma
@@ -1175,7 +1175,7 @@ interna impediria o beacon justamente onde ele é necessário. A contenção usa
    redirecionamento; não oferece plano de controle, verificação de hospedeiros nem
    contabilização de ciclos.
 3. **Limites definidos** — limite pequeno para o corpo, conjuntos de caracteres
-   estritos para hostId/area, no máximo `maxAnnounce` entradas e remoção por TTL.
+   estritos para hostID/area, no máximo `maxAnnounce` entradas e remoção por TTL.
 4. **Mensagens de despedida removem apenas uma entrada pertencente à mesma origem.**
 5. **Confirmação antes da resposta** — o manipulador verifica um endereço
    recém-anunciado em `/healthz` (veja
@@ -1206,7 +1206,7 @@ na visão do grupo após seu último contato; a remoção retira a linha na cons
 periódica seguinte. Dois valores acompanham esse tempo em vez de serem
 configurados separadamente, para que não possam ficar na ordem errada:
 
-- o **estado de desduplicação por ciclo** (quais pares `hostId|cycleStartTimeUtc`
+- o **estado de desduplicação por ciclo** (quais pares `hostID|cycleStartTimeUtc`
   já foram contabilizados) é mantido por uma hora além da linha, para que um
   hospedeiro removido e depois reaparecido não possa recontar um ciclo terminal
   já contabilizado;
@@ -1242,13 +1242,13 @@ entrará em um ciclo de falhas com `flag provided but not defined`.
 ### Quando o proxy de cache é reconstruído
 
 A URL do agregador usada pelo beacon é incorporada à seed do convidado no momento
-de `New-VM` (`Get-PoolAggregatorServiceSeedUrl` -> `YURUNA_AGGREGATOR_URL` em
+de `New-YurunaVM` (`Get-PoolAggregatorSeedUrl` -> `YURUNA_AGGREGATOR_URL` em
 `/etc/yuruna/pool.env` -> `--aggregator-url`) e nunca é resolvida novamente
 no convidado. Portanto, o novo registro automático de um hospedeiro de extensão depende
 do endereço do proxy reconstruído, não da reconstrução em si:
 
 - **Mesmo endereço** — sim, automaticamente, dentro de um período de beacon
-  (2 min). O manipulador aceita um anúncio de um `hostId` que o grupo nunca viu e
+  (2 min). O manipulador aceita um anúncio de um `hostID` que o grupo nunca viu e
   confirma o destino por conta própria; assim, a linha não exige descoberta
   anterior. A linha proveniente do *registro* leva mais tempo: um proxy
   reconstruído começa com o log do Squid e o Loki vazios, portanto o hospedeiro
@@ -1259,14 +1259,14 @@ do endereço do proxy reconstruído, não da reconstrução em si:
   Fixe o MAC do proxy em uma reserva DHCP
   ([caching.md](../caching.md#pinning-the-cache-vms-ip-stable-mac--dhcp-reservation))
   para que a reconstrução preserve o endereço, ou execute novamente o
-  `Start-*ServiceVM.ps1` do serviço, que reconstrói a VM por meio de `New-VM.ps1`
+  `Start-*VM.ps1` do serviço, que reconstrói a VM por meio de `New-GuestVM.ps1`
   e incorpora o endereço atual.
 
 Os próprios hospedeiros não precisam de nenhuma dessas ações: os consumidores do lado
 do hospedeiro resolvem o proxy novamente a cada execução. A inscrição é separada — um
 proxy reconstruído mantém a chave de autenticação interna que o cofre de quem o constrói
 contém; só quem constrói com um cofre sem nenhuma emite uma nova e, nesse caso, cada
-outro hospedeiro permanece *onsite* até que `Set-LabToken.ps1` o inscreva novamente
+outro hospedeiro permanece *onsite* até que `Register-LabHost.ps1` o inscreva novamente
 ([control-routes.md](../control-routes.md#enabling-remote-control-on-a-host)).
 
 <a id="42fffc2c-001d"></a>
@@ -1274,7 +1274,7 @@ outro hospedeiro permanece *onsite* até que `Set-LabToken.ps1` o inscreva novam
 ## POST /api/v1/host-announce (pool-aggregator-service)
 
 A contraparte de `/announce` no nível do hospedeiro: um **hospedeiro** envia por POST
-`{"hostId":"<42-hex>","hostServicePort":<port>}` quando seu endereço muda,
+`{"hostID":"<42-hex>","hostServicePort":<port>}` quando seu endereço muda,
 quando seu serviço do hospedeiro inicia e em um beacon periódico.
 
 Essa rota existe porque a descoberta pelo log do Squid depende apenas da obtenção
@@ -1292,20 +1292,20 @@ A contenção segue `/announce`, com uma verificação deliberadamente mais fort
    corpo; assim, um anunciante só pode anunciar a si próprio.
 2. **Confirmado, não apenas aceito — pela identidade.** `/announce` verifica
    `/healthz`; esta rota obtém o `/runtime/status.json` do endereço anunciado e
-   exige que o `hostId` ALI seja igual ao informado. A afirmação é uma identidade,
+   exige que o `hostID` ALI seja igual ao informado. A afirmação é uma identidade,
    portanto a identidade é o que se verifica: uma máquina que não consiga
    fornecer o `status.json` desse hospedeiro não pode assumir seu lugar apenas
    mudando o nome declarado.
 3. **Limites definidos.** Os mesmos limites de corpo e conjunto de caracteres
-   de hostId usados em `/announce`.
+   de hostID usados em `/announce`.
 4. **Sem bearer**, pelo mesmo motivo de `/announce` — exigir a chave de
    autenticação interna impediria o beacon justamente nos laboratórios que
    precisam dele. A rota muda a localização de uma identidade existente e
    não concede nenhuma capacidade de plano de controle.
 
-`400` cobre um corpo malformado, um hostId ou `hostServicePort` inválido, um endereço
+`400` cobre um corpo malformado, um hostID ou `hostServicePort` inválido, um endereço
 para o qual o grupo não pode rotear, um endereço que não forneça `status.json`
-e um endereço que forneça um hostId *diferente*. `503` quando `-announce-ttl`
+e um endereço que forneça um hostID *diferente*. `503` quando `-announce-ttl`
 é `0`. Como em `/announce`, um 2xx significa **registrado**, não apenas recebido.
 
 <a id="42fffc2c-001e"></a>
@@ -1332,7 +1332,7 @@ um hospedeiro em inscrição ainda não tem motivo para confiar — de modo que 
 outro participante no caminho possa responder à troca e inserir um token que o
 hospedeiro depois aceitaria para provas de controle. Também impede que a chave trafegue
 em claro quando o proxy usa HTTP simples (sem certificado TLS final).
-`pwsh test/lab/Set-LabToken.ps1 -LabToken <code>` é o cliente
+`pwsh test/lab/Register-LabHost.ps1 -LabToken <code>` é o cliente
 (`Unprotect-LabTokenEnvelope` abre o envelope; uma selagem que não se autentique
 é recusada, nunca armazenada); `-lab-token-rotate 0` desativa a troca e o bloco
 do painel. Veja [`pool-aggregator-service/README.md`](../../test/extension/pool-aggregator-service/README.md).
@@ -1352,7 +1352,7 @@ percorrem todas as origens no máximo uma vez por janela de falha.
 
 A implementação compartilhada de parada é `test/service/Stop-ExtensionService.ps1`,
 que atende a implantações em VM e em processo no hospedeiro. Os comandos públicos
-`Stop-*ServiceVM.ps1` continuam sendo pontos de entrada compatíveis.
+`Stop-*VM.ps1` continuam sendo pontos de entrada compatíveis.
 O auxiliar `runCommandUnbounded` do proxy de cache mantém explicitamente seu
 contrato existente de execução sem limite; seus clientes HTTP se chamam `httpClient`.
 
@@ -1362,6 +1362,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Voltar a [Yuruna](../../README.md)

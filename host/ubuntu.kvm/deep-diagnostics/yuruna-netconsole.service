@@ -1,8 +1,8 @@
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 429ee4d9-b76c-4bac-94ff-288b4617d53c
-# Installed by host/ubuntu.kvm/Enable-DeepDiagnostics.ps1 and removed by
-# Disable-DeepDiagnostics.ps1. Nothing stops the target at shutdown: a host
+# Installed by host/ubuntu.kvm/Enable-DeepDiagnosticsMode.ps1 and removed by
+# Disable-DeepDiagnosticsMode.ps1. Nothing stops the target at shutdown: a host
 # that hangs while rebooting is one of the cases this exists for.
 # --- REGION: [Unit]
 [Unit]

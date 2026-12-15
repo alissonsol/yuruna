@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42be7ab9-fa9c-488d-9bb3-ba2d13fdc175
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,8 +20,8 @@ Import-Module (Join-Path $PSScriptRoot 'Test.HostBootstrap.psm1') -DisableNameCh
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.HostDetection.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.PoolWorker.psm1') -DisableNameChecking
-Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDir.psm1') -DisableNameChecking
-Import-Module (Join-Path $PSScriptRoot 'Test.ConfigServiceSync.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDirectory.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'Test.HostConfigSync.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.SyzygyDiscovery.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.SyzygyMembership.psm1') -DisableNameChecking
 
@@ -37,9 +37,9 @@ function Get-YurunaSyzygyConversionState {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][string]$RepoRoot,
-        [Parameter(Mandatory)][string]$HostType
+        [Parameter(Mandatory)][string]$HostPlatform
     )
-    $null = Initialize-YurunaHost -RepoRoot $RepoRoot -HostType $HostType
+    $null = Initialize-YurunaHost -RepoRoot $RepoRoot -HostPlatform $HostPlatform
     $vms = @(Get-PoolWorkerServiceState | Where-Object { $_.State -ne 'absent' } | ForEach-Object { $_.VMName })
     $shares = @(Get-PoolWorkerManagedShare)
     return [pscustomobject]@{
@@ -61,7 +61,7 @@ function Join-YurunaSyzygy {
     .PARAMETER RetireLocalServices
         The operator gave consent to retire the local service VMs and shares.
     .OUTPUTS
-        The membership record, including PoolId and Added.
+        The membership record, including PoolID and Added.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
@@ -71,7 +71,7 @@ function Join-YurunaSyzygy {
         [switch]$RetireLocalServices
     )
     if (-not $PSCmdlet.ShouldProcess($Lab.ProxyBaseUrl, 'Join the Syzygy lab')) { return }
-    $state = Get-YurunaSyzygyConversionState -RepoRoot $RepoRoot -HostType (Get-HostType)
+    $state = Get-YurunaSyzygyConversionState -RepoRoot $RepoRoot -HostPlatform (Get-HostPlatform)
     if ($state.RequiresConsent -and -not $RetireLocalServices) {
         throw 'Local service VMs or SMB shares require confirmation. Run setup again and confirm the Syzygy conversion.'
     }
@@ -84,13 +84,13 @@ function Join-YurunaSyzygy {
     $code = Get-YurunaSyzygyLabToken -Lab $Lab
     $exchange = Request-LabTokenExchange -AggregatorBaseUrl $Lab.AggregatorBaseUrl -LabToken $code
     if (-not $exchange.Ok) { throw "The Syzygy lab token exchange failed (status $($exchange.Status)). Verify the lab and retry setup." }
-    $provision = Set-InternalAuthKey -Token $exchange.Token -Confirm:$false
+    $provision = Set-InternalAuthenticationKey -InternalAuthenticationKey $exchange.Token -Confirm:$false
     if (-not $provision.ok) { throw 'The internal authentication key could not be stored and verified in the host vault.' }
 
     # The status routes build HTTP URLs from their host and port separately.
     $reference = [string]$Lab.ReferenceHost
     if ($reference.Contains(':') -and -not $reference.StartsWith('[')) { $reference = "[$reference]" }
-    $convert = Join-Path $testRoot 'pool/Convert-ToPoolWorker.ps1'
+    $convert = Join-Path $testRoot 'pool/ConvertTo-PoolWorker.ps1'
     & $convert -ReferenceHost $reference -ReferencePort $Lab.ReferencePort `
         -SyzygyProxyBaseUrl $Lab.ProxyBaseUrl -RetireLocalServices:$RetireLocalServices `
         -NonInteractive -SkipValidation -Confirm:$false | Write-Information -InformationAction Continue
@@ -102,7 +102,7 @@ function Join-YurunaSyzygy {
     $config = Get-YurunaConfigContent -ID test-config -Path $configPath -ThrowOnError
     if ($config.hostService.enabled -ne $false) {
         $status = Join-Path $testRoot 'service/Start-HostService.ps1'
-        $bounce = Invoke-HostServiceBounce -PwshExe ([Environment]::ProcessPath) -StartScript $status
+        $bounce = Restart-HostService -PwshExe ([Environment]::ProcessPath) -StartScript $status
         if (-not $bounce.ok) { throw "The host service could not be started. See $($bounce.logPath)." }
         Remove-Item -LiteralPath @($bounce.logPath, "$($bounce.logPath).out", "$($bounce.logPath).err") -Force -ErrorAction SilentlyContinue
     }

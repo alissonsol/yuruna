@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 427e2e91-a49b-4c4a-99a0-cf1f450ad4c1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,7 +30,7 @@ BeforeAll {
 }
 Describe 'Installer adoption depends on health data' {
     It 'uses the missing address even when the probe message is translated' {
-        . ([scriptblock]::Create((Get-SourceFunction 'install/setup.ps1' 'Test-ServiceVMAdoptable')))
+        . ([scriptblock]::Create((Get-SourceFunction 'install/Invoke-YurunaSetup.ps1' 'Test-ServiceVMAdoptable')))
         function Import-SetupModule { }
         function Initialize-YurunaHost { }
         function Restore-YurunaServiceVM { return $script:ServiceResult }
@@ -43,7 +43,7 @@ Describe 'Installer adoption depends on health data' {
         (Test-ServiceVMAdoptable 'stash').Adopt | Should -BeFalse
     }
     It 'treats an unrelated outbound subnet block as advisory' -Skip:(-not $IsLinux) {
-        . ([scriptblock]::Create((Get-SourceFunction 'install/setup.ps1' 'Test-NetworkSubnetConnectivity')))
+        . ([scriptblock]::Create((Get-SourceFunction 'install/Invoke-YurunaSetup.ps1' 'Test-NetworkSubnetConnectivity')))
         function ufw { }
         function sudo { $global:LASTEXITCODE = 0; return @('Status: active', '10.99.0.0/24 DENY OUT Anywhere') }
         $script:Warnings = @()
@@ -55,7 +55,7 @@ Describe 'Successful local fallback resolves only its NAS failure' {
     It 'moves the NAS failure to warnings only when local fallback succeeds: <Success>' -ForEach @(
         @{ Success = $true }, @{ Success = $false }
     ) {
-        $source = Get-Content (Join-Path $script:RepoRoot 'install/setup.ps1') -Raw
+        $source = Get-Content (Join-Path $script:RepoRoot 'install/Invoke-YurunaSetup.ps1') -Raw
         $start = $source.IndexOf('    $nasFailureIndex =')
         $end = $source.IndexOf('# --- REGION: 5b.', $start)
         $body = $source.Substring($start, $end - $start).TrimEnd()
@@ -89,7 +89,7 @@ Describe 'Successful local fallback resolves only its NAS failure' {
 }
 Describe 'Installer process exit status is observable without closing interactive shells' {
     It 'returns process exit 1 when the completed install path recorded failure' {
-        $source = Get-Content (Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1') -Raw
+        $source = Get-Content (Join-Path $script:RepoRoot 'install/Install-YurunaHyperVHost.ps1') -Raw
         $footer = $source.Substring($source.LastIndexOf('Stop-InstallLog'))
         $fixture = Join-Path $TestDrive 'failure.ps1'
         [IO.File]::WriteAllText($fixture, "function Stop-InstallLog { }`n`$script:InstallSucceeded = `$false`n" + $footer)
@@ -97,7 +97,7 @@ Describe 'Installer process exit status is observable without closing interactiv
         $LASTEXITCODE | Should -Be 1
     }
     It 'retains a materialized child failure for command invocations' {
-        $source = Get-Content (Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1') -Raw
+        $source = Get-Content (Join-Path $script:RepoRoot 'install/Install-YurunaHyperVHost.ps1') -Raw
         $start = $source.IndexOf('    $childExit = $LASTEXITCODE')
         $end = $source.IndexOf("`n}", $start)
         $fixture = Join-Path $TestDrive 'handoff.ps1'
@@ -106,7 +106,7 @@ Describe 'Installer process exit status is observable without closing interactiv
         $LASTEXITCODE | Should -Be 17
     }
     It 'retains an interactive shell when the handoff block returns' {
-        $source = Get-Content (Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1') -Raw
+        $source = Get-Content (Join-Path $script:RepoRoot 'install/Install-YurunaHyperVHost.ps1') -Raw
         $start = $source.IndexOf('    $childExit = $LASTEXITCODE')
         $end = $source.IndexOf("`n}", $start)
         $body = $source.Substring($start, $end - $start)
@@ -167,10 +167,10 @@ log() { :; }
 }
 Describe 'Installer optional-dependency failures remain visible in the summary' {
     It 'records a PowerShell YAML install failure in the Windows issue list' {
-        $source = Get-Content (Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1') -Raw
-        . ([scriptblock]::Create((Get-SourceFunction 'install/windows.hyper-v.ps1' 'Add-InstallIssue')))
+        $source = Get-Content (Join-Path $script:RepoRoot 'install/Install-YurunaHyperVHost.ps1') -Raw
+        . ([scriptblock]::Create((Get-SourceFunction 'install/Install-YurunaHyperVHost.ps1' 'Add-InstallIssue')))
         $script:YurunaIssue = [Collections.Generic.List[string]]::new()
-        function Write-Warn { }
+        function Write-InstallerWarning { }
         function Install-YurunaPinnedGalleryModule { throw 'gallery unavailable' }
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
         $attempt = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.TryStatementAst] -and
@@ -206,9 +206,9 @@ pwsh() { return 1; }
 }
 Describe 'Windows installer stops only the processes its PID files still name' {
     BeforeAll {
-        . ([scriptblock]::Create((Get-SourceFunction 'install/windows.hyper-v.ps1' 'Test-YurunaPidFileOwner')))
-        . ([scriptblock]::Create((Get-SourceFunction 'install/windows.hyper-v.ps1' 'Stop-YurunaProcess')))
-        $script:Pattern = @('Start-TestRunner.ps1', 'Invoke-TestRunnerInnerLoop.ps1')
+        . ([scriptblock]::Create((Get-SourceFunction 'install/Install-YurunaHyperVHost.ps1' 'Test-YurunaPidFileOwner')))
+        . ([scriptblock]::Create((Get-SourceFunction 'install/Install-YurunaHyperVHost.ps1' 'Stop-YurunaProcess')))
+        $script:Pattern = @('Start-TestRunner.ps1', 'Invoke-InnerRunner.ps1')
     }
     BeforeEach {
         $script:SavedRuntimeDir = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
@@ -223,7 +223,7 @@ Describe 'Windows installer stops only the processes its PID files still name' {
         function Get-Process { param([int]$ID) if ($script:Killed -contains $ID) { return $null }; [pscustomobject]@{ Id = $ID; ProcessName = 'pwsh'; StartTime = $script:Started } }
         function taskkill.exe { $script:Killed.Add([int]$args[1]) }
         function Write-Step { }
-        function Write-Warn { }
+        function Write-InstallerWarning { }
     }
     AfterEach {
         Restore-YurunaTestEnvironment -Saved $script:SavedRuntimeDir
@@ -243,7 +243,7 @@ Describe 'Windows installer stops only the processes its PID files still name' {
     }
     It 'leaves alone the operator shell that reused a stale runner.pid, listing processes once' {
         Set-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'runner.pid') -Value '4242' -NoNewline
-        $script:Listed = @([pscustomobject]@{ ProcessId = 4242; CommandLine = '"pwsh.exe" -NoLogo' })
+        $script:Listed = @([pscustomobject]@{ ProcessID = 4242; CommandLine = '"pwsh.exe" -NoLogo' })
         Stop-YurunaProcess -Confirm:$false
         $script:Killed.Count | Should -Be 0
         $script:CimQueries | Should -Be 1
@@ -256,8 +256,8 @@ Describe 'Windows installer stops only the processes its PID files still name' {
     }
     It 'stops a runner found by its command line' {
         $script:Listed = @(
-            [pscustomobject]@{ ProcessId = 5151; CommandLine = '"pwsh.exe" -File C:\yuruna\test\Start-TestRunner.ps1' }
-            [pscustomobject]@{ ProcessId = 6161; CommandLine = '"pwsh.exe" -NoLogo' })
+            [pscustomobject]@{ ProcessID = 5151; CommandLine = '"pwsh.exe" -File C:\yuruna\test\Start-TestRunner.ps1' }
+            [pscustomobject]@{ ProcessID = 6161; CommandLine = '"pwsh.exe" -NoLogo' })
         Stop-YurunaProcess -Confirm:$false
         ($script:Killed -join ',') | Should -Be '5151'
         $script:CimQueries | Should -Be 1
@@ -271,7 +271,7 @@ Describe 'Shell installers stop only the processes their PID files still name' -
         $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $script:FakePwsh)
         Copy-Item -LiteralPath (Get-Command bash -CommandType Application | Select-Object -First 1).Source -Destination $script:FakePwsh
         & chmod +x $script:FakePwsh
-        function Invoke-ShellStop {
+        function Invoke-InstallerCleanupFixture {
             param([string]$Installer, [string]$RuntimeDir)
             $source = Get-Content (Join-Path $script:RepoRoot $Installer) -Raw
             $bodies = Get-YurunaTestShellFunction -Text $source -Name @(
@@ -317,12 +317,12 @@ Describe 'Shell installers stop only the processes their PID files still name' -
         $victim = Start-FakeRunner
         try {
             Set-Content -LiteralPath (Join-Path $runtime 'runner.pid') -Value $victim.Id -NoNewline
-            $r = Invoke-ShellStop -Installer $Installer -RuntimeDir $runtime
+            $r = Invoke-InstallerCleanupFixture -Installer $Installer -RuntimeDir $runtime
             $r.Code | Should -Be 0 -Because $r.Output
             $victim.HasExited | Should -BeFalse -Because 'no start record and no Yuruna script name the reused PID'
             # A start record from the earlier owner does not match the process now holding the PID.
             Set-Content -LiteralPath (Join-Path $runtime 'runner.start') -NoNewline -Value $victim.StartTime.ToUniversalTime().AddMinutes(-5).ToString('o')
-            $r = Invoke-ShellStop -Installer $Installer -RuntimeDir $runtime
+            $r = Invoke-InstallerCleanupFixture -Installer $Installer -RuntimeDir $runtime
             $victim.HasExited | Should -BeFalse -Because $r.Output
         } finally {
             if (-not $victim.HasExited) { $victim.Kill() }
@@ -337,7 +337,7 @@ Describe 'Shell installers stop only the processes their PID files still name' -
         try {
             Set-Content -LiteralPath (Join-Path $runtime 'inner.pid') -Value $victim.Id -NoNewline
             Set-Content -LiteralPath (Join-Path $runtime 'inner.start') -NoNewline -Value $victim.StartTime.ToUniversalTime().ToString('o')
-            $r = Invoke-ShellStop -Installer $Installer -RuntimeDir $runtime
+            $r = Invoke-InstallerCleanupFixture -Installer $Installer -RuntimeDir $runtime
             $r.Code | Should -Be 0 -Because $r.Output
             $victim.WaitForExit(5000) | Should -BeTrue -Because $r.Output
         } finally {
@@ -352,7 +352,7 @@ Describe 'Shell installers stop only the processes their PID files still name' -
         $victim = Start-FakeRunner -Extra @('Start-TestRunner.ps1')
         try {
             Set-Content -LiteralPath (Join-Path $runtime 'runner.pid') -Value $victim.Id -NoNewline
-            $r = Invoke-ShellStop -Installer $Installer -RuntimeDir $runtime
+            $r = Invoke-InstallerCleanupFixture -Installer $Installer -RuntimeDir $runtime
             $r.Code | Should -Be 0 -Because $r.Output
             $victim.WaitForExit(5000) | Should -BeTrue -Because $r.Output
         } finally {

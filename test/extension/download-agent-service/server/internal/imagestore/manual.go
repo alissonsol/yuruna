@@ -118,7 +118,7 @@ func (s *Store) ManualCandidate(id ImageID, now time.Time) (path string, info os
 // networkPath is the pool share as the rest of the lab reaches it
 // (//server/share/...); empty falls back to the agent's own mount point, which
 // is still the truth, just only reachable from the guest.
-func ManualFallbackFor(id ImageID, localDir, imagesDir, networkPath string) *ManualFallback {
+func ManualFallbackFor(id ImageID, localDir, imageStorageDirectory, networkPath string) *ManualFallback {
 	if FamilyOf(id.ImageKey) != FamilyWindows11 {
 		return nil
 	}
@@ -127,7 +127,7 @@ func ManualFallbackFor(id ImageID, localDir, imagesDir, networkPath string) *Man
 		Selections: windows11Selections(id.Arch),
 		Folder:     localDir,
 	}
-	if shared := shareFolder(networkPath, imagesDir, localDir); shared != "" {
+	if shared := shareFolder(networkPath, imageStorageDirectory, localDir); shared != "" {
 		mf.Folder = shared
 	}
 	mf.FolderURL = folderURL(mf.Folder)
@@ -161,12 +161,12 @@ func windows11Selections(arch string) []string {
 // re-rooting would name a folder on the NAS that has nothing to do with this
 // pool. The network path is the share ROOT, which is why the images directory
 // name is put back on top of it.
-func shareFolder(networkPath, imagesDir, localDir string) string {
+func shareFolder(networkPath, imageStorageDirectory, localDir string) string {
 	networkPath = strings.TrimRight(strings.ReplaceAll(strings.TrimSpace(networkPath), `\`, "/"), "/")
-	if networkPath == "" || imagesDir == "" {
+	if networkPath == "" || imageStorageDirectory == "" {
 		return ""
 	}
-	rel, ok := strings.CutPrefix(filepath.ToSlash(localDir), filepath.ToSlash(imagesDir)+"/")
+	rel, ok := strings.CutPrefix(filepath.ToSlash(localDir), filepath.ToSlash(imageStorageDirectory)+"/")
 	if !ok {
 		return ""
 	}
@@ -253,7 +253,7 @@ func (a *Agent) adoptManual(ctx context.Context, id ImageID, p *Progress) (bool,
 	p.SetPhase(PhasePromoting)
 	nowStr := a.now().UTC().Format(time.RFC3339)
 	sc := Sidecar{
-		ImageKey: id.ImageKey, HostType: id.HostType, Arch: id.Arch, Variant: id.Variant,
+		ImageKey: id.ImageKey, HostPlatform: id.HostPlatform, Arch: id.Arch, Variant: id.Variant,
 		ResolvedVariant:  id.Variant,
 		UpstreamFilename: name,
 		ByteCount:        n,
@@ -427,9 +427,9 @@ func (c *ctxReader) Read(p []byte) (int, error) {
 // to create the folder by hand, which works just as well; a candidate that turns
 // out to be unreadable fails inside its own flight, where the error belongs to
 // one row instead of to the scan.
-func (a *Agent) manualPass(hostTypes []string) int {
+func (a *Agent) manualPass(hostPlatforms []string) int {
 	started := 0
-	for _, id := range BestEffortTargets(hostTypes) {
+	for _, id := range BestEffortTargets(hostPlatforms) {
 		if a.manualFallback(id) == nil {
 			continue
 		}

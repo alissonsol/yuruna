@@ -9,7 +9,7 @@
 # test/modules/Test.SequenceCatalogParity.Tests.ps1 fails when the keys below
 # and the registered verbs differ.
 
-# Define defaults per sequence file. ${vmName}, ${hostType}, ${guestKey}
+# Define defaults per sequence file. ${vmName}, ${hostPlatform}, ${guestKey}
 # and ${hostname} are built-in; ${hostname} is seeded from the VM name and
 # is overridden by a sequence's variables: block when declared.
 # Use ${varName} in step parameters.
@@ -31,7 +31,7 @@ actions:
     which the action writes on entry and clears on exit. Continue
     POSTs to /control/break-continue; the action sees the flag. When
     `restoreOnContinue: true` AND `id` names an existing snapshot it calls
-    Restore-VMDiskSnapshot -Id <breakpoint.id> then Start-VM; otherwise it
+    Restore-VMDiskSnapshot -Id <breakpoint.id> then Start-YurunaVM; otherwise it
     resumes in place (no snapshot restore -- the usual breakpoint
     semantics; `id` alone is just a label). Manual marker-delete always
     resumes in place. Login (and any other guest-side recovery) is
@@ -100,14 +100,14 @@ actions:
     "retry exhausted (N attempts)" prefix in last_failure.json. retry
     blocks may nest. Parameters: maxAttempts (integer, default 3, must
     be >= 1), steps (array of step objects -- the same shape as a
-    top-level sequence's `steps:` list, recursively), restartVmBeforeRetry
+    top-level sequence's `steps:` list, recursively), restartVMBeforeRetry
     (optional enum; coldPowerCycle cold-restarts a guest after a safe
     login-wait timeout, or an untyped password wait ended by a display
     stall, on Windows Hyper-V, Ubuntu KVM and macOS UTM while another
     attempt remains; arm64HyperVColdPowerCycle keeps the original native
     ARM64 Hyper-V restriction, a cold restart only after a
     waitForTextWithNudge login timeout; arm64HyperVInstallerBoot is the
-    separately gated initial-installer recovery), stepsAfterVmRestart
+    separately gated initial-installer recovery), stepsAfterVMRestart
     (optional recursive step array run only after that cold restart
     succeeds; use it to restore or settle boot state).
 
@@ -122,7 +122,7 @@ actions:
     skip this action.
     See https://yuruna.link/428e4df6-003a.
 
-  startVm: >
+  startVM: >
     Wait for a guest-requested clean shutdown, then start the VM through the
     host driver. On host.windows.hyper-v, arm64HyperVProcessorCount optionally
     changes the processor count while the VM is off; the Hyper-V helper is a
@@ -136,7 +136,7 @@ actions:
     pattern_matched_failure, because the VM will not stop on its own after it),
     frameIntervalSeconds (integer, default 30; 0 saves no frame during the wait).
 
-  stopVm: >
+  stopVM: >
     Request a guest shutdown through the host driver and wait for the VM to
     report stopped, instead of typing a power-off command into a console that
     may no longer be listening. A VM that is already stopped passes at once;
@@ -192,7 +192,7 @@ actions:
   saveDiskSnapshot: >
     Disk-only snapshot of the sequence's VM via Yuruna.Host's
     Save-VMDiskSnapshot contract. The host driver stops the VM first
-    if running (graceful, with Stop-VMForce fallback) and LEAVES IT
+    if running (graceful, with Stop-YurunaVMForce fallback) and LEAVES IT
     STOPPED on return -- a sequence that wants to keep going must
     follow up with an explicit host-specific start step. No RAM-state
     is captured. Pre-existing snapshots with the same Id are
@@ -201,9 +201,9 @@ actions:
     against every *.qcow2 in the bundle's Data/ folder.
     The VM is RENAMED to the snapshot Id (and storage relocated where
     the host supports it) and the snapshot is taken under that name, so
-    the next cycle's Remove-TestVMFiles.ps1 -- which sweeps every name
+    the next cycle's Remove-TestVM.ps1 -- which sweeps every name
     matching the test-* prefix -- leaves the persisted VM and its
-    snapshot alone. Rename: Hyper-V Rename-VM + Move-VMStorage; KVM
+    snapshot alone. Rename: Hyper-V Rename-YurunaVM + Move-VMStorage; KVM
     `virsh domrename` + dir rename + XML disk-path rewrite; UTM bundle
     and UTM registry edits while UTM.app is quit. A failed rename or
     snapshot renames the VMs back and fails the step, so an earlier
@@ -218,7 +218,7 @@ actions:
     via Yuruna.Host's Restore-VMDiskSnapshot contract, then start the
     VM so the next step interacts with a live guest. The host driver
     stops the VM first if running, restores the disk, and returns; the
-    sequence engine then calls Start-VM (Hyper-V / KVM / UTM all
+    sequence engine then calls Start-YurunaVM (Hyper-V / KVM / UTM all
     implement the contract). No RAM-state is restored -- the guest
     boots fresh from the snapshot disk, so callers must expect a
     re-DHCP and an SSH re-handshake (gate downstream consumers on
@@ -288,7 +288,7 @@ actions:
     shell' / 'An error occurred' so a crashed install fails the cycle
     in ~30 s instead of consuming the full timeoutSeconds for an sshd
     that will never come up. Pairs with the yuruna_retry exp-backoff
-    auto-retry in Invoke-TestRunnerInnerLoop: a transient installer flake
+    auto-retry in Invoke-InnerRunner: a transient installer flake
     fails fast, then the next cycle auto-retries on a fresh VM. When
     omitted (default) the action retains its original single-shot
     Wait-SshReady contract with no OCR overhead. currentPassword and

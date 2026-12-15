@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a7229d-27c5-49c9-b988-b09c540defad
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -10,8 +10,8 @@
 #requires -version 7
 
 Import-Module (Join-Path $PSScriptRoot 'Test.Config.psm1') -DisableNameChecking
-Import-Module (Join-Path $PSScriptRoot 'Test.ConfigSync.psm1') -DisableNameChecking
-Import-Module (Join-Path $PSScriptRoot 'Test.CachingProxyService.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'Test.TemplateReconciliation.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'Test.CachingProxy.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.HostGit.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.PoolPlanner.psm1') -DisableNameChecking
@@ -49,7 +49,7 @@ function Get-GitSourceConfiguration {
     if (-not $context.url) {
         $address = [string]$config.vmStart.cachingProxyIPAddress
         if (-not $address) { $address = $env:YURUNA_CACHING_PROXY_SERVICE_IP }
-        if (-not $address) { $address = Get-CachingProxyServiceStateIP -ReadOnly }
+        if (-not $address) { $address = Get-CachingProxyStateIP -ReadOnly }
         if ($address) {
             $parsed = $null
             if ([Net.IPAddress]::TryParse($address.Trim(), [ref]$parsed)) {

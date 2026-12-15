@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 426d4c3d-0ae7-41c9-8bac-5f42f9255e5b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -35,10 +35,10 @@ function Test-GuestRailAvailable {
     $true when this host can offer a guest-to-guest rail.
 .DESCRIPTION
     Both halves are required and neither is guaranteed: virsh has to be present
-    (it is not, on the other host types this workload runs on) and the NAT
+    (it is not, on the other host platforms this workload runs on) and the NAT
     network has to be active. Every caller is expected to carry on without a
     rail when this is false -- that is the normal case on two of the three host
-    types, not a fault.
+    platforms, not a fault.
 .OUTPUTS
     System.Boolean
 #>
@@ -176,7 +176,7 @@ function Register-GuestRailAddress {
             if ($taken -notcontains $candidate) { $ip = $candidate; break }
         }
         if (-not $ip) {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_df10f38143b3b549' -Arguments @{ railPrefix = "$($script:RailPrefix)"; railFirstOctet = "$($script:RailFirstOctet)"; railLastOctet = "$($script:RailLastOctet)"; vMName = "$VMName" })
+            Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_df10f38143b3b549' -Arguments @{ railPrefix = "$($script:RailPrefix)"; railFirstOctet = "$($script:RailFirstOctet)"; railLastOctet = "$($script:RailLastOctet)"; vmName = "$VMName" })
             return $null
         }
         Write-Verbose "Register-GuestRailAddress: '$VMName' derives $($want.Ip), which another guest holds; using $ip."
@@ -185,7 +185,7 @@ function Register-GuestRailAddress {
     $entry  = "<host mac='{0}' name='{1}' ip='{2}'/>" -f $want.Mac, $VMName, $ip
     $output = & virsh net-update $script:RailNetwork add ip-dhcp-host $entry --live --config 2>&1
     if ($LASTEXITCODE -ne 0) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_82d7b4c9909ca4dd' -Arguments @{ ip = "$ip"; vMName = "$VMName"; join = "$($output -join ' ')" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_82d7b4c9909ca4dd' -Arguments @{ ip = "$ip"; vmName = "$VMName"; join = "$($output -join ' ')" })
         return $null
     }
     return [pscustomobject]@{ VMName = $VMName; Mac = $want.Mac; Ip = $ip }

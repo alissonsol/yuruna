@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 427d5433-30b3-40c0-aa3e-59e31c0c828b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@
 .DESCRIPTION
     See https://yuruna.link/42010605-0094.
 .PARAMETER HostID
-    Stable hostId to purge -- the record's hostUuid / runtime/host.uuid:
+    Stable hostID to purge -- the record's hostUuid / runtime/host.uuid:
     '42' + 30 hex. The GUID-dashed spelling every panel and UI reveals a full id
     in is accepted too, so a value copied off one works as pasted.
 .PARAMETER Force
@@ -78,7 +78,7 @@ Import-Module (Join-Path $ModulesDir 'Test.PoolStorage.psm1') -Global -Force -Di
 # The live-dashboard eviction (forget-host) reuses the pool push transport
 # (CA-pinned HTTPS + bearer) and the caching-proxy-service address; loaded here, resolved
 # lazily + best-effort at the end (a missing token/proxy just skips it).
-foreach ($m in @('Test.PoolPush.psm1', 'Test.CachingProxyService.psm1', 'Test.Extension.psm1')) {
+foreach ($m in @('Test.PoolPush.psm1', 'Test.CachingProxy.psm1', 'Test.Extension.psm1')) {
     $mp = Join-Path $ModulesDir $m
     if (Test-Path -LiteralPath $mp) { Import-Module $mp -Global -Force -DisableNameChecking -ErrorAction SilentlyContinue }
 }
@@ -92,7 +92,7 @@ Import-Module powershell-yaml -ErrorAction Stop
 # --- REGION: Validate the arguments
 $canonicalHostID = ConvertTo-YurunaHostID -Value $HostID
 if (-not $canonicalHostID) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_5641829b01e1eb6c' -Arguments @{ hostId = "$HostID" }) -ErrorAction Continue
+    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_5641829b01e1eb6c' -Arguments @{ hostID = "$HostID" }) -ErrorAction Continue
     exit $ExitFailure
 }
 $HostID = $canonicalHostID
@@ -212,14 +212,14 @@ if ([string]::IsNullOrWhiteSpace($t.ConfigurationGitUrl)) {
             $ringChanged = Update-YurunaPoolRingCanary -Pool $pool -HostID $HostID
             if ($members -contains $HostID) {
                 $pool['members'] = @($members | Where-Object { $_ -ne $HostID })
-                [void]$changedPools.Add([string]$pool['poolId'])
+                [void]$changedPools.Add([string]$pool['poolID'])
             } elseif ($ringChanged) {
-                [void]$changedPools.Add([string]$pool['poolId'])
+                [void]$changedPools.Add([string]$pool['poolID'])
             }
         }
         if ($changedPools.Count -eq 0) {
             Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_ab09d4d54d248346' -Arguments @{ shownHostId = "$shownHostID" }) -InformationAction Continue
-        } elseif ($PSCmdlet.ShouldProcess("pools.yml [$($changedPools -join ', ')]", (Format-YurunaOperatorMessage -Key 'runner.operator_8660cf0175a55371' -Arguments @{ hostId = "$HostID" }))) {
+        } elseif ($PSCmdlet.ShouldProcess("pools.yml [$($changedPools -join ', ')]", (Format-YurunaOperatorMessage -Key 'runner.operator_8660cf0175a55371' -Arguments @{ hostID = "$HostID" }))) {
             $pub = Publish-YurunaPoolDocChange -ConfigurationDir $t.ConfigurationDir -RelPath 'pools.yml' -Doc $doc -SchemaName 'pools.schema.yml' -Message "pool: purge host $HostID from members[]" -Confirm:$false
             if (-not $pub.Ok) { Write-Error $pub.Error -ErrorAction Continue; exit $ExitFailure }
             [void]$removed.Add("pool membership  [$($changedPools -join ', ')]")
@@ -229,7 +229,7 @@ if ([string]::IsNullOrWhiteSpace($t.ConfigurationGitUrl)) {
 # --- REGION: Evict from the live dashboard view (aggregator forget-host, best-effort)
 # See https://yuruna.link/42010605-0093
 try {
-    if ($PSCmdlet.ShouldProcess('pool-aggregator-service :9400', (Format-YurunaOperatorMessage -Key 'runner.operator_243d23ca0fc2d079' -Arguments @{ hostId = "$HostID" }))) {
+    if ($PSCmdlet.ShouldProcess('pool-aggregator-service :9400', (Format-YurunaOperatorMessage -Key 'runner.operator_243d23ca0fc2d079' -Arguments @{ hostID = "$HostID" }))) {
         if (Get-Command Import-Extension -ErrorAction SilentlyContinue) {
             try { $null = Import-Extension -Area 'authentication' -RequireSingle } catch { $null = $_ }
         }
@@ -248,8 +248,8 @@ try {
             } catch { $null = $_ }
         }
         $proxyIP = ''
-        if (Get-Command Read-CachingProxyServiceState -ErrorAction SilentlyContinue) {
-            try { $st = Read-CachingProxyServiceState; if ($st -and $st.ipAddress) { $proxyIP = [string]$st.ipAddress } } catch { $null = $_ }
+        if (Get-Command Read-CachingProxyState -ErrorAction SilentlyContinue) {
+            try { $st = Read-CachingProxyState; if ($st -and $st.ipAddress) { $proxyIP = [string]$st.ipAddress } } catch { $null = $_ }
         }
         if ([string]::IsNullOrWhiteSpace($proxyIP) -and $cfg.vmStart.cachingProxyIPAddress) { $proxyIP = [string]$cfg.vmStart.cachingProxyIPAddress }
         if ([string]::IsNullOrWhiteSpace($proxyIP) -and $env:YURUNA_CACHING_PROXY_SERVICE_IP) { $proxyIP = $env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim() }

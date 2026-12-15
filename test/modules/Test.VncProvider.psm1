@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c24ab4-c6de-46b2-84f3-6852dccf9a66
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,32 +42,32 @@ function Register-VncProvider {
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][scriptblock]$Reconnect
     )
-    & $script:Reg.Register $HostType $Reconnect
+    & $script:Reg.Register $HostPlatform $Reconnect
 }
 
 function Test-VncProviderAvailable {
     <#
     .SYNOPSIS
         Returns $true when a VNC reconnect provider is registered for
-        $HostType.
+        $HostPlatform.
     .DESCRIPTION
         Used by the startup capability matrix to flag a gap before
         Repair-VncConnection falls back to the bare Disconnect-Vnc path.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([Parameter(Mandatory)][string]$HostType)
-    return [bool](& $script:Reg.Has $HostType)
+    param([Parameter(Mandatory)][string]$HostPlatform)
+    return [bool](& $script:Reg.Has $HostPlatform)
 }
 
 function Get-VncProviderMatrix {
     <#
     .SYNOPSIS
         Snapshot of registered VNC providers as an ordered dictionary
-        keyed by host type.
+        keyed by host platform.
     .DESCRIPTION
         Used by the startup capability matrix to render which hosts
         have a registered VNC reconnect script block.
@@ -84,7 +84,7 @@ function Repair-VncConnection {
     <#
     .SYNOPSIS
         Drop the cached VNC handle in Test.Transport so the next
-        Send-Key/Send-Text/Send-Click VNC call re-handshakes.
+        Send-VMKey/Send-VMText/Send-VMClick VNC call re-handshakes.
     .DESCRIPTION
         Called when a keystroke-send appears to succeed (no error
         thrown) but no character lands in the guest framebuffer.
@@ -100,14 +100,14 @@ function Repair-VncConnection {
         did judges by a later frame, never by this result.
     .OUTPUTS
         [pscustomobject] Attempted (something was reset), Effective (the reset
-        completed: the cache was cleared, or the host provider reported
+        completed: the cache was cleared, or the host driver reported
         success) and Mechanism ('vnc-input-handle', 'host-provider' or 'none').
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [string]$HostType
+        [string]$HostPlatform
     )
     $outcome = { param([bool]$Attempted, [bool]$Effective, [string]$Mechanism) [pscustomobject]@{ Attempted = $Attempted; Effective = $Effective; Mechanism = $Mechanism } }
     if (-not $PSCmdlet.ShouldProcess($VMName, (Format-YurunaOperatorMessage -Key 'runner.operator_1cbf528eda6cfdb7'))) { return (& $outcome $false $false 'none') }
@@ -117,9 +117,9 @@ function Repair-VncConnection {
         $mechanism = 'vnc-input-handle'
         try { Disconnect-Vnc -VMName $VMName; $effective = $true } catch { Write-Verbose "Disconnect-Vnc threw: $($_.Exception.Message)" }
     }
-    if ($HostType -and (& $script:Reg.Has $HostType)) {
+    if ($HostPlatform -and (& $script:Reg.Has $HostPlatform)) {
         try {
-            return (& $outcome $true ([bool](& (& $script:Reg.Get $HostType) $VMName)) 'host-provider')
+            return (& $outcome $true ([bool](& (& $script:Reg.Get $HostPlatform) $VMName)) 'host-provider')
         } catch {
             $vncErr = $_
             Write-Verbose "VNC reconnect threw: $($vncErr.Exception.Message)"
@@ -133,7 +133,7 @@ function Repair-VncConnection {
                     timestamp    = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
                     event        = 'vnc_reconnect_failed'
                     vmName       = [string]$VMName
-                    hostType     = [string]$HostType
+                    hostPlatform     = [string]$HostPlatform
                     error        = $vncErr.Exception.Message
                     failureClass = 'host_io_blocked'
                     severity     = 'soft'

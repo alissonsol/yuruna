@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c5129b-d650-4268-a832-4e07ddc36a65
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -562,7 +562,7 @@ exit 3
         Should -Invoke Invoke-GuestSshTunnelProbe -ModuleName Test.Ssh -Times 1 -Exactly -ParameterFilter { $Path -eq '/json/version' }
         $standInPid = Get-StandInPid
         Assert-True (Test-StandInRunning -ID $standInPid) 'the ssh process holds the tunnel'
-        Assert-Equal -Expected $standInPid -Actual ([int]$started.Tunnel.ProcessId)
+        Assert-Equal -Expected $standInPid -Actual ([int]$started.Tunnel.ProcessID)
         $forward = Get-ForwardLine -Lines (Get-StandInLine -Name 'args.1')
         Assert-StringEqual -Expected "127.0.0.1:$($started.Tunnel.LocalPort):127.0.0.1:39001" -Actual $forward
     }
@@ -628,7 +628,7 @@ exit 3
         $ticks = [ref][long]0
         $clock = { $ticks.Value += 500; $ticks.Value }.GetNewClosure()
         $watch = [System.Diagnostics.Stopwatch]::StartNew()
-        $started = Start-FixtureTunnel -Extra @{ Deadline = (New-YurunaDeadline -TotalMilliseconds 2000 -ClockTicks $clock) }
+        $started = Start-FixtureTunnel -Extra @{ Deadline = (New-YurunaDeadline -TotalMs 2000 -ClockTicks $clock) }
         $watch.Stop()
         Assert-StringEqual -Expected 'not-attached' -Actual $started.Code
         Assert-True ($watch.Elapsed.TotalSeconds -lt 20) "the startup limit took $($watch.Elapsed.TotalSeconds) s of wall time"
@@ -645,7 +645,7 @@ exit 3
             @{ StatusCode = 0; Body = ''; Error = 'Connection reset by peer' }
         }
         $started = Start-FixtureTunnel -Extra @{
-            Deadline = (New-YurunaDeadline -TotalMilliseconds 2000 -ClockTicks { $script:TunnelNow })
+            Deadline = (New-YurunaDeadline -TotalMs 2000 -ClockTicks { $script:TunnelNow })
             Sleep    = { param($Milliseconds) $script:TunnelNow += $Milliseconds }
         }
         Assert-StringEqual -Expected 'endpoint-silent' -Actual $started.Code
@@ -759,7 +759,7 @@ Describe 'the tunnel probe' {
         try {
             $probe = InModuleScope Test.Ssh -Parameters @{ ResponderPort = $responder.Port } {
                 param($ResponderPort)
-                Invoke-GuestSshTunnelProbe -LocalPort $ResponderPort -Path /json/version -TimeoutMilliseconds 5000
+                Invoke-GuestSshTunnelProbe -LocalPort $ResponderPort -Path /json/version -TimeoutMs 5000
             }
         } finally {
             $requests = @(Stop-YurunaTestHttpResponder $responder)
@@ -774,7 +774,7 @@ Describe 'the tunnel probe' {
     It 'turns a refused connection into status 0 with the reason' {
         $probe = InModuleScope Test.Ssh -Parameters @{ ClosedPort = (Get-YurunaTestFreePort) } {
             param($ClosedPort)
-            Invoke-GuestSshTunnelProbe -LocalPort $ClosedPort -Path /json/version -TimeoutMilliseconds 5000
+            Invoke-GuestSshTunnelProbe -LocalPort $ClosedPort -Path /json/version -TimeoutMs 5000
         }
         Assert-Equal -Expected 0 -Actual $probe.StatusCode
         Assert-True ([bool]$probe.Error) 'the probe names why no answer came'
@@ -789,7 +789,7 @@ Describe 'the tunnel probe' {
             $childScript = @"
 `$ErrorActionPreference = 'Stop'
 Import-Module '$($sshModule.Replace("'", "''"))' -DisableNameChecking
-`$probe = & (Get-Module Test.Ssh) { Invoke-GuestSshTunnelProbe -LocalPort $($responder.Port) -Path /json/version -TimeoutMilliseconds 5000 }
+`$probe = & (Get-Module Test.Ssh) { Invoke-GuestSshTunnelProbe -LocalPort $($responder.Port) -Path /json/version -TimeoutMs 5000 }
 [Console]::Out.WriteLine("STATUS `$(`$probe.StatusCode)")
 "@
             $startInfo = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -ID $PID).Path)
@@ -1029,13 +1029,13 @@ Describe 'the web session table' {
         Mock Stop-GuestSshTunnel -ModuleName Test.WebSession {
             @{ Exited = $true; ExitCode = 70; Forced = $false; StdOut = 'YURUNA_WEB_BROWSER {"ok":false,"event":"browser-exited","kind":"browser-exited","detail":"x"}'; StdErr = '' }
         }
-        $dead = Test-GuestWebSession -Session @{ State = 'open'; Tunnel = @{ Process = $null } }
+        $dead = Get-GuestWebSessionStatus -Session @{ State = 'open'; Tunnel = @{ Process = $null } }
         Assert-False $dead.Alive
         Assert-StringEqual -Expected 'browser-exited' -Actual $dead.Code
         Mock Stop-GuestSshTunnel -ModuleName Test.WebSession {
             @{ Exited = $true; ExitCode = 255; Forced = $false; StdOut = ''; StdErr = 'Connection closed by remote host' }
         }
-        $lost = Test-GuestWebSession -Session @{ State = 'open'; Tunnel = @{ Process = $null } }
+        $lost = Get-GuestWebSessionStatus -Session @{ State = 'open'; Tunnel = @{ Process = $null } }
         Assert-False $lost.Alive
         Assert-StringEqual -Expected 'tunnel-exited' -Actual $lost.Code
     }
@@ -1069,7 +1069,7 @@ Describe 'a web session ends with its sequence' {
     AfterAll {
         # The fixture verb leaves the registry, so a later block that walks the
         # page verbs by their prefix finds only the registered ones.
-        InModuleScope Test.SequenceAction { [void]$script:SequenceActionRegistry.Store[0].Remove('webFixture') }
+        InModuleScope Test.Action { [void]$script:SequenceActionRegistry.Store[0].Remove('webFixture') }
     }
     BeforeEach {
         Mock Send-CycleEventSafely -ModuleName Test.SequenceEngine { }
@@ -1096,7 +1096,7 @@ Describe 'a web session ends with its sequence' {
 
     It 'closes the session a passing sequence opened' {
         $script:FixtureSequence = @{ steps = @(@{ action = 'webFixture' }) }
-        $ok = Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile
+        $ok = Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile
         Assert-True ($ok -eq $true) 'the sequence passed'
         Assert-Equal -Expected 0 -Actual (Get-GuestWebSessionList).Count
         Assert-True ($script:Calls -contains 'tunnel') 'the tunnel was stopped'
@@ -1104,20 +1104,20 @@ Describe 'a web session ends with its sequence' {
 
     It 'closes it when a step fails' {
         $script:FixtureSequence = @{ steps = @(@{ action = 'webFixture' }, @{ action = 'webFixture'; fail = $true }) }
-        $ok = Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile 3>$null
+        $ok = Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile 3>$null
         Assert-True ($ok -eq $false) 'the sequence failed'
         Assert-Equal -Expected 0 -Actual (Get-GuestWebSessionList).Count
     }
 
     It 'closes it when a handler asks for a cycle restart' {
         $script:FixtureSequence = @{ steps = @(@{ action = 'webFixture'; restart = $true }) }
-        Assert-Throw { Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile 3>$null }
+        Assert-Throw { Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile 3>$null }
         Assert-Equal -Expected 0 -Actual (Get-GuestWebSessionList).Count
     }
 
     It 'leaves it open across a continuation call' {
         $script:FixtureSequence = @{ steps = @(@{ action = 'webFixture' }) }
-        $null = Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -Continuation
+        $null = Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile -Continuation
         $entry = Get-GuestWebSession -VMName never-a-real-vm
         Assert-NotNull $entry 'a continuation call leaves the session to its caller'
         Assert-StringEqual -Expected 'open' -Actual $entry.State
@@ -1128,7 +1128,7 @@ Describe 'a web session ends with its sequence' {
         $other = Open-GuestWebSession -VMName other-vm -GuestKey guest.ubuntu.server.26 -OwnerID other 6>$null
         Assert-True $other.Ok
         $script:FixtureSequence = @{ steps = @(@{ action = 'webFixture' }) }
-        $null = Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile
+        $null = Invoke-Sequence -HostPlatform host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile
         Assert-True ([object]::ReferenceEquals((Get-GuestWebSession -VMName other-vm), $other.Session)) 'the other owner''s session is still there'
         Assert-Null (Get-GuestWebSession -VMName never-a-real-vm)
         $null = Close-GuestWebSession -All -Reason 'sequence-end'
@@ -1154,7 +1154,7 @@ Describe 'a web session ends before its guest does' {
                 $script:GuestStub.Words.Add('state')
                 return $script:GuestStub.State
             }
-            function Stop-VM {
+            function Stop-YurunaVM {
                 [CmdletBinding(SupportsShouldProcess)]
                 param([string]$VMName, [switch]$Force, [int]$ShutdownTimeoutSeconds, [switch]$NoForce)
                 $null = $Force, $ShutdownTimeoutSeconds, $NoForce
@@ -1163,7 +1163,7 @@ Describe 'a web session ends before its guest does' {
                 $script:GuestStub.State = 'stopped'
                 return $true
             }
-            function Stop-VMForce {
+            function Stop-YurunaVMForce {
                 [CmdletBinding(SupportsShouldProcess)]
                 param([string]$VMName, [int]$StopTimeoutSeconds)
                 $null = $StopTimeoutSeconds
@@ -1172,7 +1172,7 @@ Describe 'a web session ends before its guest does' {
                 $script:GuestStub.State = 'stopped'
                 return $true
             }
-            function Start-VM {
+            function Start-YurunaVM {
                 [CmdletBinding(SupportsShouldProcess)]
                 [OutputType([hashtable])]
                 param([string]$VMName)
@@ -1212,16 +1212,16 @@ Describe 'a web session ends before its guest does' {
                 return $true
             }
             function Test-SnapshotManifestMatch {
-                param([string]$VMName, [string]$SnapshotID, [string]$HostType)
-                $null = $VMName, $SnapshotID, $HostType
+                param([string]$VMName, [string]$SnapshotID, [string]$HostPlatform)
+                $null = $VMName, $SnapshotID, $HostPlatform
                 $script:GuestStub.Words.Add('manifest-check')
                 return @{ Status = 'match' }
             }
             function Write-SnapshotManifest {
                 [CmdletBinding(SupportsShouldProcess)]
                 [OutputType([string])]
-                param([string]$VMName, [string]$SnapshotID, [string]$HostType, [hashtable]$Extra)
-                $null = $HostType, $Extra
+                param([string]$VMName, [string]$SnapshotID, [string]$HostPlatform, [hashtable]$Extra)
+                $null = $HostPlatform, $Extra
                 if (-not $PSCmdlet.ShouldProcess("$VMName/$SnapshotID", 'stub manifest write')) { return '' }
                 $script:GuestStub.Words.Add('manifest')
                 return 'manifest.json'
@@ -1239,8 +1239,8 @@ Describe 'a web session ends before its guest does' {
     BeforeEach { $script:GuestStub.Words.Clear() }
 
     It 'closes the session before <Place>' -ForEach @(
-        @{ Place = 'the stopVm request'; Verb = 'stopVm'; State = 'running'; StepId = ''; Word = 'web:test-vm:vm-stop'; Before = 'stop'; First = $false }
-        @{ Place = 'the startVm boundary'; Verb = 'startVm'; State = 'stopped'; StepId = ''; Word = 'web:test-vm:vm-stop'; Before = 'start'; First = $true }
+        @{ Place = 'the stopVM request'; Verb = 'stopVM'; State = 'running'; StepId = ''; Word = 'web:test-vm:vm-stop'; Before = 'stop'; First = $false }
+        @{ Place = 'the startVM boundary'; Verb = 'startVM'; State = 'stopped'; StepId = ''; Word = 'web:test-vm:vm-stop'; Before = 'start'; First = $true }
         @{ Place = 'the saveDiskSnapshot rename'; Verb = 'saveDiskSnapshot'; State = 'running'; StepId = 'snap1'; Word = 'web:test-vm:vm-rename'; Before = 'save'; First = $false }
         @{ Place = 'the loadDiskSnapshot restore'; Verb = 'loadDiskSnapshot'; State = 'running'; StepId = 'snap1'; Word = 'web:test-vm:vm-restore'; Before = 'restore'; First = $false }
         @{ Place = 'a cold power cycle'; Verb = ''; State = 'running'; StepId = ''; Word = 'web:test-vm:vm-power-cycle'; Before = 'force'; First = $false }
@@ -1249,7 +1249,7 @@ Describe 'a web session ends before its guest does' {
         $step = if ($StepID) { @{ id = $StepID } } else { @{ timeoutSeconds = 1; frameIntervalSeconds = 0 } }
         $context = @{
             Step = $step; StepNum = 3; StepCount = 9; Description = 'web session close fixture'
-            VMName = 'test-vm'; HostType = 'host.ubuntu.kvm'; GuestKey = 'guest.ubuntu.server.26'
+            VMName = 'test-vm'; HostPlatform = 'host.ubuntu.kvm'; GuestKey = 'guest.ubuntu.server.26'
             LogDir = $TestDrive; ScreenshotDir = $TestDrive
             ExpandVariable = { param($v) $v }; Vars = @{}
         }
@@ -1278,7 +1278,7 @@ Describe 'a guest stop without the session module' {
                 $script:BareStub.Words.Add('state')
                 return $script:BareStub.State
             }
-            function Stop-VM {
+            function Stop-YurunaVM {
                 [CmdletBinding(SupportsShouldProcess)]
                 param([string]$VMName, [switch]$Force, [int]$ShutdownTimeoutSeconds, [switch]$NoForce)
                 $null = $Force, $ShutdownTimeoutSeconds, $NoForce
@@ -1287,7 +1287,7 @@ Describe 'a guest stop without the session module' {
                 $script:BareStub.State = 'stopped'
                 return $true
             }
-            function Stop-VMForce {
+            function Stop-YurunaVMForce {
                 [CmdletBinding(SupportsShouldProcess)]
                 param([string]$VMName, [int]$StopTimeoutSeconds)
                 $null = $StopTimeoutSeconds
@@ -1309,11 +1309,11 @@ Describe 'a guest stop without the session module' {
         Assert-Null (Get-Command Close-GuestWebSession -ErrorAction SilentlyContinue)
         $context = @{
             Step = @{ timeoutSeconds = 1; frameIntervalSeconds = 0 }; StepNum = 3; StepCount = 9; Description = 'bare stop fixture'
-            VMName = 'test-vm'; HostType = 'host.ubuntu.kvm'; GuestKey = 'guest.ubuntu.server.26'
+            VMName = 'test-vm'; HostPlatform = 'host.ubuntu.kvm'; GuestKey = 'guest.ubuntu.server.26'
             LogDir = $TestDrive; ScreenshotDir = $TestDrive
             ExpandVariable = { param($v) $v }; Vars = @{}
         }
-        $stopped = & (Get-SequenceAction -Name stopVm).Handler $context 3>$null 6>$null
+        $stopped = & (Get-SequenceAction -Name stopVM).Handler $context 3>$null 6>$null
         Assert-True ($stopped -eq $true) "words: $(@($script:BareStub.Words) -join ',')"
         Assert-False (@($script:BareStub.Words | Where-Object { $_ -like 'web:*' }).Count -gt 0) 'no session close was asked'
     }
@@ -3154,7 +3154,7 @@ Describe 'page verbs' {
         $script:VerbOpened = New-VerbTestEntry -Cdp $null
         $script:VerbFresh = @{ Live = $true; Name = 'fresh'; Page = @{ Url = 'about:blank' } }
         Mock Get-GuestWebSession -ModuleName Test.WebHandler { $script:VerbEntry }
-        Mock Test-GuestWebSession -ModuleName Test.WebHandler { @{ Alive = $true; Code = ''; Detail = '' } }
+        Mock Get-GuestWebSessionStatus -ModuleName Test.WebHandler { @{ Alive = $true; Code = ''; Detail = '' } }
         Mock Open-GuestWebSession -ModuleName Test.WebHandler { @{ Ok = $true; Session = $script:VerbOpened; Kind = ''; Code = ''; Detail = '' } }
         Mock Close-GuestWebSession -ModuleName Test.WebHandler { 1 }
         Mock Connect-WebCdp -ModuleName Test.WebHandler { $script:VerbFresh }
@@ -3261,7 +3261,7 @@ Describe 'page verbs' {
         Should -Invoke Open-GuestWebSession -ModuleName Test.WebHandler -Times 1 -Exactly
         Should -Invoke Connect-WebCdp -ModuleName Test.WebHandler -Times 1 -Exactly
 
-        Mock Test-GuestWebSession -ModuleName Test.WebHandler { @{ Alive = $false; Code = 'tunnel-exited'; Detail = '' } }
+        Mock Get-GuestWebSessionStatus -ModuleName Test.WebHandler { @{ Alive = $false; Code = 'tunnel-exited'; Detail = '' } }
         Assert-True (& $handler (New-WebTestContext -Step $step)) 'a dead session is opened again'
         Should -Invoke Open-GuestWebSession -ModuleName Test.WebHandler -Times 2 -Exactly
     }
@@ -3338,7 +3338,7 @@ Describe 'page verbs' {
         Assert-StringEqual -Expected 'network_timeout' -Actual ([string]$slot.failureClass)
         Assert-StringEqual -Expected 'socket closed' -Actual ([string]$slot.detail)
         Should -Invoke Close-GuestWebSession -ModuleName Test.WebHandler -Times 1 -Exactly -ParameterFilter { $Reason -ceq 'web-transport' -and $VMName -ceq 'fixture-vm' }
-        Mock Test-GuestWebSession -ModuleName Test.WebHandler { @{ Alive = $false; Code = 'browser-exited'; Detail = 'exit 70' } }
+        Mock Get-GuestWebSessionStatus -ModuleName Test.WebHandler { @{ Alive = $false; Code = 'browser-exited'; Detail = 'exit 70' } }
         Assert-False (& $handler (New-WebTestContext -Step $step)) 'the step fails again'
         Assert-True ([string](Get-SequenceFailureState).StepWebFailure.detail).StartsWith('browser exited: ', [StringComparison]::Ordinal) 'the detail names the exited browser'
     }
@@ -3796,7 +3796,7 @@ workload:
     BeforeEach {
         $script:CaseEntry = $null
         Mock Get-GuestWebSession -ModuleName Test.WebHandler { $script:CaseEntry }
-        Mock Test-GuestWebSession -ModuleName Test.WebHandler { @{ Alive = $true; Code = ''; Detail = '' } }
+        Mock Get-GuestWebSessionStatus -ModuleName Test.WebHandler { @{ Alive = $true; Code = ''; Detail = '' } }
         Mock Close-GuestWebSession -ModuleName Test.WebHandler { 1 }
     }
 
@@ -3924,7 +3924,7 @@ Import-Module '$module' -Force -Global -DisableNameChecking
         $context = New-WebTestContext -Step $step
         Assert-False (& (Get-SequenceAction -Name 'webFill').Handler $context) 'the fill whose value reads back changed fails'
         (Get-SequenceFailureState).LastFailedAction = 'webFill'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:FillSequencePath -LogDir $TestDrive -TotalSteps 1
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:FillSequencePath -LogDir $TestDrive -TotalSteps 1
         $fileJson = $r.File | ConvertTo-Json -Depth 12
         $eventJson = $r.Event | ConvertTo-Json -Depth 12
         Assert-Match -Pattern 'value differs' -Actual $fileJson
@@ -3945,7 +3945,7 @@ Import-Module '$module' -Force -Global -DisableNameChecking
         $step = [ordered]@{ action = 'webFill'; role = 'textbox'; name = 'Name'; text = $value; timeoutSeconds = 30 }
         Assert-False (& (Get-SequenceAction -Name 'webFill').Handler (New-WebTestContext -Step $step)) 'the fill whose value reads back changed fails'
         (Get-SequenceFailureState).LastFailedAction = 'webFill'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:FillSequencePath -LogDir $TestDrive -TotalSteps 1
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:FillSequencePath -LogDir $TestDrive -TotalSteps 1
         Assert-True ([string]$r.File.context.causeDetail.web.detail).StartsWith('value differs', [StringComparison]::Ordinal) 'the account says the value differs'
         Assert-False ($r.File | ConvertTo-Json -Depth 12).Contains($value) 'the record file holds no typed value'
         Assert-False ($r.Event | ConvertTo-Json -Depth 12).Contains($value) 'the event holds no typed value'

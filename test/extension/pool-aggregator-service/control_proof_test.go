@@ -17,7 +17,7 @@ import (
 )
 
 // TestMintControlProofGolden pins the cross-language control-proof format. The vector is
-// shared with Test.ConfigServiceSync\Get-YurunaControlProof (PowerShell): the same token +
+// shared with Test.HostConfigSync\Get-YurunaControlProof (PowerShell): the same token +
 // expiry must yield the same wire string on both sides, or a Grafana-minted proof would
 // never validate on the host. If this fails, the Go mint and the PowerShell verify have
 // drifted (HMAC key/data, base64 flavor, or the "<expiry>.<proof>" framing).
@@ -96,7 +96,7 @@ func TestVerifyControlProofRefusesAnUnboundProof(t *testing.T) {
 		}
 	}
 	s := newPoolState("default", 8080)
-	s.authToken = proofToken
+	s.internalAuthenticationKey = proofToken
 	for _, body := range []string{
 		`{"proof":` + strconv.Quote(unbound) + `}`,
 		`{"proof":` + strconv.Quote(unbound) + `,"audience":"svc-stash-service"}`,
@@ -118,7 +118,7 @@ func postProof(t *testing.T, s *poolState, body string) *httptest.ResponseRecord
 
 func TestControlProofRouteAnswersTheVerdictAndNothingElse(t *testing.T) {
 	s := newPoolState("default", 8080)
-	s.authToken = proofToken
+	s.internalAuthenticationKey = proofToken
 
 	rec := postProof(t, s, `{"proof":`+strconv.Quote(mintControlProof(proofToken, "svc-stash-service", controlProofTTL))+`,"audience":"svc-stash-service"}`)
 	if rec.Code != http.StatusOK {
@@ -140,7 +140,7 @@ func TestControlProofRouteAnswersTheVerdictAndNothingElse(t *testing.T) {
 // a verdict nobody reached.
 func TestControlProofRouteSelfGatesWithoutAToken(t *testing.T) {
 	s := newPoolState("default", 8080)
-	s.authToken = ""
+	s.internalAuthenticationKey = ""
 	if rec := postProof(t, s, `{"proof":"1900000000.AAAA"}`); rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("no internal authentication key = %d, want 503", rec.Code)
 	}
@@ -151,10 +151,10 @@ func TestControlProofRouteSelfGatesWithoutAToken(t *testing.T) {
 // and what it hands over is a proof this daemon will verify.
 func TestGoStashCarriesAVerifiableProofInTheFragment(t *testing.T) {
 	s := newPoolState("default", 8080)
-	s.authToken = proofToken
+	s.internalAuthenticationKey = proofToken
 	hid := "42512149e3dc437ca677a40828382528"
 	s.view().Hosts[hid] = &hostView{
-		HostId:           hid,
+		HostID:           hid,
 		ExtensionTargets: map[string]string{"download-agent-service": "http://10.0.0.9"},
 		LastSeenUnixMs:   time.Now().UnixMilli(),
 	}
@@ -187,7 +187,7 @@ func TestGoStashCarriesNoFragmentWithoutAToken(t *testing.T) {
 	s := newPoolState("default", 8080)
 	hid := "42512149e3dc437ca677a40828382528"
 	s.view().Hosts[hid] = &hostView{
-		HostId:           hid,
+		HostID:           hid,
 		ExtensionTargets: map[string]string{"stash-service": "http://10.0.0.5"},
 		LastSeenUnixMs:   time.Now().UnixMilli(),
 	}
@@ -205,9 +205,9 @@ func TestGoStashCarriesNoFragmentWithoutAToken(t *testing.T) {
 // unlock every host for its lifetime.
 func TestGoHostBindsItsProofToTheHost(t *testing.T) {
 	s := newPoolState("default", 8080)
-	s.authToken = proofToken
+	s.internalAuthenticationKey = proofToken
 	hid := "42512149e3dc437ca677a40828382528"
-	s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: "http://192.0.2.10:8080", CurrentIP: "192.0.2.10", Reachable: true, LastSeenUnixMs: time.Now().UnixMilli()}
+	s.view().Hosts[hid] = &hostView{HostID: hid, BaseURL: "http://192.0.2.10:8080", CurrentIP: "192.0.2.10", Reachable: true, LastSeenUnixMs: time.Now().UnixMilli()}
 	rec := httptest.NewRecorder()
 	s.handleGoHost(rec, httptest.NewRequest(http.MethodGet, "/go/host?host="+hid, nil))
 	_, frag, found := strings.Cut(rec.Header().Get("Location"), "#yctl=")
@@ -229,9 +229,9 @@ func TestGoHostBindsItsProofToTheHost(t *testing.T) {
 // pause and resume routes and nothing else there, and no other host.
 func TestGoHostMintsTheScopeItIsAskedFor(t *testing.T) {
 	s := newPoolState("default", 8080)
-	s.authToken = proofToken
+	s.internalAuthenticationKey = proofToken
 	hid := "42512149e3dc437ca677a40828382528"
-	s.view().Hosts[hid] = &hostView{HostId: hid, BaseURL: "http://192.0.2.10:8080", CurrentIP: "192.0.2.10", Reachable: true, LastSeenUnixMs: time.Now().UnixMilli()}
+	s.view().Hosts[hid] = &hostView{HostID: hid, BaseURL: "http://192.0.2.10:8080", CurrentIP: "192.0.2.10", Reachable: true, LastSeenUnixMs: time.Now().UnixMilli()}
 	rec := httptest.NewRecorder()
 	s.handleGoHost(rec, httptest.NewRequest(http.MethodGet, "/go/host?host="+hid+"&scope=pause", nil))
 	_, frag, found := strings.Cut(rec.Header().Get("Location"), "#yctl=")
@@ -256,7 +256,7 @@ func TestGoHostMintsTheScopeItIsAskedFor(t *testing.T) {
 
 func TestControlProofRouteChecksTheAudienceTheServiceNames(t *testing.T) {
 	s := newPoolState("default", 8080)
-	s.authToken = proofToken
+	s.internalAuthenticationKey = proofToken
 	proof := mintControlProof(proofToken, "svc-stash-service", controlProofTTL)
 	if rec := postProof(t, s, `{"proof":`+strconv.Quote(proof)+`,"audience":"svc-pool-control-service"}`); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("another service's proof = %d, want 401", rec.Code)

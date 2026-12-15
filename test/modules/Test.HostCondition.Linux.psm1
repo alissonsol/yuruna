@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4264541c-67da-418e-bf26-a11eb9662af8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -127,7 +127,7 @@ function Get-LibvirtGroupState {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param([ValidateRange(1, 60)][int]$TimeoutSeconds = 5)
-    $budget = New-YurunaDeadline -TotalMilliseconds ([long]$TimeoutSeconds * 1000)
+    $budget = New-YurunaDeadline -TotalMs ([long]$TimeoutSeconds * 1000)
     $reads = [ordered]@{
         groups = @{ Tool = 'id'; ToolArgument = @('-nG'); CompleteExitCode = @(0) }
         user   = @{ Tool = 'id'; ToolArgument = @('-un'); CompleteExitCode = @(0) }
@@ -246,7 +246,7 @@ function Assert-LinuxHostConditionSet {
         includes libvirt.
     .DESCRIPTION
         Returns $true on non-Linux (the registry only dispatches to
-        this for the matching HostType, but the guard keeps the
+        this for the matching HostPlatform, but the guard keeps the
         function safe to call directly) or when all conditions pass;
         $false with diagnostics on failure. Diagnostics distinguish
         the four common failure modes so the operator gets actionable
@@ -254,16 +254,16 @@ function Assert-LinuxHostConditionSet {
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([string]$HostType)
+    param([string]$HostPlatform)
     $script:HostConditionFailure = $null
-    if ($HostType -ne 'host.ubuntu.kvm') { return $true }
+    if ($HostPlatform -ne 'host.ubuntu.kvm') { return $true }
     # --- REGION: Host clock drift warning
     # See https://yuruna.link/42d38664-001a
     # Warn-only and once per cycle: the repair needs a privilege this process
     # cannot ask for, so a drifted host runs and says so rather than refusing
     # every cycle until an operator notices. First here, unlike the other
     # platforms: the passing virtualization check below returns early.
-    Write-HostClockDriftWarning -HostType $HostType
+    Write-HostClockDriftWarning -HostPlatform $HostPlatform
     # The runner calls Initialize-YurunaHost before invoking this
     # function; that imports host/ubuntu.kvm/modules/Yuruna.Host.psm1
     # for host.ubuntu.kvm, so Assert-Virtualization is in scope here.
@@ -356,7 +356,7 @@ function Test-LinuxHostMinimum {
     .DESCRIPTION
         Lighter than Assert-LinuxHostConditionSet (which also gates
         on libvirtd-active + libvirt-group membership) -- this exists
-        for one-off operator helpers (Remove-OrphanedVMFiles.ps1 etc.)
+        for one-off operator helpers (Remove-OrphanedVMArtifact.ps1 etc.)
         where the libvirtd / group checks would be confusing during
         interactive maintenance run via sudo.
     #>

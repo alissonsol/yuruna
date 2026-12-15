@@ -186,7 +186,7 @@ func New(opts Options) *Client {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		// The same trusted-LAN posture the pool read and the beacon take: a
 		// host service answers plain http, and the aggregator's TLS leaf
-		// is signed by the pool CA that no service VM has a trust-store entry
+		// is signed by the proxy CA that no service guest has a trust-store entry
 		// for, so demanding a verifiable certificate would disable this
 		// outright.
 		Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}}, //nolint:gosec // trusted-LAN; the proof authenticates the CALLER, not the host
@@ -216,7 +216,7 @@ func (e *Error) Error() string {
 // pool operator reading a list of failed members is not left holding a bare
 // 403 per host.
 var reasonText = map[string]string{
-	"host-token-missing":   "the host holds no internal authentication key (enroll it: pwsh test/lab/Set-LabToken.ps1)",
+	"host-token-missing":   "the host holds no internal authentication key (enroll it: pwsh test/lab/Register-LabHost.ps1)",
 	"proof-invalid":        "the host holds a different internal authentication key (re-enroll it against this lab)",
 	"proof-expired":        "the host's clock is behind this service's (fix time sync on the host)",
 	"proof-missing":        "the host received no control proof",
@@ -649,7 +649,7 @@ func (c *Client) ControlStatus(ctx context.Context, baseURL string) (ControlStat
 		return ControlStatus{}, fmt.Errorf("the host's control status could not be read")
 	}
 	var doc struct {
-		HostID string            `json:"hostId"`
+		HostID string            `json:"hostID"`
 		Update *UpdateCapability `json:"update"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {

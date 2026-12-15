@@ -60,24 +60,24 @@ func (s *Server) mcpRegistry() *mcp.Registry {
 		Handler:     mcp.FromRoute(s.handleSession, http.MethodGet, "/api/session"),
 	})
 	imageArgs := json.RawMessage(`{"type":"object","properties":{` +
-		`"hostType":{"type":"string","enum":["windows.hyper-v","ubuntu.kvm","macos.utm"],` +
+		`"hostPlatform":{"type":"string","enum":["windows.hyper-v","ubuntu.kvm","macos.utm"],` +
 		`"description":"the HOST platform that pulled the image, not the guest inside it"},` +
 		`"imageKey":{"type":"string","description":"image key as listed by download_agent_images"},` +
 		`"arch":{"type":"string","description":"amd64 or arm64"},` +
 		`"variant":{"type":"string","description":"stable (default) or daily"}},` +
-		`"required":["hostType","imageKey","arch"],"additionalProperties":false}`)
+		`"required":["hostPlatform","imageKey","arch"],"additionalProperties":false}`)
 	imageTarget := func(verb string) func(json.RawMessage) (string, []byte, error) {
 		return func(args json.RawMessage) (string, []byte, error) {
 			var in struct {
-				HostType, ImageKey, Arch, Variant string
+				HostPlatform, ImageKey, Arch, Variant string
 			}
 			if len(args) > 0 {
 				if err := json.Unmarshal(args, &in); err != nil {
 					return "", nil, &mcp.ReasonError{Reason: "invalid-arguments", Message: "arguments must be an object"}
 				}
 			}
-			if in.HostType == "" || in.ImageKey == "" || in.Arch == "" {
-				return "", nil, &mcp.ReasonError{Reason: "invalid-arguments", Message: "hostType, imageKey and arch are required"}
+			if in.HostPlatform == "" || in.ImageKey == "" || in.Arch == "" {
+				return "", nil, &mcp.ReasonError{Reason: "invalid-arguments", Message: "hostPlatform, imageKey and arch are required"}
 			}
 			// The route has distinct path segments and query values; escaping
 			// each with its own rules keeps inputs from changing route shape.
@@ -89,22 +89,22 @@ func (s *Server) mcpRegistry() *mcp.Registry {
 			if verb != "" {
 				suffix = "/" + verb
 			}
-			return "/api/v1/images/" + url.PathEscape(in.HostType) + "/" + url.PathEscape(in.ImageKey) + suffix + q, nil, nil
+			return "/api/v1/images/" + url.PathEscape(in.HostPlatform) + "/" + url.PathEscape(in.ImageKey) + suffix + q, nil, nil
 		}
 	}
 	reg.MustAdd(mcp.Tool{
 		Name: "download_agent_image",
 		Description: "Read ONE image's record -- its generations, sizes, freshness and verdict -- without pulling the whole catalog. " +
-			"Use download_agent_images to discover the hostType and imageKey pairs that exist.",
+			"Use download_agent_images to discover the hostPlatform and imageKey pairs that exist.",
 		// arch is REQUIRED because imageID() requires it: the route answers 400
 		// without it, and a schema that did not declare it sent every caller
 		// into that 400. variant defaults to stable, matching the route.
 		//
-		// hostType carries an enum rather than an example. ValidateLocation
+		// hostPlatform carries an enum rather than an example. ValidateLocation
 		// accepts exactly these three, and they name the HOST that pulled the
-		// image -- a caller who reads "host type" as the guest inside it picks a
+		// image -- a caller who reads "host platform" as the guest inside it picks a
 		// value that can never validate, and the route's own message ("unknown
-		// hostType") reads like the value was mistyped rather than the wrong
+		// hostPlatform") reads like the value was mistyped rather than the wrong
 		// KIND of name. An enum removes the guess.
 		InputSchema: imageArgs,
 		ReadOnly:    true,
@@ -112,7 +112,7 @@ func (s *Server) mcpRegistry() *mcp.Registry {
 		// r.PathValue, which resolves only for a ROUTED request. Called
 		// directly it saw empty placeholders and refused arguments the caller
 		// had supplied.
-		Handler: mcp.FromPattern("GET /api/v1/images/{hostType}/{imageKey}", s.handleImage, http.MethodGet,
+		Handler: mcp.FromPattern("GET /api/v1/images/{hostPlatform}/{imageKey}", s.handleImage, http.MethodGet,
 			imageTarget("")),
 	})
 
@@ -136,9 +136,9 @@ func (s *Server) mcpRegistry() *mcp.Registry {
 		InputSchema: imageArgs,
 		ReadOnly:    false,
 		Idempotent:  true,
-		Handler:     mcp.FromPattern("POST /api/v1/images/{hostType}/{imageKey}/refresh", s.handleRefresh, http.MethodPost, imageTarget("refresh")),
+		Handler:     mcp.FromPattern("POST /api/v1/images/{hostPlatform}/{imageKey}/refresh", s.handleRefresh, http.MethodPost, imageTarget("refresh")),
 	})
-	if s.imagesMode() != "nas" {
+	if s.imageStorageMode() != "nas" {
 		reg.MustAdd(mcp.Tool{
 			Name: "download_agent_prune_image",
 			Description: "Discard the PREVIOUS generations of one image, keeping the current one. Nothing re-creates a discarded " +
@@ -147,7 +147,7 @@ func (s *Server) mcpRegistry() *mcp.Registry {
 			ReadOnly:    false,
 			Destructive: true,
 			Idempotent:  true,
-			Handler:     mcp.FromPattern("POST /api/v1/images/{hostType}/{imageKey}/prune", s.handlePrune, http.MethodPost, imageTarget("prune")),
+			Handler:     mcp.FromPattern("POST /api/v1/images/{hostPlatform}/{imageKey}/prune", s.handlePrune, http.MethodPost, imageTarget("prune")),
 		})
 	}
 

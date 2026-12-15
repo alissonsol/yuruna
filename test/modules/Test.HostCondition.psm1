@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 421a49fd-aa32-431c-979f-99704a673b48
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,7 +28,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.Registry.psm1') -Force -DisableName
 # Backing store is a New-YurunaRegistry bundle anchored under
 # $global:YurunaHostConditionProviders so the registrations survive
 # -Force re-imports of this facade. Each entry is an [ordered]@{
-#   HostType; Set; Assert; AssertMinimum; RequiresElevation;
+#   HostPlatform; Set; Assert; AssertMinimum; RequiresElevation;
 #   Display; DisplayTeardown; ClockSync; NetworkHealth; MetricsExporter;
 #   Failure
 # } record; everything after RequiresElevation is optional and $null on a
@@ -42,17 +42,17 @@ function Register-HostConditionProvider {
     <#
     .SYNOPSIS
         Bind an (Assert, AssertMinimum, RequiresElevation) record
-        to $HostType in the host-condition registry.
-    .PARAMETER HostType
+        to $HostPlatform in the host-condition registry.
+    .PARAMETER HostPlatform
         Stable host identifier ('host.windows.hyper-v', 'host.macos.utm',
         'host.ubuntu.kvm', or a future plugin's identifier).
     .PARAMETER Assert
         Script block invoked by Assert-HostConditionSet at runtime.
-        Signature: `param([string]$HostType)`. Must return [bool]
+        Signature: `param([string]$HostPlatform)`. Must return [bool]
         and emit Write-Warning / Write-Error for any failed condition.
     .PARAMETER AssertMinimum
         Script block invoked by Test-HostRequirement for one-off
-        operator helpers (Remove-TestVMFiles.ps1 etc.). Lighter than
+        operator helpers (Remove-TestVM.ps1 etc.). Lighter than
         Assert -- the screen-lock / TCC checks belong in Assert, not
         here, because they false-positive during interactive
         maintenance. Signature: `param()`. Returns [bool].
@@ -65,7 +65,7 @@ function Register-HostConditionProvider {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
         Justification = 'Parameters are stored in the registry, not used by this function body.')]
     param(
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][scriptblock]$Assert,
         [Parameter(Mandatory)][scriptblock]$AssertMinimum,
         [bool]$RequiresElevation = $false,
@@ -79,18 +79,18 @@ function Register-HostConditionProvider {
         # stops running tests (e.g. disable the virtual display so a stale
         # one doesn't hang around). Signature: `param()`, returns a status
         # string. $null for hosts that need nothing. Invoked by
-        # Remove-HostDisplay from Remove-TestVMFiles.
+        # Remove-HostDisplay from Remove-TestVM.
         [scriptblock]$DisplayTeardown = $null,
         # Optional "put this host's clock back under NTP discipline".
         # Signature: `param()`, returns @{ Succeeded; Message }. Invoked by
-        # Sync-HostClock from the operator-facing paths only (Test-Config's
+        # Sync-HostClock from the operator-facing paths only (Test-RunnerConfig's
         # offer, Enable-TestAutomation) -- it needs privileges an unattended
         # cycle cannot obtain. $null for a host with no way to discipline
         # its own clock.
         [scriptblock]$ClockSync = $null,
         # Optional "can this host still put a guest on a working network".
-        # Signature: `param([string]$HostType)`, returns the record described
-        # on Test-HostGuestNetworkHealth. Its own slot rather than part of
+        # Signature: `param([string]$HostPlatform)`, returns the record described
+        # on Get-HostGuestNetworkHealth. Its own slot rather than part of
         # Assert: Assert's $false means refuse the cycle, while a host that
         # lost one network path but kept another runs on the one it kept.
         # $null for a host with no way to answer the question.
@@ -103,8 +103,8 @@ function Register-HostConditionProvider {
         # record names the condition instead of pointing at the warnings.
         [scriptblock]$Failure = $null
     )
-    & $script:HostConditionRegistry.Register $HostType ([ordered]@{
-        HostType          = $HostType
+    & $script:HostConditionRegistry.Register $HostPlatform ([ordered]@{
+        HostPlatform          = $HostPlatform
         Assert            = $Assert
         AssertMinimum     = $AssertMinimum
         RequiresElevation = $RequiresElevation
@@ -153,7 +153,7 @@ function Get-HostClockSkew {
         NTP port. Exposed so the epoch/endianness arithmetic can be
         verified against a local responder instead of the public clock.
 
-    .PARAMETER TimeoutMilliseconds
+    .PARAMETER TimeoutMs
         Per-server send/receive timeout.
 
     .OUTPUTS
@@ -164,7 +164,7 @@ function Get-HostClockSkew {
     param(
         [string[]]$TimeServer = @('time.cloudflare.com', 'pool.ntp.org', 'time.windows.com'),
         [int]$Port = 123,
-        [int]$TimeoutMilliseconds = 3000
+        [int]$TimeoutMs = 3000
     )
 
     $ntpEpoch = [datetime]::new(1900, 1, 1, 0, 0, 0, [System.DateTimeKind]::Utc)
@@ -172,8 +172,8 @@ function Get-HostClockSkew {
         $client = $null
         try {
             $client = [System.Net.Sockets.UdpClient]::new()
-            $client.Client.ReceiveTimeout = $TimeoutMilliseconds
-            $client.Client.SendTimeout    = $TimeoutMilliseconds
+            $client.Client.ReceiveTimeout = $TimeoutMs
+            $client.Client.SendTimeout    = $TimeoutMs
             $client.Connect($server, $Port)
             # 0x1B: leap indicator 0, version 3, mode 3 (client). Every
             # other byte of the request stays zero.
@@ -213,16 +213,18 @@ function Get-HostClockSkew {
 # but syncs rarely.
 $script:YurunaMaxHostClockSkewSeconds = 120
 
-function Get-HostClockSkewLimit {
+function Get-HostClockSkewLimitSeconds {
     <#
     .SYNOPSIS
         The skew, in seconds, past which a host clock is reported as drifted.
     .DESCRIPTION
-        Exposed so a second reporting caller (Test-Config) states the same
+        Exposed so a second reporting caller (Test-RunnerConfig) states the same
         number instead of carrying its own copy of it.
     .OUTPUTS
         [int]
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
+        Justification = 'Seconds specifies the unit of one duration.')]
     [CmdletBinding()]
     [OutputType([int])]
     param()
@@ -253,7 +255,7 @@ function Write-HostClockDriftWarning {
         host that refused its own cycles would sit refusing them until an
         operator noticed, trading a degraded cycle for no cycle at all. The
         repair is offered where someone is present to authorize it:
-        test/Test-Config.ps1 and the per-host Enable-TestAutomation.ps1.
+        test/Test-RunnerConfig.ps1 and the per-host Enable-TestAutomation.ps1.
 
         An unmeasurable clock says nothing. A lab with no route to a time
         server is a normal deployment, not a fault to report every cycle.
@@ -264,7 +266,7 @@ function Write-HostClockDriftWarning {
     [CmdletBinding()]
     [OutputType([void])]
     param(
-        [string]$HostType,
+        [string]$HostPlatform,
         [int]$MaxSkewSeconds = $script:YurunaMaxHostClockSkewSeconds
     )
 
@@ -283,7 +285,7 @@ function Write-HostClockDriftWarning {
 
     $offBy     = [math]::Round([math]::Abs($skew), 1)
     $direction = if ($skew -gt 0) { 'ahead of' } else { 'behind' }
-    $hostFolder = ($HostType -replace '^host\.', '')
+    $hostFolder = ($HostPlatform -replace '^host\.', '')
     Write-Warning "========"
     Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_d3aad2200f7522cb' -Arguments @{ offBy = "${offBy}"; direction = "$direction"; maxSkewSeconds = "${MaxSkewSeconds}" })
     Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_fcef8dbc96090ed0')
@@ -294,7 +296,7 @@ function Write-HostClockDriftWarning {
     Write-Warning ""
     Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_85f5b25c31805a2e')
     Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_cbacfa5c4ab203be')
-    Write-Warning "   pwsh test/Test-Config.ps1"
+    Write-Warning "   pwsh test/Test-RunnerConfig.ps1"
     Write-Warning "   pwsh host/$hostFolder/Enable-TestAutomation.ps1"
     Write-Warning "========"
 }
@@ -329,7 +331,7 @@ function Sync-HostClock {
         Operator-facing only: the privileged calls underneath need an
         Administrator shell or a sudo credential the caller must be able to
         obtain, which an unattended runner cannot. Callers are
-        test/Test-Config.ps1 (which asks first, and primes the sudo cache
+        test/Test-RunnerConfig.ps1 (which asks first, and primes the sudo cache
         so the answer is honored) and the per-host Enable-TestAutomation.ps1.
         A running cycle only warns -- see Write-HostClockDriftWarning.
 
@@ -342,19 +344,19 @@ function Sync-HostClock {
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([hashtable])]
-    param([string]$HostType)
+    param([string]$HostPlatform)
 
-    $provider = Get-HostConditionProvider -HostType $HostType
+    $provider = Get-HostConditionProvider -HostPlatform $HostPlatform
     if (-not $provider -or -not $provider.ClockSync) {
-        return @{ Attempted = $false; Succeeded = $false; Message = (Format-YurunaOperatorMessage -Key 'runner.operator_75fb42592a454fa3' -Arguments @{ hostType = "$HostType" }) }
+        return @{ Attempted = $false; Succeeded = $false; Message = (Format-YurunaOperatorMessage -Key 'runner.operator_75fb42592a454fa3' -Arguments @{ hostPlatform = "$HostPlatform" }) }
     }
-    if (-not $PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'runner.operator_853ad81502417c07' -Arguments @{ hostType = "$HostType" }), (Format-YurunaOperatorMessage -Key 'runner.operator_8375949b7591bd50'))) {
+    if (-not $PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'runner.operator_853ad81502417c07' -Arguments @{ hostPlatform = "$HostPlatform" }), (Format-YurunaOperatorMessage -Key 'runner.operator_8375949b7591bd50'))) {
         return @{ Attempted = $false; Succeeded = $false; Message = 'Skipped (WhatIf).' }
     }
     try {
         $result = & $provider.ClockSync
         if ($result -isnot [System.Collections.IDictionary]) {
-            return @{ Attempted = $true; Succeeded = $false; Message = (Format-YurunaOperatorMessage -Key 'runner.operator_d4d5c819090c7922' -Arguments @{ hostType = "$HostType" }) }
+            return @{ Attempted = $true; Succeeded = $false; Message = (Format-YurunaOperatorMessage -Key 'runner.operator_d4d5c819090c7922' -Arguments @{ hostPlatform = "$HostPlatform" }) }
         }
         return @{
             Attempted = $true
@@ -369,19 +371,19 @@ function Sync-HostClock {
 function Get-HostConditionProvider {
     <#
     .SYNOPSIS
-        Look up the provider record for $HostType. Returns the record
+        Look up the provider record for $HostPlatform. Returns the record
         or $null when no provider is registered.
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
-    param([Parameter(Mandatory)][string]$HostType)
-    return (& $script:HostConditionRegistry.Get $HostType)
+    param([Parameter(Mandatory)][string]$HostPlatform)
+    return (& $script:HostConditionRegistry.Get $HostPlatform)
 }
 
 function Get-HostConditionProviderMatrix {
     <#
     .SYNOPSIS
-        Snapshot of every registered provider keyed by HostType. Used by
+        Snapshot of every registered provider keyed by HostPlatform. Used by
         the startup capability matrix to render coverage.
     #>
     [CmdletBinding()]
@@ -418,14 +420,14 @@ Import-Module (Join-Path $PSScriptRoot 'Test.HostCondition.Linux.psm1')   -Globa
 # Self-register each platform by looking up its functions in the global
 # session. Missing functions (a stripped-down install where one
 # platform module was deleted) cause Register-IfAvailable to skip
-# silently; the dispatcher then surfaces an "Unknown host type"
+# silently; the dispatcher then surfaces an "Unknown host platform"
 # warning rather than failing on a torn registration.
 function script:Register-IfAvailable {
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Helper drives Register-HostConditionProvider; the wrapper carries ShouldProcess-equivalent intent at module load.')]
     param(
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)][string]$AssertFn,
         [Parameter(Mandatory)][string]$MinimumFn,
         [bool]$RequiresElevation,
@@ -458,10 +460,10 @@ function script:Register-IfAvailable {
         if (-not (Get-Command -Name $fn -ErrorAction SilentlyContinue)) { $missing += $fn }
     }
     if ($missing.Count -gt 0) {
-        # Write-Warning (not Write-Verbose) so a torn registration -- a known HostType whose
+        # Write-Warning (not Write-Verbose) so a torn registration -- a known HostPlatform whose
         # provider module half-loaded -- is visible at default verbosity instead of silently
-        # skipped (which later surfaces only as "unknown host type, skipping checks" and passes).
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_597096826951b442' -Arguments @{ hostType = "$HostType"; join = "$($missing -join ', ')" })
+        # skipped (which later surfaces only as "unknown host platform, skipping checks" and passes).
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_597096826951b442' -Arguments @{ hostPlatform = "$HostPlatform"; join = "$($missing -join ', ')" })
         return
     }
     # One row per optional capability: the record slot, the function name the
@@ -483,11 +485,11 @@ function script:Register-IfAvailable {
         if (-not $name) { continue }
         $command = Get-Command -Name $name -ErrorAction SilentlyContinue
         if ($command) { $resolved[$slot] = $command.ScriptBlock }
-        else { Write-Verbose "Test.HostCondition: $HostType $wording '$name' not found; skipping that capability." }
+        else { Write-Verbose "Test.HostCondition: $HostPlatform $wording '$name' not found; skipping that capability." }
     }
     # Every optional slot is passed by name, an unresolved one as $null, so the
     # stored record never depends on the defaults of the function that stores it.
-    Register-HostConditionProvider -HostType $HostType `
+    Register-HostConditionProvider -HostPlatform $HostPlatform `
         -Assert          (Get-Command $AssertFn).ScriptBlock `
         -AssertMinimum   (Get-Command $MinimumFn).ScriptBlock `
         -RequiresElevation $RequiresElevation `
@@ -498,7 +500,7 @@ function script:Register-IfAvailable {
         -MetricsExporter $resolved.MetricsExporter `
         -Failure         $resolved.Failure
 }
-Register-IfAvailable -HostType 'host.windows.hyper-v' `
+Register-IfAvailable -HostPlatform 'host.windows.hyper-v' `
     -AssertFn 'Assert-WindowsHostConditionSet' -MinimumFn 'Test-WindowsHostMinimum' `
     -DisplayFn 'Install-YurunaVirtualDisplay' -TeardownFn 'Remove-YurunaVirtualDisplay' `
     -ClockSyncFn 'Sync-WindowsHostClock' `
@@ -506,12 +508,12 @@ Register-IfAvailable -HostType 'host.windows.hyper-v' `
     -MetricsExporterFn 'Initialize-WindowsHostMetricsExporter' `
     -FailureFn 'Get-WindowsHostConditionFailure' `
     -RequiresElevation $true
-Register-IfAvailable -HostType 'host.macos.utm' `
+Register-IfAvailable -HostPlatform 'host.macos.utm' `
     -AssertFn 'Assert-MacHostConditionSet' -MinimumFn 'Test-MacHostMinimum' `
     -ClockSyncFn 'Sync-MacHostClock' `
     -FailureFn 'Get-MacHostConditionFailure' `
     -RequiresElevation $false
-Register-IfAvailable -HostType 'host.ubuntu.kvm' `
+Register-IfAvailable -HostPlatform 'host.ubuntu.kvm' `
     -AssertFn 'Assert-LinuxHostConditionSet' -MinimumFn 'Test-LinuxHostMinimum' `
     -ClockSyncFn 'Sync-LinuxHostClock' `
     -FailureFn 'Get-LinuxHostConditionFailure' `
@@ -521,7 +523,7 @@ function Get-HostConditionVerdict {
     <#
     .SYNOPSIS
         Platform dispatcher: looks up the registered Assert callback for
-        $HostType, invokes it, and returns the verdict with the condition it
+        $HostPlatform, invokes it, and returns the verdict with the condition it
         refused on. Passes when no provider is registered (operator can run
         on an unknown host without a hard failure; the runner's per-step
         gates still apply).
@@ -535,18 +537,18 @@ function Get-HostConditionVerdict {
         [pscustomobject] Passed, Condition, Detail, FailureClass
         ('elevation_required' for the elevation condition, 'unknown'
         otherwise: every other condition is fixed at the host console, and
-        none of them is a class the outer loop may retry unattended) and
+        none of them is a class the outer runner may retry unattended) and
         Message (the failure record's sentence; empty on a pass).
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
-    param([string]$HostType)
-    $provider = Get-HostConditionProvider -HostType $HostType
+    param([string]$HostPlatform)
+    $provider = Get-HostConditionProvider -HostPlatform $HostPlatform
     if (-not $provider) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_8e0ac14bdd8e4f82' -Arguments @{ hostType = "$HostType" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_8e0ac14bdd8e4f82' -Arguments @{ hostPlatform = "$HostPlatform" })
         return [pscustomobject]@{ Passed = $true; Condition = ''; Detail = ''; FailureClass = ''; Message = '' }
     }
-    if ([bool](& $provider.Assert -HostType $HostType)) {
+    if ([bool](& $provider.Assert -HostPlatform $HostPlatform)) {
         return [pscustomobject]@{ Passed = $true; Condition = ''; Detail = ''; FailureClass = ''; Message = '' }
     }
     $failure = $null
@@ -571,11 +573,11 @@ function Assert-HostConditionSet {
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([string]$HostType)
-    return [bool](Get-HostConditionVerdict -HostType $HostType).Passed
+    param([string]$HostPlatform)
+    return [bool](Get-HostConditionVerdict -HostPlatform $HostPlatform).Passed
 }
 
-function Test-HostGuestNetworkHealth {
+function Get-HostGuestNetworkHealth {
     <#
     .SYNOPSIS
         Platform dispatcher: ask the host whether it can still put a guest on
@@ -595,7 +597,7 @@ function Test-HostGuestNetworkHealth {
         'unknown'. Only a provider that positively reports Healthy = $false has
         said anything the caller may act on.
 
-    .PARAMETER HostType
+    .PARAMETER HostPlatform
         Stable host identifier, as registered.
 
     .OUTPUTS
@@ -606,27 +608,27 @@ function Test-HostGuestNetworkHealth {
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param([string]$HostType)
+    param([string]$HostPlatform)
 
     $unevaluated = @{
         Healthy  = $true
         Degraded = $false
         Path     = 'unknown'
         Verdicts = @()
-        Reason   = (Format-YurunaOperatorMessage -Key 'runner.operator_2f49bf98e6a47e09' -Arguments @{ hostType = "$HostType" })
+        Reason   = (Format-YurunaOperatorMessage -Key 'runner.operator_2f49bf98e6a47e09' -Arguments @{ hostPlatform = "$HostPlatform" })
     }
-    $provider = Get-HostConditionProvider -HostType $HostType
+    $provider = Get-HostConditionProvider -HostPlatform $HostPlatform
     if (-not $provider -or -not $provider.NetworkHealth) { return $unevaluated }
 
     $result = $null
     try {
-        $result = & $provider.NetworkHealth -HostType $HostType
+        $result = & $provider.NetworkHealth -HostPlatform $HostPlatform
     } catch {
-        $unevaluated.Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_854c41105dadf897' -Arguments @{ hostType = "$HostType"; message = "$($_.Exception.Message)" })
+        $unevaluated.Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_854c41105dadf897' -Arguments @{ hostPlatform = "$HostPlatform"; message = "$($_.Exception.Message)" })
         return $unevaluated
     }
     if ($result -isnot [System.Collections.IDictionary]) {
-        $unevaluated.Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_f318cb1504904b80' -Arguments @{ hostType = "$HostType" })
+        $unevaluated.Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_f318cb1504904b80' -Arguments @{ hostPlatform = "$HostPlatform" })
         return $unevaluated
     }
     # Copy field by field over the healthy defaults: a provider that omits a
@@ -657,20 +659,20 @@ function Initialize-HostDisplay {
         docs/host-hyperv.md) and is surfaced as a warning.
     #>
     [CmdletBinding()]
-    param([string]$HostType)
-    $provider = Get-HostConditionProvider -HostType $HostType
+    param([string]$HostPlatform)
+    $provider = Get-HostConditionProvider -HostPlatform $HostPlatform
     if (-not $provider -or -not $provider.Display) { return }
     try {
         $status = & $provider.Display
         switch ("$status") {
-            'Activated'     { Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_f9c3345659e997dd' -Arguments @{ hostType = "$HostType" }) }
-            'AlreadyActive' { Write-Verbose "Virtual display already active for '$HostType'." }
-            'Failed'        { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_8f36d24ce01d02c0' -Arguments @{ hostType = "$HostType" }) }
-            'Disabled'      { Write-Verbose "Virtual display disabled for '$HostType' (YURUNA_VIRTUAL_DISPLAY not set to true)." }
-            default         { Write-Verbose "Initialize-HostDisplay ('$HostType'): $status" }
+            'Activated'     { Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_f9c3345659e997dd' -Arguments @{ hostPlatform = "$HostPlatform" }) }
+            'AlreadyActive' { Write-Verbose "Virtual display already active for '$HostPlatform'." }
+            'Failed'        { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_8f36d24ce01d02c0' -Arguments @{ hostPlatform = "$HostPlatform" }) }
+            'Disabled'      { Write-Verbose "Virtual display disabled for '$HostPlatform' (YURUNA_VIRTUAL_DISPLAY not set to true)." }
+            default         { Write-Verbose "Initialize-HostDisplay ('$HostPlatform'): $status" }
         }
     } catch {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_1fee4eeedfc3032d' -Arguments @{ hostType = "$HostType"; message = "$($_.Exception.Message)" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_1fee4eeedfc3032d' -Arguments @{ hostPlatform = "$HostPlatform"; message = "$($_.Exception.Message)" })
     }
 }
 
@@ -689,7 +691,7 @@ function Initialize-HostMetricsExporter {
         one this codebase already keeps.
 
         Deliberately called only after that gate has passed, because the gate is
-        where the privilege is proved. On the one host type that registers a
+        where the privilege is proved. On the one host platform that registers a
         provider here, the gate's first act is Assert-Elevation and a cycle that
         fails it never reaches this line -- so this runs holding Administrator
         rather than asking for it. That is the whole difference between this
@@ -711,14 +713,14 @@ function Initialize-HostMetricsExporter {
         default preference, and a host that just gained -- or just failed to
         gain -- the only record of why it refuses guests is not something to say
         silently.
-    .PARAMETER HostType
+    .PARAMETER HostPlatform
         Stable host identifier, as registered.
     .EXAMPLE
-        Initialize-HostMetricsExporter -HostType 'host.windows.hyper-v'
+        Initialize-HostMetricsExporter -HostPlatform 'host.windows.hyper-v'
     #>
     [CmdletBinding()]
-    param([string]$HostType)
-    $provider = Get-HostConditionProvider -HostType $HostType
+    param([string]$HostPlatform)
+    $provider = Get-HostConditionProvider -HostPlatform $HostPlatform
     if (-not $provider -or -not $provider.MetricsExporter) { return }
     try {
         # The contract is one record. Collecting and taking the last value means
@@ -731,31 +733,31 @@ function Initialize-HostMetricsExporter {
         $reason = if ($outcome) { "$($outcome.Reason)" } else { (Format-YurunaOperatorMessage -Key 'runner.operator_542a80719b62ad31') }
         switch ($status) {
             'Present' {
-                Write-Verbose "Host metrics exporter already present on '$HostType'."
+                Write-Verbose "Host metrics exporter already present on '$HostPlatform'."
             }
             'Installed' {
-                Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_fe5a00f1761237fd' -Arguments @{ hostType = "$HostType" }) -InformationAction Continue
+                Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_fe5a00f1761237fd' -Arguments @{ hostPlatform = "$HostPlatform" }) -InformationAction Continue
             }
             'Throttled' {
-                Write-Verbose "Host metrics: exporter install on '$HostType' is waiting out the interval a failed attempt bought ($reason)."
+                Write-Verbose "Host metrics: exporter install on '$HostPlatform' is waiting out the interval a failed attempt bought ($reason)."
             }
             'Unavailable' {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_b9e2148c39eb8ff7' -Arguments @{ hostType = "$HostType"; reason = "$reason" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_b9e2148c39eb8ff7' -Arguments @{ hostPlatform = "$HostPlatform"; reason = "$reason" })
             }
             'Failed' {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_0318b2a4ceda85be' -Arguments @{ hostType = "$HostType"; reason = "$reason" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_0318b2a4ceda85be' -Arguments @{ hostPlatform = "$HostPlatform"; reason = "$reason" })
             }
             'Skipped' {
-                Write-Verbose "Host metrics: exporter convergence skipped on '$HostType' ($reason)."
+                Write-Verbose "Host metrics: exporter convergence skipped on '$HostPlatform' ($reason)."
             }
             default {
-                Write-Verbose "Initialize-HostMetricsExporter ('$HostType'): $status -- $reason"
+                Write-Verbose "Initialize-HostMetricsExporter ('$HostPlatform'): $status -- $reason"
             }
         }
     } catch {
         # Reached only if a provider throws past its own guard. Still a warning:
         # the contract this dispatcher owes the cycle is that it cannot fail it.
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_25d5ba063fd07cd5' -Arguments @{ hostType = "$HostType"; message = "$($_.Exception.Message)" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_25d5ba063fd07cd5' -Arguments @{ hostPlatform = "$HostPlatform"; message = "$($_.Exception.Message)" })
     }
 }
 
@@ -772,31 +774,31 @@ function Remove-HostDisplay {
         virtual display is present. No-op when the provider registers no
         DisplayTeardown callback (macOS/Linux, or an unknown host). Never throws
         -- a teardown failure during cleanup must not abort the caller; it
-        degrades to a warning. Invoked by Remove-TestVMFiles.
+        degrades to a warning. Invoked by Remove-TestVM.
     #>
     [CmdletBinding(SupportsShouldProcess)]
-    param([string]$HostType)
-    $provider = Get-HostConditionProvider -HostType $HostType
+    param([string]$HostPlatform)
+    $provider = Get-HostConditionProvider -HostPlatform $HostPlatform
     if (-not $provider -or -not $provider.DisplayTeardown) { return }
-    if (-not $PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'runner.operator_2a1d2326d4df1c6b' -Arguments @{ hostType = "$HostType" }), (Format-YurunaOperatorMessage -Key 'runner.operator_128f4d8dd4b801ba'))) { return }
+    if (-not $PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'runner.operator_2a1d2326d4df1c6b' -Arguments @{ hostPlatform = "$HostPlatform" }), (Format-YurunaOperatorMessage -Key 'runner.operator_128f4d8dd4b801ba'))) { return }
     try {
         $status = & $provider.DisplayTeardown
         switch ("$status") {
-            'Removed'       { Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_f398e5997a59d4e8' -Arguments @{ hostType = "$HostType" }) }
-            'AlreadyAbsent' { Write-Verbose "No virtual display to remove for '$HostType'." }
-            'Failed'        { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_c19cd351b2c3776c' -Arguments @{ hostType = "$HostType" }) }
-            default         { Write-Verbose "Remove-HostDisplay ('$HostType'): $status" }
+            'Removed'       { Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_f398e5997a59d4e8' -Arguments @{ hostPlatform = "$HostPlatform" }) }
+            'AlreadyAbsent' { Write-Verbose "No virtual display to remove for '$HostPlatform'." }
+            'Failed'        { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_c19cd351b2c3776c' -Arguments @{ hostPlatform = "$HostPlatform" }) }
+            default         { Write-Verbose "Remove-HostDisplay ('$HostPlatform'): $status" }
         }
     } catch {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_ecd5d1376e4d1d84' -Arguments @{ hostType = "$HostType"; message = "$($_.Exception.Message)" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_ecd5d1376e4d1d84' -Arguments @{ hostPlatform = "$HostPlatform"; message = "$($_.Exception.Message)" })
     }
 }
 
 Export-ModuleMember -Function `
     Register-HostConditionProvider, Get-HostConditionProvider, Get-HostConditionProviderMatrix, Clear-HostConditionProvider, `
-    Assert-HostConditionSet, Get-HostConditionVerdict, Test-HostGuestNetworkHealth, Initialize-HostDisplay, Remove-HostDisplay, Initialize-HostMetricsExporter, `
-    Get-HostClockSkew, Get-HostClockSkewLimit, Write-HostClockDriftWarning, Reset-HostClockReport, Sync-HostClock, `
-    Assert-ScreenLock, Get-MacScreenLockIssue, Assert-MacUtmLifetime, Get-MacUtmLifetimeIssue, Assert-MacUtmAppData, Test-MacUtmAppDataGrant, Get-MacUtmContainerPreferencePath, Get-MacDisplayScaleProfile, Get-MacDisplayScaleIssue, Initialize-SudoCache, Get-MacHostSettingSudoReason, `
+    Assert-HostConditionSet, Get-HostConditionVerdict, Get-HostGuestNetworkHealth, Initialize-HostDisplay, Remove-HostDisplay, Initialize-HostMetricsExporter, `
+    Get-HostClockSkew, Get-HostClockSkewLimitSeconds, Write-HostClockDriftWarning, Reset-HostClockReport, Sync-HostClock, `
+    Assert-ScreenLock, Get-MacScreenLockIssue, Assert-MacUtmLifetime, Get-MacUtmLifetimeIssue, Assert-MacUtmAppData, Get-MacUtmAppDataGrant, Get-MacUtmContainerPreferencePath, Get-MacDisplayScaleProfile, Get-MacDisplayScaleIssue, Initialize-SudoCache, Get-MacHostSettingSudoReason, `
     Get-MacPmsetGuardList, Set-MacHostConditionSet, Set-MacUtmctlLink, Get-MacUtmctlRemediation, Set-MacScreenLockState, Get-MacScreenLockManualCommand, `
     Get-MacSessionKind, Get-MacTccSubjectName, Get-MacOperatorGrant, Get-MacOperatorGrantState, Get-MacOperatorGrantInstruction, Assert-MacOperatorGrant, Invoke-MacOperatorGrantAssist, `
     Assert-Accessibility, Assert-ScreenRecording, Assert-MacHostConditionSet, Test-MacHostMinimum, Sync-MacHostClock, `

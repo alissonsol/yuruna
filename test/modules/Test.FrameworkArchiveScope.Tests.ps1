@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 428d0026-4579-4914-a98d-4a8df192c465
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,7 +42,7 @@ BeforeAll {
 
     $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
     $script:ProjectRoot = Join-Path (Split-Path -Parent $script:RepoRoot) 'yuruna-project'
-    $script:RuntimePath = Join-Path $script:RepoRoot 'test/service/Invoke-HostServiceRuntime.ps1'
+    $script:RuntimePath = Join-Path $script:RepoRoot 'test/service/Start-HostServiceListener.ps1'
 
     function Confirm-SiblingCheckout {
         param([Parameter(Mandatory)][string]$Path)

@@ -30,7 +30,7 @@ brew install git powershell tesseract openssl qemu wget tmux
 - `git` -- clone the repo.
 - `powershell` -- `pwsh` runs every script under `test/`.
 - `tesseract` -- OCR for [Test.Tesseract.psm1](../../test/modules/Test.Tesseract.psm1).
-- `qemu` -- `qemu-img` for disk image resizing in `Get-Image.ps1`.
+- `qemu` -- `qemu-img` for disk image resizing in `Initialize-GuestImage.ps1`.
 - `openssl` / `wget` -- image-fetch and cloud-init preparation.
 - `tmux` -- the detached session a runner start creates for the host controller, and the
   console of a runner a host update starts. Without it, `screen`, where the Mac has it, holds the
@@ -68,7 +68,7 @@ capture path silently grab whichever QEMU bound 5900 first, so a stale
 VM could hijack a screenshot meant for another. The harness therefore
 derives a unique display number from the VM name:
 
-- Producer: each guest's `New-VM.ps1` imports `Get-VncDisplayForVM`
+- Producer: each guest's `New-GuestVM.ps1` imports `Get-VncDisplayForVM`
   and substitutes `__VNC_DISPLAY__` (10..89, port 5910..5989) into its
   `config.plist.template`.
 - Consumers: `Get-UtmScreenshot` and `Connect-Vnc` (in
@@ -118,7 +118,7 @@ pwsh ./Enable-TestAutomation.ps1
 
 ```
 cd ~/git/yuruna
-pwsh test/Test-Config.ps1
+pwsh test/Test-RunnerConfig.ps1
 $EDITOR config/current/test.config.yml
 ```
 
@@ -150,6 +150,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../README.md)

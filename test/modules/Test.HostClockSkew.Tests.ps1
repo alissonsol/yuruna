@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c5e353-0701-44d3-9ece-c8318df10ad6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     Guard: a host whose clock is not disciplined must say so on every host
-    type, the skew it is judged on must be measured correctly, and the
+    platform, the skew it is judged on must be measured correctly, and the
     repair must stay where a console can authorize it.
 .DESCRIPTION
     Every hypervisor here seeds a guest's clock from the host at power-on.
@@ -53,7 +53,7 @@ BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.CatalogSource.psm1') -DisableNameChecking
 $here      = Split-Path -Parent $PSCommandPath
 $sharedFile = Join-Path $here 'Test.HostCondition.psm1'
-$script:outerLoopFile = Join-Path $here 'Test.RunnerOuterLoop.psm1'
+$script:outerLoopFile = Join-Path $here 'Test.OuterRunner.psm1'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
@@ -115,19 +115,19 @@ $discoveryHere = Split-Path -Parent $PSCommandPath
 
 $discoveryRepoRoot = Split-Path -Parent (Split-Path -Parent $discoveryHere)
 $hostClockCases = @(
-    @{ HostType   = 'host.windows.hyper-v'
+    @{ HostPlatform   = 'host.windows.hyper-v'
        Path       = (Join-Path $discoveryHere 'Test.HostCondition.Windows.psm1')
        EnablePath = (Join-Path $discoveryRepoRoot 'host/windows.hyper-v/Enable-TestAutomation.ps1')
        AssertFn   = 'Assert-WindowsHostConditionSet'
        SetFn      = 'Set-WindowsHostConditionSet'
        SyncFn     = 'Sync-WindowsHostClock' },
-    @{ HostType   = 'host.macos.utm'
+    @{ HostPlatform   = 'host.macos.utm'
        Path       = (Join-Path $discoveryHere 'Test.HostCondition.Mac.psm1')
        EnablePath = (Join-Path $discoveryRepoRoot 'host/macos.utm/Enable-TestAutomation.ps1')
        AssertFn   = 'Assert-MacHostConditionSet'
        SetFn      = 'Set-MacHostConditionSet'
        SyncFn     = 'Sync-MacHostClock' },
-    @{ HostType   = 'host.ubuntu.kvm'
+    @{ HostPlatform   = 'host.ubuntu.kvm'
        Path       = (Join-Path $discoveryHere 'Test.HostCondition.Linux.psm1')
        EnablePath = (Join-Path $discoveryRepoRoot 'host/ubuntu.kvm/Enable-TestAutomation.ps1')
        AssertFn   = 'Assert-LinuxHostConditionSet'
@@ -139,16 +139,16 @@ $hostClockCases = @(
 # than let the per-host guards quietly stop covering that platform.
 foreach ($hostClockCase in $hostClockCases) {
     if (-not (Test-Path -LiteralPath $hostClockCase.Path)) {
-        throw "Host condition module not found for $($hostClockCase.HostType): $($hostClockCase.Path)"
+        throw "Host condition module not found for $($hostClockCase.HostPlatform): $($hostClockCase.Path)"
     }
     if (-not (Test-Path -LiteralPath $hostClockCase.EnablePath)) {
-        throw "Enable-TestAutomation.ps1 not found for $($hostClockCase.HostType): $($hostClockCase.EnablePath)"
+        throw "Enable-TestAutomation.ps1 not found for $($hostClockCase.HostPlatform): $($hostClockCase.EnablePath)"
     }
 }
 
 # Only these two platforms repair the clock through sudo; Windows elevates a
 # different way, so the no-prompt guard below does not apply to it.
-$hostClockSudoCases = @($hostClockCases | Where-Object { $_.HostType -in @('host.macos.utm', 'host.ubuntu.kvm') })
+$hostClockSudoCases = @($hostClockCases | Where-Object { $_.HostPlatform -in @('host.macos.utm', 'host.ubuntu.kvm') })
 
 Describe 'host-clock-skew measurement' {
 
@@ -156,7 +156,7 @@ Describe 'host-clock-skew measurement' {
         $bound = Get-LoopbackUdpListener
         $job   = Get-FakeNtpResponderJob -Listener $bound.Listener -OffsetSeconds 300
         try {
-            $skew = Get-HostClockSkew -TimeServer '127.0.0.1' -Port $bound.Port -TimeoutMilliseconds 5000
+            $skew = Get-HostClockSkew -TimeServer '127.0.0.1' -Port $bound.Port -TimeoutMs 5000
             Assert-True ($null -ne $skew) 'a responding server must yield a measurement'
             # Tolerance covers the round trip and the responder's own scheduling.
             Assert-True ([math]::Abs($skew - 300) -lt 5) "expected ~+300s, got $skew"
@@ -169,7 +169,7 @@ Describe 'host-clock-skew measurement' {
         $bound = Get-LoopbackUdpListener
         $job   = Get-FakeNtpResponderJob -Listener $bound.Listener -OffsetSeconds -300
         try {
-            $skew = Get-HostClockSkew -TimeServer '127.0.0.1' -Port $bound.Port -TimeoutMilliseconds 5000
+            $skew = Get-HostClockSkew -TimeServer '127.0.0.1' -Port $bound.Port -TimeoutMs 5000
             Assert-True ($null -ne $skew) 'a responding server must yield a measurement'
             Assert-True ([math]::Abs($skew + 300) -lt 5) "expected ~-300s, got $skew"
         } finally {
@@ -183,12 +183,12 @@ Describe 'host-clock-skew measurement' {
         # only to learn one nothing is listening on, then release it.
         $bound = Get-LoopbackUdpListener
         $bound.Listener.Dispose()
-        $skew = Get-HostClockSkew -TimeServer '127.0.0.1' -Port $bound.Port -TimeoutMilliseconds 700
+        $skew = Get-HostClockSkew -TimeServer '127.0.0.1' -Port $bound.Port -TimeoutMs 700
         Assert-True ($null -eq $skew) "expected null for an unanswered probe, got '$skew'"
     }
 
     It 'publishes the same limit the report enforces' {
-        $limit = Get-HostClockSkewLimit
+        $limit = Get-HostClockSkewLimitSeconds
         Assert-True ($limit -gt 0) 'the limit must be a positive number of seconds'
         $fn = Get-FunctionAst -Path $sharedFile -Name 'Write-HostClockDriftWarning'
         Assert-True ($fn.Extent.Text -match 'YurunaMaxHostClockSkewSeconds') `
@@ -232,10 +232,10 @@ Describe 'host-clock-skew reporting on a cycle' {
     }
 
     foreach ($case in $hostClockCases) {
-        It "reports a skewed clock once per cycle: $($case.HostType)" -TestCases @(@{
-            HostType = $case.HostType; Path = $case.Path; AssertFn = $case.AssertFn
+        It "reports a skewed clock once per cycle: $($case.HostPlatform)" -TestCases @(@{
+            HostPlatform = $case.HostPlatform; Path = $case.Path; AssertFn = $case.AssertFn
         }) {
-            param([string]$HostType, [string]$Path, [string]$AssertFn)
+            param([string]$HostPlatform, [string]$Path, [string]$AssertFn)
             $fn = Get-FunctionAst -Path $Path -Name $AssertFn
             Assert-True ($null -ne $fn) "$AssertFn must exist"
             $calls = @($fn.FindAll({
@@ -243,13 +243,13 @@ Describe 'host-clock-skew reporting on a cycle' {
                 $n -is [System.Management.Automation.Language.CommandAst] -and
                 $n.GetCommandName() -eq 'Write-HostClockDriftWarning'
             }, $true))
-            Assert-True ($calls.Count -ge 1) "$HostType must consult the shared clock report"
+            Assert-True ($calls.Count -ge 1) "$HostPlatform must consult the shared clock report"
             # A bare statement, never a condition: the clock must not decide
             # whether this host is allowed to run.
             foreach ($call in $calls) {
                 Assert-True ($call.Parent -is [System.Management.Automation.Language.PipelineAst] -and
                              $call.Parent.Parent -is [System.Management.Automation.Language.NamedBlockAst]) `
-                    "$HostType must call the clock report as a statement, not gate on it: $($call.Extent.Text)"
+                    "$HostPlatform must call the clock report as a statement, not gate on it: $($call.Extent.Text)"
             }
         }
     }
@@ -258,7 +258,7 @@ Describe 'host-clock-skew reporting on a cycle' {
 Describe 'host-clock-skew repair' {
 
     foreach ($case in $hostClockCases) {
-        It "can put its own clock back under NTP discipline: $($case.HostType)" -TestCases @(@{
+        It "can put its own clock back under NTP discipline: $($case.HostPlatform)" -TestCases @(@{
             Path = $case.Path; SyncFn = $case.SyncFn
         }) {
             param([string]$Path, [string]$SyncFn)
@@ -275,7 +275,7 @@ Describe 'host-clock-skew repair' {
         $ast = Get-FileAst -Path $sharedFile
         foreach ($case in $Cases) {
             Assert-True ($ast.Extent.Text -match [regex]::Escape($case.SyncFn)) `
-                "$($case.HostType) must register $($case.SyncFn) as its ClockSync capability"
+                "$($case.HostPlatform) must register $($case.SyncFn) as its ClockSync capability"
         }
     }
 
@@ -283,7 +283,7 @@ Describe 'host-clock-skew repair' {
         param($Cases)
         # A sudo prompt in the sync path is a hang, not a failed sync: the
         # runner calls this with no console.
-        Assert-True (@($Cases).Count -eq 2) 'both sudo-based host types must reach this guard'
+        Assert-True (@($Cases).Count -eq 2) 'both sudo-based host platforms must reach this guard'
         foreach ($case in $Cases) {
             $fn = Get-FunctionAst -Path $case.Path -Name $case.SyncFn
             $sudoCalls = @($fn.FindAll({
@@ -291,10 +291,10 @@ Describe 'host-clock-skew repair' {
                 $n -is [System.Management.Automation.Language.CommandAst] -and
                 $n.GetCommandName() -eq 'sudo'
             }, $true))
-            Assert-True ($sudoCalls.Count -ge 1) "$($case.HostType) is expected to need sudo"
+            Assert-True ($sudoCalls.Count -ge 1) "$($case.HostPlatform) is expected to need sudo"
             foreach ($call in $sudoCalls) {
                 Assert-True ($call.Extent.Text -match 'sudo\s+-n\b') `
-                    "$($case.HostType) must call sudo with -n so it can never wait on a prompt: $($call.Extent.Text)"
+                    "$($case.HostPlatform) must call sudo with -n so it can never wait on a prompt: $($call.Extent.Text)"
             }
         }
     }
@@ -322,14 +322,14 @@ Describe 'host-clock-skew repair' {
 
 Describe 'host-clock-skew repair where a console can answer' {
 
-    It 'reports the clock in Test-Config and offers the fix interactively' {
-        $configPath = Join-Path (Split-Path -Parent $here) 'Test-Config.ps1'
+    It 'reports the clock in Test-RunnerConfig and offers the fix interactively' {
+        $configPath = Join-Path (Split-Path -Parent $here) 'Test-RunnerConfig.ps1'
         $ast = Get-FileAst -Path $configPath
         $sections = @($ast.FindAll({ param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Write-Section' }, $true))
         $headings = @($sections | ForEach-Object { Get-CatalogSourceMessage -Source $_.Extent.Text })
-        Assert-True ($headings -ccontains 'Host clock') 'Test-Config must report the host clock'
+        Assert-True ($headings -ccontains 'Host clock') 'Test-RunnerConfig must report the host clock'
         $offer = Get-FunctionAst -Path $configPath -Name 'Invoke-HostClockSyncOffer'
-        Assert-True ($null -ne $offer) 'Test-Config must offer to fix a skewed clock'
+        Assert-True ($null -ne $offer) 'Test-RunnerConfig must offer to fix a skewed clock'
         # The offer is the operator's decision, and the unattended config
         # gate runs this same file -- so it must ask, and only when asked to
         # a console that can answer. The promptability question has one
@@ -386,7 +386,7 @@ Describe 'host-clock-skew repair where a console can answer' {
     }
 
     foreach ($case in $hostClockCases) {
-        It "keeps the durable fix on the operator-facing host-prep path: $($case.HostType)" -TestCases @(@{
+        It "keeps the durable fix on the operator-facing host-prep path: $($case.HostPlatform)" -TestCases @(@{
             Path = $case.Path; EnablePath = $case.EnablePath; SetFn = $case.SetFn; SyncFn = $case.SyncFn
         }) {
             param([string]$Path, [string]$EnablePath, [string]$SetFn, [string]$SyncFn)

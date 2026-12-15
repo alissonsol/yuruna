@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f99a86-84d2-47d2-b799-684a67d03d08
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -63,7 +63,7 @@ function Start-YurunaWindowsInstallerVnc {
     try {
         $keyJob = Start-ThreadJob -ArgumentList $RepoRoot, $VMName, $ready, $startFinished, $keyboardArmed, $cancel,
             $workerState, $KeyDeliveryTimeoutSeconds, $BootKeySeconds, $KeyIntervalMilliseconds -ScriptBlock {
-            param($Repository, $Name, $Ready, $StartFinished, $KeyboardArmed, $Cancel, $State, $DeliverySeconds, $BurstSeconds, $IntervalMilliseconds)
+            param($Repository, $Name, $Ready, $StartFinished, $KeyboardArmed, $Cancel, $State, $DeliverySeconds, $BurstSeconds, $IntervalMs)
             $ErrorActionPreference = 'Stop'
             $transportLoaded = $false
             try {
@@ -100,7 +100,7 @@ function Start-YurunaWindowsInstallerVnc {
                     } catch {
                         Write-Verbose "Boot keyboard for '$Name' is not ready: $($_.Exception.Message)"
                     }
-                    if ($Cancel.Wait($IntervalMilliseconds)) { return }
+                    if ($Cancel.Wait($IntervalMs)) { return }
                 } while ($true)
 
                 [pscustomobject]@{ Success = ($keysSent -gt 0); KeysSent = $keysSent; ElapsedSeconds = [int][Math]::Ceiling($clock.Elapsed.TotalSeconds) }

@@ -70,7 +70,7 @@ func newUPHost(t *testing.T) *upHost {
 		h.mu.Unlock()
 		switch r.URL.Path {
 		case "/control/control-status":
-			doc := `{"ok":true,"hostId":"` + rpHost + `"`
+			doc := `{"ok":true,"hostID":"` + rpHost + `"`
 			if update != "" {
 				doc += `,"update":` + update
 			}
@@ -106,7 +106,7 @@ type upOpts struct {
 func upServer(t *testing.T, host *upHost, o upOpts) (*Server, *httptest.Server) {
 	t.Helper()
 	agg := rpAggregator(t, map[string]string{rpHost: host.srv.URL, rpOtherHost: ""}, "")
-	s := New(ctlConfiguration(rpHost), Options{AggregatorURL: agg.URL, AuthToken: testBearer, Store: o.store,
+	s := New(ctlConfiguration(rpHost), Options{AggregatorURL: agg.URL, InternalAuthenticationKey: testBearer, Store: o.store,
 		OperatorCredential: o.credential, UpdateSigningKey: o.key, UpdateSigningKeyFile: "/etc/yuruna/host-repair/update-signing.key"})
 	srv := httptest.NewServer(s.Handler())
 	t.Cleanup(srv.Close)
@@ -118,7 +118,7 @@ func upConfigured(t *testing.T) upOpts {
 }
 
 func upBody(extra string) string {
-	return `{"hostId":"` + rpHost + `","requestId":"` + rpRequest + `"` + extra + `}`
+	return `{"hostID":"` + rpHost + `","requestId":"` + rpRequest + `"` + extra + `}`
 }
 
 func upGet(t *testing.T, url string) (*http.Response, map[string]any, string) {
@@ -194,11 +194,11 @@ func TestUpdateBodyIsStrictAndRefusesDrain(t *testing.T) {
 		"scope as number":  {upBody(`,"scope":1`), "pool.host_update_scope_invalid", 400},
 		"uppercase commit": {upBody(`,"expectCommit":"ABCDEF1"`), "pool.host_update_commit_invalid", 400},
 		"short commit":     {upBody(`,"expectCommit":"abc"`), "pool.host_update_commit_invalid", 400},
-		"bad host id":      {`{"hostId":"42","requestId":"` + rpRequest + `"}`, "pool.host_repair_host_id_invalid", 400},
-		"no request id":    {`{"hostId":"` + rpHost + `"}`, "pool.host_repair_request_id_invalid", 400},
+		"bad host id":      {`{"hostID":"42","requestId":"` + rpRequest + `"}`, "pool.host_repair_host_id_invalid", 400},
+		"no request id":    {`{"hostID":"` + rpHost + `"}`, "pool.host_repair_request_id_invalid", 400},
 		"trailing garbage": {upBody("") + "x", "pool.host_update_body_invalid", 400},
-		"boolean":          {`{"hostId":true}`, "pool.host_update_body_invalid", 400},
-		"too large":        {`{"hostId":"` + strings.Repeat("a", 4100) + `"}`, "pool.host_update_body_invalid", 413},
+		"boolean":          {`{"hostID":true}`, "pool.host_update_body_invalid", 400},
+		"too large":        {`{"hostID":"` + strings.Repeat("a", 4100) + `"}`, "pool.host_update_body_invalid", 413},
 	}
 	for name, c := range cases {
 		resp, m, _ := rpPost(t, srv.URL+"/api/host/update", c.body, bothCredentials())
@@ -327,7 +327,7 @@ func TestUpdatePrepareMintsAnIdAndSendsNothing(t *testing.T) {
 	host := newUPHost(t)
 	_, srv := upServer(t, host, upConfigured(t))
 	resp, first, _ := upGet(t, srv.URL+"/api/host/update?host="+strings.ToUpper(rpHost)+"&scope=full")
-	if resp.StatusCode != http.StatusOK || first["offer"] != true || first["hostId"] != rpHost || first["scope"] != "full" ||
+	if resp.StatusCode != http.StatusOK || first["offer"] != true || first["hostID"] != rpHost || first["scope"] != "full" ||
 		first["address"] != host.srv.URL || first["drainSeconds"] != float64(hostupdate.DefaultDrainSeconds) {
 		t.Fatalf("prepare: %d %v", resp.StatusCode, first)
 	}

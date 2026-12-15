@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42f9c779-1132-4dfb-9658-60cfc646620d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -131,11 +131,11 @@ function Assert-ExtensionContractCoverage {
     if ($script:ExtensionContractCache.ContainsKey($key) -and $script:ExtensionContractCache[$key] -ceq $stamp) { return $true }
     $contract = Get-Content -Raw $contractFile | ConvertFrom-Yaml -Ordered
     $required = @()
-    if ($contract.Contains('requiredFunction') -and $contract.requiredFunction) {
-        $required = @($contract.requiredFunction)
+    if ($contract.Contains('requiredFunctions') -and $contract.requiredFunctions) {
+        $required = @($contract.requiredFunctions)
     }
     if ($required.Count -eq 0) {
-        Write-Verbose "Contract for area '$Area' declares no requiredFunction entries; skipping coverage check."
+        Write-Verbose "Contract for area '$Area' declares no requiredFunctions entries; skipping coverage check."
         return $true
     }
     $exported = [System.Collections.Generic.HashSet[string]]::new(
@@ -393,8 +393,8 @@ function Import-ConfiguredExtension {
         $addresses = @(Get-ExtensionHostAddress -ExtensionArea 'stash-service')
 .PARAMETER ExtensionArea
     The KIND of service wanted, named by its extension area slug:
-    'stash-service', 'pool-control-service'. Not the hypervisor host type
-    Get-HostType returns ('host.windows.hyper-v') -- unrelated vocabulary.
+    'stash-service', 'pool-control-service'. Not the hypervisor host platform
+    Get-HostPlatform returns ('host.windows.hyper-v') -- unrelated vocabulary.
 .PARAMETER VMName
     VM to ask the host contract about. Defaults to the recorded Syzygy name
     or "yuruna-<ExtensionArea>". Pass '' to skip the
@@ -495,7 +495,7 @@ function Get-ExtensionHostAddress {
                 # nothing about whether the service exists.
                 $poolOutcome = Get-PoolExtensionHostLastOutcome
                 if ($poolOutcome.Outcome -in @('transport-error', 'http-error')) {
-                    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_595d6cba9e408dc2' -Arguments @{ hostType = "$ExtensionArea"; outcome = "$($poolOutcome.Outcome)"; detail = "$($poolOutcome.Detail)" })
+                    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_595d6cba9e408dc2' -Arguments @{ extensionArea = "$ExtensionArea"; outcome = "$($poolOutcome.Outcome)"; detail = "$($poolOutcome.Detail)" })
                 } else {
                     Write-Verbose "Get-ExtensionHostAddress: the pool has no '$ExtensionArea' host ($($poolOutcome.Outcome): $($poolOutcome.Detail))."
                 }

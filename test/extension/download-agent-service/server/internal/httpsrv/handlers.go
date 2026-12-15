@@ -38,20 +38,20 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/hostinfo", s.handleHostInfo)
 	mux.HandleFunc("GET /api/v1/status", s.handleStatus)
 	mux.HandleFunc("GET /api/v1/images", s.handleImages)
-	mux.HandleFunc("GET /api/v1/images/{hostType}/{imageKey}", s.handleImage)
-	mux.HandleFunc("GET /api/v1/images/{hostType}/{imageKey}/file/{generation}", s.handleFile)
+	mux.HandleFunc("GET /api/v1/images/{hostPlatform}/{imageKey}", s.handleImage)
+	mux.HandleFunc("GET /api/v1/images/{hostPlatform}/{imageKey}/file/{generation}", s.handleFile)
 	// ensure is a POST because it may start work, but it is the host's read
 	// path: gating it would make every image fetch need a credential.
-	mux.HandleFunc("POST /api/v1/images/{hostType}/{imageKey}/ensure", s.handleEnsure)
+	mux.HandleFunc("POST /api/v1/images/{hostPlatform}/{imageKey}/ensure", s.handleEnsure)
 	// Diagnostics is a read: environment facts and the last resolver run, the
 	// evidence behind a "family unavailable" answer. What it must NOT do is
 	// start a resolver child -- that is the gated test route below.
 	mux.HandleFunc("GET /api/v1/diagnostics", s.handleDiagnostics)
 
 	// Mutations: lab-token session or internal-auth-key bearer.
-	mux.HandleFunc("POST /api/v1/images/{hostType}/{imageKey}/refresh", s.gate.Require(s.handleRefresh))
-	mux.HandleFunc("POST /api/v1/images/{hostType}/{imageKey}/delete", s.gate.Require(s.handleDelete))
-	mux.HandleFunc("POST /api/v1/images/{hostType}/{imageKey}/prune", s.gate.Require(s.handlePrune))
+	mux.HandleFunc("POST /api/v1/images/{hostPlatform}/{imageKey}/refresh", s.gate.Require(s.handleRefresh))
+	mux.HandleFunc("POST /api/v1/images/{hostPlatform}/{imageKey}/delete", s.gate.Require(s.handleDelete))
+	mux.HandleFunc("POST /api/v1/images/{hostPlatform}/{imageKey}/prune", s.gate.Require(s.handlePrune))
 	// The pool-wide re-verify takes the bearer ALONE: it is an automation route,
 	// and one unlocked phone should not be able to start a download for every
 	// entry in the pool at once.
@@ -101,7 +101,7 @@ func (s *Server) decodeOptional(w http.ResponseWriter, r *http.Request, dst any)
 }
 
 // imageID builds the identity from the path and the query, refusing anything
-// outside the known host types, arches and variants.
+// outside the known host platforms, arches and variants.
 func (s *Server) imageID(w http.ResponseWriter, r *http.Request) (imagestore.ImageID, bool) {
 	q := r.URL.Query()
 	variant := q.Get("variant")
@@ -111,10 +111,10 @@ func (s *Server) imageID(w http.ResponseWriter, r *http.Request) (imagestore.Ima
 		variant = imagestore.VariantStable
 	}
 	id := imagestore.ImageID{
-		HostType: r.PathValue("hostType"),
-		ImageKey: r.PathValue("imageKey"),
-		Arch:     q.Get("arch"),
-		Variant:  variant,
+		HostPlatform: r.PathValue("hostPlatform"),
+		ImageKey:     r.PathValue("imageKey"),
+		Arch:         q.Get("arch"),
+		Variant:      variant,
 	}
 	if id.Arch == "" {
 		s.writeLocalizedError(w, r, http.StatusBadRequest, "download.api_arch_query_parameter_is_required_amd64_or_arm64", "", nil)
@@ -144,9 +144,9 @@ func (s *Server) record(action string, id imagestore.ImageID, outcome, detail st
 	}
 	now := time.Now()
 	s.state.Record(now, state.AuditEntry{
-		AtUTC:    now.UTC().Format(time.RFC3339),
-		Action:   action,
-		HostType: id.HostType, ImageKey: id.ImageKey, Arch: id.Arch, Variant: id.Variant,
+		AtUTC:        now.UTC().Format(time.RFC3339),
+		Action:       action,
+		HostPlatform: id.HostPlatform, ImageKey: id.ImageKey, Arch: id.Arch, Variant: id.Variant,
 		Outcome: outcome, Detail: detail,
 	})
 }
@@ -252,7 +252,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"version":       s.opts.Version,
 		"area":          config.PresenceArea,
 		"aggregatorUrl": s.opts.AggregatorURL,
-		"hostId":        s.opts.HostID,
+		"hostID":        s.opts.HostID,
 		"stateDir":      s.opts.StateDir,
 		"startedAtUtc":  s.started.UTC().Format(time.RFC3339),
 		"uptimeSeconds": int64(time.Since(s.started).Seconds()),
@@ -298,15 +298,15 @@ func (s *Server) handleImage(w http.ResponseWriter, r *http.Request) {
 // starting over.
 //
 // It deliberately does NOT go through imageID: the identity that names bytes is
-// (hostType, imageKey, generation). Every arch/variant of a key shares one
+// (hostPlatform, imageKey, generation). Every arch/variant of a key shares one
 // directory and the artifact is content-named, so demanding an arch here would
 // 400 every fetch of the query-less fileUrl the catalog and ensure hand out.
 func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 	if !s.available(w, r) {
 		return
 	}
-	id := imagestore.ImageID{HostType: r.PathValue("hostType"), ImageKey: r.PathValue("imageKey")}
-	if err := imagestore.ValidateLocation(id.HostType, id.ImageKey); err != nil {
+	id := imagestore.ImageID{HostPlatform: r.PathValue("hostPlatform"), ImageKey: r.PathValue("imageKey")}
+	if err := imagestore.ValidateLocation(id.HostPlatform, id.ImageKey); err != nil {
 		s.writeLocalizedError(w, r, http.StatusBadRequest, "download.api_detail", "", map[string]any{"detail": err.Error()})
 		return
 	}
@@ -367,7 +367,7 @@ func (s *Server) handleEnsure(w http.ResponseWriter, r *http.Request) {
 	if res.Reason != "" {
 		body["reason"] = res.Reason
 	}
-	if mode := s.imagesMode(); mode != "" {
+	if mode := s.imageStorageMode(); mode != "" {
 		body["imageStorageMode"] = mode
 	}
 	if res.BackupEligibleAt != "" {
@@ -379,7 +379,7 @@ func (s *Server) handleEnsure(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, res.HTTPStatus, body)
 }
 
-func (s *Server) imagesMode() string {
+func (s *Server) imageStorageMode() string {
 	if mode, ok := s.images.(interface{ ImagesMode() string }); ok {
 		return mode.ImagesMode()
 	}

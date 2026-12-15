@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4276e020-0628-4d46-8dad-488125045d50
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -94,7 +94,7 @@ function Invoke-ShellDriver {
 }
 
 # Stubs of the kernel's answers for one peer: how `ip -4 route get` resolves
-# it, and what the neighbor table says about the next hop. Every other `ip`
+# it, and what the neighbor cache says about the next hop. Every other `ip`
 # question is answered with a default route so the verdict walks past it.
 function Get-IPStub {
     param([string]$RouteGet, [string]$Neighbor, [string]$Peer, [string]$NextHop)
@@ -329,7 +329,7 @@ echo "RC=$?"
     }
 
     It 'reads the kernel host-unreachable as the ARP that went unanswered' {
-        # Before the connect the neighbor table has no entry; the connect is
+        # Before the connect the neighbor cache has no entry; the connect is
         # what makes the kernel ask, fail, and record FAILED. The stub answers
         # empty until the connect has run, then FAILED.
         $driver = @'
@@ -352,7 +352,7 @@ rm -f "$marker"
         $out = Invoke-ShellDriver -FunctionText (Get-VerdictFunctionText) -Driver $driver
         if ($null -eq $out) { Set-ItResult -Skipped -Because 'bash is not available on this host'; return }
         Assert-True ($out -match 'no ARP reply from 10\.0\.0\.7 \(neighbor FAILED\)') "EHOSTUNREACH on a LAN is the unanswered ARP; output was:`n$out"
-        Assert-True ($out -notmatch 'no route to host') 'the richer verdict must replace the generic one when the neighbor table has the answer'
+        Assert-True ($out -notmatch 'no route to host') 'the richer verdict must replace the generic one when the neighbor cache has the answer'
     }
 }
 
@@ -377,7 +377,7 @@ Describe 'guest-cache-wait: the self report stays inside the captured frame' -Ta
         Assert-True ($out -match 'address: enfixture0 \(no IPv4 address\)') "the first NIC's address line must appear; output was:`n$out"
         Assert-True ($out -match 'address: enfixture1 \(no IPv4 address\) \(\+1 more physical NIC\(s\)\)') 'the third NIC is a count on the second line, not a third line'
         Assert-True ($out -match 'default route: ') 'the default route must be shown'
-        Assert-True ($out -match 'neighbor: no neighbor entry for 198\.51\.100\.7') 'an empty neighbor table must be said, not left blank'
+        Assert-True ($out -match 'neighbor: no neighbor entry for 198\.51\.100\.7') 'an empty neighbor cache must be said, not left blank'
         Assert-True ($out -match 'link: enfixture0 operstate=down carrier=none') 'the first physical NIC carries the link state'
         Assert-True ($out -match 'clock: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z uptime=') 'wall clock and uptime are what expose a clock anomaly'
         $lines = Get-NonEmptyLine $out
@@ -489,7 +489,7 @@ Describe 'guest-cache-wait: the k8s wait loop reports what the guest can see' {
     It 'keeps the cache wording for a refusal, and only for a refusal' {
         $out = Invoke-CacheWait -Verdict 'connection refused by cache.invalid:5000 (host up, nothing listening)'
         if ($null -eq $out) { Set-ItResult -Skipped -Because 'bash is not available on this host'; return }
-        Assert-True ($out -match 'Check that the caching proxy VM is up and zot is serving') "a refusal still points at the cache; output was:`n$out"
+        Assert-True ($out -match 'Check that the cache VM is up and zot is serving') "a refusal still points at the cache; output was:`n$out"
         Assert-True ($out -match 'within 30s \(curl exit 7: could not connect\): connection refused by') 'the exhausted line names the class and the verdict'
         Assert-True ($out -notmatch 'lost its IPv4 path') 'an addressed guest did not lose its path'
         Assert-True ($out -notmatch 'REPAIR')      'a refusal must not re-kick the DHCP client'
@@ -513,7 +513,7 @@ Describe 'guest-cache-wait: the k8s wait loop reports what the guest can see' {
         if ($null -eq $out) { Set-ItResult -Skipped -Because 'bash is not available on this host'; return }
         Assert-True ($out -notmatch 'command not found') "no helper may be assumed; output was:`n$out"
         Assert-True ($out -match 'not answering after \d+s \(curl exit 7: could not connect\) -- curl: \(7\) Failed to connect') 'curl text is the fallback verdict'
-        Assert-True ($out -match 'Check that the caching proxy VM is up and zot is serving') 'with no verdict the cache wording is the fallback'
+        Assert-True ($out -match 'Check that the cache VM is up and zot is serving') 'with no verdict the cache wording is the fallback'
         Assert-True ($out -notmatch 'attempting an address repair') 'no repair primitive means no repair'
         Assert-True ($out -match 'RC=1') 'the exhausted budget still fails the step'
     }

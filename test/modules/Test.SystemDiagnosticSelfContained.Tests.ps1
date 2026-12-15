@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 429aa9e5-4b47-42a5-adc9-b48244e14f6a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -282,7 +282,7 @@ Describe 'standalone diagnostic checkout evidence is independent of its file loc
             Should -BeNullOrEmpty
     }
 
-    It 'rejects filesystem roots and files as evidence roots' {
+    It 'rejects file system roots and files as evidence roots' {
         Resolve-DiagnosticEvidenceRoot -CheckoutRoot ([IO.Path]::GetPathRoot($script:FixtureCheckout)) -ScriptDirectory '' -HomeDirectory '' |
             Should -BeNullOrEmpty
         Resolve-DiagnosticEvidenceRoot -CheckoutRoot (Join-Path $script:FixtureCheckout 'VERSION') -ScriptDirectory '' -HomeDirectory '' |
@@ -517,8 +517,8 @@ Describe 'the script renders what the shared renderer renders' {
         $key = 'automation.operator_634f2762ed20d183'
         $key | Should -BeIn (Get-UsedMessageKey)
         foreach ($case in @(
-                @{ Values = @(7, 'neigh detail'); Bindings = @{ lASTEXITCODE = '0'; join = '1' } },
-                @{ Values = @(1234567, 'x'); Bindings = @{ lASTEXITCODE = '0:N0'; join = '1,-8' } })) {
+                @{ Values = @(7, 'neigh detail'); Bindings = @{ lastExitCode = '0'; join = '1' } },
+                @{ Values = @(1234567, 'x'); Bindings = @{ lastExitCode = '0:N0'; join = '1,-8' } })) {
             $expected = Yuruna.Globalization\Format-YurunaOperatorMessage -Key $key -FormatValues $case.Values -FormatBindings $case.Bindings
             $actual = Format-YurunaOperatorMessage -Key $key -FormatValues $case.Values -FormatBindings $case.Bindings
             $actual | Should -BeExactly $expected

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a4c7d2-1f58-4b93-8c07-5e6d2a91f374
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -38,7 +38,7 @@
     Test.GlobalizationGatesProduct.Tests.ps1, which run this file's setup, so
     the three files run at once.
 
-    Run through tools/_InvokeOneSuite.ps1 and inspect its NUnit result file.
+    Run through tools/Invoke-SingleTestSuite.ps1 and inspect its NUnit result file.
 #>
 
 BeforeAll {
@@ -53,7 +53,7 @@ $script:PowerShell = (Get-Process -ID $PID).Path
 $script:EnabledProductMatrixPassed = $false
 $script:RegistryPath = Join-Path $script:RepoRoot 'globalization/manifests/browser-sources.json'
 $script:Registry = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($script:RegistryPath))
-$script:CrossRepoPath = Join-Path $script:RepoRoot 'tools/Invoke-CrossRepoGate.ps1'
+$script:CrossRepoPath = Join-Path $script:RepoRoot 'tools/Invoke-CrossRepositoryGate.ps1'
 $script:CrossRepoAst = [Management.Automation.Language.Parser]::ParseFile(
     $script:CrossRepoPath, [ref]$null, [ref]$null)
 $script:LintAst = [Management.Automation.Language.Parser]::ParseFile(
@@ -257,7 +257,7 @@ function New-PerfFixture {
         pages = @([ordered]@{ path = 'site/index.html' })
     }
     [IO.File]::WriteAllText($registryPath, (ConvertTo-Json -InputObject $registry -Depth 8))
-    $result = Invoke-Gate -Script 'tools/Invoke-PerfBaseline.ps1' -Arguments @(
+    $result = Invoke-Gate -Script 'tools/Measure-PagePerformance.ps1' -Arguments @(
         '-Root', $root, '-RegistryPath', $registryPath, '-BaselinePath', $baselinePath,
         '-Update', '-Quiet')
     Assert-Equal -Expected 0 -Actual $result.Code -Because $result.Output
@@ -501,7 +501,7 @@ Describe 'one registry names every browser source' {
         # The registry entry alone proves nothing: the gate has to be able to
         # get the bytes back out of the seed and see a real document in them.
         $exported = Join-Path $TestDrive 'provisioned-pages'
-        $run = & pwsh -NoProfile -File (Join-Path $script:RepoRoot 'tools/Export-GeneratedPages.ps1') `
+        $run = & pwsh -NoProfile -File (Join-Path $script:RepoRoot 'tools/Export-GeneratedPage.ps1') `
             -OutputDirectory $exported -Quiet 2>&1 | Out-String
         Assert-Equal -Expected 0 -Actual $LASTEXITCODE -Because $run
         $findings = @()
@@ -696,7 +696,7 @@ Describe 'the shipped surface stays inside its budget' {
     }
 
     It 'measures within the declared tolerances' {
-        $result = Invoke-Gate -Script 'tools/Invoke-PerfBaseline.ps1' -Arguments @('-Quiet')
+        $result = Invoke-Gate -Script 'tools/Measure-PagePerformance.ps1' -Arguments @('-Quiet')
         Assert-Equal -Expected 0 -Actual $result.Code `
             "the shipped surface is outside its recorded budget:`n$($result.Output)"
     }
@@ -724,7 +724,7 @@ Describe 'the shipped surface stays inside its budget' {
         $registry = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($script:RegistryPath))
         $registry.pages = @($registry.pages | Select-Object -Skip 1)
         [IO.File]::WriteAllText($copy, (ConvertTo-Json -InputObject $registry -Depth 12))
-        $result = Invoke-Gate -Script 'tools/Invoke-PerfBaseline.ps1' `
+        $result = Invoke-Gate -Script 'tools/Measure-PagePerformance.ps1' `
             -Arguments @('-Quiet', '-RegistryPath', $copy)
         Assert-Equal -Expected 1 -Actual $result.Code `
             'removing a page row made the measured surface smaller and still passed'
@@ -739,7 +739,7 @@ Describe 'the shipped surface stays inside its budget' {
         $first = $baseline.assets.PSObject.Properties.Name | Select-Object -First 1
         $baseline.assets.PSObject.Properties.Remove($first)
         [IO.File]::WriteAllText($copy, (ConvertTo-Json -InputObject $baseline -Depth 12))
-        $result = Invoke-Gate -Script 'tools/Invoke-PerfBaseline.ps1' `
+        $result = Invoke-Gate -Script 'tools/Measure-PagePerformance.ps1' `
             -Arguments @('-Quiet', '-BaselinePath', $copy)
         Assert-Equal -Expected 1 -Actual $result.Code 'an unbudgeted asset must fail, not print NEW and pass'
         Assert-True ($result.Output -match 'unbudgeted') `
@@ -755,7 +755,7 @@ Describe 'the shipped surface stays inside its budget' {
         $asset.Value.PSObject.Properties.Remove('transferDisposition')
         $page.Value.PSObject.Properties.Remove('disposition')
         [IO.File]::WriteAllText($copy, (ConvertTo-Json -InputObject $baseline -Depth 12))
-        $result = Invoke-Gate -Script 'tools/Invoke-PerfBaseline.ps1' `
+        $result = Invoke-Gate -Script 'tools/Measure-PagePerformance.ps1' `
             -Arguments @('-Quiet', '-BaselinePath', $copy)
         Assert-Equal -Expected 1 -Actual $result.Code `
             'an unclassified page or transfer estimate must not remain release-authoritative'
@@ -769,7 +769,7 @@ Describe 'the shipped surface stays inside its budget' {
         $fixture = New-PerfFixture
         $page = Join-Path $fixture.Root 'site/index.html'
         [IO.File]::AppendAllText($page, '<script>/*' + ('a' * 4096) + '*/</script>')
-        $result = Invoke-Gate -Script 'tools/Invoke-PerfBaseline.ps1' -Arguments @(
+        $result = Invoke-Gate -Script 'tools/Measure-PagePerformance.ps1' -Arguments @(
             '-Root', $fixture.Root, '-RegistryPath', $fixture.Registry,
             '-BaselinePath', $fixture.Baseline, '-Quiet')
         Assert-Equal -Expected 1 -Actual $result.Code `
@@ -783,7 +783,7 @@ Describe 'the shipped surface stays inside its budget' {
         $fixture = New-PerfFixture
         [IO.File]::WriteAllText((Join-Path $fixture.Root 'site/new.html'),
             '<!doctype html><script>var candidate = true;</script>')
-        $result = Invoke-Gate -Script 'tools/Invoke-PerfBaseline.ps1' -Arguments @(
+        $result = Invoke-Gate -Script 'tools/Measure-PagePerformance.ps1' -Arguments @(
             '-Root', $fixture.Root, '-RegistryPath', $fixture.Registry,
             '-BaselinePath', $fixture.Baseline, '-Quiet')
         Assert-Equal -Expected 1 -Actual $result.Code `
@@ -795,7 +795,7 @@ Describe 'the shipped surface stays inside its budget' {
 Describe 'generated pages substitute only the request seam' {
 
     It 'does not install a positive fetch global' {
-        $exporter = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'tools/Export-GeneratedPages.ps1'))
+        $exporter = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'tools/Export-GeneratedPage.ps1'))
         Assert-False ($exporter -match 'window\.fetch\s*=\s*function') `
             'the fixture supplies its own transport, so the export measures the stand-in and not the page'
         Assert-True ($exporter -match 'window\.yurunaRequest\s*=\s*function') `
@@ -804,7 +804,7 @@ Describe 'generated pages substitute only the request seam' {
 
     It 'keeps the production adapter visible in every exported Go page' {
         $output = Join-Path $TestDrive 'generated-pages'
-        $result = & pwsh -NoProfile -File (Join-Path $script:RepoRoot 'tools/Export-GeneratedPages.ps1') `
+        $result = & pwsh -NoProfile -File (Join-Path $script:RepoRoot 'tools/Export-GeneratedPage.ps1') `
             -OutputDirectory $output -Quiet 2>&1 | Out-String
         Assert-Equal -Expected 0 -Actual $LASTEXITCODE -Because $result
         foreach ($name in @('caching-proxy-ui.html', 'caching-proxy-parser-ui.html',
@@ -823,7 +823,7 @@ Describe 'generated pages substitute only the request seam' {
 Describe 'the publisher validates the artifacts it is about to publish' {
 
     It 'exposes changed-domain, full, and release orchestration modes' {
-        $gate = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'tools/Invoke-CrossRepoGate.ps1'))
+        $gate = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'tools/Invoke-CrossRepositoryGate.ps1'))
         foreach ($mode in @('changed-domain', 'full', 'release')) {
             Assert-True ($gate.IndexOf("'$mode'", [StringComparison]::Ordinal) -ge 0) `
                 "the orchestrator has no $mode mode"
@@ -961,7 +961,7 @@ Describe 'the publisher validates the artifacts it is about to publish' {
         $linkMap = Join-Path $TestDrive 'mismatched-pair-link-map.json'
         [IO.File]::WriteAllText($linkMap, '[["fixture-doc","Fixture","https://example.com/fixture"]]')
         $evidence = Join-Path $TestDrive 'cross-repo-evidence.json'
-        $result = Invoke-Gate -Script 'tools/Invoke-CrossRepoGate.ps1' -Arguments @(
+        $result = Invoke-Gate -Script 'tools/Invoke-CrossRepositoryGate.ps1' -Arguments @(
             '-Release', '-ProjectRoot', $project, '-LinkMap', $linkMap,
             '-FrameworkTreeHash', ('0' * 40), '-ProjectTreeHash', ('0' * 40),
             '-EvidencePath', $evidence, '-Quiet')
@@ -1251,8 +1251,8 @@ Describe 'the operator consoles can show every language' {
     It 'every operator entry point sets a UTF-8 console' {
         # A Windows console code page prints Chinese and Hebrew as question
         # marks; the entry points switch the process, never the shared module.
-        foreach ($relative in 'test/Debug-TestSequence.ps1', 'test/Invoke-TestProject.ps1', 'test/New-LocalTestUser.ps1',
-            'test/Remove-TestVMFiles.ps1', 'test/Start-TestRunner.ps1', 'test/Test-CachingProxyService.ps1', 'test/Test-Config.ps1') {
+        foreach ($relative in 'test/Debug-TestSequence.ps1', 'test/Invoke-ProjectCycle.ps1', 'test/New-LocalTestUser.ps1',
+            'test/Remove-TestVM.ps1', 'test/Start-TestRunner.ps1', 'test/Test-CachingProxy.ps1', 'test/Test-RunnerConfig.ps1') {
             $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $script:RepoRoot $relative), [ref]$null, [ref]$null)
             $assignments = @($ast.FindAll({
                         param($node)
@@ -1488,7 +1488,7 @@ exit 3
         $reported | Should -HaveCount 1
         $reported[0].gate | Should -BeExactly 'project-shellcheck'
         $reported[0].state | Should -BeExactly 'not-applicable'
-        $output | Should -Not -Match 'Invoke-CrossRepoGate \[' -Because 'a stage process reports its own rows, not a gate summary'
+        $output | Should -Not -Match 'Invoke-CrossRepositoryGate \[' -Because 'a stage process reports its own rows, not a gate summary'
     }
 
     It 'names each failed amisad.dev case and the first line of its error in the stage row' {
@@ -1503,9 +1503,9 @@ exit 3
         foreach ($path in @((Join-Path $framework 'tools'), (Join-Path $workspace 'amisad.dev/test'), $project)) {
             [void][IO.Directory]::CreateDirectory($path)
         }
-        $gate = Join-Path $framework 'tools/Invoke-CrossRepoGate.ps1'
+        $gate = Join-Path $framework 'tools/Invoke-CrossRepositoryGate.ps1'
         Copy-Item -LiteralPath $script:CrossRepoPath -Destination $gate
-        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/_InvokeOneSuite.ps1') -Destination (Join-Path $framework 'tools/_InvokeOneSuite.ps1')
+        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'tools/Invoke-SingleTestSuite.ps1') -Destination (Join-Path $framework 'tools/Invoke-SingleTestSuite.ps1')
         [IO.File]::WriteAllText((Join-Path $workspace 'amisad.dev/test/AmisAd.Regression.Tests.ps1'), @'
 Describe 'nested fixture' {
     It 'passes' { }
@@ -1569,7 +1569,7 @@ exit 0
             [void][IO.Directory]::CreateDirectory($path)
         }
         $null = & git -C $project init --quiet 2>&1
-        $gate = Join-Path $framework 'tools/Invoke-CrossRepoGate.ps1'
+        $gate = Join-Path $framework 'tools/Invoke-CrossRepositoryGate.ps1'
         Copy-Item -LiteralPath $script:CrossRepoPath -Destination $gate
         [IO.File]::WriteAllText((Join-Path $workspace 'amisad.dev/test/AmisAd.Regression.Tests.ps1'), "Describe 'fixture' { }`n")
         # Each stand-in announces itself and waits for the other. Only a stage
@@ -1588,7 +1588,7 @@ while ([DateTime]::UtcNow -lt $deadline) {{
 }}
 exit 0
 '@
-        [IO.File]::WriteAllText((Join-Path $framework 'tools/_InvokeOneSuite.ps1'), ($standIn -f $workspace, 'amisad', 'translation'))
+        [IO.File]::WriteAllText((Join-Path $framework 'tools/Invoke-SingleTestSuite.ps1'), ($standIn -f $workspace, 'amisad', 'translation'))
         [IO.File]::WriteAllText((Join-Path $framework 'tools/Test-DocTranslation.ps1'), ($standIn -f $workspace, 'translation', 'amisad'))
         $output = & $script:PowerShell -NoProfile -File $gate -ProjectRoot $project -GateThrottleLimit 4 -StageTimeoutSeconds 120 -Quiet 2>&1 | Out-String
         [IO.File]::Exists((Join-Path $workspace 'ready-amisad')) | Should -BeTrue -Because $output
@@ -1604,7 +1604,7 @@ exit 0
             [void][IO.Directory]::CreateDirectory($path)
         }
         $null = & git -C $project init --quiet 2>&1
-        $gate = Join-Path $framework 'tools/Invoke-CrossRepoGate.ps1'
+        $gate = Join-Path $framework 'tools/Invoke-CrossRepositoryGate.ps1'
         Copy-Item -LiteralPath $script:CrossRepoPath -Destination $gate
         # The amisad.dev suite hangs in its stage and the translation check
         # hangs beside it. No other tool exists here, so every other row is
@@ -1612,7 +1612,7 @@ exit 0
         $serialRecord = Join-Path $workspace 'serial.json'
         $poolRecord = Join-Path $workspace 'pool.json'
         [IO.File]::WriteAllText((Join-Path $workspace 'amisad.dev/test/AmisAd.Regression.Tests.ps1'), "Describe 'fixture' { }`n")
-        [IO.File]::WriteAllText((Join-Path $framework 'tools/_InvokeOneSuite.ps1'),
+        [IO.File]::WriteAllText((Join-Path $framework 'tools/Invoke-SingleTestSuite.ps1'),
             ("param([string]`$Suite, [string]`$Xml)`n& '{0}' -Record '{1}'`n" -f $script:HangTool, $serialRecord))
         [IO.File]::WriteAllText((Join-Path $framework 'tools/Test-DocTranslation.ps1'),
             ("param([string]`$ProjectRoot, [switch]`$Quiet)`n& '{0}' -Record '{1}'`n" -f $script:HangTool, $poolRecord))
@@ -1642,10 +1642,10 @@ exit 0
             @($action[0].gates) | Should -Contain 'amisad-tests'
             @($action[0].gates) | Should -Contain 'doc-translation'
             [string]$action[0].action | Should -Match 'StageTimeoutSeconds'
-            $summary = @($output -split "`r?`n" | Where-Object { $_.StartsWith('Invoke-CrossRepoGate [') })
+            $summary = @($output -split "`r?`n" | Where-Object { $_.StartsWith('Invoke-CrossRepositoryGate [') })
             $summary | Should -HaveCount 1 -Because $output
             $counted = [regex]::Match($summary[0],
-                '^Invoke-CrossRepoGate \[changed-domain\]: (\d+) gate\(s\) -- \d+ pass, \d+ fail, \d+ cannot run, \d+ not applicable\.$')
+                '^Invoke-CrossRepositoryGate \[changed-domain\]: (\d+) gate\(s\) -- \d+ pass, \d+ fail, \d+ cannot run, \d+ not applicable\.$')
             $counted.Success | Should -BeTrue -Because $summary[0]
             [int]$counted.Groups[1].Value | Should -Be @($doc.rows).Count
             foreach ($record in @($serialRecord, $poolRecord)) {

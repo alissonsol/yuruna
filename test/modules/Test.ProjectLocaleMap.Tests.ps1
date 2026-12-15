@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a09e37-5c84-4b16-9d72-38ef61c0a4d5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -98,7 +98,7 @@ steps:
     [IO.File]::WriteAllText((Join-Path $root 'test/smoke.yml'), $yaml.Replace("`r`n", "`n") + "`n",
         [Text.UTF8Encoding]::new($false))
     # Every row is an accepted translation of the current English; a case
-    # that needs a machine draft marks one itself.
+    # that needs a machine translation marks one itself.
     $entries = foreach ($field in @(
             @{ Pointer = '/steps/name=smoke/description'; English = 'Website only -- the fastest signal that the lab is healthy.' }
             @{ Pointer = '/steps/name=smoke/displayName'; English = 'Quick smoke test' }
@@ -433,7 +433,7 @@ Describe 'the project publisher validates maps and source hashes' {
         $run = Invoke-MapGate -Root $script:ProjectRoot
         Assert-Equal -Expected 0 -Actual $run.ExitCode "the shipped project map contract is not publishable: $($run.Output)"
         # Every enabled target locale covers the same set of project maps.
-        # Machine drafts count toward delivery just like accepted translations.
+        # Machine translations count toward delivery just like accepted translations.
         $census = [regex]::Match($run.Output, '(\d+) map\(s\), (\d+) translation\(s\), 0 finding')
         Assert-True $census.Success 'the shipped project maps were not inventoried'
         Assert-True ([int]$census.Groups[1].Value -gt 0) 'no project map was inventoried'
@@ -783,7 +783,7 @@ Describe 'production project and operator localization contracts' {
                     $parameter | Should -BeOfType ([Management.Automation.Language.CommandParameterAst])
                     $binding = '$' + $parameter.ParameterName
                     if ($parameter.ParameterName -eq 'EnvironmentErrorKey') {
-                        $sharedFile = if ([IO.Path]::GetFileName($path) -eq 'Get-Image.ps1') { 'Get-UbuntuServerImage.ps1' } else { 'New-UbuntuServerVM.ps1' }
+                        $sharedFile = if ([IO.Path]::GetFileName($path) -eq 'Initialize-GuestImage.ps1') { 'Initialize-UbuntuServerImage.ps1' } else { 'New-UbuntuServerVM.ps1' }
                         $sharedPath = Join-Path (Split-Path (Split-Path $path -Parent) -Parent) ('modules/' + $sharedFile)
                         $shared = [IO.File]::ReadAllText($sharedPath)
                     } else { $shared = $sources[$record.path] }
@@ -857,7 +857,7 @@ Describe 'operator display formats follow the selected locale' {
         Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Globalization.psm1') -DisableNameChecking
         $adapter = Get-Module Yuruna.Globalization
         $priorContext = & $adapter { $script:OperatorContext }
-        $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $here 'Test.RunnerInnerLoop.psm1'), [ref]$null, [ref]$null)
+        $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $here 'Test.InnerRunner.psm1'), [ref]$null, [ref]$null)
         $calls = @($ast.FindAll({ param($node)
                     $node -is [Management.Automation.Language.CommandAst] -and
                     $node.GetCommandName() -eq 'Write-Output' -and
@@ -889,7 +889,7 @@ Describe 'operator display formats follow the selected locale' {
             $text | Should -BeExactly 'Uptime       : 1.3 hours'
             $text | Should -Not -Match '1,3'
             Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -DisableNameChecking
-            $memory = Get-ServiceVMMemoryVerdict -Service @([pscustomobject]@{ Name = 'caching-proxy'; MemoryMb = 4096 }) -HostMemoryMb 32768
+            $memory = Get-ServiceVMMemoryVerdict -Service @([pscustomobject]@{ Name = 'caching-proxy'; MemoryMiB = 4096 }) -HostMemoryMiB 32768
             $memory.Message | Should -Match '32\.0 GB; the 1 service VM this run starts commits 4\.0 GB'
             $memory.Message | Should -Not -Match '32,0|4,0'
 

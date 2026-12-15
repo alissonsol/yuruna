@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42657c1d-d334-49f4-8ac3-79b2e8df3f52
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -29,7 +29,7 @@
       proxy http URL   -- pull-only; the UI reads and every write fails
       ''               -- nothing resolvable; the guest reports why
 
-    Read-CachingProxyServiceState is mocked in module scope so the proxy branch is
+    Read-CachingProxyState is mocked in module scope so the proxy branch is
     exercised without a provisioned lab. The proxy IP is TEST-NET (192.0.2.x,
     RFC 5737) and is never contacted -- this resolver only formats a URL.
 
@@ -38,7 +38,7 @@
 
 BeforeAll {
 $here = Split-Path -Parent $PSCommandPath
-$cachingProxyModule = Join-Path $here 'Test.CachingProxyService.psm1'
+$cachingProxyModule = Join-Path $here 'Test.CachingProxy.psm1'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
@@ -74,7 +74,7 @@ Describe 'Get-PoolConfigurationSeedUrl resolution order' {
     }
 
     Context 'the read-only proxy route yields to the writable pool mount' {
-        # Set-LabToken seeds http://<proxy>/pool-configuration.git into this same key so
+        # Register-LabHost seeds http://<proxy>/pool-configuration.git into this same key so
         # RUNNERS can pull. The daemon COMMITS, and apache serves that route
         # through a plain Alias, so honoring it here hands the service a store
         # every push fails against -- and it stays wrong after the proxy's DHCP
@@ -133,7 +133,7 @@ Describe 'Get-PoolConfigurationSeedUrl resolution order' {
                 -Actual (Get-PoolConfigurationSeedUrl -Config $script:nasConfig -GuestPoolMount '/mnt/custom/')
         }
         It 'prefers the NAS over a reachable proxy' {
-            Mock Read-CachingProxyServiceState -ModuleName Test.CachingProxyService { @{ ipAddress = '192.0.2.10' } }
+            Mock Read-CachingProxyState -ModuleName Test.CachingProxy { @{ ipAddress = '192.0.2.10' } }
             Assert-Equal -Expected '/mnt/yuruna-pool/pool-configuration.git' -Actual (Get-PoolConfigurationSeedUrl -Config $script:nasConfig) `
                 -Because 'a pull-only proxy url must never displace a writable store'
         }
@@ -141,16 +141,16 @@ Describe 'Get-PoolConfigurationSeedUrl resolution order' {
 
     Context 'the proxy url is the last resort' {
         It 'falls back to the read-only http route when no pool storage is configured' {
-            Mock Read-CachingProxyServiceState -ModuleName Test.CachingProxyService { @{ ipAddress = '192.0.2.10' } }
+            Mock Read-CachingProxyState -ModuleName Test.CachingProxy { @{ ipAddress = '192.0.2.10' } }
             Assert-Equal -Expected 'http://192.0.2.10/pool-configuration.git' -Actual (Get-PoolConfigurationSeedUrl -Config @{ pool = @{ configurationRepositoryUrl = '' } })
         }
         It 'accepts the environment override when no state file names a proxy' {
-            Mock Read-CachingProxyServiceState -ModuleName Test.CachingProxyService { $null }
+            Mock Read-CachingProxyState -ModuleName Test.CachingProxy { $null }
             $env:YURUNA_CACHING_PROXY_SERVICE_IP = '192.0.2.11'
             Assert-Equal -Expected 'http://192.0.2.11/pool-configuration.git' -Actual (Get-PoolConfigurationSeedUrl -Config $null)
         }
         It 'refuses an IP carrying whitespace or a quote rather than corrupting the seed line' {
-            Mock Read-CachingProxyServiceState -ModuleName Test.CachingProxyService { @{ ipAddress = "192.0.2.10'" } }
+            Mock Read-CachingProxyState -ModuleName Test.CachingProxy { @{ ipAddress = "192.0.2.10'" } }
             Assert-Equal -Expected '' -Actual (Get-PoolConfigurationSeedUrl -Config $null) `
                 -Because 'the value lands in an unquoted env line the guest sed-extracts'
         }
@@ -158,11 +158,11 @@ Describe 'Get-PoolConfigurationSeedUrl resolution order' {
 
     Context 'nothing resolvable' {
         It 'returns empty so the guest reports the reason instead of guessing' {
-            Mock Read-CachingProxyServiceState -ModuleName Test.CachingProxyService { $null }
+            Mock Read-CachingProxyState -ModuleName Test.CachingProxy { $null }
             Assert-Equal -Expected '' -Actual (Get-PoolConfigurationSeedUrl -Config $null)
         }
         It 'treats a whitespace-only configurationRepositoryUrl as unset' {
-            Mock Read-CachingProxyServiceState -ModuleName Test.CachingProxyService { $null }
+            Mock Read-CachingProxyState -ModuleName Test.CachingProxy { $null }
             Assert-Equal -Expected '' -Actual (Get-PoolConfigurationSeedUrl -Config @{ pool = @{ configurationRepositoryUrl = '   ' } })
         }
     }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42baeedc-3176-482c-b82b-04bd087fb651
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -123,13 +123,13 @@ Describe 'Native calls in the macOS driver are bounded (source)' {
 
     It 'runs no bare helper tool in <Function>' -TestCases @(
         @{ Function = 'Wait-UtmVMPoweredOff' }, @{ Function = 'Set-VncDisplayInBundle' }, @{ Function = 'Set-GuestMacInBundle' },
-        @{ Function = 'Rename-VM' }, @{ Function = 'Get-VncDisplayFromBundle' }, @{ Function = 'Get-ClaimedVncDisplay' },
+        @{ Function = 'Rename-YurunaVM' }, @{ Function = 'Get-VncDisplayFromBundle' }, @{ Function = 'Get-ClaimedVncDisplay' },
         @{ Function = 'Get-UtmBundleNetwork' }, @{ Function = 'Get-UtmBridgedGuestIP' }, @{ Function = 'Resolve-UtmGuestIPByMac' },
-        @{ Function = 'Start-CachingProxyServiceForwarder' }, @{ Function = 'Stop-CachingProxyServiceForwarder' },
-        @{ Function = 'Get-CachingProxyServiceForwarder' }, @{ Function = 'Stop-AllCachingProxyServiceForwarder' },
+        @{ Function = 'Start-CachingProxyForwarder' }, @{ Function = 'Stop-CachingProxyForwarder' },
+        @{ Function = 'Get-CachingProxyForwarder' }, @{ Function = 'Stop-AllCachingProxyForwarder' },
         @{ Function = 'Invoke-MacElevationIfNeeded' }, @{ Function = 'Restore-SudoUserOwnership' },
         @{ Function = 'Stop-UtmDialogWatchdog' }, @{ Function = 'Stop-UtmApplication' }, @{ Function = 'Start-UtmApplication' },
-        @{ Function = 'Get-UtmApplicationState' }, @{ Function = 'Get-VMStateRecord' }, @{ Function = 'Test-VirtualizationResponsive' },
+        @{ Function = 'Get-UtmApplicationState' }, @{ Function = 'Get-VMStateRecord' }, @{ Function = 'Invoke-VirtualizationProbe' },
         @{ Function = 'Get-VMPassiveAddress' }, @{ Function = 'Get-VMPassiveAddressContext' }, @{ Function = 'Get-PortMapTarget' }
     ) {
         param($Function)
@@ -167,17 +167,17 @@ Describe 'Native calls in the macOS driver are bounded (source)' {
     }
 
     It 'never hands a detached launch to the tree-killing runner' {
-        $launch = @($script:DriverAst.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Start-UtmDetachedLaunch' }, $true))[0]
+        $launch = @($script:DriverAst.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Start-DetachedUtmProcess' }, $true))[0]
         Assert-Equal 0 @($launch.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Invoke-BoundedNativeCommand' }, $true)).Count
         Assert-True ($launch.Extent.Text -notmatch '\.Kill\(') 'nothing it started is killed'
-        foreach ($function in @('Start-UtmDialogWatchdog', 'Start-CachingProxyServiceForwarder')) {
+        foreach ($function in @('Start-UtmDialogWatchdog', 'Start-CachingProxyForwarder')) {
             Assert-True ((Get-CommandSite -Ast $script:DriverAst -Name 'Start-Process' -Function $function).Count -ge 1) "$function spawns detached"
             Assert-Equal 0 (Get-CommandSite -Ast $script:DriverAst -Name 'Invoke-BoundedNativeCommand' -Function $function).Count -Because $function
         }
         $openThroughRunner = @(Get-CommandSite -Ast $script:DriverAst -Name 'Invoke-UtmHostTool' | Where-Object { (Get-NamedArgumentText -Command $_ -Parameter 'Tool') -eq "'open'" })
         Assert-Equal 0 $openThroughRunner.Count
         foreach ($function in @('Start-UtmVM', 'Start-UtmApplication')) {
-            Assert-True ((Get-CommandSite -Ast $script:DriverAst -Name 'Start-UtmDetachedLaunch' -Function $function).Count -eq 1) "$function launches through the detached helper"
+            Assert-True ((Get-CommandSite -Ast $script:DriverAst -Name 'Start-DetachedUtmProcess' -Function $function).Count -eq 1) "$function launches through the detached helper"
         }
     }
 }
@@ -222,7 +222,7 @@ Describe 'Invoke-UtmctlLifecycle (host.macos.utm)' {
 
     It 'launches nothing with under one second left' -Tag 'Host:linux,macos' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        $r = Invoke-UtmctlLifecycle -Verb 'start' -VMName 'vm1' -Deadline (New-YurunaDeadline -TotalMilliseconds 400) -Quiet
+        $r = Invoke-UtmctlLifecycle -Verb 'start' -VMName 'vm1' -Deadline (New-YurunaDeadline -TotalMs 400) -Quiet
         Assert-True $r.DeadlineExhausted
         Assert-False $r.Started
         Assert-False $r.OutcomeKnown
@@ -341,7 +341,7 @@ Describe 'UTM service readiness address evidence' {
         }
         $script:ProbeArpLine = '? (192.168.7.160) at 2:90:0:0:0:1 on en0'
         $attempt = @{ Count = 0 }
-        Mock -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -MockWith {
+        Mock -CommandName Get-TcpConnectionOutcome -ModuleName Yuruna.Host -MockWith {
             $attempt.Count++
             if ($attempt.Count -eq 1) { return @{ Outcome = 'refused'; Reachable = $false } }
             return @{ Outcome = 'reachable'; Reachable = $true }
@@ -354,7 +354,7 @@ Describe 'UTM service readiness address evidence' {
         Should -Invoke -CommandName Invoke-UtmctlProbe -ModuleName Yuruna.Host -Times 2 -Exactly -ParameterFilter {
             ($Arguments -join ' ') -eq 'ip-address yuruna-caching-proxy-102' -and $TimeoutSeconds -eq 5 -and $Deadline
         }
-        Should -Invoke -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -Times 2 -Exactly -ParameterFilter {
+        Should -Invoke -CommandName Get-TcpConnectionOutcome -ModuleName Yuruna.Host -Times 2 -Exactly -ParameterFilter {
             $IPAddress -eq '192.168.7.160' -and $Port -eq 3128
         }
     }
@@ -365,13 +365,13 @@ Describe 'UTM service readiness address evidence' {
             @{ Started = $true; TimedOut = $false; ExitCode = 0; StdOut = "192.168.64.4`n192.168.70.5`n192.168.7.102" }
         }
         $script:ProbeArpLine = '? (192.168.7.152) at e6:1:bc:6d:21:cd on en0'
-        Mock -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -MockWith { @{ Outcome = 'reachable'; Reachable = $true } }
+        Mock -CommandName Get-TcpConnectionOutcome -ModuleName Yuruna.Host -MockWith { @{ Outcome = 'reachable'; Reachable = $true } }
         $evidence = $null
         $address = Resolve-UtmGuestIPByMac -PlistPath $script:ProbePlist -SubnetPrefix '192.168.7.' -HostIP '192.168.7.102' `
             -GuestAgentVMName 'yuruna-caching-proxy-102' -ProbePort 3128 -MaxAttempt 1 -ProbeEvidence ([ref]$evidence)
         Assert-StringEqual '192.168.7.152' $address
         Assert-StringEqual 'arp' $evidence.Source
-        Should -Invoke -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -Times 1 -Exactly -ParameterFilter {
+        Should -Invoke -CommandName Get-TcpConnectionOutcome -ModuleName Yuruna.Host -Times 1 -Exactly -ParameterFilter {
             $IPAddress -eq '192.168.7.152' -and $Port -eq 3128
         }
     }
@@ -380,13 +380,13 @@ Describe 'UTM service readiness address evidence' {
         $script:ProbeArpLine = '? (127.0.0.5) at aa:bb:cc:dd:ee:ff on lo0'
         # The fixture already provides every ARP row the sweep can find.
         Mock -CommandName Where-Object -ModuleName Yuruna.Host -MockWith {} -ParameterFilter { "$FilterScript" -like '*"$SubnetPrefix$_" -ne $HostIP*' }
-        Mock -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -MockWith { throw 'A foreign MAC must not be probed.' }
+        Mock -CommandName Get-TcpConnectionOutcome -ModuleName Yuruna.Host -MockWith { throw 'A foreign MAC must not be probed.' }
         $evidence = @{ Address = '127.0.0.7' }
         $address = Resolve-UtmGuestIPByMac -PlistPath $script:ProbePlist -SubnetPrefix '127.0.0.' `
             -ProbePort 3128 -MaxAttempt 1 -ProbeEvidence ([ref]$evidence)
         Assert-Null $address
         Assert-Null $evidence 'evidence from an earlier resolver call is cleared'
-        Should -Invoke -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -Times 0 -Exactly
+        Should -Invoke -CommandName Get-TcpConnectionOutcome -ModuleName Yuruna.Host -Times 0 -Exactly
     }
 
     It 'retains address and TCP evidence when the connection is <Outcome>' -TestCases @(
@@ -397,7 +397,7 @@ Describe 'UTM service readiness address evidence' {
         param($Outcome, $ErrorCode, $ExpectedAddress)
         $script:ProbeArpLine = '? (127.0.0.5) at e6:1:bc:6d:21:cd on lo0'
         $tcpEvidence = @{ Outcome = $Outcome; Reachable = [bool]$ExpectedAddress; SocketErrorCode = $ErrorCode }
-        Mock -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -MockWith { $tcpEvidence }.GetNewClosure()
+        Mock -CommandName Get-TcpConnectionOutcome -ModuleName Yuruna.Host -MockWith { $tcpEvidence }.GetNewClosure()
         $evidence = $null
         $address = Resolve-UtmGuestIPByMac -PlistPath $script:ProbePlist -SubnetPrefix '127.0.0.' `
             -ProbePort 3128 -MaxAttempt 1 -ProbeEvidence ([ref]$evidence)
@@ -405,7 +405,7 @@ Describe 'UTM service readiness address evidence' {
         Assert-StringEqual '127.0.0.5' $evidence.Address
         Assert-StringEqual $Outcome $evidence.TcpOutcome.Outcome
         Assert-StringEqual $ErrorCode $evidence.TcpOutcome.SocketErrorCode
-        Should -Invoke -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -Times 1 -Exactly -ParameterFilter {
+        Should -Invoke -CommandName Get-TcpConnectionOutcome -ModuleName Yuruna.Host -Times 1 -Exactly -ParameterFilter {
             $IPAddress -eq '127.0.0.5' -and $Port -eq 3128 -and $TimeoutMs -eq 500
         }
     }
@@ -440,7 +440,7 @@ Describe 'UTM service readiness address evidence' {
             [pscustomobject]@{ Captured = $true; Reason = 'captured'; Text = $lease }
         }.GetNewClosure()
         $outcome = if ($TcpReady) { 'reachable' } else { 'refused' }
-        Mock -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -MockWith {
+        Mock -CommandName Get-TcpConnectionOutcome -ModuleName Yuruna.Host -MockWith {
             @{ Outcome = $outcome; Reachable = $TcpReady }
         }.GetNewClosure()
 
@@ -452,11 +452,11 @@ Describe 'UTM service readiness address evidence' {
             Assert-StringEqual 'dhcp-lease' $evidence.Source
             Assert-StringEqual $LeaseIP $evidence.Address
             Assert-StringEqual $outcome $evidence.TcpOutcome.Outcome
-            Should -Invoke -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -Times 1 -Exactly -ParameterFilter {
+            Should -Invoke -CommandName Get-TcpConnectionOutcome -ModuleName Yuruna.Host -Times 1 -Exactly -ParameterFilter {
                 $IPAddress -eq '192.168.64.5' -and $Port -eq 3128
             }
         } else {
-            Should -Invoke -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -Times 0 -Exactly
+            Should -Invoke -CommandName Get-TcpConnectionOutcome -ModuleName Yuruna.Host -Times 0 -Exactly
         }
     }
 }
@@ -482,12 +482,12 @@ Describe 'The passive address resolver (host.macos.utm)' -Tag 'Host:linux,macos'
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'yuruna-caching-proxy-service' -Unregistered -WithBundle -Mode 'Shared' -MacAddress $script:GuestMac
         Set-State 'arp.txt' '? (192.168.64.5) at e6:1:bc:6d:21:cd on bridge100 ifscope [ethernet]'
-        $context = Get-VMPassiveAddressContext -Deadline (New-YurunaDeadline -TotalMilliseconds 20000)
+        $context = Get-VMPassiveAddressContext -Deadline (New-YurunaDeadline -TotalMs 20000)
         Assert-StringEqual 'Yuruna.PassiveAddressContext' $context.PSObject.TypeNames[0]
         Assert-StringEqual 'ok' $context.ArpReason
         Assert-StringEqual 'captured' $context.LeaseReason
         Assert-StringEqual $script:GuestMac $context.ArpMap['192.168.64.5']
-        $r = Get-VMPassiveAddress -VMName 'yuruna-caching-proxy-service' -Context $context -Deadline (New-YurunaDeadline -TotalMilliseconds 20000)
+        $r = Get-VMPassiveAddress -VMName 'yuruna-caching-proxy-service' -Context $context -Deadline (New-YurunaDeadline -TotalMs 20000)
         Assert-StringEqual '192.168.64.5' $r.Address
         Assert-StringEqual 'shared-lease' $r.Origin
         Assert-StringEqual 'ok' $r.Reason
@@ -500,8 +500,8 @@ Describe 'The passive address resolver (host.macos.utm)' -Tag 'Host:linux,macos'
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'yuruna-caching-proxy-service' -Unregistered -WithBundle -Mode 'Shared' -MacAddress $script:GuestMac
         Set-State 'arp.txt' '? (192.168.64.9) at aa:bb:cc:dd:ee:ff on bridge100 ifscope [ethernet]'
-        $context = Get-VMPassiveAddressContext -Deadline (New-YurunaDeadline -TotalMilliseconds 20000)
-        $r = Get-VMPassiveAddress -VMName 'yuruna-caching-proxy-service' -Context $context -Deadline (New-YurunaDeadline -TotalMilliseconds 20000)
+        $context = Get-VMPassiveAddressContext -Deadline (New-YurunaDeadline -TotalMs 20000)
+        $r = Get-VMPassiveAddress -VMName 'yuruna-caching-proxy-service' -Context $context -Deadline (New-YurunaDeadline -TotalMs 20000)
         Assert-Null $r.Address 'a DUID-keyed lease is a candidate, not proof'
         Assert-StringEqual 'lease-only' $r.Reason
         Assert-StringEqual 'none' $r.Origin
@@ -514,8 +514,8 @@ Describe 'The passive address resolver (host.macos.utm)' -Tag 'Host:linux,macos'
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'yuruna-stash-service' -Unregistered -WithBundle -Mode 'Bridged' -MacAddress $script:GuestMac
         Set-State 'arp.txt' "? (10.211.55.3) at e6:1:bc:6d:21:cd on bridge101 ifscope [ethernet]`n? (192.168.7.51) at e6:1:bc:6d:21:cd on en0 ifscope [ethernet]"
-        $context = Get-VMPassiveAddressContext -Deadline (New-YurunaDeadline -TotalMilliseconds 20000)
-        $r = Get-VMPassiveAddress -VMName 'yuruna-stash-service' -Context $context -Deadline (New-YurunaDeadline -TotalMilliseconds 20000)
+        $context = Get-VMPassiveAddressContext -Deadline (New-YurunaDeadline -TotalMs 20000)
+        $r = Get-VMPassiveAddress -VMName 'yuruna-stash-service' -Context $context -Deadline (New-YurunaDeadline -TotalMs 20000)
         Assert-StringEqual '192.168.7.51' $r.Address -Because 'the offlink copy of the MAC is not where the guest is'
         Assert-StringEqual 'arp' $r.Origin
         Assert-StringEqual 'Bridged' $r.NetworkMode
@@ -530,9 +530,9 @@ Describe 'The passive address resolver (host.macos.utm)' -Tag 'Host:linux,macos'
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'yuruna-stash-service' -Unregistered -WithBundle -Mode 'Bridged' -MacAddress $script:GuestMac
         Set-State 'arp.txt' $Arp
-        $context = Get-VMPassiveAddressContext -ArpOnly -Deadline (New-YurunaDeadline -TotalMilliseconds 20000)
+        $context = Get-VMPassiveAddressContext -ArpOnly -Deadline (New-YurunaDeadline -TotalMs 20000)
         Assert-StringEqual 'skipped' $context.LeaseReason
-        $r = Get-VMPassiveAddress -VMName 'yuruna-stash-service' -Context $context -Deadline (New-YurunaDeadline -TotalMilliseconds 20000)
+        $r = Get-VMPassiveAddress -VMName 'yuruna-stash-service' -Context $context -Deadline (New-YurunaDeadline -TotalMs 20000)
         Assert-Null $r.Address $Case
         Assert-StringEqual $Reason $r.Reason $Case
         if ($Case -eq 'conflicting row') { Assert-True ($context.ArpConflict -contains '192.168.7.51') 'the conflict is named' }
@@ -540,10 +540,10 @@ Describe 'The passive address resolver (host.macos.utm)' -Tag 'Host:linux,macos'
 
     It 'reports a guest with no bundle as no-bundle' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        $context = Get-VMPassiveAddressContext -Deadline (New-YurunaDeadline -TotalMilliseconds 20000) -ArpLine @() -LeaseText ''
+        $context = Get-VMPassiveAddressContext -Deadline (New-YurunaDeadline -TotalMs 20000) -ArpLine @() -LeaseText ''
         Assert-StringEqual 'injected' $context.ArpReason
         Assert-StringEqual 'injected' $context.LeaseReason
-        $r = Get-VMPassiveAddress -VMName 'no-such-guest' -Context $context -Deadline (New-YurunaDeadline -TotalMilliseconds 20000)
+        $r = Get-VMPassiveAddress -VMName 'no-such-guest' -Context $context -Deadline (New-YurunaDeadline -TotalMs 20000)
         Assert-StringEqual 'no-bundle' $r.Reason
     }
 
@@ -552,13 +552,13 @@ Describe 'The passive address resolver (host.macos.utm)' -Tag 'Host:linux,macos'
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'yuruna-stash-service' -Unregistered -WithBundle -Mode 'Bridged' -MacAddress $script:GuestMac
         Set-State 'arp.mode' 'hang'
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        $table = Get-UtmArpTable -Deadline (New-YurunaDeadline -TotalMilliseconds 2500)
+        $table = Get-UtmArpTable -Deadline (New-YurunaDeadline -TotalMs 2500)
         Assert-True ($sw.Elapsed.TotalSeconds -lt 5) "bounded ($($sw.Elapsed.TotalSeconds) s)"
         Assert-False $table.Captured
         Assert-StringEqual 'timeout' $table.Reason
-        $context = Get-VMPassiveAddressContext -ArpOnly -Deadline (New-YurunaDeadline -TotalMilliseconds 2500)
+        $context = Get-VMPassiveAddressContext -ArpOnly -Deadline (New-YurunaDeadline -TotalMs 2500)
         Assert-StringEqual 'timeout' $context.ArpReason
-        $r = Get-VMPassiveAddress -VMName 'yuruna-stash-service' -Context $context -Deadline (New-YurunaDeadline -TotalMilliseconds 20000)
+        $r = Get-VMPassiveAddress -VMName 'yuruna-stash-service' -Context $context -Deadline (New-YurunaDeadline -TotalMs 20000)
         Assert-StringEqual 'tool-failed' $r.Reason
     }
 
@@ -566,17 +566,17 @@ Describe 'The passive address resolver (host.macos.utm)' -Tag 'Host:linux,macos'
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
         Add-MacUtmFakeVM -FakeHost $script:Fake -Name 'yuruna-stash-service' -Unregistered -WithBundle -Mode 'Bridged' -MacAddress $script:GuestMac
         Set-State 'arp.txt' '? (192.168.7.51) at e6:1:bc:6d:21:cd on en0 ifscope [ethernet]'
-        $context = Get-VMPassiveAddressContext -ArpOnly -Deadline (New-YurunaDeadline -TotalMilliseconds 300)
+        $context = Get-VMPassiveAddressContext -ArpOnly -Deadline (New-YurunaDeadline -TotalMs 300)
         Assert-StringEqual 'deadline-exhausted' $context.ArpReason
         Assert-Equal 0 (Get-Call 'arp').Count -Because 'nothing is launched without a usable second'
-        $r = Get-VMPassiveAddress -VMName 'yuruna-stash-service' -Context $context -Deadline (New-YurunaDeadline -TotalMilliseconds 20000)
+        $r = Get-VMPassiveAddress -VMName 'yuruna-stash-service' -Context $context -Deadline (New-YurunaDeadline -TotalMs 20000)
         Assert-Null $r.Address
         Assert-StringEqual 'deadline-exhausted' $r.Reason
     }
 
     It 'judges on-link from one bounded ifconfig read' {
         if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
-        $evidence = Get-UtmHostSubnetEvidence -Deadline (New-YurunaDeadline -TotalMilliseconds 20000)
+        $evidence = Get-UtmHostSubnetEvidence -Deadline (New-YurunaDeadline -TotalMs 20000)
         Assert-True $evidence.Captured
         Assert-Equal 2 $evidence.Subnet.Count -Because 'loopback is excluded'
         Assert-StringEqual 'onlink' (& $evidence.OnLinkVerdict '192.168.64.77')
@@ -584,7 +584,7 @@ Describe 'The passive address resolver (host.macos.utm)' -Tag 'Host:linux,macos'
         Assert-StringEqual 'offlink' (& $evidence.OnLinkVerdict '10.211.55.3')
         Assert-Equal 1 (Get-Call 'ifconfig').Count
         Set-State 'ifconfig.mode' 'hang'
-        $failed = Get-UtmHostSubnetEvidence -Deadline (New-YurunaDeadline -TotalMilliseconds 2500)
+        $failed = Get-UtmHostSubnetEvidence -Deadline (New-YurunaDeadline -TotalMs 2500)
         Assert-False $failed.Captured
         Assert-StringEqual 'unknown' (& $failed.OnLinkVerdict '192.168.64.77') -Because 'no evidence is never offlink'
     }
@@ -595,7 +595,7 @@ Describe 'The passive address resolver (host.macos.utm)' -Tag 'Host:linux,macos'
         $dir = Join-Path $script:Fake.Home '.yuruna/image/caching-proxy-service'
         $null = New-Item -ItemType Directory -Force -Path $dir
         [IO.File]::WriteAllText((Join-Path $dir 'forwarder.3128.pid'), "900`n")
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 900 -Name 'pwsh' -Command '/usr/local/bin/pwsh -NoProfile -NoLogo -File /x/Start-CachingProxyServiceForwarder.ps1 -CacheIP 192.168.64.5 -Port 3128 -VMPort 3128 -PidFile /x/p -LogFile /x/l'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 900 -Name 'pwsh' -Command '/usr/local/bin/pwsh -NoProfile -NoLogo -File /x/Start-ProxyForwarderWorker.ps1 -CacheIP 192.168.64.5 -Port 3128 -VMPort 3128 -PidFile /x/p -LogFile /x/l'
         $one = @(Get-PortMapTarget)
         Assert-Equal 1 $one.Count
         Assert-StringEqual 'Yuruna.PortMapTarget' $one[0].PSObject.TypeNames[0]
@@ -605,7 +605,7 @@ Describe 'The passive address resolver (host.macos.utm)' -Tag 'Host:linux,macos'
         Assert-True $one[0].OwnerVerified
         Assert-StringEqual 'forwarder-pidfile' $one[0].Origin
         [IO.File]::WriteAllText((Join-Path $dir 'forwarder.8022.pid'), "901`n")
-        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 901 -Name 'pwsh' -Command '/usr/local/bin/pwsh -File /x/Start-CachingProxyServiceForwarder.ps1 -CacheIP 192.168.64.5 -Port 8022 -VMPort 22'
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessID 901 -Name 'pwsh' -Command '/usr/local/bin/pwsh -File /x/Start-ProxyForwarderWorker.ps1 -CacheIP 192.168.64.5 -Port 8022 -VMPort 22'
         [IO.File]::WriteAllText((Join-Path $dir 'forwarder.80.pid'), "902`n")
         $many = @(Get-PortMapTarget)
         Assert-Equal 3 $many.Count

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 421d3153-a504-4156-917e-10ff36bab08d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -213,18 +213,18 @@ Describe 'Get-YurunaGitCredentialArg -- makes GH_TOKEN work for plain git' {
     }
 }
 
-Describe 'Get-YurunaGhCliCredentialArg -- makes a gh CLI login work for plain git' {
+Describe 'Get-GitHubCliCredentialArgument -- makes a gh CLI login work for plain git' {
     # `gh auth login` stores its credential where plain git can't see it (and on
     # Linux git has no default credential store), so a host bootstrapped with
     # `gh repo clone` authenticated the clone and then failed every later
     # fetch/pull. These pin the per-invocation gh helper injection that fixes it.
     It 'returns no args when gh is not on PATH (plain git, unchanged)' {
         Mock -ModuleName Test.HostGit Get-Command { $null } -ParameterFilter { $Name -eq 'gh' }
-        Assert-True (@(Get-YurunaGhCliCredentialArg).Count -eq 0) 'no gh -> no injected credential args'
+        Assert-True (@(Get-GitHubCliCredentialArgument).Count -eq 0) 'no gh -> no injected credential args'
     }
     It 'injects a github.com-scoped gh credential helper when gh is on PATH' {
         Mock -ModuleName Test.HostGit Get-Command { [pscustomobject]@{ Name = 'gh' } } -ParameterFilter { $Name -eq 'gh' }
-        $credArgs = @(Get-YurunaGhCliCredentialArg)
+        $credArgs = @(Get-GitHubCliCredentialArgument)
         Assert-True ($credArgs.Count -eq 4) 'two -c pairs (reset + helper)'
         $joined = $credArgs -join ' '
         Assert-True ($joined -match 'credential\.https://github\.com\.helper') 'the helper is SCOPED to https://github.com so the login never reaches another host'
@@ -384,7 +384,7 @@ Describe 'Reporting an auth-shaped failure as one -- not as "offline, or maybe c
     # notices one must say so, and say what to do, or the reader is left picking
     # between causes that call for opposite responses.
     BeforeAll {
-        $script:testConfigText = Get-Content -Raw (Join-Path $repoRoot 'test/Test-Config.ps1')
+        $script:testConfigText = Get-Content -Raw (Join-Path $repoRoot 'test/Test-RunnerConfig.ps1')
         $validatorAst  = Get-ModuleAst -Path (Join-Path $repoRoot 'test/modules/Test.ConfigValidator.psm1')
         $script:freshnessText = (Get-FunctionAst -RootAst $validatorAst -FunctionName 'Test-RepoFreshness').Extent.Text
         # Test-RepoFreshness reports through Test.Output and returns nothing, so the
@@ -410,7 +410,7 @@ Describe 'Reporting an auth-shaped failure as one -- not as "offline, or maybe c
             # $null would make every case in this Describe assert the same thing.
             $fetchResult = { return @{ ExitCode = 128; Output = $GitOutput } }.GetNewClosure()
             Mock -ModuleName Test.ConfigValidator Invoke-GitNetworkCommand $fetchResult
-            Mock -ModuleName Test.ConfigValidator Write-Warn { param($Message) $captured.Add("$Message") }
+            Mock -ModuleName Test.ConfigValidator Write-InstallerWarning { param($Message) $captured.Add("$Message") }
             Test-RepoFreshness -Label 'project' -Path $script:fakeRepo
             return ($captured -join "`n")
         }

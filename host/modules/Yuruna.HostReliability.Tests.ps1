@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4270c5ae-4f32-42b7-a8e4-08bd28d7d218
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,6 +34,27 @@ BeforeAll {
         return (& { . $Stubs; . ([scriptblock]::Create($source)); & $Call })
     }
 }
+Describe 'Hyper-V seed media file names' {
+    It 'uses the correct Oscdimg file system for <Label>' -ForEach @(
+        @{ Label = 'OEMDRV'; Format = '-j1' }
+        @{ Label = 'cidata'; Format = '-n' }
+    ) {
+        . ([scriptblock]::Create((Get-SourceFunction 'host/windows.hyper-v/modules/Yuruna.Host.psm1' 'New-IsoImage')))
+        $OscdimgPath = Join-Path $TestDrive 'oscdimg.ps1'
+        Set-Content -LiteralPath $OscdimgPath -Value @'
+[IO.File]::WriteAllLines($args[1], [string[]]$args)
+exit 0
+'@
+        $source = Join-Path $TestDrive 'seed files'
+        $null = New-Item -ItemType Directory -Path $source -Force
+        $image = Join-Path $TestDrive "$Label.iso"
+        New-IsoImage -SourceDir $source -OutputFile $image -VolumeID $Label
+        $arguments = [IO.File]::ReadAllLines($image)
+        @($arguments | Where-Object { $_ -in '-n', '-j1' }) | Should -HaveCount 1
+        $arguments | Should -Contain $Format
+        $arguments | Should -Contain "-l$Label"
+    }
+}
 Describe 'Cache host discovery honors explicit remote topology' {
     It 'uses a reachable explicit cache and refuses an unreachable one on <Platform>' -ForEach @(
         @{ Platform = 'macos.utm' }, @{ Platform = 'windows.hyper-v' }, @{ Platform = 'ubuntu.kvm' }
@@ -43,8 +64,8 @@ Describe 'Cache host discovery honors explicit remote topology' {
         function Test-IPAddress { param($Address) return $Address -eq '192.0.2.5' }
         function Test-CachingProxyServicePort { return $script:CacheReachable }
         function Get-VM { throw 'Local discovery must not override an explicit pin.' }
-        function Get-CachingProxyServiceVMIP { throw 'Local discovery must not override an explicit pin.' }
-        function Read-CachingProxyServiceState { throw 'Local discovery must not override an explicit pin.' }
+        function Get-CacheVMIP { throw 'Local discovery must not override an explicit pin.' }
+        function Read-CachingProxyState { throw 'Local discovery must not override an explicit pin.' }
         $prior = Save-YurunaTestEnvironment -Name 'YURUNA_CACHING_PROXY_SERVICE_IP'
         try {
             $env:YURUNA_CACHING_PROXY_SERVICE_IP = ' 192.0.2.5 '
@@ -144,12 +165,12 @@ Describe 'Cache exposure follows the configured guest network' {
         @{ Platform = 'macos.utm'; Name = 'Test-CacheVMOnExternalNetwork' },
         @{ Platform = 'windows.hyper-v'; Name = 'Test-CacheVMOnExternalNetwork' },
         @{ Platform = 'windows.hyper-v'; Name = 'Test-CacheVMOnYurunaExternalSwitch' },
-        @{ Platform = 'windows.hyper-v'; Name = 'Get-WorkingCachingProxyServiceUrl' }
+        @{ Platform = 'windows.hyper-v'; Name = 'Get-WorkingCachingProxyUrl' }
     ) {
         $script:Resolved = 0
         $script:Queried = @()
         $stubs = {
-            function Get-CachingProxyServiceVMName { $script:Resolved++; return 'yuruna-caching-proxy-42' }
+            function Get-CacheVMName { $script:Resolved++; return 'yuruna-caching-proxy-42' }
             function Get-VirshDomState { param($VMName); $script:Queried += $VMName; return $null }
             function Get-UtmBundleNetwork { param($VMName); $script:Queried += $VMName; return $null }
             function Test-CacheVMOnYurunaExternalSwitch { param($VMName); $script:Queried += $VMName; return $false }
@@ -168,12 +189,12 @@ Describe 'Cache VM address reads agree across providers' {
     It 'returns the recorded guest address on <Platform>' -ForEach @(
         @{ Platform = 'windows.hyper-v' }, @{ Platform = 'macos.utm' }, @{ Platform = 'ubuntu.kvm' }
     ) {
-        . ([scriptblock]::Create((Get-SourceFunction "host/$Platform/modules/Yuruna.Host.psm1" 'Get-CachingProxyServiceVMIP')))
-        function Read-CachingProxyServiceState { return @{ ipAddress = '192.0.2.25' } }
-        function Test-Ipv4Address { param($Address); return $Address -eq '192.0.2.25' }
+        . ([scriptblock]::Create((Get-SourceFunction "host/$Platform/modules/Yuruna.Host.psm1" 'Get-CacheVMIP')))
+        function Read-CachingProxyState { return @{ ipAddress = '192.0.2.25' } }
+        function Test-IPv4Address { param($Address); return $Address -eq '192.0.2.25' }
         function Test-IPAddress { param($Address); return $Address -eq '192.0.2.25' }
         function Get-VMIP { throw 'The recorded address must not trigger a live query.' }
-        Get-CachingProxyServiceVMIP | Should -Be '192.0.2.25'
+        Get-CacheVMIP | Should -Be '192.0.2.25'
     }
 
     It 'does not use invalid recorded address <Address> on <Platform>' -ForEach @(
@@ -182,20 +203,20 @@ Describe 'Cache VM address reads agree across providers' {
         @{ Platform = 'ubuntu.kvm'; Address = ''; CacheVmName = 'yuruna-caching-proxy-service' },
         @{ Platform = 'ubuntu.kvm'; Address = 'not-an-address'; CacheVmName = 'yuruna-caching-proxy-42' }
     ) {
-        . ([scriptblock]::Create((Get-SourceFunction "host/$Platform/modules/Yuruna.Host.psm1" 'Get-CachingProxyServiceVMIP')))
-        function Read-CachingProxyServiceState { return @{ ipAddress = $Address } }
-        function Test-Ipv4Address { return $false }
+        . ([scriptblock]::Create((Get-SourceFunction "host/$Platform/modules/Yuruna.Host.psm1" 'Get-CacheVMIP')))
+        function Read-CachingProxyState { return @{ ipAddress = $Address } }
+        function Test-IPv4Address { return $false }
         function Test-IPAddress { return $false }
-        function Get-CachingProxyServiceVMName { return $CacheVMName }
+        function Get-CacheVMName { return $CacheVMName }
         function Get-VMIP { param($VMName); $VMName | Should -Be $CacheVMName; return $null }
-        Get-CachingProxyServiceVMIP | Should -BeNullOrEmpty
+        Get-CacheVMIP | Should -BeNullOrEmpty
     }
 }
 Describe 'Windows guest bootstrap inputs agree across hosts' {
     It 'forwards configured clone URLs with the token on <Platform>' -ForEach @(
         @{ Platform = 'windows.hyper-v' }, @{ Platform = 'ubuntu.kvm' }, @{ Platform = 'macos.utm' }
     ) {
-        $path = Join-Path $script:RepoRoot "host/$Platform/guest.windows.11/New-VM.ps1"
+        $path = Join-Path $script:RepoRoot "host/$Platform/guest.windows.11/New-GuestVM.ps1"
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
         $resolve = $ast.Find({ param($node)
             $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
@@ -210,8 +231,8 @@ Describe 'Windows guest bootstrap inputs agree across hosts' {
             return @{ Token = 'fixture-token'; FrameworkUrl = 'https://example.com/framework'; ProjectUrl = 'https://example.com/project' }
         }
         function New-WindowsGuestBootstrap {
-            param($RepoRoot, $HostServiceIP, $HostServicePort, $HostID, $CachingProxyIP, $GhToken, $FrameworkUrl, $ProjectUrl)
-            return @{ Token = $GhToken; FrameworkUrl = $FrameworkUrl; ProjectUrl = $ProjectUrl }
+            param($RepoRoot, $HostServiceIP, $HostServicePort, $HostID, $CachingProxyIP, $GitHubToken, $FrameworkUrl, $ProjectUrl)
+            return @{ Token = $GitHubToken; FrameworkUrl = $FrameworkUrl; ProjectUrl = $ProjectUrl }
         }
         $result = & ([scriptblock]::Create($resolve.Extent.Text + "`n" + $bootstrap.Extent.Text))
         $result.Token | Should -Be 'fixture-token'
@@ -219,7 +240,7 @@ Describe 'Windows guest bootstrap inputs agree across hosts' {
         $result.ProjectUrl | Should -Be 'https://example.com/project'
     }
     It 'loads the UTM driver before discovering a standalone bridged interface' {
-        $source = Get-Content (Join-Path $script:RepoRoot 'host/macos.utm/guest.windows.11/New-VM.ps1') -Raw
+        $source = Get-Content (Join-Path $script:RepoRoot 'host/macos.utm/guest.windows.11/New-GuestVM.ps1') -Raw
         $phase = [regex]::Match($source, '(?ms)^# --- REGION: Select the guest network\r?\n.*?(?=^# --- REGION: )')
         $phase.Success | Should -BeTrue
         $body = $phase.Value.Replace('$PSScriptRoot', '$script:FixtureGuestRoot')
@@ -244,16 +265,16 @@ Describe 'Standalone KVM Ubuntu cache selection follows the shared policy' {
         # A script file, not a script block: the region refuses with exit, which
         # ends only a script run with & and sets $LASTEXITCODE for the caller.
         $script:CacheSelection = Join-Path $TestDrive 'cache-selection.ps1'
-        Set-Content -LiteralPath $script:CacheSelection -Value ('[CmdletBinding()]param([AllowEmptyString()][string]$CachingProxyServiceUrl)' +
-            "`n" + $source.Substring($start, $end - $start) + "`nreturn `$CachingProxyServiceUrl")
+        Set-Content -LiteralPath $script:CacheSelection -Value ('[CmdletBinding()]param([AllowEmptyString()][string]$CachingProxyUrl)' +
+            "`n" + $source.Substring($start, $end - $start) + "`nreturn `$CachingProxyUrl")
     }
     BeforeEach {
         # The stand-ins keep their state in one table they close over: called from
         # the region's own script, $script: would name that script's scope.
         $probe = @{ Calls = 0; Url = ''; State = 'absent' }
         $script:CacheProbe = $probe
-        Set-Item -Path function:script:Test-CachingProxyServiceAvailable -Value { $probe.Calls++; return $probe.Url }.GetNewClosure()
-        function Get-CachingProxyServiceVMName { return 'yuruna-caching-proxy-42' }
+        Set-Item -Path function:script:Resolve-CachingProxyUrl -Value { $probe.Calls++; return $probe.Url }.GetNewClosure()
+        function Get-CacheVMName { return 'yuruna-caching-proxy-42' }
         Set-Item -Path function:script:Get-VMState -Value {
             param([string]$VMName)
             $VMName | Should -BeExactly 'yuruna-caching-proxy-42'
@@ -269,7 +290,7 @@ Describe 'Standalone KVM Ubuntu cache selection follows the shared policy' {
         @{ Case = 'empty direct-fetch opt-out'; Url = '' },
         @{ Case = 'runner-selected URL'; Url = 'http://192.0.2.9:3128' }
     ) {
-        & $script:CacheSelection -CachingProxyServiceUrl $Url | Should -Be $Url
+        & $script:CacheSelection -CachingProxyUrl $Url | Should -Be $Url
         $script:CacheProbe.Calls | Should -Be 0
     }
     It 'permits direct fetching when the cache is <State>' -ForEach @(
@@ -368,13 +389,13 @@ Describe 'Image lookup includes every installed guest builder' {
 }
 Describe 'Forwarder identity survives refused signals' {
     It 'keeps the pidfile and reports false until the process is confirmed gone' {
-        . ([scriptblock]::Create((Get-SourceFunction 'host/macos.utm/modules/Yuruna.Host.psm1' 'Stop-CachingProxyServiceForwarder')))
+        . ([scriptblock]::Create((Get-SourceFunction 'host/macos.utm/modules/Yuruna.Host.psm1' 'Stop-CachingProxyForwarder')))
         $script:FixturePid = Join-Path $TestDrive 'forwarder.80.pid'
         Set-Content $script:FixturePid '12345'
         function Join-Path { param($Path, $ChildPath) if ($ChildPath -like '*.pid') { return $script:FixturePid }; return $TestDrive }
         function Invoke-UtmHostTool {
             param($Tool, $ArgumentList)
-            if ($Tool -eq 'ps' -and $ArgumentList[-1] -eq 'command=') { return @{ ExitCode = 0; StdOut = 'pwsh Start-CachingProxyServiceForwarder.ps1' } }
+            if ($Tool -eq 'ps' -and $ArgumentList[-1] -eq 'command=') { return @{ ExitCode = 0; StdOut = 'pwsh Start-ProxyForwarderWorker.ps1' } }
             if ($Tool -eq 'ps' -and $ArgumentList[-1] -eq 'user=') { return @{ ExitCode = 0; StdOut = 'root' } }
             if ($Tool -eq 'ps') { return @{ ExitCode = $script:AliveCode; StdOut = '12345' } }
             return @{ ExitCode = 1; StdOut = '' }
@@ -386,26 +407,26 @@ Describe 'Forwarder identity survives refused signals' {
         function Start-Sleep { }
         $script:UtmHostTool = @{ kill = '/bin/kill' }
         $script:AliveCode = 0
-        Stop-CachingProxyServiceForwarder -Port 80 -Quiet -Confirm:$false | Should -BeFalse
+        Stop-CachingProxyForwarder -Port 80 -Quiet -Confirm:$false | Should -BeFalse
         [IO.File]::Exists($script:FixturePid) | Should -BeTrue
         $script:AliveCode = 1
-        Stop-CachingProxyServiceForwarder -Port 80 -Quiet -Confirm:$false | Should -BeTrue
+        Stop-CachingProxyForwarder -Port 80 -Quiet -Confirm:$false | Should -BeTrue
         [IO.File]::Exists($script:FixturePid) | Should -BeFalse
     }
 }
 Describe 'Orphan classification preserves the distinction between VM disks and system data' {
     It 'recognizes a nested or adjacent VHD root as user artifacts' {
-        . ([scriptblock]::Create((Get-SourceFunction 'host/windows.hyper-v/Remove-OrphanedVMFiles.ps1' 'Test-IsHyperVSystemPath')))
+        . ([scriptblock]::Create((Get-SourceFunction 'host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1' 'Test-HyperVSystemPath')))
         $vmPathNormalized = 'C:\HyperV'
         $hyperVVMDataPath = 'C:\HyperV\Virtual Machines'
         foreach ($vhdPath in 'C:\HyperV\Virtual Hard Disks', 'C:\HyperVDisks') {
-            Test-IsHyperVSystemPath "$vhdPath\guest\guest.vhdx" | Should -BeFalse
+            Test-HyperVSystemPath "$vhdPath\guest\guest.vhdx" | Should -BeFalse
         }
-        Test-IsHyperVSystemPath 'C:\HyperV\Resource Types\state' | Should -BeTrue
-        Test-IsHyperVSystemPath 'C:\HyperVBackup\guest.vhdx' | Should -BeFalse
+        Test-HyperVSystemPath 'C:\HyperV\Resource Types\state' | Should -BeTrue
+        Test-HyperVSystemPath 'C:\HyperVBackup\guest.vhdx' | Should -BeFalse
     }
     It 'aborts inventory before cleanup when a registered disk query fails' {
-        $source = Get-Content (Join-Path $script:RepoRoot 'host/windows.hyper-v/Remove-OrphanedVMFiles.ps1') -Raw
+        $source = Get-Content (Join-Path $script:RepoRoot 'host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1') -Raw
         $start = $source.IndexOf('$allVMs =')
         $end = $source.IndexOf('# --- REGION:', $source.IndexOf('foreach ($vm in $allVMs)', $start) + 1)
         $inventory = $source.Substring($start, $end - $start)
@@ -426,7 +447,7 @@ Describe 'Orphan cleanup reports owned-operation failures across providers' {
         @{ Platform = 'windows.hyper-v'; Case = 'successful deletion'; FailFirst = 0; Expected = 0 }
         @{ Platform = 'windows.hyper-v'; Case = 'one failed deletion'; FailFirst = 1; Expected = 1 }
     ) {
-        $source = Get-Content (Join-Path $script:RepoRoot "host/$Platform/Remove-OrphanedVMFiles.ps1") -Raw
+        $source = Get-Content (Join-Path $script:RepoRoot "host/$Platform/Remove-OrphanedVMArtifact.ps1") -Raw
         $region = $source.Substring($source.IndexOf('# --- REGION: Report cleanup candidates', [StringComparison]::Ordinal))
         $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $root
@@ -444,7 +465,7 @@ $utmctlPath = 'fixture'
 $global:LASTEXITCODE = 17
 function Format-YurunaOperatorMessage { param($Key, $Arguments, $FormatValues, $FormatBindings); return $Key }
 function Write-CleanupMessage { param($Message) }
-function Get-UTMBundleUUID { return 'fixture-uuid' }
+function Get-UtmBundleUuid { return 'fixture-uuid' }
 function Invoke-OrphanSweepUtmctl { return @{ Complete = $true; ExitCode = 0 } }
 function Get-OrphanSweepRegistration { $global:LASTEXITCODE = 17; return 'absent' }
 function virsh { $global:LASTEXITCODE = 1; return 'Domain not found' }
@@ -467,7 +488,7 @@ function Remove-Item {
     }
 
     It 'preserves an ACL maintenance failure when no orphan needs deletion' {
-        $source = Get-Content (Join-Path $script:RepoRoot 'host/windows.hyper-v/Remove-OrphanedVMFiles.ps1') -Raw
+        $source = Get-Content (Join-Path $script:RepoRoot 'host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1') -Raw
         $region = $source.Substring($source.IndexOf('# --- REGION: Strip stale per-VM ACEs from kept base images', [StringComparison]::Ordinal))
         $fixture = @'
 $protectedFiles = @('protected-base-image')
@@ -515,8 +536,8 @@ Describe 'Orphan folder sizing preserves literal paths and Int64 results' {
 }
 Describe 'VM provisioning fails immediately on non-terminating cmdlet errors' {
     It 'halts each affected builder before a later completion step' {
-        $paths = Get-ChildItem (Join-Path $script:RepoRoot 'host/macos.utm/guest.*/New-VM.ps1')
-        $paths += Get-ChildItem (Join-Path $script:RepoRoot 'host/windows.hyper-v/guest.*/New-VM.ps1')
+        $paths = Get-ChildItem (Join-Path $script:RepoRoot 'host/macos.utm/guest.*/New-GuestVM.ps1')
+        $paths += Get-ChildItem (Join-Path $script:RepoRoot 'host/windows.hyper-v/guest.*/New-GuestVM.ps1')
         foreach ($path in $paths) {
             # A per-release wrapper that hands its work to the host's shared Ubuntu builder is judged by that builder.
             $target = $path.FullName
@@ -545,7 +566,7 @@ Describe 'Hyper-V scripts print a refusal only when they refuse, and hand it to 
         }
 
         # Runs text lifted from a Hyper-V script as a script of its own, in this
-        # process, the way a launcher runs Get-Image.ps1: the caller's
+        # process, the way a launcher runs Initialize-GuestImage.ps1: the caller's
         # preferences reach it, and its exit ends only the lifted text.
         function Invoke-HyperVScriptText {
             param(
@@ -637,11 +658,11 @@ Describe 'Hyper-V scripts print a refusal only when they refuse, and hand it to 
         # with a disk folder whose name holds spaces and parentheses.
         function Get-HyperVImageFetchText {
             param([Parameter(Mandatory)][string]$Service)
-            $region = Get-HyperVScriptRegion -Script "host/windows.hyper-v/guest.$Service/Get-Image.ps1" -From 'Resolve and fetch the base image' -To 'Completion'
+            $region = Get-HyperVScriptRegion -Script "host/windows.hyper-v/guest.$Service/Initialize-GuestImage.ps1" -From 'Resolve and fetch the base image' -To 'Completion'
             return (@(
                     'param([string]$Fixture, [string]$Record)'
                     'function Format-YurunaOperatorMessage { param([string]$Key, [hashtable]$Arguments) if (-not $Arguments) { return $Key }; (@($Key) + @($Arguments.Keys | Sort-Object | ForEach-Object { "$_=$($Arguments[$_])" })) -join " " }'
-                    'function Get-UbuntuExtensionImageInfo { param([string]$HostType) if ($Fixture -eq "unreadable") { throw "fixture: the Hyper-V disk folder could not be read" }; [pscustomobject]@{ DownloadDir = "C:\fixture\Virtual Hard Disks (lab)"; HostType = $HostType } }'
+                    'function Get-UbuntuExtensionImageInfo { param([string]$HostPlatform) if ($Fixture -eq "unreadable") { throw "fixture: the Hyper-V disk folder could not be read" }; [pscustomobject]@{ DownloadDir = "C:\fixture\Virtual Hard Disks (lab)"; HostPlatform = $HostPlatform } }'
                     'function Write-YurunaProvisionResult { param([string]$Kind, [string]$Message) Add-Content -LiteralPath $Record -Value "$Kind|$Message" }'
                     'function Save-UbuntuExtensionImage { [CmdletBinding()] param($Image, [switch]$ServiceBootstrap) return $true }'
                     $region
@@ -687,13 +708,13 @@ Describe 'Hyper-V scripts print a refusal only when they refuse, and hand it to 
     }
 
     It 'prints nothing from the elevation check of <Script> to an elevated caller, at any log level' -ForEach @(
-        foreach ($relative in 'guest.caching-proxy-service/Get-Image.ps1', 'guest.stash-service/Get-Image.ps1',
-            'guest.pool-control-service/Get-Image.ps1', 'guest.download-agent-service/Get-Image.ps1',
-            'guest.caching-proxy-service/New-VM.ps1', 'guest.stash-service/New-VM.ps1',
-            'guest.pool-control-service/New-VM.ps1', 'guest.download-agent-service/New-VM.ps1',
-            'guest.windows.11/Get-Image.ps1', 'guest.windows.11/New-VM.ps1',
-            'guest.amazon.linux.2023/Get-Image.ps1', 'guest.amazon.linux.2023/New-VM.ps1',
-            'modules/Get-UbuntuServerImage.ps1', 'modules/New-UbuntuServerVM.ps1') {
+        foreach ($relative in 'guest.caching-proxy-service/Initialize-GuestImage.ps1', 'guest.stash-service/Initialize-GuestImage.ps1',
+            'guest.pool-control-service/Initialize-GuestImage.ps1', 'guest.download-agent-service/Initialize-GuestImage.ps1',
+            'guest.caching-proxy-service/New-GuestVM.ps1', 'guest.stash-service/New-GuestVM.ps1',
+            'guest.pool-control-service/New-GuestVM.ps1', 'guest.download-agent-service/New-GuestVM.ps1',
+            'guest.windows.11/Initialize-GuestImage.ps1', 'guest.windows.11/New-GuestVM.ps1',
+            'guest.amazon.linux.2023/Initialize-GuestImage.ps1', 'guest.amazon.linux.2023/New-GuestVM.ps1',
+            'modules/Initialize-UbuntuServerImage.ps1', 'modules/New-UbuntuServerVM.ps1') {
             @{ Script = "host/windows.hyper-v/$relative" }
         }
     ) {
@@ -705,13 +726,13 @@ Describe 'Hyper-V scripts print a refusal only when they refuse, and hand it to 
 
     It 'refuses a caller of <Script> that is not elevated with the requirement first, then exit 1' -ForEach @(
         foreach ($service in 'caching-proxy-service', 'stash-service', 'pool-control-service', 'download-agent-service') {
-            @{ Script = "host/windows.hyper-v/guest.$service/Get-Image.ps1"; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Output:host.operator_73905e18abf967cb|Output:host.operator_d9fd336c78bc7623' }
-            @{ Script = "host/windows.hyper-v/guest.$service/New-VM.ps1"; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Output:host.operator_73905e18abf967cb' }
+            @{ Script = "host/windows.hyper-v/guest.$service/Initialize-GuestImage.ps1"; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Output:host.operator_73905e18abf967cb|Output:host.operator_d9fd336c78bc7623' }
+            @{ Script = "host/windows.hyper-v/guest.$service/New-GuestVM.ps1"; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Output:host.operator_73905e18abf967cb' }
         }
-        @{ Script = 'host/windows.hyper-v/guest.windows.11/Get-Image.ps1'; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Warning:host.operator_93759b73418bf09d' }
-        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/Get-Image.ps1'; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Output:host.operator_73905e18abf967cb|Output:host.operator_d9fd336c78bc7623' }
-        @{ Script = 'host/windows.hyper-v/modules/Get-UbuntuServerImage.ps1'; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Output:host.operator_73905e18abf967cb|Output:host.operator_d9fd336c78bc7623' }
-        foreach ($relative in 'guest.windows.11/New-VM.ps1', 'guest.amazon.linux.2023/New-VM.ps1', 'modules/New-UbuntuServerVM.ps1') {
+        @{ Script = 'host/windows.hyper-v/guest.windows.11/Initialize-GuestImage.ps1'; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Warning:host.operator_93759b73418bf09d' }
+        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/Initialize-GuestImage.ps1'; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Output:host.operator_73905e18abf967cb|Output:host.operator_d9fd336c78bc7623' }
+        @{ Script = 'host/windows.hyper-v/modules/Initialize-UbuntuServerImage.ps1'; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Output:host.operator_73905e18abf967cb|Output:host.operator_d9fd336c78bc7623' }
+        foreach ($relative in 'guest.windows.11/New-GuestVM.ps1', 'guest.amazon.linux.2023/New-GuestVM.ps1', 'modules/New-UbuntuServerVM.ps1') {
             @{ Script = "host/windows.hyper-v/$relative"; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Output:host.operator_73905e18abf967cb|Output:host.operator_d9fd336c78bc7623' }
         }
     ) {
@@ -725,7 +746,7 @@ Describe 'Hyper-V scripts print a refusal only when they refuse, and hand it to 
         # A PowerShell information-stream redirection can capture even a
         # suppressed record. Observe the child process's console output.
         $fixture = Join-Path $TestDrive 'hyperv-guidance.ps1'
-        foreach ($relative in 'guest.windows.11/New-VM.ps1', 'guest.amazon.linux.2023/New-VM.ps1', 'modules/New-UbuntuServerVM.ps1') {
+        foreach ($relative in 'guest.windows.11/New-GuestVM.ps1', 'guest.amazon.linux.2023/New-GuestVM.ps1', 'modules/New-UbuntuServerVM.ps1') {
             $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot "host/windows.hyper-v/$relative")
             $check = $ast.Find({
                     param($node)
@@ -750,7 +771,7 @@ Describe 'Hyper-V scripts print a refusal only when they refuse, and hand it to 
         @{ From = 'Resolve the image directory'; To = 'Import host modules'; Key = 'host.operator_84177e952e2487af'; Stream = 'Output' }
     ) {
         $record = Join-Path $TestDrive 'ubuntu-image-provision.txt'
-        $region = Get-HyperVScriptRegion -Script 'host/windows.hyper-v/modules/Get-UbuntuServerImage.ps1' -From $From -To $To
+        $region = Get-HyperVScriptRegion -Script 'host/windows.hyper-v/modules/Initialize-UbuntuServerImage.ps1' -From $From -To $To
         $region = $region.Replace('[System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture', "'UnsupportedFixtureArchitecture'")
         $text = @(
             'param([string]$Record, [string]$MissingFolder)'
@@ -801,7 +822,7 @@ Describe 'Hyper-V scripts print a refusal only when they refuse, and hand it to 
         @{ Service = 'caching-proxy-service'; Key = 'host.operator_b25fa68e7e7fc91e' }, @{ Service = 'stash-service'; Key = 'host.operator_9fc234da9c539846' },
         @{ Service = 'pool-control-service'; Key = 'host.operator_313ce3a59f817c8a' }, @{ Service = 'download-agent-service'; Key = 'host.operator_34e141bc7bcd4971' }
     ) {
-        $region = Get-HyperVScriptRegion -Script "host/windows.hyper-v/guest.$Service/Get-Image.ps1" -From 'Platform guard' -To 'Elevation check'
+        $region = Get-HyperVScriptRegion -Script "host/windows.hyper-v/guest.$Service/Initialize-GuestImage.ps1" -From 'Platform guard' -To 'Elevation check'
         # The guard reads the automatic $IsWindows, which a test cannot change
         # without changing it for the whole session; the lifted text reads a
         # parameter of the same meaning instead.
@@ -819,13 +840,13 @@ Describe 'Hyper-V scripts print a refusal only when they refuse, and hand it to 
     }
 
     It 'hands every refusal of <Script> to a caller that stops on errors as its exit code' -ForEach @(
-        foreach ($relative in 'guest.caching-proxy-service/Get-Image.ps1', 'guest.stash-service/Get-Image.ps1',
-            'guest.pool-control-service/Get-Image.ps1', 'guest.download-agent-service/Get-Image.ps1',
-            'guest.caching-proxy-service/New-VM.ps1', 'guest.stash-service/New-VM.ps1',
-            'guest.pool-control-service/New-VM.ps1', 'guest.download-agent-service/New-VM.ps1',
-            'guest.windows.11/Get-Image.ps1', 'guest.windows.11/New-VM.ps1',
-            'guest.amazon.linux.2023/Get-Image.ps1', 'guest.amazon.linux.2023/New-VM.ps1',
-            'modules/Get-UbuntuServerImage.ps1', 'modules/New-UbuntuServerVM.ps1',
+        foreach ($relative in 'guest.caching-proxy-service/Initialize-GuestImage.ps1', 'guest.stash-service/Initialize-GuestImage.ps1',
+            'guest.pool-control-service/Initialize-GuestImage.ps1', 'guest.download-agent-service/Initialize-GuestImage.ps1',
+            'guest.caching-proxy-service/New-GuestVM.ps1', 'guest.stash-service/New-GuestVM.ps1',
+            'guest.pool-control-service/New-GuestVM.ps1', 'guest.download-agent-service/New-GuestVM.ps1',
+            'guest.windows.11/Initialize-GuestImage.ps1', 'guest.windows.11/New-GuestVM.ps1',
+            'guest.amazon.linux.2023/Initialize-GuestImage.ps1', 'guest.amazon.linux.2023/New-GuestVM.ps1',
+            'modules/Initialize-UbuntuServerImage.ps1', 'modules/New-UbuntuServerVM.ps1',
             'Enable-TestAutomation.ps1', 'Disable-TestAutomation.ps1') {
             @{ Script = "host/windows.hyper-v/$relative" }
         }
@@ -879,31 +900,31 @@ Describe 'Host control results preserve the caller contract' {
         @($verbose | Where-Object { $_ -is [bool] }) | Should -BeTrue
     }
 
-    It 'retains the outer Confirm setting through Restore-Knob on <Platform>' -ForEach @(
+    It 'retains the outer Confirm setting through Restore-CapturedSetting on <Platform>' -ForEach @(
         @{ Platform = 'ubuntu.kvm' }, @{ Platform = 'windows.hyper-v' }
     ) {
         $source = Get-Content (Join-Path $script:RepoRoot "host/$Platform/Disable-TestAutomation.ps1") -Raw
         $capture = [regex]::Match($source, '(?m)^\$Script:DisableCmdlet = \$PSCmdlet$').Value
-        $restore = Get-SourceFunction "host/$Platform/Disable-TestAutomation.ps1" 'Restore-Knob'
-        function Invoke-HostKnobRestore { param($Cmdlet); return $Cmdlet.MyInvocation.BoundParameters['Confirm'] }
-        $probe = [scriptblock]::Create("[CmdletBinding(SupportsShouldProcess)]param()`n" + $capture + "`n" + $restore + "`nRestore-Knob -Name fixture -Description fixture -Apply { }" )
+        $restore = Get-SourceFunction "host/$Platform/Disable-TestAutomation.ps1" 'Restore-CapturedSetting'
+        function Restore-HostAutomationSetting { param($Cmdlet); return $Cmdlet.MyInvocation.BoundParameters['Confirm'] }
+        $probe = [scriptblock]::Create("[CmdletBinding(SupportsShouldProcess)]param()`n" + $capture + "`n" + $restore + "`nRestore-CapturedSetting -Name fixture -Description fixture -Apply { }" )
         & $probe -Confirm:$false | Should -BeFalse
         & $probe -Confirm:$true | Should -BeTrue
     }
     It 'returns a single false when an old forwarder stops but its replacement fails' {
         Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -DisableNameChecking
         Import-Module (Join-Path $script:RepoRoot 'host/modules/Yuruna.HostProvision.psm1') -Force -DisableNameChecking
-        . ([scriptblock]::Create((Get-SourceFunction 'host/windows.hyper-v/modules/Yuruna.Host.psm1' 'Add-PortMap')))
-        function Test-Ipv4Address { return $true }
-        function Test-IsAdministrator { return $true }
+        . ([scriptblock]::Create((Get-SourceFunction 'host/windows.hyper-v/modules/Yuruna.Host.psm1' 'Add-PortForwarding')))
+        function Test-IPv4Address { return $true }
+        function Test-AdministratorAccess { return $true }
         function Get-PortMapStatePath { return (Join-Path $TestDrive 'port-map.json') }
-        function Get-HyperVPortMapPort { return [int[]]@() }
+        function Get-HyperVForwardedPort { return [int[]]@() }
         function Remove-SinglePortMap { param($Port) $null = $Port }
-        function Stop-WindowsCachingProxyServiceForwarder { return $true }
+        function Stop-WindowsCachingProxyForwarder { return $true }
         function Add-CachingProxyServiceFirewallRule { }
-        function Start-WindowsCachingProxyServiceForwarder { return @{ Success = $false } }
+        function Start-WindowsCachingProxyForwarder { return @{ Success = $false } }
         function netsh { }
-        $output = @(Add-PortMap -VMIP '192.0.2.8' -Owner 'caching-proxy-service' -Port 80 -ProxyProtocolPort 80 -Confirm:$false -WarningAction SilentlyContinue)
+        $output = @(Add-PortForwarding -VMIP '192.0.2.8' -Owner 'caching-proxy-service' -Port 80 -ProxyProtocolPort 80 -Confirm:$false -WarningAction SilentlyContinue)
         $output.Count | Should -Be 1
         $output[0] | Should -BeFalse
     }
@@ -941,7 +962,7 @@ Describe 'Switch repair budgets survive JSON DateTime conversion and operator cu
 }
 Describe 'Windows ISO adoption follows the configured VHD root' {
     It 'copies an existing default ISO to the configured root before success' {
-        $source = Get-Content (Join-Path $script:RepoRoot 'host/windows.hyper-v/guest.windows.11/Get-Image.ps1') -Raw
+        $source = Get-Content (Join-Path $script:RepoRoot 'host/windows.hyper-v/guest.windows.11/Initialize-GuestImage.ps1') -Raw
         $start = $source.IndexOf('# --- REGION: Seek the base image')
         $end = $source.IndexOf('# --- REGION:', $start + 15)
         $body = $source.Substring($start, $end - $start)
@@ -980,7 +1001,7 @@ Describe 'KVM capture lifetime belongs to its arming process' {
         . ([scriptblock]::Create((Get-SourceFunction 'host/ubuntu.kvm/modules/Yuruna.Host.psm1' 'Start-VMDhcpCapture')))
         . ([scriptblock]::Create((Get-SourceFunction 'host/ubuntu.kvm/modules/Yuruna.Host.psm1' 'Stop-VMDhcpCapture')))
         function Get-YurunaGuestBridge { return @{ Bridge = 'fixture'; Network = 'fixture' } }
-        function Get-VMMac { return '52:54:00:00:00:01' }
+        function Get-VMMacAddress { return '52:54:00:00:00:01' }
         function Write-YurunaDhcpGap { throw 'Unexpected capture failure' }
         function Test-LiveProcess {
             param([int]$ID)
@@ -1065,7 +1086,7 @@ Describe 'KVM capture subprocess teardown' -Skip:(-not $IsLinux) {
         $moduleBody += @'
 
 function Get-YurunaGuestBridge { @{ Bridge = 'fixture'; Network = 'fixture' } }
-function Get-VMMac { '52:54:00:00:00:01' }
+function Get-VMMacAddress { '52:54:00:00:00:01' }
 function Write-YurunaDhcpGap { param($Reason) throw $Reason }
 '@
         $modulePath = Join-Path $bin 'Yuruna.Host.psm1'
@@ -1117,7 +1138,7 @@ Describe 'Download agent provenance preserves local fingerprints' {
         function Resolve-DownloadAgentEndpoint { return 'http://192.0.2.10:8090/' }
         function Invoke-WebRequest { throw 'Agent metadata must not trigger an origin probe.' }
         function Request-DownloadAgentImage {
-            param($BaseUrl, $HostType, $ImageKey, $Arch, $Variant, $StagingPath, $DeadlineSeconds,
+            param($BaseUrl, $HostPlatform, $ImageKey, $Arch, $Variant, $StagingPath, $DeadlineSeconds,
                 $ExpectedFilenamePattern, $LocalFilename, $LocalByteCount)
             if ($LocalFilename) {
                 $LocalFilename | Should -BeExactly $Artifact
@@ -1130,7 +1151,7 @@ Describe 'Download agent provenance preserves local fingerprints' {
         $baseImage = Join-Path $TestDrive "$Platform.base-image"
         $originFile = Join-Path $TestDrive "$Platform.origin.txt"
         $request = @{
-            HostType = $Platform; ImageKey = 'guest.amazon.linux.2023'; Arch = 'arm64'
+            HostPlatform = $Platform; ImageKey = 'guest.amazon.linux.2023'; Arch = 'arm64'
             StagingPath = (Join-Path $TestDrive "$Platform.download"); BaseImageFile = $baseImage; OriginFile = $originFile
         }
         $first = Invoke-DownloadAgentFirst @request
@@ -1152,7 +1173,7 @@ Describe 'Download agent provenance preserves local fingerprints' {
             return @{ outcome = 'downloaded'; filename = 'al2023-test.qcow2';
                 sourceUrl = 'https://cdn.example.invalid/al2023-test.qcow2'; lastModified = 'Fri, 09 Oct 2026 12:00:00 GMT' }
         }
-        $result = Invoke-DownloadAgentFirst -HostType 'ubuntu.kvm' -ImageKey 'guest.amazon.linux.2023' -Arch 'amd64' `
+        $result = Invoke-DownloadAgentFirst -HostPlatform 'ubuntu.kvm' -ImageKey 'guest.amazon.linux.2023' -Arch 'amd64' `
             -StagingPath (Join-Path $TestDrive 'origin.download') `
             -BaseImageFile (Join-Path $TestDrive 'origin.base-image') -OriginFile (Join-Path $TestDrive 'origin.origin.txt')
         $result.Result.sourceUrl | Should -BeExactly 'https://cdn.example.invalid/al2023-test.qcow2'
@@ -1160,7 +1181,7 @@ Describe 'Download agent provenance preserves local fingerprints' {
     }
 }
 
-Describe 'Get-Image failures carry the class their stage recorded' {
+Describe 'Save-YurunaVMImage failures carry the class their stage recorded' {
     BeforeAll {
         Import-Module (Join-Path $script:RepoRoot 'host/modules/Yuruna.HostProvision.psm1') -Force -DisableNameChecking
         $script:ProvisionModule = Join-Path $script:RepoRoot 'host/modules/Yuruna.HostProvision.psm1'
@@ -1169,12 +1190,12 @@ Describe 'Get-Image failures carry the class their stage recorded' {
             $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
             $folder = Join-Path $root 'host/fixture/guest.fixture'
             $null = New-Item -ItemType Directory -Path $folder -Force
-            Set-Content -LiteralPath (Join-Path $folder 'Get-Image.ps1') -Value $Body
+            Set-Content -LiteralPath (Join-Path $folder 'Initialize-GuestImage.ps1') -Value $Body
             return $root
         }
         function Invoke-FixtureGetImage {
             param([string]$Root)
-            return (Invoke-GetImage -HostSubdir 'host/fixture' -GuestKey 'guest.fixture' -RepoRoot $Root -Force `
+            return (Invoke-GuestImageScript -HostSubdir 'host/fixture' -GuestKey 'guest.fixture' -RepoRoot $Root -Force `
                 -ResolveImagePath { param($GuestKey) $null = $GuestKey; $null } -WriteLine { param($Line) $null = $Line } -Confirm:$false)
         }
     }
@@ -1192,6 +1213,14 @@ Describe 'Get-Image failures carry the class their stage recorded' {
         $r.kind | Should -Be 'integrity'
         $env:YURUNA_PROVISION_RESULT | Should -BeNullOrEmpty -Because 'the path is named for the stage only'
     }
+    It 'returns the missing media reason and staging location to the runner' {
+        $detail = 'Windows 11 ARM64 ISO required. Microsoft refused the request. Copy to //nas/images/manual/arm64.stable'
+        $root = New-GetImageFixture -Body "Import-Module '$($script:ProvisionModule)' -DisableNameChecking; Write-YurunaProvisionResult -Kind media -Message '$detail'; exit 1"
+        $r = Invoke-FixtureGetImage -Root $root
+        $r.success | Should -BeFalse
+        $r.failureClass | Should -BeExactly 'image_media_required'
+        $r.errorMessage | Should -BeExactly $detail
+    }
     It 'keeps the network default for a stage that recorded nothing, even with a record left from an earlier run' {
         $stale = Join-Path $env:YURUNA_LOG_DIR 'provision/guest.fixture.GetImage.json'
         $null = New-Item -ItemType Directory -Path (Split-Path -Parent $stale) -Force
@@ -1201,8 +1230,8 @@ Describe 'Get-Image failures carry the class their stage recorded' {
         $r.failureClass | Should -Be 'network_timeout'
         $r.kind | Should -Be ''
     }
-    It 'files a guest this host has no Get-Image for as a plan the host cannot run' {
-        $r = Invoke-GetImage -HostSubdir 'host/fixture' -GuestKey 'guest.absent' -RepoRoot $TestDrive -Force `
+    It 'files a guest this host has no Save-YurunaVMImage for as a plan the host cannot run' {
+        $r = Invoke-GuestImageScript -HostSubdir 'host/fixture' -GuestKey 'guest.absent' -RepoRoot $TestDrive -Force `
             -ResolveImagePath { param($GuestKey) $null = $GuestKey; $null } -WriteLine { param($Line) $null = $Line } -Confirm:$false
         $r.failureClass | Should -Be 'plan_invalid'
     }
@@ -1330,7 +1359,7 @@ Describe 'A host stage names the class of its failure' {
             $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
             $folder = Join-Path $root 'host/fixture/guest.fixture'
             $null = New-Item -ItemType Directory -Path $folder -Force
-            Set-Content -LiteralPath (Join-Path $folder 'New-VM.ps1') -Value "param([string]`$VMName)`n$Body"
+            Set-Content -LiteralPath (Join-Path $folder 'New-GuestVM.ps1') -Value "param([string]`$VMName)`n$Body"
             return $root
         }
     }
@@ -1340,9 +1369,9 @@ Describe 'A host stage names the class of its failure' {
     }
     AfterEach { Restore-YurunaTestEnvironment -Saved $script:priorLogDir }
 
-    It 'files a New-VM failure under the class its builder recorded' {
+    It 'files a New-YurunaVM failure under the class its builder recorded' {
         $root = New-NewVMFixture -Body "Import-Module '$($script:ProvisionModule)' -DisableNameChecking; Write-YurunaProvisionResult -Kind unresponsive -Message 'virt-install gave no answer'; exit 1"
-        $r = Invoke-PerGuestNewVM -HostSubdir 'host/fixture' -GuestKey 'guest.fixture' -RepoRoot $root -VMName 'test-01' -Confirm:$false 6>$null
+        $r = Invoke-GuestVMBuilder -HostSubdir 'host/fixture' -GuestKey 'guest.fixture' -RepoRoot $root -VMName 'test-01' -Confirm:$false 6>$null
         $r.success | Should -BeFalse
         $r.failureClass | Should -Be 'hypervisor_unresponsive'
         $r.kind | Should -Be 'unresponsive'
@@ -1354,7 +1383,7 @@ Describe 'A host stage names the class of its failure' {
         $null = New-Item -ItemType Directory -Path (Split-Path -Parent $stale) -Force
         Set-Content -LiteralPath $stale -Value '{"kind":"integrity","message":"old"}'
         $root = New-NewVMFixture -Body 'exit 1'
-        $r = Invoke-PerGuestNewVM -HostSubdir 'host/fixture' -GuestKey 'guest.fixture' -RepoRoot $root -VMName 'test-01' -Confirm:$false 6>$null
+        $r = Invoke-GuestVMBuilder -HostSubdir 'host/fixture' -GuestKey 'guest.fixture' -RepoRoot $root -VMName 'test-01' -Confirm:$false 6>$null
         $r.success | Should -BeFalse
         $r.ContainsKey('failureClass') | Should -BeFalse -Because 'the runner keeps provisioning_failure for a builder that said nothing'
     }
@@ -1379,12 +1408,12 @@ Describe 'A host stage names the class of its failure' {
             Remove-Item -LiteralPath Function:global:Save-CachedHttpUri -ErrorAction SilentlyContinue
         }
     }
-    It 'records a Get-Image that cannot run on this architecture as a plan the host cannot run: <Script>' -Skip:(-not $IsLinux) -ForEach @(
-        @{ Script = 'host/ubuntu.kvm/guest.amazon.linux.2023/Get-Image.ps1'; Arch = 'riscv64' }
-        @{ Script = 'host/ubuntu.kvm/guest.windows.11/Get-Image.ps1'; Arch = 'aarch64' }
-        @{ Script = 'host/ubuntu.kvm/guest.stash-service/Get-Image.ps1'; Arch = 'riscv64' }
-        @{ Script = 'host/ubuntu.kvm/guest.ubuntu.server.24/Get-Image.ps1'; Arch = 'riscv64' }
-        @{ Script = 'host/ubuntu.kvm/guest.ubuntu.server.26/Get-Image.ps1'; Arch = 'riscv64' }
+    It 'records a Save-YurunaVMImage that cannot run on this architecture as a plan the host cannot run: <Script>' -Skip:(-not $IsLinux) -ForEach @(
+        @{ Script = 'host/ubuntu.kvm/guest.amazon.linux.2023/Initialize-GuestImage.ps1'; Arch = 'riscv64' }
+        @{ Script = 'host/ubuntu.kvm/guest.windows.11/Initialize-GuestImage.ps1'; Arch = 'aarch64' }
+        @{ Script = 'host/ubuntu.kvm/guest.stash-service/Initialize-GuestImage.ps1'; Arch = 'riscv64' }
+        @{ Script = 'host/ubuntu.kvm/guest.ubuntu.server.24/Initialize-GuestImage.ps1'; Arch = 'riscv64' }
+        @{ Script = 'host/ubuntu.kvm/guest.ubuntu.server.26/Initialize-GuestImage.ps1'; Arch = 'riscv64' }
     ) {
         $bin = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $bin
@@ -1405,13 +1434,13 @@ Describe 'A host stage names the class of its failure' {
         $result.kind | Should -Be 'unsupported'
         $result.failureClass | Should -Be 'plan_invalid' -Because 'a retry on the same host cannot change its architecture'
     }
-    It 'files a Start-VM failure under the class the driver names' {
-        $source = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'test/modules/Test.RunnerInnerLoop.psm1')
-        $start = $source.IndexOf('# --- REGION: Start-VM', [StringComparison]::Ordinal)
-        $end = $source.IndexOf('# --- REGION: Start-GuestOS', $start, [StringComparison]::Ordinal)
+    It 'files a Start-YurunaVM failure under the class the driver names' {
+        $source = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'test/modules/Test.InnerRunner.psm1')
+        $start = $source.IndexOf('# --- REGION: Start-YurunaVM', [StringComparison]::Ordinal)
+        $end = $source.IndexOf('# --- REGION: Invoke-GuestOSSequence', $start, [StringComparison]::Ordinal)
         $block = $source.Substring($start, $end - $start)
         $block | Should -Match ([regex]::Escape("`$r['failureClass']"))
-        $block | Should -Match "Complete-GuestStepFailure [^\r\n]*-StepName 'Start-VM' [^\r\n]*-FailureClass \`$startVMClass"
+        $block | Should -Match "Complete-GuestStepFailure [^\r\n]*-StepName 'Start-YurunaVM' [^\r\n]*-FailureClass \`$startVMClass"
     }
 }
 
@@ -1426,7 +1455,7 @@ Describe 'Hypervisor calls on contract paths are bounded' {
         }
         # A Hyper-V cmdlet by name, module-qualified or bare: any verb the module
         # ships on a VM or VHD noun. A driver's own functions on those nouns
-        # (Start-VM, Get-VMState...) are told apart by the driver's definitions.
+        # (Start-YurunaVM, Get-VMState...) are told apart by the driver's definitions.
         $script:HyperVCmdletPattern = '^(Hyper-V\\)?(Add|Checkpoint|Compare|Complete|Connect|Convert|Copy|Debug|Disable|Disconnect|Dismount|Enable|Export|Get|Grant|Import|Measure|Merge|Mount|Move|New|Optimize|Remove|Rename|Repair|Reset|Resize|Restart|Restore|Resume|Revoke|Save|Set|Start|Stop|Suspend|Test|Update)-(VM|VHD)[A-Za-z]*$'
         # utmctl runs by the path the driver resolved, so a raw call names it
         # through a variable rather than by the literal name.
@@ -1445,10 +1474,10 @@ Describe 'Hypervisor calls on contract paths are bounded' {
             'Repair-VMStorageLocation|Hyper-V\Get-VMHost'              = 'read-only sweep for VMs whose storage sits under another name; runs at admission, under the step watchdog in a cycle and in the operator debug loop'
             'Repair-VMStorageLocation|Hyper-V\Get-VM'                  = 'read-only sweep for VMs whose storage sits under another name; runs at admission, under the step watchdog in a cycle and in the operator debug loop'
             'Remove-HyperVTestVM|Hyper-V\Get-VMHost'                   = 'read-only disk-root lookup after the bounded Remove-VM, to find the directory to delete; the step watchdog bounds it in a cycle, and service starts and operator cleanups run it outside one'
-            'Get-HyperVVMStartupMemory|Hyper-V\Get-VM'                 = 'read-only sizing of the Start-VM memory preflight, after the bounded state read; in process so a VM start adds no child process'
+            'Get-HyperVVMStartupMemory|Hyper-V\Get-VM'                 = 'read-only sizing of the Start-YurunaVM memory preflight, after the bounded state read; in process so a VM start adds no child process'
             'Get-HyperVVMStorageRequirement|Hyper-V\Get-VMHost'        = 'read-only disk-root read for an absent VM with a declared startup size, which only the project storage gate asks for, never a VM start; the step watchdog bounds it in a cycle'
-            'Get-HyperVVMStorageRequirement|Hyper-V\Get-VMHardDiskDrive' = 'read-only storage preflight of Start-VM, after the bounded state read; in process so a VM start adds no child process'
-            'Get-HyperVVMStorageRequirement|Hyper-V\Get-VHD'           = 'read-only storage preflight of Start-VM, after the bounded state read; in process so a VM start adds no child process'
+            'Get-HyperVVMStorageRequirement|Hyper-V\Get-VMHardDiskDrive' = 'read-only storage preflight of Start-YurunaVM, after the bounded state read; in process so a VM start adds no child process'
+            'Get-HyperVVMStorageRequirement|Hyper-V\Get-VHD'           = 'read-only storage preflight of Start-YurunaVM, after the bounded state read; in process so a VM start adds no child process'
             'Test-VMStorageCapacity|Hyper-V\Get-VMHost'                = 'read-only configuration-path read for the provisioning allowance (-ProvisioningMemoryBytes), which only the project storage gate asks for, never a VM start; the step watchdog bounds it in a cycle'
             'Get-VMConsoleSecondOpinion|Hyper-V\Get-VM'                = 'read-only CPU figure beside a console verdict already reached; runs only in a sequence step, under the step watchdog in a cycle'
             'Get-BestHostIP|Get-VMSwitch'                              = 'read-only switch inventory for the address a guest reaches the host at; the step watchdog bounds it in a cycle, and service starts and the host service run it outside one'
@@ -1464,11 +1493,11 @@ Describe 'Hypervisor calls on contract paths are bounded' {
             'Repair-YurunaExternalSwitch|Get-VM'                       = 'read-only external-switch inventory on the host-network setup and repair path; the rebind beside it is bounded; runs only in the cycle-start repair, under the step watchdog'
             'Repair-YurunaExternalSwitch|Get-VMNetworkAdapter'         = 'read-only external-switch inventory on the host-network setup and repair path; the rebind beside it is bounded; runs only in the cycle-start repair, under the step watchdog'
             'Repair-YurunaExternalSwitch|Get-VMSwitch'                 = 'read-only external-switch inventory on the host-network setup and repair path; the rebind beside it is bounded; runs only in the cycle-start repair, under the step watchdog'
-            'Get-OrCreateYurunaExternalSwitch|Get-VMSwitch'            = 'read-only external-switch inventory on the host-network setup and repair path; the creation beside it is bounded; the step watchdog bounds it in a cycle, and service builds run it outside one'
+            'Initialize-YurunaExternalSwitch|Get-VMSwitch'            = 'read-only external-switch inventory on the host-network setup and repair path; the creation beside it is bounded; the step watchdog bounds it in a cycle, and service builds run it outside one'
             'Test-CacheVMOnYurunaExternalSwitch|Get-VM'                = 'read-only cache-VM attachment read on the host-network setup path; the step watchdog bounds it in a cycle, and the caching-proxy start and the host service run it outside one'
             'Test-CacheVMOnYurunaExternalSwitch|Get-VMNetworkAdapter'  = 'read-only cache-VM attachment read on the host-network setup path; the step watchdog bounds it in a cycle, and the caching-proxy start and the host service run it outside one'
             'Test-CacheVMOnYurunaExternalSwitch|Get-VMSwitch'          = 'read-only cache-VM attachment read on the host-network setup path; the step watchdog bounds it in a cycle, and the caching-proxy start and the host service run it outside one'
-            'Get-WorkingCachingProxyServiceUrl|Get-VM'                 = 'read-only cache-VM presence read of the cache discovery; the step watchdog bounds it in a cycle, and the caching-proxy start runs it outside one'
+            'Get-WorkingCachingProxyUrl|Get-VM'                 = 'read-only cache-VM presence read of the cache discovery; the step watchdog bounds it in a cycle, and the caching-proxy start runs it outside one'
             'Resolve-CacheHostIP|Get-VM'                               = 'read-only cache-VM presence read of the cache discovery; the step watchdog bounds it in a cycle, and service builds run it outside one'
             'Start-VMSerialCapture|Hyper-V\Get-VMComPort'              = 'read-only serial pipe lookup when a capture is armed, which every VM start does; in process so a VM start adds no child process'
             'Save-VMNetworkState|Hyper-V\Get-VM'                       = 'read-only evidence capture of the VM network state after a failure; the step watchdog bounds it in a cycle, and the operator debug loop runs it outside one'
@@ -1597,19 +1626,19 @@ namespace YurunaFixture.HyperV {
             $refused.Lines | Should -Contain 'error: refused'
         } finally { Restore-YurunaTestEnvironment -Saved $prior }
     }
-    It 'KVM Start-VM files a start libvirt never answered as hypervisor_unresponsive, and a refusal as provisioning_failure' {
+    It 'KVM Start-YurunaVM files a start libvirt never answered as hypervisor_unresponsive, and a refusal as provisioning_failure' {
         $stubs = {
             function Get-VirshDomState { param($VMName) $null = $VMName; 'shut off' }
             function Start-VMDhcpCapture { param($VMName) $null = $VMName }
             function Invoke-Virsh { param($VirshArgs) $null = $VirshArgs; $script:VirshLastCallUnanswered = $script:FixtureUnanswered; $global:LASTEXITCODE = $script:FixtureExit; @('error: fixture') }
         }
-        $names = 'Start-VM', 'New-KvmVerbFailure', 'Test-VirshLastCallUnanswered'
+        $names = 'Start-YurunaVM', 'New-KvmVerbFailure', 'Test-VirshLastCallUnanswered'
         $script:FixtureUnanswered = $true; $script:FixtureExit = 124
-        (Invoke-LiftedDriver -Driver ubuntu.kvm -Name $names -Stubs $stubs -Call { Start-VM -VMName vm -Confirm:$false }).failureClass | Should -Be 'hypervisor_unresponsive'
+        (Invoke-LiftedDriver -Driver ubuntu.kvm -Name $names -Stubs $stubs -Call { Start-YurunaVM -VMName vm -Confirm:$false }).failureClass | Should -Be 'hypervisor_unresponsive'
         $script:FixtureUnanswered = $false; $script:FixtureExit = 1
-        (Invoke-LiftedDriver -Driver ubuntu.kvm -Name $names -Stubs $stubs -Call { Start-VM -VMName vm -Confirm:$false }).failureClass | Should -Be 'provisioning_failure'
+        (Invoke-LiftedDriver -Driver ubuntu.kvm -Name $names -Stubs $stubs -Call { Start-YurunaVM -VMName vm -Confirm:$false }).failureClass | Should -Be 'provisioning_failure'
     }
-    It 'UTM Start-VM files a control channel that stopped acting as hypervisor_unresponsive' {
+    It 'UTM Start-YurunaVM files a control channel that stopped acting as hypervisor_unresponsive' {
         $stubs = {
             function Test-Path { param($Path) [string]$Path -like '*.utm' }
             function Get-VMStateRecord { param($VMName) $null = $VMName; @{ State = 'stopped' } }
@@ -1619,9 +1648,9 @@ namespace YurunaFixture.HyperV {
             function Get-VncDisplayFromBundle { param($VMName) $null = $VMName; 1 }
             function Test-VncDisplayInBundle { param($VMName, $Display) $null = $VMName, $Display; $true }
             function Start-UtmDialogWatchdog { }
-            function Start-UtmDetachedLaunch { param($Tool, $ArgumentList) $null = $Tool, $ArgumentList }
+            function Start-DetachedUtmProcess { param($Tool, $ArgumentList) $null = $Tool, $ArgumentList }
             function Save-UtmControlSnapshot { param($Trigger, $VMName) $null = $Trigger, $VMName }
-            function Invoke-UtmVMStartWithRetry { param($VMName) $null = $VMName; @{ success = $false; errorMessage = 'no answer'; kind = 'apple-event'; controlHung = $script:FixtureHung; appleEventReason = 'timeout' } }
+            function Start-UtmVMWithRetry { param($VMName) $null = $VMName; @{ success = $false; errorMessage = 'no answer'; kind = 'apple-event'; controlHung = $script:FixtureHung; appleEventReason = 'timeout' } }
         }
         $script:FixtureHung = $true
         (Invoke-LiftedDriver -Driver macos.utm -Name 'Start-UtmVM' -Stubs $stubs -Call { Start-UtmVM -VMName vm -Confirm:$false }).failureClass | Should -Be 'hypervisor_unresponsive'
@@ -1978,8 +2007,8 @@ namespace YurunaFixture.HyperV {
             function Get-CimInstance {
                 param($ClassName, $Filter)
                 $null = $ClassName, $Filter
-                [pscustomobject]@{ ProcessId = [uint32]4242; CommandLine = '"C:\Windows\System32\vmwp.exe" 1BE1D34C-5633-449F-AAA9-C4E7190CB91B 0x6a8'; Owner = $null }
-                [pscustomobject]@{ ProcessId = [uint32]5353; CommandLine = $null; Owner = '6F1C3A52-0D1E-4B7A-9C55-2B8F4C1D9E07' }
+                [pscustomobject]@{ ProcessID = [uint32]4242; CommandLine = '"C:\Windows\System32\vmwp.exe" 1BE1D34C-5633-449F-AAA9-C4E7190CB91B 0x6a8'; Owner = $null }
+                [pscustomobject]@{ ProcessID = [uint32]5353; CommandLine = $null; Owner = '6F1C3A52-0D1E-4B7A-9C55-2B8F4C1D9E07' }
             }
             function Invoke-CimMethod {
                 param([Parameter(ValueFromPipeline)]$InputObject, $MethodName)
@@ -2079,7 +2108,7 @@ namespace YurunaFixture.HyperV {
         $verdict.Call.Error.Exception.InnerException.NativeErrorCode | Should -Be 1450 -Because 'the launch''s own error stays in the chain'
         $verdict.Exhausted | Should -BeTrue -Because 'a host refusing the child for want of resources is the condition the start retry waits out'
     }
-    It 'Hyper-V bounds a test-guest builder''s cmdlet and records the New-VM stage''s kind' {
+    It 'Hyper-V bounds a test-guest builder''s cmdlet and records the New-YurunaVM stage''s kind' {
         # The call runs in a child pwsh that loads modules by name, so the stand-in
         # Hyper-V module sits on the module path rather than in this session.
         $modules = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
@@ -2169,7 +2198,7 @@ function Get-VMHost { [CmdletBinding()] param() [pscustomobject]@{ VirtualHardDi
 function Get-VMDvdDrive { [CmdletBinding()] param([string]$VMName) [pscustomobject]@{ Path = 'C:\VHD\installer.iso' } }
 function Set-VMFirmware { [CmdletBinding()] param([string]$VMName, $FirstBootDevice) }
 '@)
-        $names = 'Resolve-HyperVVM', 'Get-VMState', 'Get-VMIP', 'Get-VMMac', 'Get-VMName', 'Get-ImagePath', 'Set-VMInstallerMediaFirstBoot', 'Invoke-HyperVLifecycleCmdlet'
+        $names = 'Resolve-HyperVVM', 'Get-VMState', 'Get-VMIP', 'Get-VMMacAddress', 'Get-VMName', 'Get-YurunaVMImagePath', 'Set-VMInstallerMediaFirstBoot', 'Invoke-HyperVLifecycleCmdlet'
         $stubs = {
             $script:HyperVLifecycleTimeoutSeconds = 2
             function Invoke-HyperVBoundedCall { param($ScriptBlock, $ArgumentList, $TimeoutSeconds) $null = $ScriptBlock, $ArgumentList, $TimeoutSeconds; @{ TimedOut = $true; Error = $null; Output = @() } }
@@ -2186,9 +2215,9 @@ function Set-VMFirmware { [CmdletBinding()] param([string]$VMName, $FirstBootDev
                 @{
                     State = Get-VMState -VMName vm
                     Ip    = Get-VMIP -VMName vm
-                    Mac   = Get-VMMac -VMName vm
+                    Mac   = Get-VMMacAddress -VMName vm
                     Name  = $named
-                    Image = Get-ImagePath -GuestKey 'guest.ubuntu.server.24'
+                    Image = Get-YurunaVMImagePath -GuestKey 'guest.ubuntu.server.24'
                     Boot  = Set-VMInstallerMediaFirstBoot -VMName vm -Confirm:$false
                 }
             }
@@ -2216,7 +2245,7 @@ function Set-VMNetworkAdapter { [CmdletBinding()] param([Parameter(ValueFromPipe
 function Rename-VM { [CmdletBinding(SupportsShouldProcess)] param([string]`$Name, [string]`$NewName) if (`$PSCmdlet.ShouldProcess(`$Name)) { [IO.File]::AppendAllText('$renamed', "`$Name->`$NewName") } }
 function Move-VMStorage { [CmdletBinding(SupportsShouldProcess)] param([string]`$VMName, [string]`$DestinationStoragePath) `$null = `$PSCmdlet.ShouldProcess(`$VMName) }
 "@)
-        $names = 'Rename-VM', 'Resolve-HyperVVM', 'Invoke-HyperVLifecycleCmdlet'
+        $names = 'Rename-YurunaVM', 'Resolve-HyperVVM', 'Invoke-HyperVLifecycleCmdlet'
         $stubs = {
             $script:HyperVLifecycleTimeoutSeconds = 2
             # Presence answers; the storage root read never does.
@@ -2235,7 +2264,7 @@ function Move-VMStorage { [CmdletBinding(SupportsShouldProcess)] param([string]`
             $env:PSModulePath = "$modules$([IO.Path]::PathSeparator)$($prior.PSModulePath)"
             Import-Module (Join-Path $modules 'Hyper-V/Hyper-V.psm1') -Force
             $answer = Invoke-LiftedDriver -Driver windows.hyper-v -Name $names -Stubs $stubs -Call {
-                Rename-VM -VMName vm -NewName vm2 -Confirm:$false -WarningAction SilentlyContinue
+                Rename-YurunaVM -VMName vm -NewName vm2 -Confirm:$false -WarningAction SilentlyContinue
             }
             $answer | Should -BeFalse -Because 'a destination that cannot be checked is not clear'
             Test-Path -LiteralPath $renamed | Should -BeFalse -Because 'nothing was renamed'
@@ -2292,10 +2321,10 @@ Hyper-V\Start-VM -Name 'vm'
     }
     It 'calls no hypervisor tool outside its bounded wrapper on <Driver>' -ForEach @(
         @{ Driver = 'ubuntu.kvm'; Files = @('host/ubuntu.kvm/modules/Yuruna.Host.psm1', 'host/ubuntu.kvm/modules/New-UbuntuServerVM.ps1',
-                'host/ubuntu.kvm/guest.amazon.linux.2023/New-VM.ps1', 'host/ubuntu.kvm/guest.windows.11/New-VM.ps1',
-                'host/ubuntu.kvm/guest.ubuntu.server.24/New-VM.ps1', 'host/ubuntu.kvm/guest.ubuntu.server.26/New-VM.ps1',
-                'host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1', 'host/ubuntu.kvm/guest.stash-service/New-VM.ps1',
-                'host/ubuntu.kvm/guest.pool-control-service/New-VM.ps1', 'host/ubuntu.kvm/guest.download-agent-service/New-VM.ps1')
+                'host/ubuntu.kvm/guest.amazon.linux.2023/New-GuestVM.ps1', 'host/ubuntu.kvm/guest.windows.11/New-GuestVM.ps1',
+                'host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1', 'host/ubuntu.kvm/guest.ubuntu.server.26/New-GuestVM.ps1',
+                'host/ubuntu.kvm/guest.caching-proxy-service/New-GuestVM.ps1', 'host/ubuntu.kvm/guest.stash-service/New-GuestVM.ps1',
+                'host/ubuntu.kvm/guest.pool-control-service/New-GuestVM.ps1', 'host/ubuntu.kvm/guest.download-agent-service/New-GuestVM.ps1')
             Raw = @('virsh', 'virt-install'); RawPattern = ''; Wrapper = @(); ExcludeDriverFunction = ''; Allowed = $false }
         # Every Hyper-V cmdlet the driver's files call, bare or module-qualified,
         # runs under the bounded call, or is on the reviewed list with its reason.
@@ -2303,16 +2332,16 @@ Hyper-V\Start-VM -Name 'vm'
             Raw = @(); RawPattern = 'Hyper-V'; Wrapper = @('Invoke-HyperVBoundedCall', 'Invoke-HyperVLifecycleCmdlet')
             ExcludeDriverFunction = 'windows.hyper-v'; Allowed = $true }
         @{ Driver = 'macos.utm'; Files = @('host/macos.utm/modules/Yuruna.Host.psm1',
-                'host/macos.utm/guest.caching-proxy-service/New-VM.ps1', 'host/macos.utm/guest.stash-service/New-VM.ps1',
-                'host/macos.utm/guest.pool-control-service/New-VM.ps1', 'host/macos.utm/guest.download-agent-service/New-VM.ps1')
+                'host/macos.utm/guest.caching-proxy-service/New-GuestVM.ps1', 'host/macos.utm/guest.stash-service/New-GuestVM.ps1',
+                'host/macos.utm/guest.pool-control-service/New-GuestVM.ps1', 'host/macos.utm/guest.download-agent-service/New-GuestVM.ps1')
             Raw = @(); RawPattern = 'utm'; Wrapper = @(); ExcludeDriverFunction = ''; Allowed = $false }
         # The builders run as their own process: every Hyper-V cmdlet they call
         # goes through Invoke-HyperVGuestBuildCmdlet, which names it as data.
         @{ Driver = 'windows.hyper-v builders'; Files = @('host/windows.hyper-v/modules/New-UbuntuServerVM.ps1',
-                'host/windows.hyper-v/guest.amazon.linux.2023/New-VM.ps1', 'host/windows.hyper-v/guest.windows.11/New-VM.ps1',
-                'host/windows.hyper-v/guest.ubuntu.server.24/New-VM.ps1', 'host/windows.hyper-v/guest.ubuntu.server.26/New-VM.ps1',
-                'host/windows.hyper-v/guest.caching-proxy-service/New-VM.ps1', 'host/windows.hyper-v/guest.stash-service/New-VM.ps1',
-                'host/windows.hyper-v/guest.pool-control-service/New-VM.ps1', 'host/windows.hyper-v/guest.download-agent-service/New-VM.ps1')
+                'host/windows.hyper-v/guest.amazon.linux.2023/New-GuestVM.ps1', 'host/windows.hyper-v/guest.windows.11/New-GuestVM.ps1',
+                'host/windows.hyper-v/guest.ubuntu.server.24/New-GuestVM.ps1', 'host/windows.hyper-v/guest.ubuntu.server.26/New-GuestVM.ps1',
+                'host/windows.hyper-v/guest.caching-proxy-service/New-GuestVM.ps1', 'host/windows.hyper-v/guest.stash-service/New-GuestVM.ps1',
+                'host/windows.hyper-v/guest.pool-control-service/New-GuestVM.ps1', 'host/windows.hyper-v/guest.download-agent-service/New-GuestVM.ps1')
             Raw = @(); RawPattern = 'Hyper-V'; Wrapper = @(); ExcludeDriverFunction = 'windows.hyper-v'; Allowed = $false }
     ) {
         # A driver root stands for every file of the driver, each scanned on its own
@@ -2437,11 +2466,11 @@ Export-ModuleMember -Function *
         AfterEach {
             Remove-Module -Name 'Hyper-V' -Force -ErrorAction SilentlyContinue
         }
-        It 'Rename-VM re-pins the first adapter it read, found again inside the call that sets it' {
+        It 'Rename-YurunaVM re-pins the first adapter it read, found again inside the call that sets it' {
             $script:HyperVFixture.VMs.Add((New-FixtureVM -Name 'src'))
             $script:HyperVFixture.VhdRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
-            Invoke-LiftedDriver -Driver windows.hyper-v -Name 'Rename-VM', 'Resolve-HyperVVM', 'Invoke-HyperVLifecycleCmdlet' -Stubs $script:CrossingStubs -Call {
-                Rename-VM -VMName src -NewName dst -Confirm:$false
+            Invoke-LiftedDriver -Driver windows.hyper-v -Name 'Rename-YurunaVM', 'Resolve-HyperVVM', 'Invoke-HyperVLifecycleCmdlet' -Stubs $script:CrossingStubs -Call {
+                Rename-YurunaVM -VMName src -NewName dst -Confirm:$false
             } | Should -BeTrue
             @($script:HyperVFixture.Renamed) | Should -Be @('src->dst')
             @($script:HyperVFixture.Pinned) | Should -Be @('dst=00155DAABBCC')
@@ -2513,7 +2542,7 @@ function Set-VMFirmware { [CmdletBinding()] param([string]$VMName, [YurunaFixtur
                 } | Should -Be 'first boot of vm: /vhd/base.iso'
                 @($recorded) | Should -BeNullOrEmpty
             } finally { Restore-YurunaTestEnvironment -Saved $prior }
-            foreach ($builder in 'host/windows.hyper-v/modules/New-UbuntuServerVM.ps1', 'host/windows.hyper-v/guest.windows.11/New-VM.ps1') {
+            foreach ($builder in 'host/windows.hyper-v/modules/New-UbuntuServerVM.ps1', 'host/windows.hyper-v/guest.windows.11/New-GuestVM.ps1') {
                 $text = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot $builder)
                 $text | Should -Match 'FirstBootDevice = \$baseImageFile' -Because "$builder names the drive by the image it holds"
                 $text | Should -Not -Match 'Hyper-V\\Get-VMDvdDrive' -Because "$builder reads no drive object to hand to another call"
@@ -2646,22 +2675,22 @@ Describe 'Each owner adds and removes only its own host port forwards' {
         $script:Released = [System.Collections.Generic.List[int]]::new()
         $stubs = [scriptblock]::Create(@"
 function Get-PortMapStatePath { '$ledger' }
-function Get-KvmPortMapPort { [int[]]@(2222, 3128) }
+function Get-KvmForwardedPort { [int[]]@(2222, 3128) }
 function Remove-KvmPortForwarder { param(`$Port) `$script:Released.Add([int]`$Port) }
-function Test-Ipv4Address { param(`$Address) `$true }
+function Test-IPv4Address { param(`$Address) `$true }
 function Test-Path { param(`$LiteralPath) [string]`$LiteralPath -like '*systemd-socket-proxyd' }
 function Invoke-YurunaSudo { param(`$Argument, `$InputText) @{ ExitCode = 0; Output = '' } }
 "@)
-        $added = Invoke-LiftedDriverFunction -Driver ubuntu.kvm -Name 'Add-PortMap' -Stubs $stubs -Call {
-            Add-PortMap -VMIP '192.168.122.10' -Owner 'caching-proxy-service' -Port 3128 -Confirm:$false 6>$null }
+        $added = Invoke-LiftedDriverFunction -Driver ubuntu.kvm -Name 'Add-PortForwarding' -Stubs $stubs -Call {
+            Add-PortForwarding -VMIP '192.168.122.10' -Owner 'caching-proxy-service' -Port 3128 -Confirm:$false 6>$null }
         $added | Should -BeTrue
         @($script:Released) | Should -Be @(3128)
         $owners = Read-YurunaPortMapLedger -Path $ledger
         @($owners['stash-service'].mappings.hostPort) | Should -Be @(2222)
         @($owners['caching-proxy-service'].mappings.hostPort) | Should -Be @(3128)
         $script:Released.Clear()
-        Invoke-LiftedDriverFunction -Driver ubuntu.kvm -Name 'Remove-PortMap' -Stubs $stubs -Call {
-            Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false } | Should -BeTrue
+        Invoke-LiftedDriverFunction -Driver ubuntu.kvm -Name 'Remove-PortForwarding' -Stubs $stubs -Call {
+            Remove-PortForwarding -Owner 'caching-proxy-service' -Confirm:$false } | Should -BeTrue
         @($script:Released) | Should -Be @(3128)
         @((Read-YurunaPortMapLedger -Path $ledger).Keys) | Should -Be @('stash-service')
     }
@@ -2671,17 +2700,17 @@ function Invoke-YurunaSudo { param(`$Argument, `$InputText) @{ ExitCode = 0; Out
         $script:Gone = [System.Collections.Generic.List[int]]::new()
         $stubs = [scriptblock]::Create(@"
 function Get-PortMapStatePath { '$ledger' }
-function Get-UtmPortMapPort { [int[]]@(@(2222, 3000, 3128) | Where-Object { `$script:Gone -notcontains `$_ }) }
-function Stop-CachingProxyServiceForwarder { param(`$Port, [switch]`$Quiet) `$script:Stopped.Add([int]`$Port); `$script:Gone.Add([int]`$Port); `$true }
-function Start-CachingProxyServiceForwarder { param(`$CacheIP, `$Port, `$VMPort, [switch]`$PrependProxyV1) `$true }
-function Test-Ipv4Address { param(`$Address) `$true }
+function Get-UtmForwardedPort { [int[]]@(@(2222, 3000, 3128) | Where-Object { `$script:Gone -notcontains `$_ }) }
+function Stop-CachingProxyForwarder { param(`$Port, [switch]`$Quiet) `$script:Stopped.Add([int]`$Port); `$script:Gone.Add([int]`$Port); `$true }
+function Start-CachingProxyForwarder { param(`$CacheIP, `$Port, `$VMPort, [switch]`$PrependProxyV1) `$true }
+function Test-IPv4Address { param(`$Address) `$true }
 "@)
-        Invoke-LiftedDriverFunction -Driver macos.utm -Name 'Add-PortMap' -Stubs $stubs -Call {
-            Add-PortMap -VMIP '192.168.64.5' -Owner 'caching-proxy-service' -Port 3000 -Confirm:$false } | Should -BeTrue
+        Invoke-LiftedDriverFunction -Driver macos.utm -Name 'Add-PortForwarding' -Stubs $stubs -Call {
+            Add-PortForwarding -VMIP '192.168.64.5' -Owner 'caching-proxy-service' -Port 3000 -Confirm:$false } | Should -BeTrue
         @($script:Stopped) | Should -BeNullOrEmpty -Because 'the per-cycle re-map asks for fewer ports than the start installed'
         @((Read-YurunaPortMapLedger -Path $ledger)['caching-proxy-service'].mappings.hostPort | Sort-Object) | Should -Be @(3000, 3128)
-        Invoke-LiftedDriverFunction -Driver macos.utm -Name 'Remove-PortMap' -Stubs $stubs -Call {
-            Remove-PortMap -Owner 'stash-service' -Confirm:$false } | Should -BeTrue
+        Invoke-LiftedDriverFunction -Driver macos.utm -Name 'Remove-PortForwarding' -Stubs $stubs -Call {
+            Remove-PortForwarding -Owner 'stash-service' -Confirm:$false } | Should -BeTrue
         @($script:Stopped) | Should -Be @(2222)
     }
     It 'Hyper-V: removing the cache''s forwards leaves the download agent''s' {
@@ -2689,12 +2718,12 @@ function Test-Ipv4Address { param(`$Address) `$true }
         $script:Released = [System.Collections.Generic.List[int]]::new()
         $stubs = [scriptblock]::Create(@"
 function Get-PortMapStatePath { param(`$RuntimeDir) '$ledger' }
-function Get-HyperVPortMapPort { [int[]]@(80, 3128, 8082) }
+function Get-HyperVForwardedPort { [int[]]@(80, 3128, 8082) }
 function Remove-SinglePortMap { param(`$Port) `$script:Released.Add([int]`$Port) }
-function Test-IsAdministrator { `$true }
+function Test-AdministratorAccess { `$true }
 "@)
-        Invoke-LiftedDriverFunction -Driver windows.hyper-v -Name 'Remove-PortMap' -Stubs $stubs -Call {
-            Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false 6>$null } | Should -BeTrue
+        Invoke-LiftedDriverFunction -Driver windows.hyper-v -Name 'Remove-PortForwarding' -Stubs $stubs -Call {
+            Remove-PortForwarding -Owner 'caching-proxy-service' -Confirm:$false 6>$null } | Should -BeTrue
         @($script:Released) | Should -Be @(80, 3128)
         @((Read-YurunaPortMapLedger -Path $ledger).Keys) | Should -Be @('download-agent-service')
     }
@@ -2702,7 +2731,7 @@ function Test-IsAdministrator { `$true }
         $missing = foreach ($file in Get-ChildItem -LiteralPath (Join-Path $script:RepoRoot 'test') -Recurse -Include '*.ps1', '*.psm1' -File) {
             if ($file.Name -like '*.Tests.ps1') { continue }
             $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
-            foreach ($call in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -in @('Add-PortMap', 'Remove-PortMap') }, $true)) {
+            foreach ($call in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -in @('Add-PortForwarding', 'Remove-PortForwarding') }, $true)) {
                 if (-not ($call.CommandElements | Where-Object { $_ -is [System.Management.Automation.Language.CommandParameterAst] -and $_.ParameterName -eq 'Owner' })) {
                     "$($file.Name):$($call.Extent.StartLineNumber)"
                 }
@@ -2717,7 +2746,7 @@ Describe 'A proxy builder that cannot store its minted key still builds, with an
         # the store, so no vault on this host is read or written.
         function Get-BuilderKeyRegion {
             param([string]$Provider)
-            $source = Get-Content (Join-Path $script:RepoRoot "host/$Provider/guest.caching-proxy-service/New-VM.ps1") -Raw
+            $source = Get-Content (Join-Path $script:RepoRoot "host/$Provider/guest.caching-proxy-service/New-GuestVM.ps1") -Raw
             $start = $source.IndexOf('# --- REGION: Internal authentication key', [StringComparison]::Ordinal)
             $end = $source.IndexOf('# --- REGION:', $start + 15, [StringComparison]::Ordinal)
             $parameters = [scriptblock]::Create($source).Ast.ParamBlock.Extent.Text
@@ -2734,8 +2763,8 @@ Describe 'A proxy builder that cannot store its minted key still builds, with an
         function Test-VaultEntry { param($VaultKey) return $false }
         function Get-Password { param($Username) return '' }
         function Import-Module { }
-        function Set-InternalAuthKey {
-            param($Token)
+        function Set-InternalAuthenticationKey {
+            param($InternalAuthenticationKey)
             if (-not $script:StoreAnswer) { throw "Authentication state file 'vault.yml' could not be replaced: fixture-locked" }
             return $script:StoreAnswer
         }
@@ -2760,21 +2789,21 @@ Describe 'A proxy builder that cannot store its minted key still builds, with an
         $values[-1] | Should -Match '^[0-9a-f]{48}$'
         ($warnings -join "`n") | Should -BeLike '*host.operator_2098089a9d722ad9*'
     }
-    It 'reports a stored key as information when pool CA recovery follows on <Provider>' -ForEach @(
+    It 'reports a stored key as information when proxy CA recovery follows on <Provider>' -ForEach @(
         @{ Provider = 'windows.hyper-v' }, @{ Provider = 'ubuntu.kvm' }, @{ Provider = 'macos.utm' }
     ) {
         $script:StoreAnswer = @{ ok = $true; vaultKey = 'internal-auth-key'; keyChanged = $true; verified = $true }
-        $records = @(& (Get-BuilderKeyRegion -Provider $Provider) -PoolCARecovery 3>&1 6>&1)
+        $records = @(& (Get-BuilderKeyRegion -Provider $Provider) -ProxyCARecovery 3>&1 6>&1)
         $records | Should -HaveCount 2
         $records[0] | Should -BeOfType ([Management.Automation.InformationRecord])
         $records[0].MessageData | Should -BeExactly 'host.operator_2098089a9d722ad9 internal-auth-key'
         $records[1] | Should -Match '^[0-9a-f]{48}$'
     }
-    It 'still warns and leaves the key empty if verification fails before pool CA recovery on <Provider>' -ForEach @(
+    It 'still warns and leaves the key empty if verification fails before proxy CA recovery on <Provider>' -ForEach @(
         @{ Provider = 'windows.hyper-v' }, @{ Provider = 'ubuntu.kvm' }, @{ Provider = 'macos.utm' }
     ) {
         $script:StoreAnswer = @{ ok = $false; keyChanged = $true; verified = $false }
-        $records = @(& (Get-BuilderKeyRegion -Provider $Provider) -PoolCARecovery 3>&1 6>&1)
+        $records = @(& (Get-BuilderKeyRegion -Provider $Provider) -ProxyCARecovery 3>&1 6>&1)
         $records | Should -HaveCount 2
         $records[0] | Should -BeOfType ([Management.Automation.WarningRecord])
         $records[0].Message | Should -BeLike 'host.operator_641824f231dc3781 *'

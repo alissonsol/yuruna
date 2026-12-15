@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b8c3e5-1f7a-4d96-a2c8-6e0b9d4f1a37
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -101,16 +101,16 @@ BeforeAll {
 AfterAll { Exit-YurunaTestHome $script:TestHome }
 
 Describe 'Get-YurunaRuntimeIpcEntry' {
-    It 'reads <Name> as <Kind> owned by <ProcessId>' -TestCases @(
-        @{ Name = 'clr-debug-pipe-2480717-47474996-in'; Kind = 'clr-debug-pipe'; ProcessId = 2480717; Key = '47474996' }
-        @{ Name = 'clr-debug-pipe-2480717-47474996-out'; Kind = 'clr-debug-pipe'; ProcessId = 2480717; Key = '47474996' }
-        @{ Name = 'dotnet-diagnostic-2480717-47474996-socket'; Kind = 'dotnet-diagnostic'; ProcessId = 2480717; Key = '47474996' }
-        @{ Name = 'CoreFxPipe_PSHost.DD5CA48B.2480717.None.pwsh'; Kind = 'pshost-pipe'; ProcessId = 2480717; Key = $null }
+    It 'reads <Name> as <Kind> owned by <ProcessID>' -TestCases @(
+        @{ Name = 'clr-debug-pipe-2480717-47474996-in'; Kind = 'clr-debug-pipe'; ProcessID = 2480717; Key = '47474996' }
+        @{ Name = 'clr-debug-pipe-2480717-47474996-out'; Kind = 'clr-debug-pipe'; ProcessID = 2480717; Key = '47474996' }
+        @{ Name = 'dotnet-diagnostic-2480717-47474996-socket'; Kind = 'dotnet-diagnostic'; ProcessID = 2480717; Key = '47474996' }
+        @{ Name = 'CoreFxPipe_PSHost.DD5CA48B.2480717.None.pwsh'; Kind = 'pshost-pipe'; ProcessID = 2480717; Key = $null }
     ) {
         param($Name, $Kind, $ProcessID, $Key)
         $entry = Get-YurunaRuntimeIpcEntry -Name $Name
         Assert-StringEqual $Kind $entry.Kind
-        Assert-Equal $ProcessID $entry.ProcessId
+        Assert-Equal $ProcessID $entry.ProcessID
         if ($Key) { Assert-StringEqual $Key $entry.Key } else { Assert-Null $entry.Key }
         if ($Kind -eq 'pshost-pipe') { Assert-StringEqual 'pwsh' $entry.ProcessName } else { Assert-Null $entry.ProcessName }
     }
@@ -575,7 +575,7 @@ Describe 'leaks on purpose' {
         try {
             # Run as an operator would: outside any suite runner.
             $env:YURUNA_TEST_TEMP_ROOT = ''
-            $null = & ([Environment]::ProcessPath) -NoProfile -File (Join-Path $script:RepoRoot 'tools/_InvokeOneSuite.ps1') -Suite $fixture -Xml $xml 2>&1
+            $null = & ([Environment]::ProcessPath) -NoProfile -File (Join-Path $script:RepoRoot 'tools/Invoke-SingleTestSuite.ps1') -Suite $fixture -Xml $xml 2>&1
             Assert-Equal 0 $LASTEXITCODE -Because 'the shim ran the fixture'
         } finally { Restore-YurunaTestEnvironment -Saved $saved }
         $seen = Get-Content -LiteralPath $record -Raw | ConvertFrom-Json
@@ -595,29 +595,29 @@ Describe 'Temp files with secrets or large captures are removed on every path' {
         # Every test-guest seed carries a password hash, a plaintext password or a
         # repository token, so every test-guest builder on every host stages it in
         # the protected workspace and disposes of it there.
-        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/New-VM.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.windows.11/New-VM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/New-GuestVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.windows.11/New-GuestVM.ps1' }
         @{ Script = 'host/windows.hyper-v/modules/New-UbuntuServerVM.ps1' }
-        @{ Script = 'host/ubuntu.kvm/guest.amazon.linux.2023/New-VM.ps1' }
-        @{ Script = 'host/ubuntu.kvm/guest.windows.11/New-VM.ps1' }
+        @{ Script = 'host/ubuntu.kvm/guest.amazon.linux.2023/New-GuestVM.ps1' }
+        @{ Script = 'host/ubuntu.kvm/guest.windows.11/New-GuestVM.ps1' }
         @{ Script = 'host/ubuntu.kvm/modules/New-UbuntuServerVM.ps1' }
-        @{ Script = 'host/macos.utm/guest.amazon.linux.2023/New-VM.ps1' }
-        @{ Script = 'host/macos.utm/guest.windows.11/New-VM.ps1' }
+        @{ Script = 'host/macos.utm/guest.amazon.linux.2023/New-GuestVM.ps1' }
+        @{ Script = 'host/macos.utm/guest.windows.11/New-GuestVM.ps1' }
         @{ Script = 'host/macos.utm/modules/New-UbuntuServerVM.ps1' }
         # Every service seed carries the admin password, so every service builder on
         # every host stages it in the protected workspace and disposes of it there.
-        @{ Script = 'host/windows.hyper-v/guest.caching-proxy-service/New-VM.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.download-agent-service/New-VM.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.pool-control-service/New-VM.ps1' }
-        @{ Script = 'host/windows.hyper-v/guest.stash-service/New-VM.ps1' }
-        @{ Script = 'host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1' }
-        @{ Script = 'host/ubuntu.kvm/guest.download-agent-service/New-VM.ps1' }
-        @{ Script = 'host/ubuntu.kvm/guest.pool-control-service/New-VM.ps1' }
-        @{ Script = 'host/ubuntu.kvm/guest.stash-service/New-VM.ps1' }
-        @{ Script = 'host/macos.utm/guest.caching-proxy-service/New-VM.ps1' }
-        @{ Script = 'host/macos.utm/guest.download-agent-service/New-VM.ps1' }
-        @{ Script = 'host/macos.utm/guest.pool-control-service/New-VM.ps1' }
-        @{ Script = 'host/macos.utm/guest.stash-service/New-VM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.caching-proxy-service/New-GuestVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.download-agent-service/New-GuestVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.pool-control-service/New-GuestVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.stash-service/New-GuestVM.ps1' }
+        @{ Script = 'host/ubuntu.kvm/guest.caching-proxy-service/New-GuestVM.ps1' }
+        @{ Script = 'host/ubuntu.kvm/guest.download-agent-service/New-GuestVM.ps1' }
+        @{ Script = 'host/ubuntu.kvm/guest.pool-control-service/New-GuestVM.ps1' }
+        @{ Script = 'host/ubuntu.kvm/guest.stash-service/New-GuestVM.ps1' }
+        @{ Script = 'host/macos.utm/guest.caching-proxy-service/New-GuestVM.ps1' }
+        @{ Script = 'host/macos.utm/guest.download-agent-service/New-GuestVM.ps1' }
+        @{ Script = 'host/macos.utm/guest.pool-control-service/New-GuestVM.ps1' }
+        @{ Script = 'host/macos.utm/guest.stash-service/New-GuestVM.ps1' }
     ) {
         param($Script)
         $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot $Script)

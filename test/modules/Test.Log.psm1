@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 429770ab-d272-43a0-985e-672863545e2c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 # See https://yuruna.link/4213a0b3-0099
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '',
-    Justification = 'global:__YurunaLogFile is the cross-module log-file handle read by Yuruna.Log.psm1; global:__YurunaCycleFolder is the cycle folder path read by failure / diagnostics handlers; global:__YurunaCycleStartTimeUtc is the stable per-cycle correlation key stamped on every NDJSON event by Write-CycleNdjsonEvent; global:__YurunaRunId is the per-runner-process GUID stamped on every NDJSON event so a multi-host pool consumer can join (runId, cycleStartTimeUtc) to identify a specific cycle on a specific host. All four are intentionally process-wide.')]
+    Justification = 'global:__YurunaLogFile is the cross-module log-file handle read by Yuruna.Log.psm1; global:__YurunaCycleFolder is the cycle folder path read by failure / diagnostics handlers; global:__YurunaCycleStartTimeUtc is the stable per-cycle correlation key stamped on every NDJSON event by Write-CycleNdjsonEvent; global:__YurunaRunId is the per-runner-process GUID stamped on every NDJSON event so a multi-host pool consumer can join (runID, cycleStartTimeUtc) to identify a specific cycle on a specific host. All four are intentionally process-wide.')]
 param()
 
 # Per-runner-process correlation ID. Generated once at module load and
@@ -282,7 +282,7 @@ function Format-CycleFolderBaseName {
 .DESCRIPTION
     Single source of truth for the format so Start-LogFile, the per-guest
     folder helper, and the dashboard JS all produce identical strings.
-    The 4th segment is the stable per-host hostId (runtime/host.uuid), NOT
+    The 4th segment is the stable per-host hostID (runtime/host.uuid), NOT
     the hostname: the cycleFolder name surfaces in the pool aggregator's
     cycleFolderUrl (the dashboard deep-link + /api/v1/pool-status), which
     must stay hostname-free so the unauthenticated pool view discloses no
@@ -307,7 +307,7 @@ function Format-CycleFolderBaseName {
     # yields a usable folder name with whatever the substring produces.
     $cycleDate = if ($CycleStartTimeUtc.Length -ge 10) { $CycleStartTimeUtc.Substring(0,10) } else { 'unknown-date' }
     $cycleTime = if ($CycleStartTimeUtc.Length -ge 19) { ($CycleStartTimeUtc.Substring(11,8) -replace ':','-') } else { 'unknown-time' }
-    # 4th segment: the opaque hostId (keeps the name hostname-free). The
+    # 4th segment: the opaque hostID (keeps the name hostname-free). The
     # 'unknown-host' placeholder only applies to a one-shot caller with no
     # host identity established; it preserves the 4-segment shape that the
     # rotation/recovery patterns (^\d{6}\..+\..+\..+) require.
@@ -523,7 +523,7 @@ function Start-LogFile {
     } catch {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_e23d469e44d81f4b' -Arguments @{ message = "$($_.Exception.Message)" })
     }
-    # The cycleFolder name carries the opaque hostId (hostname-free; see
+    # The cycleFolder name carries the opaque hostID (hostname-free; see
     # Format-CycleFolderBaseName), resolved from the runner-set global with a
     # fresh-read fallback so one-shot drivers still produce a usable name.
     $folderHostID = if ($global:__YurunaHostID) {
@@ -704,7 +704,7 @@ function Get-CycleScreenDir {
         $folder = Join-Path $global:__YurunaCycleFolder "screens_${VMName}"
     } else {
         if (-not $env:YURUNA_LOG_DIR) {
-            Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDir.psm1') -Global -DisableNameChecking -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDirectory.psm1') -Global -DisableNameChecking -ErrorAction SilentlyContinue
             if (Get-Command Initialize-YurunaLogDir -ErrorAction SilentlyContinue) {
                 Initialize-YurunaLogDir | Out-Null
             }
@@ -754,7 +754,7 @@ function Save-StepFailureEvidence {
         Distinguishes one capture from the next within a cycle (an attempt
         ordinal, say). Non-portable characters are replaced.
     .PARAMETER DiagnosticRecord
-        Optional startup observations: hostType, architecture, vmState and
+        Optional startup observations: hostPlatform, architecture, vmState and
         consoleSecondOpinion. Saved even when no screen could be captured.
         With captureStartupSnapshot set, an available UTM control snapshot is
         collected before this call returns, while the failed startup VM still
@@ -842,7 +842,7 @@ function Save-StepFailureEvidence {
             # callers may carry unrelated execution context or secret arguments.
             $diagnostic = [ordered]@{
                 schema = 'yuruna.vm-startup-diagnostic/v1'; observedAtUtc = [DateTime]::UtcNow.ToString('o')
-                vmName = $VMName; hostType = [string]$DiagnosticRecord.hostType
+                vmName = $VMName; hostPlatform = [string]$DiagnosticRecord.hostPlatform
                 architecture = [string]$DiagnosticRecord.architecture; vmState = [string]$DiagnosticRecord.vmState
                 consoleSecondOpinion = $null; controlSnapshot = $null; serialCapture = $null
             }
@@ -900,11 +900,11 @@ function Save-StepFailureEvidence {
             $diagnosticPath = Join-Path $destDir 'vm-diagnostics.json'
             $encoding = [System.Text.UTF8Encoding]::new($false)
             [IO.File]::WriteAllText($diagnosticPath, (ConvertTo-Json -InputObject $diagnostic -Depth 8), $encoding)
-            if ($DiagnosticRecord.captureStartupSnapshot -and $diagnostic.hostType -eq 'host.macos.utm') {
+            if ($DiagnosticRecord.captureStartupSnapshot -and $diagnostic.hostPlatform -eq 'host.macos.utm') {
                 try {
                     if ((Get-Command Save-UtmControlSnapshot -ErrorAction SilentlyContinue) -and
                         (Get-Command New-YurunaDeadline -ErrorAction SilentlyContinue)) {
-                        $deadline = New-YurunaDeadline -TotalMilliseconds 30000
+                        $deadline = New-YurunaDeadline -TotalMs 30000
                         # The first login wait may already exceed forty minutes;
                         # include its boot transition without extending probe time.
                         $snapshot = Save-UtmControlSnapshot -OutputDirectory $destDir -Trigger 'startup-timeout' `
@@ -1086,11 +1086,14 @@ function Stop-LogFile {
         the cycle_end event; useful when 'fail' but the failing-step
         record is in a different artifact, or when 'aborted' to name
         the trigger (cycle-restart marker, ctrl+C, watchdog).
+    .PARAMETER QuarantinedGuestCount
+        Planned guests skipped by the quarantine gate during this cycle.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param(
         [ValidateSet('pass','fail','aborted','unknown')][string]$Outcome = 'unknown',
-        [string]$Reason = ''
+        [string]$Reason = '',
+        [ValidateRange(0, [int]::MaxValue)][int]$QuarantinedGuestCount = 0
     )
     if ($PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'runner.operator_c2f83ae6c19216a6'), (Format-YurunaOperatorMessage -Key 'runner.operator_c0875435d41486ec'))) {
         if ($global:__YurunaCycleFolder) {
@@ -1125,6 +1128,8 @@ function Stop-LogFile {
                 event     = 'cycle_end'
                 outcome   = [string]$Outcome
                 reason    = [string]$Reason
+                degraded  = ($Outcome -eq 'pass' -and $QuarantinedGuestCount -gt 0)
+                quarantinedGuestCount = $QuarantinedGuestCount
                 hostAddressChangesDuringCycle = [int]$addressChanges
             }
             # Said out loud on a pass, because that is the case where a low count
@@ -1205,8 +1210,8 @@ function Stop-LogFile {
                     try {
                         $remRecord = Get-Content -LiteralPath $srcRemediation -Raw -ErrorAction Stop |
                             ConvertFrom-Json -ErrorAction Stop
-                        $remediationIsThisRun = ($remRecord.runId -and $global:__YurunaRunID -and
-                            ([string]$remRecord.runId -eq [string]$global:__YurunaRunID))
+                        $remediationIsThisRun = ($remRecord.runID -and $global:__YurunaRunID -and
+                            ([string]$remRecord.runID -eq [string]$global:__YurunaRunID))
                     } catch {
                         Write-Verbose "Stop-LogFile: could not read last_remediation.json to check its run stamp: $($_.Exception.Message)"
                     }
@@ -1254,7 +1259,7 @@ function Stop-LogFile {
             # Rename <base>.incomplete/ -> <base>/ so the folder name
             # itself reflects the clean-close state. Best-effort:
             # rename failure leaves the folder as .incomplete/, and
-            # the boot sweep on the next outer startup detects the
+            # the startup recovery on the next outer startup detects the
             # crash signature (.incomplete suffix with no marker
             # inside means "Stop-LogFile got past the marker delete
             # but failed the rename" -- still treated as recoverable).
@@ -1483,21 +1488,21 @@ function Write-CycleNdjsonEvent {
     if (-not $EventRecord.Contains('cycleStartTimeUtc') -and $global:__YurunaCycleStartTimeUtc) {
         $EventRecord['cycleStartTimeUtc'] = [string]$global:__YurunaCycleStartTimeUtc
     }
-    # runId stamps the per-runner-process GUID. With (runId, cycleStartTimeUtc)
+    # runID stamps the per-runner-process GUID. With (runID, cycleStartTimeUtc)
     # a multi-host pool consumer joins events back to a specific cycle
     # on a specific host without parsing folder leaf names or relying
     # on hostname collisions across the pool.
-    if (-not $EventRecord.Contains('runId') -and $global:__YurunaRunID) {
-        $EventRecord['runId'] = [string]$global:__YurunaRunID
+    if (-not $EventRecord.Contains('runID') -and $global:__YurunaRunID) {
+        $EventRecord['runID'] = [string]$global:__YurunaRunID
     }
-    # hostId stamps the STABLE per-host identity (persisted in runtime/host.uuid;
+    # hostID stamps the STABLE per-host identity (persisted in runtime/host.uuid;
     # distinct from hostname, which can collide/rename across a pool). With
-    # (hostId, runId, cycleStartTimeUtc) a pool consumer joins events to a cycle on a
+    # (hostID, runID, cycleStartTimeUtc) a pool consumer joins events to a cycle on a
     # specific host without trusting hostname uniqueness. Set on $global at the
-    # process entry point (Get-YurunaHostID), so this mirrors the runId stamp:
+    # process entry point (Get-YurunaHostID), so this mirrors the runID stamp:
     # conditional, and a no-op when unset (standalone Debug-TestSequence, tests).
-    if (-not $EventRecord.Contains('hostId') -and $global:__YurunaHostID) {
-        $EventRecord['hostId'] = [string]$global:__YurunaHostID
+    if (-not $EventRecord.Contains('hostID') -and $global:__YurunaHostID) {
+        $EventRecord['hostID'] = [string]$global:__YurunaHostID
     }
     try {
         $json = $EventRecord | ConvertTo-Json -Compress -Depth 12
@@ -1572,9 +1577,9 @@ function Send-CycleEventSafely {
     # Schema validation. Soft import -- a consumer that loaded Test.Log
     # without Test.EventSchema (test fixture, unusual entry-point) still
     # gets the emit; validation just no-ops in that case.
-    if (Get-Command Test-CycleEventSchema -ErrorAction SilentlyContinue) {
+    if (Get-Command Get-CycleEventSchemaViolation -ErrorAction SilentlyContinue) {
         $violations = @()
-        try { $violations = @(Test-CycleEventSchema -Record $EventRecord) }
+        try { $violations = @(Get-CycleEventSchemaViolation -Record $EventRecord) }
         catch { Write-Verbose "Send-CycleEventSafely: schema validator threw ($($_.Exception.Message)); skipping check." }
         if ($violations.Count -gt 0) {
             $badEvent = if ($EventRecord.Contains('event')) { [string]$EventRecord['event'] } else { '(missing)' }
@@ -1602,7 +1607,7 @@ function Send-CycleEventSafely {
 }
 
 # --- REGION: Pending cycle events
-# An event raised while no cycle is open -- by the outer runner's boot recovery
+# An event raised while no cycle is open -- by the outer runner's startup recovery
 # or a runner fault between cycles -- has no stream to join, and the log-root
 # fallback is a file nothing collects. It waits in the runtime directory and is
 # written into the next cycle's stream, which the pull and push paths deliver.

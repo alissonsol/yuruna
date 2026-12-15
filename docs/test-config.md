@@ -5,7 +5,7 @@
 # Runner configuration
 
 The per-host runner reads `config/current/test.config.yml`. Run
-`pwsh test/Test-Config.ps1` to create a missing copy from
+`pwsh test/Test-RunnerConfig.ps1` to create a missing copy from
 `config/template/test.config.yml.template`, then edit the current file.
 The [configuration and vault layout](../config/README.md) describes the
 template, current, and previous directories.
@@ -29,7 +29,7 @@ set the last cycle actually ran beside the field.
 
 Projects may also supply `test/host-storage.requirements.json` as read-only
 storage admission policy; see the [Hyper-V storage checks](host-hyperv.md#42dc5bb9-0010).
-The cycle runner checks the selected project after synchronization, using the
+The cycle worker checks the selected project after synchronization, using the
 configuration-gate reporting path. A measured
 shortage or malformed declaration stops before the cycle begins and appears
 as a yellow configuration preflight failure. Missing declarations are optional;
@@ -74,7 +74,7 @@ a change, and check the effective interval at `/git-mirror/status.json`. The
 optional `github-mirror-token` and dedicated `github-mirror-signing-key` live in
 the proxy owner's vault, never in this configuration. Missing optional tokens
 keep public mirroring anonymous. An interactive
-`test/service/Start-CachingProxyServiceVM.ps1` offers a hidden GitHub token prompt
+`test/service/Start-CacheVM.ps1` offers a hidden GitHub token prompt
 and handles the token's vault mapping automatically. Enter keeps the stored
 token or anonymous access; entering a token requests a rebuild so the VM uses
 it. Automation skips the prompt and can apply a prepopulated vault token with
@@ -96,7 +96,7 @@ minutes/hours-to-seconds value conversions, and the `automaticRepair` nesting
 move -- run:
 
 ```
-pwsh tools/Update-TestConfigNaming.ps1
+pwsh tools/Convert-RunnerConfig.ps1
 ```
 
 The tool holds the document lock, reports each change before writing, and
@@ -123,10 +123,10 @@ A template leaf with a `null` value, such as
 leaves the choice to the host. The file keeps `null` until the operator
 sets a value.
 
-`Test-Config.ps1` warns about populated removed keys by default. Use
+`Test-RunnerConfig.ps1` warns about populated removed keys by default. Use
 `-OnConfigSchemaDrift Fail` to treat a warning as a failed check. When
 `-ApplyConfigMigration` writes a reconciled document and drops a populated
-setting, the check stops for review. The cycle runner also stops in that
+setting, the check stops for review. The cycle worker also stops in that
 case. The warning gives the previous version's path, which contains the
 removed setting.
 An existing file that is empty or has a scalar or list at its root is
@@ -201,7 +201,7 @@ template -- not the previous file -- is the skeleton.
 `configurationService.enabled` / `configurationService.port` (default `8443`) control the
 per-host **configuration service** -- the mTLS endpoint that serves NAS credentials to
 the VMs this host provisions so they don't have to ship in each seed. When
-enabled, `Start-CachingProxyServiceVM.ps1` ensures it (given a Config CA exists); VMs fetch
+enabled, `Start-CacheVM.ps1` ensures it (given a configuration service CA exists); VMs fetch
 over the `yuruna-config-fetch.sh` mTLS path and fall back to baked creds only
 if it is unreachable.
 
@@ -240,14 +240,14 @@ config editor can only offer a knob the file contains.
 The **download agent** VM (`yuruna-download-agent-service`) keeps guest
 media fresh on the [images tier](#42b11c32-0016) so hosts can reuse verified
 images. Its audit and service state stay on the pool tier. Start it using
-`install/setup.ps1` or `pwsh test/service/Start-DownloadAgentServiceVM.ps1`. Operator
+`install/Invoke-YurunaSetup.ps1` or `pwsh test/service/Start-DownloadAgentVM.ps1`. Operator
 guide: [download-agent.md](download-agent.md); the service section of
 [pool-admin.md](pool-admin.md#4207d71a-0016).
 
 | Key | Type | Meaning |
 |---|---|---|
-| `autoSeed` | bool | Pre-download the stable image families for the host types the pool aggregator reports, instead of waiting for a host to ask. Default `true`; `false` leaves the pool demand-driven and manual. |
-| `enabled` | bool | Master switch for the setup bring-up. `false` makes `install/setup.ps1` skip the agent's reset+start pair, so a re-run neither rebuilds nor starts it; `true` brings it up in either mode. An absent key, or the template's `null`, resolves by mode: a **lab** runs the agent (sharing images across the pool's hosts is its whole point), a **standalone** host does not -- its memory goes to the test guests instead. Running `test/service/Start-DownloadAgentServiceVM.ps1` by hand still starts it -- asking for it explicitly overrides the setup default. |
+| `autoSeed` | bool | Pre-download the stable image families for the host platforms the pool aggregator reports, instead of waiting for a host to ask. Default `true`; `false` leaves the pool demand-driven and manual. |
+| `enabled` | bool | Master switch for the setup bring-up. `false` makes `install/Invoke-YurunaSetup.ps1` skip the agent's reset+start pair, so a re-run neither rebuilds nor starts it; `true` brings it up in either mode. An absent key, or the template's `null`, resolves by mode: a **lab** runs the agent (sharing images across the pool's hosts is its whole point), a **standalone** host does not -- its memory goes to the test guests instead. Running `test/service/Start-DownloadAgentVM.ps1` by hand still starts it -- asking for it explicitly overrides the setup default. |
 | `freshnessSeconds` | int | How long an image stays fresh after its last successful **direct** origin check. Default `86400` (24 h). |
 | `prefetchLeadSeconds` | int | The scanner acts on an image whose freshness expires within this window, rather than waiting for it to go stale. Default `7200` (2 h). |
 | `scanIntervalSeconds` | int | How often the agent walks the pool looking for work. Default `900` (15 min). |
@@ -272,7 +272,7 @@ accounts** -- the stash does not reuse the pool's share or credential.
 **Populating the three `poolStorage*` paths is the opt-in.** A host that names a
 share, an account and a mount point has asked for its cycles to reach that share,
 so each finished cycle is copied to
-`<poolStorageMountPoint>/hosts/<hostId>/cycles/` over **SMB3** (uniform across
+`<poolStorageMountPoint>/hosts/<hostID>/cycles/` over **SMB3** (uniform across
 Windows/macOS/Linux). `moveLogsToPoolStorage` then selects the **mode**, never
 whether archiving happens:
 
@@ -285,7 +285,7 @@ The Squid cache is **not** archived (rebuildable; left to Squid pools). The stas
 tier has no mode flag -- the stash service writes its files directly to its own share.
 
 > **`pool.networkReplicate` is retired.** It is ignored wherever it still appears,
-> and `pwsh test/Test-Config.ps1` prints one advisory naming the replacement. A host
+> and `pwsh test/Test-RunnerConfig.ps1` prints one advisory naming the replacement. A host
 > that had the three paths populated with `networkReplicate: false` -- the
 > pre-validation state this page used to recommend -- **starts archiving in copy mode
 > at upgrade**, and its next cache VM rebuild starts replicating the proxy's
@@ -380,10 +380,10 @@ download agent VM. Workers receive only the lab's image storage mode.
 
 | Key | Type | Meaning |
 | --- | --- | --- |
-| `imagesStorageNetworkPath` | string | The images SMB share. A NAS path ends in `/<share>/yuruna.images`. |
-| `imagesStorageNetworkUser` | string | The SMB account for images. Syzygy verifies it before saving the binding. |
-| `imagesStorageLocalPath` | string | The Syzygy host's image storage binding. The agent VM mounts at `/mnt/yuruna-images`. |
-| `single-download-limit` | positive integer | The primary downloader's exclusive head start in seconds. The default is `10800` (3 hours). A change applies to the next attempt group. |
+| `imageStorageNetworkPath` | string | The images SMB share. A NAS path ends in `/<share>/yuruna.images`. |
+| `imageStorageSmbAccount` | string | The SMB account for images. Syzygy verifies it before saving the binding. |
+| `imageStorageMountPoint` | string | The Syzygy host's image storage binding. The agent VM mounts at `/mnt/yuruna-images`. |
+| `downloadHeadStartSeconds` | positive integer | The primary downloader's exclusive head start in seconds. The default is `10800` (3 hours). A change applies to the next attempt group. |
 
 The following pool and stash example omits the Syzygy-only images settings.
 
@@ -418,7 +418,7 @@ generated, mapped to a `vaultKey`, and stored -- there is nothing to do here.
 The rest of this section is for a NAS or a separate file server, whose accounts
 and passwords are owned by that device.
 
-**Easiest (interactive):** run `pwsh test/Test-Config.ps1` from a terminal. When
+**Easiest (interactive):** run `pwsh test/Test-RunnerConfig.ps1` from a terminal. When
 the pool account has no usable credential, the validator asks for the
 `poolStorageSmbAccount` password (typed twice, not echoed), maps the `vaultKey` in
 `users.yml`, stores the password, and re-checks -- so the run ends with the gate
@@ -433,15 +433,15 @@ auto-generates a wrong password, then store the value. Do this for **both** user
    **nonempty** `vaultKey`:
    ```yaml
    yuruna-pool:
-     localOsUser: yuruna-pool
+     localOSUser: yuruna-pool
      corporate:   { domain: "", sam: "", upn: "" }
      vaultKey:    "smb.yuruna-pool"
-     localOsPasswordRef: ""
+     localOSPasswordRef: ""
    yuruna-stash:
-     localOsUser: yuruna-stash
+     localOSUser: yuruna-stash
      corporate:   { domain: "", sam: "", upn: "" }
      vaultKey:    "smb.yuruna-stash"
-     localOsPasswordRef: ""
+     localOSPasswordRef: ""
    ```
    A nonempty `vaultKey` disables auto-generation: `Get-Password` returns the
    stored value or fails loudly if it is missing (so a random password can never
@@ -461,9 +461,9 @@ Caveat: if you forget to set one, `Get-Password` auto-generates a random passwor
 and that mount fails with bad credentials -- the recommended path above prevents
 that.
 
-Verify with `pwsh test/Test-Config.ps1`. Beyond checking that mapped vault
+Verify with `pwsh test/Test-RunnerConfig.ps1`. Beyond checking that mapped vault
 entries exist, when the server is reachable it **actively mounts `poolStorageMountPoint`
-and creates the per-host folder `<poolStorageMountPoint>/hosts/<hostId>`** -- so a wrong password,
+and creates the per-host folder `<poolStorageMountPoint>/hosts/<hostID>`** -- so a wrong password,
 a share-name typo, missing Linux passwordless sudo, or a read-only share surfaces
 as a gate failure (and, with `moveLogsToPoolStorage: true`, **stops the cycle from
 starting**) instead of replication silently never happening. See
@@ -481,7 +481,7 @@ to**, and does it answer? That address comes from the pool, so a registration
 nobody can reach stops the cycle in its warm-up -- after a config check that
 reported everything fine.
 
-`Test-Config.ps1`'s **Extension services (pool registry)** section asks the
+`Test-RunnerConfig.ps1`'s **Extension services (pool registry)** section asks the
 aggregator (`/api/v1/extension-hosts`) for every stash service the pool knows,
 and probes each from this host:
 
@@ -521,10 +521,10 @@ host. Creating pools + assigning test sequences (the single-host operator guide)
 | `localClonePath` | string | Where to keep the pulled clone. Empty => `<runtime>/pool-configuration` (default). |
 | `pullTimeoutSeconds` | int | Wall-clock cap on each bounded git fetch. Default `30`. |
 
-There is **no `poolId` here** -- the single source of truth for membership is the
+There is **no `poolID` here** -- the single source of truth for membership is the
 configuration store's `pools.yml` `members[]` (the operator assigns this host's stable
-`hostId` via `Add-HostToPool.ps1`); the runner finds its own pool by locating its
-`hostId` there. An unreachable configuration store degrades gracefully: the host keeps
+`hostID` via `Add-PoolMembership.ps1`); the runner finds its own pool by locating its
+`hostID` there. An unreachable configuration store degrades gracefully: the host keeps
 cycling as a single host (it never blocks on the pull). `configuredState`
 (`run`/`paused`/`drain`) gates the cycle -- `paused` holds after the in-flight
 cycle, `drain` stops after the current one -- and the pool's **repositories**,
@@ -578,7 +578,7 @@ before the outer runner repairs the host itself, instead of waiting for an
 operator to run `test/lab/Invoke-HostRepair.ps1`. `0` (the default) is off.
 The recommended opt-in is `2`; `1` is treated as `2`, because one timeout is not
 proof of a wedge. A value that is not a whole number of zero or more is read as
-`0`, with a warning after each completed cycle, and `Test-Config.ps1` warns too. A pool's
+`0`, with a warning after each completed cycle, and `Test-RunnerConfig.ps1` warns too. A pool's
 `config.cycle.automaticHostRepairStallThreshold` wins over this file, including `0`,
 which turns automatic repair off across the pool.
 
@@ -587,7 +587,7 @@ passed a native qualification run, and none has: macOS reports
 `awaiting-native-qualification`, Ubuntu KVM and Windows Hyper-V
 `platform-unqualified`. On those hosts the runner still reads the value and
 counts the evidence below, logs once per runner process that automatic repair
-is not available on this host and why, and `Test-Config.ps1` warns when the value
+is not available on this host and why, and `Test-RunnerConfig.ps1` warns when the value
 is above `0`. Local repair with `Invoke-HostRepair.ps1` is unaffected.
 
 **What counts.** Only a cycle whose outcome is *completed* -- it passed or it
@@ -734,7 +734,7 @@ its `status.json` fields:
 ## vmStart.cachingProxyIPAddress -- external cache source (probed first)
 
 Names the external caching proxy this host should route guest installs
-through. At cycle start `Resolve-CachingProxyServiceEndpoint` (Test.CachingProxyService)
+through. At cycle start `Resolve-CachingProxyEndpoint` (Test.CachingProxy)
 probes this value **first**; it wins when its Squid HTTP port `:3128`
 answers. `$Env:YURUNA_CACHING_PROXY_SERVICE_IP` is the session-scope **fallback**,
 probed only when this key is empty or its probe fails. The winner (from
@@ -751,11 +751,11 @@ story: [caching.md](caching.md#external-cache-override).
 
 <a id="42b11c32-0015"></a>
 
-## vmStart.serviceHostNames -- names the service VMs answer to
+## vmStart.serviceHostnames -- names the service VMs answer to
 
 The stash, download agent and caching proxy daemons answer a request only when
 its `Host` header names them: by any address, by `localhost`, by the VM's own
-host name (`yuruna-stash-service`, `yuruna-download-agent-service`,
+hostname (`yuruna-stash-service`, `yuruna-download-agent-service`,
 `yuruna-caching-proxy-service`) or its first label, or by a name this host baked
 into the VM's seed. Any other name answers `421 Misdirected Request` with code
 `auth.host_not_served` before a route runs. That is the defense against DNS
@@ -765,7 +765,7 @@ gives it away. On the caching proxy the rule also covers the requests Apache
 forwards from port 80 (`/landing` and the git mirror's routes), which carry the
 caller's own `Host`.
 
-The baked names are this list plus the host names -- never the addresses -- in
+The baked names are this list plus the hostnames -- never the addresses -- in
 `vmStart.cachingProxyIPAddress`, `repositories.mirror.url` and
 `pool.configurationRepositoryUrl`, so a host that reaches its proxy by name keeps
 reaching it. Add here any other name a host or browser uses for one of these
@@ -773,7 +773,7 @@ VMs: a DNS or `/etc/hosts` alias, or the name of a machine that forwards a port
 to one. An address needs no entry, and a blank entry is ignored. Every other
 entry must be a DNS name or an IP address; any other value (a space, a slash, a
 quote) refuses every stash, download agent and caching proxy build on this host
-with `service-host-name-invalid: vmStart.serviceHostNames`. Each builder checks
+with `service-host-name-invalid: vmStart.serviceHostnames`. Each builder checks
 the list in its `-PlanOnly` build plan, so a rebuild stops before the service's
 start script removes the VM it would replace or withdraws that VM's
 advertisement.
@@ -798,7 +798,7 @@ Strict mode (the default) blocks the cycle when an active sequence references a
 logical username missing from `users.yml`, when corporate fields are
 half-populated (`sam` set without `domain`, etc.), or when a populated
 `vaultKey` does not exist in `vault.yml` -- so the dev path exercises the
-production AD-join path every cycle. `test/Test-Config.ps1` validates the
+production AD-join path every cycle. `test/Test-RunnerConfig.ps1` validates the
 mapping and reports each violation.
 
 ---
@@ -807,6 +807,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

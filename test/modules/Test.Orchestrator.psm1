@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42fb91f9-ac3c-48ec-849f-108167698afd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,7 +20,7 @@
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.RunnerHeartbeat.psm1') -DisableNameChecking
-function Test-IsOrchestrationSequence {
+function Test-OrchestrationSequence {
     <#
     .SYNOPSIS
         $true when a parsed sequence is an orchestration sequence: no
@@ -190,7 +190,7 @@ function Invoke-OrchestratorHostAction {
         output handed straight to the console host would reach the terminal
         and no artifact. But a host script is free to fan its real work out
         into child processes with their OWN redirected output -- e.g. the
-        AmisAd set-resource.yml runs Set-Resource.ps1, whose Invoke-AmisAdStage
+        AmisAd set-resource.yml runs Deploy-Resource.ps1, whose Invoke-AmisAdStage
         runs each guest build as a child `pwsh` with its own redirected output
         (<name>.out.log). When it
         does, the parent console shows ONLY the boundary lines the host
@@ -279,9 +279,9 @@ function Invoke-OrchestratorGuestRun {
         [Parameter(Mandatory)][string]$Name,
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][string]$SequencesDir,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)]$Config,
-        [string]$CachingProxyServiceUrl = '',
+        [string]$CachingProxyUrl = '',
         [switch]$ShowSensitive,
         [string]$ResumeFromSequence = '',
         [ValidateRange(0, [int]::MaxValue)][int]$ResumeFromStep = 0
@@ -300,21 +300,21 @@ function Invoke-OrchestratorGuestRun {
     }
     $osKey    = [string]$osKeys[0]
     $guestKey = "guest.$osKey"
-    if (-not (Test-GuestFolder -RepoRoot $RepoRoot -HostType $HostType -GuestKey $guestKey)) {
-        return & $fail (Format-YurunaOperatorMessage -Key 'runner.inner_guest_folder_missing' -Arguments @{ guest = $guestKey; host = $HostType; name = $Name })
+    if (-not (Test-GuestFolder -RepoRoot $RepoRoot -HostPlatform $HostPlatform -GuestKey $guestKey)) {
+        return & $fail (Format-YurunaOperatorMessage -Key 'runner.inner_guest_folder_missing' -Arguments @{ guest = $guestKey; host = $HostPlatform; name = $Name })
     }
 
     # --- REGION: Derive VM name
     # Prefix from config; the snapshot id on the warm path.
-    $prefix = $Config.vmStart.testVmNamePrefix ?? 'test-'
+    $prefix = $Config.vmStart.testVMNamePrefix ?? 'test-'
     $vmName = Get-TestVMName -GuestKey $guestKey -Prefix $prefix
 
     # --- REGION: Build chain plan
     # Warm-path aware. Pass the resolved file as the top-level
     # override so the exact inner file runs; prereqs still resolve by name.
     $plan = Resolve-TestSequencePlan `
-        -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostType $HostType `
-        -SequenceName $Name -OsKey $osKey -SequencePathOverride $SequencePath
+        -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostPlatform $HostPlatform `
+        -SequenceName $Name -OSKey $osKey -SequencePathOverride $SequencePath
     if ($plan.resolveFailed) { return & $fail "Chain plan resolution failed for inner '$Name'." }
     $chainEntries = $plan.chainEntries
     $effectiveUser = $plan.effectiveUser
@@ -350,19 +350,19 @@ function Invoke-OrchestratorGuestRun {
         Write-OrchestratorLine (Format-YurunaOperatorMessage -Key 'runner.operator_a625bc6e8395161a' -Arguments @{ vmName = "$vmName" })
     } else {
         Write-OrchestratorLine (Format-YurunaOperatorMessage -Key 'runner.operator_734d4db0ea4612b1' -Arguments @{ vmName = "$vmName" })
-        $newVMArgs = @{ GuestKey = $guestKey; RepoRoot = $RepoRoot; VMName = $vmName; CachingProxyServiceUrl = $CachingProxyServiceUrl }
-        if ($effectiveUser) { $newVMArgs.Username = $effectiveUser }
-        if ($effectiveHost) { $newVMArgs.Hostname = $effectiveHost }
+        $newVMArguments = @{ GuestKey = $guestKey; RepoRoot = $RepoRoot; VMName = $vmName; CachingProxyUrl = $CachingProxyUrl }
+        if ($effectiveUser) { $newVMArguments.Username = $effectiveUser }
+        if ($effectiveHost) { $newVMArguments.Hostname = $effectiveHost }
         # The inner sequence's VM sizing, forwarded on the same declare-or-drop
-        # terms as in Debug-TestSequence: a New-VM.ps1 that does not declare the
+        # terms as in Debug-TestSequence: a New-GuestVM.ps1 that does not declare the
         # parameter has it dropped and reported on Verbose.
-        if ($plan.effectiveMemoryStartupBytes) { $newVMArgs.MemoryStartupBytes = $plan.effectiveMemoryStartupBytes }
-        if ($plan.effectiveCores) { $newVMArgs.Cores = $plan.effectiveCores }
-        if ($plan.effectiveExposeVirtualizationExtensions) { $newVMArgs.ExposeVirtualizationExtensions = $plan.effectiveExposeVirtualizationExtensions }
+        if ($plan.effectiveMemoryStartupBytes) { $newVMArguments.MemoryStartupBytes = $plan.effectiveMemoryStartupBytes }
+        if ($plan.effectiveCores) { $newVMArguments.Cores = $plan.effectiveCores }
+        if ($plan.effectiveExposeVirtualizationExtensions) { $newVMArguments.ExposeVirtualizationExtensions = $plan.effectiveExposeVirtualizationExtensions }
         # A guest built under this name has new SSH host keys; forget the pinned one.
-        if (Get-Command Reset-GuestHostKeyPin -ErrorAction SilentlyContinue) { Reset-GuestHostKeyPin -VMName $newVMArgs.VMName -Confirm:$false }
-        $r = New-VM @newVmArgs -Confirm:$false
-        if (-not $r.success) { return & $fail "New-VM failed for inner '$Name': $($r.errorMessage)" }
+        if (Get-Command Reset-GuestHostKeyPin -ErrorAction SilentlyContinue) { Reset-GuestHostKeyPin -VMName $newVMArguments.VMName -Confirm:$false }
+        $r = New-YurunaVM @newVMArguments -Confirm:$false
+        if (-not $r.success) { return & $fail "New-YurunaVM failed for inner '$Name': $($r.errorMessage)" }
         Write-OrchestratorLine "VM '$vmName' created."
     }
 
@@ -380,8 +380,8 @@ function Invoke-OrchestratorGuestRun {
         $startTimeout = $Config.vmStart.startTimeoutSeconds ? [int]$Config.vmStart.startTimeoutSeconds : 120
         $bootDelay    = $Config.vmStart.bootDelaySeconds    ? [int]$Config.vmStart.bootDelaySeconds    : 15
         Write-OrchestratorLine (Format-YurunaOperatorMessage -Key 'runner.operator_051a02c281a0d2b2' -Arguments @{ vmName = "$vmName" })
-        $r = Start-VM -VMName $vmName -Confirm:$false
-        if (-not $r.success) { return & $fail "Start-VM failed for inner '$Name': $($r.errorMessage)" }
+        $r = Start-YurunaVM -VMName $vmName -Confirm:$false
+        if (-not $r.success) { return & $fail "Start-YurunaVM failed for inner '$Name': $($r.errorMessage)" }
         if (-not (Wait-VMRunning -VMName $vmName -TimeoutSeconds $startTimeout -BootDelaySeconds $bootDelay)) {
             return & $fail "VM '$vmName' did not reach running state within ${startTimeout}s (inner '$Name')."
         }
@@ -392,7 +392,7 @@ function Invoke-OrchestratorGuestRun {
     $result = Invoke-TestSequenceChain `
         -ChainEntries $chainEntries -ChainPlan $plan.chainPlan `
         -StartStep $startStep -EffectiveStop $totalSteps -StopStep 0 -ChainTotalSteps $totalSteps `
-        -HostType $HostType -GuestKey $guestKey -VMName $vmName `
+        -HostPlatform $HostPlatform -GuestKey $guestKey -VMName $vmName `
         -SequenceName $Name -ShowSensitive:$ShowSensitive
     if (-not $result.ok) {
         # Evidence first: the guest is still up and holding the state that failed.
@@ -437,9 +437,9 @@ function Invoke-OrchestratorWarmResume {
         [Parameter(Mandatory)][DateTime]$AttemptStartUtc,
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][string]$SequencesDir,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)]$Config,
-        [string]$CachingProxyServiceUrl = '',
+        [string]$CachingProxyUrl = '',
         [switch]$ShowSensitive
     )
     if (-not $env:YURUNA_LOG_DIR) { return $null }
@@ -461,7 +461,7 @@ function Invoke-OrchestratorWarmResume {
             -ResumeFromStep ([int]$checkpoint.ResumeFromStep) -WorkloadSequences @($run.sequences)
         if (-not $decision.ShouldResume) { break }
         $vmName = if ($run.vmName) { [string]$run.vmName } else { '' }
-        $replay = Resolve-CycleReplayStep -Decision $decision -Checkpoint $checkpoint -SequencesDir $SequencesDir -HostType $HostType -RepoRoot $RepoRoot -VMName $vmName
+        $replay = Resolve-CycleReplayStep -Decision $decision -Checkpoint $checkpoint -SequencesDir $SequencesDir -HostPlatform $HostPlatform -RepoRoot $RepoRoot -VMName $vmName
         if ($replay.DeclineReason) {
             if ($replay.DeclineReason -eq 'no-restore-point') {
                 Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_4fe10480f33d691d' -Arguments @{ resumeSequence = "$($decision.ResumeSequence)"; resumeFromStep = "$($checkpoint.ResumeFromStep)"; failureClass = "$($checkpoint.FailureClass)" })
@@ -471,7 +471,7 @@ function Invoke-OrchestratorWarmResume {
             if ((Get-Command Send-CycleEventSafely -ErrorAction SilentlyContinue) -and (Get-Command New-WarmResumeDeclinedEvent -ErrorAction SilentlyContinue)) {
                 $declined = New-WarmResumeDeclinedEvent -GuestKey ([string]$run.guestKey) -VMName $vmName -SequenceName $decision.ResumeSequence `
                     -ResumeFromStep ([int]$checkpoint.ResumeFromStep) -FailureClass $checkpoint.FailureClass -Reason ([string]$replay.DeclineReason) `
-                    -ReplayClass ([string]$replay.ReplayClass) -HostType $HostType
+                    -ReplayClass ([string]$replay.ReplayClass) -HostPlatform $HostPlatform
                 Send-CycleEventSafely -EventRecord ([hashtable]$declined)
             }
             break
@@ -479,20 +479,20 @@ function Invoke-OrchestratorWarmResume {
         $attempt++
         $step = [int]$replay.ResumeFromStep
         if ($replay.Rewound) {
-            Write-OrchestratorLine (Format-YurunaOperatorMessage -Key 'runner.operator_a244d3567d53d7d3' -Arguments @{ wrAttempt = "$attempt"; warmResumeMaxAttempts = "$maxAttempts"; resumeSequence = "$($decision.ResumeSequence)"; failureClass = "$($checkpoint.FailureClass)"; resumeFromStep = "$($checkpoint.ResumeFromStep)"; wrStep = "$step"; vMName = "$vmName"; wrStep2 = "$([int]$checkpoint.ResumeFromStep - $step)" })
+            Write-OrchestratorLine (Format-YurunaOperatorMessage -Key 'runner.operator_a244d3567d53d7d3' -Arguments @{ wrAttempt = "$attempt"; warmResumeMaxAttempts = "$maxAttempts"; resumeSequence = "$($decision.ResumeSequence)"; failureClass = "$($checkpoint.FailureClass)"; resumeFromStep = "$($checkpoint.ResumeFromStep)"; wrStep = "$step"; vmName = "$vmName"; wrStep2 = "$([int]$checkpoint.ResumeFromStep - $step)" })
         } else {
-            Write-OrchestratorLine (Format-YurunaOperatorMessage -Key 'runner.operator_a3db0af449df40be' -Arguments @{ wrAttempt = "$attempt"; warmResumeMaxAttempts = "$maxAttempts"; resumeSequence = "$($decision.ResumeSequence)"; failureClass = "$($checkpoint.FailureClass)"; wrStep = "$step"; vMName = "$vmName" })
+            Write-OrchestratorLine (Format-YurunaOperatorMessage -Key 'runner.operator_a3db0af449df40be' -Arguments @{ wrAttempt = "$attempt"; warmResumeMaxAttempts = "$maxAttempts"; resumeSequence = "$($decision.ResumeSequence)"; failureClass = "$($checkpoint.FailureClass)"; wrStep = "$step"; vmName = "$vmName" })
         }
         if ((Get-Command Send-CycleEventSafely -ErrorAction SilentlyContinue) -and (Get-Command New-WarmResumeEvent -ErrorAction SilentlyContinue)) {
             $resumeEvent = New-WarmResumeEvent -GuestKey ([string]$run.guestKey) -VMName $vmName -SequenceName $decision.ResumeSequence `
-                -ResumeFromStep $step -FailureClass $checkpoint.FailureClass -Attempt $attempt -HostType $HostType `
+                -ResumeFromStep $step -FailureClass $checkpoint.FailureClass -Attempt $attempt -HostPlatform $HostPlatform `
                 -CheckpointStep ([int]$checkpoint.ResumeFromStep) -StepEffectSource ([string]$replay.StepEffectSource)
             Send-CycleEventSafely -EventRecord ([hashtable]$resumeEvent)
         }
         $since = [DateTime]::UtcNow
         $run = Invoke-OrchestratorGuestRun -Sequence $Entry.sequence -SequencePath $Entry.path -Name $Entry.name `
-            -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostType $HostType -Config $Config `
-            -CachingProxyServiceUrl $CachingProxyServiceUrl -ShowSensitive:$ShowSensitive `
+            -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostPlatform $HostPlatform -Config $Config `
+            -CachingProxyUrl $CachingProxyUrl -ShowSensitive:$ShowSensitive `
             -ResumeFromSequence $decision.ResumeSequence -ResumeFromStep $step
         $last = $run
         if ($run.ok) {
@@ -544,7 +544,7 @@ function Invoke-OrchestrationSequence {
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][string]$SequencesDir,
         [Parameter(Mandatory)][string]$TestRoot,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [Parameter(Mandatory)]$Config,
         [switch]$ShowSensitive,
         [scriptblock]$BeforeSeal,
@@ -583,10 +583,10 @@ function Invoke-OrchestrationSequence {
             return 1
         }
         $innerName = $innerRef -replace '\.ya?ml$', ''
-        $innerPath = Resolve-SequencePath -SequencesDir $SequencesDir -Name $innerName -HostType $HostType -RepoRoot $RepoRoot
+        $innerPath = Resolve-SequencePath -SequencesDir $SequencesDir -Name $innerName -HostPlatform $HostPlatform -RepoRoot $RepoRoot
         if (-not $innerPath) {
             Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_f11bbe223863fb80' -Arguments @{ innerName = "$innerName"; setName = "$setName" })
-            foreach ($p in (Get-SequenceSearchPath -SequencesDir $SequencesDir -Name $innerName -HostType $HostType -RepoRoot $RepoRoot)) { Write-OrchestratorLine "  $p" }
+            foreach ($p in (Get-SequenceSearchPath -SequencesDir $SequencesDir -Name $innerName -HostPlatform $HostPlatform -RepoRoot $RepoRoot)) { Write-OrchestratorLine "  $p" }
             return 1
         }
         $innerSeq = Read-SequenceFile -Path $innerPath
@@ -622,21 +622,21 @@ function Invoke-OrchestrationSequence {
         $configCacheIP = "$($Config.vmStart.cachingProxyIPAddress)".Trim()
     }
     $cacheEndpoint = $null
-    if (($envCacheIP -or $configCacheIP) -and (Get-Command Resolve-CachingProxyServiceEndpoint -ErrorAction SilentlyContinue)) {
-        $endpoint = Resolve-CachingProxyServiceEndpoint -EnvIP $envCacheIP -ConfigIP $configCacheIP
+    if (($envCacheIP -or $configCacheIP) -and (Get-Command Resolve-CachingProxyEndpoint -ErrorAction SilentlyContinue)) {
+        $endpoint = Resolve-CachingProxyEndpoint -EnvIP $envCacheIP -ConfigIP $configCacheIP
         $cacheEndpoint = $endpoint
         foreach ($line in $endpoint.Lines) { Write-OrchestratorLine $line }
         # See https://yuruna.link/42f6b05f-0049
-        if ($endpoint.EffectiveIp -and (Get-Command Wait-CachingProxyServiceSettled -ErrorAction SilentlyContinue)) {
+        if ($endpoint.EffectiveIP -and (Get-Command Wait-CachingProxyServiceSettled -ErrorAction SilentlyContinue)) {
             # See https://yuruna.link/4213a0b3-00b8
-            $settle = Wait-CachingProxyServiceSettled -CacheIP $endpoint.EffectiveIp -Port $endpoint.HttpPort
+            $settle = Wait-CachingProxyServiceSettled -CacheIP $endpoint.EffectiveIP -Port $endpoint.HttpPort
             foreach ($line in $settle.Lines) { Write-OrchestratorLine $line }
         }
-        $env:YURUNA_CACHING_PROXY_SERVICE_IP = $endpoint.EffectiveIp
+        $env:YURUNA_CACHING_PROXY_SERVICE_IP = $endpoint.EffectiveIP
     }
 
     # --- REGION: Resolve caching proxy URL
-    $cachingProxyUrl = Test-CachingProxyServiceAvailable
+    $cachingProxyUrl = Resolve-CachingProxyUrl
     if ($cachingProxyUrl) { Write-OrchestratorLine (Format-YurunaOperatorMessage -Key 'runner.operator_6d7d25b104033455' -Arguments @{ cachingProxyUrl = "$cachingProxyUrl" }) }
 
     # --- REGION: Register this run as a cycle in status.json
@@ -655,7 +655,7 @@ function Invoke-OrchestrationSequence {
     } else {
         $guestKeys = @($entries | ForEach-Object { $_.name })
         $sequences = @($entries | ForEach-Object { [ordered]@{ name = $_.name; guests = @($_.name) } })
-        $registered = Register-StandaloneCycle -StatusFilePath $statusFile -HostType $HostType -Config $Config `
+        $registered = Register-StandaloneCycle -StatusFilePath $statusFile -HostPlatform $HostPlatform -Config $Config `
             -RepoRoot $RepoRoot -TestRoot $TestRoot -GuestList $guestKeys -Sequences $sequences -StepNames @('Run') `
             -GitCommits $GitCommits
         $cycleStartTimeUtc   = $registered.CycleStartTimeUtc
@@ -688,7 +688,7 @@ function Invoke-OrchestrationSequence {
                 # perf rows at all. Absent file just leaves the hash null.
                 $perfArgs = @{
                     CycleStartTimeUtc       = $cycleStartTimeUtc
-                    HostPlatform  = $HostType
+                    HostPlatform  = $HostPlatform
                     Hostname      = (hostname)
                     HarnessCommit = $frameworkCommit
                     ProjectCommit = $projectCommit
@@ -732,7 +732,7 @@ function Invoke-OrchestrationSequence {
         Write-OrchestratorLine (Format-YurunaOperatorMessage -Key 'runner.operator_2abc7b8438379497' -Arguments @{ label = "$Label" })
         $attempt = 1
         while (Test-Path -LiteralPath $orchStepPauseFlag) {
-            $delay = if (Get-Command Get-PollDelay -ErrorAction SilentlyContinue) { Get-PollDelay -Attempt $attempt } else { 2000 }
+            $delay = if (Get-Command Get-PollDelayMs -ErrorAction SilentlyContinue) { Get-PollDelayMs -Attempt $attempt } else { 2000 }
             Start-Sleep -Milliseconds $delay
             Write-RunnerStepHeartbeat -RuntimeDir $orchRuntimeDir
             $attempt++
@@ -782,7 +782,7 @@ function Invoke-OrchestrationSequence {
             & $orchWaitWhilePaused $entryLabel
             if (Get-Command Invoke-LabHealthGate -ErrorAction SilentlyContinue) {
                 try {
-                    $null = Invoke-LabHealthGate -Label $entryLabel -Config $Config -HostType $HostType `
+                    $null = Invoke-LabHealthGate -Label $entryLabel -Config $Config -HostPlatform $HostPlatform `
                         -Stage $e.name -CheckAbort $orchCheckCycleRestart -WaitWhilePaused $orchWaitWhilePaused
                 } catch {
                     # An exhausted hold fails THIS entry rather than escaping the
@@ -806,7 +806,7 @@ function Invoke-OrchestrationSequence {
 
             # Publish the cycle-context handle so any child PROCESS this step
             # spawns (a host action re-entering Debug-TestSequence.ps1 -- e.g.
-            # set-resource -> Set-Resource.ps1 -> per-stage guest builds)
+            # set-resource -> Deploy-Resource.ps1 -> per-stage guest builds)
             # attaches as a nested node under this step. Owner: parent = the
             # step's top-level row ($e.name). Nested: parent = this
             # orchestration's node. Cleared after the step so a later in-process
@@ -843,7 +843,7 @@ function Invoke-OrchestrationSequence {
                 } elseif ($e.kind -eq 'guest') {
                     $entryCacheReady = $true
                     if ((Test-SequenceRequiresCacheRegistry -SequenceName ([string]$e.name)) -and
-                        $cacheEndpoint -and $cacheEndpoint.EffectiveIp) {
+                        $cacheEndpoint -and $cacheEndpoint.EffectiveIP) {
                         # A cache rebuild can begin after an earlier chain entry,
                         # so the required manifest path is checked at the last
                         # boundary before this guest starts.
@@ -852,7 +852,7 @@ function Invoke-OrchestrationSequence {
                             $Config.vmStart.Contains('cachingProxyRegistryWaitSeconds')) {
                             $regWait = [int]$Config.vmStart.cachingProxyRegistryWaitSeconds
                         }
-                        $entryCache = Wait-CachingProxyServiceSettled -CacheIP $cacheEndpoint.EffectiveIp `
+                        $entryCache = Wait-CachingProxyServiceSettled -CacheIP $cacheEndpoint.EffectiveIP `
                             -Port $cacheEndpoint.HttpPort -RegistryTimeoutSeconds $regWait -RequireRegistry
                         foreach ($line in $entryCache.Lines) { Write-OrchestratorLine $line }
                         if (-not $entryCache.Ready) {
@@ -862,14 +862,14 @@ function Invoke-OrchestrationSequence {
                     }
                     if ($entryCacheReady) {
                         $run = Invoke-OrchestratorGuestRun -Sequence $e.sequence -SequencePath $e.path -Name $e.name `
-                            -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostType $HostType -Config $Config `
-                            -CachingProxyServiceUrl $cachingProxyUrl -ShowSensitive:$ShowSensitive
+                            -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostPlatform $HostPlatform -Config $Config `
+                            -CachingProxyUrl $cachingProxyUrl -ShowSensitive:$ShowSensitive
                         if (-not $run.ok) {
                             # The guest is still up: an eligible transient failure
                             # resumes in place before the entry counts as failed.
                             $resumed = Invoke-OrchestratorWarmResume -Entry $e -FailedRun $run -AttemptStartUtc $entryStartUtc `
-                                -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostType $HostType -Config $Config `
-                                -CachingProxyServiceUrl $cachingProxyUrl -ShowSensitive:$ShowSensitive
+                                -RepoRoot $RepoRoot -SequencesDir $SequencesDir -HostPlatform $HostPlatform -Config $Config `
+                                -CachingProxyUrl $cachingProxyUrl -ShowSensitive:$ShowSensitive
                             if ($resumed) { $run = $resumed }
                         }
                         $ok = [bool]$run.ok
@@ -926,11 +926,11 @@ function Invoke-OrchestrationSequence {
                 # See https://yuruna.link/4213a0b3-00b9
                 try {
                     if (-not (Get-Command Write-CycleInfraFailure -ErrorAction SilentlyContinue)) {
-                        Import-Module (Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1') -Force -Global -ErrorAction Stop
+                        Import-Module (Join-Path $PSScriptRoot 'Test.InnerRunner.psm1') -Force -Global -ErrorAction Stop
                     }
                     # See https://yuruna.link/4213a0b3-00ba
                     Write-CycleInfraFailure -Stage $e.name -FailureClass $inheritedClass -Severity 'hard' `
-                        -GuestKey '(orchestration)' -VMName $entryVMName -ErrorMessage $reason -HostType $HostType `
+                        -GuestKey '(orchestration)' -VMName $entryVMName -ErrorMessage $reason -HostPlatform $HostPlatform `
                         -DependencyFailures $inheritedDependencies -SinceUtc $entryStartUtc
                 } catch {
                     Write-Verbose "Invoke-OrchestrationSequence: no failure record written for '$($e.name)' -- $($_.Exception.Message)"
@@ -1016,7 +1016,7 @@ function Register-StandaloneCycle {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$StatusFilePath,
-        [Parameter(Mandatory)][string]$HostType,
+        [Parameter(Mandatory)][string]$HostPlatform,
         [AllowNull()]$Config,
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][string]$TestRoot,
@@ -1069,7 +1069,7 @@ function Register-StandaloneCycle {
         })
     }
     $statusArgs = @{
-        StatusFilePath = $StatusFilePath; HostType = $HostType; Hostname = (hostname)
+        StatusFilePath = $StatusFilePath; HostPlatform = $HostPlatform; Hostname = (hostname)
         GitCommit = $frameworkCommit; RepoUrl = $frameworkUrl; GitCommits = $cycleCommits
         GuestList = $GuestList; StepNames = $StepNames
     }
@@ -1084,4 +1084,4 @@ function Register-StandaloneCycle {
     }
 }
 
-Export-ModuleMember -Function Test-IsOrchestrationSequence, Invoke-OrchestrationSequence, Write-CycleStepEvent, Register-StandaloneCycle
+Export-ModuleMember -Function Test-OrchestrationSequence, Invoke-OrchestrationSequence, Write-CycleStepEvent, Register-StandaloneCycle

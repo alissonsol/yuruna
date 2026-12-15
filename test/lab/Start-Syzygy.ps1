@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42ca1491-7225-47ce-8075-fbf605f70a50
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -40,7 +40,7 @@
     in that order before mounting the shares. NAS images are shared across
     labs at the selected share root. A run
     that cannot ask stops if pool or stash settings are missing. A missing or
-    unreachable images share leaves the download agent unready and the other
+    unreachable image storage leaves the download agent unready and the other
     services can still start.
     With complete settings, it shows the shares, accounts and GitHub PAT
     status and gives the operator 30 seconds to choose redefinition. When a
@@ -66,7 +66,7 @@
     verification key in test.config.yml for joining hosts to copy.
 
     The Syzygy's own pool is created when it is missing. Its name is
-    syzygy-<host type>-<suffix>, as in syzygy-macos-159, with the suffix the
+    syzygy-<host platform>-<suffix>, as in syzygy-macos-159, with the suffix the
     service VM names carry. Pool-control reports it as the pool a joining
     host is added to. A 'default' pool from an older lab is left as it is.
     An explicit pool.configurationRepositoryUrl keeps precedence; a value outside the
@@ -96,16 +96,16 @@
 
     The dashboard address is shown only once a joining host can discover the
     lab: Start-Syzygy waits, up to 5 minutes, until the discovery that
-    install/setup.ps1 runs on a joining host succeeds here. The pool
+    install/Invoke-YurunaSetup.ps1 runs on a joining host succeeds here. The pool
     aggregator must confirm this Syzygy service, its service registry must list
     the pool control service and each stash or download agent that
-    started, and the dashboard must serve the lab code. The final line then
+    started, and the dashboard must serve the lab token. The final line then
     shows the address in green, or in yellow if the run reports a warning or
     error. A lab that does not become discoverable fails the run with the
     reason instead of the address.
 .PARAMETER MacAddress
     Override the MAC address for the cache VM. The default
-    depends on the host type (Ubuntu KVM 42:42:42:42:42:42, Windows Hyper-V
+    depends on the host platform (Ubuntu KVM 42:42:42:42:42:42, Windows Hyper-V
     42:42:42:42:42:43, macOS UTM 42:42:42:42:42:44).
 .PARAMETER UtmNetworkMode
     On macOS, choose Bridged or Shared for all four service VMs. Bridged
@@ -141,7 +141,7 @@ $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 # --- REGION: Elevation check
 if ($IsWindows) {
     Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -DisableNameChecking -Verbose:$false
-    if (-not (Yuruna.Common\Test-IsAdministrator)) {
+    if (-not (Yuruna.Common\Test-AdministratorAccess)) {
         throw 'Start-Syzygy.ps1 requires Administrator rights on Windows. Open PowerShell with Run as Administrator and rerun the command.'
     }
 }
@@ -184,11 +184,11 @@ $startServices = {
     Import-Module (Join-Path $modulesDirectory 'Test.HostDetection.psm1') -Global -DisableNameChecking -Verbose:$false
     Import-Module (Join-Path $modulesDirectory 'Test.LabStorageSetup.psm1') -Global -Force -DisableNameChecking -Verbose:$false
     Import-Module (Join-Path $modulesDirectory 'Test.Syzygy.psm1') -DisableNameChecking -Verbose:$false
-    $hostType = Get-HostType
-    if ($overrideUtmNetworkMode -and $hostType -ne 'host.macos.utm') {
+    $hostPlatform = Get-HostPlatform
+    if ($overrideUtmNetworkMode -and $hostPlatform -ne 'host.macos.utm') {
         throw 'UtmNetworkMode is only available on macOS UTM hosts.'
     }
-    if ($hostType -eq 'host.macos.utm' -and ($overrideUtmNetworkMode -or $savedUtmNetworkMode -notin 'Bridged', 'Shared')) {
+    if ($hostPlatform -eq 'host.macos.utm' -and ($overrideUtmNetworkMode -or $savedUtmNetworkMode -notin 'Bridged', 'Shared')) {
         # The individual VM builders also run in child PowerShell processes.
         $env:YURUNA_UTM_SERVICE_NETWORK_MODE = $UtmNetworkMode
     }
@@ -198,13 +198,13 @@ $startServices = {
         [void](Initialize-SudoCache -ShowWhenAuthorized -Reasons @('mount lab storage and start the Syzygy service VMs'))
     }
     $imagesReady = $true
-    $keepSettings = Initialize-SyzygyConfiguration -RepoRoot $repoRoot -HostType $hostType -ImagesReady ([ref]$imagesReady) @storageParameters
+    $keepSettings = Initialize-SyzygyConfiguration -RepoRoot $repoRoot -HostPlatform $hostPlatform -ImagesReady ([ref]$imagesReady) @storageParameters
     # A changed Git mirror PAT needs no rebuild request of its own: the caching
-    # proxy start below keeps RepairPoolCaTrust on, so it always rebuilds.
+    # proxy start below keeps RepairProxyCATrust on, so it always rebuilds.
     if (-not $WhatIfPreference) { [void](Confirm-SyzygyGitHubToken -RepoRoot $repoRoot) }
     $storageBinding = if (-not $WhatIfPreference) { Get-SyzygyStorageBinding -RepoRoot $repoRoot }
     $imagesBinding = if (-not $WhatIfPreference) { Get-SyzygyStorageBinding -RepoRoot $repoRoot -Images }
-    $vmNames = Get-SyzygyServiceVMName -RepoRoot $repoRoot -HostType $hostType
+    $vmNames = Get-SyzygyServiceVMName -RepoRoot $repoRoot -HostPlatform $hostPlatform
 
     # --- REGION: Start the Syzygy service
     if (-not $WhatIfPreference) {
@@ -247,7 +247,7 @@ $startServices = {
     # outside this Syzygy's LabFolder.
     if (-not $WhatIfPreference) {
         Import-Module (Join-Path $modulesDirectory 'Test.PoolStorage.psm1') -Global -DisableNameChecking -Verbose:$false
-        $syzygyName = Get-SyzygyName -RepoRoot $repoRoot -HostType $hostType
+        $syzygyName = Get-SyzygyName -RepoRoot $repoRoot -HostPlatform $hostPlatform
         $testConfig = Get-YurunaConfigContent -ID test-config -RepoRoot $repoRoot -NoCache
         $poolStorage = Get-YurunaPoolStorageConfig -Config $testConfig -WarningAction SilentlyContinue
         # An explicit store keeps precedence over the LabFolder one, so a store
@@ -288,7 +288,7 @@ $startServices = {
             # Git emits this detail in the C locale. Match the mkdir of this
             # store so unrelated Git errors cannot cause a mount change.
             $staleStoreMkdir = "cannot mkdir ['""]?$([regex]::Escape($poolStorePath))['""]?: Stale file handle\b"
-            if ($hostType -eq 'host.ubuntu.kvm' -and ($poolFailures -match $staleStoreMkdir)) {
+            if ($hostPlatform -eq 'host.ubuntu.kvm' -and ($poolFailures -match $staleStoreMkdir)) {
                 $mountArguments = @{
                     localPath = $poolStorage.LocalPath
                     networkPath = $poolStorage.NetworkPath -replace '^([/\\]{2})[^/\\@]+@', '$1'
@@ -313,7 +313,7 @@ $startServices = {
 
     # --- REGION: Start the service VMs
     if ($useDefaultMac) {
-        $MacAddress = switch ($hostType) {
+        $MacAddress = switch ($hostPlatform) {
             'host.ubuntu.kvm'      { '42:42:42:42:42:42' }
             'host.windows.hyper-v' { '42:42:42:42:42:43' }
             'host.macos.utm'       { '42:42:42:42:42:44' }
@@ -324,7 +324,7 @@ $startServices = {
     $proxyName = $vmNames['caching-proxy']
     $proxyFailure = "Caching proxy startup or proxy CA recovery failed for '$proxyName'. Other service starts were not attempted."
     try {
-        & (Join-Path $serviceDirectory 'Start-CachingProxyServiceVM.ps1') -VMName $proxyName -MacAddress $MacAddress -AllowPseudoLocale -SkipGitMirrorTokenPrompt -DashboardLine $dashboardLine @serviceParameters
+        & (Join-Path $serviceDirectory 'Start-CacheVM.ps1') -VMName $proxyName -MacAddress $MacAddress -AllowPseudoLocale -SkipGitMirrorTokenPrompt -DashboardLine $dashboardLine @serviceParameters
         $proxyStarted = $?
     } catch {
         throw [InvalidOperationException]::new("$proxyFailure $($_.Exception.Message)", $_.Exception)
@@ -335,9 +335,9 @@ $startServices = {
     # Joining hosts copy the mirror verification keys from this Syzygy's
     # test.config.yml; without its own proxy's key there, they join without one.
     if (-not $WhatIfPreference) {
-        Import-Module (Join-Path $modulesDirectory 'Test.CachingProxyService.psm1') -Global -DisableNameChecking -Verbose:$false
+        Import-Module (Join-Path $modulesDirectory 'Test.CachingProxy.psm1') -Global -DisableNameChecking -Verbose:$false
         $configPath = Get-YurunaConfigPath -ID test-config -RepoRoot $repoRoot
-        $proxyIP = Get-CachingProxyServiceStateIP
+        $proxyIP = Get-CachingProxyStateIP
         $enrollConfig = Get-YurunaConfigContent -ID test-config -Path $configPath -RepoRoot $repoRoot -NoCache
         $namedProxy = if ($enrollConfig -and $enrollConfig['vmStart'] -is [Collections.IDictionary]) { [string]$enrollConfig['vmStart']['cachingProxyIPAddress'] } else { '' }
         if (-not $proxyIP) {
@@ -357,14 +357,14 @@ $startServices = {
     # The other three do not depend on each other: a start that fails, or that throws
     # under this script's Stop preference, is reported and the next one still runs.
     try {
-        & (Join-Path $serviceDirectory 'Start-StashServiceVM.ps1') -VMName $vmNames['stash'] -AllowPseudoLocale @serviceParameters
+        & (Join-Path $serviceDirectory 'Start-StashVM.ps1') -VMName $vmNames['stash'] -AllowPseudoLocale @serviceParameters
         if (-not $?) { $startFailed = $true } else { $run.Started.Add('stash-service') }
     } catch {
         $startFailed = $true
         Write-Warning "The stash service did not start: $($_.Exception.Message)"
     }
     try {
-        & (Join-Path $serviceDirectory 'Start-PoolControlServiceVM.ps1') -VMName $vmNames['pool-control'] -AllowPseudoLocale @serviceParameters
+        & (Join-Path $serviceDirectory 'Start-PoolControlVM.ps1') -VMName $vmNames['pool-control'] -AllowPseudoLocale @serviceParameters
         if (-not $?) { $startFailed = $true } else { $run.Started.Add('pool-control-service') }
     } catch {
         $startFailed = $true
@@ -374,7 +374,7 @@ $startServices = {
         if (-not $imagesReady) { throw 'Image storage is unready.' }
         $imageParameters = @{} + $serviceParameters
         if ($imagesBinding -and $imagesBinding.Rebuild) { $imageParameters.ForceRebuild = $true }
-        & (Join-Path $serviceDirectory 'Start-DownloadAgentServiceVM.ps1') -VMName $vmNames['download-agent'] -AllowPseudoLocale @imageParameters
+        & (Join-Path $serviceDirectory 'Start-DownloadAgentVM.ps1') -VMName $vmNames['download-agent'] -AllowPseudoLocale @imageParameters
         if (-not $?) { $startFailed = $true } else { $run.Started.Add('download-agent-service') }
     } catch {
         $startFailed = $true
@@ -384,7 +384,7 @@ $startServices = {
 
     # --- REGION: Service storage
     # A start reports its VM ready once the service answers, mounted share or not.
-    if (-not $WhatIfPreference -and -not (Confirm-LabServiceStorage -RepoRoot $repoRoot -HostType (Get-HostType) -SkipCredentialPrompt:$keepSettings)) {
+    if (-not $WhatIfPreference -and -not (Confirm-LabServiceStorage -RepoRoot $repoRoot -HostPlatform (Get-HostPlatform) -SkipCredentialPrompt:$keepSettings)) {
         throw 'Syzygy startup could not verify all service NAS mounts. See the service storage warnings above.'
     }
     if ($storageBinding -and $storageBinding.Rebuild -and -not $startFailed) {
@@ -398,7 +398,7 @@ $startServices = {
 # The dashboard address is what an operator gives a joining host, so it is
 # shown only once that host's own discovery would succeed: the aggregator has
 # confirmed this Syzygy service, the service registry lists every service that
-# started, and the dashboard serves the lab code. Each of those is the
+# started, and the dashboard serves the lab token. Each of those is the
 # aggregator's view, refreshed on its poll, and lags the starts above.
 $confirmDiscoverable = {
     if (-not $dashboardLine.Value -or $WhatIfPreference) {
@@ -406,7 +406,7 @@ $confirmDiscoverable = {
         return
     }
     $problem = if ('pool-control-service' -notin $run.Started) {
-        'the pool-control service did not start, and joining hosts find the lab through it'
+        'the pool control service did not start, and joining hosts find the lab through it'
     } else {
         try {
             Import-Module (Join-Path $PSScriptRoot '../modules/Test.SyzygyDiscovery.psm1') -DisableNameChecking -Verbose:$false

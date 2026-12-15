@@ -19,7 +19,7 @@ This tile shows the lab token and the pool aggregator's health.
 internal authentication key with this command.
 
 ```
-pwsh test/lab/Set-LabToken.ps1 -LabToken CODE
+pwsh test/lab/Register-LabHost.ps1 -LabToken CODE
 ```
 
 It rotates every minute (aggregator `-lab-token-rotate`), and a displayed code stays
@@ -245,7 +245,7 @@ operator to mail on.
 `yuruna_pool_host_info`. Starting a cycle or changing status,
 commit, or version creates a new Prometheus series; the replaced series can remain
 inside the instant query's staleness window for about five minutes. The table uses
-`topk(1, ...) by (hostId)` to select the series with the newest last-seen timestamp,
+`topk(1, ...) by (hostID)` to select the series with the newest last-seen timestamp,
 so those retained series do not become duplicate rows. The pool control service's
 *Pool hosts* page also keeps one row per host, with these values stored as fields.
 
@@ -303,7 +303,7 @@ resolves from it.
 These three keep their full story in the tooltip itself.
 
 - **Hosts total** -- distinct pool hosts seen within the aggregator's host TTL (24h by
-  default, `-host-ttl`), keyed on the stable hostId, reachable or not. Driven by
+  default, `-host-ttl`), keyed on the stable hostID, reachable or not. Driven by
   `yuruna_pool_hosts_total`.
 - **Failed cycles** -- cycles that finished "fail" lab-wide within the selected time
   range, counted from the Loki transition log (exact, and reaching back to Loki
@@ -343,7 +343,7 @@ The collapsed row under the timeline. Its panels share the dashboard time range:
   fault the outer runner published (failure class, stage, message and the path of the
   attempt's record). The runner queues these while no cycle is open, so each arrives
   with that host's next cycle, under its own timestamp. The other three are what the
-  pool aggregator observed itself, written when it observed them, with the `hostId`, `pool`
+  pool aggregator observed itself, written when it observed them, with the `hostID`, `pool`
   and UTC `timestamp` of that poll, into the host's event stream under one more label,
   `emitter="pool-aggregator-service"`:
   - `runner_lost` -- the first poll that reads a host as **runner lost mid-cycle**.
@@ -355,8 +355,8 @@ The collapsed row under the timeline. Its panels share the dashboard time range:
     cycle's verdict (in the teardown, the wait between cycles or the next cycle's
     preparation) or before the next cycle recorded its folder -- so the line never
     points at a cycle the runner was not running. `episodeKey` names the lost
-    runner: `<hostId>/<pid>/<runnerStartedUtc>`, or, when the host reports no exit
-    record, `<hostId>/<pid>/<cycleStartTimeUtc>` with the cycle start the host's status
+    runner: `<hostID>/<pid>/<runnerStartedUtc>`, or, when the host reports no exit
+    record, `<hostID>/<pid>/<cycleStartTimeUtc>` with the cycle start the host's status
     holds, even when the line's own `cycleStartTimeUtc` is `null`. The pool aggregator writes
     one line per episode while it runs, but a pool aggregator restart while the runner is
     still lost writes the line once more under the same key, so count episodes by
@@ -436,7 +436,7 @@ them, followed by the step-failure log.
 
 - **Liveness and pull path green, every other guest's line still present in the
   per-client panels, the failing guest's line absent or ended** -- that guest lost its
-  path to the lab, not the proxy. The proxy never saw it leave, so nothing on the proxy
+  path to the lab, not the proxy. The proxy never saw it leave, so nothing on the cache
   VM will explain the failure; continue on the host that runs the guest, with the
   recipe in [pool-admin](https://yuruna.link/4207d71a).
 - **Liveness green, pull path or manifest path red** -- the proxy is up but not
@@ -494,9 +494,9 @@ readings, so a latest value can remain visible while the exporter is down.
   and unreachable hosts have no target. Their inventory rows remain visible.
 
 The pool aggregator discovers exporter addresses from the hosts it currently reaches;
-Prometheus follows that list. Series use the stable `hostId`, including as their
+Prometheus follows that list. Series use the stable `hostID`, including as their
 scrape identity, so a DHCP address change keeps the same memory history. The tables
-join that history to the inventory on `hostId` and exclude retired host IDs. An absent
+join that history to the inventory on `hostID` and exclude retired host IDs. An absent
 reading stays unavailable rather than becoming a zero-byte reading.
 
 Windows uses `windows_exporter` on port 9182 (or the configured host metrics port).
@@ -526,7 +526,7 @@ host's existing configuration. Updating files alone does not activate `/metrics`
 
 ## History after a rebuild
 
-The pool aggregator records only what it watches happen, so a rebuilt caching proxy
+The pool aggregator records only what it watches happen, so a rebuilt cache
 VM would open on an empty board while every host still keeps the cycles it ran. A
 second job on the same VM, **pool-history-backfill**, reads those cycles back -- from
 the pool share when it holds a committed copy, else from the host -- and writes them to
@@ -616,6 +616,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../README.md)

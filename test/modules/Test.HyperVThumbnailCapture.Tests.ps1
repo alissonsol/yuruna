@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42af6d3c-e562-4e6b-a3bc-b8dafa97a167
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -113,6 +113,6 @@ Describe 'Hyper-V thumbnail capture' {
     It 'imports the log-dir module only when its helper is missing' {
         $text = (Get-Command -Module Yuruna.Host -Name Get-HyperVScreenshot).ScriptBlock.ToString()
         Assert-Match -Pattern "if \(-not \(Get-Command Initialize-YurunaLogDir" -Actual $text -Because 'a forced import per frame re-read the module on every poll'
-        Assert-False ($text -match "Test\.YurunaDir\.psm1'\) -Force") 'the import must not be forced'
+        Assert-False ($text -match "Test\.YurunaDirectory\.psm1'\) -Force") 'the import must not be forced'
     }
 }

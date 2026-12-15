@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a27240-9228-4384-9324-f2bcf259469f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.ps
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -DisableNameChecking
 
-function New-InnerRunnerArgList {
+function New-InnerRunnerArgumentList {
     <#
     .SYNOPSIS
         Build the @('-NoLogo','-NoProfile','-Command', "& '<script>' -A 'b' ...") array used to spawn a child pwsh that runs $ScriptPath with typed parameters.
@@ -141,7 +141,7 @@ $script:DetachStartToleranceMs = 2000
 # into it. `set -m` puts the background job in its own process group.
 $script:DetachShellBody = 'set -m; cd -- "$1" || exit 97; detach_stdin=$2; shift 2; nohup "$@" <"$detach_stdin" >"$YURUNA_DETACH_STDOUT" 2>"$YURUNA_DETACH_STDERR" & echo $!'
 
-function Get-YurunaIdentityPlatform {
+function Get-YurunaIdentityOS {
     <#
     .SYNOPSIS
         Linux, MacOS or Windows for the running process.
@@ -186,7 +186,7 @@ function Get-YurunaDetachProcessIdentity {
     try { $out.StartTimeUnixMs = ConvertTo-YurunaUnixMs -Value ([System.Diagnostics.Process]::GetProcessById($ProcessID).StartTime) } catch {
         Write-Verbose "Start time of pid $ProcessID unreadable: $($_.Exception.Message)"
     }
-    switch (Get-YurunaIdentityPlatform) {
+    switch (Get-YurunaIdentityOS) {
         'Linux' {
             try {
                 $stat = [System.IO.File]::ReadAllText("/proc/$ProcessID/stat")
@@ -215,7 +215,7 @@ function Get-YurunaDetachProcessIdentity {
         'Windows' {
             if (-not $seconds) { break }
             try {
-                $cim = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId=$ProcessID" -Property ParentProcessId, SessionId -OperationTimeoutSec $seconds -ErrorAction Stop
+                $cim = Get-CimInstance -ClassName Win32_Process -Filter "ProcessID=$ProcessID" -Property ParentProcessId, SessionId -OperationTimeoutSec $seconds -ErrorAction Stop
                 if ($cim) { $out.ParentPid = [int]$cim.ParentProcessId; $out.OwnerId = [string]$cim.SessionId }
             } catch {
                 Write-Verbose "CIM identity of pid $ProcessID unreadable: $($_.Exception.Message)"
@@ -302,13 +302,13 @@ function Test-YurunaPathInside {
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Directory)
-    $comparison = if ((Get-YurunaIdentityPlatform) -eq 'Linux') { [StringComparison]::Ordinal } else { [StringComparison]::OrdinalIgnoreCase }
+    $comparison = if ((Get-YurunaIdentityOS) -eq 'Linux') { [StringComparison]::Ordinal } else { [StringComparison]::OrdinalIgnoreCase }
     $full = [System.IO.Path]::GetFullPath($Path)
     $dir = [System.IO.Path]::GetFullPath($Directory).TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
     return $full.StartsWith($dir + [System.IO.Path]::DirectorySeparatorChar, $comparison)
 }
 
-function Test-YurunaDetachArgument {
+function Find-InvalidDetachArgument {
     <#
     .SYNOPSIS
         Validate Start-YurunaDetachedProcess paths; returns '' when valid or
@@ -317,7 +317,7 @@ function Test-YurunaDetachArgument {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][hashtable]$Path, [Parameter(Mandatory)][string]$PrivateDirectory, [string[]]$ArgumentList)
-    $platform = Get-YurunaIdentityPlatform
+    $platform = Get-YurunaIdentityOS
     if (-not [System.IO.Path]::IsPathFullyQualified($PrivateDirectory) -or -not [System.IO.Directory]::Exists($PrivateDirectory)) { return 'PrivateDirectory' }
     foreach ($name in @('FilePath', 'WorkingDirectory', 'StdOutPath', 'StdErrPath', 'StdInPath', 'HandshakePath')) {
         $value = $Path[$name]
@@ -538,7 +538,7 @@ function Start-YurunaConsoleSession {
     $target = "=$SessionName"
     $created = Invoke-YurunaConsoleTmux -Tmux $tmux -Deadline $Deadline -ArgumentList (Get-YurunaConsoleSessionArgument -SocketPath $SocketPath -SessionName $SessionName `
         -WorkingDirectory $WorkingDirectory -Environment $Environment -Vector $Vector)
-    $launcherPid = if ($created.ProcessId) { [int]$created.ProcessId } else { $null }
+    $launcherPid = if ($created.ProcessID) { [int]$created.ProcessID } else { $null }
     $panePid = Read-YurunaConsolePanePid -Result $created
     if ($panePid -le 0) {
         $probe = Invoke-YurunaConsoleTmux -Tmux $tmux -Deadline $Deadline -ArgumentList @('-S', $SocketPath, 'has-session', '-t', $target)
@@ -590,7 +590,7 @@ function Stop-YurunaConsoleCopy {
     return ((Test-BoundedNativeResultComplete -Result $stop) -and $stop.ExitCode -eq 0)
 }
 
-function Test-YurunaConsoleArgument {
+function Find-InvalidConsoleArgument {
     <#
     .SYNOPSIS
         Validate the console parameters of a detached launch; returns '' when
@@ -599,7 +599,7 @@ function Test-YurunaConsoleArgument {
     [CmdletBinding()]
     [OutputType([string])]
     param([hashtable]$Console, [Parameter(Mandatory)][string]$PrivateDirectory, [hashtable]$Environment)
-    if ((Get-YurunaIdentityPlatform) -eq 'Windows') { return 'ConsoleSocketPath' }
+    if ((Get-YurunaIdentityOS) -eq 'Windows') { return 'ConsoleSocketPath' }
     foreach ($name in @('ConsoleSocketPath', 'ConsoleSessionName', 'ConsoleLogPath')) {
         if ([string]::IsNullOrWhiteSpace([string]$Console[$name])) { return $name }
     }
@@ -717,7 +717,7 @@ function Start-YurunaDetachedProcess {
         [string]$ConsoleLogPath,
         [switch]$ConsoleWindow
     )
-    $platform = Get-YurunaIdentityPlatform
+    $platform = Get-YurunaIdentityOS
     $out = [ordered]@{
         Launched = $false; Reason = $null; LauncherPid = $null; LauncherStartTimeUnixMs = $null
         FinalPid = $null; FinalStartTimeUnixMs = $null; Handshake = $null; Platform = $platform; Detail = $null
@@ -735,8 +735,8 @@ function Start-YurunaDetachedProcess {
         StdInPath = if ($StdInPath) { $StdInPath } else { $null }
         HandshakePath = if ($HandshakePath) { $HandshakePath } else { $null }
     }
-    $bad = Test-YurunaDetachArgument -Path $paths -PrivateDirectory $PrivateDirectory -ArgumentList $ArgumentList
-    if (-not $bad -and $console) { $bad = Test-YurunaConsoleArgument -Console $console -PrivateDirectory $PrivateDirectory -Environment $Environment }
+    $bad = Find-InvalidDetachArgument -Path $paths -PrivateDirectory $PrivateDirectory -ArgumentList $ArgumentList
+    if (-not $bad -and $console) { $bad = Find-InvalidConsoleArgument -Console $console -PrivateDirectory $PrivateDirectory -Environment $Environment }
     if (-not $bad -and $ConsoleWindow -and ($platform -ne 'Windows' -or $console)) { $bad = 'ConsoleWindow' }
     if ($bad) {
         $out.Reason = 'invalid-argument'; $out.Detail = $bad
@@ -751,7 +751,7 @@ function Start-YurunaDetachedProcess {
         $out.Reason = 'launcher-failed'; $out.Detail = 'pwsh-unresolved'
         return [pscustomobject]$out
     }
-    $launchDeadline = if ($Deadline) { New-YurunaDeadline -Parent $Deadline -TotalMilliseconds 10000 } else { New-YurunaDeadline -TotalMilliseconds 10000 }
+    $launchDeadline = if ($Deadline) { New-YurunaDeadline -Parent $Deadline -TotalMs 10000 } else { New-YurunaDeadline -TotalMs 10000 }
     $childEnvironment = @{}
     if ($Environment) { foreach ($key in $Environment.Keys) { $childEnvironment[[string]$key] = [string]$Environment[$key] } }
     $childEnvironment['YURUNA_NONINTERACTIVE'] = '1'
@@ -793,7 +793,7 @@ function Start-YurunaDetachedProcess {
         $stdin = if ($StdInPath) { $StdInPath } else { '/dev/null' }
         $bashArgs = @('-c', $script:DetachShellBody, 'yuruna-detach', $WorkingDirectory, $stdin) + $vector
         $r = Invoke-BoundedNativeCommand -FilePath 'bash' -ArgumentList $bashArgs -TimeoutSeconds $seconds -Environment $childEnvironment -Deadline $launchDeadline
-        $out.LauncherPid = if ($r.ProcessId) { [int]$r.ProcessId } else { $null }
+        $out.LauncherPid = if ($r.ProcessID) { [int]$r.ProcessID } else { $null }
         $finalPid = 0
         if (-not (Test-BoundedNativeResultComplete -Result $r) -or $r.ExitCode -ne 0 -or
             -not [int]::TryParse(([string]$r.StdOut).Trim(), [ref]$finalPid) -or $finalPid -le 0) {
@@ -838,7 +838,7 @@ function Start-YurunaDetachedProcess {
         $out.LauncherPid = [int]$hop.Id
         try { $out.LauncherStartTimeUnixMs = ConvertTo-YurunaUnixMs -Value $hop.StartTime } catch { $out.LauncherStartTimeUnixMs = $null }
         if ($WaitForHandshakeMilliseconds -gt 0) {
-            $ackWait = New-YurunaDeadline -Parent $launchDeadline -TotalMilliseconds $WaitForHandshakeMilliseconds
+            $ackWait = New-YurunaDeadline -Parent $launchDeadline -TotalMs $WaitForHandshakeMilliseconds
             $ack = Wait-YurunaDetachHandshakeFile -Path "$specPath.ack.json" -Deadline $ackWait
             if (-not $ack -or -not [bool]$ack.launched) {
                 $out.Reason = 'hop-failed'; $out.Detail = if ($ack) { [string]$ack.error } else { 'no-ack' }
@@ -849,8 +849,8 @@ function Start-YurunaDetachedProcess {
         }
     }
     if ($WaitForHandshakeMilliseconds -gt 0 -and $HandshakePath) {
-        $wait = New-YurunaDeadline -TotalMilliseconds $WaitForHandshakeMilliseconds
-        if ($Deadline) { $wait = New-YurunaDeadline -Parent $Deadline -TotalMilliseconds $WaitForHandshakeMilliseconds }
+        $wait = New-YurunaDeadline -TotalMs $WaitForHandshakeMilliseconds
+        if ($Deadline) { $wait = New-YurunaDeadline -Parent $Deadline -TotalMs $WaitForHandshakeMilliseconds }
         $expected = if ($out.FinalPid) { [int]$out.FinalPid } else { 0 }
         $handshake = Wait-YurunaDetachHandshakeFile -Path $HandshakePath -ExpectedPid $expected -Deadline $wait
         if (-not $handshake) {
@@ -859,7 +859,7 @@ function Start-YurunaDetachedProcess {
         }
         $out.Handshake = $handshake
         if ($platform -ne 'Windows') {
-            $identityArgs = @{ ProcessId = $PID }
+            $identityArgs = @{ ProcessID = $PID }
             if ($Deadline) { $identityArgs.Deadline = $Deadline }
             $own = Get-YurunaDetachProcessIdentity @identityArgs
             if ($null -eq $handshake.pgid -or $null -eq $own.ProcessGroupId -or [int]$handshake.pgid -eq [int]$own.ProcessGroupId) {
@@ -993,7 +993,7 @@ function Write-YurunaDetachedHandshake {
     )
     if ([string]::IsNullOrWhiteSpace($Path) -or -not [System.IO.Path]::IsPathFullyQualified($Path)) { return $false }
     if (-not $PSCmdlet.ShouldProcess($Path, (Format-YurunaOperatorMessage -Key 'runner.detached_handshake_write_action'))) { return $false }
-    $identityArgs = @{ ProcessId = $PID }
+    $identityArgs = @{ ProcessID = $PID }
     if ($Deadline) { $identityArgs.Deadline = $Deadline }
     $self = Get-YurunaDetachProcessIdentity @identityArgs
     $parentBlock = $null
@@ -1105,6 +1105,6 @@ function Wait-YurunaDetachedHopExit {
     return [pscustomobject]@{ Exited = $false; Reason = 'timeout' }
 }
 
-Export-ModuleMember -Function New-InnerRunnerArgList, Get-PwshExePath, ConvertTo-YurunaUnixMs, Get-YurunaIdentityPlatform, Start-YurunaDetachedProcess, Invoke-YurunaDetachedHop, `
+Export-ModuleMember -Function New-InnerRunnerArgumentList, Get-PwshExePath, ConvertTo-YurunaUnixMs, Get-YurunaIdentityOS, Start-YurunaDetachedProcess, Invoke-YurunaDetachedHop, `
     ConvertTo-YurunaWindowsCommandLine, Test-YurunaWindowsPathArgument, Write-YurunaDetachedHandshake, `
     Read-YurunaDetachedHandshake, Wait-YurunaDetachedHopExit, Stop-YurunaConsoleCopy

@@ -52,7 +52,7 @@ const (
 	maxEventPush           = feed.MaxEventPush
 	stashArea              = routes.StashArea
 	poolControlServiceArea = routes.PoolControlServiceArea
-	labKeepCodes           = routes.LabKeepCodes
+	labTokenHistoryLimit   = routes.LabTokenHistoryLimit
 	labFailLimit           = routes.LabFailLimit
 	labFailWindow          = routes.LabFailWindow
 	maxLabFailKeys         = routes.MaxLabFailKeys
@@ -85,7 +85,7 @@ var (
 	scanListingForHost       = routes.ScanListingForHost
 	pickFolderFromListing    = routes.PickFolderFromListing
 	labThrottleKey           = routes.LabThrottleKey
-	newLabCode               = routes.NewLabCode
+	newLabToken              = routes.NewLabToken
 	mintControlProof         = routes.MintControlProof
 	verifyControlProof       = routes.VerifyControlProof
 	labTokenRE               = routes.LabTokenRE

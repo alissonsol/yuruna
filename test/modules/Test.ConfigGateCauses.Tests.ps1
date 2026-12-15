@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42e62d38-20d8-4171-9157-427b737d6f11
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,13 +24,13 @@ BeforeAll {
     $script:CauseRepoRoot = Split-Path -Parent (Split-Path -Parent $PSCommandPath)
     $script:CauseRepoRoot = Split-Path -Parent $script:CauseRepoRoot
     Import-Module (Join-Path $PSScriptRoot 'Test.GitOutageFixture.psm1') -Force
-    Import-Module (Join-Path $PSScriptRoot 'Test.RunnerOuterLoop.psm1') -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot 'Test.OuterRunner.psm1') -DisableNameChecking
     Import-Module powershell-yaml -DisableNameChecking
     $script:CauseRoot = Join-Path $TestDrive 'validator-checkout'
     $null = New-Item -ItemType Directory -Force $script:CauseRoot
     # Run the complete validator in a disposable checkout. Its config and
     # extension-state writers must never touch the developer's runtime.
-    $files = & git -C $script:CauseRepoRoot ls-files --cached --others --exclude-standard -- automation globalization global host/modules test/modules test/extension test/schemas test/Test-Config.ps1 test/Start-TestRunner.ps1 config/template
+    $files = & git -C $script:CauseRepoRoot ls-files --cached --others --exclude-standard -- automation globalization global host/modules test/modules test/extension test/schemas test/Test-RunnerConfig.ps1 test/Start-TestRunner.ps1 config/template
     if ($LASTEXITCODE -ne 0) { throw 'Cannot enumerate validator fixture sources.' }
     foreach ($relative in $files) {
         # A tracked file deleted in the working tree is still listed until the
@@ -54,7 +54,7 @@ BeforeAll {
         $previous = Save-YurunaTestEnvironment -Name 'YURUNA_FAILURE_SIDECAR'
         try {
             $env:YURUNA_FAILURE_SIDECAR = $sidecar
-            $output = & ([Environment]::ProcessPath) -NoProfile -NonInteractive -File (Join-Path $script:CauseRoot 'test/Test-Config.ps1') -ConfigPath $configPath -SkipSend 2>&1
+            $output = & ([Environment]::ProcessPath) -NoProfile -NonInteractive -File (Join-Path $script:CauseRoot 'test/Test-RunnerConfig.ps1') -ConfigPath $configPath -SkipSend 2>&1
             $exitCode = $LASTEXITCODE
         } finally { Restore-YurunaTestEnvironment -Saved $previous }
         if (-not (Test-Path -LiteralPath $sidecar)) { throw ("Gate wrote no sidecar (exit {0}): {1}" -f $exitCode, ($output -join "`n")) }
@@ -165,12 +165,12 @@ Describe 'Real configuration gate causes under a controlled outage' {
     }
 
     It 'redirects the inner diagnostic through the same independent TCP endpoint' {
-        Import-Module (Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1') -DisableNameChecking
+        Import-Module (Join-Path $PSScriptRoot 'Test.InnerRunner.psm1') -DisableNameChecking
         $fixture = New-GitOutageFixture -Mode Reset
         try {
-            $result = & (Get-Module Test.RunnerInnerLoop) { Get-GitHubConnectivityDiagnostic }
-            $result.DnsOk | Should -BeTrue
-            $result.TcpOk | Should -BeFalse
+            $result = & (Get-Module Test.InnerRunner) { Get-GitHubConnectivityDiagnostic }
+            $result.DnsResolved | Should -BeTrue
+            $result.TcpConnected | Should -BeFalse
             $result.HostName | Should -Be '127.0.0.1'
             $result.Port | Should -Be ([uri]$fixture.ProbeEndpoint).Port
             $result.EndpointOverride | Should -BeTrue

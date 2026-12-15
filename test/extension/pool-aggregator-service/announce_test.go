@@ -36,7 +36,7 @@ func postAnnounce(s *poolState, remoteAddr, body string) *httptest.ResponseRecor
 func TestAnnounceCreatesExtensionRow(t *testing.T) {
 	s := newPoolState("default", 8080)
 	rec := postAnnounce(s, "10.0.0.7:5555",
-		fmt.Sprintf(`{"schemaVersion":1,"hostId":%q,"area":"stash-service","targetPort":80,"active":true}`, testHostID))
+		fmt.Sprintf(`{"schemaVersion":1,"hostID":%q,"area":"stash-service","targetPort":80,"active":true}`, testHostID))
 	if rec.Code/100 != 2 {
 		t.Fatalf("announce status = %d, want 2xx", rec.Code)
 	}
@@ -49,7 +49,7 @@ func TestAnnounceCreatesExtensionRow(t *testing.T) {
 	// The target derives from the SOURCE address (port 80 -> no port suffix);
 	// baseUrl is empty because the owning host is not in the view. goPath is the
 	// dashboard's ready-made link for the row.
-	want := "yuruna_pool_host_extension{pool=\"default\",hostId=\"" + testHostID + "\",hostIdDashed=\"" + dashedHostID(testHostID) + "\",area=\"stash-service\",address=\"10.0.0.7\",baseUrl=\"\",target=\"http://10.0.0.7\",goPath=\"/go/stash?host=" + testHostID + "&area=stash-service\"} 1"
+	want := "yuruna_pool_host_extension{pool=\"default\",hostID=\"" + testHostID + "\",hostIdDashed=\"" + dashedHostID(testHostID) + "\",area=\"stash-service\",address=\"10.0.0.7\",baseUrl=\"\",target=\"http://10.0.0.7\",goPath=\"/go/stash?host=" + testHostID + "&area=stash-service\"} 1"
 	if !strings.Contains(m.Body.String(), want) {
 		t.Errorf("/metrics missing the announce-sourced row.\nwant: %s\ngot:\n%s", want, m.Body.String())
 	}
@@ -57,7 +57,7 @@ func TestAnnounceCreatesExtensionRow(t *testing.T) {
 
 func TestAnnounceNonDefaultPortRidesInTarget(t *testing.T) {
 	s := newPoolState("default", 8080)
-	postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostId":%q,"targetPort":8081}`, testHostID))
+	postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostID":%q,"targetPort":8081}`, testHostID))
 	var av *announceView
 	s.st.Do(func(view *poolstate.View) {
 		av = view.Announce[announceKey(testHostID, stashArea)]
@@ -72,12 +72,12 @@ func TestAnnounceNonDefaultPortRidesInTarget(t *testing.T) {
 func TestAnnounceExplicitTargetMustMatchSource(t *testing.T) {
 	s := newPoolState("default", 8080)
 	rec := postAnnounce(s, "10.0.0.7:5555",
-		fmt.Sprintf(`{"hostId":%q,"target":"http://10.0.0.99"}`, testHostID))
+		fmt.Sprintf(`{"hostID":%q,"target":"http://10.0.0.99"}`, testHostID))
 	if rec.Code != 403 {
 		t.Errorf("mismatched explicit target: status = %d, want 403", rec.Code)
 	}
 	rec = postAnnounce(s, "10.0.0.7:5555",
-		fmt.Sprintf(`{"hostId":%q,"target":"http://10.0.0.7:8081"}`, testHostID))
+		fmt.Sprintf(`{"hostID":%q,"target":"http://10.0.0.7:8081"}`, testHostID))
 	if rec.Code/100 != 2 {
 		t.Errorf("self-matching explicit target: status = %d, want 2xx", rec.Code)
 	}
@@ -89,11 +89,11 @@ func TestAnnounceRejectsInvalidIdentity(t *testing.T) {
 		name string
 		body string
 	}{
-		{"hostId with label-breaking chars", `{"hostId":"bad\"id{}","targetPort":80}`},
-		{"hostId too short", `{"hostId":"ab","targetPort":80}`},
-		{"area with uppercase", fmt.Sprintf(`{"hostId":%q,"area":"Stash-Service"}`, testHostID)},
-		{"non-http target scheme", fmt.Sprintf(`{"hostId":%q,"target":"javascript:alert(1)"}`, testHostID)},
-		{"not json", `hostId=x`},
+		{"hostID with label-breaking chars", `{"hostID":"bad\"id{}","targetPort":80}`},
+		{"hostID too short", `{"hostID":"ab","targetPort":80}`},
+		{"area with uppercase", fmt.Sprintf(`{"hostID":%q,"area":"Stash-Service"}`, testHostID)},
+		{"non-http target scheme", fmt.Sprintf(`{"hostID":%q,"target":"javascript:alert(1)"}`, testHostID)},
+		{"not json", `hostID=x`},
 	}
 	for _, c := range cases {
 		if rec := postAnnounce(s, "10.0.0.7:5555", c.body); rec.Code != 400 {
@@ -106,9 +106,9 @@ func TestAnnounceRejectsInvalidIdentity(t *testing.T) {
 // comes from the entry's own source address.
 func TestAnnounceGoodbyeIdentityBound(t *testing.T) {
 	s := newPoolState("default", 8080)
-	postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostId":%q,"targetPort":80}`, testHostID))
+	postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostID":%q,"targetPort":80}`, testHostID))
 
-	postAnnounce(s, "10.0.0.99:5555", fmt.Sprintf(`{"hostId":%q,"active":false}`, testHostID))
+	postAnnounce(s, "10.0.0.99:5555", fmt.Sprintf(`{"hostID":%q,"active":false}`, testHostID))
 	var kept bool
 	s.st.Do(func(view *poolstate.View) {
 		kept = view.Announce[announceKey(testHostID, stashArea)] != nil
@@ -117,7 +117,7 @@ func TestAnnounceGoodbyeIdentityBound(t *testing.T) {
 		t.Fatal("a goodbye from a DIFFERENT source removed the entry")
 	}
 
-	postAnnounce(s, "10.0.0.7:6666", fmt.Sprintf(`{"hostId":%q,"active":false}`, testHostID))
+	postAnnounce(s, "10.0.0.7:6666", fmt.Sprintf(`{"hostID":%q,"active":false}`, testHostID))
 	s.st.Do(func(view *poolstate.View) {
 		kept = view.Announce[announceKey(testHostID, stashArea)] != nil
 	})
@@ -126,7 +126,7 @@ func TestAnnounceGoodbyeIdentityBound(t *testing.T) {
 	}
 }
 
-// When BOTH sources cover one (hostId, area), exactly one row is emitted and it
+// When BOTH sources cover one (hostID, area), exactly one row is emitted and it
 // carries the LIVE announce's target.
 //
 // The registration is the owning host's advertisement, but the runner writes
@@ -138,20 +138,20 @@ func TestAnnounceGoodbyeIdentityBound(t *testing.T) {
 func TestAnnounceLiveAnnounceBeatsStaleRegistration(t *testing.T) {
 	s := newPoolState("default", 8080)
 	s.view().Hosts[testHostID] = &hostView{
-		HostId:           testHostID,
+		HostID:           testHostID,
 		BaseURL:          "http://10.0.0.1:8080",
 		ActiveExtensions: []string{"stash-service"},
 		ExtensionTargets: map[string]string{"stash-service": "http://10.0.0.5"},
 		LastSeenUnixMs:   time.Now().UnixMilli(),
 	}
-	postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostId":%q,"targetPort":80}`, testHostID))
+	postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostID":%q,"targetPort":80}`, testHostID))
 	seedExtensionHealth(s, testHostID, stashArea, "http://10.0.0.7")
 
 	m := httptest.NewRecorder()
 	s.handleMetrics(m, metricsRequest())
 	body := m.Body.String()
 	if got := strings.Count(body, "yuruna_pool_host_extension{"); got != 1 {
-		t.Errorf("emitted %d extension rows, want exactly 1 for one (hostId, area)", got)
+		t.Errorf("emitted %d extension rows, want exactly 1 for one (hostID, area)", got)
 	}
 	if !strings.Contains(body, "target=\"http://10.0.0.7\"") {
 		t.Errorf("winning row must carry the announced target, got:\n%s", body)
@@ -168,12 +168,12 @@ func TestAnnounceLiveAnnounceBeatsStaleRegistration(t *testing.T) {
 func TestAnnounceDisagreementIsReported(t *testing.T) {
 	s := newPoolState("default", 8080)
 	s.view().Hosts[testHostID] = &hostView{
-		HostId:           testHostID,
+		HostID:           testHostID,
 		ActiveExtensions: []string{"stash-service"},
 		ExtensionTargets: map[string]string{"stash-service": "http://10.0.0.5"},
 		LastSeenUnixMs:   time.Now().UnixMilli(),
 	}
-	postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostId":%q,"targetPort":80}`, testHostID))
+	postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostID":%q,"targetPort":80}`, testHostID))
 	seedExtensionHealth(s, testHostID, stashArea, "http://10.0.0.7")
 
 	m := httptest.NewRecorder()
@@ -192,12 +192,12 @@ func TestAnnounceDisagreementIsReported(t *testing.T) {
 func TestAnnounceNoDisagreementWhenSourcesAgree(t *testing.T) {
 	s := newPoolState("default", 8080)
 	s.view().Hosts[testHostID] = &hostView{
-		HostId:           testHostID,
+		HostID:           testHostID,
 		ActiveExtensions: []string{"stash-service"},
 		ExtensionTargets: map[string]string{"stash-service": "http://10.0.0.7"},
 		LastSeenUnixMs:   time.Now().UnixMilli(),
 	}
-	postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostId":%q,"targetPort":80}`, testHostID))
+	postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostID":%q,"targetPort":80}`, testHostID))
 	seedExtensionHealth(s, testHostID, stashArea, "http://10.0.0.7")
 
 	m := httptest.NewRecorder()
@@ -213,11 +213,11 @@ func TestAnnounceTTLReap(t *testing.T) {
 	s := newPoolState("default", 8080)
 	now := time.Now().UTC()
 	s.view().Announce[announceKey("stalehost1", stashArea)] = &announceView{
-		HostId: "stalehost1", Area: stashArea,
+		HostID: "stalehost1", Area: stashArea,
 		LastSeenUnixMs: now.Add(-s.announceTtl - time.Minute).UnixMilli(),
 	}
 	s.view().Announce[announceKey("freshhost1", stashArea)] = &announceView{
-		HostId: "freshhost1", Area: stashArea,
+		HostID: "freshhost1", Area: stashArea,
 		LastSeenUnixMs: now.Add(-time.Minute).UnixMilli(),
 	}
 	// The reap runs inside pollOnce's locked section; exercised via pollOnce
@@ -236,7 +236,7 @@ func TestAnnounceTTLReap(t *testing.T) {
 	}
 }
 
-// The newest Loki line per (hostId, area) decides restart state: active
+// The newest Loki line per (hostID, area) decides restart state: active
 // restores (with the line's own timestamp as freshness), a goodbye leaves the
 // entry absent, and garbage lines are ignored.
 func TestApplyAnnounceLines(t *testing.T) {
@@ -244,7 +244,7 @@ func TestApplyAnnounceLines(t *testing.T) {
 	now := time.Now().UTC()
 	ns := func(d time.Duration) string { return fmt.Sprintf("%d", now.Add(d).UnixNano()) }
 	line := func(host string, active bool, target string) string {
-		b, _ := json.Marshal(map[string]any{"hostId": host, "area": stashArea, "target": target, "active": active})
+		b, _ := json.Marshal(map[string]any{"hostID": host, "area": stashArea, "target": target, "active": active})
 		return string(b)
 	}
 	streams := [][][2]string{
@@ -260,7 +260,7 @@ func TestApplyAnnounceLines(t *testing.T) {
 			{ns(-time.Minute), line("nolinkhost", true, "ftp://10.0.0.9")},
 		},
 		{ // invalid identity never restores
-			{ns(-time.Minute), `{"hostId":"x","area":"stash-service","active":true}`},
+			{ns(-time.Minute), `{"hostID":"x","area":"stash-service","active":true}`},
 		},
 	}
 	if n := s.applyAnnounceLines(streams, now); n != 2 {
@@ -287,7 +287,7 @@ func TestApplyAnnounceLines(t *testing.T) {
 // path has nothing (host absent from the view entirely).
 func TestGoStashFallsBackToAnnounce(t *testing.T) {
 	s := newPoolState("default", 8080)
-	postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostId":%q,"targetPort":80}`, testHostID))
+	postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostID":%q,"targetPort":80}`, testHostID))
 	seedExtensionHealth(s, testHostID, stashArea, "http://10.0.0.7")
 	rec := httptest.NewRecorder()
 	s.handleGoStash(rec, httptest.NewRequest("GET", "/go/stash?host="+testHostID, nil))
@@ -304,11 +304,11 @@ func TestGoStashFallsBackToAnnounce(t *testing.T) {
 func TestPoolStatusStashBaseURL(t *testing.T) {
 	s := newPoolState("default", 8080)
 	s.view().Hosts["reghost11"] = &hostView{
-		HostId:           "reghost11",
+		HostID:           "reghost11",
 		ExtensionTargets: map[string]string{"stash-service": "http://10.0.0.5"},
 	}
-	s.view().Hosts[testHostID] = &hostView{HostId: testHostID} // in view, no registration target
-	postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostId":%q,"targetPort":80}`, testHostID))
+	s.view().Hosts[testHostID] = &hostView{HostID: testHostID} // in view, no registration target
+	postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostID":%q,"targetPort":80}`, testHostID))
 	seedExtensionHealth(s, "reghost11", stashArea, "http://10.0.0.5")
 	seedExtensionHealth(s, testHostID, stashArea, "http://10.0.0.7")
 
@@ -316,11 +316,11 @@ func TestPoolStatusStashBaseURL(t *testing.T) {
 	s.handlePoolStatus(rec, httptest.NewRequest("GET", "/api/v1/pool-status", nil))
 	var out struct {
 		Hosts []struct {
-			HostID       string `json:"hostId"`
+			HostID       string `json:"hostID"`
 			StashBaseURL string `json:"stashBaseUrl"`
 		} `json:"hosts"`
 		AnnouncedExtensions []struct {
-			HostID string `json:"hostId"`
+			HostID string `json:"hostID"`
 			Area   string `json:"area"`
 			Target string `json:"target"`
 		} `json:"announcedExtensions"`
@@ -348,7 +348,7 @@ func TestPoolStatusStashBaseURL(t *testing.T) {
 func TestAnnounceDisabledByZeroTTL(t *testing.T) {
 	s := newPoolState("default", 8080)
 	s.announceTtl = 0
-	rec := postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostId":%q,"targetPort":80}`, testHostID))
+	rec := postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostID":%q,"targetPort":80}`, testHostID))
 	if rec.Code != 503 {
 		t.Errorf("status = %d, want 503 when announce is disabled", rec.Code)
 	}
@@ -378,7 +378,7 @@ func TestAnnounceReportsAPushLokiRejected(t *testing.T) {
 
 	s := announceStateWithLoki(loki.URL, loki.Client())
 	rec := postAnnounce(s, "10.0.0.7:5555",
-		fmt.Sprintf(`{"hostId":%q,"area":"stash-service","targetPort":80,"active":true}`, testHostID))
+		fmt.Sprintf(`{"hostID":%q,"area":"stash-service","targetPort":80,"active":true}`, testHostID))
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want 503 when the announce could not be persisted", rec.Code)
 	}
@@ -404,7 +404,7 @@ func TestAnnounceSucceedsOnceLokiAccepts(t *testing.T) {
 
 	s := announceStateWithLoki(loki.URL, loki.Client())
 	rec := postAnnounce(s, "10.0.0.7:5555",
-		fmt.Sprintf(`{"hostId":%q,"area":"stash-service","targetPort":80,"active":true}`, testHostID))
+		fmt.Sprintf(`{"hostID":%q,"area":"stash-service","targetPort":80,"active":true}`, testHostID))
 	if rec.Code/100 != 2 {
 		t.Fatalf("status = %d, want 2xx once Loki accepted the line", rec.Code)
 	}
@@ -417,7 +417,7 @@ func TestAnnounceSucceedsOnceLokiAccepts(t *testing.T) {
 func TestAnnounceSucceedsWithoutLokiConfigured(t *testing.T) {
 	s := announceStateWithLoki("", nil)
 	rec := postAnnounce(s, "10.0.0.7:5555",
-		fmt.Sprintf(`{"hostId":%q,"area":"stash-service","targetPort":80,"active":true}`, testHostID))
+		fmt.Sprintf(`{"hostID":%q,"area":"stash-service","targetPort":80,"active":true}`, testHostID))
 	if rec.Code/100 != 2 {
 		t.Fatalf("status = %d, want 2xx when the pool runs without Loki", rec.Code)
 	}
@@ -429,8 +429,8 @@ func TestForeignGoodbyeIsNotPersisted(t *testing.T) {
 	defer loki.Close()
 	s := newPoolState("default", 8080)
 	s.httpClient, s.lokiURL = loki.Client(), loki.URL
-	s.view().Announce[announceKey(testHostID, stashArea)] = &announceView{HostId: testHostID, Area: stashArea, SourceIP: "10.0.0.7"}
-	body := fmt.Sprintf(`{"hostId":%q,"active":false}`, testHostID)
+	s.view().Announce[announceKey(testHostID, stashArea)] = &announceView{HostID: testHostID, Area: stashArea, SourceIP: "10.0.0.7"}
+	body := fmt.Sprintf(`{"hostID":%q,"active":false}`, testHostID)
 	if r := postAnnounce(s, "10.0.0.99:5555", body); r.Code != http.StatusNoContent {
 		t.Fatalf("foreign goodbye: %d", r.Code)
 	}
@@ -448,7 +448,7 @@ func TestForeignGoodbyeIsNotPersisted(t *testing.T) {
 func TestReplayedAnnounceIsHistoricalUntilLiveBeacon(t *testing.T) {
 	s := newPoolState("default", 8080)
 	now := time.Now().UTC()
-	line := fmt.Sprintf(`{"hostId":%q,"area":"stash-service","target":"http://10.0.0.7","active":true}`, testHostID)
+	line := fmt.Sprintf(`{"hostID":%q,"area":"stash-service","target":"http://10.0.0.7","active":true}`, testHostID)
 	s.applyAnnounceLines([][][2]string{{{fmt.Sprint(now.UnixNano()), line}}}, now)
 	entry := s.view().Announce[announceKey(testHostID, stashArea)]
 	if entry.SourceIP != "" {
@@ -457,7 +457,7 @@ func TestReplayedAnnounceIsHistoricalUntilLiveBeacon(t *testing.T) {
 	if rank := extensionSourceRank(extensionHostEntry{Source: extSourceAnnounce, Confirmed: entry.SourceIP != ""}); rank != 2 {
 		t.Fatalf("historical rank = %d", rank)
 	}
-	postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostId":%q,"targetPort":80}`, testHostID))
+	postAnnounce(s, "10.0.0.7:5555", fmt.Sprintf(`{"hostID":%q,"targetPort":80}`, testHostID))
 	if entry.SourceIP != "10.0.0.7" {
 		t.Fatalf("live beacon did not bind owner: %s", entry.SourceIP)
 	}

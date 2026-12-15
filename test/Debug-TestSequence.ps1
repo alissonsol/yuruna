@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 422de2af-9e3f-4bca-8c35-df0040af74c0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -63,13 +63,13 @@
     (Start-TestRunner). Turn on only for one-off
     local debugging; never share a transcript captured
     with this switch on.
-.PARAMETER NoConfigGate
-    Skip the pre-cycle Test-Config.ps1 preflight.
+.PARAMETER SkipPreCycleConfigCheck
+    Skip the pre-cycle Test-RunnerConfig.ps1 preflight.
     Default: gate runs (matches Start-TestRunner). Use
     for in-progress edits where you want to iterate on
     a sequence while test.config.yml / vault.yml /
     users.yml are still being adjusted.
-.PARAMETER logLevel
+.PARAMETER LogLevel
     Error|Warning|Information|Verbose|Debug. Each level shows itself + all higher-priority streams (Error highest). Omit to read test.config.yml.logLevel (default "Information").
 #>
 
@@ -89,10 +89,10 @@ param(
 
     [switch]$ShowSensitive,
 
-    [switch]$NoConfigGate,
+    [switch]$SkipPreCycleConfigCheck,
 
     # Skip the built-in HTTP host service, matching Start-TestRunner /
-    # Invoke-TestRunnerInnerLoop. Without it, an enabled hostService is started
+    # Invoke-InnerRunner. Without it, an enabled hostService is started
     # (restarted) so the dashboard tracks this run.
     [switch]$NoHostService,
 
@@ -100,14 +100,14 @@ param(
     # ONCE before iterating its inner sequences, then passes this so each child
     # Debug-TestSequence reuses that fresh tree instead of re-cloning per entry.
     # Standalone callers should omit it -- the default clone keeps a lone
-    # Debug-TestSequence run in sync with the runner (same as Invoke-TestRunnerInnerLoop).
+    # Debug-TestSequence run in sync with the runner (same as Invoke-InnerRunner).
     [switch]$NoProjectClone,
 
     # Three-state: omitted -> read from test.config.yml.logLevel;
     # explicit value -> override (wins over YAML). Single-pass resolution
     # below -- this script doesn't run a long-lived cycle loop.
     [ValidateSet('Error', 'Warning', 'Information', 'Verbose', 'Debug', IgnoreCase = $true)]
-    [string]$logLevel
+    [string]$LogLevel
 )
 
 # A Windows console code page prints Chinese and Hebrew catalog text as
@@ -119,7 +119,7 @@ Import-Module (Join-Path $PSScriptRoot '../automation/Yuruna.Globalization.psm1'
 # Cmdline override for three-state resolution further down (after config
 # load). PSBoundParameters is the only reliable source -- `[string]` defaults
 # to '' when omitted.
-$script:CmdLineLogLevel = if ($PSBoundParameters.ContainsKey('logLevel')) { $logLevel } else { $null }
+$script:CmdLineLogLevel = if ($PSBoundParameters.ContainsKey('LogLevel')) { $LogLevel } else { $null }
 
 # --- REGION: Resolve paths
 Import-Module (Join-Path $PSScriptRoot "modules/Test.Prelude.psm1") -Global -Force
@@ -194,7 +194,7 @@ $null = Test.LogLevel\Resolve-LogLevel -CmdLineLevel $script:CmdLineLogLevel -Co
 # group set lacks libvirt -- Debug-TestSequence runs the engine which
 # calls virsh / virt-install on demand. No-op on other hosts / fresh
 # shells.
-Invoke-LibvirtGroupReExecIfNeeded -HostType (Get-HostType) -ScriptPath $PSCommandPath -BoundParameters $PSBoundParameters
+Invoke-LibvirtGroupReExecIfNeeded -HostPlatform (Get-HostPlatform) -ScriptPath $PSCommandPath -BoundParameters $PSBoundParameters
 
 # --- REGION: Completion record for a waiting parent
 # A parent that waits for this run (the replay of a workload session) names a
@@ -208,7 +208,7 @@ Remove-Item -LiteralPath Env:\YURUNA_SEQUENCE_COMPLETION_SIDECAR,
 
 # --- REGION: Elevation check
 # See https://yuruna.link/42010605-0017
-if (-not (Assert-Elevation -HostType (Get-HostType))) { exit $ExitFailure }
+if (-not (Assert-Elevation -HostPlatform (Get-HostPlatform))) { exit $ExitFailure }
 
 # --- REGION: Read config
 $Config = Get-YurunaConfigContent -ID test-config -Path $ConfigPath
@@ -216,9 +216,9 @@ if (-not $Config) { Write-Error (Format-YurunaOperatorMessage -Key 'runner.opera
 
 # --- REGION: Pre-cycle configuration check
 # See https://yuruna.link/42010605-0016
-$gateSkip   = [bool]($NoConfigGate -or $isNested)
-$gateReason = if ($NoConfigGate) { '-NoConfigGate' } else { "nested run -- the owner cycle already gated $ConfigPath" }
-$gate = Invoke-ConfigGate -TestRoot $TestRoot -ConfigPath $ConfigPath -Skip:$gateSkip -SkipReason $gateReason -CallerName 'Debug-TestSequence'
+$gateSkip   = [bool]($SkipPreCycleConfigCheck -or $isNested)
+$gateReason = if ($SkipPreCycleConfigCheck) { '-SkipPreCycleConfigCheck' } else { "nested run -- the owner cycle already gated $ConfigPath" }
+$gate = Invoke-PreCycleConfigCheck -TestRoot $TestRoot -ConfigPath $ConfigPath -Skip:$gateSkip -SkipReason $gateReason -CallerName 'Debug-TestSequence'
 if (-not $gate.passed) { exit $gate.exitCode }
 
 # --- REGION: Claim the runtime
@@ -234,7 +234,7 @@ if (-not $isNested -and -not (Initialize-YurunaOneShotEntryPoint -CallerName 'De
 }
 try {
     # --- REGION: Refresh <RepoRoot>/project from test.config.yml's repositories.projectUrl
-    # Mirror Invoke-TestRunnerInnerLoop: the cycle's planner (and Resolve-SequencePath
+    # Mirror Invoke-InnerRunner: the cycle's planner (and Resolve-SequencePath
     # right below) reads project-tree sequences from <RepoRoot>/project/, so an
     # absent or stale clone makes Debug-TestSequence silently diverge from the runner.
     # Skipped when repositories.projectUrl is empty (in-tree project layout).
@@ -273,17 +273,17 @@ try {
         $startScript = Join-Path $TestRoot "service/Start-HostService.ps1"
         $null = Start-YurunaHostServiceIfEnabled -Config $Config -StartScript $startScript -NoHostService:$NoHostService -Restart
     }
-    # The configuration service is a caching-proxy-service companion (owned by Start-CachingProxyServiceVM.ps1),
+    # The configuration service is a caching-proxy-service companion (owned by Start-CacheVM.ps1),
     # not a test-entry-point concern, so it is intentionally not started here.
 
-    # --- REGION: Detect host type
-    # HostType is resolved BEFORE sequence resolution so Resolve-SequencePath can
+    # --- REGION: Detect host platform
+    # HostPlatform is resolved BEFORE sequence resolution so Resolve-SequencePath can
     # prefer a per-host sequence variant (e.g. <Name>.macos.utm.yml) over the
     # generic <Name>.yml -- needed because a host can drive the same guest's
     # install differently (UTM's Ubuntu install powers off instead of rebooting).
-    $HostType = Get-HostType
-    if (-not $HostType) { exit $ExitFailure }
-    Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_82bcd42076e94095' -Arguments @{ hostType = "$HostType" })
+    $HostPlatform = Get-HostPlatform
+    if (-not $HostPlatform) { exit $ExitFailure }
+    Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_82bcd42076e94095' -Arguments @{ hostPlatform = "$HostPlatform" })
 
     # --- REGION: Resolve sequence file
     # See https://yuruna.link/42010605-0015
@@ -308,26 +308,26 @@ try {
         # would have picked it (the runner does). Path-override skips that
         # tier, so warn loudly -- otherwise the operator thinks Debug-TestSequence
         # validated what the runner will execute, when it didn't.
-        $hostShort = $HostType -replace '^host\.',''
+        $hostShort = $HostPlatform -replace '^host\.',''
         if ($SequenceName -notmatch "\.$([regex]::Escape($hostShort))$") {
             $overrideDir  = Split-Path -Parent $SequencePathOverride
             $overrideExt  = [System.IO.Path]::GetExtension($SequencePathOverride)
             $variantPath  = Join-Path $overrideDir "$SequenceName.$hostShort$overrideExt"
             if (Test-Path -LiteralPath $variantPath) {
                 Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_9c7e07aeec1e2470' -Arguments @{ variantPath = "$variantPath" })
-                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_760f2248c0947561' -Arguments @{ hostType = "$HostType" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_760f2248c0947561' -Arguments @{ hostPlatform = "$HostPlatform" })
                 Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_9d268a451a73a838')
             }
         }
         $SequencePath = $SequencePathOverride
     } else {
-        $SequencePath = Resolve-SequencePath -SequencesDir $SequencesDir -Name $SequenceName -HostType $HostType -RepoRoot $RepoRoot
+        $SequencePath = Resolve-SequencePath -SequencesDir $SequencesDir -Name $SequenceName -HostPlatform $HostPlatform -RepoRoot $RepoRoot
     }
     if (-not $SequencePath) {
         # Resolve-SequencePath returns $null on miss; Get-SequenceSearchPath
         # enumerates the same tier order so the operator sees the exact set of
         # candidates that were checked, rather than a fake "resolved path".
-        $searched = Get-SequenceSearchPath -SequencesDir $SequencesDir -Name $SequenceName -HostType $HostType -RepoRoot $RepoRoot
+        $searched = Get-SequenceSearchPath -SequencesDir $SequencesDir -Name $SequenceName -HostPlatform $HostPlatform -RepoRoot $RepoRoot
         Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_c8257004f436177e' -Arguments @{ sequenceName = "$SequenceName" })
         Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_b5abb8162943db18')
         foreach ($p in $searched) { Write-Output "  $p" }
@@ -342,19 +342,19 @@ try {
         exit $ExitFailure
     }
 
-    # Wire the host driver so contract calls (New-VM, Start-VM, Get-VMState, ...)
-    # resolve without HostType branches.
-    [void](Initialize-YurunaHost -RepoRoot $RepoRoot -HostType $HostType)
+    # Wire the host driver so contract calls (New-YurunaVM, Start-YurunaVM, Get-VMState, ...)
+    # resolve without HostPlatform branches.
+    [void](Initialize-YurunaHost -RepoRoot $RepoRoot -HostPlatform $HostPlatform)
 
-    if (-not (Assert-HostConditionSet -HostType $HostType)) { exit $ExitFailure }
+    if (-not (Assert-HostConditionSet -HostPlatform $HostPlatform)) { exit $ExitFailure }
 
     # --- REGION: Bootstrap runtime + log dirs
-    # Test.YurunaDir / Test.OcrEngine / Test.Tesseract were
+    # Test.YurunaDirectory / Test.OcrEngine / Test.Tesseract were
     # imported by Initialize-YurunaEntryPointModuleSet above.
     $null = Initialize-YurunaRuntimeDir
     $null = Initialize-YurunaLogDir
-    Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_d0c93f4c1ef556a0' -Arguments @{ dIR = "$env:YURUNA_RUNTIME_DIR" })
-    Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_d86eb14c32191314' -Arguments @{ dIR = "$env:YURUNA_LOG_DIR" })
+    Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_d0c93f4c1ef556a0' -Arguments @{ directory = "$env:YURUNA_RUNTIME_DIR" })
+    Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_d86eb14c32191314' -Arguments @{ directory = "$env:YURUNA_LOG_DIR" })
 
     # --- REGION: Ctrl+C handler
     # See https://yuruna.link/42010605-0012
@@ -379,9 +379,9 @@ try {
         Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_0eb9acf2273e09fd' -Arguments @{ sequencePath = "$SequencePath"; message = "$($_.Exception.Message)" })
         exit $ExitFailure
     }
-    if (Test-IsOrchestrationSequence -Sequence $topLevelDoc) {
+    if (Test-OrchestrationSequence -Sequence $topLevelDoc) {
         # See https://yuruna.link/42010605-000f
-        $admissionStep = Invoke-CycleAdmissionStep -HostType $HostType
+        $admissionStep = Invoke-CycleAdmissionStep -HostPlatform $HostPlatform
         [void]$script:RecoverySteps.Add($admissionStep)
         if (-not $admissionStep.Ok) {
             Save-SequenceRecoveryResult -ExitCode $admissionStep.ExitCode
@@ -390,7 +390,7 @@ try {
         $orchRc = Invoke-OrchestrationSequence `
             -Sequence $topLevelDoc -SequencePath $SequencePath `
             -RepoRoot $RepoRoot -SequencesDir $SequencesDir -TestRoot $TestRoot `
-            -HostType $HostType -Config $Config -ShowSensitive:$ShowSensitive
+            -HostPlatform $HostPlatform -Config $Config -ShowSensitive:$ShowSensitive
         Unregister-EntryPointCancelHandler
         $orchExit = ($orchRc -eq 0 ? $ExitOk : $ExitFailure)
         Save-SequenceRecoveryResult -ExitCode $orchExit
@@ -427,9 +427,9 @@ try {
     }
 
     # Final safety net: even an explicit -GuestKey must point to a real folder.
-    if (-not (Test-GuestFolder -RepoRoot $RepoRoot -HostType $HostType -GuestKey $GuestKey)) {
-        $folder = Join-Path $RepoRoot (Join-Path (Get-HostFolder $HostType) $GuestKey)
-        Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_24819dc9d233e1da' -Arguments @{ guestKey = "$GuestKey"; hostType = "$HostType"; folder = "$folder" })
+    if (-not (Test-GuestFolder -RepoRoot $RepoRoot -HostPlatform $HostPlatform -GuestKey $GuestKey)) {
+        $folder = Join-Path $RepoRoot (Join-Path (Get-HostDriverPath $HostPlatform) $GuestKey)
+        Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_24819dc9d233e1da' -Arguments @{ guestKey = "$GuestKey"; hostPlatform = "$HostPlatform"; folder = "$folder" })
         Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_dfd80a749d4fee8f')
         Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_0a7402a9f9613d98')
         exit $ExitFailure
@@ -437,7 +437,7 @@ try {
 
     # --- REGION: Derive VM name
     if (-not $VMName) {
-        $Prefix = $Config.vmStart.testVmNamePrefix ?? "test-"
+        $Prefix = $Config.vmStart.testVMNamePrefix ?? "test-"
         $VMName = Get-TestVMName -GuestKey $GuestKey -Prefix $Prefix
     }
 
@@ -447,9 +447,9 @@ try {
     $plan = Resolve-TestSequencePlan `
         -RepoRoot $RepoRoot `
         -SequencesDir $SequencesDir `
-        -HostType $HostType `
+        -HostPlatform $HostPlatform `
         -SequenceName $SequenceName `
-        -OsKey $osKey `
+        -OSKey $osKey `
         -SequencePathOverride $SequencePathOverride
     if ($plan.resolveFailed) { exit $ExitFailure }
     $ChainEntries       = $plan.chainEntries
@@ -496,7 +496,7 @@ try {
 
     # --- REGION: Concurrent-VM admission
     # See https://yuruna.link/42010605-000c
-    $admissionStep = Invoke-CycleAdmissionStep -HostType $HostType -ExceptVMName $VMName
+    $admissionStep = Invoke-CycleAdmissionStep -HostPlatform $HostPlatform -ExceptVMName $VMName
     [void]$script:RecoverySteps.Add($admissionStep)
     if (-not $admissionStep.Ok) {
         Save-SequenceRecoveryResult -ExitCode $admissionStep.ExitCode
@@ -526,24 +526,24 @@ try {
         @($ChainEntries | ForEach-Object { [string]$_.name }) + $SequenceName
     )
     $cacheEndpoint = $null
-    if (($envCacheIP -or $configCacheIP) -and (Get-Command Resolve-CachingProxyServiceEndpoint -ErrorAction SilentlyContinue)) {
-        $endpoint = Resolve-CachingProxyServiceEndpoint -EnvIP $envCacheIP -ConfigIP $configCacheIP
+    if (($envCacheIP -or $configCacheIP) -and (Get-Command Resolve-CachingProxyEndpoint -ErrorAction SilentlyContinue)) {
+        $endpoint = Resolve-CachingProxyEndpoint -EnvIP $envCacheIP -ConfigIP $configCacheIP
         $cacheEndpoint = $endpoint
         foreach ($line in $endpoint.Lines) { Write-Output $line }
         # Committing to this address for the guests below -- confirm it stays up
         # rather than trusting the single accept the probe saw. See the same call in
         # Test.Orchestrator: a cache rebuilt just before the run restarts squid once
         # while provisioning finishes, well after its ports first open.
-        if ($endpoint.EffectiveIp -and (Get-Command Wait-CachingProxyServiceSettled -ErrorAction SilentlyContinue)) {
-            $settle = Wait-CachingProxyServiceSettled -CacheIP $endpoint.EffectiveIp -Port $endpoint.HttpPort
+        if ($endpoint.EffectiveIP -and (Get-Command Wait-CachingProxyServiceSettled -ErrorAction SilentlyContinue)) {
+            $settle = Wait-CachingProxyServiceSettled -CacheIP $endpoint.EffectiveIP -Port $endpoint.HttpPort
             foreach ($line in $settle.Lines) { Write-Output $line }
         }
-        $env:YURUNA_CACHING_PROXY_SERVICE_IP = $endpoint.EffectiveIp
+        $env:YURUNA_CACHING_PROXY_SERVICE_IP = $endpoint.EffectiveIP
     }
 
     # --- REGION: Resolve caching proxy URL
     # See https://yuruna.link/42010605-0309
-    $cachingProxyUrl = Test-CachingProxyServiceAvailable
+    $cachingProxyUrl = Resolve-CachingProxyUrl
     $newVMProxy = if ($cachingProxyUrl) { $cachingProxyUrl } else { "" }
     if ($newVMProxy) {
         Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_00d3aca89d9237fa' -Arguments @{ newVmProxy = "$newVMProxy" })
@@ -553,7 +553,7 @@ try {
 
     # --- REGION: Ensure VM exists (reuse or create)
     if ((Get-VMState -VMName $VMName) -ne 'absent') {
-        Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_a1b32a2ad4857b3d' -Arguments @{ vMName = "$VMName" })
+        Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_a1b32a2ad4857b3d' -Arguments @{ vmName = "$VMName" })
         # See https://yuruna.link/42010605-0308
         if ((Get-Command Get-VMNetworkAdapter -ErrorAction SilentlyContinue) -and
             (Get-Command Test-YurunaExternalSwitchUplink -ErrorAction SilentlyContinue)) {
@@ -571,41 +571,41 @@ try {
                 Write-Verbose "VM '$VMName': switch attachment not evaluable: $($_.Exception.Message)"
             }
             if ($reuseVerdict -notin @('healthy', 'unknown')) {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_1eeace18e9071c6f' -Arguments @{ vMName = "$VMName"; reuseSwitchName = "$reuseSwitchName"; reuseVerdict = "$reuseVerdict" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_1eeace18e9071c6f' -Arguments @{ vmName = "$VMName"; reuseSwitchName = "$reuseSwitchName"; reuseVerdict = "$reuseVerdict" })
             } else {
                 Write-Verbose "VM '$VMName': switch '$reuseSwitchName' uplink verdict '$reuseVerdict'."
             }
         }
     } else {
-        Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_ad8be36c987288c8' -Arguments @{ vMName = "$VMName" })
+        Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_ad8be36c987288c8' -Arguments @{ vmName = "$VMName" })
         # See https://yuruna.link/42010605-0307
-        $newVMArgs = @{ GuestKey = $GuestKey; RepoRoot = $RepoRoot; VMName = $VMName; CachingProxyServiceUrl = $newVMProxy }
+        $newVMArguments = @{ GuestKey = $GuestKey; RepoRoot = $RepoRoot; VMName = $VMName; CachingProxyUrl = $newVMProxy }
         if ($effectiveUser) {
             Write-Verbose "Forwarding -Username '$effectiveUser' from $($SequenceName).variables.username."
-            $newVMArgs.Username = $effectiveUser
+            $newVMArguments.Username = $effectiveUser
         }
         if ($effectiveHost) {
             Write-Verbose "Forwarding -Hostname '$effectiveHost' from $($SequenceName).variables.hostname."
-            $newVMArgs.Hostname = $effectiveHost
+            $newVMArguments.Hostname = $effectiveHost
         }
         # VM sizing overrides (variables.memoryStartupBytes / variables.cores) under
         # the same declare-or-drop rule as -Username: forwarded only when the target
-        # New-VM.ps1 declares them, else surfaced on Verbose by Invoke-PerGuestNewVM.
+        # New-GuestVM.ps1 declares them, else surfaced on Verbose by Invoke-GuestVMBuilder.
         if ($effectiveMemory) {
             Write-Verbose "Forwarding -MemoryStartupBytes '$effectiveMemory' from $($SequenceName).variables.memoryStartupBytes."
-            $newVMArgs.MemoryStartupBytes = $effectiveMemory
+            $newVMArguments.MemoryStartupBytes = $effectiveMemory
         }
         if ($effectiveCores) {
             Write-Verbose "Forwarding -Cores '$effectiveCores' from $($SequenceName).variables.cores."
-            $newVMArgs.Cores = $effectiveCores
+            $newVMArguments.Cores = $effectiveCores
         }
         if ($effectiveExposeVirt) {
             Write-Verbose "Forwarding -ExposeVirtualizationExtensions '$effectiveExposeVirt' from $($SequenceName).variables.exposeVirtualizationExtensions."
-            $newVMArgs.ExposeVirtualizationExtensions = $effectiveExposeVirt
+            $newVMArguments.ExposeVirtualizationExtensions = $effectiveExposeVirt
         }
         # A guest built under this name has new SSH host keys; forget the pinned one.
-        if (Get-Command Reset-GuestHostKeyPin -ErrorAction SilentlyContinue) { Reset-GuestHostKeyPin -VMName $newVMArgs.VMName -Confirm:$false }
-        $r = New-VM @newVmArgs -Confirm:$false
+        if (Get-Command Reset-GuestHostKeyPin -ErrorAction SilentlyContinue) { Reset-GuestHostKeyPin -VMName $newVMArguments.VMName -Confirm:$false }
+        $r = New-YurunaVM @newVMArguments -Confirm:$false
         if (-not $r.success) {
             Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_7fbc520be847a724' -Arguments @{ errorMessage = "$($r.errorMessage)" })
             exit $ExitFailure
@@ -624,12 +624,12 @@ try {
     $firstStepAction = Get-FirstExecutedStepAction -ChainEntries $ChainEntries -StartStep $StartStep
 
     if ($firstStepAction -eq 'loadDiskSnapshot') {
-        Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_99f490076f106bd0' -Arguments @{ vMName = "$VMName" })
+        Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_99f490076f106bd0' -Arguments @{ vmName = "$VMName" })
     } elseif ((Get-VMState -VMName $VMName) -eq 'running') {
-        Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_e254f9313b9ad995' -Arguments @{ vMName = "$VMName" })
+        Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_e254f9313b9ad995' -Arguments @{ vmName = "$VMName" })
     } else {
-        Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_44a010f47f51d941' -Arguments @{ vMName = "$VMName" })
-        $r = Start-VM -VMName $VMName -Confirm:$false
+        Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_44a010f47f51d941' -Arguments @{ vmName = "$VMName" })
+        $r = Start-YurunaVM -VMName $VMName -Confirm:$false
         if (-not $r.success) {
             Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_99bf63cc22ad6315' -Arguments @{ errorMessage = "$($r.errorMessage)" })
             exit $ExitFailure
@@ -637,10 +637,10 @@ try {
         $ok = Wait-VMRunning -VMName $VMName `
             -TimeoutSeconds $VMStartTimeoutSeconds -BootDelaySeconds $VMBootDelaySeconds
         if (-not $ok) {
-            Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_f6f4b9dbaaab8f2f' -Arguments @{ vMName = "$VMName"; vmStartTimeoutSeconds = "${VMStartTimeoutSeconds}" })
+            Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_f6f4b9dbaaab8f2f' -Arguments @{ vmName = "$VMName"; vmStartTimeoutSeconds = "${VMStartTimeoutSeconds}" })
             exit $ExitFailure
         }
-        Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_871b3d6f64f4b730' -Arguments @{ vMName = "$VMName" })
+        Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_871b3d6f64f4b730' -Arguments @{ vmName = "$VMName" })
     }
 
     # --- REGION: Register this run as a cycle in status.json
@@ -671,7 +671,7 @@ try {
         Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_e8572ec44a49561c' -Arguments @{ logFile = "$LogFile" })
     } else {
         # --- REGION: OWNER: register + own the cycle (classic standalone path)
-        $registered = Register-StandaloneCycle -StatusFilePath $StatusFile -HostType $HostType -Config $Config `
+        $registered = Register-StandaloneCycle -StatusFilePath $StatusFile -HostPlatform $HostPlatform -Config $Config `
             -RepoRoot $RepoRoot -TestRoot $TestRoot -GuestList @($GuestKey) -StepNames @('Sequence')
         $SeqCycleStartTimeUtc = $registered.CycleStartTimeUtc
         $frameworkCommit  = $registered.FrameworkCommit
@@ -691,7 +691,7 @@ try {
         # cycle file. Soft-failing -- a perf problem must not fail the run.
         if (Get-Command -Name Start-PerfCycle -ErrorAction SilentlyContinue) {
             try {
-                Start-PerfCycle -CycleStartTimeUtc $SeqCycleStartTimeUtc -HostPlatform $HostType -Hostname (hostname) `
+                Start-PerfCycle -CycleStartTimeUtc $SeqCycleStartTimeUtc -HostPlatform $HostPlatform -Hostname (hostname) `
                     -HarnessCommit $frameworkCommit -ProjectCommit $projectCommit -Confirm:$false
             } catch {
                 Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_99ba6b1738ddcff9' -Arguments @{ message = "$($_.Exception.Message)" })
@@ -730,10 +730,10 @@ try {
         $Config.vmStart.Contains('cachingProxyRegistryWaitSeconds')) {
         $regWait = [int]$Config.vmStart.cachingProxyRegistryWaitSeconds
     }
-    if ($requiresCacheRegistry -and $cacheEndpoint -and $cacheEndpoint.EffectiveIp) {
+    if ($requiresCacheRegistry -and $cacheEndpoint -and $cacheEndpoint.EffectiveIP) {
         # VM preparation can overlap a cache rebuild. Check the required manifest
         # path at the last boundary before this direct sequence starts.
-        $entryCache = Wait-CachingProxyServiceSettled -CacheIP $cacheEndpoint.EffectiveIp `
+        $entryCache = Wait-CachingProxyServiceSettled -CacheIP $cacheEndpoint.EffectiveIP `
             -Port $cacheEndpoint.HttpPort -RegistryTimeoutSeconds $regWait -RequireRegistry
         foreach ($line in $entryCache.Lines) { Write-Output $line }
         if (-not $entryCache.Ready) {
@@ -753,7 +753,7 @@ try {
             -EffectiveStop $effectiveStop `
             -StopStep $StopStep `
             -ChainTotalSteps $totalSteps `
-            -HostType $HostType `
+            -HostPlatform $HostPlatform `
             -GuestKey $GuestKey `
             -VMName $VMName `
             -SequenceName $SequenceName `
@@ -777,15 +777,15 @@ try {
         # utmctl stays available; only the running process is reclaimed.
         if ($script:CancelState -and $script:CancelState['Requested'] -and $VMName) {
             try {
-                # Contract Stop-VM returns [bool] (only Start-VM returns the
+                # Contract Stop-YurunaVM returns [bool] (only Start-YurunaVM returns the
                 # { success; errorMessage } hashtable shape).
-                if (Stop-VM -VMName $VMName -Confirm:$false -ErrorAction Stop) {
-                    Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_be382a2694862437' -Arguments @{ vMName = "$VMName" })
+                if (Stop-YurunaVM -VMName $VMName -Confirm:$false -ErrorAction Stop) {
+                    Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_be382a2694862437' -Arguments @{ vmName = "$VMName" })
                 } else {
-                    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_28891a03368609b9' -Arguments @{ vMName = "$VMName" })
+                    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_28891a03368609b9' -Arguments @{ vmName = "$VMName" })
                 }
             } catch {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_847b851dc7bf561b' -Arguments @{ vMName = "$VMName"; message = "$($_.Exception.Message)" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_847b851dc7bf561b' -Arguments @{ vmName = "$VMName"; message = "$($_.Exception.Message)" })
             }
         }
         Unregister-EntryPointCancelHandler

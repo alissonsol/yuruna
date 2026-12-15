@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42becfc9-11ad-4fcc-b60f-652868f872ec
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@
     machine-level steps it needs root for and asks for sudo only when that list
     is not empty. Each probe needs no privilege and fails toward "required": a
     probe that cannot tell lists its step. Steps judged after the checkout (the
-    version floors, the bridge-pin sudoers grant) ask then, and a refused prompt
+    minimum versions, the bridge-pin sudoers grant) ask then, and a refused prompt
     leaves that step recorded, never the run half-done.
 
     The bodies under test are lifted out of install/ubuntu.kvm.sh. dpkg-query,

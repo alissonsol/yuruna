@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4207281c-d594-4c5f-b5f3-215bb075539f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -417,7 +417,7 @@ Describe 'Restore-ProjectCloneSwap recovers an interrupted refresh' {
     }
 }
 
-Describe 'Test-ProjectCloneHealth' {
+Describe 'Get-ProjectCloneHealth' {
     BeforeEach {
         $script:Root = New-YurunaTestTempDir -Prefix 'pchealth'
         $script:Remote = New-GitRemoteFixture -Root $script:Root
@@ -427,14 +427,14 @@ Describe 'Test-ProjectCloneHealth' {
     It 'accepts a complete clone and names its revision' {
         $dest = Join-Path $script:Root 'clone'
         & git clone --quiet $script:Remote $dest 2>&1 | Out-Null
-        $h = Test-ProjectCloneHealth -Path $dest
+        $h = Get-ProjectCloneHealth -Path $dest
         $h.Healthy | Should -BeTrue -Because $h.Reason
         $h.Revision | Should -Be ((& git -C $script:Remote rev-parse HEAD).Trim())
     }
     It 'rejects a directory that is not a checkout' {
         $dest = Join-Path $script:Root 'plain'
         New-Item -ItemType Directory -Path $dest -Force | Out-Null
-        (Test-ProjectCloneHealth -Path $dest).Healthy | Should -BeFalse
+        (Get-ProjectCloneHealth -Path $dest).Healthy | Should -BeFalse
     }
     It 'rejects a clone of an empty repository, which has no commit to verify' {
         $empty = Join-Path $script:Root 'empty'
@@ -442,7 +442,7 @@ Describe 'Test-ProjectCloneHealth' {
         & git -C $empty init --quiet 2>&1 | Out-Null
         $dest = Join-Path $script:Root 'clone-of-empty'
         & git clone --quiet $empty $dest 2>&1 | Out-Null
-        $h = Test-ProjectCloneHealth -Path $dest
+        $h = Get-ProjectCloneHealth -Path $dest
         $h.Healthy | Should -BeFalse
         $h.Reason | Should -Match 'HEAD does not resolve'
     }
@@ -450,7 +450,7 @@ Describe 'Test-ProjectCloneHealth' {
         $dest = Join-Path $script:Root 'clone'
         & git clone --quiet $script:Remote $dest 2>&1 | Out-Null
         Remove-Item -LiteralPath (Join-Path $dest 'tracked.txt') -Force
-        $h = Test-ProjectCloneHealth -Path $dest
+        $h = Get-ProjectCloneHealth -Path $dest
         $h.Healthy | Should -BeFalse
         $h.Reason | Should -Match '1 tracked file\(s\) are missing'
     }
@@ -458,7 +458,7 @@ Describe 'Test-ProjectCloneHealth' {
         $dest = Join-Path $script:Root 'clone'
         & git clone --quiet $script:Remote $dest 2>&1 | Out-Null
         Set-Content -LiteralPath (Join-Path $dest 'tracked.txt') -Value "from the remote`r`n" -Encoding utf8 -NoNewline
-        (Test-ProjectCloneHealth -Path $dest).Healthy | Should -BeTrue -Because 'only missing files are the corruption this guards against'
+        (Get-ProjectCloneHealth -Path $dest).Healthy | Should -BeTrue -Because 'only missing files are the corruption this guards against'
     }
 }
 

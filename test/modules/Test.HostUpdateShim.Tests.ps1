@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4255e922-6e0f-46be-9842-6fd1970b1543
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -217,7 +217,7 @@ Describe 'the host controller shim' -Skip:$IsWindows {
         Assert-Equal -Expected "$($script:Hash),$($script:Hash),$($script:Hash)" -Actual ((Get-SnapshotStarted -Fixture $fixture) -join ',')
         Assert-Equal -Expected 0 -Actual $waits.Count 'no wait between starts after 75'
         $argv = (Get-RecordLine -Fixture $fixture -Name 'pwsh.argv')[0]
-        Assert-Match -Pattern '^-NoLogo -NoProfile -NonInteractive -File .*/versions/0123456789abcdef/test/lab/Invoke-HostUpdateController\.ps1 -ControllerRoot .* -Snapshot 0123456789abcdef -Checkout /srv/checkout$' -Actual $argv
+        Assert-Match -Pattern '^-NoLogo -NoProfile -NonInteractive -File .*/versions/0123456789abcdef/test/lab/Start-HostUpdateController\.ps1 -ControllerRoot .* -Snapshot 0123456789abcdef -Checkout /srv/checkout$' -Actual $argv
     }
 
     It 'waits 30 s on 76 without counting a death' {
@@ -368,7 +368,7 @@ Describe 'the host controller shim' -Skip:$IsWindows {
 # plan runs out, which is how each case ends.
 Describe 'the Windows host controller shim' {
     BeforeAll {
-        $script:WindowsShim = Join-Path $script:RepoRoot 'test/lab/yuruna-host-controller-shim.ps1'
+        $script:WindowsShim = Join-Path $script:RepoRoot 'test/lab/Start-HostUpdateSupervisor.ps1'
         $script:Pwsh = (Get-Process -ID $PID).Path
 
         function New-WindowsShimFixture {
@@ -415,7 +415,7 @@ exit ([int]$step[0])
             foreach ($snap in $Snapshot) {
                 $lab = Join-Path $root "versions/$snap/test/lab"
                 $null = New-Item -ItemType Directory -Path $lab -Force
-                [System.IO.File]::WriteAllText((Join-Path $lab 'Invoke-HostUpdateController.ps1'), $standIn)
+                [System.IO.File]::WriteAllText((Join-Path $lab 'Start-HostUpdateController.ps1'), $standIn)
             }
             foreach ($snap in $WithOk) { Set-Content -LiteralPath (Join-Path $root "versions/$snap/ok") -Value 'ok' -NoNewline }
             if ($Rejected.Count -gt 0) { [System.IO.File]::WriteAllText((Join-Path $root 'rejected'), (($Rejected | ForEach-Object { "$_`n" }) -join '')) }
@@ -429,7 +429,7 @@ param([switch]$Unattended, [switch]$UpgradePowerShell)
 Add-Content -LiteralPath '@REC@/upgrade.argv' -Value "$Unattended|$UpgradePowerShell"
 exit 3
 '@
-            [System.IO.File]::WriteAllText((Join-Path $upgrade 'windows.hyper-v.ps1'), $installer.Replace('@REC@', $rec))
+            [System.IO.File]::WriteAllText((Join-Path $upgrade 'Install-YurunaHyperVHost.ps1'), $installer.Replace('@REC@', $rec))
             return [pscustomobject]@{ Base = $base; Root = $root; Rec = $rec; Upgrade = $upgrade }
         }
 
@@ -585,8 +585,8 @@ Invoke-Shim
     }
 
     It 'runs the requested upgrade on 77 and starts the controller at once: <Case>' -ForEach @(
-        @{ Case = 'an installer in the upgrade root'; Request = '@UPGRADE@/windows.hyper-v.ps1'; Reason = 'failed'; Ran = $true }
-        @{ Case = 'an installer outside it'; Request = '/tmp/elsewhere/windows.hyper-v.ps1'; Reason = 'installer_refused'; Ran = $false }
+        @{ Case = 'an installer in the upgrade root'; Request = '@UPGRADE@/Install-YurunaHyperVHost.ps1'; Reason = 'failed'; Ran = $true }
+        @{ Case = 'an installer outside it'; Request = '/tmp/elsewhere/Install-YurunaHyperVHost.ps1'; Reason = 'installer_refused'; Ran = $false }
         @{ Case = 'no request'; Request = ''; Reason = 'request_missing'; Ran = $false }
     ) {
         $fixture = New-WindowsShimFixture -Plan @('77', '75') -Current $script:Hash -Snapshot @($script:Hash) -UpgradeRequest $Request

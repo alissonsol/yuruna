@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c1f2a7-5d3e-4b8a-9e61-7a4f0b2c9d13
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,8 +19,8 @@
 <#
 .SYNOPSIS
     The KVM driver's rung-2 action (Start-VirtualizationServiceIfStopped), its
-    bounded and identity-verified Stop-VMForce, and the positive-state
-    preconditions of Rename-VM, disk snapshot rollback and Assert-Virtualization.
+    bounded and identity-verified Stop-YurunaVMForce, and the positive-state
+    preconditions of Rename-YurunaVM, disk snapshot rollback and Assert-Virtualization.
 .DESCRIPTION
     Every native call goes through a module-scoped mock of
     Invoke-BoundedNativeCommand that answers from fixture tables (systemctl
@@ -167,7 +167,7 @@ Describe 'Start-VirtualizationServiceIfStopped (KVM rung 2)' {
         Reset-UnitTable
         $script:Calls = [System.Collections.Generic.List[object]]::new()
         $script:Tick = [long]5000000
-        $script:Deadline = New-YurunaDeadline -TotalMilliseconds 120000 -ClockTicks { $script:Tick }
+        $script:Deadline = New-YurunaDeadline -TotalMs 120000 -ClockTicks { $script:Tick }
         $script:SystemctlMissing = $false
         $script:OnShow = $null
         $script:DomIfList = @{}
@@ -190,7 +190,7 @@ Describe 'Start-VirtualizationServiceIfStopped (KVM rung 2)' {
         $r = Invoke-Rung
         $r.PSObject.TypeNames | Should -Contain 'Yuruna.VirtualizationStartResult'
         $r.schemaVersion | Should -Be 1
-        $r.hostType | Should -Be 'host.ubuntu.kvm'
+        $r.hostPlatform | Should -Be 'host.ubuntu.kvm'
         $r.outcome | Should -Be 'already-running'
         $r.reason | Should -Be 'already-running'
         $r.layout | Should -Be 'monolithic'
@@ -368,7 +368,7 @@ Describe 'Start-VirtualizationServiceIfStopped (KVM rung 2)' {
     }
 
     It 'makes zero native calls when the deadline is already exhausted' {
-        $script:Deadline = New-YurunaDeadline -TotalMilliseconds 400 -ClockTicks { $script:Tick }
+        $script:Deadline = New-YurunaDeadline -TotalMs 400 -ClockTicks { $script:Tick }
         $r = Invoke-Rung
         $r.outcome | Should -Be 'refused'
         $r.reason | Should -Be 'deadline-exhausted'
@@ -377,7 +377,7 @@ Describe 'Start-VirtualizationServiceIfStopped (KVM rung 2)' {
     }
 
     It 'caps every native call at the ceiling of the remaining time' {
-        $script:Deadline = New-YurunaDeadline -TotalMilliseconds 7500 -ClockTicks { $script:Tick }
+        $script:Deadline = New-YurunaDeadline -TotalMs 7500 -ClockTicks { $script:Tick }
         $script:Units['libvirtd.service'] = New-UnitRow -Active 'activating' -Sub 'start'
         $script:Units['libvirtd.socket']  = New-UnitRow -Active 'inactive' -Sub 'dead'
         $script:ShowCount = 0
@@ -440,7 +440,7 @@ Describe 'Start-VirtualizationServiceIfStopped -- the default network step' {
         Reset-UnitTable
         $script:Calls = [System.Collections.Generic.List[object]]::new()
         $script:Tick = [long]9000000
-        $script:Deadline = New-YurunaDeadline -TotalMilliseconds 120000 -ClockTicks { $script:Tick }
+        $script:Deadline = New-YurunaDeadline -TotalMs 120000 -ClockTicks { $script:Tick }
         $script:SystemctlMissing = $false
         $script:OnShow = $null
         $script:OnSudo = { throw 'no sudo expected in the network step' }
@@ -520,7 +520,7 @@ Describe 'Start-VirtualizationServiceIfStopped -- the default network step' {
     }
 }
 
-Describe 'Stop-VMForce (KVM) -- bounded, identity-verified escalation' {
+Describe 'Stop-YurunaVMForce (KVM) -- bounded, identity-verified escalation' {
     BeforeEach {
         $script:Calls = [System.Collections.Generic.List[object]]::new()
         $script:Deadline = $null
@@ -558,7 +558,7 @@ Describe 'Stop-VMForce (KVM) -- bounded, identity-verified escalation' {
     It 'returns $true on a successful destroy without reading the pidfile' {
         $script:OnDestroy = { New-NativeResult }
         Mock -ModuleName Yuruna.Host Get-KvmQemuProcessIdentity { throw 'must not be read' }
-        Stop-VMForce -VMName 'vm-a' -Confirm:$false | Should -BeTrue
+        Stop-YurunaVMForce -VMName 'vm-a' -Confirm:$false | Should -BeTrue
         (Get-FixtureCall 'sudo').Count | Should -Be 0
         Should -Invoke -ModuleName Yuruna.Host Get-KvmQemuProcessIdentity -Times 0 -Exactly
     }
@@ -566,7 +566,7 @@ Describe 'Stop-VMForce (KVM) -- bounded, identity-verified escalation' {
     It 'returns $true without any kill when libvirt reports the domain shut off after a failed destroy' {
         $script:OnDestroy = { New-NativeResult -ExitCode 1 -StdErr 'error: Failed to destroy domain' }
         $script:DomState = 'shut off'
-        Stop-VMForce -VMName 'vm-a' -Confirm:$false | Should -BeTrue
+        Stop-YurunaVMForce -VMName 'vm-a' -Confirm:$false | Should -BeTrue
         (Get-FixtureCall 'sudo').Count | Should -Be 0
     }
 
@@ -574,7 +574,7 @@ Describe 'Stop-VMForce (KVM) -- bounded, identity-verified escalation' {
         $script:DomState = 'running'
         Set-Content -LiteralPath (Join-Path $script:RunDir 'vm-a.pid') -Value '4242' -NoNewline
         Set-FakeProcess -ProcessID 4242 -Argv @('/usr/bin/qemu-system-x86_64', '-name', 'guest=vm-a,debug-threads=on', '-S')
-        Stop-VMForce -VMName 'vm-a' -StopTimeoutSeconds 6 -Confirm:$false | Should -BeTrue
+        Stop-YurunaVMForce -VMName 'vm-a' -StopTimeoutSeconds 6 -Confirm:$false | Should -BeTrue
         $sudo = Get-FixtureCall 'sudo'
         $sudo.Count | Should -Be 1
         ($sudo[0].Argv -join ' ') | Should -Be '-n /bin/kill -9 4242'
@@ -583,7 +583,7 @@ Describe 'Stop-VMForce (KVM) -- bounded, identity-verified escalation' {
     It 'never signals a recycled process id and warns with the unverified key' {
         Set-Content -LiteralPath (Join-Path $script:RunDir 'vm-a.pid') -Value '4242' -NoNewline
         Set-FakeProcess -ProcessID 4242 -Argv @('/usr/bin/python3', 'unrelated.py')
-        Stop-VMForce -VMName 'vm-a' -StopTimeoutSeconds 6 -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
+        Stop-YurunaVMForce -VMName 'vm-a' -StopTimeoutSeconds 6 -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
         (Get-FixtureCall 'sudo').Count | Should -Be 0
         $script:Keys | Should -Contain 'host.kvm_force_stop_pid_unverified'
     }
@@ -591,7 +591,7 @@ Describe 'Stop-VMForce (KVM) -- bounded, identity-verified escalation' {
     It 'never signals the qemu process of a different domain' {
         Set-Content -LiteralPath (Join-Path $script:RunDir 'vm-a.pid') -Value '4242' -NoNewline
         Set-FakeProcess -ProcessID 4242 -Argv @('/usr/bin/qemu-system-x86_64', '-name', 'guest=vm-a,,b,debug-threads=on')
-        Stop-VMForce -VMName 'vm-a' -StopTimeoutSeconds 6 -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
+        Stop-YurunaVMForce -VMName 'vm-a' -StopTimeoutSeconds 6 -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
         (Get-FixtureCall 'sudo').Count | Should -Be 0
     }
 
@@ -599,13 +599,13 @@ Describe 'Stop-VMForce (KVM) -- bounded, identity-verified escalation' {
         Set-Content -LiteralPath (Join-Path $script:RunDir 'vm-a.pid') -Value '4242' -NoNewline
         Set-FakeProcess -ProcessID 4242 -Argv @('/usr/bin/qemu-system-x86_64', '-name', 'guest=vm-a,debug-threads=on')
         $script:OnSudo = { New-NativeResult -ExitCode 1 -StdErr 'sudo: interactive authentication is required' }
-        Stop-VMForce -VMName 'vm-a' -StopTimeoutSeconds 6 -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
+        Stop-YurunaVMForce -VMName 'vm-a' -StopTimeoutSeconds 6 -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
         $script:Keys | Should -Contain 'host.kvm_force_stop_signal_refused'
     }
 
     It 'refuses a pidfile that does not hold a usable process id' {
         Set-Content -LiteralPath (Join-Path $script:RunDir 'vm-a.pid') -Value 'not-a-pid' -NoNewline
-        Stop-VMForce -VMName 'vm-a' -StopTimeoutSeconds 4 -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
+        Stop-YurunaVMForce -VMName 'vm-a' -StopTimeoutSeconds 4 -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
         (Get-FixtureCall 'sudo').Count | Should -Be 0
         $script:Keys | Should -Contain 'host.kvm_force_stop_pidfile_invalid'
     }
@@ -615,14 +615,14 @@ Describe 'Stop-VMForce (KVM) -- bounded, identity-verified escalation' {
         Set-FakeProcess -ProcessID 4242 -Argv @('/usr/bin/qemu-system-x86_64', '-name', 'guest=vm-a')
         $script:OnSudo = { New-NativeResult }
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        $result = Stop-VMForce -VMName 'vm-a' -StopTimeoutSeconds 2 -Confirm:$false
+        $result = Stop-YurunaVMForce -VMName 'vm-a' -StopTimeoutSeconds 2 -Confirm:$false
         $sw.Stop()
         $result | Should -BeFalse
         $sw.ElapsedMilliseconds | Should -BeLessThan 5000
     }
 
     It 'makes no native call under -WhatIf' {
-        Stop-VMForce -VMName 'vm-a' -WhatIf | Should -BeFalse
+        Stop-YurunaVMForce -VMName 'vm-a' -WhatIf | Should -BeFalse
         $script:Calls.Count | Should -Be 0
     }
 
@@ -666,10 +666,10 @@ Describe 'Restore-VMDiskSnapshot (KVM) -- discard current state only after valid
             $script:RestoreCalls.Add("state:$($state.State):$($state.Raw)")
             $state
         }
-        Mock -ModuleName Yuruna.Host Stop-VM {
+        Mock -ModuleName Yuruna.Host Stop-YurunaVM {
             throw 'Rollback must use the force-stop contract'
         }
-        Mock -ModuleName Yuruna.Host Stop-VMForce {
+        Mock -ModuleName Yuruna.Host Stop-YurunaVMForce {
             $script:RestoreCalls.Add('force-stop')
             $script:RestoreStopSucceeded
         }
@@ -682,8 +682,8 @@ Describe 'Restore-VMDiskSnapshot (KVM) -- discard current state only after valid
             'snapshot-info --domain vm-a --snapshotname baseline|' +
             'state:running:running|force-stop|state:stopped:shut off|' +
             'snapshot-revert --domain vm-a --snapshotname baseline')
-        Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 0 -Exactly
-        Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 1 -Exactly -ParameterFilter {
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVM -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVMForce -Times 1 -Exactly -ParameterFilter {
             $VMName -eq 'vm-a' -and $Confirm -eq $false
         }
         Should -Invoke -ModuleName Yuruna.Host Get-KvmDomainState -Times 2 -Exactly -ParameterFilter {
@@ -695,8 +695,8 @@ Describe 'Restore-VMDiskSnapshot (KVM) -- discard current state only after valid
         $script:SnapshotInfoExit = 1
         Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'missing' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
         $script:RestoreCalls.Count | Should -Be 1
-        Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 0 -Exactly
-        Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVM -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVMForce -Times 0 -Exactly
         Should -Invoke -ModuleName Yuruna.Host Get-KvmDomainState -Times 0 -Exactly
     }
 
@@ -706,8 +706,8 @@ Describe 'Restore-VMDiskSnapshot (KVM) -- discard current state only after valid
     ) {
         $script:RestoreStates = @([pscustomobject]@{ State = $State; Raw = '' })
         Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeFalse
-        Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 0 -Exactly
-        Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVM -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVMForce -Times 0 -Exactly
         $script:RestoreCalls | Where-Object { $_ -like 'snapshot-revert*' } | Should -BeNullOrEmpty
     }
 
@@ -719,22 +719,22 @@ Describe 'Restore-VMDiskSnapshot (KVM) -- discard current state only after valid
     ) {
         $script:RestoreStates[0] = [pscustomobject]@{ State = 'stopped'; Raw = $Raw }
         Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeTrue
-        Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 1 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVMForce -Times 1 -Exactly
     }
 
     It 'skips the stop when raw shut off positively confirms the domain is powered off' {
         $script:RestoreStates = @([pscustomobject]@{ State = 'stopped'; Raw = 'shut off' })
         Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeTrue
-        Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 0 -Exactly
-        Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVM -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVMForce -Times 0 -Exactly
         $script:RestoreCalls | Should -Contain 'snapshot-revert --domain vm-a --snapshotname baseline'
     }
 
     It 'explicitly destroys a crashed domain that may still hold the disk' {
         $script:RestoreStates[0] = [pscustomobject]@{ State = 'stopped'; Raw = 'crashed' }
         Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeTrue
-        Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 0 -Exactly
-        Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 1 -Exactly -ParameterFilter {
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVM -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVMForce -Times 1 -Exactly -ParameterFilter {
             $VMName -eq 'vm-a' -and $Confirm -eq $false
         }
         $script:RestoreCalls.IndexOf('force-stop') | Should -BeGreaterThan 0
@@ -745,7 +745,7 @@ Describe 'Restore-VMDiskSnapshot (KVM) -- discard current state only after valid
         $script:RestoreStates[0] = [pscustomobject]@{ State = 'stopped'; Raw = 'crashed' }
         $script:RestoreStopSucceeded = $false
         Restore-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeFalse
-        Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 1 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVMForce -Times 1 -Exactly
         $script:RestoreCalls | Where-Object { $_ -like 'snapshot-revert*' } | Should -BeNullOrEmpty
     }
 
@@ -793,7 +793,7 @@ Describe 'Restore-VMDiskSnapshot (KVM) -- discard current state only after valid
         $save = Get-YurunaTestFunctionAst -Ast $ast -FunctionName 'Stop-KvmVMForSnapshot'
         $stopCalls = @($save.FindAll({
             param($node)
-            $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Stop-VM'
+            $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Stop-YurunaVM'
         }, $true))
         $stopCalls.Count | Should -BeGreaterThan 0
         foreach ($call in $stopCalls) {
@@ -820,9 +820,9 @@ Describe 'Save-VMDiskSnapshot (KVM) -- confirmed power-off before metadata chang
             $script:SaveCalls.Add("state:$($row.State):$($row.Raw)")
             $row
         }
-        Mock -ModuleName Yuruna.Host Stop-VM { $script:SaveCalls.Add('graceful'); $script:SaveGraceful }
-        Mock -ModuleName Yuruna.Host Stop-VMForce { $script:SaveCalls.Add('force'); $script:SaveForce }
-        Mock -ModuleName Yuruna.Host Rename-VM { $script:SaveCalls.Add('rename'); $true }
+        Mock -ModuleName Yuruna.Host Stop-YurunaVM { $script:SaveCalls.Add('graceful'); $script:SaveGraceful }
+        Mock -ModuleName Yuruna.Host Stop-YurunaVMForce { $script:SaveCalls.Add('force'); $script:SaveForce }
+        Mock -ModuleName Yuruna.Host Rename-YurunaVM { $script:SaveCalls.Add('rename'); $true }
         Mock -ModuleName Yuruna.Host Invoke-Virsh { $script:SaveCalls.Add(($VirshArgs -join ' ')); $global:LASTEXITCODE = 0 }
         Mock -ModuleName Yuruna.Host Format-YurunaOperatorMessage { $Key }
         # The persisted name and its aside are free; the working VM's power
@@ -837,7 +837,7 @@ Describe 'Save-VMDiskSnapshot (KVM) -- confirmed power-off before metadata chang
             'state:running:running|graceful|state:stopped:shut off|rename|' +
             'snapshot-delete baseline --snapshotname baseline|' +
             'snapshot-create-as --domain baseline --name baseline --atomic')
-        Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVMForce -Times 0 -Exactly
     }
 
     It 'confirms force-stop fallback after graceful shutdown fails' {
@@ -855,15 +855,15 @@ Describe 'Save-VMDiskSnapshot (KVM) -- confirmed power-off before metadata chang
     ) {
         $script:SaveStates[0] = [pscustomobject]@{ State = 'stopped'; Raw = $Raw }
         Save-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeTrue
-        Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 1 -Exactly -ParameterFilter { -not $Force }
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVM -Times 1 -Exactly -ParameterFilter { -not $Force }
         $script:SaveReads | Should -Be 2
     }
 
     It 'does not stop an already powered-off domain' {
         $script:SaveStates = @([pscustomobject]@{ State = 'stopped'; Raw = 'shut off' })
         Save-VMDiskSnapshot -VMName 'vm-a' -ID 'baseline' -Confirm:$false | Should -BeTrue
-        Should -Invoke -ModuleName Yuruna.Host Stop-VM -Times 0 -Exactly
-        Should -Invoke -ModuleName Yuruna.Host Stop-VMForce -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVM -Times 0 -Exactly
+        Should -Invoke -ModuleName Yuruna.Host Stop-YurunaVMForce -Times 0 -Exactly
         $script:SaveReads | Should -Be 1
     }
 
@@ -914,7 +914,7 @@ Describe 'Save-VMDiskSnapshot (KVM) -- confirmed power-off before metadata chang
     }
 }
 
-Describe 'Rename-VM (KVM) -- positive stopped source' {
+Describe 'Rename-YurunaVM (KVM) -- positive stopped source' {
     BeforeEach {
         $script:VirshCalls = [System.Collections.Generic.List[string]]::new()
         $script:Keys = [System.Collections.Generic.List[string]]::new()
@@ -936,7 +936,7 @@ Describe 'Rename-VM (KVM) -- positive stopped source' {
             if ($VMName -eq 'src') { [pscustomobject]@{ State = $script:SourceState; Raw = $script:SourceRaw; Reason = 'observed' } }
             else { [pscustomobject]@{ State = 'absent'; Raw = ''; Reason = 'not-found' } }
         }
-        Rename-VM -VMName 'src' -NewName 'dst' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
+        Rename-YurunaVM -VMName 'src' -NewName 'dst' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
         $script:VirshCalls | Where-Object { $_ -like 'domrename*' } | Should -BeNullOrEmpty
         $script:Keys | Should -Contain 'host.kvm_rename_source_not_stopped'
         Should -Invoke -ModuleName Yuruna.Host Get-KvmDomainState -Times 1 -Exactly -ParameterFilter { $VMName -eq 'src' }
@@ -947,7 +947,7 @@ Describe 'Rename-VM (KVM) -- positive stopped source' {
             if ($VMName -eq 'src') { [pscustomobject]@{ State = 'stopped'; Raw = 'shut off'; Reason = 'observed' } }
             else { [pscustomobject]@{ State = 'unknown'; Raw = ''; Reason = 'timeout' } }
         }
-        Rename-VM -VMName 'src' -NewName 'dst' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
+        Rename-YurunaVM -VMName 'src' -NewName 'dst' -Confirm:$false -WarningAction SilentlyContinue | Should -BeFalse
         $script:VirshCalls | Where-Object { $_ -like 'domrename*' } | Should -BeNullOrEmpty
     }
 
@@ -959,7 +959,7 @@ Describe 'Rename-VM (KVM) -- positive stopped source' {
         $prior = & $script:Module { $script:VMRootDir }
         & $script:Module { param($Dir) $script:VMRootDir = $Dir } (Join-Path $script:TempRoot 'no-vms')
         try {
-            Rename-VM -VMName 'src' -NewName 'dst' -Confirm:$false | Should -BeTrue
+            Rename-YurunaVM -VMName 'src' -NewName 'dst' -Confirm:$false | Should -BeTrue
         } finally {
             & $script:Module { param($Dir) $script:VMRootDir = $Dir } $prior
         }
@@ -979,7 +979,7 @@ Describe 'KVM host storage layout' {
         $storage = Join-Path $locations.Repo 'host-data'
         $locations.VmRoot | Should -BeExactly (Join-Path $storage 'vms')
         $locations.PortMap | Should -BeExactly (Join-Path $HOME '.yuruna/portmap')
-        Get-ImagePath -GuestKey 'guest.ubuntu.server.24' | Should -BeExactly (
+        Get-YurunaVMImagePath -GuestKey 'guest.ubuntu.server.24' | Should -BeExactly (
             Join-Path $storage 'image/ubuntu.env/host.ubuntu.kvm.guest.ubuntu.server.24.iso')
     }
 }

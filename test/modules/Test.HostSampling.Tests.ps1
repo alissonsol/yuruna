@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d3bc19-cf65-4604-a69f-39ddfab7231d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -233,7 +233,7 @@ windows_exporter_build_info{version="0.31.8"} 1
 Describe 'service VM processor policy' {
     It 'applies the shared ARM64 clamp before configuring <_>' -ForEach @('caching-proxy','pool-control','stash','download-agent') {
         # The builder hands its host core count to the shared service-guest function, which owns the clamp.
-        $builder=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot "../../host/windows.hyper-v/guest.$_-service/New-VM.ps1")
+        $builder=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot "../../host/windows.hyper-v/guest.$_-service/New-GuestVM.ps1")
         $builder | Should -Match 'New-HyperVServiceGuest\b[^\r\n]*-HostCores \$hostCores'
         $path=Join-Path $PSScriptRoot '../../host/windows.hyper-v/modules/Yuruna.Host.psm1'
         $ast=Get-YurunaTestFileAst -Path $path

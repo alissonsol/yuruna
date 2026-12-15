@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42b6c1f4-8e37-4d2a-9a51-7f0c3e6d2b84
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,7 @@
     stalls, hung tasks, oopses and panics, and nothing else is; the console's
     timestamps are read for a clock that jumped past the VM's age.
 .DESCRIPTION
-    A guest whose kernel wedges stops answering everything the harness asks,
+    A guest whose kernel stalls stops answering everything the harness asks,
     so the step that waits on it fails as a plain timeout. The kernel said why
     on its serial console, which also carries every journal line journald
     forwards there -- script text included -- so the reader has to tell a
@@ -600,7 +600,7 @@ Describe 'A failed step reads the kernel''s reports from its own start' {
 
 Describe 'The saved serial log is read again once the capture closes' {
     BeforeAll {
-        $runnerPath = Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1'
+        $runnerPath = Join-Path $PSScriptRoot 'Test.InnerRunner.psm1'
         $ast = [Management.Automation.Language.Parser]::ParseFile($runnerPath, [ref]$null, [ref]$null)
         $definition = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Save-SerialConsoleKernelFault' }, $true)
         . ([scriptblock]::Create($definition.Extent.Text))

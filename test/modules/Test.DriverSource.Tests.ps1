@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42c6f065-60ee-4e8b-8462-a3be21141250
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,7 +34,7 @@ BeforeAll {
     function New-DriverFixture {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: writes files under TestDrive only.')]
-        param([string]$Root, [string]$Part, [string]$PartName = 'Yuruna.Host.Capture.ps1', [switch]$NoPart)
+        param([string]$Root, [string]$Part, [string]$PartName = 'Import-CaptureHelper.ps1', [switch]$NoPart)
         $repo = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $folder = Join-Path $repo 'host/macos.utm/modules'
         $null = New-Item -ItemType Directory -Force -Path $folder
@@ -48,7 +48,7 @@ BeforeAll {
 # --- REGION: Module setup
 $script:Setting = 1
 function Get-First { 'first' }
-. (Join-Path $PSScriptRoot 'Yuruna.Host.Capture.ps1')
+. (Join-Path $PSScriptRoot 'Import-CaptureHelper.ps1')
 # --- REGION: Exports
 function Get-Last { 'last' }
 '@
@@ -67,7 +67,7 @@ Describe 'Reading a driver split into a root module and parts' {
         $files = @(Get-YurunaDriverFile -Driver macos.utm -RepoRoot $repo)
         $files.Count | Should -Be 2
         $files[0] | Should -Be (Join-Path $repo 'host/macos.utm/modules/Yuruna.Host.psm1')
-        $files[1] | Should -Be (Join-Path $repo 'host/macos.utm/modules/Yuruna.Host.Capture.ps1')
+        $files[1] | Should -Be (Join-Path $repo 'host/macos.utm/modules/Import-CaptureHelper.ps1')
     }
 
     It 'reads the source in the order it runs, each part without its own header' {
@@ -95,7 +95,7 @@ Describe 'Reading a driver split into a root module and parts' {
         Get-YurunaSourceText -Path $rootPath | Should -BeExactly (Get-YurunaDriverText -Driver macos.utm -RepoRoot $repo)
         Get-YurunaSourceFunction -Path $rootPath -Name Get-Capture | Should -Match "'capture'"
         @((Get-YurunaSourceAst -Path $rootPath).FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $true)).Count | Should -Be 4
-        $other = Join-Path $repo 'host/macos.utm/modules/Yuruna.Host.Capture.ps1'
+        $other = Join-Path $repo 'host/macos.utm/modules/Import-CaptureHelper.ps1'
         Get-YurunaSourceText -Path $other | Should -BeExactly $script:Part
         Get-YurunaSourceFunction -Path $other -Name Get-Capture | Should -Match "'capture'"
         { Get-YurunaSourceFunction -Path $other -Name Get-Last } | Should -Throw -ExpectedMessage '*found 0*'
@@ -106,7 +106,7 @@ Describe 'Reading a driver split into a root module and parts' {
         $rootPath = Join-Path $repo 'host/macos.utm/modules/Yuruna.Host.psm1'
         Get-YurunaTestSourceText -Path $rootPath | Should -BeExactly (Get-YurunaDriverText -Driver macos.utm -RepoRoot $repo)
         (Get-YurunaTestFunctionAst -Path $rootPath -FunctionName Get-Capture) | Should -Not -BeNullOrEmpty
-        $partPath = Join-Path $repo 'host/macos.utm/modules/Yuruna.Host.Capture.ps1'
+        $partPath = Join-Path $repo 'host/macos.utm/modules/Import-CaptureHelper.ps1'
         [IO.File]::WriteAllText($partPath, $script:PartHeader + "function Get-Renamed { 'renamed' }`n")
         (Get-Item -LiteralPath $partPath).LastWriteTimeUtc = [DateTime]::UtcNow.AddMinutes(1)
         (Get-YurunaTestFunctionAst -Path $rootPath -FunctionName Get-Renamed) | Should -Not -BeNullOrEmpty -Because 'a cached parse of the root alone would miss the part''s change'

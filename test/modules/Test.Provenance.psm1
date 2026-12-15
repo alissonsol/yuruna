@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42abeebb-d197-4906-b1e6-91cfd0f2576a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,13 +20,13 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.ps
 
 <#
 .SYNOPSIS
-    Reads a two-line image metadata file written by Get-Image.ps1.
+    Reads a two-line image metadata file written by Initialize-GuestImage.ps1.
 .DESCRIPTION
-    Each Get-Image.ps1 writes a companion .txt next to the base image with:
+    Each Initialize-GuestImage.ps1 writes a companion .txt next to the base image with:
       line 1: the ORIGINAL filename (as downloaded -- e.g. ubuntu-24.04.4-desktop-amd64.iso)
       line 2: the source URL the file was fetched from
     These feed two consumers:
-      * New-VM.ps1 -- emits a Provenance: line (or a warning) right after
+      * New-GuestVM.ps1 -- emits a Provenance: line (or a warning) right after
         "Creating VM '...' using image: ..." so the transcript carries an
         audit-trail hint about where the ISO came from.
       * Start-TestRunner -- seeds each guest entry in status.json with
@@ -39,7 +39,8 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.ps
 .OUTPUTS
     [hashtable] with fields:
       ProvenancePath (string), FileExists (bool), Filename (string), Url (string)
-    Filename/Url are trimmed; absent lines surface as empty strings.
+    Filename/Url are trimmed. The display URL excludes user information,
+    query parameters and fragments. Absent lines surface as empty strings.
 #>
 function Get-BaseImageProvenance {
     [CmdletBinding()]
@@ -58,7 +59,11 @@ function Get-BaseImageProvenance {
         $result.FileExists = $true
         $lines = @(Get-Content -LiteralPath $provenancePath -ErrorAction SilentlyContinue)
         if ($lines.Count -ge 1 -and $null -ne $lines[0]) { $result.Filename = "$($lines[0])".Trim() }
-        if ($lines.Count -ge 2 -and $null -ne $lines[1]) { $result.Url      = "$($lines[1])".Trim() }
+        if ($lines.Count -ge 2 -and $null -ne $lines[1]) {
+            # Keep the original sidecar local. Both status and the transcript
+            # need the artifact path, never credentials or a signed query.
+            $result.Url = "$($lines[1])".Trim() -replace '[?#].*$', '' -replace '(?<=://)[^/]*@', ''
+        }
     }
     return $result
 }
@@ -71,7 +76,7 @@ function Get-BaseImageProvenance {
       * sidecar missing           -> Write-Warning "base image provenance file not present"
       * sidecar present, URL blank-> Write-Warning "base image provenance not present"
       * URL present               -> Write-Output  "Provenance: <url>"
-    Intended to be called from each host/guest New-VM.ps1 immediately after
+    Intended to be called from each host/guest New-GuestVM.ps1 immediately after
     the "Creating VM '...' using image: ..." line so the audit-trail hint
     appears next to the image reference in the transcript.
 #>

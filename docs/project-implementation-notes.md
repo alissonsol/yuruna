@@ -50,8 +50,8 @@ success/failure branches assigns.
 Without this block a Debug-TestSequence run lands under cycle "000000" with
 no row in the dashboard's history table, and break-active.json has no live
 cycle to anchor the Continue button against. Mirrors
-Invoke-TestRunnerInnerLoop's shape but uses a single 'Sequence' step: the
-inner runner's fixed phase pills -- New-VM / Start-VM / Start-GuestOS / ...
+Invoke-InnerRunner's shape but uses a single 'Sequence' step: the
+inner runner's fixed phase pills -- New-YurunaVM / Start-YurunaVM / Invoke-GuestOSSequence / ...
 -- would render four "pending" chips that never animate, since
 Debug-TestSequence skips those phase boundaries.
 The owner path calls Register-StandaloneCycle (Test.Orchestrator), the one
@@ -72,30 +72,34 @@ the node, so it must live in the script scope BEFORE the branch.
 Skipped when the first EXECUTED step (honoring -StartStep, and reading through a
 wrapper such as `retry` to the inner step that actually runs) is `loadDiskSnapshot`:
 that handler tolerates a stopped VM as input (its host driver gates the pre-restore
-Stop-VM on `if running`), runs the restore against the offline disk,
+Stop-YurunaVM on `if running`), runs the restore against the offline disk,
 and starts the VM itself on return. Pre-booting here would only force
-the handler to immediately Stop-VM again -- a wasted Start+Wait cycle
+the handler to immediately Stop-YurunaVM again -- a wasted Start+Wait cycle
 (~15-20s of boot-delay + Hyper-V cold-stop poll) on every warm-path run.
 
 <a id="42010605-0307"></a>
 
-### Forward -Username / -Hostname when the sequence declares them. Mirrors Invoke-TestRunnerInnerLoop's
+<a id="forward--username---hostname-when-the-sequence-declares-them-mirrors-invoke-testrunnerinnerloops"></a>
+
+### Forward -Username / -Hostname when the sequence declares them. Mirrors Invoke-InnerRunner's
 
 `yuruna/test/Debug-TestSequence.ps1`
 
-Forward the planned -Username / -Hostname to New-VM. Resolve-TestSequencePlan
+Forward the planned -Username / -Hostname to New-YurunaVM. Resolve-TestSequencePlan
 walks the baseline chain and returns the effective username and hostname,
 using the same variable cascade as the recurring runner. Empty values fall
-through to the per-host New-VM defaults (the account default and the VM name,
+through to the per-host New-YurunaVM defaults (the account default and the VM name,
 respectively).
 
 <a id="42010605-0308"></a>
 
-### Reuse skips the entire New-VM path, so the switch selection that runs there never runs: the VM keeps
+<a id="reuse-skips-the-entire-new-vm-path-so-the-switch-selection-that-runs-there-never-runs-the-vm-keeps"></a>
+
+### Reuse skips the entire New-YurunaVM path, so the switch selection that runs there never runs: the VM keeps
 
 `yuruna/test/Debug-TestSequence.ps1`
 
-Reuse skips the entire New-VM path, so the switch selection that runs
+Reuse skips the entire New-YurunaVM path, so the switch selection that runs
 there never runs: the VM keeps whatever vNIC attachment it was created
 with, and no host-side network change ever reaches it. A Hyper-V vSwitch
 object outlives its uplink binding across a host reboot, so the switch
@@ -114,11 +118,11 @@ on host.ubuntu.kvm and host.macos.utm.
 
 `yuruna/test/Debug-TestSequence.ps1`
 
-Mirror Invoke-TestRunnerInnerLoop: resolve once via Test-CachingProxyServiceAvailable
+Mirror Invoke-InnerRunner: resolve once via Resolve-CachingProxyUrl
 (honors $Env:YURUNA_CACHING_PROXY_SERVICE_IP for remote caches, falls back to
-locally-recorded state) and forward to New-VM so the guest's cloud-init
+locally-recorded state) and forward to New-YurunaVM so the guest's cloud-init
 user-data templates the proxy URL. Without this forward, the per-guest
-New-VM.ps1 falls into local Get-VM yuruna-caching-proxy-service discovery and
+New-GuestVM.ps1 falls into local Get-VM yuruna-caching-proxy-service discovery and
 warns "no cache" even when the operator has a healthy remote cache.
 
 <a id="42010605-000a"></a>
@@ -129,15 +133,15 @@ warns "no cache" even when the operator has a healthy remote cache.
 
 `yuruna/test/Debug-TestSequence.ps1`
 
-Invoke-TestRunnerInnerLoop reads BOTH $Config.vmStart.cachingProxyIPAddress (the
+Invoke-InnerRunner reads BOTH $Config.vmStart.cachingProxyIPAddress (the
 persistent UI-edited key, probed first) and $env:YURUNA_CACHING_PROXY_SERVICE_IP
 (session-scope fallback, probed only when the config candidate is
 absent or fails), keeps the first whose HTTP proxy port is reachable,
 and clears the env when none answers. Debug-TestSequence runs the SAME
-Resolve-CachingProxyServiceEndpoint so a syntactically valid but dead IP
+Resolve-CachingProxyEndpoint so a syntactically valid but dead IP
 configured via the host service's Edit-config page can't survive into
 guest cidata here either. When neither source is set, the resolver is
-a no-op and the local-discovery path in Test-CachingProxyServiceAvailable
+a no-op and the local-discovery path in Resolve-CachingProxyUrl
 below runs unchanged.
 
 <a id="42010605-000b"></a>
@@ -146,9 +150,9 @@ below runs unchanged.
 
 `yuruna/test/Debug-TestSequence.ps1`
 
-Same cascade registration as Invoke-TestRunnerInnerLoop: Test.Ssh's
+Same cascade registration as Invoke-InnerRunner: Test.Ssh's
 Get-GuestSshUser is the lookup point for Save-GuestDiagnostic +
-host-driver SSH-mode Send-Text / fetchAndExecute SSH. Standalone
+host-driver SSH-mode Send-VMText / fetchAndExecute SSH. Standalone
 Debug-TestSequence runs the same chain as a one-off, so register the
 same override here. Empty $effectiveUser falls through to the
 hard-coded per-guest default via Get-GuestSshUser unchanged.
@@ -184,7 +188,7 @@ baseline chain, build (name,path,sequence,stepCount,globalStart) per
 entry, and -- when the top-level declares requiresSnapshot.id and
 the snapshot is already on disk -- drop every prereq and run only
 the top-level against the persisted VM. effectiveUsername must be
-known BEFORE New-VM below, matching the runner's same forward.
+known BEFORE New-YurunaVM below, matching the runner's same forward.
 
 <a id="42010605-000e"></a>
 
@@ -201,7 +205,7 @@ filename is NOT authoritative: a typo or rename would otherwise
 silently derail the whole chain (and a project sequence like
 `ch01.website.example.yml` has no guest token in its name at all).
 Same lookup the cycle planner uses in Resolve-CyclePlan
-(Test.SequencePlanner.psm1) for Start-TestRunner / Invoke-TestProject,
+(Test.SequencePlanner.psm1) for Start-TestRunner / Invoke-ProjectCycle,
 kept symmetric so Debug-TestSequence behaves the same standalone.
 
 <a id="42010605-000f"></a>
@@ -260,7 +264,7 @@ Continue the operator armed on the parent. Owner-only.
 Register a CancelKeyPress handler that flips $script:CancelState['Requested']
 instead of letting Ctrl+C tear the runspace down mid-step. The finally{}
 block below polls the flag and stops the VM so a half-baked guest
-(interrupted during New-VM / Start-VM / a long sequence step) doesn't
+(interrupted during New-YurunaVM / Start-YurunaVM / a long sequence step) doesn't
 linger consuming host CPU + memory. The disk is intentionally kept so
 the operator can inspect postmortem via virsh / VMConnect / utmctl.
 
@@ -276,7 +280,7 @@ Claim the runtime before the first side effect, and refuse when another run
 owns it. Debug-TestSequence is a dev entry point: it does not coordinate the
 runner state machine, so a concurrent run would race the runner's pidfile,
 status.json registrations, and VM operations. The claim sits right after the
-config gate, ahead of the checkout refresh that replaces `<RepoRoot>/project`
+pre-cycle configuration check, ahead of the checkout refresh that replaces `<RepoRoot>/project`
 and the host service restart, both of which a live cycle depends on.
 
 Initialize-YurunaOneShotEntryPoint (Test.Prelude) publishes the runtime and
@@ -338,13 +342,13 @@ host-variant from the tier search.
 `yuruna/test/Debug-TestSequence.ps1`
 
 Mirror Start-TestRunner: refuse to bring up a VM when test.config.yml /
-vault.yml / users.yml / transports.yml are in a state Test-Config.ps1
+vault.yml / users.yml / transports.yml are in a state Test-RunnerConfig.ps1
 would reject. Without this gate a sequence can "pass" under Debug-TestSequence
 (extension quirks-mode covers misconfig) while the runner refuses to even
 start the cycle on the same config -- exactly the kind of confusing
-surprise this gate guards against. Bypass with -NoConfigGate for
+surprise this gate guards against. Bypass with -SkipPreCycleConfigCheck for
 ad-hoc / in-progress edits.
-Spawn a fresh pwsh so an Out-Of-Order ::Stop early-exit inside Test-Config
+Spawn a fresh pwsh so an Out-Of-Order ::Stop early-exit inside Test-RunnerConfig
 cannot unwind this script. -SkipSend stops the smoke-test email from
 flooding subscribers["config.smoke"] on every Debug-TestSequence invocation.
 Test.ConfigPreflight was imported by Initialize-YurunaEntryPointModuleSet above.
@@ -366,7 +370,7 @@ run (no inherited cycle context) is unaffected and still gates for itself.
 `yuruna/test/Debug-TestSequence.ps1`
 
 Ahead of the project checkout replacement below. Assert-HostConditionSet makes
-the same check much later, and with -NoConfigGate nothing catches it before
+the same check much later, and with -SkipPreCycleConfigCheck nothing catches it before
 <RepoRoot>/project has already been refreshed. Self-gating: Assert-Elevation
 short-circuits to true whenever Test-ElevationRequired is false, and only
 host.windows.hyper-v registers RequiresElevation -- so this is a no-op on
@@ -379,7 +383,7 @@ macOS and Linux and cannot introduce a UAC or sudo demand.
 `yuruna/test/Debug-TestSequence.ps1`
 
 When this Debug-TestSequence was started inside another run's process tree -- a
-host-action step re-entering us in a child pwsh (e.g. Set-Resource.ps1 fanning
+host-action step re-entering us in a child pwsh (e.g. Deploy-Resource.ps1 fanning
 out per-stage guest builds) -- it inherits the owner's cycle-context handle
 ($env:YURUNA_CYCLE_CONTEXT). Its presence means THIS run is NESTED: it attaches
 a node to the owner's ONE status.json cycle instead of owning its own. A nested
@@ -395,9 +399,9 @@ standalone owner, the unchanged classic behavior. See Test.Status.psm1
 
 `yuruna/test/Debug-TestSequence.ps1`
 
-Includes Test.LogLevel + Test.Config + Test.SequenceAction + Test.HostIO +
+Includes Test.LogLevel + Test.Config + Test.Action + Test.HostIO +
 Test.HostContract + Test.Log + Test.SequenceEngine + Test.SequencePlanner +
-Test.YurunaDir + Test.OcrEngine + Test.Tesseract +
+Test.YurunaDirectory + Test.OcrEngine + Test.Tesseract +
 Test.ConfigPreflight. Order matters: planner AFTER engine so the
 engine's -Force re-import inside the planner doesn't evict the
 just-imported engine.
@@ -406,17 +410,19 @@ just-imported engine.
 
 <a id="build-the-parameter-set-invoke-testproject-must-pass-to-the-inner--nogitpull-and--noprojectclone-ar"></a>
 
-### The cycle state Invoke-TestProject hands the runner's dispatcher
+<a id="the-cycle-state-invoke-testproject-hands-the-runners-dispatcher"></a>
 
-`yuruna/test/Invoke-TestProject.ps1`
+### The cycle state Invoke-ProjectCycle hands the runner's dispatcher
 
-Invoke-TestProject runs its one cycle through `Invoke-OuterCycleDispatch`, the
+`yuruna/test/Invoke-ProjectCycle.ps1`
+
+Invoke-ProjectCycle runs its one cycle through `Invoke-OuterCycleDispatch`, the
 dispatcher of Start-TestRunner's loop, with a cycle state that names the
 per-cycle script (`Invoke-CycleWorker.ps1`), the configuration path, the
 shared Ctrl+C flag and a fresh cycle generation. `-NoGitPull` is always set:
-Invoke-TestProject tests the project against the framework as installed, and
+Invoke-ProjectCycle tests the project against the framework as installed, and
 a mid-test framework update would conflate signals. `-NoHostService` and
-`-NoConfigGate` are forwarded as the operator gave them, and logLevel only when
+`-SkipPreCycleConfigCheck` are forwarded as the operator gave them, and logLevel only when
 the operator passed it on this script's command line (PSBoundParameters), so
 the inner falls back to its config-file default otherwise. The inner runs the
 configuration gate itself, as it does in every runner cycle, so this script
@@ -428,7 +434,7 @@ does not gate a second time.
 
 ### Run one runner cycle
 
-`yuruna/test/Invoke-TestProject.ps1`
+`yuruna/test/Invoke-ProjectCycle.ps1`
 
 The dispatcher starts the cycle worker and waits on it under the runner's
 absolute cycle ceiling, polling the Ctrl+C flag so a requested stop kills the
@@ -450,10 +456,10 @@ these parts surfaces here first.
 
 ### The cycle replaces the project checkout
 
-`yuruna/test/Invoke-TestProject.ps1`
+`yuruna/test/Invoke-ProjectCycle.ps1`
 
 The inner refreshes <RepoRoot>/project through `Invoke-CycleProjectRefresh`
-(Test.RunnerInnerLoop), as it does in every runner cycle. `Update-ProjectClone`
+(Test.InnerRunner), as it does in every runner cycle. `Update-ProjectClone`
 clones the project pin the configuration gate selected for this cycle's
 generation beside the current checkout, verifies it and swaps it in, so a
 project tip that moves after the gate does not change what the cycle tests, and
@@ -466,22 +472,22 @@ result reads as an infrastructure fault.
 
 ### Sweep the parked interactive control state before handing off to the inner. -Scope PreSpawn archives
 
-`yuruna/test/Invoke-TestProject.ps1`
+`yuruna/test/Invoke-ProjectCycle.ps1`
 
 Sweep the parked interactive control state before handing off to the
 inner. -Scope PreSpawn archives a leftover break-active.json and clears
 leftover pause flags (control.step-pause / .cycle-pause) so the spawned
 inner doesn't inherit the parked break state -- the status UI would
-otherwise keep the previous run's Continue button live. Invoke-TestProject
+otherwise keep the previous run's Continue button live. Invoke-ProjectCycle
 dispatches its cycle without the outer Start-TestRunner that normally
-hosts Invoke-YurunaBootRecovery, so this sweep has to happen here. PreSpawn deliberately leaves
+hosts Invoke-RunnerRecovery, so this sweep has to happen here. PreSpawn deliberately leaves
 control.cycle-restart for the child inner to consume as ITS own restart.
 
 <a id="42010605-001e"></a>
 
 ### Bootstrap runtime + log dirs, claim the runtime
 
-`yuruna/test/Invoke-TestProject.ps1`
+`yuruna/test/Invoke-ProjectCycle.ps1`
 
 Claim the runtime, and refuse when another run owns it.
 The cycle this run dispatches starts its inner with YURUNA_RUNNER_RELAUNCH=1,
@@ -500,7 +506,7 @@ the script release it. Start-TestRunner's takeover path is the opposite
 
 ### Elevation check
 
-`yuruna/test/Invoke-TestProject.ps1`
+`yuruna/test/Invoke-ProjectCycle.ps1`
 
 Ahead of the checkout replacement. Without this, an operator who forgot the
 elevated shell has <RepoRoot>/project refreshed, and only then hits
@@ -517,7 +523,7 @@ introduce a UAC or sudo demand on a path that never needed one.
 
 ### Exit-code contract: setup failure is 1; a dispatched cycle reports its own code
 
-`yuruna/test/Invoke-TestProject.ps1`
+`yuruna/test/Invoke-ProjectCycle.ps1`
 
 Preflight and dispatch failures exit with 1. A cycle that ran reports its own
 exit code through `Get-OneShotCycleExitCode` (Test.RecoveryContract): 0 passed,
@@ -538,7 +544,7 @@ the preflight steps reads the Stop-WithReason banner ("STOP (exit 1) at
 
 ### Project run: one runner cycle against a fresh project clone
 
-`yuruna/test/Invoke-TestProject.ps1`
+`yuruna/test/Invoke-ProjectCycle.ps1`
 
 Each step is gated and reports its own reason on failure:
 
@@ -555,11 +561,11 @@ Each step is gated and reports its own reason on failure:
               in status.json.
 
   Stop        report the cycle's exit code as our own and stop. Not
-              resumed; the operator (or CI) re-invokes Invoke-TestProject
+              resumed; the operator (or CI) re-invokes Invoke-ProjectCycle
               explicitly if they want another pass.
 
 Because the cycle runs through the dispatcher, cycle worker and inner of
-a Start-TestRunner cycle, Invoke-TestProject exercises the code paths
+a Start-TestRunner cycle, Invoke-ProjectCycle exercises the code paths
 Start-TestRunner does -- the watchdog, the cycle ceiling, the checkout
 replacement and the cycle-end hooks included -- and a regression in any of
 them surfaces here first.
@@ -573,7 +579,7 @@ them surfaces here first.
 YAML literal preserves the exact formatting used by the committed
 users.yml.template entries (2-space indent under `users:`, inline-
 flow `corporate: { domain: "", sam: "", upn: "" }`, padded keys for
-vaultKey / localOsPasswordRef). Appending text rather than round-
+vaultKey / localOSPasswordRef). Appending text rather than round-
 tripping through ConvertTo-Yaml keeps the file's existing comments
 and entry formatting intact.
 
@@ -798,7 +804,7 @@ sudo up front, so there is a single clearly-labeled prompt.
 
 ### Always run the orphan-file sweep -- even if some VMs survived the registry-removal step. Their on-di
 
-`yuruna/test/Remove-TestVMFiles.ps1`
+`yuruna/test/Remove-TestVM.ps1`
 
 Always run the orphan-file sweep -- even if some VMs survived the
 registry-removal step. Their on-disk files are still claimed by the
@@ -808,13 +814,13 @@ long-running hosts) get reclaimed. The "Running orphaned VM file
 cleanup: <path>" line stays Write-Output (unconditional) so an
 automated caller running with -Quiet still sees a single line that
 proves the orphan sweep was attempted; -Quiet propagates down so
-Remove-OrphanedVMFiles itself emits no chatter.
+Remove-OrphanedVMArtifact itself emits no chatter.
 
 <a id="42010605-002e"></a>
 
 ### Release the per-cycle display surface this host attaches for screen-capture (the Hyper-V usbmmidd vi
 
-`yuruna/test/Remove-TestVMFiles.ps1`
+`yuruna/test/Remove-TestVM.ps1`
 
 Release the per-cycle display surface this host attaches for screen-capture
 (the Hyper-V usbmmidd virtual display). The cycle-start path attaches it via
@@ -827,7 +833,7 @@ stops running tests. Dispatcher no-ops on hosts that attach nothing
 
 ### Track every VM we attempted, with a final disposition. Per-VM ops MUST NOT abort the whole loop: on
 
-`yuruna/test/Remove-TestVMFiles.ps1`
+`yuruna/test/Remove-TestVM.ps1`
 
 Track every VM we attempted, with a final disposition. Per-VM ops MUST
 NOT abort the whole loop: on a long-running host, a single stuck VM
@@ -840,12 +846,12 @@ even when one VM resists deletion.
 
 <a id="42010605-0030"></a>
 
-### Resolve $Prefix: explicit -Prefix wins, then test.config.yml's vmStart.cleanupVmNamePrefixes, then v
+### Resolve $Prefix: explicit -Prefix wins, then test.config.yml's vmStart.cleanupVMNamePrefixes, then v
 
-`yuruna/test/Remove-TestVMFiles.ps1`
+`yuruna/test/Remove-TestVM.ps1`
 
 Resolve $Prefix: explicit -Prefix wins, then test.config.yml's
-vmStart.cleanupVmNamePrefixes, then vmStart.testVmNamePrefix, then the
+vmStart.cleanupVMNamePrefixes, then vmStart.testVMNamePrefix, then the
 "test-" fallback. Reading the config matters when the operator runs this
 script directly after a stopped runner -- the runner passes -Prefix from
 the same config, so a manual invocation that fell back to "test-" would
@@ -857,7 +863,7 @@ miss VMs whenever the operator had customized the prefixes.
 
 `yuruna/test/Start-TestRunner.ps1`
 
-Cycle body lives in Test.RunnerOuterLoop.psm1 so it can be unit-tested
+Cycle body lives in Test.OuterRunner.psm1 so it can be unit-tested
 without spawning a separate inner runner. The State hashtable threads
 everything the loop needs (paths, tunables, ShutdownState reference,
 the call-op argv) so the function reads no caller-scope variables
@@ -892,17 +898,19 @@ git / config / watchdog / Sync-ForwardEnv / Write-OuterLog helpers all
 live in sibling modules so the entry point stays thin and the
 heartbeat-watchdog + cycle dispatcher are unit-testable independent of
 this file. See modules/Test.RunnerWatchdog.psm1,
-modules/Test.RunnerOuterLoop.psm1 and modules/Test.OuterLog.psm1; all three
+modules/Test.OuterRunner.psm1 and modules/Test.OuterLog.psm1; all three
 were loaded with -Global -Force by Initialize-YurunaEntryPointModuleSet
 -For Outer above.
 
 <a id="42010605-0034"></a>
 
-### Every switch here forwards, -NoConfigGate included: the inner gates each cycle it runs, so an operat
+<a id="every-switch-here-forwards--noconfiggate-included-the-inner-gates-each-cycle-it-runs-so-an-operat"></a>
+
+### Every switch here forwards, -SkipPreCycleConfigCheck included: the inner gates each cycle it runs, so an operat
 
 `yuruna/test/Start-TestRunner.ps1`
 
-Every switch here forwards, -NoConfigGate included: the inner gates each
+Every switch here forwards, -SkipPreCycleConfigCheck included: the inner gates each
 cycle it runs, so an operator who bypassed the startup gate for an
 in-progress edit would otherwise be stopped by that same check one layer
 down, on the very run they asked to bypass it for.
@@ -925,13 +933,15 @@ loop and the failure pause also poll the flag before continuing.
 
 <a id="42010605-0036"></a>
 
-### Sync-ForwardEnv lives in Test.RunnerOuterLoop and Write-OuterLog in Test.OuterLog
+<a id="sync-forwardenv-lives-in-testrunnerouterloop-and-write-outerlog-in-testouterlog"></a>
+
+### Sync-ForwardEnv lives in Test.OuterRunner and Write-OuterLog in Test.OuterLog
 
 `yuruna/test/Start-TestRunner.ps1`
 
-Sync-ForwardEnv lives in [Test.RunnerOuterLoop](../test/modules/Test.RunnerOuterLoop.psm1)
+Sync-ForwardEnv lives in [Test.OuterRunner](../test/modules/Test.OuterRunner.psm1)
 and Write-OuterLog in [Test.OuterLog](../test/modules/Test.OuterLog.psm1), which the
-outer loop re-exports, so the loop body and the entry-point script see the
+outer runner re-exports, so the loop body and the entry-point script see the
 same implementations. Sync-ForwardEnv takes the snapshot as a parameter (no
 script-scope read); Write-OuterLog reads YURUNA_RUNTIME_DIR from env at call
 time (resolved by Initialize-YurunaRuntimeDir above).
@@ -985,7 +995,7 @@ to vmCommunication.* never take effect.
 
 The normal path uses a resident outer (this file), a fresh per-cycle worker
 (modules/Invoke-CycleWorker.ps1), and the inner runner
-(modules/Invoke-TestRunnerInnerLoop.ps1). The worker runs the cycle orchestration
+(modules/Invoke-InnerRunner.ps1). The worker runs the cycle orchestration
 and invokes the inner; the outer retains cross-cycle state. If the cycle-worker
 script is absent, the outer falls back to running the cycle orchestration in-process.
 Why the split:
@@ -1002,7 +1012,7 @@ YURUNA_CACHING_PROXY_SERVICE_IP knob; docs/test-harness.md for harness architect
 
 ### Optional: promote to machine-wide host proxy
 
-`yuruna/test/Test-CachingProxyService.ps1`
+`yuruna/test/Test-CachingProxy.ps1`
 
 Only runs when every FAIL-level check passed -- WARN-level (missing :80 /
 missing CA cert) is compatible with a working HTTP proxy, so we don't
@@ -1013,23 +1023,23 @@ leftover WinINet ProxyServer string and HTTP_PROXY/HTTPS_PROXY/NO_PROXY
 env vars BEFORE Set-HostProxy writes the new ones. The snapshot-and-restore
 alternative preserves whatever proxy state was on the host when the FIRST
 Set-HostProxy ran -- which on a host that had a pre-existing (or older-cycle)
-HTTP_PROXY env var means Stop-CachingProxyServiceVM faithfully restores it,
-leaking a stale IP into every subsequent Test-CachingProxyService probe.
+HTTP_PROXY env var means Stop-CacheVM faithfully restores it,
+leaking a stale IP into every subsequent Test-CachingProxy probe.
 Wiping first means each promotion lands on a guaranteed-clean baseline;
-Stop-CachingProxyServiceVM similarly wipes definitively rather than restoring.
+Stop-CacheVM similarly wipes definitively rather than restoring.
 No user-action -ClearHostProxy required.
 
 <a id="42010605-003c"></a>
 
 ### Effective proxy for outbound calls
 
-`yuruna/test/Test-CachingProxyService.ps1`
+`yuruna/test/Test-CachingProxy.ps1`
 
 Read process env vars DIRECTLY rather than asking
 [System.Net.WebRequest]::DefaultWebProxy.GetProxy(). DefaultWebProxy
 is a per-AppDomain singleton -- HttpEnvironmentProxy gets constructed
 from env vars on the FIRST .NET HTTP call and is then cached for the
-life of the process, with no refresh path. So once Test-CachingProxyService.ps1
+life of the process, with no refresh path. So once Test-CachingProxy.ps1
 (or any earlier script in the same pwsh) has touched .NET HTTP, the
 singleton is stuck at whatever HTTP_PROXY said at that moment, even
 after Set-WindowsHostProxy updates $env:HTTP_PROXY in the same session.
@@ -1046,7 +1056,7 @@ env block on every read.
 
 ### Host system-proxy check
 
-`yuruna/test/Test-CachingProxyService.ps1`
+`yuruna/test/Test-CachingProxy.ps1`
 
 A stale system proxy (e.g. a previous -SetHostProxy promotion
 against an IP that has since moved) will silently redirect every
@@ -1060,10 +1070,10 @@ doesn't show up by dumping env vars alone.
 
 ### Port probes + CA cert fetch
 
-`yuruna/test/Test-CachingProxyService.ps1`
+`yuruna/test/Test-CachingProxy.ps1`
 
-Shared with the cycle-start gate in Invoke-TestRunnerInnerLoop.ps1 via
-Invoke-CachingProxyServiceProbe in Test.CachingProxyService.psm1 -- both callers see
+Shared with the cycle-start gate in Invoke-InnerRunner.ps1 via
+Invoke-CachingProxyServiceProbe in Test.CachingProxy.psm1 -- both callers see
 the same PASS/WARN/FAIL classification:
   :3128 / :3129 / :3000 -- FAIL on unreachable (hard requirements)
   :80, CA cert          -- WARN (HTTPS caching disabled on guests but
@@ -1077,7 +1087,7 @@ Invoke-CachingProxyServiceProbe).
 
 ### -SetHostProxy ends this script with Remove-HostProxy then Set-HostProxy, both of which reach Invoke-
 
-`yuruna/test/Test-CachingProxyService.ps1`
+`yuruna/test/Test-CachingProxy.ps1`
 
 -SetHostProxy ends this script with Remove-HostProxy then Set-HostProxy, both
 of which reach Invoke-MacElevationIfNeeded and prompt for a password -- after
@@ -1091,15 +1101,15 @@ elevation. A run without -SetHostProxy is a read-only probe and never prompts.
 
 ### Resolve the cache IP
 
-`yuruna/test/Test-CachingProxyService.ps1`
+`yuruna/test/Test-CachingProxy.ps1`
 
 Priority mirrors Start-TestRunner's cycle-start resolution:
   -CacheIP parameter            (explicit override, this script only)
   vmStart.cachingProxyIPAddress        (config/current/test.config.yml, probed first)
   $Env:YURUNA_CACHING_PROXY_SERVICE_IP  (probed when config absent/unreachable)
-  local discovery via Test-CachingProxyServiceAvailable
-The config/env legs run through Resolve-CachingProxyServiceEndpoint -- the SAME
-resolver Invoke-TestRunnerInnerLoop.ps1 and Debug-TestSequence.ps1 use -- so the
+  local discovery via Resolve-CachingProxyUrl
+The config/env legs run through Resolve-CachingProxyEndpoint -- the SAME
+resolver Invoke-InnerRunner.ps1 and Debug-TestSequence.ps1 use -- so the
 acceptance policy (first source whose HTTP proxy port answers) cannot
 drift from the runner's. Two differences, both deliberate: this
 diagnostic never publishes the winner into $env:YURUNA_CACHING_PROXY_SERVICE_IP
@@ -1113,23 +1123,23 @@ the runner would.
 
 ### Resolve paths
 
-`yuruna/test/Test-CachingProxyService.ps1`
+`yuruna/test/Test-CachingProxy.ps1`
 
 Canonical path bundle + CachingProxyService module kind. Loads the trio
-(Test.VMUtility, Test.CachingProxyService, Test.HostContract) shared by the four
+(Test.VMUtility, Test.CachingProxy, Test.HostContract) shared by the four
 caching proxy scripts:
   * Test.VMUtility -- Get-CachingProxyServicePort / Test-IPAddress, used by the
     port-probe block below and the env-var / -CacheIP branches that
-    bypass Test-CachingProxyServiceAvailable's transitive imports.
-  * Test.CachingProxyService -- Invoke-CachingProxyServiceProbe (shared with the cycle-
-    start gate in Invoke-TestRunnerInnerLoop.ps1).
+    bypass Resolve-CachingProxyUrl's transitive imports.
+  * Test.CachingProxy -- Invoke-CachingProxyServiceProbe (shared with the cycle-
+    start gate in Invoke-InnerRunner.ps1).
   * Test.HostContract -- Invoke-LibvirtGroupReExecIfNeeded + Initialize-YurunaHost.
 
 <a id="42010605-0042"></a>
 
 ### Summary
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Exit-WithSummary prints the PASS/WARN/FAIL tally AND the repeated
 FAILURES block (every Write-Fail's message + full path, grouped by
@@ -1142,7 +1152,7 @@ has to scroll up to find what failed.
 
 ### -Bootstrap, not the gate's default. The default is deliberately wider -- every file type that is ASC
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 -Bootstrap, not the gate's default. The default is deliberately wider --
 every file type that is ASCII by policy -- because a developer or a merge
@@ -1156,7 +1166,7 @@ runner in the pool, a blast radius the defect does not warrant.
 
 ### Section 13: Bootstrap script encoding (ASCII, no BOM)
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 The PS 5.1 `irm | iex` installer and the guest/windows.11 scripts the fresh
 Windows guest runs the same way are parsed byte-for-byte before any
@@ -1169,7 +1179,7 @@ on the guest.
 
 ### Section 9d: Pool (configuration sync)
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Validate the optional pool-configuration PULL when configured: enabled implies a
 nonempty configurationRepositoryUrl, and the LAN configuration store answers a bounded git
@@ -1182,7 +1192,7 @@ this gate only checks the LOCAL config block + reachability.
 
 ### Probe from HERE too: the pool answering for an address only says the aggregator can reach it, and th
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Probe from HERE too: the pool answering for an address only
 says the aggregator can reach it, and this host is the one
@@ -1195,7 +1205,7 @@ parse is skipped rather than thrown out of the section.
 
 ### Section 9c2: Extension services registered with the pool
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 The stash storage checks above prove this host could BUILD a stash service.
 This one asks the opposite question, and the one a cycle actually depends on:
@@ -1217,14 +1227,14 @@ reads this before a cycle spends its budget discovering the same thing.
 
 ### Stash share: credential and server checked, never mounted
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 The stash share is checked here and never mounted: only the stash VM
 mounts it, inside the VM. A host that kept the share mounted would hold the
 lab's folders open on the server, and a server cannot finish deleting a folder
 that a client holds open, so removing the lab would fail. The checks above, a
 stored credential and a server that answers on port 445, are advisory: the
-stash is optional, and Start-StashServiceVM fails at build time when the share
+stash is optional, and Start-StashVM fails at build time when the share
 is misconfigured.
 
 <a id="42010605-0049"></a>
@@ -1233,7 +1243,7 @@ is misconfigured.
 
 ### Free space, checked ONLY behind a succeeded preflight. On Linux/macOS `df` against an existing-but-
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Free space, checked ONLY behind a succeeded preflight. On
 Linux/macOS `df` against an existing-but-unmounted localPath
@@ -1248,10 +1258,10 @@ wrong number entirely.
 
 ### ACTIVE write-path preflight: actually mount localPath and create the per-host folder '<localPath>/<
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 ACTIVE write-path preflight: actually mount localPath and create the
-per-host folder '<localPath>/hosts/<hostId>'. This is the check that catches
+per-host folder '<localPath>/hosts/<hostID>'. This is the check that catches
 the "reachable NAS, paths configured, but replication silently never
 happens" class -- a wrong SMB password, a share-name typo, missing
 Linux passwordless sudo, or a read-only share -- which the passive
@@ -1267,7 +1277,7 @@ FAIL (block the cycle) when moveLogsToPoolStorage is on; advisory WARN when off.
 
 ### mount(8) execs the external mount.cifs helper from cifs-utils, which nothing else in the harness pul
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 mount(8) execs the external mount.cifs helper from cifs-utils, which
 nothing else in the harness pulls in. Establish it BEFORE the active
@@ -1281,7 +1291,7 @@ finding for the same cause.
 
 ### An absent or unpopulated pool tier is only "optional" to someone who never asked for shared storage
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 An absent or unpopulated pool tier is only "optional" to someone who never
 asked for shared storage. -ExpectStorageConfigured is the caller saying it
@@ -1295,12 +1305,12 @@ behaves as though it has.
 
 ### Section 9c: networkStorage pool (ypool-nas) archiving
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Validate the optional NAS archiving tier: all three paths set, a usable vault
 credential (so the mount won't silently auto-generate a junk SMB password), that
 the SMB server answers on :445, and -- when both of those pass -- an ACTIVE mount
-of localPath plus creation of the per-host folder '<localPath>/hosts/<hostId>',
+of localPath plus creation of the per-host folder '<localPath>/hosts/<hostID>',
 then the free space that folder's next cycle will need. The active step is what
 proves archiving will actually work (credentials, share name, Linux sudo, write
 permission) instead of silently failing later; in MOVE mode a failure FAILs the
@@ -1317,7 +1327,7 @@ checking it on any other path would judge the share by the local disk's free spa
 
 ### Show-NetworkStorageFieldSwapWarning
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 A bare drive-letter (e.g. 'z:') is a localPath value, never a valid SMB
 username -- finding one in <prefix>NetworkUser means <prefix>NetworkUser and
@@ -1330,7 +1340,7 @@ drive letter, while the real account's password sits unused in the vault.
 
 ### Invoke-PoolStorageVaultCredentialOffer
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Interactive only: collect the missing pool NAS password and store it in the
 vault, so an operator who has the secret in hand ends the run with a working
@@ -1347,7 +1357,7 @@ instructions, which name the manual equivalent.
 
 ### Invoke-LinuxSudoInstallOffer
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Linux + interactive only: offer to install the passwordless-sudo drop-in the
 mount needs, right now, prompting once for sudo. Returns $true ONLY when the
@@ -1360,7 +1370,7 @@ never reaches the offer and must not self-elevate.
 
 ### Linux-only: print the EXACT one-time passwordless-sudo setup the mount path needs (resolved to this
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Linux-only: print the EXACT one-time passwordless-sudo setup the mount path
 needs (resolved to this account + binary paths) the first time a mount-stage
@@ -1373,7 +1383,7 @@ operator is offered the install directly by Invoke-LinuxSudoInstallOffer.
 
 ### Section 9b3: Stale SMB alias mappings (Windows)
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 A persistent Windows drive mapping can outlive the hosts-file alias it points
 at: after a NAS alias is renamed/removed, the mapping still shows Status OK from
@@ -1389,7 +1399,7 @@ preempted. Headless runs never prompt: advisory WARN + the one-line manual fix.
 
 ### Section 9b2: Sequence files (parse + snippet expansion)
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Read every sequence in the framework AND the default test project through the
 same loader the runner uses (Read-SequenceFile, which splices `snippet:`
@@ -1407,7 +1417,7 @@ its folder, even when no sequence uses it.
 
 ### Strict-mode completeness: every logical username referenced by an active sequence must be declared.
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Strict-mode completeness: every logical username referenced
 by an active sequence must be declared. Scan framework
@@ -1416,14 +1426,14 @@ which the flat project shape keeps directly in any directory
 named 'test' under <repoRoot>/project/ (e.g.
 `project/example/website/test/*.yml`) -- the same shape
 Get-ProjectFlatTestSearchDir walks at runtime, replicated here so
-Test-Config stays standalone and doesn't have to import the
+Test-RunnerConfig stays standalone and doesn't have to import the
 sequence engine module.
 
 <a id="42010605-0055"></a>
 
 ### github.com answered, and it rejected the credential -- so the URL is very likely fine and the generi
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 github.com answered, and it rejected the credential -- so the URL
 is very likely fine and the generic causes below are a wrong
@@ -1438,7 +1448,7 @@ is looking at a refused cycle.
 
 ### Missing .git: in-tree project layout or empty/damaged project directory
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 No .git -- could be the in-tree project layout (files committed to
 the framework repo) OR an empty or damaged project directory.
@@ -1452,7 +1462,7 @@ own clone, which can fail for the same repository-access problem.
 
 ### Section 5d: Storage filter stack (guest throughput)
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 A guest install is tens of thousands of small writes with a flush behind
 each one, and every one of them passes through whatever the host has
@@ -1476,7 +1486,7 @@ equivalent in the path.
 
 ### Section 5c: Display scaling (OCR)
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 A host desktop above 100% scale composes a VM console window through a
 scaled compositor, so the glyphs a window capture hands OCR arrive
@@ -1502,7 +1512,7 @@ that can fail a run is one operators stop running.
 
 ### Apply the pin rather than print it. The remedy is set at bridge-build time and nobody rebuilds a wor
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Apply the pin rather than print it. The remedy is set at bridge-build
 time and nobody rebuilds a working bridge, so a printed command reaches
@@ -1517,7 +1527,7 @@ see Set-HostBridgeDhcpIdentity for why netplan is reported instead.
 
 ### Section 5b: Host address stability
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 A host that draws a new lease on every renewal spends addresses at a rate the
 lease time sets, not the machine count -- so the same fault is survivable on a
@@ -1533,7 +1543,7 @@ can fail a run is one operators stop running.
 
 ### Section 5a3: UTM app lifetime
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Its own section rather than a tail on the screen-lock findings above: neither
 of these settings is a screen setting and neither needs sudo, so filing them
@@ -1549,7 +1559,7 @@ FAIL, like 5a2: every line it returns is one the gate refuses to start on.
 
 ### Section 5a2: macOS screen lock / display sleep
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Checked here for the same reason the operator grants above are: this script IS
 the pre-cycle configuration check, and the per-cycle assertion refuses a cycle on exactly
@@ -1566,7 +1576,7 @@ gate refuses to start a cycle on.
 
 ### Section 5a: macOS permissions only a person can give
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Checked HERE and not only inside the cycle. This script IS the pre-cycle configuration check,
 so a host it passes and Assert-HostConditionSet then refuses has learned
@@ -1590,7 +1600,7 @@ grant, the exact pane, and the exact application to enable.
 
 ### UTM CLI in the app bundle is not automatically on PATH
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 UTM installs correctly and still leaves this failing: the CLI lives
 inside the app bundle and nothing puts that directory on PATH. Both
@@ -1603,7 +1613,7 @@ a session that already has a warm sudo timestamp.
 
 ### Section 3c: Host setup freshness
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 The settings Enable-TestAutomation applies survive a reboot, but not reliably
 a major OS upgrade: app preference domains are rebuilt from their defaults and
@@ -1621,12 +1631,12 @@ refusal for the same host state would only make the first harder to find.
 
 ### Invoke-HostClockSyncOffer
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Interactive only: offer to resynchronize the clock right now. Returns $true
 only when a sync actually succeeded (the caller then re-measures rather
-than trusting the attempt). Where nobody can be asked -- the pre-cycle config
-gate, an unattended runner -- it returns $false immediately and keeps the
+than trusting the attempt). Where nobody can be asked -- the pre-cycle configuration
+check, an unattended runner -- it returns $false immediately and keeps the
 printed instructions, because declining to offer is a complete outcome here
 while blocking on a prompt is not.
 
@@ -1638,7 +1648,7 @@ never syncs -- it measures and warns (Write-HostClockDriftWarning).
 
 ### Section 3b: Host clock
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Every hypervisor here seeds a guest's clock from the host at power-on, so
 a drifting host starts every VM equally wrong and the guest's own NTP
@@ -1652,10 +1662,10 @@ diagnose later.
 
 ### Capture Test-HostRequirement's Write-Warning lines via -WarningVariable and re-emit them through Wri
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Capture Test-HostRequirement's Write-Warning lines via -WarningVariable
-and re-emit them through Write-Warn so they land under the current
+and re-emit them through Write-InstallerWarning so they land under the current
 section in Test.Output's state. Without this, those warnings reach
 the host's Warning stream directly and never make it into the
 FAILURES-summary block, leaving the operator with a bare "see
@@ -1665,11 +1675,11 @@ warnings above" pointer at content that has scrolled off.
 
 ### Section 3: Host requirements (quick)
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
 Imports Test.HostContract.psm1 and runs the same fast preflight that
-operator-facing helpers (Remove-TestVMFiles.ps1, ...) call: detects
-the host type and verifies the absolute minimum (Administrator +
+operator-facing helpers (Remove-TestVM.ps1, ...) call: detects
+the host platform and verifies the absolute minimum (Administrator +
 vmms on Hyper-V, virsh + /dev/kvm on Ubuntu, UTM.app + utmctl on
 macOS). The pointer Write-Information inside Test-HostRequirement
 is suppressed here because THIS script IS the deeper check it would
@@ -1679,11 +1689,11 @@ otherwise advertise.
 
 ### Helpers
 
-`yuruna/test/Test-Config.ps1`
+`yuruna/test/Test-RunnerConfig.ps1`
 
-Write-Pass / Write-Fail / Write-Warn / Write-Info / Write-Section /
+Write-Pass / Write-Fail / Write-InstallerWarning / Write-Info / Write-Section /
 Write-Summary / Exit-WithSummary are exported by Test.Output.psm1.
-Test-IsSet / Test-AgainstSchema / Test-RepoFreshness are exported by
+Test-NonBlankValue / Test-AgainstSchema / Test-RepoFreshness are exported by
 Test.ConfigValidator.psm1. Both modules share a $global: counters
 anchor so every Write-Fail / Write-Pass from either module lands in
 the same end-of-run summary.
@@ -1692,9 +1702,9 @@ the same end-of-run summary.
 
 ### Alternative OCR option using Tesseract (open-source), independent of WinRT
 
-`yuruna/test/check/Test-TesseractOcr.ps1`
+`yuruna/test/check/Invoke-TesseractOcrProbe.ps1`
 
-Test-WinRtOcr.ps1 demonstrates the WinRT Windows.Media.Ocr engine, which
+Invoke-WinRtOcrProbe.ps1 demonstrates the WinRT Windows.Media.Ocr engine, which
 requires shelling out to PowerShell 5.1 due to .NET 6+ dropping WinRT support.
 
 This script demonstrates a completely different approach: Tesseract OCR, an
@@ -1713,7 +1723,7 @@ Install Tesseract via any of:
 
 ### Demonstrates the "closed access" problem with Microsoft AI/OCR on modern PowerShell
 
-`yuruna/test/check/Test-WinRtOcr.ps1`
+`yuruna/test/check/Invoke-WinRtOcrProbe.ps1`
 
 Windows ships a capable OCR engine (Windows.Media.Ocr) as part of the Windows
 Runtime (WinRT). However, .NET 6+ removed built-in WinRT projection support,
@@ -1810,9 +1820,9 @@ believing is the one being rejected.
 Idempotent. A machine that never served its own storage, or one already
 cleared, reports 'absent' for every step and changes nothing.
 
-Run it AFTER the conversion, not before: test/pool/Convert-ToPoolWorker.ps1 needs
+Run it AFTER the conversion, not before: test/pool/ConvertTo-PoolWorker.ps1 needs
 the lab's mounts working, and this script's alias removal is scoped by the
-post-conversion configuration. Convert-ToPoolWorker prints the invitation to
+post-conversion configuration. ConvertTo-PoolWorker prints the invitation to
 run this as its closing step.
 
 <a id="42010605-006c"></a>
@@ -1822,7 +1832,7 @@ run this as its closing step.
 `yuruna/test/lab/Disable-TestAutomation.ps1`
 
 Host-neutral entry point, mirroring Enable-TestAutomation.ps1. Detects the
-host type and runs that host's Disable-TestAutomation.ps1 in a child pwsh
+host platform and runs that host's Disable-TestAutomation.ps1 in a child pwsh
 rooted in its own folder; arguments are forwarded verbatim and the child's
 exit code is returned.
 
@@ -1864,7 +1874,7 @@ reach the per-host script's own preferences, not its -Verbose-gated output.
 
 `yuruna/test/lab/Enable-TestAutomation.ps1`
 
-Host-neutral entry point. Detects the host type and runs that host's
+Host-neutral entry point. Detects the host platform and runs that host's
 Enable-TestAutomation.ps1 in a child pwsh rooted in its own folder; this
 shell stays in test/. Arguments are forwarded verbatim and the child's exit
 code is returned.
@@ -1883,7 +1893,7 @@ Idempotent, because they are: safe to re-run.
 
 ### Force this host's bridge to take a fresh DHCP lease on an interval, so a cycle can be shown to survi
 
-`yuruna/test/lab/Invoke-HostAddressChurn.ps1`
+`yuruna/test/lab/Start-HostAddressChurn.ps1`
 
 A canary host proves nothing on a quiet network. Waiting for the site
 router to renumber the host makes the evidence a matter of luck: the lease
@@ -1941,9 +1951,9 @@ hand.
 
 ### Show, step by step, where a lab token exchange stops
 
-`yuruna/test/lab/Lab-Diag.ps1`
+`yuruna/test/lab/Trace-LabTokenExchange.ps1`
 
-Set-LabToken reports one sentence when the exchange fails, and for the
+Register-LabHost reports one sentence when the exchange fails, and for the
 commonest failure that sentence is misleading: it blames a stale code or the
 wrong proxy, which are the two things that produce a clean 403 rather than
 the message it prints. When the aggregator SEALED the reply and the client
@@ -1981,7 +1991,7 @@ to perform.
 
 'pool-configuration.git' is the name every consumer already resolves to and cannot
 discover: the apache Alias the caching proxy publishes, the guest mount path
-the pool control service commits to, and the writable path setup.ps1 hands
+the pool control service commits to, and the writable path Invoke-YurunaSetup.ps1 hands
 New-Pool. A lab-name-derived name would be reachable by none of them, so the
 store would exist and nothing would ever open it. The lab name does not need
 to be in the name -- each lab owns its own -Root, so the pool folder is
@@ -2119,7 +2129,7 @@ watching it -- the same reason the module's own OS calls narrate themselves.
 `yuruna/test/lab/New-LocalLabStorage.ps1`
 
 Honor the caller's logLevel, published as $env:YURUNA_LOG_LEVEL by whatever
-entry point started this script (install/setup.ps1, a runner cycle). After the
+entry point started this script (install/Invoke-YurunaSetup.ps1, a runner cycle). After the
 line above on purpose: an explicit level is the operator's choice and replaces
 this script's own default. $InformationPreference is then re-read from the
 global the cascade writes, because the script-scoped assignment above shadows
@@ -2192,24 +2202,24 @@ when defining NAS storage.
 
 ### Delete VM files on THIS host that no longer belong to a registered VM
 
-`yuruna/test/lab/Remove-OrphanedVMFiles.ps1`
+`yuruna/test/lab/Remove-OrphanedVMArtifact.ps1`
 
-Host-neutral entry point. Detects the host type and runs that host's
-Remove-OrphanedVMFiles.ps1 in a child pwsh rooted in its own folder; this
+Host-neutral entry point. Detects the host platform and runs that host's
+Remove-OrphanedVMArtifact.ps1 in a child pwsh rooted in its own folder; this
 shell stays in test/. Arguments are forwarded verbatim and the child's exit
 code is returned.
 
 What counts as orphaned differs per host and is owned by the per-host
 script:
 
-    host/windows.hyper-v/Remove-OrphanedVMFiles.ps1  (needs Administrator)
-    host/macos.utm/Remove-OrphanedVMFiles.ps1
-    host/ubuntu.kvm/Remove-OrphanedVMFiles.ps1
+    host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1  (needs Administrator)
+    host/macos.utm/Remove-OrphanedVMArtifact.ps1
+    host/ubuntu.kvm/Remove-OrphanedVMArtifact.ps1
 
 DESTRUCTIVE, and it prompts for confirmation unless -Force is given.
 
 This only sweeps FILES left behind by VMs that are already gone. To tear
-down the test VMs themselves and then sweep, use Remove-TestVMFiles.ps1 in
+down the test VMs themselves and then sweep, use Remove-TestVM.ps1 in
 this folder -- it stops and unregisters every VM matching the test prefix
 and calls this same per-host script afterwards.
 
@@ -2231,7 +2241,7 @@ moves them, and prompts for nothing:
      /etc/yuruna/host-repair/ with owner-only permissions; never copy them
      to a pool host.
   2. -ExportHostKey -HostID <id> -OutputPath <file>, on the same machine:
-     derives one host's verifier key and writes it for transport.
+     derives one host's repair verification key and writes it for transport.
   3. -InstallHostKey -KeyPath <file>, on that host: installs the key into
      the host's private root. A host that is also the authority machine
      can use -InstallHostKey -AuthorityDirectory <dir> instead.
@@ -2262,7 +2272,7 @@ never minted here. Exit code 0 on success, 1 on a refusal.
 
 ### An existing value is normally the operator's and is never touched. The exception is a value THIS blo
 
-`yuruna/test/lab/Set-LabToken.ps1`
+`yuruna/test/lab/Register-LabHost.ps1`
 
 An existing value is normally the operator's and is never touched.
 The exception is a value THIS block wrote on an earlier run: the
@@ -2280,7 +2290,7 @@ anything the operator actually chose still wins.
 
 ### Seed the pool configuration repository binding
 
-`yuruna/test/lab/Set-LabToken.ps1`
+`yuruna/test/lab/Register-LabHost.ps1`
 
 A host that has just enrolled its lab token is a host the operator intends to
 manage from the lab. The configuration store it should pull from is served by the very
@@ -2301,10 +2311,10 @@ failing to seed an optional binding must not fail the enrollment.
 
 ### Resolve the aggregator base URL
 
-`yuruna/test/lab/Set-LabToken.ps1`
+`yuruna/test/lab/Register-LabHost.ps1`
 
-An explicit -CachingProxyService wins; else the host's own configuration (the
-probe-and-discard resolution Get-PoolAggregatorServiceSeedUrl owns, which believes
+An explicit -CachingProxyAddress wins; else the host's own configuration (the
+probe-and-discard resolution Get-PoolAggregatorSeedUrl owns, which believes
 a stored address only once it answers); else ask. $addressSource records
 where the address came from so only an operator-supplied one is persisted
 below.
@@ -2319,7 +2329,7 @@ dashboard for a fresh code.
 
 ### Enroll THIS host in the lab: redeem the dashboard's Lab token for the internal authentication key an
 
-`yuruna/test/lab/Set-LabToken.ps1`
+`yuruna/test/lab/Register-LabHost.ps1`
 
 The Yuruna hosts dashboard (Grafana on the caching proxy) shows a "Lab
 token" tile with a six-character lab token that rotates about once a minute.
@@ -2341,7 +2351,7 @@ aggregator port and the first that answers is used, so an address left
 behind by a proxy that has since moved is passed over instead of
 swallowing the enrollment; when none answers, the probing continues for
 up to two minutes before giving up, so a momentary outage does not cost
-the operator a code. When no address answers at all, pass -CachingProxyService
+the operator a code. When no address answers at all, pass -CachingProxyAddress
 or answer the prompt. That address is written to
 vmStart.cachingProxyIPAddress when test.config.yml exists, binding the host to
 this lab's proxy for later runs; on a machine with no config file yet it
@@ -2362,8 +2372,8 @@ dashboard and running this again.
 this host's vault is the identical vault operation on every platform (unlike
 the config conversion the per-host script owns), so it runs here in the
 redirector -- before the per-host config-sync, which can then also read the
-token from the local vault. Handled by the module's Set-InternalAuthKey
-in-process (test/lab/Set-LabToken.ps1 takes only the dashboard's 6-char code,
+token from the local vault. Handled by the module's Set-InternalAuthenticationKey
+in-process (test/lab/Register-LabHost.ps1 takes only the dashboard's 6-char code,
 never the raw token); the persist switches are excluded from the forwarded
 arguments (the per-host script has no such parameter).
 Persisting is the DEFAULT once a token is supplied and the host is joining the
@@ -2401,7 +2411,7 @@ Elevation before anything happens. Invoke-YurunaHostScript makes the same
 check, but only at line-of-delegation -- by then this redirector has already
 rewritten the vault's internal-auth-key and bounced the host service (a wait of
 up to three minutes), so an unelevated Windows operator pays for work that
-cannot finish. Test-IsAdministrator lives in Yuruna.Common: Yuruna.HostRedirect
+cannot finish. Test-AdministratorAccess lives in Yuruna.Common: Yuruna.HostRedirect
 imports it into its own scope only, so this entry point imports it too.
 Windows-only, exactly as the redirector has it -- '#requires -RunAsAdministrator'
 exists only in the Hyper-V per-host script; the macOS and Ubuntu variants ask
@@ -2426,7 +2436,7 @@ to rehearse happens for real.
 
 `yuruna/test/lab/Sync-HostConfiguration.ps1`
 
-Host-neutral entry point. Detects the host type and runs that host's
+Host-neutral entry point. Detects the host platform and runs that host's
 Sync-HostConfiguration.ps1 in a child pwsh rooted in its own folder; this
 shell stays in test/. Arguments are forwarded verbatim and the child's exit
 code is returned.
@@ -2457,7 +2467,7 @@ Reading alone never writes the stored document.
 
 ### Re-asked in-process rather than read off the sync. The sync ran the same convergence, but behind the
 
-`yuruna/test/pool/Convert-ToPoolWorker.ps1`
+`yuruna/test/pool/ConvertTo-PoolWorker.ps1`
 
 Re-asked in-process rather than read off the sync. The sync ran the same
 convergence, but behind the redirector's child pwsh, so its per-user records
@@ -2470,7 +2480,7 @@ script can name the users that did not converge in its verdict.
 
 ### Order is load-bearing, and each step is the precondition of the next. RELEASE first: this host's mou
 
-`yuruna/test/pool/Convert-ToPoolWorker.ps1`
+`yuruna/test/pool/ConvertTo-PoolWorker.ps1`
 
 Order is load-bearing, and each step is the precondition of the next.
 
@@ -2482,13 +2492,15 @@ has just been withdrawn can wedge on I/O that never completes.
 
 <a id="42010605-0089"></a>
 
-### The sync runs in THIS session and re-imports Test.ConfigServiceSync with -Force, which unloads the T
+<a id="the-sync-runs-in-this-session-and-re-imports-testconfigservicesync-with--force-which-unloads-the-t"></a>
 
-`yuruna/test/pool/Convert-ToPoolWorker.ps1`
+### The sync runs in THIS session and re-imports Test.HostConfigSync with -Force, which unloads the T
 
-The sync runs in THIS session and re-imports Test.ConfigServiceSync with
+`yuruna/test/pool/ConvertTo-PoolWorker.ps1`
+
+The sync runs in THIS session and re-imports Test.HostConfigSync with
 -Force, which unloads the Test.HostDetection instance Test.HostContract's
-re-exports point at -- so Get-HostType stops resolving from here on. The
+re-exports point at -- so Get-HostPlatform stops resolving from here on. The
 contract is re-imported for the same reason it is imported last above: after
 everything that pulls its nested dependencies. The -WhatIf suppression is
 needed for the same reason too, since New-YurunaRegistry builds the contract's
@@ -2498,7 +2510,7 @@ module-level state under ShouldProcess.
 
 ### By-name (hashtable) splatting is REQUIRED here. Array splatting binds every element POSITIONALLY --
 
-`yuruna/test/pool/Convert-ToPoolWorker.ps1`
+`yuruna/test/pool/ConvertTo-PoolWorker.ps1`
 
 By-name (hashtable) splatting is REQUIRED here. Array splatting binds every
 element POSITIONALLY -- a literal '-ReferenceHost' string element is never
@@ -2510,7 +2522,7 @@ the doubled '-ReferenceHost -ReferenceHost' with a binding error that names a
 script the operator never typed.
 
 -SkipValidation is passed UNCONDITIONALLY, and the validation is run by this
-script at the end instead. Test-Config's storage checks mount the lab's shares,
+script at the end instead. Test-RunnerConfig's storage checks mount the lab's shares,
 and at this point in a conversion they cannot mount: this machine is still
 serving its own shares under the same names and still holds the SMB sessions
 that decide where those names lead. Validating here reports a FAILURE that the
@@ -2521,7 +2533,7 @@ next two steps exist to remove, which is the worst possible moment to show it
 
 ### 2. Sync configuration from the reference host
 
-`yuruna/test/pool/Convert-ToPoolWorker.ps1`
+`yuruna/test/pool/ConvertTo-PoolWorker.ps1`
 
 Through the documented redirector rather than the module function, so this
 conversion gets the per-host conversion, the elevation checks, and the
@@ -2539,7 +2551,7 @@ only from loopback, and the dashboard's deep link into it answers 403.
 
 ### Read from the config this host carries NOW. The synced one names the same share leaf for each tier -
 
-`yuruna/test/pool/Convert-ToPoolWorker.ps1`
+`yuruna/test/pool/ConvertTo-PoolWorker.ps1`
 
 Read from the config this host carries NOW. The synced one names the same
 share leaf for each tier -- '//ypool-nas/work/yuruna.pool' and the
@@ -2555,7 +2567,7 @@ only READS. Reading a config file changes nothing under either preference.
 
 ### Same $WhatIfPreference suppression, and for the same reason, as the imports above: the host driver's
 
-`yuruna/test/pool/Convert-ToPoolWorker.ps1`
+`yuruna/test/pool/ConvertTo-PoolWorker.ps1`
 
 Same $WhatIfPreference suppression, and for the same reason, as the imports
 above: the host driver's module-level state is built with Set-Variable under
@@ -2568,7 +2580,7 @@ driver changes nothing on the host; the gates that do are all below.
 
 ### Elevation check
 
-`yuruna/test/pool/Convert-ToPoolWorker.ps1`
+`yuruna/test/pool/ConvertTo-PoolWorker.ps1`
 
 Elevation is asserted before anything happens rather than at the line that
 needs it: the sync rewrites the hosts file and the teardown deletes VMs, and an
@@ -2583,13 +2595,13 @@ the real thing first.
 
 ### Test.HostContract imports LAST, and that ordering is load-bearing
 
-`yuruna/test/pool/Convert-ToPoolWorker.ps1`
+`yuruna/test/pool/ConvertTo-PoolWorker.ps1`
 
 LAST, and that ordering is load-bearing. Test.HostContract re-exports
-Test.HostDetection's Get-HostType / Initialize-YurunaHost, and a later
+Test.HostDetection's Get-HostPlatform / Initialize-YurunaHost, and a later
 `-Force` import of Test.HostDetection by any other module -- which
-Test.ConfigServiceSync above does -- unloads the instance those exports
-point at, leaving Get-HostType unresolvable. Importing the contract after
+Test.HostConfigSync above does -- unloads the instance those exports
+point at, leaving Get-HostPlatform unresolvable. Importing the contract after
 every module that pulls its nested dependencies keeps the host functions
 this script needs for the service-state probe in scope.
 
@@ -2597,7 +2609,7 @@ this script needs for the service-state probe in scope.
 
 ### Modules
 
-`yuruna/test/pool/Convert-ToPoolWorker.ps1`
+`yuruna/test/pool/ConvertTo-PoolWorker.ps1`
 
 $WhatIfPreference is suppressed across the imports and restored immediately
 after. The host contract's module-level state is built by New-YurunaRegistry,
@@ -2611,7 +2623,7 @@ honors the operator's switch.
 
 ### Convert a standalone machine into a pool worker: sync the lab's configuration onto it, retire the lo
 
-`yuruna/test/pool/Convert-ToPoolWorker.ps1`
+`yuruna/test/pool/ConvertTo-PoolWorker.ps1`
 
 Sync-HostConfiguration copies a reference host's configuration and reconciles
 the two side channels it depends on. That is the right operation for a
@@ -2634,7 +2646,7 @@ Hence this script, in order:
   2. Sync         -- test/lab/Sync-HostConfiguration.ps1, with the credential
                      convergence made mandatory.
   3. Teardown     -- every local service VM retired through its own
-                     Stop-*ServiceVM.ps1, which clears that service's own
+                     Stop-*VM.ps1, which clears that service's own
                      marker and deletes the VM's files.
   4. Advertise    -- every service marker STILL claimed after step 3
                      withdrawn, and host.registration.json regenerated so
@@ -2647,7 +2659,7 @@ Hence this script, in order:
                      the shares and their accounts withdrawn, and the lab's
                      storage mounted in their place.
   6. Aliases      -- hosts-file entries that named a retired local service.
-  7. Verify       -- test/Test-Config.ps1, then the question it cannot
+  7. Verify       -- test/Test-RunnerConfig.ps1, then the question it cannot
                      answer: is the end state actually a worker.
 
 The internal authentication key is REQUIRED. Without one nothing can be fetched
@@ -2655,7 +2667,7 @@ from the reference, and the vault entries this machine minted for the shares
 it used to serve itself would survive the conversion -- a password the lab's
 NAS has never seen, on a host whose configuration now points at that NAS.
 That failure surfaces later as a mount error nobody connects to this step.
-Enroll first with test/lab/Set-LabToken.ps1, or pass -InternalAuthenticationKey.
+Enroll first with test/lab/Register-LabHost.ps1, or pass -InternalAuthenticationKey.
 
 Step 5 is the one whose necessity is least visible. A standalone machine
 mounts its own shares at exactly the mount points the synced configuration
@@ -2714,25 +2726,25 @@ TTL still converge) and never fails the purge or throws.
 
 `yuruna/test/pool/Remove-PoolHost.ps1`
 
-Pool garbage-collection CLI. Given a stable hostId, removes the host's entire
+Pool garbage-collection CLI. Given a stable hostID, removes the host's entire
 footprint so it stops showing up in the "Yuruna hosts dashboard" / Extension hosts set:
 
   1. STORAGE. Deletes, under networkStorage.poolStorageMountPoint (read from
      test.config.yml):
-       * <poolStorageMountPoint>/hosts/info.<hostId>.yml  -- the identity record the
+       * <poolStorageMountPoint>/hosts/info.<hostID>.yml  -- the identity record the
          aggregator lists a host from.
-       * <poolStorageMountPoint>/hosts/<hostId>/          -- the host's current
-         cycle archives, plus the legacy <poolStorageMountPoint>/<hostId>/
+       * <poolStorageMountPoint>/hosts/<hostID>/          -- the host's current
+         cycle archives, plus the legacy <poolStorageMountPoint>/<hostID>/
          root when present (reclaims NAS disk).
-  2. MEMBERSHIP. Strips the hostId from EVERY pool's members[] in the configuration
+  2. MEMBERSHIP. Strips the hostID from EVERY pool's members[] in the configuration
      store (pools.yml), then commits + pushes.
 
 Ephemeral hosts (a disposable nested-host cycle, a reimaged box) mint a fresh
-hostId each rebuild, so without cleanup each run leaves a dead entry behind.
+hostID each rebuild, so without cleanup each run leaves a dead entry behind.
 
 Guards: refuses to remove THIS host's own uuid (runtime/host.uuid) or a
 record last seen < 24h ago (it may still be live) unless -Force. Idempotent;
-SupportsShouldProcess (-WhatIf / -Confirm). Distinct from Remove-HostFromPool,
+SupportsShouldProcess (-WhatIf / -Confirm). Distinct from Remove-PoolMembership,
 which only edits ONE named pool's membership and never touches storage.
 
 <a id="42010605-0095"></a>
@@ -2746,7 +2758,7 @@ there automatically, without anyone choosing it for them, so a project set
 here would silently repoint every auto-enrolled host in the lab on its
 next cycle -- the single largest blast radius in the whole pool layer.
 
-Bound to autoEnrollment.targetPoolId rather than the literal 'default', so
+Bound to autoEnrollment.targetPoolID rather than the literal 'default', so
 renaming the target carries the protection with it. This lives in code
 because it is a cross-field constraint that JSON Schema cannot express;
 Test-PoolConfiguration.ps1 re-checks it as the authoritative validator. The id
@@ -2769,7 +2781,7 @@ it stays host-local.
 
 Both URLs are trimmed and must be nonempty, free of whitespace and control
 characters, and must not start with '-'. The auto-enrollment target pool
-(autoEnrollment.targetPoolId) can never carry repositories, so setting them
+(autoEnrollment.targetPoolID) can never carry repositories, so setting them
 there is refused; clearing them there is allowed, because that is how an
 configuration store that breaks the rule gets repaired.
 
@@ -2779,9 +2791,9 @@ configuration store that breaks the rule gets repaired.
 
 ### Push the repo's canonical Yuruna hosts dashboard onto a RUNNING cache VM, so a dashb
 
-`yuruna/test/pool/Sync-PoolDashboardOnProxy.ps1`
+`yuruna/test/pool/Sync-YurunaHostsDashboard.ps1`
 
-test/extension/pool-aggregator-service/grafana-pool-dashboard.json is the
+test/extension/pool-aggregator-service/grafana-yuruna-hosts-dashboard.json is the
 canonical dashboard. The cache VM does not read it: cloud-init carries a
 byte-identical inline copy and writes it once, at build time, to
 /var/lib/grafana/dashboards/pool.json. A correction to the canonical file
@@ -2962,7 +2974,7 @@ milliseconds because nothing is listening on the port yet.
 The container image carries no certificate and no password. Kestrel reads the
 PFX from a Kubernetes Secret volume and its password from the same Secret
 through secretKeyRef. The Secret is created for each deployment, with a newly
-generated password, by Invoke-ExampleCertificateSecret.
+generated password, by Set-ExampleTlsSecret.
 
 The developer's own PFX password arrives in the variable Kestrel itself reads.
 Reusing that name lets `docker run -e <name>` pass the value through by name,
@@ -2995,10 +3007,10 @@ at every log level, and reported by the returned exit code.
 
 ### Run by the workloads configuration immediately before the chart is installed, like create-cert-secre
 
-`yuruna-project/example/text-to-sql/components/frontend/text-to-sql-ui/create-db-secret.ps1`
+`yuruna-project/example/text-to-sql/components/frontend/text-to-sql-ui/Set-DatabaseSecret.ps1`
 
 Run by the workloads configuration immediately before the chart is installed, like
-create-cert-secret.ps1. The database setup step generates the read-only role's password
+Set-TlsCertificateSecret.ps1. The database setup step generates the read-only role's password
 for each deployment and leaves it in an owner-only file; this script carries that password
 into the cluster as a Secret the pod reads through secretKeyRef. The script form (rather
 than a module call in the configuration) lets a failure reach the deployment engine as an
@@ -3053,7 +3065,7 @@ propagate to values.yaml, producing an InvalidImageName pod.
 TO-SET: deploy your component(s). A Helm chart under workloads/, e.g.:
   - chart: "frontend/yourcomponent"
     variables:
-      installName: "yourcomponent-${env:runId}"
+      installName: "yourcomponent-${env:runID}"
 or a raw manifest / command:
   - kubectl: "apply -f workloads/yourcomponent/manifest.yml"
 
@@ -3061,8 +3073,8 @@ or a raw manifest / command:
 
 ## AmisAd host orchestration
 
-`Initialize-Lab.ps1` prepares a topology for an enclosing orchestration cycle;
-`run-tests.ps1` first clears the standalone lab and then runs its scenario list.
+`Initialize-AmisAdLab.ps1` prepares a topology for an enclosing orchestration cycle;
+`Invoke-AmisAdScenarioSuite.ps1` first clears the standalone lab and then runs its scenario list.
 Their shared stages use the same host contract, phase names, and admission rules.
 Both call `Start-AmisAdEdge`: start both edges before waiting, discard reports
 from previous boots, require a fresh valid IP address for each edge, and stop
@@ -3081,7 +3093,7 @@ capture. `-WhatIf` leaves report files and VMs untouched.
 
 ### Locate the Yuruna framework checkout, without hard-coding a path
 
-`amisad.dev/test/AmisAd.HostCommon.ps1`
+`amisad.dev/test/Import-AmisAdHostHelper.ps1`
 
 Tried in order, first one that actually looks like a checkout wins:
 
@@ -3107,17 +3119,19 @@ partial to drive.
 
 <a id="42010605-00a9"></a>
 
-### Shared host-portability helpers for the AmisAd host-action scripts (Clear-Lab
+<a id="shared-host-portability-helpers-for-the-amisad-host-action-scripts-clear-lab"></a>
 
-`amisad.dev/test/AmisAd.HostCommon.ps1`
+### Shared host-portability helpers for the AmisAd host-action scripts (Clear-AmisAdLab
+
+`amisad.dev/test/Import-AmisAdHostHelper.ps1`
 
 A host action that calls `Hyper-V\Get-VM` directly, or defaults its root to
 a drive-letter path, cannot run on host.ubuntu.kvm or host.macos.utm: the
 Hyper-V module is absent, and a leading 'c:' is read as a PSDrive name
 there, so Join-Path fails with "Cannot find drive".
 
-Yuruna solves this: host/<host-type>/modules/Yuruna.Host.psm1 exports ONE
-contract (New-VM / Start-VM / Stop-VMForce / Remove-VM / Get-VMState /
+Yuruna solves this: host/<host-platform>/modules/Yuruna.Host.psm1 exports ONE
+contract (New-YurunaVM / Start-YurunaVM / Stop-YurunaVMForce / Remove-YurunaVM / Get-VMState /
 Save-VMDiskSnapshot / ...) implemented per hypervisor, and
 Initialize-YurunaHost imports the right driver for the detected host. These
 helpers wire the project into that contract so the host actions carry no
@@ -3218,7 +3232,7 @@ so a single unlucky instant would end the pass. A stash that is really
 absent stays absent for the whole window and still stops it.
 
 Publishing the winner makes every later
-${ext:stash-service.ResolveHost(...)} expansion return the address that
+${ext:stash-service.ResolveStashServiceAddress(...)} expansion return the address that
 was actually verified, instead of each sequence re-probing for a VM this
 host may not run and warning when it finds none. Nothing answering
 CLEARS the published address, so a pass can never inherit one a previous
@@ -3251,7 +3265,7 @@ produce neither has no stash as far as a pass is concerned.
 
 ### Refuse concurrent runner
 
-`amisad.dev/test/Clear-Lab.ps1`
+`amisad.dev/test/Clear-AmisAdLab.ps1`
 
 Only when run standalone. Inside a runner cycle the orchestration invokes this
 as its teardown step (initialize-lab), so the runner IS expected to be live:
@@ -3264,9 +3278,9 @@ ran this by hand and the guard still refuses to race an active cycle's VMs.
 
 ### Tear down the AmisAd POC lab to a known-clean host: remove every amisad-* VM (and its storage), then
 
-`amisad.dev/test/Clear-Lab.ps1`
+`amisad.dev/test/Clear-AmisAdLab.ps1`
 
-The teardown half of the end-to-end pass (Initialize-Lab.ps1 builds it back
+The teardown half of the end-to-end pass (Initialize-AmisAdLab.ps1 builds it back
 up). Steps, in order:
 
   1. Assert this host can drive its own hypervisor at all (see PRIVILEGE
@@ -3276,14 +3290,14 @@ up). Steps, in order:
      live cycle's VMs.
   3. Close lab consoles that would steal GUI keystroke focus (Hyper-V only;
      see Stop-LabConsole).
-  4. Hand the whole teardown to the framework's Remove-TestVMFiles.ps1
+  4. Hand the whole teardown to the framework's Remove-TestVM.ps1
      with the lab's VM-name prefix.
 
-All VM removal lives in the framework: Remove-TestVMFiles.ps1 enumerates,
+All VM removal lives in the framework: Remove-TestVM.ps1 enumerates,
 force-stops and removes every VM whose name starts with the prefix, then
 runs the orphaned-file sweep, and it exits non-zero when anything
 survived. That single path is exercised by every project on every host
-type, so this project keeps no VM list and no removal logic of its own --
+platform, so this project keeps no VM list and no removal logic of its own --
 a teardown bug gets fixed once, in the framework, for all of them.
 
 PRIVILEGE is asserted at runtime against the DETECTED host rather than
@@ -3298,7 +3312,7 @@ driver what applies and explains what is missing.
 
 ### Authorize demo public key
 
-`amisad.dev/test/Initialize-Lab.ps1`
+`amisad.dev/test/Initialize-AmisAdLab.ps1`
 
 vm-core generated the keypair during its deploy, after the edges were built, so
 the edges could not be given the key when they were provisioned. Only the PUBLIC
@@ -3313,7 +3327,7 @@ usefully, only fail at its first ssh to an edge.
 
 ### Where a stage's stdout/stderr are written. A stage log is the only record of the provisioning half o
 
-`amisad.dev/test/Initialize-Lab.ps1`
+`amisad.dev/test/Initialize-AmisAdLab.ps1`
 
 Where a stage's stdout/stderr are written. A stage log is the only
 record of the provisioning half of that stage -- base-image check, VM
@@ -3334,11 +3348,11 @@ enumerates the folder recursively, so nothing has to be registered.
 
 ### Build + start the AmisAd POC topology on a clean host (the "warm-up" half of the end-to-end pass; Cl
 
-`amisad.dev/test/Initialize-Lab.ps1`
+`amisad.dev/test/Initialize-AmisAdLab.ps1`
 
-Ports the build stages of poc/build/run-tests.ps1 (everything except the
+Ports the build stages of poc/build/Invoke-AmisAdScenarioSuite.ps1 (everything except the
 scenario loop, which the amisad.end-to-end.yml orchestration sequence drives).
-Assumes the host is already clean (Clear-Lab.ps1 ran) and <RepoRoot>/project
+Assumes the host is already clean (Clear-AmisAdLab.ps1 ran) and <RepoRoot>/project
 is already cloned (Debug-TestSequence, running the orchestration sequence, clones
 once, so guest builds run with -NoProjectClone). Stages, in order:
 
@@ -3367,7 +3381,7 @@ hosts this script claims to run on. Test-HostRequirement asks the host
 driver what applies and explains what is missing.
 
 PORTABILITY. VM lifecycle goes through the Yuruna host contract
-(Get-VMState / Start-VM / Stop-VMForce, loaded by Initialize-AmisAdHost),
+(Get-VMState / Start-YurunaVM / Stop-YurunaVMForce, loaded by Initialize-AmisAdHost),
 so no step names a hypervisor. Two Hyper-V-specific TUNINGS remain, each
 guarded and each a no-op elsewhere by design rather than omission:
 
@@ -3400,7 +3414,7 @@ actually requires via Test-HostRequirement.
 
 ### Authorize demo public key
 
-`amisad.dev/poc/build/run-tests.ps1`
+`amisad.dev/poc/build/Invoke-AmisAdScenarioSuite.ps1`
 
 amisad-core generated the keypair during its deploy, after the edges were built,
 so only now can the edges be given it. Only the PUBLIC half moves, read out of
@@ -3413,31 +3427,31 @@ ssh to an edge.
 
 ### Clean start
 
-`amisad.dev/poc/build/run-tests.ps1`
+`amisad.dev/poc/build/Invoke-AmisAdScenarioSuite.ps1`
 
-The whole sweep is the framework's: Remove-TestVMFiles.ps1 enumerates,
+The whole sweep is the framework's: Remove-TestVM.ps1 enumerates,
 force-stops and removes every VM whose name starts with one of the prefixes
 through the host contract, then runs the orphaned-file sweep that clears the
 leftover per-VM storage dirs an unregister leaves behind (a stranded dir would
 make the next chain's saveDiskSnapshot rename collide). Current 'amisad-' and
 legacy 'amisad.' cover the topology; 'test-' covers the framework's transient
 provisioning VMs. Keeping no VM list and no removal logic here means a
-teardown bug gets fixed once, in the framework, for every host type.
+teardown bug gets fixed once, in the framework, for every host platform.
 
 <a id="42010605-00b7"></a>
 
 ### AmisAd POC test automation driver: builds the design topology and runs every scenario against a shar
 
-`amisad.dev/poc/build/run-tests.ps1`
+`amisad.dev/poc/build/Invoke-AmisAdScenarioSuite.ps1`
 
 On fail the run stops with everything left up for debugging; green leaves
 amisad-core + both edges live as the demo environment. Stage logs land
 under -LogDir.
 
 PORTABILITY. VM lifecycle goes through the Yuruna host contract
-(Get-VMState / Start-VM / Stop-VMForce, loaded by Initialize-AmisAdHost)
+(Get-VMState / Start-YurunaVM / Stop-YurunaVMForce, loaded by Initialize-AmisAdHost)
 and the clean-start sweep goes through the framework's
-Remove-TestVMFiles.ps1, so no stage names a hypervisor. Two Hyper-V-
+Remove-TestVM.ps1, so no stage names a hypervisor. Two Hyper-V-
 specific TUNINGS remain, each guarded and each a no-op elsewhere by design
 rather than omission:
 
@@ -3763,7 +3777,7 @@ upload the tarball to the stash service, for amisad-core to download and
 deploy. This VM has the Rust toolchain but no Kubernetes; it produces
 artifacts, it does not run them. STASH_HOST: the stash service the binaries
 are dropped into. REQUIRED, and with no default -- the sequence supplies it
-from ${ext:stash-service.ResolveHost(...)}, which returns the address the
+from ${ext:stash-service.ResolveStashServiceAddress(...)}, which returns the address the
 cycle's warm-up resolved and confirmed answers /healthz. A run that reaches
 this script with no published address stops immediately rather than shipping
 a build's binaries at a guessed host.
@@ -3887,7 +3901,7 @@ them, and deploy the ten services to the in-VM Kubernetes cluster. This VM has
 the runtime stack (Docker+containerd+kubeadm K8s+Helm+PostgreSQL+NATS from the
 amisad-core-k8s baseline) plus python3 - but NO Rust toolchain and no source build.
 STASH_HOST: the stash service to pull binaries from. REQUIRED, and with no
-default -- the sequence supplies it from ${ext:stash-service.ResolveHost(...)},
+default -- the sequence supplies it from ${ext:stash-service.ResolveStashServiceAddress(...)},
 which returns the address the cycle's warm-up resolved and confirmed answers
 /healthz. A run that reaches this script with no published address stops
 immediately rather than fetching executables from a guessed host.
@@ -3908,7 +3922,7 @@ AMISAD_ALLOW_UNVERIFIED=1 waives an absent digest for a hand run.
 
 ### The vault passwords are the one thing here that must not travel further than the operator intends, s
 
-`amisad.dev/poc/demo/data-view/serve-data-view.ps1`
+`amisad.dev/poc/demo/data-view/Start-AmisAdDataViewDemo.ps1`
 
 The vault passwords are the one thing here that must not travel further than
 the operator intends, so they are gated per REQUEST, not per binding: opening

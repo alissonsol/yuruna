@@ -40,9 +40,9 @@
   // --- REGION: Rendering
   // Thresholds mirror the Grafana tile exactly: red below 95, amber below 100,
   // green only at a clean 100.
-  function heroClass(pct) {
+  function heroClass(pct, degraded) {
     if (pct === null || pct === undefined) { return 'none'; }
-    if (pct >= 100) { return 'good'; }
+    if (pct >= 100 && !degraded) { return 'good'; }
     if (pct >= 95) { return 'warn'; }
     return 'bad';
   }
@@ -57,7 +57,7 @@
     var kids = [
       Y.el('h2', { text: c.displayName }),
       Y.el('p', { class: 'hosts', text: (window.YurunaI18n.t('pool.hosts_reporting', {count: c.hostsTotal, reporting: c.hostsReporting})) }),
-      Y.el('div', { class: 'hero ' + heroClass(c.successPct) }, [
+      Y.el('div', { class: 'hero ' + heroClass(c.successPct, c.degraded) }, [
         Y.el('span', { class: 'pct', text: fmtPct(c.successPct) }),
         Y.el('span', { class: 'lbl', text: window.YurunaI18n.t("pool.success") })
       ]),
@@ -66,6 +66,13 @@
         Y.el('div', {}, [Y.el('span', { class: 'n', text: String(c.failed) }), Y.el('span', { class: 'k', text: window.YurunaI18n.t("pool.failed") })])
       ])
     ];
+
+    if (c.degraded > 0) {
+      kids.push(Y.el('p', { class: 'assigned', text: window.YurunaI18n.t('pool.partial_coverage', {count: c.degraded}) }));
+    }
+    if (c.quarantinedGuestCount > 0) {
+      kids.push(Y.el('p', { class: 'assigned', text: window.YurunaI18n.t('pool.quarantine_skips', {count: c.quarantinedGuestCount}) }));
+    }
 
     // What the pool's hosts run: the project URL the pool sets, or their own
     // projects when it sets none. Shown read-only; a pool's URLs are set on the

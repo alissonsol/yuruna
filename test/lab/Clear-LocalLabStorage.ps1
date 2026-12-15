@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42630144-53bf-4e35-a4c0-971c1bcc65a0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -114,11 +114,11 @@ try {
     $WhatIfPreference = $PreviousWhatIf
 }
 
-$platform = Get-LocalLabStoragePlatform
+$platform = Get-LocalLabStorageOS
 
 # --- REGION: Elevation check
 if ($platform -eq 'windows' -and -not $ReportOnly -and -not $WhatIfPreference -and
-    -not (Yuruna.Common\Test-IsAdministrator)) {
+    -not (Yuruna.Common\Test-AdministratorAccess)) {
     Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_9065276ad8ccddb6') -ErrorAction Continue
     exit 1
 }

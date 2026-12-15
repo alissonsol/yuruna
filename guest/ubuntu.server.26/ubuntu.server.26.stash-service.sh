@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.13
+# Version: 2026.12.14
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 4269ddd2-50e1-4f8b-a2aa-0cb1d876bac8
@@ -83,7 +83,7 @@ else
   echo "         Browsing and creating still work, but nothing can be DELETED through the UI."
 fi
 
-# --- REGION: Service host names
+# --- REGION: Service hostnames
 # See https://yuruna.link/42b11c32-0015
 # Read the configured aliases with sed. Never source this file.
 ALLOWED_HOST_NAMES="$(sed -nE "s/^YURUNA_SERVICE_HOST_NAMES='(.*)'\$/\1/p" /etc/yuruna/service-host-names.env 2>/dev/null | head -1 || true)"

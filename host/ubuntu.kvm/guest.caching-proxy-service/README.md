@@ -4,15 +4,15 @@
 
 Canonical documentation (setup, configuration, monitoring, credentials,
 management): **[Caching](../../../docs/caching.md)**.
-Test-harness wrappers (`Start-CachingProxyServiceVM.ps1`,
-`Test-CachingProxyService.ps1`, `YURUNA_CACHING_PROXY_SERVICE_IP`):
+Test-harness wrappers (`Start-CacheVM.ps1`,
+`Test-CachingProxy.ps1`, `YURUNA_CACHING_PROXY_SERVICE_IP`):
 **[Caching proxy operator guide](../../../docs/caching.md#42f6b05f-003c)**.
 
 Scripts and config in this folder:
 
-- [Get-Image.ps1](Get-Image.ps1) -- base Ubuntu Server cloud image
+- [Initialize-GuestImage.ps1](Initialize-GuestImage.ps1) -- base Ubuntu Server cloud image
   (amd64 on x86_64, arm64 on aarch64, qcow2, resized to 512 GB sparse).
-- [New-VM.ps1](New-VM.ps1) -- defines the libvirt domain
+- [New-GuestVM.ps1](New-GuestVM.ps1) -- defines the libvirt domain
   (12 GB RAM / core-count-policy vCPUs, min 4) and seeds via cloud-init. Dedicated cache box
   budgeted around Squid's 7 GB `cache_mem` (58 % of RAM).
 - [host/vmconfig/caching-proxy-service.base.user-data](../../vmconfig/caching-proxy-service.base.user-data) -- shared
@@ -25,7 +25,7 @@ Scripts and config in this folder:
 ## LAN-bridged network (recommended)
 
 The cache VM is most useful when other hosts on the same LAN can point
-their guests at it directly. New-VM.ps1 picks a libvirt network in this
+their guests at it directly. New-GuestVM.ps1 picks a libvirt network in this
 order:
 
 1. `$env:YURUNA_EXTERNAL_NETWORK` if set.
@@ -34,7 +34,7 @@ order:
 
 ### Automatic provisioning
 
-`test/service/Start-CachingProxyServiceVM.ps1` auto-creates `yuruna-external`.
+`test/service/Start-CacheVM.ps1` auto-creates `yuruna-external`.
 On first invocation it:
 
 1. Resolves the host's default-route NIC (refuses Wi-Fi).
@@ -51,14 +51,14 @@ On first invocation it:
    (autostart on). A bridge that never got its uplink is rolled back
    instead of being handed to libvirt.
 
-The helper is idempotent -- re-running `Start-CachingProxyServiceVM.ps1`
+The helper is idempotent -- re-running `Start-CacheVM.ps1`
 once the bridge exists is a no-op for host networking, and a bridge
 that lost its LAN uplink is healed (or rebuilt from scratch). The
 bridge build causes a brief network outage (typically 1-5 s) while DHCP
 migrates the IP from the bare NIC onto the bridge; SSH sessions over
 the NIC reconnect once the lease arrives.
 
-Set `YURUNA_EXTERNAL_BRIDGE_SKIP=1` before `Start-CachingProxyServiceVM.ps1` if
+Set `YURUNA_EXTERNAL_BRIDGE_SKIP=1` before `Start-CacheVM.ps1` if
 you intend to keep the cache VM host-only (libvirt's NAT `default`
 network).
 
@@ -123,10 +123,10 @@ sudo netplan apply
 sudo ip link delete yuruna-br0
 ```
 
-If the cache is created without the bridge in place, New-VM.ps1 falls
+If the cache is created without the bridge in place, New-GuestVM.ps1 falls
 back to libvirt's NAT `default` network. The cache still works for
 guests on the same host, but remote LAN clients can't reach it at its
-libvirt IP without a host-side port forwarder (Start-CachingProxyServiceVM.ps1
+libvirt IP without a host-side port forwarder (Start-CacheVM.ps1
 sets one up automatically for ports 80 / 3000 / 9302 / 9400 / 3128 /
 3129).
 
@@ -148,7 +148,7 @@ The cache VM's `yuruna` password is persisted (so reboots and rebuilds
 keep the same credentials) at
 `test/status/runtime/yuruna-caching-proxy-service.yml` -- the same file written
 by the Hyper-V and macOS UTM caching-proxy-service hosts. This
-host-agnostic state is managed by `test/modules/Test.CachingProxyService.psm1`.
+host-agnostic state is managed by `test/modules/Test.CachingProxy.psm1`.
 
 ---
 
@@ -156,6 +156,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](../../../README.md)

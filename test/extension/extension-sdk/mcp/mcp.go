@@ -552,7 +552,7 @@ func FromRoute(h http.HandlerFunc, method, target string) func(context.Context, 
 // extraction to keep in step with it.
 //
 // pattern is the mux pattern including its method, e.g.
-// "GET /api/v1/images/{hostType}/{imageKey}". build returns the concrete target
+// "GET /api/v1/images/{hostPlatform}/{imageKey}". build returns the concrete target
 // and, for a mutating route, the body.
 func FromPattern(pattern string, h http.HandlerFunc, method string, build func(json.RawMessage) (string, []byte, error)) func(context.Context, json.RawMessage) (any, error) {
 	mux := http.NewServeMux()

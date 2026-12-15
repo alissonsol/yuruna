@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4232820e-f96a-47ea-863b-f94b73f9c76f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,14 +21,14 @@
 # the retry/recoverFromSnapshot split: https://yuruna.link/42d38664
 
 # Test.HostIO carries the Invoke-HostIOAction primitive that the
-# Send-Key / Send-Text / Send-Click dispatchers in Invoke-Sequence
-# delegate to; Test.SequenceAction provides Register-SequenceAction
+# Send-VMKey / Send-VMText / Send-VMClick dispatchers in Invoke-Sequence
+# delegate to; Test.Action provides Register-SequenceAction
 # itself. Both come in -Global so the registrations below are visible
 # to the engine without Invoke-Sequence having to re-import this
 # module's internals.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
-Import-Module (Join-Path $PSScriptRoot 'Test.SequenceAction.psm1') -Force -DisableNameChecking -Global
+Import-Module (Join-Path $PSScriptRoot 'Test.Action.psm1') -Force -DisableNameChecking -Global
 
 # Bind the shared, cross-module sequence failure-state. sshWaitReady writes
 # the installer-failure-pattern signal here; the engine (Invoke-Sequence)
@@ -336,14 +336,14 @@ function Get-NonzeroScriptExitSentinel {
 # the handler scope resolves it instead of an unexported engine function.
 Import-Module (Join-Path $PSScriptRoot 'Test.OcrMatch.psm1') -Force -Global
 
-# retry backs off between attempts via Get-PollDelay (jittered, capped). It
+# retry backs off between attempts via Get-PollDelayMs (jittered, capped). It
 # lives in Test.Backoff; import it -Global so the retry Handler below resolves
 # it by bare name. Test.Backoff is stateless, so a -Force reimport wipes nothing.
 Import-Module (Join-Path $PSScriptRoot 'Test.Backoff.psm1') -Force -Global
 
 # fetchAndExecute tells the guest which GitHub repo + commit to fall back to when
 # the host service is unreachable. Get-YurunaGitHubSource answers that from
-# the same place the New-VM seed does, so the typed and the baked coordinates can
+# the same place the New-YurunaVM seed does, so the typed and the baked coordinates can
 # never name different repositories.
 Import-Module (Join-Path -Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) -ChildPath 'automation' -AdditionalChildPath 'Yuruna.GitHubSource.psm1') -Force -Global
 
@@ -351,11 +351,13 @@ Import-Module (Join-Path -Path (Split-Path -Parent (Split-Path -Parent $PSScript
 # (waitForText, waitForAndEnter, passwdPrompt). Kept private to this module --
 # the engine never calls them.
 
-function Resolve-SequenceCharDelay {
+function Resolve-CharacterDelayMs {
     <#
     .SYNOPSIS
         Select an explicit per-step delay, including zero, or the context default.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
+        Justification = 'Ms specifies the unit of one duration.')]
     [OutputType([int])]
     param([Parameter(Mandatory)][hashtable]$Context)
     if ($null -ne $Context.Step.charDelayMs) { return [int]$Context.Step.charDelayMs }
@@ -458,12 +460,12 @@ function Invoke-SequenceColdPowerCycle {
     )
 
     $result = [ordered]@{
-        vmName = [string]$Context.VMName; hostType = [string]$Context.HostType
+        vmName = [string]$Context.VMName; hostPlatform = [string]$Context.HostPlatform
         phase = 'capability'; reasonCode = 'required-command-missing'; outcome = 'failed'
         requiredCommand = ''; initialState = 'unknown'; stoppedState = 'unknown'; runningState = 'unknown'
     }
     $Context.ColdPowerCycleResult = $result
-    $requiredCommand = @('Get-VMState', 'Stop-VMForce', 'Start-VM', 'Restart-VMConsole')
+    $requiredCommand = @('Get-VMState', 'Stop-YurunaVMForce', 'Start-YurunaVM', 'Restart-VMConsole')
     if ($BootInstallerMedia) { $requiredCommand += 'Set-VMInstallerMediaFirstBoot' }
     foreach ($commandName in $requiredCommand) {
         if (-not (Get-Command $commandName -ErrorAction SilentlyContinue)) { $result.requiredCommand = $commandName; return $false }
@@ -475,7 +477,7 @@ function Invoke-SequenceColdPowerCycle {
         if ($result.initialState -ne 'running') { return $false }
         if (Get-Command Close-GuestWebSession -ErrorAction SilentlyContinue) { [void](Close-GuestWebSession -VMName $Context.VMName -Reason 'vm-power-cycle') }
         $result.phase = 'stop-request'; $result.reasonCode = 'force-stop-failed'
-        if (-not (Stop-VMForce -VMName $Context.VMName -StopTimeoutSeconds 20 -Confirm:$false)) { return $false }
+        if (-not (Stop-YurunaVMForce -VMName $Context.VMName -StopTimeoutSeconds 20 -Confirm:$false)) { return $false }
         $result.phase = 'stopped-state'; $result.reasonCode = 'stop-unconfirmed'
         $result.stoppedState = [string](Get-VMState -VMName $Context.VMName)
         if ($result.stoppedState -ne 'stopped') { return $false }
@@ -483,7 +485,7 @@ function Invoke-SequenceColdPowerCycle {
         if ($BootInstallerMedia -and -not (Set-VMInstallerMediaFirstBoot -VMName $Context.VMName -Confirm:$false)) { return $false }
 
         $result.phase = 'start-request'; $result.reasonCode = 'start-failed'
-        $startResult = Start-VM -VMName $Context.VMName -Confirm:$false
+        $startResult = Start-YurunaVM -VMName $Context.VMName -Confirm:$false
         $startRecord = @($startResult) | Where-Object { $_ -is [System.Collections.IDictionary] } | Select-Object -Last 1
         if (-not $startRecord -or $startRecord.success -isnot [bool] -or -not $startRecord.success) { return $false }
         $result.phase = 'running-state'; $result.reasonCode = 'start-unconfirmed'
@@ -560,7 +562,7 @@ function Test-SequenceColdPowerCyclePolicy {
         }
     }
     if ($loginWaits -ne 1) { return $false }
-    foreach ($item in @($Step.stepsAfterVmRestart | Where-Object { $_ })) {
+    foreach ($item in @($Step.stepsAfterVMRestart | Where-Object { $_ })) {
         if ($item.sensitive) { return $false }
         if ([string]$item.action -eq 'waitForSeconds') {
             if ([double]$item.seconds -lt 0 -or [double]$item.seconds -gt 60) { return $false }
@@ -591,12 +593,12 @@ function Test-Arm64HyperVColdPowerCycleMode {
     [OutputType([bool])]
     param(
         [AllowEmptyString()][string]$Mode,
-        [AllowEmptyString()][string]$HostType,
+        [AllowEmptyString()][string]$HostPlatform,
         [System.Runtime.InteropServices.Architecture]$Architecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
     )
     return (
         $Mode -in @('arm64HyperVColdPowerCycle', 'arm64HyperVInstallerBoot') -and
-        $HostType -eq 'host.windows.hyper-v' -and
+        $HostPlatform -eq 'host.windows.hyper-v' -and
         $Architecture -eq [System.Runtime.InteropServices.Architecture]::Arm64
     )
 }
@@ -604,7 +606,7 @@ function Test-Arm64HyperVColdPowerCycleMode {
 # --- REGION: Verb registrations
 # Each Register-SequenceAction binds (Name -> Handler). Handlers
 # communicate with the engine via the $Context hashtable (Step, Vars,
-# VMName/GuestKey/HostType, per-cycle paths, engine defaults and
+# VMName/GuestKey/HostPlatform, per-cycle paths, engine defaults and
 # callbacks). Full field table: See docs/test-sequences.md, "Handler contract".
 
 # Send the optional Tab-navigation prefix a keyboard-input verb uses to reach the
@@ -617,7 +619,7 @@ function Send-TabNavigation {
     if ($tabCount -gt 0) {
         Write-Debug "      Sending $tabCount Tab(s) to reach the target element"
         for ($t = 0; $t -lt $tabCount; $t++) {
-            Test.SequenceEngine\Send-Key -HostType $Context.HostType -VMName $Context.VMName -KeyName 'Tab' | Out-Null
+            Test.SequenceEngine\Send-VMKey -HostPlatform $Context.HostPlatform -VMName $Context.VMName -KeyName 'Tab' | Out-Null
             Start-Sleep -Milliseconds 300
         }
         Start-Sleep -Milliseconds 500
@@ -635,7 +637,7 @@ function Invoke-TypeDrainEnter {
         [Parameter(Mandatory)][string]$Activity,
         [switch]$ShellEscape
     )
-    $ok = Test.SequenceEngine\Send-Text -HostType $Context.HostType -VMName $Context.VMName -Text $Text -CharDelayMs $CharDelayMs -ShellEscape:$ShellEscape
+    $ok = Test.SequenceEngine\Send-VMText -HostPlatform $Context.HostPlatform -VMName $Context.VMName -Text $Text -CharDelayMs $CharDelayMs -ShellEscape:$ShellEscape
     if ($ok -eq $false) { return $false }
     $delaySecsInt = [int][math]::Ceiling($DelaySeconds)
     for ($r = $delaySecsInt; $r -gt 0; $r--) {
@@ -645,7 +647,7 @@ function Invoke-TypeDrainEnter {
     }
     Write-ProgressTick -Activity $Activity -Completed
     Start-Sleep -Milliseconds 800
-    return [bool](Test.SequenceEngine\Send-Key -HostType $Context.HostType -VMName $Context.VMName -KeyName 'Enter')
+    return [bool](Test.SequenceEngine\Send-VMKey -HostPlatform $Context.HostPlatform -VMName $Context.VMName -KeyName 'Enter')
 }
 
 function Invoke-BlindAnswer {
@@ -723,7 +725,7 @@ function Invoke-BlindAnswer {
     $baselineText = [string]$verdict.ConsoleText
     Send-TabNavigation -Context $Context
     $delaySeconds = ($null -ne $Context.Step.delaySeconds) ? [double]$Context.Step.delaySeconds : 2
-    $charDelay    = (Resolve-SequenceCharDelay -Context $Context)
+    $charDelay    = (Resolve-CharacterDelayMs -Context $Context)
     if (-not (Invoke-TypeDrainEnter -Context $Context -Text $text -DelaySeconds $delaySeconds -CharDelayMs $charDelay -Activity 'waitForAndEnter' -ShellEscape)) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_99bfd6c66d50c714')
         return $false
@@ -735,11 +737,11 @@ function Invoke-BlindAnswer {
         $confirmPatterns = Expand-SequencePatternList -Raw $rawConfirm -Vars $Context.Vars -ExpandVariable $Context.ExpandVariable
     }
     $confirmed = if ($confirmPatterns.Count -gt 0) {
-        [bool](Wait-ForText -HostType $Context.HostType -VMName $Context.VMName -Pattern $confirmPatterns `
+        [bool](Wait-ForText -HostPlatform $Context.HostPlatform -VMName $Context.VMName -Pattern $confirmPatterns `
             -NoSegmentMatch:($Context.Step.noSegmentMatch -eq $true) `
             -TimeoutSeconds $confirmSeconds -PollSeconds ($Context.Step.pollSeconds ? [int]$Context.Step.pollSeconds : $Context.DefaultPollSeconds))
     } else {
-        [bool](Wait-ForConsoleChange -HostType $Context.HostType -VMName $Context.VMName `
+        [bool](Wait-ForConsoleChange -HostPlatform $Context.HostPlatform -VMName $Context.VMName `
             -BaselineText $baselineText -TimeoutSeconds $confirmSeconds)
     }
     if ($confirmed) {
@@ -780,7 +782,7 @@ Register-SequenceAction -Name 'waitForSeconds' -ReplaySafety 'observe' -HostIORe
         return $true
     }
 
-Register-SequenceAction -Name 'pressKey' -ReplaySafety 'input' -HostIORequirement @('Send-Key') -OcrRequired $false `
+Register-SequenceAction -Name 'pressKey' -ReplaySafety 'input' -HostIORequirement @('Send-VMKey') -OcrRequired $false `
     -FailureClass 'host_io_blocked' -Severity 'soft' -SuggestedRecoveries @('retry_immediately') `
     -Description (Format-YurunaOperatorMessage -Key 'runner.operator_9adf9c3e3080cfe9') `
     -FailureLabel { param($c) "pressKey: $($c.Step.name)" } `
@@ -788,7 +790,7 @@ Register-SequenceAction -Name 'pressKey' -ReplaySafety 'input' -HostIORequiremen
         param([hashtable]$c)
         $keyName = $c.Step.name
         Write-Debug "      Sending key '$keyName'..."
-        return [bool](Test.SequenceEngine\Send-Key -HostType $c.HostType -VMName $c.VMName -KeyName $keyName)
+        return [bool](Test.SequenceEngine\Send-VMKey -HostPlatform $c.HostPlatform -VMName $c.VMName -KeyName $keyName)
     }
 
 # --- REGION: Test-SequenceCpuClockApplicable
@@ -799,7 +801,7 @@ function Test-SequenceCpuClockApplicable {
     #>
     [OutputType([bool])]
     param([Parameter(Mandatory)][hashtable]$Context)
-    return ($Context.HostType -eq 'host.windows.hyper-v' -and $Context.GuestKey -match '^guest\.(ubuntu|amazon|debian|fedora|alpine)' -and
+    return ($Context.HostPlatform -eq 'host.windows.hyper-v' -and $Context.GuestKey -match '^guest\.(ubuntu|amazon|debian|fedora|alpine)' -and
         [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq [Runtime.InteropServices.Architecture]::Arm64)
 }
 
@@ -866,7 +868,7 @@ function Set-GuestSilenceMarker {
     $now = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
     $script:Fail.FirstGuestSilenceUtc = $now
     $script:Fail.FirstGuestSilenceSource = $Source
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.mf99bdf2253' -Arguments @{ vMName = "$($Context.VMName)"; sinceUtc = "$now"; source = "$Source" }) -InformationAction Continue
+    Write-Information (Format-YurunaOperatorMessage -Key 'runner.mf99bdf2253' -Arguments @{ vmName = "$($Context.VMName)"; sinceUtc = "$now"; source = "$Source" }) -InformationAction Continue
     if (Get-Command Send-YurunaDegradation -ErrorAction SilentlyContinue) {
         Send-YurunaDegradation -Dependency 'guest-responsiveness' -Primary $Source -Fallback 'evidence-only' `
             -Reason "guest '$($Context.VMName)' stopped answering ($Source)" -Severity soft
@@ -980,7 +982,7 @@ function Wait-VMStopped {
 # What a stopped-wait leaves behind when it gives up: the frame and OCR text
 # of the console at that moment, the host sampler's livelock verdict, the
 # observed state and the time waited, all on the failure record, plus the
-# first-silence marker. Called by stopVm and startVm. A wait for an install's
+# first-silence marker. Called by stopVM and startVM. A wait for an install's
 # own power-off says so on the record and sets no silence marker: an installer
 # still drawing its own screen has not stopped answering.
 function Save-VMNotStoppedEvidence {
@@ -1009,7 +1011,7 @@ function Save-VMNotStoppedEvidence {
         action         = $Action
     }
     if ($InstallPowerOff) { $script:Fail.StepVmNotStopped.installPowerOff = $true }
-    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.m1ff7f8f2d1' -Arguments @{ action = "$Action"; vMName = "$($Context.VMName)"; observedState = "$($Wait.ObservedState)"; waitedSeconds = "$($Wait.WaitedSeconds)" })
+    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.m1ff7f8f2d1' -Arguments @{ action = "$Action"; vmName = "$($Context.VMName)"; observedState = "$($Wait.ObservedState)"; waitedSeconds = "$($Wait.WaitedSeconds)" })
     if (-not $InstallPowerOff) {
         [void](Set-GuestSilenceMarker -Context $Context -Source "${Action}: shutdown request ignored")
     }
@@ -1020,13 +1022,13 @@ function Save-VMNotStoppedEvidence {
 # behind; with forceOnTimeout the step then turns the VM off and the cycle
 # continues in a degraded mode, which the event stream and the first-silence
 # marker both record.
-Register-SequenceAction -Name 'stopVm' -ReplaySafety 'state-changing' -HostIORequirement @() -OcrRequired $false `
+Register-SequenceAction -Name 'stopVM' -ReplaySafety 'state-changing' -HostIORequirement @() -OcrRequired $false `
     -FailureClass 'wait_timeout' -Severity 'hard' -SuggestedRecoveries @('retry_with_backoff', 'pause_and_inspect') `
     -Description (Format-YurunaOperatorMessage -Key 'runner.ma32a33811f') `
-    -FailureLabel { param($c) "stopVm: `"$($c.VMName)`"" } `
+    -FailureLabel { param($c) "stopVM: `"$($c.VMName)`"" } `
     -Handler {
         param([hashtable]$c)
-        foreach ($commandName in @('Get-VMState', 'Stop-VM')) {
+        foreach ($commandName in @('Get-VMState', 'Stop-YurunaVM')) {
             if (-not (Get-Command $commandName -ErrorAction SilentlyContinue)) { return $false }
         }
         if (Get-Command Close-GuestWebSession -ErrorAction SilentlyContinue) { [void](Close-GuestWebSession -VMName $c.VMName -Reason 'vm-stop') }
@@ -1043,32 +1045,32 @@ Register-SequenceAction -Name 'stopVm' -ReplaySafety 'state-changing' -HostIOReq
         if ($state -ne 'running') { return $false }
         [void](Save-GuestConsoleFrame -Context $c -Label 'before shutdown request')
         $requestedAt = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
-        Write-Information (Format-YurunaOperatorMessage -Key 'runner.mc7190c5d2b' -Arguments @{ vMName = "$($c.VMName)"; timeoutSeconds = "$timeoutSeconds" }) -InformationAction Continue
+        Write-Information (Format-YurunaOperatorMessage -Key 'runner.mc7190c5d2b' -Arguments @{ vmName = "$($c.VMName)"; timeoutSeconds = "$timeoutSeconds" }) -InformationAction Continue
         # A short driver-side wait: the request itself is asynchronous on every
         # provider, and the polling loop below owns the deadline so frames can
         # be captured while the guest decides. -NoForce keeps the driver from
         # turning the VM off on its own; the force path below records why.
         try {
-            [void](Stop-VM -VMName $c.VMName -ShutdownTimeoutSeconds 5 -NoForce -Confirm:$false)
+            [void](Stop-YurunaVM -VMName $c.VMName -ShutdownTimeoutSeconds 5 -NoForce -Confirm:$false)
         } catch {
             if ($_.Exception.Message -like 'YurunaCycleRestart:*') { throw }
-            Write-Verbose "      stopVm: shutdown request failed: $($_.Exception.Message)"
+            Write-Verbose "      stopVM: shutdown request failed: $($_.Exception.Message)"
         }
         $wait = Wait-VMStopped -Context $c -TimeoutSeconds $timeoutSeconds -FrameIntervalSeconds $frameInterval
         if ($wait.Stopped) { return $true }
-        Save-VMNotStoppedEvidence -Context $c -Wait $wait -Action 'stopVm' -RequestedAtUtc $requestedAt
+        Save-VMNotStoppedEvidence -Context $c -Wait $wait -Action 'stopVM' -RequestedAtUtc $requestedAt
         if (-not $forceOnTimeout) { return $false }
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.mb985d466db' -Arguments @{ vMName = "$($c.VMName)"; waitedSeconds = "$($wait.WaitedSeconds)" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.mb985d466db' -Arguments @{ vmName = "$($c.VMName)"; waitedSeconds = "$($wait.WaitedSeconds)" })
         if (Get-Command Send-YurunaDegradation -ErrorAction SilentlyContinue) {
             Send-YurunaDegradation -Dependency 'guest-shutdown' -Primary 'guest-honored-shutdown' -Fallback 'host-forced-off' `
                 -Reason "'$($c.VMName)' still $($wait.ObservedState) after $($wait.WaitedSeconds)s" -Severity soft
         }
         $forced = $false
         try {
-            if (Get-Command Stop-VMForce -ErrorAction SilentlyContinue) {
-                $forced = [bool](Stop-VMForce -VMName $c.VMName -StopTimeoutSeconds 20 -Confirm:$false)
+            if (Get-Command Stop-YurunaVMForce -ErrorAction SilentlyContinue) {
+                $forced = [bool](Stop-YurunaVMForce -VMName $c.VMName -StopTimeoutSeconds 20 -Confirm:$false)
             } else {
-                $forced = [bool](Stop-VM -VMName $c.VMName -Force -Confirm:$false)
+                $forced = [bool](Stop-YurunaVM -VMName $c.VMName -Force -Confirm:$false)
             }
         } catch {
             if ($_.Exception.Message -like 'YurunaCycleRestart:*') { throw }
@@ -1081,17 +1083,17 @@ Register-SequenceAction -Name 'stopVm' -ReplaySafety 'state-changing' -HostIOReq
             $script:Fail.StepVmNotStopped = $null
             return $true
         }
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.maa7a51f878' -Arguments @{ vMName = "$($c.VMName)" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.maa7a51f878' -Arguments @{ vmName = "$($c.VMName)" })
         return $false
     }
-Register-SequenceAction -Name 'startVm' -ReplaySafety 'state-changing' -HostIORequirement @() -OcrRequired $false `
+Register-SequenceAction -Name 'startVM' -ReplaySafety 'state-changing' -HostIORequirement @() -OcrRequired $false `
     -FailureClass 'provisioning_failure' -Severity 'hard' -SuggestedRecoveries @('retry_immediately') `
     -Description (Format-YurunaOperatorMessage -Key 'host.operator_5115fc3aa0fb34ef') `
-    -FailureLabel { param($c) "startVm: `"$($c.VMName)`"" } `
+    -FailureLabel { param($c) "startVM: `"$($c.VMName)`"" } `
     -Handler {
         param([hashtable]$c)
         if (-not (Get-Command Get-VMState -ErrorAction SilentlyContinue) -or
-            -not (Get-Command Start-VM -ErrorAction SilentlyContinue)) {
+            -not (Get-Command Start-YurunaVM -ErrorAction SilentlyContinue)) {
             return $false
         }
         if (Get-Command Close-GuestWebSession -ErrorAction SilentlyContinue) { [void](Close-GuestWebSession -VMName $c.VMName -Reason 'vm-stop') }
@@ -1119,12 +1121,12 @@ Register-SequenceAction -Name 'startVm' -ReplaySafety 'state-changing' -HostIORe
                     -OcrText ([string]$wait.Frame.Text) -Pattern $failurePatterns
                 Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_5eefabfaa35c260f' -Arguments @{ matchedPattern = "$($wait.MatchedFailurePattern)" })
             } elseif ($wait.ObservedState -ne 'absent') {
-                Save-VMNotStoppedEvidence -Context $c -Wait $wait -Action 'startVm' -RequestedAtUtc $requestedAt -InstallPowerOff:$installPowerOff
+                Save-VMNotStoppedEvidence -Context $c -Wait $wait -Action 'startVM' -RequestedAtUtc $requestedAt -InstallPowerOff:$installPowerOff
             }
             return $false
         }
 
-        if ($c.HostType -eq 'host.windows.hyper-v' -and $null -ne $c.Step.arm64HyperVProcessorCount) {
+        if ($c.HostPlatform -eq 'host.windows.hyper-v' -and $null -ne $c.Step.arm64HyperVProcessorCount) {
             $processorCount = 0
             $processorCountText = & $c.ExpandVariable $c.Step.arm64HyperVProcessorCount $c.Vars
             if (-not [int]::TryParse([string]$processorCountText, [ref]$processorCount) -or $processorCount -lt 1) {
@@ -1146,7 +1148,7 @@ Register-SequenceAction -Name 'startVm' -ReplaySafety 'state-changing' -HostIORe
         }
 
         try {
-            $startResult = Start-VM -VMName $c.VMName -Confirm:$false
+            $startResult = Start-YurunaVM -VMName $c.VMName -Confirm:$false
             $startRecord = @($startResult) | Where-Object { $_ -is [System.Collections.IDictionary] } | Select-Object -Last 1
             if (-not $startRecord -or -not $startRecord.success) { return $false }
         } catch {
@@ -1213,7 +1215,7 @@ Register-SequenceAction -Name 'breakpoint' -ReplaySafety 'observe' -HostIORequir
         $breakDoc = [ordered]@{
             guestKey   = $c.GuestKey
             vmName     = $c.VMName
-            hostType   = $c.HostType
+            hostPlatform   = $c.HostPlatform
             stepNum    = [int]$c.StepNum
             stepCount  = [int]$c.StepCount
             snapshotId = $breakSnapshotID
@@ -1247,7 +1249,7 @@ Register-SequenceAction -Name 'breakpoint' -ReplaySafety 'observe' -HostIORequir
         }
         & $c.WriteCurrentAction "[$($c.StepNum)/$($c.StepCount)] breakpoint (waiting for operator: $markerName)"
         $resumedVia = 'marker-delete'
-        # Fixed short poll interval (250 ms) instead of Get-PollDelay's
+        # Fixed short poll interval (250 ms) instead of Get-PollDelayMs's
         # exponential backoff. An operator clicking Continue in the UI
         # expects sub-second feedback; that backoff caps at 59 s after a
         # handful of iterations, so a click could sit unread for nearly a
@@ -1313,9 +1315,9 @@ Register-SequenceAction -Name 'breakpoint' -ReplaySafety 'observe' -HostIORequir
                         catch { $null = $_ }
                     }
                     if (-not $snapPresent) {
-                        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_92f1247570b3216b' -Arguments @{ breakSnapshotId = "$breakSnapshotID"; vMName = "$($c.VMName)" }) -InformationAction Continue
+                        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_92f1247570b3216b' -Arguments @{ breakSnapshotId = "$breakSnapshotID"; vmName = "$($c.VMName)" }) -InformationAction Continue
                     } else {
-                        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_62b042de6133ae7f' -Arguments @{ breakSnapshotId = "$breakSnapshotID"; vMName = "$($c.VMName)" }) -InformationAction Continue
+                        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_62b042de6133ae7f' -Arguments @{ breakSnapshotId = "$breakSnapshotID"; vmName = "$($c.VMName)" }) -InformationAction Continue
                         if (-not (Restore-SequenceSnapshot -c $c -snapID $breakSnapshotID -HandlerName 'breakpoint')) { return $false }
                     }
                 }
@@ -1362,7 +1364,7 @@ Register-SequenceAction -Name 'saveDiskSnapshot' -ReplaySafety 'state-changing' 
         try { $ok = [bool](Save-VMDiskSnapshot -VMName $c.VMName -ID $snapID -Confirm:$false) }
         catch {
             # YurunaCycleRestart is a control-flow marker -- re-throw so
-            # the cycle-level handler in Invoke-TestRunnerInnerLoop consumes
+            # the cycle-level handler in Invoke-InnerRunner consumes
             # control.cycle-restart; otherwise the warning + return $false
             # turns the marker into a soft step failure and the flag
             # re-fires on every subsequent sequence.
@@ -1370,7 +1372,7 @@ Register-SequenceAction -Name 'saveDiskSnapshot' -ReplaySafety 'state-changing' 
             Write-Warning "      saveDiskSnapshot: $($_.Exception.Message)"; return $false
         }
         if ($ok -and $c.VMName -ne $snapID) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_7db15dd3eb273c11' -Arguments @{ vMName = "$($c.VMName)"; snapId = "$snapID" }) -InformationAction Continue
+            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_7db15dd3eb273c11' -Arguments @{ vmName = "$($c.VMName)"; snapId = "$snapID" }) -InformationAction Continue
             # The guest keeps its SSH host keys under the new name.
             if (Get-Command Move-GuestHostKeyPin -ErrorAction SilentlyContinue) { Move-GuestHostKeyPin -VMName $c.VMName -NewVMName $snapID -Confirm:$false }
             $c.NewVMName = $snapID
@@ -1384,7 +1386,7 @@ Register-SequenceAction -Name 'saveDiskSnapshot' -ReplaySafety 'state-changing' 
         # restore time).
         if ($ok -and (Get-Command Write-SnapshotManifest -ErrorAction SilentlyContinue)) {
             $effectiveVM = if ($c.NewVMName) { $c.NewVMName } else { $c.VMName }
-            $manifestPath = Write-SnapshotManifest -VMName $effectiveVM -SnapshotID $snapID -HostType $c.HostType -Extra $manifestExtra -Confirm:$false
+            $manifestPath = Write-SnapshotManifest -VMName $effectiveVM -SnapshotID $snapID -HostPlatform $c.HostPlatform -Extra $manifestExtra -Confirm:$false
             if ($c.SnapshotPolicy -and -not $manifestPath) {
                 Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_46640d933a23cb0d')
                 return $false
@@ -1424,7 +1426,7 @@ function Restore-SequenceSnapshot {
                 Import-Module (Join-Path $PSScriptRoot 'Test.SnapshotManifest.psm1') -DisableNameChecking -Global
                 $identity = Get-SnapshotSourceIdentity -RepoRoot $c.RepoRoot -GuestKey $c.GuestKey `
                     -Policy $c.SnapshotPolicy -Variables $c.Vars
-                $reuse = Test-SnapshotReusePolicy -VMName $c.VMName -SnapshotID $snapID -HostType $c.HostType `
+                $reuse = Test-SnapshotReusePolicy -VMName $c.VMName -SnapshotID $snapID -HostPlatform $c.HostPlatform `
                     -Policy $c.SnapshotPolicy -SourceIdentity $identity
                 if ($reuse.Status -ne 'reusable') { throw $reuse.Reason }
             } catch {
@@ -1457,7 +1459,7 @@ function Restore-SequenceSnapshot {
                 $snapExists = $true
             }
             if (-not $snapExists) {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_27c75a0e1cc7f8d9' -Arguments @{ snapId = "$snapID"; vMName = "$($c.VMName)" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_27c75a0e1cc7f8d9' -Arguments @{ snapId = "$snapID"; vmName = "$($c.VMName)" })
                 Send-CycleEventSafely -EventRecord @{
                     timestamp    = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
                     event        = 'snapshot_missing'
@@ -1472,15 +1474,15 @@ function Restore-SequenceSnapshot {
         }
         # Manifest identity check. The existence check above proves
         # the hypervisor knows the snapshot id; the manifest check proves
-        # YURUNA wrote it (vmName + snapshotId + hostType all match what
+        # YURUNA wrote it (vmName + snapshotId + hostPlatform all match what
         # we're about to restore from). A missing manifest is warn-only
         # (snapshots taken before manifests were introduced don't have
         # one); a manifest whose fields disagree with the call is a hard
         # refuse.
         if (Get-Command Test-SnapshotManifestMatch -ErrorAction SilentlyContinue) {
-            $check = Test-SnapshotManifestMatch -VMName $c.VMName -SnapshotID $snapID -HostType $c.HostType
+            $check = Test-SnapshotManifestMatch -VMName $c.VMName -SnapshotID $snapID -HostPlatform $c.HostPlatform
             if ($check.Status -eq 'mismatch') {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_93d6b96984f8145c' -Arguments @{ snapId = "$snapID"; vMName = "$($c.VMName)"; join = "$($check.Violations -join '; ')" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_93d6b96984f8145c' -Arguments @{ snapId = "$snapID"; vmName = "$($c.VMName)"; join = "$($check.Violations -join '; ')" })
                 Send-CycleEventSafely -EventRecord @{
                     timestamp    = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
                     event        = 'snapshot_manifest_mismatch'
@@ -1493,7 +1495,7 @@ function Restore-SequenceSnapshot {
                 }
                 return $false
             } elseif ($check.Status -eq 'missing') {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_bb0c0f58e4cfceea' -Arguments @{ snapId = "$snapID"; vMName = "$($c.VMName)" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_bb0c0f58e4cfceea' -Arguments @{ snapId = "$snapID"; vmName = "$($c.VMName)" })
                 Send-CycleEventSafely -EventRecord @{
                     timestamp  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
                     event      = 'snapshot_manifest_missing'
@@ -1513,13 +1515,13 @@ function Restore-SequenceSnapshot {
             Write-Warning "      loadDiskSnapshot: $($_.Exception.Message)"; return $false
         }
         if (-not $ok) { return $false }
-        if (-not (Get-Command Start-VM -ErrorAction SilentlyContinue)) {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_ebc4e292986adc76' -Arguments @{ vMName = "$($c.VMName)" })
+        if (-not (Get-Command Start-YurunaVM -ErrorAction SilentlyContinue)) {
+            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_ebc4e292986adc76' -Arguments @{ vmName = "$($c.VMName)" })
             return $false
         }
         Write-Debug "      Starting $($c.VMName) after snapshot restore"
         try {
-            $startRes = Start-VM -VMName $c.VMName -Confirm:$false
+            $startRes = Start-YurunaVM -VMName $c.VMName -Confirm:$false
             # Take the LAST status record rather than testing $startRes itself.
             # A driver that writes progress to the success stream returns an
             # Object[] with the record at the end, and `$startRes -is
@@ -1529,7 +1531,7 @@ function Restore-SequenceSnapshot {
             # timeout against a powered-off VM.
             $startRec = @($startRes) | Where-Object { $_ -is [System.Collections.IDictionary] } | Select-Object -Last 1
             if (-not $startRec) {
-                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_dc191ba5b61b338b' -Arguments @{ vMName = "$($c.VMName)" })
+                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_dc191ba5b61b338b' -Arguments @{ vmName = "$($c.VMName)" })
                 return $false
             }
             if (-not $startRec.success) {
@@ -1651,19 +1653,19 @@ Register-SequenceAction -Name 'callExtension' -ReplaySafety 'state-changing' -Ho
         catch { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_784ff212589ae772' -Arguments @{ callArea = "$callArea"; callMethod = "$callMethod"; message = "$($_.Exception.Message)" }); return $false }
     }
 
-Register-SequenceAction -Name 'inputText' -ReplaySafety 'input' -HostIORequirement @('Send-Text') -OcrRequired $false `
+Register-SequenceAction -Name 'inputText' -ReplaySafety 'input' -HostIORequirement @('Send-VMText') -OcrRequired $false `
     -FailureClass 'host_io_blocked' -Severity 'soft' -SuggestedRecoveries @('retry_immediately') `
     -Description (Format-YurunaOperatorMessage -Key 'runner.operator_121cac02691001a9') `
     -Handler {
         param([hashtable]$c)
         $text = & $c.ExpandVariable $c.Step.text $c.Vars
         $masked = ($c.Step.sensitive -and -not $c.ShowSensitive) ? '***' : $text
-        $charDelay = (Resolve-SequenceCharDelay -Context $c)
+        $charDelay = (Resolve-CharacterDelayMs -Context $c)
         Write-Debug "      Typing: '$masked' (charDelay=${charDelay}ms)"
-        return [bool](Test.SequenceEngine\Send-Text -HostType $c.HostType -VMName $c.VMName -Text $text -CharDelayMs $charDelay -ShellEscape)
+        return [bool](Test.SequenceEngine\Send-VMText -HostPlatform $c.HostPlatform -VMName $c.VMName -Text $text -CharDelayMs $charDelay -ShellEscape)
     }
 
-Register-SequenceAction -Name 'typeTextAndPressEnter' -ReplaySafety 'input' -HostIORequirement @('Send-Text', 'Send-Key') -OcrRequired $false `
+Register-SequenceAction -Name 'typeTextAndPressEnter' -ReplaySafety 'input' -HostIORequirement @('Send-VMText', 'Send-VMKey') -OcrRequired $false `
     -FailureClass 'host_io_blocked' -Severity 'soft' -SuggestedRecoveries @('retry_immediately') `
     -Description (Format-YurunaOperatorMessage -Key 'runner.operator_dd0c755911af00a8') `
     -FailureLabel { param($c) [string]$c.Step.action } `
@@ -1672,7 +1674,7 @@ Register-SequenceAction -Name 'typeTextAndPressEnter' -ReplaySafety 'input' -Hos
         $text = & $c.ExpandVariable $c.Step.text $c.Vars
         $masked = ($c.Step.sensitive -and -not $c.ShowSensitive) ? '***' : $text
         $delaySeconds = ($null -ne $c.Step.delaySeconds) ? [double]$c.Step.delaySeconds : 2
-        $charDelay = (Resolve-SequenceCharDelay -Context $c)
+        $charDelay = (Resolve-CharacterDelayMs -Context $c)
         Write-Debug "      Typing: '$masked' + Enter (charDelay=${charDelay}ms, delay ${delaySeconds}s)"
         # acknowledgeWithinSeconds: a typed command is only known to have reached
         # the guest when its console changes. The host reports keystrokes as
@@ -1691,12 +1693,12 @@ Register-SequenceAction -Name 'typeTextAndPressEnter' -ReplaySafety 'input' -Hos
             if ($after -and (Test-GuestConsoleFrameChanged -Before $before -After $after)) { return $true }
         } while ([DateTime]::UtcNow -lt $deadline)
         $script:Fail.StepInputLost = $true
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.m38857d4ae5' -Arguments @{ action = 'typeTextAndPressEnter'; vMName = "$($c.VMName)"; seconds = "$ackSeconds" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.m38857d4ae5' -Arguments @{ action = 'typeTextAndPressEnter'; vmName = "$($c.VMName)"; seconds = "$ackSeconds" })
         [void](Set-GuestSilenceMarker -Context $c -Source 'typeTextAndPressEnter: console did not acknowledge typed input')
         return $false
     }
 
-Register-SequenceAction -Name 'networkRelease' -ReplaySafety 'state-changing' -HostIORequirement @('Send-Text', 'Send-Key') -OcrRequired $false `
+Register-SequenceAction -Name 'networkRelease' -ReplaySafety 'state-changing' -HostIORequirement @('Send-VMText', 'Send-VMKey') -OcrRequired $false `
     -FailureClass 'host_io_blocked' -Severity 'soft' -SuggestedRecoveries @('retry_immediately') `
     -Description (Format-YurunaOperatorMessage -Key 'runner.operator_806d3ca199c6f400') `
     -FailureLabel { param($c) "networkRelease: $($c.GuestKey)" } `
@@ -1713,12 +1715,12 @@ Register-SequenceAction -Name 'networkRelease' -ReplaySafety 'state-changing' -H
             $cmd = $c.Step.text `
                 ? (& $c.ExpandVariable $c.Step.text $c.Vars) `
                 : 'bash /usr/local/lib/yuruna/yuruna-network.sh release'
-            $charDelay = (Resolve-SequenceCharDelay -Context $c)
+            $charDelay = (Resolve-CharacterDelayMs -Context $c)
             Write-Debug "      networkRelease: typing '$cmd' + Enter"
-            $ok = Test.SequenceEngine\Send-Text -HostType $c.HostType -VMName $c.VMName -Text $cmd -CharDelayMs $charDelay -ShellEscape
+            $ok = Test.SequenceEngine\Send-VMText -HostPlatform $c.HostPlatform -VMName $c.VMName -Text $cmd -CharDelayMs $charDelay -ShellEscape
             if ($ok -eq $false) { return $false }
             Start-Sleep -Milliseconds 800
-            return [bool](Test.SequenceEngine\Send-Key -HostType $c.HostType -VMName $c.VMName -KeyName 'Enter')
+            return [bool](Test.SequenceEngine\Send-VMKey -HostPlatform $c.HostPlatform -VMName $c.VMName -KeyName 'Enter')
         }
         # Windows guests have no release path yet: the equivalent
         # (`ipconfig /release`) is unwired, so this stays a warned no-op.
@@ -1744,7 +1746,7 @@ Register-SequenceAction -Name 'waitForText' -ReplaySafety 'observe' -HostIORequi
         $livelockExit = $p.livelockExit
         $patternDisplay = $p.patterns -join "' | '"
         Write-Debug "      Watching screen for: '$patternDisplay' (timeout: $($p.timeout)s$(if ($p.fresh) { ', freshMatch' })$(if ($p.sinceStepStart) { ', sinceStepStart' })$(if ($p.expectBlankConsole) { ', expectBlankConsole' })$(if ($p.failurePatterns.Count) { ", $($p.failurePatterns.Count) failurePatterns" }))"
-        return [bool](Wait-ForText -HostType $c.HostType -VMName $c.VMName -Pattern $p.patterns `
+        return [bool](Wait-ForText -HostPlatform $c.HostPlatform -VMName $c.VMName -Pattern $p.patterns `
             -TimeoutSeconds $p.timeout -PollSeconds $p.poll -FreshMatch $p.fresh `
             -FreshMatchTailLines $p.tailLines -SinceStepStart:$p.sinceStepStart `
             -NoSegmentMatch:$p.noSegmentMatch -FailurePattern $p.failurePatterns `
@@ -1753,7 +1755,7 @@ Register-SequenceAction -Name 'waitForText' -ReplaySafety 'observe' -HostIORequi
 
 # Replay-safe despite sending a key: the nudge is a redraw Enter chosen because
 # repeating it changes nothing, and the verb is built to send it on a timer.
-Register-SequenceAction -Name 'waitForTextWithNudge' -ReplaySafety 'observe' -HostIORequirement @('Send-Key') -OcrRequired $true `
+Register-SequenceAction -Name 'waitForTextWithNudge' -ReplaySafety 'observe' -HostIORequirement @('Send-VMKey') -OcrRequired $true `
     -FailureClass 'ocr_timeout' -Severity 'hard' -SuggestedRecoveries @('restart_from_snapshot','pause_and_inspect') `
     -UsesWaitSignals $true -CapturesOwnFailureScreenshot $true `
     -Description (Format-YurunaOperatorMessage -Key 'runner.operator_aedd181e3f9cf9c0') `
@@ -1773,7 +1775,7 @@ Register-SequenceAction -Name 'waitForTextWithNudge' -ReplaySafety 'observe' -Ho
         $livelockExit = $p.livelockExit
         $patternDisplay = $p.patterns -join "' | '"
         Write-Debug "      Watching screen for: '$patternDisplay' (timeout: $($p.timeout)s, nudge '$nudgeKey' every ${nudgeInterval}s$(if ($p.fresh) { ', freshMatch' })$(if ($p.sinceStepStart) { ', sinceStepStart' })$(if ($p.expectBlankConsole) { ', expectBlankConsole' })$(if ($p.failurePatterns.Count) { ", $($p.failurePatterns.Count) failurePatterns" }))"
-        return [bool](Wait-ForText -HostType $c.HostType -VMName $c.VMName -Pattern $p.patterns `
+        return [bool](Wait-ForText -HostPlatform $c.HostPlatform -VMName $c.VMName -Pattern $p.patterns `
             -TimeoutSeconds $p.timeout -PollSeconds $p.poll -FreshMatch $p.fresh `
             -FreshMatchTailLines $p.tailLines -SinceStepStart:$p.sinceStepStart `
             -NoSegmentMatch:$p.noSegmentMatch -FailurePattern $p.failurePatterns `
@@ -1781,7 +1783,7 @@ Register-SequenceAction -Name 'waitForTextWithNudge' -ReplaySafety 'observe' -Ho
             -NudgeKey $nudgeKey -NudgeIntervalSeconds $nudgeInterval @livelockExit)
     }
 
-Register-SequenceAction -Name 'waitForAndEnter' -ReplaySafety 'input' -HostIORequirement @('Send-Text', 'Send-Key') -OcrRequired $true `
+Register-SequenceAction -Name 'waitForAndEnter' -ReplaySafety 'input' -HostIORequirement @('Send-VMText', 'Send-VMKey') -OcrRequired $true `
     -FailureClass 'ocr_timeout' -Severity 'hard' -SuggestedRecoveries @('restart_from_snapshot','pause_and_inspect') `
     -UsesWaitSignals $true -CapturesOwnFailureScreenshot $true `
     -Description (Format-YurunaOperatorMessage -Key 'runner.operator_64d18932f8504050') `
@@ -1810,7 +1812,7 @@ Register-SequenceAction -Name 'waitForAndEnter' -ReplaySafety 'input' -HostIOReq
             $livelockExit = $livelockExit.Clone()
             $livelockExit['GuestLivelockSinceUtc'] = $waitStartUtc
         }
-        $ok = Wait-ForText -HostType $c.HostType -VMName $c.VMName -Pattern $p.patterns `
+        $ok = Wait-ForText -HostPlatform $c.HostPlatform -VMName $c.VMName -Pattern $p.patterns `
             -TimeoutSeconds $firstWindow -PollSeconds $p.poll -FreshMatch $p.fresh `
             -FreshMatchTailLines $p.tailLines -SinceStepStart:$p.sinceStepStart `
             -NoSegmentMatch:$p.noSegmentMatch -FailurePattern $p.failurePatterns @livelockExit
@@ -1839,7 +1841,7 @@ Register-SequenceAction -Name 'waitForAndEnter' -ReplaySafety 'input' -HostIOReq
             $remaining = $p.timeout - [int]([DateTime]::UtcNow - $waitStartUtc).TotalSeconds
             if ($remaining -gt 0) {
                 Write-Debug "      Resuming the wait for '$patternDisplay' (${remaining}s left of $($p.timeout)s)"
-                $ok = Wait-ForText -HostType $c.HostType -VMName $c.VMName -Pattern $p.patterns `
+                $ok = Wait-ForText -HostPlatform $c.HostPlatform -VMName $c.VMName -Pattern $p.patterns `
                     -TimeoutSeconds $remaining -PollSeconds $p.poll -FreshMatch $p.fresh `
                     -FreshMatchTailLines $p.tailLines -SinceStepStart:$p.sinceStepStart `
                     -NoSegmentMatch:$p.noSegmentMatch -FailurePattern $p.failurePatterns @livelockExit
@@ -1866,12 +1868,12 @@ Register-SequenceAction -Name 'waitForAndEnter' -ReplaySafety 'input' -HostIOReq
         $text = & $c.ExpandVariable $c.Step.text $c.Vars
         $masked = ($c.Step.sensitive -and -not $c.ShowSensitive) ? '***' : $text
         $delaySeconds = ($null -ne $c.Step.delaySeconds) ? [double]$c.Step.delaySeconds : 2
-        $charDelay = (Resolve-SequenceCharDelay -Context $c)
+        $charDelay = (Resolve-CharacterDelayMs -Context $c)
         Write-Debug "      Typing: '$masked' + Enter (charDelay=${charDelay}ms, delay ${delaySeconds}s)"
         return (Invoke-TypeDrainEnter -Context $c -Text $text -DelaySeconds $delaySeconds -CharDelayMs $charDelay -Activity 'waitForAndEnter' -ShellEscape)
     }
 
-Register-SequenceAction -Name 'passwdPrompt' -ReplaySafety 'input' -HostIORequirement @('Send-Text', 'Send-Key') -OcrRequired $true `
+Register-SequenceAction -Name 'passwdPrompt' -ReplaySafety 'input' -HostIORequirement @('Send-VMText', 'Send-VMKey') -OcrRequired $true `
     -FailureClass 'credential_expired' -Severity 'hard' -SuggestedRecoveries @('pause_and_inspect') `
     -UsesWaitSignals $true -CapturesOwnFailureScreenshot $true `
     -Description (Format-YurunaOperatorMessage -Key 'runner.operator_a581e70e444c9b39') `
@@ -1885,7 +1887,7 @@ Register-SequenceAction -Name 'passwdPrompt' -ReplaySafety 'input' -HostIORequir
         $livelockExit = $p.livelockExit
         $patternDisplay = $p.patterns -join "' | '"
         Write-Debug "      Watching screen for: '$patternDisplay' (timeout: $($p.timeout)s$(if ($p.sinceStepStart) { ', sinceStepStart' }))"
-        $ok = Wait-ForText -HostType $c.HostType -VMName $c.VMName -Pattern $p.patterns `
+        $ok = Wait-ForText -HostPlatform $c.HostPlatform -VMName $c.VMName -Pattern $p.patterns `
             -TimeoutSeconds $p.timeout -PollSeconds $p.poll -FreshMatch $p.fresh `
             -FreshMatchTailLines $p.tailLines -SinceStepStart:$p.sinceStepStart `
             -NoSegmentMatch:$p.noSegmentMatch -FailurePattern $p.failurePatterns @livelockExit
@@ -1894,14 +1896,14 @@ Register-SequenceAction -Name 'passwdPrompt' -ReplaySafety 'input' -HostIORequir
         $text = & $c.ExpandVariable $c.Step.text $c.Vars
         $masked = $c.ShowSensitive ? $text : '***'
         $delaySeconds = ($null -ne $c.Step.delaySeconds) ? [double]$c.Step.delaySeconds : 2
-        $charDelay = (Resolve-SequenceCharDelay -Context $c)
+        $charDelay = (Resolve-CharacterDelayMs -Context $c)
         Write-Debug "      Typing: '$masked' + Enter (charDelay=${charDelay}ms, delay ${delaySeconds}s)"
         $typed = Invoke-TypeDrainEnter -Context $c -Text $text -DelaySeconds $delaySeconds -CharDelayMs $charDelay -Activity 'passwdPrompt'
         if (-not $typed) { $script:Fail.StepFailurePhase = 'input' }
         return $typed
     }
 
-Register-SequenceAction -Name 'tapOn' -ReplaySafety 'input' -HostIORequirement @('Send-Click') -OcrRequired $true `
+Register-SequenceAction -Name 'tapOn' -ReplaySafety 'input' -HostIORequirement @('Send-VMClick') -OcrRequired $true `
     -OcrEngineRequirement @('tesseract') -CapturesOwnFailureScreenshot $true `
     -FailureClass 'ocr_timeout' -Severity 'hard' -SuggestedRecoveries @('restart_from_snapshot') `
     -Description (Format-YurunaOperatorMessage -Key 'runner.operator_93d8c93707d2b133') `
@@ -1916,7 +1918,7 @@ Register-SequenceAction -Name 'tapOn' -ReplaySafety 'input' -HostIORequirement @
         $offY    = $c.Step.offsetY        ? [int]$c.Step.offsetY        : 0
         $labelDisplay = $labels -join "' | '"
         Write-Debug "      Waiting for button '$labelDisplay' (timeout: ${timeout}s)"
-        $tapArguments = @{ HostType = $c.HostType; VMName = $c.VMName; Label = $labels
+        $tapArguments = @{ HostPlatform = $c.HostPlatform; VMName = $c.VMName; Label = $labels
             TimeoutSeconds = $timeout; PollSeconds = $poll; OffsetX = $offX; OffsetY = $offY }
         # Taken as written, never variable-expanded; Invoke-TapOn validates
         # them and fails the step on a wrong value.
@@ -2364,7 +2366,7 @@ function Confirm-GuiFetchSubmission {
                 }
             }
             $record.enterResent = $true
-            if (-not (Test.SequenceEngine\Send-Key -HostType $Context.HostType -VMName $Context.VMName -KeyName 'Enter')) {
+            if (-not (Test.SequenceEngine\Send-VMKey -HostPlatform $Context.HostPlatform -VMName $Context.VMName -KeyName 'Enter')) {
                 $record.outcome = 'resend-failed'
             } else {
                 $state = Get-GuiFetchGuardAnswer -Context $Context -ContextID $ContextID -Clock $clock -Answers $record.probes
@@ -2710,8 +2712,8 @@ function Save-FetchExecutionEvidence {
                         # disks' writes and flushes were, interval by interval;
                         # without it a step that failed on a write's timeout
                         # reads as the timeout alone.
-                        if (Get-Command Get-GuestRecorderIoAnalysis -ErrorAction SilentlyContinue) {
-                            $recorder.ioAnalysis=Get-GuestRecorderIoAnalysis -Path $artifact
+                        if (Get-Command Get-GuestRecorderIOAnalysis -ErrorAction SilentlyContinue) {
+                            $recorder.ioAnalysis=Get-GuestRecorderIOAnalysis -Path $artifact
                         }
                         # The first stall report the guest froze during the step,
                         # read the way the host reads the serial console.
@@ -2733,7 +2735,7 @@ function Save-FetchExecutionEvidence {
 }
 
 # See https://yuruna.link/4213a0b3-015c
-Register-SequenceAction -Name 'fetchAndExecute' -ReplaySafety 'state-changing' -HostIORequirement @('Send-Text', 'Send-Key') -OcrRequired $true `
+Register-SequenceAction -Name 'fetchAndExecute' -ReplaySafety 'state-changing' -HostIORequirement @('Send-VMText', 'Send-VMKey') -OcrRequired $true `
     -FailureClass 'wait_timeout' -Severity 'hard' -SuggestedRecoveries @('retry_with_backoff','pause_and_inspect') `
     -CapturesOwnFailureScreenshot $true `
     -Description (Format-YurunaOperatorMessage -Key 'runner.operator_d1d328d999fc31cf') `
@@ -2779,7 +2781,7 @@ Register-SequenceAction -Name 'fetchAndExecute' -ReplaySafety 'state-changing' -
             Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_0ed289c55b84fcb5' -Arguments @{ length = "$($text.Length)"; count = "$($typedCommands.Count)" })
         }
         $delaySeconds = ($null -ne $c.Step.delaySeconds) ? [double]$c.Step.delaySeconds : 2
-        $charDelay = (Resolve-SequenceCharDelay -Context $c)
+        $charDelay = (Resolve-CharacterDelayMs -Context $c)
         if (-not $c.Step.sensitive) { Write-Debug "      fetchAndExecute: command '$($fetchContext.Launch)'" }
         # A compact envelope that the launcher refused as damaged in transit is
         # typed once more: the refusal comes before the payload runs, and the
@@ -2805,7 +2807,7 @@ Register-SequenceAction -Name 'fetchAndExecute' -ReplaySafety 'state-changing' -
             # each line through its own osascript call. Continuation lines must
             # reach the shell literally, so only a single send is shell-escaped.
             # See https://yuruna.link/428e4df6-0014
-            $settleBetweenLines = $c.HostType -eq 'host.macos.utm'
+            $settleBetweenLines = $c.HostPlatform -eq 'host.macos.utm'
             $drainSeconds = if ($null -eq $c.Step.delaySeconds -and $inputIndex -lt $attemptLines.Count - 1 -and -not $settleBetweenLines) { 0 } else { $delaySeconds }
             $lineStartedUtc=[datetime]::UtcNow
             $dispatched=Invoke-TypeDrainEnter -Context $c -Text $typedCommand -DelaySeconds $drainSeconds -CharDelayMs $charDelay -Activity 'fetchAndExecute' -ShellEscape:($typedCommands.Count -eq 1)
@@ -2859,7 +2861,7 @@ Register-SequenceAction -Name 'fetchAndExecute' -ReplaySafety 'state-changing' -
         # marker. End this wait for diagnostics without replaying the partially
         # run payload. The recorder upload path is empty for a sensitive step,
         # which keeps the whole-guest rule off there.
-        $executionSucceeded = [bool](Wait-ForText -HostType $c.HostType -VMName $c.VMName -Pattern @($waitPattern) `
+        $executionSucceeded = [bool](Wait-ForText -HostPlatform $c.HostPlatform -VMName $c.VMName -Pattern @($waitPattern) `
             -TimeoutSeconds $remaining -PollSeconds $poll -FreshMatch $true `
             -FreshMatchTailLines $tailLines -FailurePattern $failPatterns `
             -NoSegmentMatch:($c.Step.noSegmentMatch -eq $true) `
@@ -3068,7 +3070,7 @@ function Wait-SshReadyWithRotation {
 
 # The ssh verbs run ssh, and ssh-keygen through the harness key check
 # (Initialize-YurunaSshKey) on the first ssh call of each runner process.
-# Both ship with the OpenSSH client on every host type.
+# Both ship with the OpenSSH client on every host platform.
 Register-SequenceAction -Name 'sshWaitReady' -ReplaySafety 'observe' -HostIORequirement @() -HostCommandRequirement @('ssh', 'ssh-keygen') -OcrRequired $false `
     -FailureClass 'network_timeout' -Severity 'soft' -SuggestedRecoveries @('retry_with_backoff','restart_from_snapshot') `
     -UsesWaitSignals $true `
@@ -3118,7 +3120,7 @@ Register-SequenceAction -Name 'sshWaitReady' -ReplaySafety 'observe' -HostIORequ
 
         # See https://yuruna.link/4213a0b3-0160
         Import-Module (Join-Path $PSScriptRoot 'Test.OcrEngine.psm1') -Force -Global -DisableNameChecking -ErrorAction SilentlyContinue -Verbose:$false
-        Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDir.psm1') -Force -Global -ErrorAction SilentlyContinue -Verbose:$false
+        Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDirectory.psm1') -Force -Global -ErrorAction SilentlyContinue -Verbose:$false
         Import-Module (Join-Path $PSScriptRoot 'Test.Log.psm1')       -Force -Global -ErrorAction SilentlyContinue -Verbose:$false
 
         $logDir     = Initialize-YurunaLogDir
@@ -3482,10 +3484,10 @@ Register-SequenceAction -Name 'retry' -ReplaySafety 'composite' -HostIORequireme
         $configuredMaxAttempts = $maxAttempts
         $retrySuppressionReason = ''
         $innerSteps  = @($c.Step.steps)
-        $genericColdRetry = ([string]$c.Step.restartVmBeforeRetry -eq 'coldPowerCycle')
+        $genericColdRetry = ([string]$c.Step.restartVMBeforeRetry -eq 'coldPowerCycle')
         $passwordColdRetry = $genericColdRetry -and @($innerSteps | Where-Object action -EQ 'passwdPrompt').Count -gt 0
         if ($genericColdRetry) {
-            $policyRefusal = if ($c.HostType -notin @('host.windows.hyper-v', 'host.ubuntu.kvm', 'host.macos.utm')) {
+            $policyRefusal = if ($c.HostPlatform -notin @('host.windows.hyper-v', 'host.ubuntu.kvm', 'host.macos.utm')) {
                 'cold-power-cycle-unsupported-host'
             } elseif (-not (Test-SequenceColdPowerCyclePolicy -Step $c.Step)) { 'cold-power-cycle-unsafe-step-shape' } else { '' }
             if ($policyRefusal) {
@@ -3494,14 +3496,14 @@ Register-SequenceAction -Name 'retry' -ReplaySafety 'composite' -HostIORequireme
                     Send-CycleEventSafely -EventRecord @{
                         timestamp=[DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
                         event='retry_suppressed';stack='sequence';reason=$policyRefusal
-                        vmName=[string]$c.VMName;hostType=[string]$c.HostType;attempt=0
+                        vmName=[string]$c.VMName;hostPlatform=[string]$c.HostPlatform;attempt=0
                     }
                 }
                 return $false
             }
             $maxAttempts = [Math]::Min($maxAttempts, 3)
         }
-        $installerBootRetry = ([string]$c.Step.restartVmBeforeRetry -eq 'arm64HyperVInstallerBoot')
+        $installerBootRetry = ([string]$c.Step.restartVMBeforeRetry -eq 'arm64HyperVInstallerBoot')
         if ($installerBootRetry) {
             # This recovery may replay only the initial, non-credential installer
             # confirmation. Other providers retain one ordinary prompt wait.
@@ -3518,10 +3520,10 @@ Register-SequenceAction -Name 'retry' -ReplaySafety 'composite' -HostIORequireme
                 (@($innerSteps[0].blindSkipPattern) -join '|') -cne ($installerBlindSkipPatterns -join '|') -or
                 -not $innerSteps[0].noSegmentMatch -or
                 [string]$innerSteps[0].text -cne 'yes' -or
-                $innerSteps[0].sensitive -or $c.Step.stepsAfterVmRestart) {
+                $innerSteps[0].sensitive -or $c.Step.stepsAfterVMRestart) {
                 return $false
             }
-            $maxAttempts = if (Test-Arm64HyperVColdPowerCycleMode -Mode 'arm64HyperVInstallerBoot' -HostType $c.HostType) {
+            $maxAttempts = if (Test-Arm64HyperVColdPowerCycleMode -Mode 'arm64HyperVInstallerBoot' -HostPlatform $c.HostPlatform) {
                 # Stop on explicit installer errors before they can become a
                 # static boot screen. Clone so other invocations keep their
                 # declared wait policy and non-ARM providers stay unchanged.
@@ -3540,7 +3542,7 @@ Register-SequenceAction -Name 'retry' -ReplaySafety 'composite' -HostIORequireme
                 $retrySuppressionReason = 'provider is not native ARM64 Hyper-V'
                 1
             }
-        } elseif ($genericColdRetry -or (Test-Arm64HyperVColdPowerCycleMode -Mode ([string]$c.Step.restartVmBeforeRetry) -HostType $c.HostType)) {
+        } elseif ($genericColdRetry -or (Test-Arm64HyperVColdPowerCycleMode -Mode ([string]$c.Step.restartVMBeforeRetry) -HostPlatform $c.HostPlatform)) {
             # The login wait ends early on a livelocked guest. It and the
             # uncommitted password prompts also end on a display that stopped
             # presenting frames, which in that boot will never show the prompt.
@@ -3559,9 +3561,9 @@ Register-SequenceAction -Name 'retry' -ReplaySafety 'composite' -HostIORequireme
             # The post-restart recovery wait -- re-answering the installer
             # confirmation or settling into an installed guest -- can hit the
             # same livelock the cold restart was meant to clear, and it owns
-            # its own long timeout (stepsAfterVmRestart runs once per restart,
+            # its own long timeout (stepsAfterVMRestart runs once per restart,
             # outside the main wait this block already marks above).
-            $stepsAfterVMRestartMarked = @(foreach ($afterStep in @($c.Step.stepsAfterVmRestart)) {
+            $stepsAfterVMRestartMarked = @(foreach ($afterStep in @($c.Step.stepsAfterVMRestart)) {
                 if ([string]$afterStep.action -in @('waitForAndEnter', 'waitForTextWithNudge')) {
                     $afterStepCopy = @{}
                     foreach ($key in $afterStep.Keys) { $afterStepCopy[$key] = $afterStep[$key] }
@@ -3612,13 +3614,13 @@ Register-SequenceAction -Name 'retry' -ReplaySafety 'composite' -HostIORequireme
                 (Get-Command Save-StepFailureEvidence -ErrorAction SilentlyContinue)) {
                 $evidenceArguments = @{ VMName=$c.VMName; Label=("step{0}-attempt{1}" -f $c.StepNum, $attempt); WhatIf=$false }
                 $diagnosticRecord = $null
-                if ([string]$c.Step.restartVmBeforeRetry -in @('coldPowerCycle', 'arm64HyperVColdPowerCycle', 'arm64HyperVInstallerBoot') -or
+                if ([string]$c.Step.restartVMBeforeRetry -in @('coldPowerCycle', 'arm64HyperVColdPowerCycle', 'arm64HyperVInstallerBoot') -or
                     $script:Fail.WaitForTextConsoleSecondOpinion) {
                     $diagnosticRecord = [ordered]@{
                         vmName = [string]$c.VMName
-                        hostType = [string]$c.HostType
+                        hostPlatform = [string]$c.HostPlatform
                         architecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
-                        captureStartupSnapshot = ([string]$c.Step.restartVmBeforeRetry -in @('coldPowerCycle', 'arm64HyperVColdPowerCycle', 'arm64HyperVInstallerBoot'))
+                        captureStartupSnapshot = ([string]$c.Step.restartVMBeforeRetry -in @('coldPowerCycle', 'arm64HyperVColdPowerCycle', 'arm64HyperVInstallerBoot'))
                         vmState = 'unknown'
                         consoleSecondOpinion = $script:Fail.WaitForTextConsoleSecondOpinion
                     }
@@ -3702,8 +3704,8 @@ Register-SequenceAction -Name 'retry' -ReplaySafety 'composite' -HostIORequireme
                 }
             }
             if ($attempt -lt $maxAttempts) {
-                $restartMode = [string]$c.Step.restartVmBeforeRetry
-                $nativeArm64HyperV = Test-Arm64HyperVColdPowerCycleMode -Mode $restartMode -HostType $c.HostType
+                $restartMode = [string]$c.Step.restartVMBeforeRetry
+                $nativeArm64HyperV = Test-Arm64HyperVColdPowerCycleMode -Mode $restartMode -HostPlatform $c.HostPlatform
                 $restartableLoginOcrTimeout = (
                     ([string]$script:Fail.LastFailedAction -eq 'waitForTextWithNudge' -or
                         ($passwordColdRetry -and [string]$script:Fail.LastFailedAction -eq 'passwdPrompt' -and
@@ -3719,7 +3721,7 @@ Register-SequenceAction -Name 'retry' -ReplaySafety 'composite' -HostIORequireme
                         $c.ColdPowerCycleResult = [ordered]@{
                             phase='capability';reasonCode=$retrySuppressionReason;outcome='refused'
                             requiredCommand='Set-VMInstallerMediaFirstBoot';initialState=[string]$diagnosticRecord.vmState
-                            vmName=[string]$c.VMName;hostType=[string]$c.HostType
+                            vmName=[string]$c.VMName;hostPlatform=[string]$c.HostPlatform
                         }
                     }
                 }
@@ -3761,7 +3763,7 @@ Register-SequenceAction -Name 'retry' -ReplaySafety 'composite' -HostIORequireme
                             configuredMaxAttempts = [int]$configuredMaxAttempts
                             permittedMaxAttempts = [int]$permittedMaxAttempts
                             reason = [string]$retrySuppressionReason
-                            hostType = [string]$c.HostType
+                            hostPlatform = [string]$c.HostPlatform
                             requiredCommand = $(if ($retrySuppressionReason -eq 'installer-media-selection-unsupported') { 'Set-VMInstallerMediaFirstBoot' } else { '' })
                             recovery = $c.ColdPowerCycleResult
                             description = [string]$c.Description; vmName = [string]$c.VMName
@@ -3785,7 +3787,7 @@ Register-SequenceAction -Name 'retry' -ReplaySafety 'composite' -HostIORequireme
                         Send-CycleEventSafely -EventRecord @{
                             timestamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
                             event = 'retry_vm_restart'; stack = 'sequence'; attempt = [int]$attempt
-                            maxAttempts = [int]$maxAttempts; vmName = [string]$c.VMName; hostType = [string]$c.HostType
+                            maxAttempts = [int]$maxAttempts; vmName = [string]$c.VMName; hostPlatform = [string]$c.HostPlatform
                             mode = $restartMode; ok = [bool]$restarted; recovery = $c.ColdPowerCycleResult
                             # The failed wait's display stall, when that is what ended it.
                             guestDisplayStall = $script:Fail.WaitForTextDisplayStallEnd
@@ -3805,15 +3807,15 @@ Register-SequenceAction -Name 'retry' -ReplaySafety 'composite' -HostIORequireme
                     # retrying the login wait. An incomplete install can re-answer
                     # its live-ISO confirmation; an installed guest can simply
                     # settle. These steps never run when no power cycle happened.
-                    $stepsAfterVMRestart = if ($stepsAfterVMRestartMarked) { $stepsAfterVMRestartMarked } else { @($c.Step.stepsAfterVmRestart) }
-                    if ($c.Step.stepsAfterVmRestart -and $stepsAfterVMRestart.Count -gt 0) {
+                    $stepsAfterVMRestart = if ($stepsAfterVMRestartMarked) { $stepsAfterVMRestartMarked } else { @($c.Step.stepsAfterVMRestart) }
+                    if ($c.Step.stepsAfterVMRestart -and $stepsAfterVMRestart.Count -gt 0) {
                         $restartRecoveryOk = & $c.InvokeStepBlock -Steps $stepsAfterVMRestart `
                             -ParentOrdinal $c.StepNum -ParentAction 'retry' -ParentAttempt $attempt
                         if (-not $restartRecoveryOk) {
                             $c.OriginatingStepInvocationId = $script:Fail.OriginatingStepInvocationId
                             $c.OriginatingSequenceInvocationId = $script:Fail.OriginatingSequenceInvocationId
                             $c.OriginatingProgressAdvisory = $script:Fail.StepProgressAdvisory
-                            $script:Fail.LastFailureLabel = "retry VM boot recovery failed after attempt ${attempt}: $($script:Fail.LastFailureLabel)"
+                            $script:Fail.LastFailureLabel = "retry VM startup recovery failed after attempt ${attempt}: $($script:Fail.LastFailureLabel)"
                             $script:Fail.LastFailedStepNumber = $c.StepNum
                             return $false
                         }
@@ -3826,7 +3828,7 @@ Register-SequenceAction -Name 'retry' -ReplaySafety 'composite' -HostIORequireme
                 } catch {
                     Write-Verbose "runner.stepHeartbeat refresh (retry backoff) failed: $($_.Exception.Message)"
                 }
-                Start-Sleep -Milliseconds (Get-PollDelay -Attempt $attempt)
+                Start-Sleep -Milliseconds (Get-PollDelayMs -Attempt $attempt)
             }
         }
         if (-not $attemptOk) {
@@ -3926,7 +3928,7 @@ Register-SequenceAction -Name 'recoverFromSnapshot' -ReplaySafety 'restore-point
         }
         $snapID = & $c.ExpandVariable $c.Step.id $c.Vars
         if (-not $snapID) { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_d93099009c5a7d59'); return $false }
-        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_daae4716ca62f521' -Arguments @{ lastFailedStepNumber = "$($script:Fail.LastFailedStepNumber)"; snapId = "$snapID"; vMName = "$($c.VMName)" })
+        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_daae4716ca62f521' -Arguments @{ lastFailedStepNumber = "$($script:Fail.LastFailedStepNumber)"; snapId = "$snapID"; vmName = "$($c.VMName)" })
         if (-not (Restore-SequenceSnapshot -c $c -snapID $snapID -HandlerName 'recoverFromSnapshot')) { return $false }
         # Clear the failed-step marker so downstream steps see a clean state.
         $script:Fail.LastFailedStepNumber = 0
@@ -3942,5 +3944,5 @@ Import-Module (Join-Path $PSScriptRoot 'Test.WebHandler.psm1') -Force -DisableNa
 
 # No Export-ModuleMember: every public surface for this module is the
 # side-effect of the Register-SequenceAction calls above, which write
-# into the Test.SequenceAction registry. The engine reads from that
+# into the Test.Action registry. The engine reads from that
 # registry; nothing imports symbols from here directly.

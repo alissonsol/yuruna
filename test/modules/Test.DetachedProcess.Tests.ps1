@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 424d0135-9a4f-40da-a735-010d52f5a269
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -276,19 +276,19 @@ Describe 'The POSIX launcher body' {
 
 Describe 'Get-YurunaDetachProcessIdentity bounds its ps by the caller''s deadline (macOS shape, stand-in)' {
     It 'passes the deadline to ps, and skips ps once the deadline is spent' {
-        Mock -ModuleName Test.InnerSpawn Get-YurunaIdentityPlatform { 'MacOS' }
+        Mock -ModuleName Test.InnerSpawn Get-YurunaIdentityOS { 'MacOS' }
         $script:PsCalls = [System.Collections.Generic.List[object]]::new()
         Mock -ModuleName Test.InnerSpawn Invoke-BoundedNativeCommand {
             $script:PsCalls.Add([pscustomobject]@{ TimeoutSeconds = $TimeoutSeconds; HasDeadline = ($null -ne $Deadline) })
             @{ Started = $true; ExitCode = 0; StdOut = '  1   42  501'; StdErr = ''; TimedOut = $false; DeadlineExhausted = $false; Truncated = $false }
         }
         Mock -ModuleName Test.InnerSpawn Test-BoundedNativeResultComplete { $true }
-        $bounded = InModuleScope Test.InnerSpawn { Get-YurunaDetachProcessIdentity -ProcessID $PID -Deadline (New-YurunaDeadline -TotalMilliseconds 3000) }
+        $bounded = InModuleScope Test.InnerSpawn { Get-YurunaDetachProcessIdentity -ProcessID $PID -Deadline (New-YurunaDeadline -TotalMs 3000) }
         Assert-Equal -Expected 1 -Actual $script:PsCalls.Count
         Assert-True ($script:PsCalls[0].TimeoutSeconds -le 3) "timeout $($script:PsCalls[0].TimeoutSeconds) s stays inside the 3 s deadline"
         Assert-True $script:PsCalls[0].HasDeadline 'the deadline itself is passed down'
         Assert-Equal -Expected 42 -Actual $bounded.ProcessGroupId
-        $spent = InModuleScope Test.InnerSpawn { Get-YurunaDetachProcessIdentity -ProcessID $PID -Deadline (New-YurunaDeadline -TotalMilliseconds 0) }
+        $spent = InModuleScope Test.InnerSpawn { Get-YurunaDetachProcessIdentity -ProcessID $PID -Deadline (New-YurunaDeadline -TotalMs 0) }
         Assert-Equal -Expected 1 -Actual $script:PsCalls.Count -Because 'a spent deadline runs no ps'
         Assert-Null $spent.ProcessGroupId
     }
@@ -399,7 +399,7 @@ if ($IsWindows) {
         It 'lets the final worker wait for the hop to exit' {
             $hop = Start-Process -FilePath $script:Pwsh -ArgumentList '-NoProfile', '-Command', 'Start-Sleep -Seconds 2' -PassThru -WindowStyle Hidden
             $start = ([DateTimeOffset]$hop.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds()
-            $r = Wait-YurunaDetachedHopExit -HopPid $hop.Id -HopStartTimeUnixMs $start -Deadline (New-YurunaDeadline -TotalMilliseconds 20000)
+            $r = Wait-YurunaDetachedHopExit -HopPid $hop.Id -HopStartTimeUnixMs $start -Deadline (New-YurunaDeadline -TotalMs 20000)
             Assert-True $r.Exited 'the hop exited'
             Assert-Equal -Expected 'exited' -Actual $r.Reason
         }
@@ -441,21 +441,21 @@ Describe 'Read-YurunaDetachedHandshake and Wait-YurunaDetachedHopExit' {
         $saved = Save-YurunaTestEnvironment -Name 'YURUNA_DETACH_HOP_PID'
         try {
             Remove-Item Env:YURUNA_DETACH_HOP_PID -ErrorAction SilentlyContinue
-            Assert-Equal -Expected 'no-hop' -Actual (Wait-YurunaDetachedHopExit -Deadline (New-YurunaDeadline -TotalMilliseconds 1000)).Reason
+            Assert-Equal -Expected 'no-hop' -Actual (Wait-YurunaDetachedHopExit -Deadline (New-YurunaDeadline -TotalMs 1000)).Reason
         } finally { Restore-YurunaTestEnvironment -Saved $saved }
-        $live = Wait-YurunaDetachedHopExit -HopPid $PID -HopStartTimeUnixMs $script:OwnStart -Deadline (New-YurunaDeadline -TotalMilliseconds 400)
+        $live = Wait-YurunaDetachedHopExit -HopPid $PID -HopStartTimeUnixMs $script:OwnStart -Deadline (New-YurunaDeadline -TotalMs 400)
         Assert-False $live.Exited 'a live hop is waited on until the deadline'
         Assert-Equal -Expected 'timeout' -Actual $live.Reason
-        $recycled = Wait-YurunaDetachedHopExit -HopPid $PID -HopStartTimeUnixMs ($script:OwnStart - 600000) -Deadline (New-YurunaDeadline -TotalMilliseconds 1000)
+        $recycled = Wait-YurunaDetachedHopExit -HopPid $PID -HopStartTimeUnixMs ($script:OwnStart - 600000) -Deadline (New-YurunaDeadline -TotalMs 1000)
         Assert-Equal -Expected 'recycled' -Actual $recycled.Reason
     }
 }
 
-Describe 'New-InnerRunnerArgList -NonInteractive' {
+Describe 'New-InnerRunnerArgumentList -NonInteractive' {
     It 'inserts -NonInteractive after -NoProfile only when asked' {
-        $plain = New-InnerRunnerArgList -ScriptPath '/x/inner.ps1' -Parameters @{}
+        $plain = New-InnerRunnerArgumentList -ScriptPath '/x/inner.ps1' -Parameters @{}
         Assert-Equal -Expected '-NoLogo|-NoProfile|-Command' -Actual (($plain | Select-Object -First 3) -join '|')
-        $strict = New-InnerRunnerArgList -ScriptPath '/x/inner.ps1' -Parameters @{} -NonInteractive
+        $strict = New-InnerRunnerArgumentList -ScriptPath '/x/inner.ps1' -Parameters @{} -NonInteractive
         Assert-Equal -Expected '-NoLogo|-NoProfile|-NonInteractive|-Command' -Actual (($strict | Select-Object -First 4) -join '|')
     }
     # The outer branches on the cycle's 2, 70 and 78; -Command alone would hand
@@ -466,14 +466,14 @@ Describe 'New-InnerRunnerArgList -NonInteractive' {
         param($Code)
         $script = Join-Path $TestDrive "exit-$Code.ps1"
         Set-Content -LiteralPath $script -Value 'param([int]$Code) exit $Code'
-        $argList = New-InnerRunnerArgList -ScriptPath $script -Parameters @{ Code = $Code } -NonInteractive
+        $argList = New-InnerRunnerArgumentList -ScriptPath $script -Parameters @{ Code = $Code } -NonInteractive
         $null = & ([Environment]::ProcessPath) @argList 2>&1
         $LASTEXITCODE | Should -Be $Code
     }
     It 'exits 1 when the script stops on a terminating error' {
         $script = Join-Path $TestDrive 'throws.ps1'
         Set-Content -LiteralPath $script -Value 'throw "boom"'
-        $argList = New-InnerRunnerArgList -ScriptPath $script -Parameters @{} -NonInteractive
+        $argList = New-InnerRunnerArgumentList -ScriptPath $script -Parameters @{} -NonInteractive
         $null = & ([Environment]::ProcessPath) @argList 2>&1
         $LASTEXITCODE | Should -Be 1
     }

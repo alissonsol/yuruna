@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42dc2c8b-375c-4869-8113-cd1b1b7a0e53
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -732,7 +732,7 @@ Describe 'GUI fetch handler integration' {
         $providerRegistration = $providerAst.Find({param($n)
             $n -is [Management.Automation.Language.CommandAst] -and
             $n.GetCommandName() -eq 'Register-HostIOProvider' -and
-            $n.Extent.Text.StartsWith("Register-HostIOProvider -HostType 'host.macos.utm' -Action 'Send-Text'")
+            $n.Extent.Text.StartsWith("Register-HostIOProvider -HostPlatform 'host.macos.utm' -Action 'Send-VMText'")
         }, $true)
         $provider = ($providerRegistration.CommandElements | Where-Object {
             $_ -is [Management.Automation.Language.ScriptBlockExpressionAst]
@@ -801,7 +801,7 @@ function Invoke-TypeDrainEnter {
 function Send-TextVnc { $script:vncCalls++; return $false }
 # The transport's fault record: this stand-in VNC fails before writing anything.
 function Get-HostInputFault { return $null }
-function Send-TextUTM {
+function Send-TextUtm {
     param($VMName,$Text,$CharDelayMs,[switch]$ShellEscape)
     $script:utmCalls.Add(@{VMName=$VMName;Text=$Text;CharDelayMs=$CharDelayMs;ShellEscape=[bool]$ShellEscape})
     return $true
@@ -809,7 +809,7 @@ function Send-TextUTM {
 function Wait-ForText { param($FreshMatch,$EarlyFailurePattern,$FailurePattern,[switch]$EndOnGuestLivelock,$GuestRecorderPath) $script:endOnLivelock=[bool]$EndOnGuestLivelock; $script:recorderPath=$GuestRecorderPath; $script:waited++; $script:fresh=$FreshMatch; $script:early=$EarlyFailurePattern; $script:failure=$FailurePattern; $result = if ($script:waitResults.Count) { $script:waitResults.Dequeue() } else { $script:waitResult }; $script:Fail.WaitForTextMatchedFailurePattern = if ($result) { $null } else { $script:matchedPattern }; return $result }
 function Save-FetchExecutionEvidence { param($Context,$Succeeded,$ElapsedSeconds) $script:captured++; $script:succeeded=$Succeeded }
 '@
-        $helpers = (Get-FunctionSource 'Get-GuiFetchExecutionInput') + "`n" + (Get-FunctionSource 'Resolve-SequenceCharDelay') + "`n" + (Get-FunctionSource 'Test-GuiFetchInputStalled') + "`n" + (Get-FunctionSource 'Get-GuiFetchPayloadState') +
+        $helpers = (Get-FunctionSource 'Get-GuiFetchExecutionInput') + "`n" + (Get-FunctionSource 'Resolve-CharacterDelayMs') + "`n" + (Get-FunctionSource 'Test-GuiFetchInputStalled') + "`n" + (Get-FunctionSource 'Get-GuiFetchPayloadState') +
             "`n" + (Get-FunctionSource 'Get-GuiFetchEnvelopeTransfer') + "`n" + (Get-FunctionSource 'Get-GuiFetchRejection') +
             "`n" + (Get-FunctionSource 'Get-GuiFetchGuardAnswer') + "`n" + (Get-FunctionSource 'Confirm-GuiFetchSubmission') +
             "`n" + (Get-FunctionSource 'Save-GuiFetchInputReceipt') +
@@ -821,7 +821,7 @@ function Save-FetchExecutionEvidence { param($Context,$Succeeded,$ElapsedSeconds
         $script:engineStandIn = New-Module -Name Test.SequenceEngine -ScriptBlock {
             $script:keys = [System.Collections.Generic.List[string]]::new()
             $script:keyResult = $true
-            function Send-Key { param($HostType, $VMName, $KeyName) $script:keys.Add("$HostType/$VMName/$KeyName"); return $script:keyResult }
+            function Send-VMKey { param($HostPlatform, $VMName, $KeyName) $script:keys.Add("$HostPlatform/$VMName/$KeyName"); return $script:keyResult }
         } | Import-Module -PassThru
         $script:CompactEnvelopeLines = @("(unset __y;__y='QUJD';", "__y+='REVG';", ('yfe --gui ' + ('a' * 64) + ' "$__y")'))
         $script:StagedConsoleText = "> __y+='REVG';`n> yfe --gui $('a' * 64) `"`$__y`")"
@@ -845,7 +845,7 @@ function Save-FetchExecutionEvidence { param($Context,$Succeeded,$ElapsedSeconds
             $script:recorderArtifactPath=$null;$script:recorderPath=$null
         }
         & $script:engineStandIn { $script:keys.Clear(); $script:keyResult = $true }
-        $script:handlerContext = @{HostType='host.macos.utm';VMName='vm';GuestKey='guest.ubuntu.server.26';StepInvocationId='9dd7e79e0e404f0b8aa334f1337540e9';SequenceInvocationId='2ba53dd6961e4beea8ec17e8416f8651';
+        $script:handlerContext = @{HostPlatform='host.macos.utm';VMName='vm';GuestKey='guest.ubuntu.server.26';StepInvocationId='9dd7e79e0e404f0b8aa334f1337540e9';SequenceInvocationId='2ba53dd6961e4beea8ec17e8416f8651';
             Step=@{text=$script:payload;waitPattern='FETCHED AND EXECUTED:';timeoutSeconds=1200;freshMatchTailLines=60};
             Vars=@{};ExpandVariable={param($value,$vars) $null=$vars; $value};DefaultTimeoutSeconds=1;DefaultPollSeconds=1}
     }
@@ -899,9 +899,9 @@ function Save-FetchExecutionEvidence { param($Context,$Succeeded,$ElapsedSeconds
     }
 
     It 'uses fewer compact lines without changing platform drains or character pacing' -ForEach @(
-        @{HostType='host.macos.utm';Intermediate=2}, @{HostType='host.windows.hyper-v';Intermediate=0}, @{HostType='host.ubuntu.kvm';Intermediate=0}
+        @{HostPlatform='host.macos.utm';Intermediate=2}, @{HostPlatform='host.windows.hyper-v';Intermediate=0}, @{HostPlatform='host.ubuntu.kvm';Intermediate=0}
     ) {
-        $script:handlerContext.HostType=$HostType
+        $script:handlerContext.HostPlatform=$HostPlatform
         $script:handlerContext.DefaultCharDelayMs=17
         & $script:handlerModule { $script:compactSupported=$true; $script:compactInput=@('compact data;', 'compact guard)') }
         & $script:handlerModule {param($c) Invoke-TestHandler $c} $script:handlerContext | Should -BeTrue
@@ -945,7 +945,7 @@ function Save-FetchExecutionEvidence { param($Context,$Succeeded,$ElapsedSeconds
     }
 
     It 'settles only the final line on a backend that does not need a settle between staged lines' {
-        $script:handlerContext.HostType='host.ubuntu.kvm'
+        $script:handlerContext.HostPlatform='host.ubuntu.kvm'
         & $script:handlerModule {param($c) Invoke-TestHandler $c} $script:handlerContext | Should -BeTrue
         & $script:handlerModule {
             $script:sent.Count | Should -BeGreaterThan 1
@@ -1032,7 +1032,7 @@ function Save-FetchExecutionEvidence { param($Context,$Succeeded,$ElapsedSeconds
         & $script:handlerModule {param($c) Invoke-TestHandler $c} $script:handlerContext | Should -BeFalse
         & $script:handlerModule {
             $script:Fail.StepAptUpdateStall.summary | Should -BeExactly 'attempt 2 of 2 killed at 300s (rc=124)'
-            # A host name or address read off the screen can be damaged, so the
+            # A hostname or address read off the screen can be damaged, so the
             # sources wait for the guest's own log.
             $script:Fail.StepAptUpdateStall.server | Should -BeExactly ''
             $script:Fail.StepAptUpdateStall.failedSources | Should -HaveCount 0
@@ -1175,7 +1175,7 @@ function Save-FetchExecutionEvidence { param($Context,$Succeeded,$ElapsedSeconds
     }
 
     It 'uses the same bounded preparation on a Windows Hyper-V console' {
-        $script:handlerContext.HostType='host.windows.hyper-v'
+        $script:handlerContext.HostPlatform='host.windows.hyper-v'
         $result = & $script:handlerModule {param($c) Invoke-TestHandler $c -WarningAction SilentlyContinue} $script:handlerContext
         $result | Should -BeTrue
         & $script:handlerModule {

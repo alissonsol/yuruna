@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42da4d2b-cbcd-4c6d-b4e8-973686da3b1a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -55,7 +55,7 @@ Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1')
             return [pscustomobject]@{ FailureClass = 'host_io_blocked'; Severity = 'soft'; SuggestedRecoveries = @('retry_immediately') }
         }
         # The start verb: a start or resize that failed is provisioning_failure.
-        if ($Name -eq 'startVm') {
+        if ($Name -eq 'startVM') {
             return [pscustomobject]@{ FailureClass = 'provisioning_failure'; Severity = 'hard'; SuggestedRecoveries = @('retry_immediately') }
         }
         # The click verb, with the values it registers: a label never found is
@@ -284,7 +284,7 @@ Describe 'the guest kernel''s own reports in the failure record' {
         $f = Reset-FailState
         $f.LastFailedStepInvocationId = 'leaf'
         $f.StepGuestKernelFault = New-KernelReading -StepInvocationID 'leaf'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
         $reading = $r.File.context.causeDetail.guestKernelFault
         $reading.serial.faultRecords | Should -Be 3
         $reading.serial.largestStallJiffies | Should -Be 263625318
@@ -292,7 +292,7 @@ Describe 'the guest kernel''s own reports in the failure record' {
         $r.Event.causeGuestKernelFault | Should -Be 'rcu-stall,soft-lockup'
         $r.Event.guestKernelFault.serial.bytesRead | Should -Be 4000
         $r.File.failureClass | Should -Be 'ocr_timeout' -Because 'the reading is evidence for the reader, not a reclassification'
-        $violations = Test-CycleEventSchema -Record $r.Event
+        $violations = Get-CycleEventSchemaViolation -Record $r.Event
         @($violations).Count | Should -Be 0 -Because "the event still validates; got: $($violations -join '; ')"
     }
     It 'keeps a retried attempt''s reading for the record its wrapper writes' {
@@ -301,7 +301,7 @@ Describe 'the guest kernel''s own reports in the failure record' {
         $f.OriginatingStepInvocationId = 'leaf'
         $f.OriginatingSequenceInvocationId = 'nested'
         $f.StepGuestKernelFault = New-KernelReading -StepInvocationID 'leaf'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
         $r.File.context.causeDetail.guestKernelFault.serial.faultRecords | Should -Be 3
         $r.Event.causeGuestKernelFault | Should -Be 'rcu-stall,soft-lockup'
     }
@@ -312,7 +312,7 @@ Describe 'the guest kernel''s own reports in the failure record' {
         $reading.serial.kinds = [string[]]@()
         $reading.recorder = [ordered]@{ source = 'recorder'; faultRecords = 2; kinds = [string[]]@('hung-task', 'rcu-stall'); firstStallSampleIndex = 0; mayPredateStep = $true }
         $f.StepGuestKernelFault = $reading
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
         $r.File.context.causeDetail.guestKernelFault.recorder.mayPredateStep | Should -BeTrue
         $r.Event.causeGuestKernelFault | Should -Be '' -Because 'a report from before the step is not this step''s'
         @(Get-GuestKernelFaultKind -Reading $reading).Count | Should -Be 0
@@ -323,13 +323,13 @@ Describe 'the guest kernel''s own reports in the failure record' {
         $f = Reset-FailState
         $f.LastFailedStepInvocationId = 'leaf'
         $f.StepGuestKernelFault = New-KernelReading -StepInvocationID 'earlier'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
         $r.File.context.causeDetail.guestKernelFault | Should -BeNullOrEmpty
         $r.Event.causeGuestKernelFault | Should -Be ''
     }
     It 'keeps the field present and null when no source was read' {
         [void](Reset-FailState)
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
         $r.File.context.causeDetail.Contains('guestKernelFault') | Should -BeTrue
         $r.File.context.causeDetail.guestKernelFault | Should -BeNullOrEmpty
         $r.Event.causeGuestKernelFault | Should -Be ''
@@ -515,7 +515,7 @@ Describe 'the user name a guest''s login refused with keystrokes missing' {
         $f = Reset-FailState
         $f.LastFailedStepInvocationId = 'leaf'
         $f.StepLoginEcho = [ordered]@{ stepInvocationId = 'leaf'; expected = 'yuuser26'; received = 'uuser26'; source = 'serial'; lostLeadingCharacters = 1 }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
         $echo = $r.File.context.causeDetail.loginEcho
         $echo.expected | Should -BeExactly 'yuuser26'
         $echo.received | Should -BeExactly 'uuser26'
@@ -526,14 +526,14 @@ Describe 'the user name a guest''s login refused with keystrokes missing' {
         $r.File.failureClass | Should -Be 'ocr_timeout' -Because 'the echo is evidence for the reader, not a reclassification'
         $r.Event.failureClass | Should -Be 'ocr_timeout'
         @($r.File.suggestedRecoveries) | Should -Be @('reconnect') -Because 'the recovery the verb registers is unchanged'
-        $violations = Test-CycleEventSchema -Record $r.Event
+        $violations = Get-CycleEventSchemaViolation -Record $r.Event
         @($violations).Count | Should -Be 0 -Because "the event still validates; got: $($violations -join '; ')"
     }
     It 'leaves the leading count out of the summary when the name is no suffix' {
         $f = Reset-FailState
         $f.LastFailedStepInvocationId = 'leaf'
         $f.StepLoginEcho = [ordered]@{ stepInvocationId = 'leaf'; expected = 'yuuser26'; received = 'yuser26'; source = 'ocr'; lostLeadingCharacters = $null }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
         $r.Event.causeLoginEcho | Should -BeExactly 'yuser26 for yuuser26 (ocr)'
         $null -eq $r.File.context.causeDetail.loginEcho.lostLeadingCharacters | Should -BeTrue
     }
@@ -543,7 +543,7 @@ Describe 'the user name a guest''s login refused with keystrokes missing' {
         $f.OriginatingStepInvocationId = 'leaf'
         $f.OriginatingSequenceInvocationId = 'nested'
         $f.StepLoginEcho = [ordered]@{ stepInvocationId = 'leaf'; expected = 'yuuser26'; received = 'uuser26'; source = 'ocr'; lostLeadingCharacters = 1 }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
         $r.File.context.causeDetail.loginEcho.received | Should -BeExactly 'uuser26'
         $r.Event.causeLoginEcho | Should -BeExactly 'uuser26 for yuuser26 (ocr, 1 leading lost)'
     }
@@ -551,13 +551,13 @@ Describe 'the user name a guest''s login refused with keystrokes missing' {
         $f = Reset-FailState
         $f.LastFailedStepInvocationId = 'leaf'
         $f.StepLoginEcho = [ordered]@{ stepInvocationId = 'earlier'; expected = 'yuuser26'; received = 'uuser26'; source = 'ocr'; lostLeadingCharacters = 1 }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
         $r.File.context.causeDetail.loginEcho | Should -BeNullOrEmpty
         $r.Event.causeLoginEcho | Should -Be ''
     }
     It 'keeps the field present and null when nothing was read' {
         [void](Reset-FailState)
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
         $r.File.context.causeDetail.Contains('loginEcho') | Should -BeTrue
         $r.File.context.causeDetail.loginEcho | Should -BeNullOrEmpty
         $r.Event.causeLoginEcho | Should -Be ''
@@ -585,7 +585,7 @@ Describe 'the host''s own address moves in the failure record' {
     It 'reports no reading when the beacon left no record' {
         $f = Reset-FailState
         $f.LastFailedStepStartedUtc = [datetime]::UtcNow.AddMinutes(-5)
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
         $r.File.context.causeDetail.Contains('hostAddressChanges') | Should -BeTrue
         $null -eq $r.File.context.causeDetail.hostAddressChanges | Should -BeTrue -Because 'unmeasured is not a host that held its address'
         $r.Event.causeHostAddressChange | Should -Be ''
@@ -600,14 +600,14 @@ Describe 'the host''s own address moves in the failure record' {
         $f = Reset-FailState
         $f.LastFailedStepInvocationId = 'leaf'
         $f.LastFailedStepStartedUtc = $now.AddMinutes(-5)
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
         $moves = @($r.File.context.causeDetail.hostAddressChanges)
         $moves.Count | Should -Be 1 -Because 'the move 30 minutes ago predates the step'
         $moves[0].previous | Should -Be '192.168.7.136'
         $moves[0].current | Should -Be '192.168.7.108'
         $r.Event.causeHostAddressChange | Should -Match '^192\.168\.7\.136 -> 192\.168\.7\.108 at \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$'
         $r.File.failureClass | Should -Be 'ocr_timeout' -Because 'the move is evidence for the reader, not a reclassification'
-        $violations = Test-CycleEventSchema -Record $r.Event
+        $violations = Get-CycleEventSchemaViolation -Record $r.Event
         @($violations).Count | Should -Be 0 -Because "the event still validates; got: $($violations -join '; ')"
     }
     It 'opens the window at the cycle start when no step start was recorded, and an empty list is a host that held its address' {
@@ -616,7 +616,7 @@ Describe 'the host''s own address moves in the failure record' {
         $savedGlobal = Save-YurunaTestGlobal -Name '__YurunaCycleStartTimeUtc'
         Set-YurunaTestGlobal -Value @{ __YurunaCycleStartTimeUtc = [datetime]::UtcNow.AddMinutes(-1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture) }
         try {
-            $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
+            $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 13
             $null -eq $r.File.context.causeDetail.hostAddressChanges | Should -BeFalse -Because 'the beacon record was read over the cycle window'
             @($r.File.context.causeDetail.hostAddressChanges).Count | Should -Be 0
             $r.Event.causeHostAddressChange | Should -Be ''
@@ -641,8 +641,8 @@ Describe 'New-SequenceFailureRecord actionability enrichment (step)' {
                 CounterCapabilities=@(@{ Counter='SysReg Accesses/sec'; Status='absent'; Reason='not published' })
             }
         }
-        $record = New-SequenceFailureRecord -Reason step -VMName v -GuestKey g -HostType h -SequencePath $script:seqPath -LogDir d
-        $serializers = @(foreach ($module in @('Test.SequenceEngine.psm1', 'Test.RunnerInnerLoop.psm1')) {
+        $record = New-SequenceFailureRecord -Reason step -VMName v -GuestKey g -HostPlatform h -SequencePath $script:seqPath -LogDir d
+        $serializers = @(foreach ($module in @('Test.SequenceEngine.psm1', 'Test.InnerRunner.psm1')) {
             $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $here $module), [ref]$null, [ref]$null)
             foreach ($command in $ast.FindAll({ param($node)
                 $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'ConvertTo-Json'
@@ -676,7 +676,7 @@ Describe 'New-SequenceFailureRecord actionability enrichment (step)' {
         $f.WaitForTextGuestLivelock = [pscustomobject]@{
             Verdict='not-livelocked'; ProcessorWindow=@{ SampleCount=21; Processors=@(@{ Processor='1'; HypervisorRunPercent=89.55 }) }
         }
-        $r = New-SequenceFailureRecord -Reason step -VMName v -GuestKey g -HostType h -SequencePath $script:seqPath -LogDir d
+        $r = New-SequenceFailureRecord -Reason step -VMName v -GuestKey g -HostPlatform h -SequencePath $script:seqPath -LogDir d
         $r.File.stepInvocationId | Should -Be 'failed-step'
         $r.Event.sequenceInvocationId | Should -Be 'failed-sequence'
         $r.File.originatingStepInvocationId | Should -Be 'failed-step'
@@ -689,7 +689,7 @@ Describe 'New-SequenceFailureRecord actionability enrichment (step)' {
         $f = Reset-FailState
         $f.WaitForTextKernelStallEnd = [ordered]@{ processors = [string[]]@('0'); noInterruptsServicedSeconds = 1305
             noInterruptsServicedSinceUtc = '2026-10-29T08:56:28.0000000Z'; kinds = [string[]]@('rcu-stall'); waitedSeconds = 1290 }
-        $r = New-SequenceFailureRecord -Reason step -VMName v -GuestKey g -HostType h -SequencePath $script:seqPath -LogDir d
+        $r = New-SequenceFailureRecord -Reason step -VMName v -GuestKey g -HostPlatform h -SequencePath $script:seqPath -LogDir d
         $roundTrip = $r.File | ConvertTo-Json -Depth 12 | ConvertFrom-Json -AsHashtable
         $end = $roundTrip.context.causeDetail.guestKernelStallEnd
         @($end.processors) | Should -Be @('0')
@@ -697,7 +697,7 @@ Describe 'New-SequenceFailureRecord actionability enrichment (step)' {
         @($end.kinds) | Should -Be @('rcu-stall')
         $end.waitedSeconds | Should -Be 1290
         [void](Reset-FailState)
-        $r = New-SequenceFailureRecord -Reason step -VMName v -GuestKey g -HostType h -SequencePath $script:seqPath -LogDir d
+        $r = New-SequenceFailureRecord -Reason step -VMName v -GuestKey g -HostPlatform h -SequencePath $script:seqPath -LogDir d
         $r.File.context.causeDetail.Contains('guestKernelStallEnd') | Should -BeTrue -Because 'the field is always present, so absence never reads as a missing producer'
         $r.File.context.causeDetail.guestKernelStallEnd | Should -BeNullOrEmpty
     }
@@ -705,7 +705,7 @@ Describe 'New-SequenceFailureRecord actionability enrichment (step)' {
         $f = Reset-FailState
         $f.WaitForTextDisplayStallEnd = [ordered]@{ driver = 'hyperv_drm'; reports = 16; firstUptimeSeconds = 71.097; lastUptimeSeconds = 145.849
             spanSeconds = 74.752; newestRecordUptimeSeconds = 145.849; consoleUnchangedSeconds = 30; text = 'hyperv_drm x: [drm] *ERROR* flip_done timed out'; waitedSeconds = 95 }
-        $r = New-SequenceFailureRecord -Reason step -VMName v -GuestKey g -HostType h -SequencePath $script:seqPath -LogDir d
+        $r = New-SequenceFailureRecord -Reason step -VMName v -GuestKey g -HostPlatform h -SequencePath $script:seqPath -LogDir d
         $roundTrip = $r.File | ConvertTo-Json -Depth 12 | ConvertFrom-Json -AsHashtable
         $end = $roundTrip.context.causeDetail.guestDisplayStallEnd
         $end.driver | Should -Be 'hyperv_drm'
@@ -717,9 +717,9 @@ Describe 'New-SequenceFailureRecord actionability enrichment (step)' {
         $r.Event.failureClass | Should -BeExactly 'guest_display_stalled'
         $r.File.docUrl | Should -BeLike '*#failure-class-guest_display_stalled'
         @($r.File.suggestedRecoveries) | Should -Be @('restart_from_snapshot', 'pause_and_inspect')
-        @(Test-CycleEventSchema -Record $r.Event).Count | Should -Be 0
+        @(Get-CycleEventSchemaViolation -Record $r.Event).Count | Should -Be 0
         [void](Reset-FailState)
-        $r = New-SequenceFailureRecord -Reason step -VMName v -GuestKey g -HostType h -SequencePath $script:seqPath -LogDir d
+        $r = New-SequenceFailureRecord -Reason step -VMName v -GuestKey g -HostPlatform h -SequencePath $script:seqPath -LogDir d
         $r.File.context.causeDetail.Contains('guestDisplayStallEnd') | Should -BeTrue -Because 'the field is always present, so absence never reads as a missing producer'
         $r.File.context.causeDetail.guestDisplayStallEnd | Should -BeNullOrEmpty
         $r.File.failureClass | Should -BeExactly 'ocr_timeout'
@@ -728,12 +728,12 @@ Describe 'New-SequenceFailureRecord actionability enrichment (step)' {
         $f = Reset-FailState
         $f.WaitForTextDisplayStallEnd = @{ driver = 'hyperv_drm'; reports = 8 }
         $f.WaitForTextMatchedFailurePattern = 'FAILED'
-        $r = New-SequenceFailureRecord -Reason step -VMName v -GuestKey g -HostType h -SequencePath $script:seqPath -LogDir d
+        $r = New-SequenceFailureRecord -Reason step -VMName v -GuestKey g -HostPlatform h -SequencePath $script:seqPath -LogDir d
         $r.File.failureClass | Should -BeExactly 'pattern_matched_failure'
     }
     It 'carries sequenceName, reason, classificationSource and a repro block' {
         [void](Reset-FailState)
-        $r = New-SequenceFailureRecord -Reason step -VMName 'k8s.text-to-sql' -GuestKey 'guest.ubuntu.server.24' -HostType 'host.windows.hyper-v' -SequencePath $script:seqPath -LogDir 'C:\cyc' -TotalSteps 11
+        $r = New-SequenceFailureRecord -Reason step -VMName 'k8s.text-to-sql' -GuestKey 'guest.ubuntu.server.24' -HostPlatform 'host.windows.hyper-v' -SequencePath $script:seqPath -LogDir 'C:\cyc' -TotalSteps 11
         Assert-Equal -Expected 'workload.guest.ubuntu.server.24.k8s.text-to-sql.test' -Actual $r.File.sequenceName -Because 'sequenceName from path basename'
         Assert-Equal -Expected 'step' -Actual $r.File.reason -Because 'reason'
         Assert-Equal -Expected 'verb-registry' -Actual $r.File.classificationSource -Because 'resolved verb -> verb-registry'
@@ -744,14 +744,14 @@ Describe 'New-SequenceFailureRecord actionability enrichment (step)' {
     }
     It 'builds a repro command that omits -StartStep (chain-global vs file-local trap)' {
         [void](Reset-FailState)
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.24' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 11
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.24' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 11
         Assert-Match -Pattern 'Debug-TestSequence\.ps1' -Actual $r.File.repro.command -Because 'command runs Debug-TestSequence'
         Assert-Match -Pattern '-SequenceName "workload\.guest\.ubuntu\.server\.24\.k8s\.text-to-sql\.test"' -Actual $r.File.repro.command -Because 'names the failing sequence'
         Assert-True ($r.File.repro.command -notmatch '-StartStep') 'command must NOT contain -StartStep'
     }
     It 'strips shell-breaking characters from the repro command (no copy-paste injection)' {
         [void](Reset-FailState)
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm";rm -rf /"' -GuestKey 'g$(whoami)' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 11
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm";rm -rf /"' -GuestKey 'g$(whoami)' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 11
         $cmd = $r.File.repro.command
         Assert-True ($cmd -notmatch '\$') 'no $ (interpolation) survives sanitizing'
         Assert-True ($cmd -notmatch '";')  'no quote-then-command breakout survives sanitizing'
@@ -762,15 +762,15 @@ Describe 'New-SequenceFailureRecord actionability enrichment (step)' {
     }
     It 'mirrors the actionability fields onto the flat event (incl reproCommand)' {
         [void](Reset-FailState)
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 11
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 11
         Assert-Equal -Expected $r.File.repro.command -Actual $r.Event.reproCommand -Because 'event reproCommand == file repro.command'
         Assert-Equal -Expected $r.File.sequenceName  -Actual $r.Event.sequenceName -Because 'event sequenceName'
         Assert-Equal -Expected 'verb-registry'       -Actual $r.Event.classificationSource -Because 'event classificationSource'
     }
     It 'emits an event that passes the cycle event schema validator' {
         [void](Reset-FailState)
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 11
-        $violations = Test-CycleEventSchema -Record $r.Event
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 11
+        $violations = Get-CycleEventSchemaViolation -Record $r.Event
         Assert-Equal -Expected 0 -Actual (@($violations).Count) -Because "event must validate; got: $($violations -join '; ')"
     }
 }
@@ -779,14 +779,14 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
     It 'reports unresolved-verb (and unknown class) when the verb has no registration' {
         $f = Reset-FailState
         $f.LastFailedAction = 'no_such_verb'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'unresolved-verb' -Actual $r.File.classificationSource -Because 'unresolved verb'
         Assert-Equal -Expected 'unknown' -Actual $r.File.failureClass -Because 'unknown class for unresolved verb'
     }
     It 'reports pattern-match when a hard-block OCR pattern fired' {
         $f = Reset-FailState
         $f.WaitForTextMatchedFailurePattern = 'kernel panic'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'pattern-match' -Actual $r.File.classificationSource -Because 'pattern-match source'
         Assert-Equal -Expected 'pattern_matched_failure' -Actual $r.File.failureClass -Because 'reclassified to pattern_matched_failure'
     }
@@ -800,7 +800,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         # REPLACES a registry hint rather than merely appending to an empty one.
         $f = Reset-FailState
         $f.WaitForTextMatchedFailurePattern = 'NONZERO SCRIPT EXIT:'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'pattern_matched_failure' -Actual $r.File.failureClass
         $sugg = @($r.File.suggestedRecoveries)
         Assert-Equal -Expected 1 -Actual $sugg.Count -Because "expected only pause_and_inspect; got: $($sugg -join ', ')"
@@ -815,7 +815,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         # been read from.
         $f = Reset-FailState
         $f.WaitForTextConsoleFlood = "console filled with a repeating line while seeking 'Continue with autoinstall?'"
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'console_flooded' -Actual $r.File.failureClass -Because 'a flood is not an absent pattern'
         $sugg = @($r.File.suggestedRecoveries)
         Assert-Equal -Expected 1 -Actual $sugg.Count -Because "expected only pause_and_inspect; got: $($sugg -join ', ')"
@@ -832,7 +832,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         $f = Reset-FailState
         $f.WaitForTextConsoleFlood = "console filled with a repeating line while seeking 'Continue with autoinstall?'"
         $f.WaitForTextConsoleStaticSeconds = 840
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 840 -Actual $r.File.context.causeDetail.consoleStaticSeconds `
             -Because 'a wall of text that stopped moving is the evidence that the guest is waiting, not working'
     }
@@ -841,7 +841,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         $f = Reset-FailState
         $f.WaitForTextInstallerStage = 'start: subiquity/Mirror/cmd-apt-config'
         $f.WaitForTextInstallerStageSeconds = 1625
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'start: subiquity/Mirror/cmd-apt-config' -Actual $r.File.context.causeDetail.installerStage
         Assert-Equal -Expected 1625 -Actual $r.File.context.causeDetail.installerStageUnchangedSeconds
         Assert-Equal -Expected $r.File.context.causeDetail.installerStage -Actual $r.Event.causeInstallerStage
@@ -855,7 +855,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         # trusts them goes looking for a guest that was working the whole time.
         $f = Reset-FailState
         $f.WaitForTextConsoleSignalsMeasured = $false
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-True ($r.File.context.causeDetail.Contains('consoleStaticSeconds')) 'the field must always be present'
         Assert-True ($r.File.context.causeDetail.Contains('consoleFlood')) 'the field must always be present'
         Assert-True ($null -eq $r.File.context.causeDetail.consoleStaticSeconds) `
@@ -872,7 +872,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         # sends the reader looking for a guest fault that never happened.
         $f = Reset-FailState
         $f.LastPauseRelease = @{ releasedAtUtc = '2026-08-22T10:56:48Z'; heldSeconds = 1650; label = '[sequence start]'; pauseScope = 'step' }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 1650 -Actual $r.File.context.causeDetail.pauseBeforeStepSeconds -Because 'the hold is part of the cause'
         Assert-Equal -Expected '2026-08-22T10:56:48Z' -Actual $r.File.context.causeDetail.pauseReleasedAtUtc -Because 'when it ended places it against the step'
     }
@@ -881,7 +881,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         # Same contract the flood field is held to: always present, so a consumer
         # never has to tell "no hold" from "this record predates the gate".
         $null = Reset-FailState
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-True ($r.File.context.causeDetail.Contains('pauseBeforeStepSeconds')) 'the field must always be present'
         Assert-Equal -Expected 0 -Actual $r.File.context.causeDetail.pauseBeforeStepSeconds
         Assert-Equal -Expected '' -Actual $r.File.context.causeDetail.pauseReleasedAtUtc
@@ -895,7 +895,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         $f = Reset-FailState
         $f.WaitForTextMatchedFailurePattern = 'NONZERO SCRIPT EXIT:'
         $f.WaitForTextConsoleFlood = 'console filled with a repeating line'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'pattern_matched_failure' -Actual $r.File.failureClass
     }
 
@@ -906,7 +906,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         $f = Reset-FailState
         $f.StepInputLost = $true
         $f.WaitForTextConsoleFlood = 'console filled with a repeating line'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'input_lost' -Actual $r.File.failureClass
         Assert-Equal -Expected 'retry_with_backoff' -Actual @($r.File.suggestedRecoveries)[0]
     }
@@ -917,7 +917,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         $f = Reset-FailState
         $f.StepInputLost = $true
         $f.WaitForTextMatchedFailurePattern = 'NONZERO SCRIPT EXIT:'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'pattern_matched_failure' -Actual $r.File.failureClass
     }
 
@@ -928,7 +928,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         $f.WaitForTextMatchedFailurePattern = 'NONZERO SCRIPT EXIT:'
         $f.StepLauncherRejection = [ordered]@{ code = 'YFE_GUI_ENCODING'; attempt = 2; receivedChars = 1069; expectedChars = 1068
             receivedSha256 = 'b' * 64; expectedSha256 = 'c' * 64; payloadState = 'NOT_PREPARED' }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'pattern_matched_failure' -Actual $r.File.failureClass
         $rejection = $r.File.context.causeDetail.launcherRejection
         Assert-Equal -Expected 'YFE_GUI_ENCODING' -Actual $rejection.code
@@ -940,7 +940,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
 
     It 'leaves the launcher refusal empty when nothing was refused' {
         $null = Reset-FailState
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-True ($r.File.context.causeDetail.Contains('launcherRejection')) 'the field must always be present'
         Assert-True ($null -eq $r.File.context.causeDetail.launcherRejection) 'and null without a refusal'
         Assert-Equal -Expected '' -Actual $r.Event.causeLauncherRejection
@@ -954,7 +954,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         $f.StepAptIndexMismatch = [ordered]@{ kind = 'unexpected-size'; url = $url; receivedBytes = [long]68994; expectedBytes = [long]68759
             server = '192.168.7.42:3129'; releaseFileCreated = 'Wed, 21 Oct 2026 08:17:46 +0000'; occurrences = 5
             proxyCopy = 'HTTP/1.1 200 OK;Age: 33000'; proxyPurgeStatus = 200 }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         $mismatch = $r.File.context.causeDetail.aptIndexMismatch
         Assert-Equal -Expected 'unexpected-size' -Actual $mismatch.kind
         Assert-Equal -Expected $url -Actual $mismatch.url
@@ -1070,7 +1070,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
             New-InstallerBucket -Root $root -Stamp '20261106T011737Z' -Cause $script:resoluteSkew -WrittenUtc $start.AddMinutes(2)
             $f.LastFailedStepStartedUtc = $start.ToString('o')
             try {
-                $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir $root -TotalSteps 5
+                $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir $root -TotalSteps 5
             } finally { $f.LastFailedStepStartedUtc = $null }
             Assert-Equal -Expected 'package-index-inconsistent' -Actual $r.File.context.causeDetail.installerFailure.kind
             Assert-Equal -Expected 'package-index-inconsistent: the apt index requires packages it does not carry: linux-modules-7.0.0-43-generic' -Actual $r.Event.causeInstallerFailure
@@ -1078,7 +1078,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
 
         It 'leaves the installer cause empty when no installer reported one' {
             $null = Reset-FailState
-            $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+            $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
             Assert-True ($r.File.context.causeDetail.Contains('installerFailure')) 'the field must always be present'
             Assert-True ($null -eq $r.File.context.causeDetail.installerFailure) 'and null without a report'
             Assert-Equal -Expected '' -Actual $r.Event.causeInstallerFailure
@@ -1087,7 +1087,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
 
     It 'leaves the apt index mismatch empty when apt reported none' {
         $null = Reset-FailState
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-True ($r.File.context.causeDetail.Contains('aptIndexMismatch')) 'the field must always be present'
         Assert-True ($null -eq $r.File.context.causeDetail.aptIndexMismatch) 'and null without a mismatch'
         Assert-Equal -Expected '' -Actual $r.Event.causeAptIndexMismatch
@@ -1100,7 +1100,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         $f.StepAptUpdateStall = [ordered]@{ stalledAttempts = [int[]]@(1, 2); maxAttempts = 2; boundSeconds = 300; rc = 124
             server = '192.0.2.10:3128'; pendingSources = [string[]]@('archive.ubuntu.com/ubuntu resolute-backports')
             failedSources = [string[]]@(); summary = $summary }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'pattern_matched_failure' -Actual $r.File.failureClass -Because 'the stall is a cause field, not a class'
         Assert-Equal -Expected 'pause_and_inspect' -Actual (@($r.File.suggestedRecoveries) -join ',')
         $stall = $r.File.context.causeDetail.aptUpdateStall
@@ -1108,7 +1108,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         Assert-Equal -Expected '192.0.2.10:3128' -Actual $stall.server
         Assert-Equal -Expected 'archive.ubuntu.com/ubuntu resolute-backports' -Actual (@($stall.pendingSources) -join '|')
         Assert-Equal -Expected $summary -Actual $r.Event.causeAptUpdateStall
-        $violations = Test-CycleEventSchema -Record $r.Event
+        $violations = Get-CycleEventSchemaViolation -Record $r.Event
         Assert-Equal -Expected 0 -Actual (@($violations).Count) -Because "the event must validate; got: $($violations -join '; ')"
     }
 
@@ -1120,7 +1120,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
 
     It 'leaves the apt-get update stall empty when no bound killed one' {
         $null = Reset-FailState
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-True ($r.File.context.causeDetail.Contains('aptUpdateStall')) 'the field must always be present'
         Assert-True ($null -eq $r.File.context.causeDetail.aptUpdateStall) 'and null without a stall'
         Assert-Equal -Expected '' -Actual $r.Event.causeAptUpdateStall
@@ -1134,10 +1134,10 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         try {
             Set-YurunaTestGlobal -Remove '__YurunaCycleIdentity' -Value @{
                 __YurunaCycleFolder = (Join-Path $TestDrive 'cycle' -AdditionalChildPath 'nested', 'initialize-lab_workload.guest.ubuntu.server.24.lab-core.deploy') }
-            $nested = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+            $nested = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
             Assert-Equal -Expected 'initialize-lab_workload.guest.ubuntu.server.24.lab-core.deploy' -Actual $nested.File.context.nestedNode
             Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = (Join-Path $TestDrive 'cycle') }
-            $top = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+            $top = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
             Assert-Equal -Expected '' -Actual $top.File.context.nestedNode
         } finally { Restore-YurunaTestGlobal -Saved $saved }
     }
@@ -1146,7 +1146,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         # A consumer must never have to tell "not flooded" from "this record
         # predates the check".
         $null = Reset-FailState
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-True ($r.File.context.causeDetail.Contains('consoleFlood')) 'the field must always be present'
         Assert-Equal -Expected '' -Actual $r.File.context.causeDetail.consoleFlood
         Assert-Equal -Expected 'ocr_timeout' -Actual $r.File.failureClass -Because 'no flood means no reclassification'
@@ -1157,7 +1157,7 @@ Describe 'New-SequenceFailureRecord classificationSource discrimination' {
         # the verb's own hint must survive untouched. Without this, a swap that
         # fired unconditionally would look correct in the test above.
         $null = Reset-FailState
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'ocr_timeout' -Actual $r.File.failureClass
         Assert-Equal -Expected 'verb-registry' -Actual $r.File.classificationSource
         Assert-Equal -Expected 'reconnect' -Actual (@($r.File.suggestedRecoveries)[0]) -Because 'the registry hint is preserved'
@@ -1169,7 +1169,7 @@ Describe 'New-SequenceFailureRecord OCR causeDetail' {
         $f = Reset-FailState
         $f.WaitForTextOcrTail = 'yt2sqluser@host:~$'
         $f.WaitForTextPatternsSought = [string[]]@('login prompt', 'Not listed?')
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 11
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 11
         Assert-Equal -Expected 'yt2sqluser@host:~$' -Actual $r.File.context.causeDetail.ocrTail -Because 'nested ocrTail'
         Assert-Equal -Expected 2 -Actual (@($r.File.context.causeDetail.patternsSought).Count) -Because 'nested patternsSought count'
         Assert-Equal -Expected 'yt2sqluser@host:~$' -Actual $r.Event.causeOcrTail -Because 'flat event ocr tail mirrors context'
@@ -1177,17 +1177,17 @@ Describe 'New-SequenceFailureRecord OCR causeDetail' {
     }
     It 'defaults to empty (array, not null) when no wait cause was captured' {
         [void](Reset-FailState)
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 11
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 11
         Assert-Equal -Expected '' -Actual $r.Event.causeOcrTail -Because 'empty ocr tail'
         Assert-Equal -Expected 0 -Actual (@($r.Event.causePatternsSought).Count) -Because 'empty patterns array (not null)'
-        $violations = Test-CycleEventSchema -Record $r.Event
+        $violations = Get-CycleEventSchemaViolation -Record $r.Event
         Assert-Equal -Expected 0 -Actual (@($violations).Count) -Because "event still validates; got: $($violations -join '; ')"
     }
     It 'says the console went blank instead of leaving the screen fields empty' {
         $f = Reset-FailState
         $f.WaitForTextPatternsSought = [string[]]@('Continue with autoinstall?')
         $f.WaitForTextBlankScreenSeconds = 1690
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 17
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 17
         Assert-Equal -Expected 1690 -Actual $r.File.context.causeDetail.blankScreenSeconds
         Assert-Equal -Expected 1690 -Actual $r.Event.causeBlankScreenSeconds
         Assert-Equal -Expected 'Continue with autoinstall?' -Actual @($r.File.context.causeDetail.patternsSought)[0]
@@ -1201,20 +1201,20 @@ Describe 'New-SequenceFailureRecord OCR causeDetail' {
             InterceptBreakdown = [ordered]@{ 'SysReg Accesses/sec' = 3600000 }; DominantIntercept = 'SysReg Accesses/sec'
             SampleCount = 83; NewestSampleUtc = '2026-10-06T17:39:27.0000000Z'; Detail = 'd'; Reason = ''
         }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 17
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 17
         $livelock = $r.File.context.causeDetail.guestLivelock
         Assert-Equal -Expected 'livelocked' -Actual $livelock.verdict
         Assert-Equal -Expected 1230 -Actual $livelock.livelockedSeconds
         Assert-Equal -Expected 'SysReg Accesses/sec' -Actual $livelock.dominantIntercept
         Assert-True ($r.Event.causeGuestLivelocked) 'the flat event must say the guest was livelocked'
         Assert-Equal -Expected 1230 -Actual $r.Event.causeGuestLivelockedSeconds
-        $violations = Test-CycleEventSchema -Record $r.Event
+        $violations = Get-CycleEventSchemaViolation -Record $r.Event
         Assert-Equal -Expected 0 -Actual (@($violations).Count) -Because "event still validates; got: $($violations -join '; ')"
         Assert-Equal -Expected 'guest_kernel_stalled' -Actual $r.File.failureClass -Because 'every virtual processor held in the hypervisor for the whole window is a wedged guest kernel'
     }
     It 'keeps the livelock field present and null when no host recording was read' {
         [void](Reset-FailState)
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 17
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 17
         Assert-True ($r.File.context.causeDetail.Contains('guestLivelock')) 'the field must always be present'
         Assert-True ($null -eq $r.File.context.causeDetail.guestLivelock) 'not measured must not read as measured and found running'
         Assert-True (-not $r.Event.causeGuestLivelocked) 'no verdict is not a livelock'
@@ -1224,7 +1224,7 @@ Describe 'New-SequenceFailureRecord OCR causeDetail' {
         [void](Reset-FailState)
         $err = $null
         try { throw 'boom' } catch { $err = $_ }
-        $r = New-SequenceFailureRecord -Reason crash -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5 -CrashError $err
+        $r = New-SequenceFailureRecord -Reason crash -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5 -CrashError $err
         Assert-True (-not $r.File.context.Contains('causeDetail')) 'crash context has no causeDetail'
         Assert-True ($r.Event.Contains('causeOcrTail')) 'crash event keeps the uniform flat field'
     }
@@ -1235,7 +1235,7 @@ Describe 'New-SequenceFailureRecord crash record backfill' {
         [void](Reset-FailState)
         $err = $null
         try { throw 'boom' } catch { $err = $_ }
-        $r = New-SequenceFailureRecord -Reason crash -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5 -CrashError $err
+        $r = New-SequenceFailureRecord -Reason crash -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5 -CrashError $err
         Assert-Equal -Expected 'crash' -Actual $r.File.reason -Because 'reason'
         Assert-Equal -Expected 'crash' -Actual $r.File.classificationSource -Because 'classificationSource'
         Assert-True ($r.File.Contains('lastSucceededStepNumber')) 'crash record carries replay boundary'
@@ -1247,12 +1247,12 @@ Describe 'New-SequenceFailureRecord crash record backfill' {
 
 Describe 'New-InfraFailureRecord (infra-stage failures)' {
     It 'builds a schema-v2 record with reason=infra / classificationSource=infra-stage' {
-        $r = New-InfraFailureRecord -Stage 'New-VM' -FailureClass 'provisioning_failure' -Severity 'hard' -GuestKey 'guest.x' -VMName 'vm1' -HostType 'host.windows.hyper-v' -ErrorMessage 'define failed'
+        $r = New-InfraFailureRecord -Stage 'New-YurunaVM' -FailureClass 'provisioning_failure' -Severity 'hard' -GuestKey 'guest.x' -VMName 'vm1' -HostPlatform 'host.windows.hyper-v' -ErrorMessage 'define failed'
         Assert-Equal -Expected 2 -Actual $r.File.schemaVersion -Because 'schema v2'
         Assert-Equal -Expected 'infra' -Actual $r.File.reason -Because 'reason'
         Assert-Equal -Expected 'infra-stage' -Actual $r.File.classificationSource -Because 'classificationSource'
         Assert-Equal -Expected 'provisioning_failure' -Actual $r.File.failureClass -Because 'class'
-        Assert-Equal -Expected 'New-VM' -Actual $r.File.actionVerb -Because 'stage as actionVerb'
+        Assert-Equal -Expected 'New-YurunaVM' -Actual $r.File.actionVerb -Because 'stage as actionVerb'
         Assert-Equal -Expected 0 -Actual $r.File.stepNumber -Because 'no step for an infra stage'
         Assert-True (@($r.File.suggestedRecoveries) -is [array]) 'suggestedRecoveries is an array'
     }
@@ -1267,13 +1267,13 @@ Describe 'New-InfraFailureRecord (infra-stage failures)' {
         $disk.context.dependencyFailures[0].endpoint | Should -Be $failures[0].endpoint
         $disk.context.dependencyFailures[0].detail | Should -Be '404 -- no live host'
         $r.Event.dependencyFailures[0].outcome | Should -Be 'no-host'
-        @(Test-CycleEventSchema -Record $r.Event).Count | Should -Be 0
+        @(Get-CycleEventSchemaViolation -Record $r.Event).Count | Should -Be 0
     }
 
     It 'emits an event that passes the cycle event schema validator (in-enum class)' {
         foreach ($cls in 'provisioning_failure','bootstrap_sync','plan_invalid','network_timeout') {
             $r = New-InfraFailureRecord -Stage 'GitPull' -FailureClass $cls -GuestKey '(bootstrap)' -ErrorMessage 'x'
-            $v = Test-CycleEventSchema -Record $r.Event
+            $v = Get-CycleEventSchemaViolation -Record $r.Event
             Assert-Equal -Expected 0 -Actual (@($v).Count) -Because "event for $cls must validate; got: $($v -join '; ')"
         }
     }
@@ -1285,8 +1285,8 @@ Describe 'New-InfraFailureRecord (infra-stage failures)' {
     It 'carries a measured host memory position into the record and the event' {
         $reading = @{ availableMb = 1192; committedBytes = 46236958720; commitLimitBytes = 48257269760
                       commitAvailableBytes = 2020311040; source = 'Win32_OperatingSystem' }
-        $r = New-InfraFailureRecord -Stage 'Start-VM' -FailureClass 'provisioning_failure' -GuestKey 'guest.x' `
-            -VMName 'vm1' -HostType 'host.windows.hyper-v' -ErrorMessage 'refused' -HostMemory $reading
+        $r = New-InfraFailureRecord -Stage 'Start-YurunaVM' -FailureClass 'provisioning_failure' -GuestKey 'guest.x' `
+            -VMName 'vm1' -HostPlatform 'host.windows.hyper-v' -ErrorMessage 'refused' -HostMemory $reading
         $block = $r.File.context['hostMemory']
         Assert-NotNull $block 'a measured reading must reach the record'
         foreach ($key in 'availableMb', 'committedBytes', 'commitLimitBytes', 'commitAvailableBytes', 'source') {
@@ -1310,7 +1310,7 @@ Describe 'New-InfraFailureRecord (infra-stage failures)' {
     # that cannot measure their host state nothing at all.
     It 'preserves storage evidence and unavailable measurements in file and event JSON' {
         $storage = @{ status = 'insufficient'; timestamp = '2026-10-18T21:18:01Z'; errorCode = '0x80070070'; volumes = @(@{ volume = 'C:'; freeBytes = 10GB; requiredBytes = 14GB }, @{ volume = 'D:'; freeBytes = $null; requiredBytes = 2GB }); vms = @(@{ name = 'core'; runtimePath = 'C:\\VMs\\core'; startupMemoryBytes = 12GB }) }
-        $r = New-InfraFailureRecord -Stage 'Start-VM' -FailureClass 'provisioning_failure' -VMName 'core' -HostStorage $storage
+        $r = New-InfraFailureRecord -Stage 'Start-YurunaVM' -FailureClass 'provisioning_failure' -VMName 'core' -HostStorage $storage
         $file = $r.File | ConvertTo-Json -Depth 12 | ConvertFrom-Json -AsHashtable
         $eventRecord = $r.Event | ConvertTo-Json -Depth 12 | ConvertFrom-Json -AsHashtable
         foreach ($reading in @($file.context.hostStorage, $eventRecord.hostStorage)) {
@@ -1320,12 +1320,12 @@ Describe 'New-InfraFailureRecord (infra-stage failures)' {
             $reading.volumes[1].freeBytes | Should -BeNullOrEmpty
             $reading.vms[0].name | Should -Be 'core'
         }
-        @(Test-CycleEventSchema -Record $r.Event).Count | Should -Be 0
+        @(Get-CycleEventSchemaViolation -Record $r.Event).Count | Should -Be 0
     }
 
     It 'omits storage evidence when no host measurement was supplied' {
         foreach ($reading in @($null, @{})) {
-            $r = New-InfraFailureRecord -Stage 'Start-VM' -FailureClass 'provisioning_failure' -HostStorage $reading
+            $r = New-InfraFailureRecord -Stage 'Start-YurunaVM' -FailureClass 'provisioning_failure' -HostStorage $reading
             $r.File.context.Contains('hostStorage') | Should -BeFalse
             $r.Event.Contains('hostStorage') | Should -BeFalse
         }
@@ -1340,9 +1340,9 @@ Describe 'New-InfraFailureRecord (infra-stage failures)' {
         )
         foreach ($case in $cases) {
             $r = if ($case.Pass) {
-                New-InfraFailureRecord -Stage 'Start-VM' -FailureClass 'provisioning_failure' -GuestKey 'guest.x' -ErrorMessage 'refused' -HostMemory $case.Reading
+                New-InfraFailureRecord -Stage 'Start-YurunaVM' -FailureClass 'provisioning_failure' -GuestKey 'guest.x' -ErrorMessage 'refused' -HostMemory $case.Reading
             } else {
-                New-InfraFailureRecord -Stage 'Start-VM' -FailureClass 'provisioning_failure' -GuestKey 'guest.x' -ErrorMessage 'refused'
+                New-InfraFailureRecord -Stage 'Start-YurunaVM' -FailureClass 'provisioning_failure' -GuestKey 'guest.x' -ErrorMessage 'refused'
             }
             Assert-False ($r.File.context.Contains('hostMemory')) "$($case.Label): the record must carry no hostMemory block"
             foreach ($field in 'hostAvailableMb', 'hostCommittedBytes', 'hostCommitLimitBytes', 'hostCommitAvailableBytes') {
@@ -1354,9 +1354,9 @@ Describe 'New-InfraFailureRecord (infra-stage failures)' {
     It 'emits an event that still validates with the host memory fields on it' {
         $reading = @{ availableMb = 1192; committedBytes = 46236958720; commitLimitBytes = 48257269760
                       commitAvailableBytes = 2020311040; source = 'Win32_PerfRawData_PerfOS_Memory' }
-        $r = New-InfraFailureRecord -Stage 'Start-VM' -FailureClass 'provisioning_failure' -GuestKey 'guest.x' `
+        $r = New-InfraFailureRecord -Stage 'Start-YurunaVM' -FailureClass 'provisioning_failure' -GuestKey 'guest.x' `
             -ErrorMessage 'refused' -HostMemory $reading
-        $v = @(Test-CycleEventSchema -Record $r.Event)
+        $v = @(Get-CycleEventSchemaViolation -Record $r.Event)
         Assert-Equal -Expected 0 -Actual $v.Count -Because "a measured reading must not make the event invalid; got: $($v -join '; ')"
     }
 }
@@ -1404,10 +1404,10 @@ Describe 'Orchestration preserves child dependency failures' {
 
 Describe 'Orchestration dependency record integration' {
     BeforeAll {
-        foreach ($module in 'Test.SequenceFailureState.psm1', 'Test.StateFile.psm1', 'Test.Log.psm1', 'Test.RunnerInnerLoop.psm1') {
+        foreach ($module in 'Test.SequenceFailureState.psm1', 'Test.StateFile.psm1', 'Test.Log.psm1', 'Test.InnerRunner.psm1') {
             Import-Module (Join-Path $PSScriptRoot $module) -Global -DisableNameChecking
         }
-        . (Get-Module Test.RunnerInnerLoop) {
+        . (Get-Module Test.InnerRunner) {
             function Send-CycleEventSafely {
                 param([hashtable]$EventRecord)
                 $EventRecord | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $env:YURUNA_LOG_DIR 'parent-event.json')
@@ -1427,7 +1427,7 @@ Describe 'Orchestration dependency record integration' {
         $script:InheritDependency = [scriptblock]::Create($policy.Extent.Text)
         $script:PublishDependency = [scriptblock]::Create($publish.Extent.Text)
     }
-    AfterAll { Remove-Module Test.RunnerInnerLoop -Force -ErrorAction SilentlyContinue }
+    AfterAll { Remove-Module Test.InnerRunner -Force -ErrorAction SilentlyContinue }
     It 'preserves the child record, its cycle mirror, and the parent event evidence' {
         $savedLog = Save-YurunaTestEnvironment -Name 'YURUNA_LOG_DIR'
         $savedRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
@@ -1446,8 +1446,8 @@ Describe 'Orchestration dependency record integration' {
             $child.File | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $path
             $entryStartUtc = [datetime]::UtcNow.AddSeconds(-5)
             $ok = $false; $reason = 'Host action exited 1'; $inheritedClass = 'unknown'; $inheritedDependencies = @()
-            $entryVMName = ''; $HostType = 'host.windows.hyper-v'; $e = @{ name = 'initialize-lab' }
-            $null = @($entryStartUtc, $ok, $reason, $inheritedClass, $inheritedDependencies, $entryVMName, $HostType, $e)
+            $entryVMName = ''; $HostPlatform = 'host.windows.hyper-v'; $e = @{ name = 'initialize-lab' }
+            $null = @($entryStartUtc, $ok, $reason, $inheritedClass, $inheritedDependencies, $entryVMName, $HostPlatform, $e)
             . $script:InheritDependency
             . $script:PublishDependency
             $disk = Get-Content -Raw -LiteralPath $path | ConvertFrom-Json -AsHashtable
@@ -1471,10 +1471,10 @@ Describe 'A guest that never reached the stopped state' {
     It 'is filed as vm_not_stopped, carrying the observed state and the first silence' {
         [void](Reset-FailState)
         $f = Get-SequenceFailureState
-        $f.StepVmNotStopped = @{ observedState = 'running'; waitedSeconds = 180; requestedAtUtc = '2026-10-12T21:54:57Z'; action = 'startVm' }
+        $f.StepVmNotStopped = @{ observedState = 'running'; waitedSeconds = 180; requestedAtUtc = '2026-10-12T21:54:57Z'; action = 'startVM' }
         $f.FirstGuestSilenceUtc = '2026-10-12T21:53:53Z'
         $f.FirstGuestSilenceSource = 'sshExec: transport dropped mid-command'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.26' -HostType 'host.windows.hyper-v' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 19
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.26' -HostPlatform 'host.windows.hyper-v' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 19
         Assert-Equal -Expected 'vm_not_stopped' -Actual $r.File.failureClass -Because 'nothing was started, so the registry class for the verb does not describe the fault'
         Assert-False ((Get-FailureClassRoute -FailureClass $r.File.failureClass).UnattendedRetry) 'waiting again unattended for an ignored shutdown is not a repair'
         Assert-True ($r.File.suggestedRecoveries -notcontains 'retry_immediately') 'waiting again for an ignored shutdown is not a recovery'
@@ -1490,21 +1490,21 @@ Describe 'A guest that never reached the stopped state' {
         [void](Reset-FailState)
         $f = Get-SequenceFailureState
         $f.StepVmNotStopped = $null; $f.FirstGuestSilenceUtc = $null; $f.FirstGuestSilenceSource = $null
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.26' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 11
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.26' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 11
         Assert-Equal -Expected 'ocr_timeout' -Actual $r.File.failureClass -Because 'the registry class stands when no stopped-wait failed'
         Assert-Equal -Expected '' -Actual $r.File.context.causeDetail.vmState -Because 'always present, empty when unobserved'
         Assert-Equal -Expected 0 -Actual $r.File.context.causeDetail.vmStateWaitedSeconds
         Assert-Equal -Expected '' -Actual $r.File.context.causeDetail.firstGuestSilenceUtc
     }
-    # An install that powers the VM off at its end is waited for by startVm
+    # An install that powers the VM off at its end is waited for by startVM
     # with installPowerOff; no shutdown was requested, so a wait that never saw
     # the power-off is the install not finishing.
     It 'files an install that never powered off as the start verb''s provisioning failure, keeping the observed state' {
         $f = Reset-FailState
-        $f.LastFailedAction = 'startVm'
-        $f.StepVmNotStopped = @{ observedState = 'running'; waitedSeconds = 2400; requestedAtUtc = ''; action = 'startVm'; installPowerOff = $true }
+        $f.LastFailedAction = 'startVM'
+        $f.StepVmNotStopped = @{ observedState = 'running'; waitedSeconds = 2400; requestedAtUtc = ''; action = 'startVM'; installPowerOff = $true }
         try {
-            $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.26' -HostType 'host.macos.utm' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 19
+            $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.26' -HostPlatform 'host.macos.utm' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 19
             $r.File.failureClass | Should -BeExactly 'provisioning_failure' -Because 'no shutdown was requested, so none was ignored'
             $r.Event.failureClass | Should -BeExactly 'provisioning_failure'
             $r.File.context.causeDetail.vmState | Should -BeExactly 'running' -Because 'the host state at the deadline is still the evidence'
@@ -1514,10 +1514,10 @@ Describe 'A guest that never reached the stopped state' {
     }
     It 'still files a start whose requested shutdown never came as vm_not_stopped' {
         $f = Reset-FailState
-        $f.LastFailedAction = 'startVm'
-        $f.StepVmNotStopped = @{ observedState = 'running'; waitedSeconds = 120; requestedAtUtc = '2026-10-12T21:54:57Z'; action = 'startVm' }
+        $f.LastFailedAction = 'startVM'
+        $f.StepVmNotStopped = @{ observedState = 'running'; waitedSeconds = 120; requestedAtUtc = '2026-10-12T21:54:57Z'; action = 'startVM' }
         try {
-            $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.26' -HostType 'host.windows.hyper-v' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 19
+            $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.26' -HostPlatform 'host.windows.hyper-v' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 19
             $r.File.failureClass | Should -BeExactly 'vm_not_stopped'
         } finally { $f.StepVmNotStopped = $null }
     }
@@ -1532,13 +1532,13 @@ Describe 'A guest that never reached the stopped state' {
         $schema | Should -Match '(?m)^\| `vmState` / .*The class is then `vm_not_stopped`'
         $schemaPtBr | Should -Match '(?m)^\| `vmState` / .*A classe passa a ser `vm_not_stopped`'
         $flows | Should -Match ([regex]::Escape('a guest that ignores the request fails as `vm_not_stopped` with that evidence'))
-        $lifecycle | Should -Match ([regex]::Escape('`Start-GuestOS` fails as `vm_not_stopped`'))
+        $lifecycle | Should -Match ([regex]::Escape('`Invoke-GuestOSSequence` fails as `vm_not_stopped`'))
         $sequences | Should -Match 'When the VM never reports stopped, the step fails as\s+`vm_not_stopped`'
         $sequences | Should -Match 'absent fails as\s+`provisioning_failure`'
         $schema | Should -Not -Match 'The class is then `wait_timeout`'
         $schemaPtBr | Should -Not -Match 'passa a ser `wait_timeout`'
         $flows | Should -Not -Match ([regex]::Escape('fails as `wait_timeout` with that evidence'))
-        $lifecycle | Should -Not -Match ([regex]::Escape('`Start-GuestOS` fails as `wait_timeout`'))
+        $lifecycle | Should -Not -Match ([regex]::Escape('`Invoke-GuestOSSequence` fails as `wait_timeout`'))
         $sequences | Should -Not -Match 'the step fails as\s+`wait_timeout`'
     }
 }
@@ -1576,7 +1576,7 @@ Describe 'A wait that ended on a wedged guest kernel' {
                 Justification = 'Test helper: builds an in-memory failure record.')]
             [OutputType([hashtable])]
             param()
-            return New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.26' -HostType 'host.windows.hyper-v' `
+            return New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.26' -HostPlatform 'host.windows.hyper-v' `
                 -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 9
         }
     }
@@ -1589,7 +1589,7 @@ Describe 'A wait that ended on a wedged guest kernel' {
         @($r.File.suggestedRecoveries) | Should -Contain 'retry_with_backoff'
         $r.File.context.causeDetail.guestKernelStallEnd.basis | Should -BeExactly 'no-interrupts-serviced'
         $r.File.docUrl | Should -BeLike '*#failure-class-guest_kernel_stalled'
-        @(Test-CycleEventSchema -Record $r.Event).Count | Should -Be 0 -Because 'the class is in the canonical enum'
+        @(Get-CycleEventSchemaViolation -Record $r.Event).Count | Should -Be 0 -Because 'the class is in the canonical enum'
     }
     It 'files a wait whose host reading held every processor in the hypervisor' {
         $f = Reset-FailState
@@ -1667,7 +1667,7 @@ Describe 'Independent console observations survive failure serialization' {
             FirstCpuSeconds = 100.0; SecondCpuSeconds = 139.1; CpuPercent = 782.0
         }
         $f.StepProgressAdvisory = Get-GuestProgressAdvisory -OutputStaticSeconds 2485
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.26' -HostType 'host.macos.utm' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 19
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.26' -HostPlatform 'host.macos.utm' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 19
         $disk = $r.File | ConvertTo-Json -Depth 12 | ConvertFrom-Json -AsHashtable
         $eventRecord = $r.Event | ConvertTo-Json -Depth 12 | ConvertFrom-Json -AsHashtable
         $disk.context.causeDetail.consoleSecondOpinion.Verdict | Should -Be 'guest-wedged'
@@ -1681,7 +1681,7 @@ Describe 'Independent console observations survive failure serialization' {
     It 'preserves unavailable readings as null rather than idle measurements' {
         $f = Reset-FailState
         $f.WaitForTextConsoleSecondOpinion = [pscustomobject]@{ Verdict = 'unavailable'; Detail = 'VNC unavailable'; CpuPercent = $null; FramesChanged = $null }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -HostType 'host.macos.utm' -SequencePath $script:seqPath -LogDir 'd'
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -HostPlatform 'host.macos.utm' -SequencePath $script:seqPath -LogDir 'd'
         $disk = $r.File | ConvertTo-Json -Depth 12 | ConvertFrom-Json -AsHashtable
         $disk.context.causeDetail.consoleSecondOpinion.Verdict | Should -Be 'unavailable'
         $disk.context.causeDetail.consoleSecondOpinion.ContainsKey('CpuPercent') | Should -BeTrue
@@ -1690,7 +1690,7 @@ Describe 'Independent console observations survive failure serialization' {
     }
     It 'distinguishes no independent probe from a probe with unavailable measurements' {
         [void](Reset-FailState)
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd'
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd'
         $r.File.context.causeDetail.Contains('consoleSecondOpinion') | Should -BeTrue
         $r.File.context.causeDetail.consoleSecondOpinion | Should -BeNullOrEmpty
         $r.Event.ContainsKey('consoleSecondOpinion') | Should -BeTrue
@@ -1713,7 +1713,7 @@ Describe 'A guest run that was lost' {
         $f = Get-SequenceFailureState
         $f.StepGuestRunLost = $true
         try {
-            $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.26' -HostType 'host.ubuntu.kvm' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 3
+            $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.26' -HostPlatform 'host.ubuntu.kvm' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 3
             Assert-Equal -Expected 'guest_run_lost' -Actual $r.File.failureClass
             Assert-True ($r.File.suggestedRecoveries -contains 'restart_from_snapshot') 'a restore is the recovery'
             $route = Get-FailureClassRoute -FailureClass $r.File.failureClass
@@ -1728,7 +1728,7 @@ Describe 'A step whose handler proved it did nothing' {
         $f = Reset-FailState
         $f.LastFailedStepInvocationId = 'step-a'
         $f.StepEffect = [ordered]@{ effect = 'none-proven'; source = 'address-unresolved'; stepInvocationId = 'step-a' }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.24' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.24' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'none-proven' -Actual $r.File.stepEffect
         Assert-Equal -Expected 'address-unresolved' -Actual $r.File.stepEffectSource
         Assert-Equal -Expected 'none-proven' -Actual $r.Event.stepEffect -Because 'the event mirrors the record'
@@ -1740,7 +1740,7 @@ Describe 'A step whose handler proved it did nothing' {
         $f = Reset-FailState
         $f.LastFailedStepInvocationId = 'wrapper'
         $f.StepEffect = [ordered]@{ effect = 'none-proven'; source = 'no-source-served'; stepInvocationId = 'inner' }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.24' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.24' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'unknown' -Actual $r.File.stepEffect
         Assert-Equal -Expected '' -Actual $r.File.stepEffectSource
         $f.StepEffect = $null
@@ -1750,17 +1750,17 @@ Describe 'A step whose handler proved it did nothing' {
         $f.LastFailedStepInvocationId = 'step-a'
         $f.WaitForTextMatchedFailurePattern = 'FAILED'
         $f.StepEffect = [ordered]@{ effect = 'none-proven'; source = 'address-unresolved'; stepInvocationId = 'step-a' }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.24' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'guest.ubuntu.server.24' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'unknown' -Actual $r.File.stepEffect -Because 'the guest announced its own failure, so it ran'
         $f.StepEffect = $null; $f.WaitForTextMatchedFailurePattern = $null
     }
     It 'reports nothing proven when no handler published a proof, and on a crash' {
         [void](Reset-FailState)
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'unknown' -Actual $r.File.stepEffect
         $err = $null
         try { throw 'boom' } catch { $err = $_ }
-        $c = New-SequenceFailureRecord -Reason crash -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5 -CrashError $err
+        $c = New-SequenceFailureRecord -Reason crash -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5 -CrashError $err
         Assert-Equal -Expected 'unknown' -Actual $c.File.stepEffect
         Assert-Equal -Expected '' -Actual $c.File.stepEffectSource
     }
@@ -1775,7 +1775,7 @@ Describe 'A send the host can never make' {
             $f = Reset-FailState
             $f.LastFailedAction = 'inputText'
             $f.LastFailedStepInvocationId = 'step-a'
-            $f.StepHostInputFault = [ordered]@{ action = 'Send-Text'; stepInvocationId = $FaultStep; kind = $Kind
+            $f.StepHostInputFault = [ordered]@{ action = 'Send-VMText'; stepInvocationId = $FaultStep; kind = $Kind
                 reason = $(if ($Kind -eq 'deterministic') { 'unmappable-character' } else { 'write-failed' })
                 transport = 'VNC'; detail = 'U+00E9 at 4'; delivered = 0; total = 9 }
             return $f
@@ -1783,7 +1783,7 @@ Describe 'A send the host can never make' {
     }
     It 'files text the input path has no key for as plan_invalid, with the fault in the record' {
         $f = Set-InputFaultState -Kind deterministic
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'plan_invalid' -Actual $r.File.failureClass -Because 'every retry would fail the same way'
         Assert-Equal -Expected 'pause_and_inspect' -Actual @($r.File.suggestedRecoveries)[0]
         $fault = $r.File.context.causeDetail.hostInputFault
@@ -1796,7 +1796,7 @@ Describe 'A send the host can never make' {
     }
     It 'keeps the retryable class for a transient fault, and still records it' {
         $f = Set-InputFaultState -Kind transient
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'host_io_blocked' -Actual $r.File.failureClass
         Assert-Equal -Expected 'write-failed' -Actual $r.File.context.causeDetail.hostInputFault.reason
         Assert-False (Test-StepHostInputFaultDeterministic) 'a closed connection may clear on the next attempt'
@@ -1804,7 +1804,7 @@ Describe 'A send the host can never make' {
     }
     It 'ignores a fault another step recorded' {
         $f = Set-InputFaultState -Kind deterministic -FaultStep 'inner'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'host_io_blocked' -Actual $r.File.failureClass
         Assert-True ($null -eq $r.File.context.causeDetail.hostInputFault) 'only the failing step''s own send counts'
         Assert-Equal -Expected '' -Actual $r.Event.causeHostInputFault
@@ -1814,14 +1814,14 @@ Describe 'A send the host can never make' {
     It 'gives way to a matched failure pattern' {
         $f = Set-InputFaultState -Kind deterministic
         $f.WaitForTextMatchedFailurePattern = 'FAILED'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'pattern_matched_failure' -Actual $r.File.failureClass
         $f.StepHostInputFault = $null; $f.WaitForTextMatchedFailurePattern = $null
     }
     It 'emits an event that passes the cycle event schema validator' {
         $f = Set-InputFaultState -Kind deterministic
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
-        $violations = Test-CycleEventSchema -Record $r.Event
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $violations = Get-CycleEventSchemaViolation -Record $r.Event
         Assert-Equal -Expected 0 -Actual (@($violations).Count) -Because "event must validate; got: $($violations -join '; ')"
         $f.StepHostInputFault = $null
     }
@@ -1830,9 +1830,9 @@ Describe 'A send the host can never make' {
         $f.LastFailedAction = 'tapOn'
         $f.LastFailedStepInvocationId = 'step-a'
         $f.StepFailurePhase = 'input'
-        $f.StepHostInputFault = [ordered]@{ action = 'Send-Click'; stepInvocationId = 'step-a'; kind = 'transient'; reason = 'send-failed'
+        $f.StepHostInputFault = [ordered]@{ action = 'Send-VMClick'; stepInvocationId = 'step-a'; kind = 'transient'; reason = 'send-failed'
             transport = 'test'; detail = ''; delivered = -1; total = -1 }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'host_io_blocked' -Actual $r.File.failureClass -Because 'the step failed in its input path, not on the screen'
         Assert-Equal -Expected 'retry_immediately' -Actual @($r.File.suggestedRecoveries)[0]
         $f.StepHostInputFault = $null; $f.StepFailurePhase = $null
@@ -1843,7 +1843,7 @@ Describe 'A send the host can never make' {
         $f.LastFailedStepInvocationId = 'step-a'
         $f.StepFailurePhase = 'input'
         $f.StepHostInputFault = $null
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'ocr_timeout' -Actual $r.File.failureClass
         $f.StepFailurePhase = $null
     }
@@ -1852,9 +1852,9 @@ Describe 'A send the host can never make' {
         $f.LastFailedAction = 'tapOn'
         $f.LastFailedStepInvocationId = 'step-a'
         $f.StepFailurePhase = 'input'
-        $f.StepHostInputFault = [ordered]@{ action = 'Send-Click'; stepInvocationId = 'step-a'; kind = 'deterministic'; reason = 'click-kind-unsupported'
+        $f.StepHostInputFault = [ordered]@{ action = 'Send-VMClick'; stepInvocationId = 'step-a'; kind = 'deterministic'; reason = 'click-kind-unsupported'
             transport = 'test'; detail = ''; delivered = -1; total = -1 }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'plan_invalid' -Actual $r.File.failureClass -Because 'the deterministic rule comes first'
         $f.StepHostInputFault = $null; $f.StepFailurePhase = $null
     }
@@ -1863,20 +1863,20 @@ Describe 'A send the host can never make' {
         $f.LastFailedAction = 'tapOn'
         $f.LastFailedStepInvocationId = 'step-a'
         $f.StepFailurePhase = 'input'
-        $f.StepHostInputFault = [ordered]@{ action = 'Send-Click'; stepInvocationId = 'step-a'; kind = 'deterministic'; reason = 'no-absolute-pointer'
+        $f.StepHostInputFault = [ordered]@{ action = 'Send-VMClick'; stepInvocationId = 'step-a'; kind = 'deterministic'; reason = 'no-absolute-pointer'
             transport = 'KVM'; detail = 'Input handler not found for event type abs'; delivered = 0; total = 2 }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'plan_invalid' -Actual $r.File.failureClass -Because 'every retry would meet the same domain without a tablet'
         Assert-Equal -Expected 'no-absolute-pointer' -Actual $r.File.context.causeDetail.hostInputFault.reason
         $f.StepHostInputFault = $null; $f.StepFailurePhase = $null
     }
     It 'tells a click that may have landed from one that sent nothing: <Name>' -ForEach @(
-        @{ Name = 'a press with no answer'; Action = 'Send-Click'; Reason = 'delivery-unknown'; Delivered = -1; FaultStep = 'step-a'; Expected = $true }
-        @{ Name = 'a double click that failed at its second press'; Action = 'Send-Click'; Reason = 'send-failed'; Delivered = 2; FaultStep = 'step-a'; Expected = $true }
-        @{ Name = 'a click that sent nothing'; Action = 'Send-Click'; Reason = 'send-failed'; Delivered = 0; FaultStep = 'step-a'; Expected = $false }
-        @{ Name = 'a provider that said nothing'; Action = 'Send-Click'; Reason = 'unspecified'; Delivered = -1; FaultStep = 'step-a'; Expected = $false }
-        @{ Name = 'a text send of unknown extent'; Action = 'Send-Text'; Reason = 'delivery-unknown'; Delivered = -1; FaultStep = 'step-a'; Expected = $false }
-        @{ Name = 'another step''s click'; Action = 'Send-Click'; Reason = 'delivery-unknown'; Delivered = -1; FaultStep = 'inner'; Expected = $false }
+        @{ Name = 'a press with no answer'; Action = 'Send-VMClick'; Reason = 'delivery-unknown'; Delivered = -1; FaultStep = 'step-a'; Expected = $true }
+        @{ Name = 'a double click that failed at its second press'; Action = 'Send-VMClick'; Reason = 'send-failed'; Delivered = 2; FaultStep = 'step-a'; Expected = $true }
+        @{ Name = 'a click that sent nothing'; Action = 'Send-VMClick'; Reason = 'send-failed'; Delivered = 0; FaultStep = 'step-a'; Expected = $false }
+        @{ Name = 'a provider that said nothing'; Action = 'Send-VMClick'; Reason = 'unspecified'; Delivered = -1; FaultStep = 'step-a'; Expected = $false }
+        @{ Name = 'a text send of unknown extent'; Action = 'Send-VMText'; Reason = 'delivery-unknown'; Delivered = -1; FaultStep = 'step-a'; Expected = $false }
+        @{ Name = 'another step''s click'; Action = 'Send-VMClick'; Reason = 'delivery-unknown'; Delivered = -1; FaultStep = 'inner'; Expected = $false }
         @{ Name = 'no fault'; Action = $null; Reason = $null; Delivered = 0; FaultStep = 'step-a'; Expected = $false }
     ) {
         $f = Reset-FailState
@@ -1926,7 +1926,7 @@ Describe 'A page step that named how it ended' {
             Locator = @{ role = 'button'; name = 'Sign in' }; Candidates = @(@{ role = 'link'; name = 'Sign in' })
             Title = 'Login'; WaitedSeconds = 30; Url = 'http://localhost:8080/login'; Detail = ''
         }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'web_step_failed' -Actual $r.File.failureClass
         Assert-Equal -Expected 'pause_and_inspect' -Actual (@($r.File.suggestedRecoveries) -join ',')
         Assert-Equal -Expected 'verb-registry' -Actual $r.File.classificationSource
@@ -1955,7 +1955,7 @@ Describe 'A page step that named how it ended' {
         @{ Kind = 'invalid_step'; Class = 'plan_invalid'; Recoveries = 'pause_and_inspect' }
     ) {
         $f = Set-PageFailureState -Kind $Kind
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected $Class -Actual $r.File.failureClass
         Assert-Equal -Expected $Recoveries -Actual (@($r.File.suggestedRecoveries) -join ',')
         Assert-Equal -Expected $Kind -Actual $r.File.context.causeDetail.web.kind
@@ -1967,7 +1967,7 @@ Describe 'A page step that named how it ended' {
         @{ Name = 'dispatched alone'; Dispatched = $true; Acknowledged = $false; Effect = 'uncertain'; StepEffect = 'unknown' }
     ) {
         $f = Set-PageFailureState -Arguments @{ Dispatched = $Dispatched; Acknowledged = $Acknowledged }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected $Effect -Actual $r.File.context.causeDetail.web.effect -Because $Name
         Assert-Equal -Expected $StepEffect -Actual $r.File.stepEffect -Because $Name
         $f.StepWebFailure = $null
@@ -1975,13 +1975,13 @@ Describe 'A page step that named how it ended' {
     It 'keeps a page step that set the wait phase out of ocr_timeout' {
         $f = Set-PageFailureState -Kind expectation
         $f.StepFailurePhase = 'wait'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'web_step_failed' -Actual $r.File.failureClass
         $f.StepWebFailure = $null; $f.StepFailurePhase = $null
     }
     It 'records no typed value, masks the sought text of a sensitive step and strips the URL' {
         $f = Set-PageFailureState -Sensitive -Arguments @{ Locator = @{ text = 'hunter2' }; Url = 'http://user:pw@localhost:8080/login?token=abc#frag' }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         $web = $r.File.context.causeDetail.web
         Assert-Equal -Expected '***' -Actual $web.locator.text
         Assert-Equal -Expected 'http://localhost:8080/login' -Actual $web.url
@@ -2027,7 +2027,7 @@ Describe 'A page step that named how it ended' {
         $f.LastFailedStepInvocationId = 'other'
         $f.OriginatingStepInvocationId = 'other'
         $f.LastFailedAction = 'waitForText'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'ocr_timeout' -Actual $r.File.failureClass
         Assert-Null $r.File.context.causeDetail.web
         Assert-Equal -Expected '' -Actual $r.Event.causeWeb
@@ -2038,7 +2038,7 @@ Describe 'A page step that named how it ended' {
         $f = Set-PageFailureState -Kind transport
         $f.LastFailedStepInvocationId = 'wrapper'
         $f.LastFailedAction = 'waitForText'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'ocr_timeout' -Actual $r.File.failureClass -Because 'the wrapper keeps the class of its own verb, not network_timeout'
         Assert-Equal -Expected 'transport' -Actual $r.File.context.causeDetail.web.kind
         Assert-Equal -Expected 'unknown' -Actual $r.File.stepEffect
@@ -2061,14 +2061,14 @@ Describe 'A page step that named how it ended' {
     It 'gives way to a matched failure pattern' {
         $f = Set-PageFailureState
         $f.WaitForTextMatchedFailurePattern = 'FAILED'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'pattern_matched_failure' -Actual $r.File.failureClass
         $f.StepWebFailure = $null; $f.WaitForTextMatchedFailurePattern = $null
     }
     It 'emits an event that passes the cycle event schema validator and types causeWeb' {
         $f = Set-PageFailureState -Kind ambiguous -Arguments @{ MatchCount = 2 }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
-        $violations = Test-CycleEventSchema -Record $r.Event
+        $r = New-SequenceFailureRecord -Reason step -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $violations = Get-CycleEventSchemaViolation -Record $r.Event
         Assert-Equal -Expected 0 -Actual (@($violations).Count) -Because "event must validate; got: $($violations -join '; ')"
         Assert-Equal -Expected 'string' -Actual (Get-CycleEventSchemaDescriptor).TypedField.causeWeb
         $f.StepWebFailure = $null
@@ -2079,7 +2079,7 @@ Describe 'A deploy that reported its own failure class' {
     It 'is filed under that class, from the deploy result' {
         $f = Reset-FailState
         $f.StepDeployResult = @{ failureClass = 'plan_invalid'; deployFailureClass = 'chart_invalid'; errorMessage = 'lint failed' }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'plan_invalid' -Actual $r.File.failureClass
         Assert-Equal -Expected 'deploy-result' -Actual $r.File.classificationSource
         Assert-Equal -Expected @('pause_and_inspect') -Actual @($r.File.suggestedRecoveries)
@@ -2088,7 +2088,7 @@ Describe 'A deploy that reported its own failure class' {
     It 'suggests a backed-off retry for a deploy that could not reach what it needed' {
         $f = Reset-FailState
         $f.StepDeployResult = @{ failureClass = 'network_timeout'; deployFailureClass = 'cluster_unreachable'; errorMessage = '' }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'network_timeout' -Actual $r.File.failureClass
         Assert-True ($r.File.suggestedRecoveries -contains 'retry_with_backoff') 'the class''s own recovery'
         $f.StepDeployResult = $null
@@ -2097,7 +2097,7 @@ Describe 'A deploy that reported its own failure class' {
         $f = Reset-FailState
         $f.WaitForTextMatchedFailurePattern = 'FAILED'
         $f.StepDeployResult = @{ failureClass = 'plan_invalid'; deployFailureClass = 'chart_invalid'; errorMessage = '' }
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         Assert-Equal -Expected 'pattern_matched_failure' -Actual $r.File.failureClass
         $f.StepDeployResult = $null; $f.WaitForTextMatchedFailurePattern = $null
     }
@@ -2106,7 +2106,7 @@ Describe 'A deploy that reported its own failure class' {
 Describe 'Every failure record links its class''s documentation' {
     It 'carries docUrl on step, crash and infra records and their events' {
         [void](Reset-FailState)
-        $step = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $step = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         # The schema link and the anchor are joined here: a literal link with a
         # placeholder for its anchor reads to the anchor gate as a broken pointer.
         $schema = 'https://yuruna.link/42820e91'
@@ -2114,9 +2114,9 @@ Describe 'Every failure record links its class''s documentation' {
         $step.Event.docUrl | Should -BeExactly $step.File.docUrl
         $err = $null
         try { throw 'boom' } catch { $err = $_ }
-        $crash = New-SequenceFailureRecord -Reason crash -VMName 'v' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5 -CrashError $err
+        $crash = New-SequenceFailureRecord -Reason crash -VMName 'v' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5 -CrashError $err
         $crash.File.docUrl | Should -BeExactly ($schema + '#failure-class-' + $crash.File.failureClass)
-        $infra = New-InfraFailureRecord -Stage 'GetImage' -FailureClass 'source_integrity' -Severity 'hard' -GuestKey 'g' -VMName 'vm1' -ErrorMessage 'checksum' -HostType 'h'
+        $infra = New-InfraFailureRecord -Stage 'GetImage' -FailureClass 'source_integrity' -Severity 'hard' -GuestKey 'g' -VMName 'vm1' -ErrorMessage 'checksum' -HostPlatform 'h'
         $infra.File.docUrl | Should -BeExactly 'https://yuruna.link/42820e91#failure-class-source_integrity'
         $infra.Event.docUrl | Should -BeExactly $infra.File.docUrl
     }
@@ -2126,7 +2126,7 @@ Describe 'a failed step that a sentence generated' {
     It 'carries the sentence of a generated step into context.fromStep' {
         $f = Reset-FailState
         $f.LastFailureFromStep = 'login ${username} with password ***'
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         $r.File.context.fromStep | Should -BeExactly 'login ${username} with password ***'
         $keys = @($r.File.context.Keys)
         $at = [array]::IndexOf($keys, 'stepFailurePhase')
@@ -2135,13 +2135,13 @@ Describe 'a failed step that a sentence generated' {
         Assert-False $r.Event.Contains('fromStep') 'the event record does not change'
         $err = $null
         try { throw 'boom' } catch { $err = $_ }
-        $crash = New-SequenceFailureRecord -Reason crash -VMName 'vm1' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5 -CrashError $err
+        $crash = New-SequenceFailureRecord -Reason crash -VMName 'vm1' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5 -CrashError $err
         Assert-False $crash.File.context.Contains('fromStep') 'the crash record does not change'
     }
 
     It 'leaves context.fromStep empty for an authored step' {
         [void](Reset-FailState)
-        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostType 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
+        $r = New-SequenceFailureRecord -Reason step -VMName 'vm1' -GuestKey 'g' -HostPlatform 'h' -SequencePath $script:seqPath -LogDir 'd' -TotalSteps 5
         $r.File.context.fromStep | Should -BeExactly ''
     }
 }

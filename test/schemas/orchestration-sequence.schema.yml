@@ -16,7 +16,7 @@ description: >
   Ownership + nesting: exactly one process -- the outermost -- owns the cycle
   document. A guest step runs IN-PROCESS as a top-level row. A host-action
   step may itself re-enter Debug-TestSequence.ps1 in child processes (e.g.
-  Set-Resource.ps1 fanning out per-stage guest builds); those child runs do
+  Deploy-Resource.ps1 fanning out per-stage guest builds); those child runs do
   not reset status.json -- they ATTACH as nested tiles under the step, to any
   depth, via the inherited cycle-context handle, and write their transcripts
   under the owner's cycle folder. See Test.Status.psm1 "Nested-cycle support".

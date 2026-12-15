@@ -4,7 +4,7 @@
 // Host-centric pool assignment. No innerHTML on data.
 (function () {
   var pools = [];
-  var targetPoolId = '';
+  var targetPoolID = '';
   var goBaseUrl = '';
   var hostUpdate = false;
   // The last answer, kept so a header click re-sorts what is on screen instead
@@ -212,7 +212,7 @@
   // it the same way -- so both halves agree without either knowing whether the
   // row came from the aggregator or from a scan.
   function factKey(h) {
-    return h.hostId || h.address || '';
+    return h.hostID || h.address || '';
   }
 
   // Raw number for a fact, or null when the host has none -- null is what the
@@ -261,7 +261,7 @@
     if (FACT_KEY[key]) { return factValue(h, key); }
     if (REPO_ACCESS_LABEL[key]) { return accessValue(h, key).toLowerCase(); }
     if (key === 'runner') { return runnerStarted(h); }
-    if (key === 'hostId') { return String(h.hostId || h.address || '').toLowerCase(); }
+    if (key === 'hostID') { return String(h.hostID || h.address || '').toLowerCase(); }
     return String(h[key] || '').toLowerCase();
   }
 
@@ -287,11 +287,11 @@
       title: window.YurunaI18n.t("pool.move_this_host_s_pool_membership_to_value1_the_id_that_answers_at", {value1: (Y.guid(h.supersededBy))})
     }, window.YurunaI18n.t("pool.hand_over"));
     btn.addEventListener('click', function () {
-      if (!window.confirm(window.YurunaI18n.t("pool.host_value1_no_longer_answers_at_value2_value3_does_move_the_pool", {value1: (Y.bidiIsolate(Y.guid(h.hostId))), value2: (Y.bidiIsolate(h.address || 'its address')), value3: (Y.bidiIsolate(Y.guid(h.supersededBy)))}))) { return; }
+      if (!window.confirm(window.YurunaI18n.t("pool.host_value1_no_longer_answers_at_value2_value3_does_move_the_pool", {value1: (Y.bidiIsolate(Y.guid(h.hostID))), value2: (Y.bidiIsolate(h.address || 'its address')), value3: (Y.bidiIsolate(Y.guid(h.supersededBy)))}))) { return; }
       Y.clearNotice();
       var tr = btn.closest('tr');
       Y.mutate('/api/pool/adopt-rekey', {
-        method: 'POST', body: { oldHostId: h.hostId, newHostId: h.supersededBy }
+        method: 'POST', body: { oldHostId: h.hostID, newHostId: h.supersededBy }
       }).then(function (d) {
         var where = d && d.movedToPool ? window.YurunaI18n.t("pool.pool_membership_moved_to_value1", {value1: (Y.bidiIsolate(d.movedToPool))}) : window.YurunaI18n.t("pool.nothing_to_move_the_live_id_already_has_the_pool_it_should");
         return load({ quiet: true }).then(function () {
@@ -307,15 +307,15 @@
 
   function hostCell(h) {
     if (!h.discovered) {
-      var link = Y.hostLink(h.hostId, h.pool, goBaseUrl);
+      var link = Y.hostLink(h.hostID, h.pool, goBaseUrl);
       if (!h.supersededBy) {
         if (!h.previousHostIds || !h.previousHostIds.length) { return link; }
         var history = [link];
         h.previousHostIds.forEach(function (oldId) {
           history.push(Y.el('a', {
-            class: 'mono', href: '/api/hosts/history?hostId=' + encodeURIComponent(h.hostId),
+            class: 'mono', href: '/api/hosts/history?hostID=' + encodeURIComponent(h.hostID),
             target: '_blank', rel: 'noopener',
-            title: window.YurunaI18n.t("pool.re_keyed") + ': ' + Y.bidiIsolate(Y.guid(oldId)) + ' \u2192 ' + Y.bidiIsolate(Y.guid(h.hostId))
+            title: window.YurunaI18n.t("pool.re_keyed") + ': ' + Y.bidiIsolate(Y.guid(oldId)) + ' \u2192 ' + Y.bidiIsolate(Y.guid(h.hostID))
           }, Y.shortHost(oldId)));
         });
         return Y.el('span', { class: 'host-flags' }, history);
@@ -329,7 +329,7 @@
       ]);
     }
     var box = Y.el('span', { class: 'discovered-host' });
-    if (h.hostId) box.appendChild(Y.el('span', { class: 'mono', text: Y.shortHost(h.hostId), title: Y.guid(h.hostId) }));
+    if (h.hostID) box.appendChild(Y.el('span', { class: 'mono', text: Y.shortHost(h.hostID), title: Y.guid(h.hostID) }));
     var seen = h.lastSeen ? window.YurunaI18n.t("pool.last_seen_value1", {value1: (window.YurunaI18n.fmtLocal(new Date(h.lastSeen)))}) : '';
     if (h.baseUrl) {
       box.appendChild(Y.el('a', {
@@ -347,28 +347,28 @@
   // capability before it offers anything. A discovered host has no pool
   // address to send the update to.
   function updateLink(h) {
-    if (!hostUpdate || h.discovered || !h.hostId) { return null; }
-    return Y.el('a', { class: 'host-update', href: '/host/update?host=' + encodeURIComponent(h.hostId), text: t('pool.host_update_action') });
+    if (!hostUpdate || h.discovered || !h.hostID) { return null; }
+    return Y.el('a', { class: 'host-update', href: '/host/update?host=' + encodeURIComponent(h.hostID), text: t('pool.host_update_action') });
   }
 
-  function reportHostFeedback(hostId, message) {
+  function reportHostFeedback(hostID, message) {
     var rows = document.getElementById('host-rows').children;
     Y.notice('ok', message);
     for (var i = 0; i < rows.length; i++) {
-      if (rows[i].getAttribute('data-host-id') === hostId) { Y.rowFeedback(rows[i], 'ok', message); }
+      if (rows[i].getAttribute('data-host-id') === hostID) { Y.rowFeedback(rows[i], 'ok', message); }
     }
   }
 
   function rowEl(h, n) {
     var sel = Y.el('select', {
-      'aria-label': window.YurunaI18n.t("pool.pool_for_host_value1", {value1: (Y.bidiIsolate(h.hostId || h.address))})
+      'aria-label': window.YurunaI18n.t("pool.pool_for_host_value1", {value1: (Y.bidiIsolate(h.hostID || h.address))})
     });
     sel.appendChild(Y.el('option', { value: '', text: window.YurunaI18n.t("pool.none") }));
     for (var i = 0; i < pools.length; i++) {
       var p = pools[i];
       var o = Y.el('option', {
         value: p,
-        text: p === targetPoolId ? t('pool.enrollment_target', {pool: p}) : Y.bidiIsolate(p)
+        text: p === targetPoolID ? t('pool.enrollment_target', {pool: p}) : Y.bidiIsolate(p)
       });
       if (p === h.pool) { o.selected = true; }
       sel.appendChild(o);
@@ -379,17 +379,17 @@
       // (none) also records an exclusion, or the sweep would undo this within a
       // minute and the UI would look broken. Say so, rather than surprise them.
       var extra = to ? '' : window.YurunaI18n.t("pool.it_will_also_be_excluded_from_auto_enrollment_so_the_sweep_will_n");
-      if (!window.confirm(window.YurunaI18n.t("pool.move_host_value1_to_value2_value3", {value1: (Y.bidiIsolate(Y.guid(h.hostId))), value2: (Y.bidiIsolate(label)), value3: (extra)}))) {
+      if (!window.confirm(window.YurunaI18n.t("pool.move_host_value1_to_value2_value3", {value1: (Y.bidiIsolate(Y.guid(h.hostID))), value2: (Y.bidiIsolate(label)), value3: (extra)}))) {
         sel.value = h.pool || '';
         return;
       }
       Y.clearNotice();
-      Y.mutate('/api/pool/move-host', { method: 'POST', body: { hostId: h.hostId, poolId: to } }).then(function () {
+      Y.mutate('/api/pool/move-host', { method: 'POST', body: { hostID: h.hostID, poolID: to } }).then(function () {
         // Beside the picker as well as in the banner: on a thirteen-column table
         // at high zoom the banner at the top of <main> is not on screen with
         // the row that produced it.
         return load({ quiet: true }).then(function () {
-          reportHostFeedback(h.hostId, window.YurunaI18n.t("pool.moved_to_value1", {value1: (Y.bidiIsolate(label))}));
+          reportHostFeedback(h.hostID, window.YurunaI18n.t("pool.moved_to_value1", {value1: (Y.bidiIsolate(label))}));
         });
       }, function (e) {
         sel.value = h.pool || '';
@@ -401,7 +401,7 @@
     // Pool membership is recorded against a host ID, so a discovered host that
     // has not reported one cannot be put in a pool yet -- the picker says so
     // rather than failing on the far side of a confirm dialog.
-    if (!h.hostId) {
+    if (!h.hostID) {
       sel.disabled = true;
       sel.title = window.YurunaI18n.t("pool.this_host_has_not_reported_an_id_so_it_cannot_be_assigned_to_a_po");
     }
@@ -411,7 +411,7 @@
     var control = Y.explain(Y.el('span', { text: Y.displayState(h.control) }), CONTROL_HINT[h.control] || '');
     var f = facts[factKey(h)];
     var factErr = f && !f.ok ? (f.error || '') : '';
-    return Y.el('tr', { 'data-host-id': h.hostId || '' }, [
+    return Y.el('tr', { 'data-host-id': h.hostID || '' }, [
       Y.numCell(n),
       Y.el('td', {}, [hostCell(h), updateLink(h)].filter(Boolean)),
       Y.el('td', {}, [hostnameCell(h.hostname)]),
@@ -429,9 +429,9 @@
   }
 
   var sorter = Y.sortTable(document.getElementById('host-rows'), {
-    key: 'hostId',
+    key: 'hostID',
     tieBreak: function (a, b) {
-      var ai = a.values.hostId, bi = b.values.hostId;
+      var ai = a.values.hostID, bi = b.values.hostID;
       return ai < bi ? -1 : (ai > bi ? 1 : 0);
     }
   });
@@ -481,7 +481,7 @@
       goBaseUrl = both[1].goBaseUrl || '';
       hostUpdate = both[1].hostUpdate === true;
       pools = d.pools || [];
-      targetPoolId = d.targetPoolId || '';
+      targetPoolID = d.targetPoolID || '';
       hosts = d.hosts || [];
       hostnamesVisible = !!d.hostnamesVisible;
       primaryLoaded = true;

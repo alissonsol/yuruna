@@ -52,7 +52,7 @@ func presenceWindows(from, to time.Time) [][2]time.Time {
 // any line in [from, to]: the cycles the collector or an earlier sweep already
 // wrote, if only the line that said they were running.
 func (b *backfiller) lokiCycleStreams(ctx context.Context, hostID string, from, to time.Time) (map[string]bool, error) {
-	return cycleKeys(b.lokiCountBy(ctx, "cycleStartTimeUtc", fmt.Sprintf(`{src="cycle",hostId=%q}`, hostID), from, to))
+	return cycleKeys(b.lokiCountBy(ctx, "cycleStartTimeUtc", fmt.Sprintf(`{src="cycle",hostID=%q}`, hostID), from, to))
 }
 
 // cycleKey is the form two spellings of one cycle start compare equal in: the
@@ -106,7 +106,7 @@ func (b *backfiller) lokiCountBy(ctx context.Context, label, selector string, fr
 // a final line. A stream with only its "running" line is a cycle the collector
 // saw start and never saw end, typically because the proxy went down meanwhile.
 func (b *backfiller) lokiTerminalCycles(ctx context.Context, hostID string, from, to time.Time) (map[string]bool, error) {
-	sel := fmt.Sprintf(`{src="cycle",hostId=%q} | json | overallStatus=~"pass|fail|skipped"`, hostID)
+	sel := fmt.Sprintf(`{src="cycle",hostID=%q} | json | overallStatus=~"pass|fail|skipped"`, hostID)
 	return cycleKeys(b.lokiCountBy(ctx, "cycleStartTimeUtc", sel, from, to))
 }
 
@@ -117,13 +117,13 @@ func (b *backfiller) lokiTerminalCycles(ctx context.Context, hostID string, from
 // collector writes from its own observation (the emitter label) are left out: a
 // runner_lost line names its cycle, but it is not one of that cycle's events.
 func (b *backfiller) lokiEventCycles(ctx context.Context, hostID string, from, to time.Time) (map[string]bool, error) {
-	sel := fmt.Sprintf(`{src="event",hostId=%q,emitter=""} | json cycleStartTimeUtc="cycleStartTimeUtc"`, hostID)
+	sel := fmt.Sprintf(`{src="event",hostID=%q,emitter=""} | json cycleStartTimeUtc="cycleStartTimeUtc"`, hostID)
 	return cycleKeys(b.lokiCountBy(ctx, "cycleStartTimeUtc", sel, from, to))
 }
 
 // lokiIncidentIDs returns the incident ids already recorded for the host.
 func (b *backfiller) lokiIncidentIDs(ctx context.Context, hostID string, from, to time.Time) (map[string]bool, error) {
-	sel := fmt.Sprintf(`{src="incident",hostId=%q} | json incidentId="incidentId"`, hostID)
+	sel := fmt.Sprintf(`{src="incident",hostID=%q} | json incidentId="incidentId"`, hostID)
 	return b.lokiCountBy(ctx, "incidentId", sel, from, to)
 }
 
@@ -184,7 +184,7 @@ func (b *backfiller) lokiRange(ctx context.Context, query string, from, to time.
 // returned so that nothing is replayed.
 func (b *backfiller) firstPresence(ctx context.Context, hostID string, from, to time.Time) (time.Time, error) {
 	q := url.Values{}
-	q.Set("query", fmt.Sprintf(`{src="presence",hostId=%q}`, hostID))
+	q.Set("query", fmt.Sprintf(`{src="presence",hostID=%q}`, hostID))
 	q.Set("start", strconv.FormatInt(from.UnixNano(), 10))
 	q.Set("end", strconv.FormatInt(to.UnixNano(), 10))
 	q.Set("limit", "1")
@@ -218,13 +218,14 @@ func cycleLinePayloads(h activeHost, identity string, rec cycleRecord, wantRunni
 	var out []map[string]any
 	if wantRunning {
 		running := &hostStatus{
-			HostId: h.HostID, Host: h.HostType, CycleStartTimeUTC: rec.CycleStartTimeUTC, OverallStatus: "running",
+			HostID: h.HostID, Host: h.HostPlatform, CycleStartTimeUTC: rec.CycleStartTimeUTC, OverallStatus: "running",
 			StartedAt: rec.CycleStartTimeUTC, CycleFolderUrl: "log/" + identity + ".incomplete/",
 		}
 		out = append(out, cycleTransitionPayload(h.Pool, running, h.BaseURL, rec.Start))
 	}
 	final := &hostStatus{
-		HostId: h.HostID, Host: h.HostType, CycleStartTimeUTC: rec.CycleStartTimeUTC, OverallStatus: rec.Status,
+		HostID: h.HostID, Host: h.HostPlatform, CycleStartTimeUTC: rec.CycleStartTimeUTC, OverallStatus: rec.Status,
+		Degraded: rec.Status == "pass" && rec.QuarantinedGuestCount > 0, QuarantinedGuestCount: rec.QuarantinedGuestCount,
 		StartedAt: rec.CycleStartTimeUTC, FinishedAt: formatUTC(rec.End), CycleFolderUrl: "log/" + identity + "/",
 	}
 	final.LastFailure.FailureClass = rec.FailureClass
@@ -237,7 +238,7 @@ func cycleLinePayloads(h activeHost, identity string, rec cycleRecord, wantRunni
 // accepts entries up to about an hour older than its newest, and these are days
 // older. The lines themselves are exactly what the live tail sends.
 func eventPayloads(h activeHost, rec cycleRecord) []map[string]any {
-	stream := map[string]string{"pool": h.Pool, "hostId": h.HostID, "src": "event", "cycleStartTimeUtc": rec.CycleStartTimeUTC}
+	stream := map[string]string{"pool": h.Pool, "hostID": h.HostID, "src": "event", "cycleStartTimeUtc": rec.CycleStartTimeUTC}
 	var out []map[string]any
 	var values [][]string
 	size := 0

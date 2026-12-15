@@ -84,16 +84,16 @@ Likely the best path for command-line use and environments like Linux.
     git config --global core.autocrlf input
     ```
 
-  - Go to the `install` folder and run the script for your host type:
+  - Go to the `install` folder and run the script for your host platform:
     - For macOS, run under a Bash shell: `bash macos.utm.sh`
     - For Ubuntu, run under a Bash shell: `bash ubuntu.kvm.sh`
-    - For Windows, run under PowerShell: `windows.hyper-v.ps1`
+    - For Windows, run under PowerShell: `Install-YurunaHyperVHost.ps1`
 
   - Other scripts for convenience.
     - `test/lab/Enable-TestAutomation.ps1`: Change host settings to avoid screen savers and other disruptions for long cycles.
     - `test/lab/Sync-HostConfiguration.ps1`: Copy host configuration (`test.config.yml`) parameters from another host.
-    - `test/Test-CachingProxyService.ps1`: Test connectivity to the caching-proxy-service.
-    - `test/Test-Config.ps1`: Test if the host configuration has valid values.
+    - `test/Test-CachingProxy.ps1`: Test connectivity to the caching-proxy-service.
+    - `test/Test-RunnerConfig.ps1`: Test if the host configuration has valid values.
 
 ## Workflow
 
@@ -118,7 +118,7 @@ No assistance is provided for migrating changes made in the public repositories 
 
 ### 2. **Configure for local development**
 
-  - From the Yuruna checkout root, run `pwsh test/Test-Config.ps1` to create
+  - From the Yuruna checkout root, run `pwsh test/Test-RunnerConfig.ps1` to create
     the gitignored `config/current/test.config.yml` if it is missing.
   - To use local project changes in tests, edit `repositories.projectUrl` in
     `config/current/test.config.yml`.
@@ -189,7 +189,7 @@ Two constraints before you generate one:
   common owner, or a GitHub App.
 - **A classic PAT is a poor fit.** Its smallest useful scope, `repo`, is
   read-**write** and reaches *every* repository the account can see. On a
-  credential that lives on disk in every guest VM, that is a much larger blast
+  credential that lives on disk in every guest, that is a much larger blast
   radius than this job needs. Prefer fine-grained; use classic only if you must.
 
 The token never travels over the VM console (the host screenshots and OCRs that
@@ -198,7 +198,7 @@ stays out of `~/.gitconfig`, out of remote URLs, and out of the process list.
 `config/current/test.config.yml` is gitignored, so the real value is never committed; only
 the empty `gitHubToken: ""` in the template is.
 
-  - If you modify files that guest VMs fetch
+  - If you modify files that guests fetch
    via the [fetch-and-execution contract](https://yuruna.link/42fa6f45-0002),
    commit your changes before testing
    so the VM can download them via the host service "interceptor" (see
@@ -239,8 +239,8 @@ the empty `gitHubToken: ""` in the template is.
     ```
 
   - Test your configuration, address the errors, and understand the warnings.
-    - Test just the caching-proxy-service: `test/Test-CachingProxyService.ps1`
-    - Check the configuration: `test/Test-Config.ps1`
+    - Test just the caching-proxy-service: `test/Test-CachingProxy.ps1`
+    - Check the configuration: `test/Test-RunnerConfig.ps1`
 
 #### **Ensuring local changes are used in tests**
 
@@ -268,10 +268,10 @@ the empty `gitHubToken: ""` in the template is.
   Test steps assume a PowerShell terminal (with Administrator permissions in Windows).
 
   - Start the Yuruna caching-proxy-service
-    - Locally: `test/service/Start-CachingProxyServiceVM.ps1`
+    - Locally: `test/service/Start-CacheVM.ps1`
     - For a remote cache: set `vmStart.cachingProxyIPAddress` in `config/current/test.config.yml`, or the fallback env var (see step 5)
-    - Test: `test/Test-CachingProxyService.ps1`
-  - Single test loop: `test/Invoke-TestProject.ps1`
+    - Test: `test/Test-CachingProxy.ps1`
+  - Single test loop: `test/Invoke-ProjectCycle.ps1`
   - For unattended tests, see the [Test runner](docs/runner-outer-loop.md) documentation.
 
 ### 7. **Debug a specific step**
@@ -356,7 +356,7 @@ workarounds collected during development live in [Yuruna Workarounds](docs/worka
   then its title. `pwsh tools/Test-SourceMetadata.ps1 -Markdown -Root <repo>`
   lists the documents with no footer or with content after it; no hook runs
   it. Agent instruction files (`AGENTS.md`, `CLAUDE.md`) carry no footer.
-- **Software bill of materials** -- [SBOM maintenance](docs/sbom/README.md)
+- **SBOM** -- [SBOM maintenance](docs/sbom/README.md)
   generates repository, host, and guest inventories from the staged snapshot,
   stages changed files, and retains the preceding version as `.previous`.
   All files under `docs/sbom/` are exempt from globalization and localization,
@@ -365,7 +365,7 @@ workarounds collected during development live in [Yuruna Workarounds](docs/worka
 - **Commit hook** -- a repo-tracked `tools/githooks/pre-commit` runs the
   ASCII/no-BOM gate (`tools/Test-AsciiNoBom.ps1`) and blocks a commit that
   would put a BOM or non-ASCII byte into a byte-parsed bootstrap script
-  (`irm|iex` / `curl|bash`) or first-run guest script. The install scripts
+  (`irm|iex` / `curl|bash`) or first-run guest script. The host installation scripts
   activate it automatically via `.gitconfig.yuruna`; on a clone set up by
   hand, enable it once with `git config --local core.hooksPath tools/githooks`.
   When `VERSION`, a shared Ubuntu workflow, its generator, or a generated
@@ -390,8 +390,8 @@ workarounds collected during development live in [Yuruna Workarounds](docs/worka
   [When a zot release cannot sync the lab's images](docs/caching.md#when-a-zot-release-cannot-sync-the-labs-images).
   When a commit stages catalog sources, the kernel, the locale manifest,
   either generator, or a generated catalog/runtime file, it also runs
-  `tools/Invoke-CatalogCompile.ps1 -Update` and
-  `tools/Invoke-CatalogEmbed.ps1` (about forty seconds, more when a commit
+  `tools/Build-MessageCatalog.ps1 -Update` and
+  `tools/Update-EmbeddedCatalog.ps1` (about forty seconds, more when a commit
   adds English and the translation pass runs; announced by one `WARNING`
   line). Other commits skip those generators; the release gate checks the
   complete tree. The hook stages the files the generators report as theirs --
@@ -450,7 +450,7 @@ workarounds collected during development live in [Yuruna Workarounds](docs/worka
   another file declares always blocks. `pwsh tools/Test-SourceMetadata.ps1 -All`
   reports the whole tree (`-Root` takes several repositories, whose GUIDs must
   then be unique across all of them, and `-FailOnDebt` turns any finding into a
-  failure). The cross-repository gate (`tools/Invoke-CrossRepoGate.ps1`) runs it
+  failure). The cross-repository gate (`tools/Invoke-CrossRepositoryGate.ps1`) runs it
   with `-All -FailOnDebt` over the framework, yuruna-project, yuruna.link and
   amisad.dev as its `source-metadata` row in every mode, so the release
   publisher fails on any finding in the four repositories; when one of those
@@ -461,16 +461,16 @@ workarounds collected during development live in [Yuruna Workarounds](docs/worka
   hooks run the same script with `-Staged -Root <that repository>` from the
   framework checkout beside them (or where `YURUNA_FRAMEWORK_ROOT` points), and
   only warn when there is none.
-- **Accessibility** -- run `pwsh tools/Invoke-A11yCheck.ps1` when you touch a
+- **Accessibility** -- run `pwsh tools/Invoke-AccessibilityCheck.ps1` when you touch a
   page, a stylesheet, or anything that generates HTML. It drives the installed
   Chrome, and Firefox where it is installed, and measures what the browser
   paints -- contrast, reflow, target size and the ARIA wiring -- at desktop
   widths and as a phone with touch, with each page's menu and unlock prompt
   open as well as closed, and exits `2` when it cannot run at all, which is not
   a pass. The static half of the same checks lives in
-  `test/modules/Test.ExtensionUiChrome.Tests.ps1` and runs everywhere without a
+  `test/modules/Test.ExtensionUIChrome.Tests.ps1` and runs everywhere without a
   browser. A new page belongs in the gate's roots; a new HTML *generator*
-  belongs in `tools/Export-GeneratedPages.ps1`, or the gate will not see it. The
+  belongs in `tools/Export-GeneratedPage.ps1`, or the gate will not see it. The
   target, the exclusions and an operator keyboard reference are in
   [docs/accessibility.md](docs/accessibility.md).
 - **Resources** -- keep OpenTofu files simple; minimize variables.
@@ -505,7 +505,7 @@ last resort: [Supplying the digest by hand](guest/README.md#supplying-the-digest
     ```
 
 **Cloud-init user-data**: URLs are baked into the seed ISO at
-`New-VM.ps1` time from the local checkout -- the `YURUNA_GITHUB_REPO` /
+`New-GuestVM.ps1` time from the local checkout -- the `YURUNA_GITHUB_REPO` /
 `YURUNA_GITHUB_REF` placeholders in `host/vmconfig/<guest>.base.user-data`
 resolve to the framework repo and its HEAD commit, so committed branch
 changes are served automatically. The exception is
@@ -533,6 +533,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.13
+Last review: 2026.12.14
 
 Back to [Yuruna](README.md)

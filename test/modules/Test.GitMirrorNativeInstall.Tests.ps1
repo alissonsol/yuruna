@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 4258b834-1062-42d9-98d6-f3e2b1ac55f0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -48,7 +48,7 @@ BeforeAll {
         $modules = Join-Path $script:Candidate 'test/modules'
         $null = New-Item -ItemType Directory -Path $modules, (Join-Path $script:Candidate automation) -Force
         foreach ($name in @('Test.SingleInstance', 'Test.StateFile', 'Test.SingleFlightLock', 'Test.CriticalRecord',
-                'Test.InnerSpawn', 'Test.ConfigSync', 'Test.ConfigNaming', 'Test.Catalog', 'Test.Locale',
+                'Test.InnerSpawn', 'Test.TemplateReconciliation', 'Test.ConfigNaming', 'Test.Catalog', 'Test.Locale',
                 'Test.HostCondition.Mac')) {
             Copy-Item (Join-Path $script:Root "test/modules/$name.psm1") $modules
         }
@@ -295,7 +295,7 @@ Describe 'Native installer fixture preparation' {
         Initialize-LifecycleModuleFixture
         $rsa = [Security.Cryptography.RSA]::Create(3072)
         try { $public = [Convert]::ToBase64String($rsa.ExportSubjectPublicKeyInfo()) } finally { $rsa.Dispose() }
-        Import-Module (Join-Path $script:Root 'test/modules/Test.ConfigSync.psm1') -DisableNameChecking
+        Import-Module (Join-Path $script:Root 'test/modules/Test.TemplateReconciliation.psm1') -DisableNameChecking
         $keyID = Get-ConfigMirrorKeyID -Value $public
         $export = Join-Path $script:State export.json
         @{publicKey=$public; keyId=$keyID} | ConvertTo-Json | Set-Content $export
@@ -325,7 +325,7 @@ Describe 'Native installer fixture preparation' {
         Initialize-LifecycleModuleFixture
         $rsa = [Security.Cryptography.RSA]::Create(3072)
         try { $public = [Convert]::ToBase64String($rsa.ExportSubjectPublicKeyInfo()) } finally { $rsa.Dispose() }
-        Import-Module (Join-Path $script:Root 'test/modules/Test.ConfigSync.psm1') -DisableNameChecking
+        Import-Module (Join-Path $script:Root 'test/modules/Test.TemplateReconciliation.psm1') -DisableNameChecking
         Import-Module (Join-Path $script:Root 'test/modules/Test.SingleFlightLock.psm1') -DisableNameChecking
         $export = Join-Path $script:State export.json
         @{publicKey=$public; keyId=(Get-ConfigMirrorKeyID -Value $public)} | ConvertTo-Json | Set-Content $export
@@ -418,7 +418,7 @@ Describe 'Frozen native install recipes' {
         foreach ($recipe in $script:Recipes | Where-Object id -EQ GM-UPG-STOPPED-RUNNER) {
             @($recipe.commands | Where-Object source -EQ installer).Count | Should -Be 1
             $stopped = @($recipe.commands | Where-Object { $_.arguments -contains '-ExpectStopped' })[0]
-            $start = @($recipe.commands | Where-Object path -EQ test/lab/Start-RecordedTestRunner.ps1)[0]
+            $start = @($recipe.commands | Where-Object path -EQ test/lab/Start-CapturedRunner.ps1)[0]
             [array]::IndexOf($recipe.commands, $stopped) | Should -BeLessThan ([array]::IndexOf($recipe.commands, $start))
             @($recipe.observations | Where-Object { $_.property -eq 'runnerAlive' -and $_.expected -eq $false }).Count | Should -Be 1
             $drain = @($recipe.commands | Where-Object { $_.arguments -contains 'Drain' })[0]
@@ -451,7 +451,7 @@ Describe 'Frozen native install recipes' {
     It 'contains no bypassed configuration gate or clean-exit manipulation' {
         foreach ($recipe in $script:Recipes) {
             foreach ($command in $recipe.commands) {
-                $command.arguments | Should -Not -Contain '-NoConfigGate'
+                $command.arguments | Should -Not -Contain '-SkipPreCycleConfigCheck'
                 $command.arguments | Should -Not -Contain '-SkipPreflight'
                 ($command | ConvertTo-Json -Depth 6) | Should -Not -Match 'cleanExit|HandoffToken|SSH_CONNECTION'
             }

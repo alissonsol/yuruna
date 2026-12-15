@@ -819,7 +819,7 @@ write_files:
             - url: http://127.0.0.1:9400/api/v1/prometheus-targets
               refresh_interval: 30s
           relabel_configs:
-            - source_labels: [hostId]
+            - source_labels: [hostID]
               target_label: instance
           metric_relabel_configs:
             # See https://yuruna.link/429f3d06-0046
@@ -1567,7 +1567,7 @@ write_files:
       WORKLOAD_LOCAL=0; WORKLOAD_COLDSYNC=0; K8S_LOCAL=0; K8S_COLDSYNC=0; CNI_LOCAL=0; CNI_COLDSYNC=0
       WORKLOAD_REFUSED=0; K8S_REFUSED=0; CNI_REFUSED=0
       WORKLOAD_REFUSED_CODES=""; K8S_REFUSED_CODES=""; CNI_REFUSED_CODES=""
-      PW_SLOW_SEC=""; PW_SLOW_REF=""
+      SLOWEST_MANIFEST_SECONDS=""; PW_SLOW_REF=""
       if [ -r "$PW_ROWS" ]; then
           PW_HAVE=1
           # --- REGION: https://yuruna.link/42f6b05f-0020
@@ -1594,7 +1594,7 @@ write_files:
           PW_SLOW=$(awk -F'\t' 'BEGIN{m=-1}
               ($5=="resident"||$5=="cold") && ($4+0)>m { m=$4+0; r=$2 }
               END{ if (m>=0) printf "%.3f\t%s", m, r }' "$PW_ROWS")
-          PW_SLOW_SEC=$(printf '%s' "$PW_SLOW" | cut -f1)
+          SLOWEST_MANIFEST_SECONDS=$(printf '%s' "$PW_SLOW" | cut -f1)
           PW_SLOW_REF=$(printf '%s' "$PW_SLOW" | cut -f2)
           : > "$TMP_PW"
           awk -F'\t' '{ printf "yuruna_prewarm_manifest_seconds{set=\"%s\",image=\"%s\",state=\"%s\"} %s\n", $1, $2, $5, $4 }' \
@@ -1609,13 +1609,13 @@ write_files:
       # the cache is mid-sync would otherwise read a complete set as proof that
       # a guest failing right now met a warm cache.
       PW_INFLIGHT_REF=""
-      PW_INFLIGHT_SEC=0
+      CACHE_WARMING_ELAPSED_SECONDS=0
       if [ -r "$PW_PROGRESS" ]; then
           PW_INFLIGHT_REF=$(cut -f2 "$PW_PROGRESS" 2>/dev/null)
           PW_INFLIGHT_T0=$(cut -f1 "$PW_PROGRESS" 2>/dev/null)
           case "$PW_INFLIGHT_T0" in
               ''|*[!0-9]*) PW_INFLIGHT_REF="" ;;
-              *) PW_INFLIGHT_SEC=$(( $(date +%s) - PW_INFLIGHT_T0 )) ;;
+              *) CACHE_WARMING_ELAPSED_SECONDS=$(( $(date +%s) - PW_INFLIGHT_T0 )) ;;
           esac
       fi
       PW_LAST_EPOCH=0
@@ -1739,7 +1739,7 @@ write_files:
       yuruna_prewarm_last_run_timestamp_seconds $PW_LAST_EPOCH
       # HELP yuruna_prewarm_inflight_seconds Seconds the warm run has been on its current image; 0 when no run is in flight
       # TYPE yuruna_prewarm_inflight_seconds gauge
-      yuruna_prewarm_inflight_seconds $PW_INFLIGHT_SEC
+      yuruna_prewarm_inflight_seconds $CACHE_WARMING_ELAPSED_SECONDS
       # HELP yuruna_prewarm_manifest_seconds Elapsed time of the warm request per image, on the same path a pull walks
       # TYPE yuruna_prewarm_manifest_seconds gauge
       EOF_METRICS2
@@ -1882,8 +1882,8 @@ write_files:
                   echo "  A copied-in image was NOT held when that run asked for it -- the run paid the cold"
                   echo "  sync itself. It is held now, but a guest pulling during that window waited it out."
               fi
-              if [ -n "$PW_SLOW_SEC" ]; then
-                  echo "  slowest in last warm       : ${PW_SLOW_SEC}s (${PW_SLOW_REF})"
+              if [ -n "$SLOWEST_MANIFEST_SECONDS" ]; then
+                  echo "  slowest in last warm       : ${SLOWEST_MANIFEST_SECONDS}s (${PW_SLOW_REF})"
               fi
               # Carried across runs at these versions: once a set is warm every
               # later reading is sub-second, and the number worth keeping is what
@@ -1892,7 +1892,7 @@ write_files:
                   echo "  cold-sync watermark        : ${YURUNA_PREWARM_WATERMARK}s (${YURUNA_PREWARM_WATERMARK_REF})"
               fi
               if [ -n "$PW_INFLIGHT_REF" ]; then
-                  echo "  warm run in flight         : ${PW_INFLIGHT_REF} (fetching ${PW_INFLIGHT_SEC}s) -- counts above predate it"
+                  echo "  warm run in flight         : ${PW_INFLIGHT_REF} (fetching ${CACHE_WARMING_ELAPSED_SECONDS}s) -- counts above predate it"
               fi
               if [ "${YURUNA_PREWARM_K8S_RESOLVED:-1}" = "0" ] || [ "${YURUNA_PREWARM_CNI_RESOLVED:-1}" = "0" ]; then
                   echo "  NOTE: the last run could not re-resolve one or both sets and reused the previous list."
@@ -2162,11 +2162,11 @@ write_files:
               done
           fi
           W_T1=$(date +%s.%N)
-          W_SEC=$(awk -v a="$W_T0" -v b="$W_T1" 'BEGIN{printf "%.3f", b-a}')
+          MANIFEST_FETCH_SECONDS=$(awk -v a="$W_T0" -v b="$W_T1" 'BEGIN{printf "%.3f", b-a}')
           if [ "$W_CODE" = "200" ]; then
               # Compared in awk because the elapsed time is fractional and the
               # shell's test builtin errors outright on a non-integer operand.
-              if [ "$W_COPIED" = 0 ] && awk -v s="$W_SEC" -v f="$COLD_FLOOR" 'BEGIN{exit !(s<f)}'; then
+              if [ "$W_COPIED" = 0 ] && awk -v s="$MANIFEST_FETCH_SECONDS" -v f="$COLD_FLOOR" 'BEGIN{exit !(s<f)}'; then
                   W_STATE=resident
               else
                   W_STATE=cold
@@ -2176,7 +2176,7 @@ write_files:
           else
               W_STATE=failed
           fi
-          printf '%s\t%s\t%s\t%s\t%s\n' "$W_SET" "$W_REF" "${W_CODE:-000}" "$W_SEC" "$W_STATE" >> "$ROWS_TMP"
+          printf '%s\t%s\t%s\t%s\t%s\n' "$W_SET" "$W_REF" "${W_CODE:-000}" "$MANIFEST_FETCH_SECONDS" "$W_STATE" >> "$ROWS_TMP"
       }
 
       # --- REGION: Warm the set and record timings
@@ -2237,7 +2237,7 @@ write_files:
     content: |
       # --- REGION: [Unit]
       [Unit]
-      Description=Yuruna zot prewarm (keep workload and guest image sets resident, and time the cold path)
+      Description=Yuruna zot cache warming (keep workload and guest image sets resident, and time the cold path)
       After=network-online.target zot.service apache2.service
       Wants=network-online.target
       # --- REGION: [Service]
@@ -2791,7 +2791,7 @@ write_files:
     content: |
       # --- REGION: [Unit]
       [Unit]
-      Description=Squid Prometheus exporter (boynux/squid-exporter)
+      Description=Squid exporter (boynux/squid-exporter)
       After=network-online.target squid.service
       Wants=network-online.target squid.service
       # --- REGION: [Service]
@@ -3133,7 +3133,7 @@ write_files:
     owner: root:root
     content: |
       YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER
-  # --- REGION: Service host names
+  # --- REGION: Service hostnames
   # See https://yuruna.link/42b11c32-0015
   # Read the configured aliases with sed. Never source this file.
   - path: /etc/yuruna/service-host-names.env
@@ -3512,7 +3512,7 @@ write_files:
         "title": "Yuruna hosts dashboard",
         "tags": ["yuruna", "pool"],
         "schemaVersion": 39,
-        "version": 13,
+        "version": 14,
         "editable": true,
         "refresh": "30s",
         "timezone": "utc",
@@ -3540,7 +3540,7 @@ write_files:
             "id": 18,
             "type": "stat",
             "title": "Lab token",
-            "description": "The lab token and the pool aggregator's health. Blue when enrollment is open: a host redeems the six-character lab token (pwsh test/lab/Set-LabToken.ps1 -LabToken CODE); copy and paste the token. It omits i, l, o, 0 and 1, and a token you have just read stays valid for about three minutes, so there is no need to rush it. Red when the pool aggregator behind this dashboard has stopped: every panel may be stale. Gray when the token exchange is off. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
+            "description": "The lab token and the pool aggregator's health. Blue when enrollment is open: a host redeems the six-character lab token (pwsh test/lab/Register-LabHost.ps1 -LabToken CODE); copy and paste the token. It omits i, l, o, 0 and 1, and a token you have just read stays valid for about three minutes, so there is no need to rush it. Red when the pool aggregator behind this dashboard has stopped: every panel may be stale. Gray when the token exchange is off. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
             "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
             "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
             "targets": [
@@ -3554,7 +3554,7 @@ write_files:
             "id": 2,
             "type": "stat",
             "title": "Hosts total",
-            "description": "Distinct pool hosts seen within the aggregator's host TTL (24h by default, -host-ttl), keyed on the stable hostId (reachable or not). Driven by yuruna_pool_hosts_total from the pool-aggregator-service. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
+            "description": "Distinct pool hosts seen within the aggregator's host TTL (24h by default, -host-ttl), keyed on the stable hostID (reachable or not). Driven by yuruna_pool_hosts_total from the pool-aggregator-service. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
             "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
             "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
             "targets": [
@@ -3567,14 +3567,20 @@ write_files:
             "id": 19,
             "type": "stat",
             "title": "Success%",
-            "description": "Share of terminal cycles lab-wide that passed, within the selected time range (top-right). Includes historical cycles from hosts no longer in the live table. Shows 'n/a' when no cycle finished in range -- deliberately not 100%, so an idle pool cannot look healthy. Red below 95%, amber below 100%, green at 100%. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
+            "description": "Share of terminal cycles lab-wide that passed, within the selected time range (top-right). Partial passes count as passes but skipped at least one quarantined guest. Includes historical cycles from hosts no longer in the live table. Shows 'n/a' when no cycle finished in range -- deliberately not 100%, so an idle pool cannot look healthy. Red below 95%, amber below 100%, green at 100%. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
             "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
             "datasource": { "type": "loki", "uid": "yuruna-loki" },
             "targets": [
-              { "refId": "A", "expr": "100 * ((sum(count_over_time({pool=~\".+\"} | json | overallStatus=\"pass\" [$__range])) or (sum(count_over_time({pool=~\".+\"} | json | overallStatus=~\"pass|fail\" [$__range])) * 0)) / sum(count_over_time({pool=~\".+\"} | json | overallStatus=~\"pass|fail\" [$__range])))", "instant": true, "datasource": { "type": "loki", "uid": "yuruna-loki" } }
+              { "refId": "A", "expr": "100 * ((sum(count_over_time({pool=~\".+\"} | json | overallStatus=\"pass\" [$__range])) or (sum(count_over_time({pool=~\".+\"} | json | overallStatus=~\"pass|fail\" [$__range])) * 0)) / sum(count_over_time({pool=~\".+\"} | json | overallStatus=~\"pass|fail\" [$__range])))", "instant": true, "legendFormat": "Pass rate", "datasource": { "type": "loki", "uid": "yuruna-loki" } },
+              { "refId": "B", "expr": "sum(count_over_time({pool=~\".+\"} | json | overallStatus=\"pass\" | degraded=\"true\" [$__range]))", "instant": true, "legendFormat": "Partial passes", "datasource": { "type": "loki", "uid": "yuruna-loki" } }
             ],
-            "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "background", "graphMode": "none", "textMode": "value" },
-            "fieldConfig": { "defaults": { "unit": "percent", "decimals": 2, "min": 0, "max": 100, "noValue": "n/a", "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "orange", "value": 95 }, { "color": "green", "value": 100 } ] } }, "overrides": [] }
+            "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "background", "graphMode": "none", "textMode": "value_and_name" },
+            "fieldConfig": { "defaults": { "unit": "percent", "decimals": 2, "min": 0, "max": 100, "noValue": "n/a", "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "orange", "value": 95 }, { "color": "green", "value": 100 } ] } }, "overrides": [
+              { "matcher": { "id": "byFrameRefID", "options": "B" }, "properties": [
+                { "id": "unit", "value": "short" }, { "id": "decimals", "value": 0 }, { "id": "noValue", "value": "0" },
+                { "id": "thresholds", "value": { "mode": "absolute", "steps": [ { "color": "text", "value": null }, { "color": "orange", "value": 1 } ] } }
+              ] }
+            ] }
           },
           {
             "id": 4,
@@ -3630,8 +3636,8 @@ write_files:
                 "id": "organize",
                 "options": {
                   "excludeByName": { "Time": true, "pool": true, "__name__": true, "job": true, "instance": true, "Value": true, "Value #A": true },
-                  "renameByName": { "hostId": "Host ID", "area": "Extension", "address": "Address" },
-                  "indexByName": { "hostId": 0, "area": 1, "address": 2, "hostIdDashed": 3 }
+                  "renameByName": { "hostID": "Host ID", "area": "Extension", "address": "Address" },
+                  "indexByName": { "hostID": 0, "area": 1, "address": 2, "hostIdDashed": 3 }
                 }
               }
             ],
@@ -3671,15 +3677,17 @@ write_files:
             "id": 6,
             "type": "table",
             "title": "Pool hosts",
-            "description": "One row per discovered host, named only by its opaque Host ID -- hostname-free, safe to expose unauthenticated. Pass and Fail combine cycles from this ID and any prior ID handed over to it within the selected time range. Yellow preflight failures are runner attempts, excluded from cycle counts. Watch Status first: 'runner stopped' means the results below are a record, not a live reading, and 'runner lost mid-cycle' means the runner died inside a cycle and nothing restarted it. Control says whether the host link will let you drive the host ('remote' works; 'onsite' will 403); the link always opens read-only. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
+            "description": "One row per discovered host, named only by its opaque Host ID -- hostname-free, safe to expose unauthenticated. Pass and Fail combine cycles from this ID and any prior ID handed over to it within the selected time range. Partial passes are included in Pass. Quarantine skips count the guest runs skipped across all completed cycles. Yellow preflight failures are runner attempts, excluded from cycle counts. Watch Status first: 'runner stopped' means the results below are a record, not a live reading, and 'runner lost mid-cycle' means the runner died inside a cycle and nothing restarted it. Control says whether the host link will let you drive the host ('remote' works; 'onsite' will 403); the link always opens read-only. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
             "gridPos": { "h": 9, "w": 24, "x": 0, "y": 13 },
             "datasource": { "type": "datasource", "uid": "-- Mixed --" },
             "targets": [
-              { "refId": "A", "expr": "topk(1, yuruna_pool_host_info{pool=~\".+\"}) by (hostId) unless on(hostId) yuruna_pool_host_retired", "instant": true, "format": "table", "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" } },
-              { "refId": "B", "expr": "(time() - yuruna_pool_host_last_seen_seconds{pool=~\".+\"}) unless on(hostId) yuruna_pool_host_retired", "instant": true, "format": "table", "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" } },
-              { "refId": "C", "expr": "sum by (hostId) (count_over_time({pool=~\".+\"} | json | overallStatus=\"pass\" [$__range])) or (sum by (hostId) (count_over_time({pool=~\".+\"} | json | overallStatus=~\"pass|fail\" [$__range])) * 0)", "instant": true, "format": "table", "datasource": { "type": "loki", "uid": "yuruna-loki" } },
-              { "refId": "D", "expr": "sum by (hostId) (count_over_time({pool=~\".+\"} | json | overallStatus=\"fail\" [$__range])) or (sum by (hostId) (count_over_time({pool=~\".+\"} | json | overallStatus=~\"pass|fail\" [$__range])) * 0)", "instant": true, "format": "table", "datasource": { "type": "loki", "uid": "yuruna-loki" } },
-              { "refId": "E", "expr": "(topk(1, yuruna_pool_host_canonical_info) by (hostId)) * 1", "instant": true, "format": "table", "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" } }
+              { "refId": "A", "expr": "topk(1, yuruna_pool_host_info{pool=~\".+\"}) by (hostID) unless on(hostID) yuruna_pool_host_retired", "instant": true, "format": "table", "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" } },
+              { "refId": "B", "expr": "(time() - yuruna_pool_host_last_seen_seconds{pool=~\".+\"}) unless on(hostID) yuruna_pool_host_retired", "instant": true, "format": "table", "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" } },
+              { "refId": "C", "expr": "sum by (hostID) (count_over_time({pool=~\".+\"} | json | overallStatus=\"pass\" [$__range])) or (sum by (hostID) (count_over_time({pool=~\".+\"} | json | overallStatus=~\"pass|fail\" [$__range])) * 0)", "instant": true, "format": "table", "datasource": { "type": "loki", "uid": "yuruna-loki" } },
+              { "refId": "D", "expr": "sum by (hostID) (count_over_time({pool=~\".+\"} | json | overallStatus=\"fail\" [$__range])) or (sum by (hostID) (count_over_time({pool=~\".+\"} | json | overallStatus=~\"pass|fail\" [$__range])) * 0)", "instant": true, "format": "table", "datasource": { "type": "loki", "uid": "yuruna-loki" } },
+              { "refId": "F", "expr": "sum by (hostID) (count_over_time({pool=~\".+\"} | json | overallStatus=\"pass\" | degraded=\"true\" [$__range]))", "instant": true, "format": "table", "datasource": { "type": "loki", "uid": "yuruna-loki" } },
+              { "refId": "G", "expr": "sum by (hostID) (sum_over_time({pool=~\".+\"} | json | overallStatus=~\"pass|fail\" | quarantinedGuestCount!=\"\" | unwrap quarantinedGuestCount | __error__=\"\" [$__range]))", "instant": true, "format": "table", "datasource": { "type": "loki", "uid": "yuruna-loki" } },
+              { "refId": "E", "expr": "(topk(1, yuruna_pool_host_canonical_info) by (hostID)) * 1", "instant": true, "format": "table", "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" } }
             ],
             "transformations": [
               { "id": "merge", "options": {} },
@@ -3689,7 +3697,9 @@ write_files:
                 "version": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
                 "commit": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
                 "status": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
-                "hostType": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
+                "hostPlatform": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
+                "Value #F": { "aggregations": ["sum"], "operation": "aggregate" },
+                "Value #G": { "aggregations": ["sum"], "operation": "aggregate" },
                 "Value #D": { "aggregations": ["sum"], "operation": "aggregate" },
                 "Value #C": { "aggregations": ["sum"], "operation": "aggregate" },
                 "Value #B": { "aggregations": ["lastNotNull"], "operation": "aggregate" },
@@ -3708,7 +3718,7 @@ write_files:
                   "renameByName": {
                     "canonicalHostId": "Host ID",
                     "control (lastNotNull)": "Control",
-                    "hostType (lastNotNull)": "Type",
+                    "hostPlatform (lastNotNull)": "Type",
                     "version (lastNotNull)": "Version",
                     "commit (lastNotNull)": "Commit",
                     "status (lastNotNull)": "Status",
@@ -3716,6 +3726,8 @@ write_files:
                     "Value #B (lastNotNull)": "Last seen",
                     "Value #C (sum)": "Pass",
                     "Value #D (sum)": "Fail",
+                    "Value #F (sum)": "Partial passes",
+                    "Value #G (sum)": "Quarantine skips",
                     "baseUrl (lastNotNull)": "baseUrl",
                     "cycleFolderUrl (lastNotNull)": "cycleFolderUrl",
                     "commitUrl (lastNotNull)": "commitUrl",
@@ -3728,16 +3740,18 @@ write_files:
                     "version (lastNotNull)": 2,
                     "commit (lastNotNull)": 3,
                     "status (lastNotNull)": 4,
-                    "hostType (lastNotNull)": 5,
+                    "hostPlatform (lastNotNull)": 5,
                     "Value #D (sum)": 6,
                     "Value #C (sum)": 7,
-                    "Value #B (lastNotNull)": 8,
-                    "cycleStartTimeUtc (lastNotNull)": 9,
-                    "baseUrl (lastNotNull)": 10,
-                    "cycleFolderUrl (lastNotNull)": 11,
-                    "commitUrl (lastNotNull)": 12,
-                    "projectCommitUrl (lastNotNull)": 13,
-                    "hostIdDashed (lastNotNull)": 14
+                    "Value #F (sum)": 8,
+                    "Value #G (sum)": 9,
+                    "Value #B (lastNotNull)": 10,
+                    "cycleStartTimeUtc (lastNotNull)": 11,
+                    "baseUrl (lastNotNull)": 12,
+                    "cycleFolderUrl (lastNotNull)": 13,
+                    "commitUrl (lastNotNull)": 14,
+                    "projectCommitUrl (lastNotNull)": 15,
+                    "hostIdDashed (lastNotNull)": 16
                   }
                 }
               }
@@ -3764,7 +3778,8 @@ write_files:
                           "pausing-step": { "text": "pausing (after step)", "color": "#f59e0b", "index": 7 },
                           "stopped": { "text": "runner stopped", "color": "#475569", "index": 8 },
                           "preflight-failed": { "text": "preflight failed", "color": "#eab308", "index": 9 },
-                          "lost": { "text": "runner lost mid-cycle", "color": "#7c3aed", "index": 10 }
+                          "lost": { "text": "runner lost mid-cycle", "color": "#7c3aed", "index": 10 },
+                          "degraded": { "text": "partial pass", "color": "#eab308", "index": 11 }
                         } }
                       ]
                     }
@@ -3831,6 +3846,10 @@ write_files:
                   "properties": [ { "id": "unit", "value": "short" }, { "id": "decimals", "value": 0 }, { "id": "noValue", "value": "0" }, { "id": "custom.align", "value": "right" }, { "id": "custom.width", "value": 100 } ]
                 },
                 {
+                  "matcher": { "id": "byRegexp", "options": "^(Partial passes|Quarantine skips)$" },
+                  "properties": [ { "id": "decimals", "value": 0 }, { "id": "noValue", "value": "0" }, { "id": "custom.align", "value": "right" }, { "id": "custom.width", "value": 145 }, { "id": "custom.cellOptions", "value": { "type": "color-text" } }, { "id": "thresholds", "value": { "mode": "absolute", "steps": [ { "color": "text", "value": null }, { "color": "orange", "value": 1 } ] } } ]
+                },
+                {
                   "matcher": { "id": "byName", "options": "Fail" },
                   "properties": [ { "id": "unit", "value": "short" }, { "id": "decimals", "value": 0 }, { "id": "noValue", "value": "0" }, { "id": "custom.align", "value": "right" }, { "id": "custom.width", "value": 100 }, { "id": "custom.cellOptions", "value": { "type": "color-text" } }, { "id": "thresholds", "value": { "mode": "absolute", "steps": [ { "color": "text", "value": null }, { "color": "red", "value": 1 } ] } } ]
                 },
@@ -3866,7 +3885,7 @@ write_files:
             "gridPos": { "h": 9, "w": 24, "x": 0, "y": 4 },
             "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
             "targets": [
-              { "refId": "A", "expr": "max by (hostId, hostIdDashed) (yuruna_pool_host_status{pool=~\"$pool\", hostname=\"\"} and topk by (hostId) (1, timestamp(yuruna_pool_host_status{pool=~\"$pool\", hostname=\"\"})))", "legendFormat": "{{hostId}}", "range": true, "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" } }
+              { "refId": "A", "expr": "max by (hostID, hostIdDashed) (yuruna_pool_host_status{pool=~\"$pool\", hostname=\"\"} and topk by (hostID) (1, timestamp(yuruna_pool_host_status{pool=~\"$pool\", hostname=\"\"})))", "legendFormat": "{{hostID}}", "range": true, "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" } }
             ],
             "transformations": [
               { "id": "renameByRegex", "options": { "regex": ".*?([0-9a-fA-F]{8})[0-9a-fA-F]{24}.*", "renamePattern": "$1" } }
@@ -3882,17 +3901,17 @@ write_files:
                   },
                   {
                     "title": "Open results or diagnostics for this host at this time",
-                    "url": "${aggregator}/go/host-event?host=${__field.labels.hostId}&t=${__value.time}&pool=${pool}&status=${__value.raw}",
+                    "url": "${aggregator}/go/host-event?host=${__field.labels.hostID}&t=${__value.time}&pool=${pool}&status=${__value.raw}",
                     "targetBlank": true
                   },
                   {
                     "title": "Open status page",
-                    "url": "${aggregator}/go/host?host=${__field.labels.hostId}&pool=${pool}",
+                    "url": "${aggregator}/go/host?host=${__field.labels.hostID}&pool=${pool}",
                     "targetBlank": true
                   },
                   {
                     "title": "Share cycle results",
-                    "url": "${aggregator}/go/cycle-share?host=${__field.labels.hostId}&t=${__value.time}&pool=${pool}&status=${__value.raw}",
+                    "url": "${aggregator}/go/cycle-share?host=${__field.labels.hostID}&t=${__value.time}&pool=${pool}&status=${__value.raw}",
                     "targetBlank": true
                   }
                 ],
@@ -3908,10 +3927,11 @@ write_files:
                     "7": { "text": "pausing (after step)", "color": "#f59e0b", "index": 7 },
                     "8": { "text": "runner stopped", "color": "#64748b", "index": 8 },
                     "9": { "text": "preflight failed", "color": "#eab308", "index": 9 },
-                    "10": { "text": "runner lost mid-cycle", "color": "#8b5cf6", "index": 10 }
+                    "10": { "text": "runner lost mid-cycle", "color": "#8b5cf6", "index": 10 },
+                    "11": { "text": "partial pass", "color": "#eab308", "index": 11 }
                   } }
                 ],
-                "thresholds": { "mode": "absolute", "steps": [ { "color": "#cbd5e1", "value": null }, { "color": "#3b82f6", "value": 1 }, { "color": "#16a34a", "value": 2 }, { "color": "#ef4444", "value": 3 }, { "color": "#94a3b8", "value": 4 }, { "color": "#ca8a04", "value": 5 }, { "color": "#eab308", "value": 6 }, { "color": "#f59e0b", "value": 7 }, { "color": "#64748b", "value": 8 }, { "color": "#eab308", "value": 9 }, { "color": "#8b5cf6", "value": 10 } ] }
+                "thresholds": { "mode": "absolute", "steps": [ { "color": "#cbd5e1", "value": null }, { "color": "#3b82f6", "value": 1 }, { "color": "#16a34a", "value": 2 }, { "color": "#ef4444", "value": 3 }, { "color": "#94a3b8", "value": 4 }, { "color": "#ca8a04", "value": 5 }, { "color": "#eab308", "value": 6 }, { "color": "#f59e0b", "value": 7 }, { "color": "#64748b", "value": 8 }, { "color": "#eab308", "value": 9 }, { "color": "#8b5cf6", "value": 10 }, { "color": "#eab308", "value": 11 } ] }
               },
               "overrides": []
             }
@@ -4003,7 +4023,7 @@ write_files:
                 "id": 9,
                 "type": "logs",
                 "title": "Cycle status transitions across the pool (24h)",
-                "description": "One line each time a host's cycle changes state (running -> pass/fail), from the status.json poll: hostId, cycleStartTimeUtc, overallStatus and a baseUrl for drill-down. The cycle-level audit trail behind the table and timeline above. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
+                "description": "One line each time a host's cycle changes state (running -> pass/fail), from the status.json poll: hostID, cycleStartTimeUtc, overallStatus and a baseUrl for drill-down. The cycle-level audit trail behind the table and timeline above. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 9, "w": 24, "x": 0, "y": 68 },
                 "datasource": { "type": "loki", "uid": "yuruna-loki" },
                 "targets": [
@@ -4039,7 +4059,7 @@ write_files:
                 "id": 26,
                 "type": "stat",
                 "title": "zot /v2/ liveness",
-                "description": "Whether the registry cache on the proxy VM answers GET /v2/ -- the check every guest-side gate performs before a pull. Green 'up' when it does, red 'DOWN' when it does not, 'n/a' when the probe has not run. Green here, with every other guest still present in the per-client panels below, means a guest that blamed the caching proxy lost its own path to the lab, not the proxy. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
+                "description": "Whether the registry cache on the cache VM answers GET /v2/ -- the check every guest-side gate performs before a pull. Green 'up' when it does, red 'DOWN' when it does not, 'n/a' when the probe has not run. Green here, with every other guest still present in the per-client panels below, means a guest that blamed the caching proxy lost its own path to the lab, not the proxy. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 4, "w": 6, "x": 0, "y": 28 },
                 "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
                 "targets": [
@@ -4091,7 +4111,7 @@ write_files:
                 "id": 30,
                 "type": "timeseries",
                 "title": "zot requests per client, per minute",
-                "description": "Every request the registry cache served, counted per minute and split by the address it came from; the source port is stripped so one guest is one line. This is the cache's own account of who it was talking to. A line that stops while the others carry on, under a green liveness tile, is a guest that lost its path to the lab -- the cache never saw it leave. 127.0.0.1 is the proxy VM's own probe. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
+                "description": "Every request the registry cache served, counted per minute and split by the address it came from; the source port is stripped so one guest is one line. This is the cache's own account of who it was talking to. A line that stops while the others carry on, under a green liveness tile, is a guest that lost its path to the lab -- the cache never saw it leave. 127.0.0.1 is the cache VM's own probe. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 9, "w": 12, "x": 0, "y": 32 },
                 "datasource": { "type": "loki", "uid": "yuruna-loki" },
                 "targets": [
@@ -4104,7 +4124,7 @@ write_files:
                 "id": 31,
                 "type": "timeseries",
                 "title": "squid requests per client, per minute",
-                "description": "Every request the web cache served, counted per minute and split by client address, from squid's own access log: the third field of each line is the client. Read it with the zot panel beside it -- a guest fetches packages through squid and images through zot, so a guest missing from both in the failing minute never reached the proxy VM at all, while a guest present here and absent from zot had a registry problem, not a network one. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
+                "description": "Every request the web cache served, counted per minute and split by client address, from squid's own access log: the third field of each line is the client. Read it with the zot panel beside it -- a guest fetches packages through squid and images through zot, so a guest missing from both in the failing minute never reached the cache VM at all, while a guest present here and absent from zot had a registry problem, not a network one. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Yuruna hosts dashboard</a> guide.",
                 "gridPos": { "h": 9, "w": 12, "x": 12, "y": 32 },
                 "datasource": { "type": "loki", "uid": "yuruna-loki" },
                 "targets": [
@@ -4144,20 +4164,20 @@ write_files:
                 "targets": [
                   {
                     "refId": "A",
-                    "expr": "topk(1, yuruna_pool_host_info{pool=~\"$pool\"}) by (hostId) unless on(hostId) yuruna_pool_host_retired",
+                    "expr": "topk(1, yuruna_pool_host_info{pool=~\"$pool\"}) by (hostID) unless on(hostID) yuruna_pool_host_retired",
                     "instant": true,
                     "format": "table",
                     "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"}
                   },
-                  {"refId": "B", "expr": "max by (hostId) (windows_memory_available_bytes{job=\"pool-host\",pool=~\"$pool\"} or yuruna_host_memory_available_bytes{job=\"pool-host\",pool=~\"$pool\"})", "legendFormat": "{{hostId}}", "range": true, "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"}},
+                  {"refId": "B", "expr": "max by (hostID) (windows_memory_available_bytes{job=\"pool-host\",pool=~\"$pool\"} or yuruna_host_memory_available_bytes{job=\"pool-host\",pool=~\"$pool\"})", "legendFormat": "{{hostID}}", "range": true, "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"}},
                   {
                     "refId": "C",
-                    "expr": "min by (hostId) (min_over_time(windows_memory_available_bytes{job=\"pool-host\",pool=~\"$pool\"}[$__range]) or min_over_time(yuruna_host_memory_available_bytes{job=\"pool-host\",pool=~\"$pool\"}[$__range]))",
+                    "expr": "min by (hostID) (min_over_time(windows_memory_available_bytes{job=\"pool-host\",pool=~\"$pool\"}[$__range]) or min_over_time(yuruna_host_memory_available_bytes{job=\"pool-host\",pool=~\"$pool\"}[$__range]))",
                     "instant": true,
                     "format": "table",
                     "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"}
                   },
-                  {"refId": "D", "expr": "max by (hostId) (up{job=\"pool-host\",pool=~\"$pool\"})", "instant": true, "format": "table", "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"}}
+                  {"refId": "D", "expr": "max by (hostID) (up{job=\"pool-host\",pool=~\"$pool\"})", "instant": true, "format": "table", "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"}}
                 ],
                 "fieldConfig": {
                   "defaults": {"unit": "bytes", "noValue": "n/a", "custom": {"align": "left", "cellOptions": {"type": "auto"}}},
@@ -4207,15 +4227,15 @@ write_files:
                 "options": {"showHeader": true, "cellHeight": "sm", "footer": {"show": false}, "sortBy": [{"displayName": "Host ID", "desc": false}]},
                 "transformations": [
                   {"id": "timeSeriesTable", "options": {"B": {"stat": "lastNotNull"}}, "filter": {"id": "byRefId", "options": "B"}},
-                  {"id": "joinByField", "options": {"byField": "hostId", "mode": "outerTabular"}},
+                  {"id": "joinByField", "options": {"byField": "hostID", "mode": "outerTabular"}},
                   {"id": "filterByValue", "options": {"filters": [{"config": {"id": "isNotNull", "options": {}}, "fieldName": "hostIdDashed"}], "match": "all", "type": "include"}},
-                  {"id": "filterFieldsByName", "options": {"include": {"names": ["hostId", "hostIdDashed", "hostType", "Trend #B", "Value #C", "Value #D"]}}},
+                  {"id": "filterFieldsByName", "options": {"include": {"names": ["hostID", "hostIdDashed", "hostPlatform", "Trend #B", "Value #C", "Value #D"]}}},
                   {
                     "id": "organize",
                     "options": {
                       "excludeByName": {},
-                      "renameByName": {"hostId": "Host ID", "hostType": "Type", "Value #C": "Minimum", "Trend #B": "Latest", "Value #D": "Exporter"},
-                      "indexByName": {"hostId": 0, "hostType": 1, "Value #C": 2, "Trend #B": 3, "Value #D": 4, "hostIdDashed": 5}
+                      "renameByName": {"hostID": "Host ID", "hostPlatform": "Type", "Value #C": "Minimum", "Trend #B": "Latest", "Value #D": "Exporter"},
+                      "indexByName": {"hostID": 0, "hostPlatform": 1, "Value #C": 2, "Trend #B": 3, "Value #D": 4, "hostIdDashed": 5}
                     }
                   }
                 ]
@@ -4230,26 +4250,26 @@ write_files:
                 "targets": [
                   {
                     "refId": "A",
-                    "expr": "topk(1, yuruna_pool_host_info{pool=~\"$pool\"}) by (hostId) unless on(hostId) yuruna_pool_host_retired",
+                    "expr": "topk(1, yuruna_pool_host_info{pool=~\"$pool\"}) by (hostID) unless on(hostID) yuruna_pool_host_retired",
                     "instant": true,
                     "format": "table",
                     "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"}
                   },
                   {
                     "refId": "B",
-                    "expr": "max by (hostId) (((windows_memory_commit_limit_bytes{job=\"pool-host\",pool=~\"$pool\"} or windows_memory_commit_limit{job=\"pool-host\",pool=~\"$pool\"}) - windows_memory_committed_bytes{job=\"pool-host\",pool=~\"$pool\"}) or (yuruna_host_memory_commit_limit_bytes{job=\"pool-host\",pool=~\"$pool\"} - yuruna_host_memory_committed_bytes{job=\"pool-host\",pool=~\"$pool\"}))",
-                    "legendFormat": "{{hostId}}",
+                    "expr": "max by (hostID) (((windows_memory_commit_limit_bytes{job=\"pool-host\",pool=~\"$pool\"} or windows_memory_commit_limit{job=\"pool-host\",pool=~\"$pool\"}) - windows_memory_committed_bytes{job=\"pool-host\",pool=~\"$pool\"}) or (yuruna_host_memory_commit_limit_bytes{job=\"pool-host\",pool=~\"$pool\"} - yuruna_host_memory_committed_bytes{job=\"pool-host\",pool=~\"$pool\"}))",
+                    "legendFormat": "{{hostID}}",
                     "range": true,
                     "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"}
                   },
                   {
                     "refId": "C",
-                    "expr": "min by (hostId) (min_over_time((((windows_memory_commit_limit_bytes{job=\"pool-host\",pool=~\"$pool\"} or windows_memory_commit_limit{job=\"pool-host\",pool=~\"$pool\"}) - windows_memory_committed_bytes{job=\"pool-host\",pool=~\"$pool\"}) or (yuruna_host_memory_commit_limit_bytes{job=\"pool-host\",pool=~\"$pool\"} - yuruna_host_memory_committed_bytes{job=\"pool-host\",pool=~\"$pool\"}))[$__range:15s]))",
+                    "expr": "min by (hostID) (min_over_time((((windows_memory_commit_limit_bytes{job=\"pool-host\",pool=~\"$pool\"} or windows_memory_commit_limit{job=\"pool-host\",pool=~\"$pool\"}) - windows_memory_committed_bytes{job=\"pool-host\",pool=~\"$pool\"}) or (yuruna_host_memory_commit_limit_bytes{job=\"pool-host\",pool=~\"$pool\"} - yuruna_host_memory_committed_bytes{job=\"pool-host\",pool=~\"$pool\"}))[$__range:15s]))",
                     "instant": true,
                     "format": "table",
                     "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"}
                   },
-                  {"refId": "D", "expr": "max by (hostId) (up{job=\"pool-host\",pool=~\"$pool\"})", "instant": true, "format": "table", "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"}}
+                  {"refId": "D", "expr": "max by (hostID) (up{job=\"pool-host\",pool=~\"$pool\"})", "instant": true, "format": "table", "datasource": {"type": "prometheus", "uid": "yuruna-prometheus"}}
                 ],
                 "fieldConfig": {
                   "defaults": {"unit": "bytes", "noValue": "n/a", "custom": {"align": "left", "cellOptions": {"type": "auto"}}},
@@ -4299,15 +4319,15 @@ write_files:
                 "options": {"showHeader": true, "cellHeight": "sm", "footer": {"show": false}, "sortBy": [{"displayName": "Host ID", "desc": false}]},
                 "transformations": [
                   {"id": "timeSeriesTable", "options": {"B": {"stat": "lastNotNull"}}, "filter": {"id": "byRefId", "options": "B"}},
-                  {"id": "joinByField", "options": {"byField": "hostId", "mode": "outerTabular"}},
+                  {"id": "joinByField", "options": {"byField": "hostID", "mode": "outerTabular"}},
                   {"id": "filterByValue", "options": {"filters": [{"config": {"id": "isNotNull", "options": {}}, "fieldName": "hostIdDashed"}], "match": "all", "type": "include"}},
-                  {"id": "filterFieldsByName", "options": {"include": {"names": ["hostId", "hostIdDashed", "hostType", "Trend #B", "Value #C", "Value #D"]}}},
+                  {"id": "filterFieldsByName", "options": {"include": {"names": ["hostID", "hostIdDashed", "hostPlatform", "Trend #B", "Value #C", "Value #D"]}}},
                   {
                     "id": "organize",
                     "options": {
                       "excludeByName": {},
-                      "renameByName": {"hostId": "Host ID", "hostType": "Type", "Value #C": "Minimum", "Trend #B": "Latest", "Value #D": "Exporter"},
-                      "indexByName": {"hostId": 0, "hostType": 1, "Value #C": 2, "Trend #B": 3, "Value #D": 4, "hostIdDashed": 5}
+                      "renameByName": {"hostID": "Host ID", "hostPlatform": "Type", "Value #C": "Minimum", "Trend #B": "Latest", "Value #D": "Exporter"},
+                      "indexByName": {"hostID": 0, "hostPlatform": 1, "Value #C": 2, "Trend #B": 3, "Value #D": 4, "hostIdDashed": 5}
                     }
                   }
                 ]
@@ -4440,8 +4460,8 @@ write_files:
       def main():
           prom_hosts = query(
               PROMETHEUS,
-              'count(topk(1, yuruna_pool_host_info{pool=~"%s"}) by (hostId) '
-              'unless on(hostId) yuruna_pool_host_retired)' % POOL,
+              'count(topk(1, yuruna_pool_host_info{pool=~"%s"}) by (hostID) '
+              'unless on(hostID) yuruna_pool_host_retired)' % POOL,
           )
           extensions = query(
               PROMETHEUS, 'count(yuruna_pool_host_extension{pool=~"%s"})' % POOL
@@ -4453,7 +4473,7 @@ write_files:
           if pool_rows:
               timeline = query(
                   PROMETHEUS,
-                  'count(group by (hostId) (count_over_time(yuruna_pool_host_status{pool=~"%s", hostname=""}[%s])))'
+                  'count(group by (hostID) (count_over_time(yuruna_pool_host_status{pool=~"%s", hostname=""}[%s])))'
                   % (POOL, WINDOW),
               )
               timeline_rows = clamp(timeline or prom_hosts)
@@ -5712,7 +5732,7 @@ write_files:
     content: |
       # --- REGION: [Unit]
       [Unit]
-      Description=Yuruna networkStorage pool (ypool-nas) service replication to NAS
+      Description=Yuruna pool storage replication
       After=network-online.target loki.service prometheus.service grafana-server.service
       Wants=network-online.target
       # --- REGION: [Service]
@@ -5727,7 +5747,7 @@ write_files:
     content: |
       # --- REGION: [Unit]
       [Unit]
-      Description=Run Yuruna ypool-nas service replication hourly
+      Description=Run Yuruna pool storage replication hourly
       # --- REGION: [Timer]
       [Timer]
       OnBootSec=5m
@@ -5843,7 +5863,7 @@ runcmd:
       [ -n "$AGG_IP" ] || AGG_IP=127.0.0.1
       sed -i "s#AGGREGATOR_BASE_PLACEHOLDER#http://${AGG_IP}:9400#g" "$POOL_DASH"
     fi
-    ) || echo "== YURUNA: pool dashboard aggregator URL rewrite FAILED =="
+    ) || echo "== YURUNA: Yuruna hosts dashboard aggregator URL rewrite FAILED =="
   # --- REGION: https://yuruna.link/429f3d06-0066
   - |
     # Initialize ssl_db as root, then hand it to proxy; a missing DB breaks bumped HTTPS.
@@ -5921,10 +5941,10 @@ runcmd:
   # --- REGION: https://yuruna.link/429f3d06-006b
   - |
     # === YURUNA_OVERLAY_FIRMWARE_PKGS ===
-      echo "== yuruna prewarm: $pkg =="
+      echo "== yuruna cache warming: $pkg =="
       apt-get install --download-only --reinstall -y "$pkg" 2>/dev/null \
         || apt-get install --download-only -y "$pkg" 2>/dev/null \
-        || echo "yuruna prewarm: skipped $pkg"
+        || echo "yuruna cache warming: skipped $pkg"
     done
   # --- REGION: https://yuruna.link/429f3d06-006c
   - apt-get clean
@@ -5974,7 +5994,7 @@ runcmd:
         YR_BUILD_SOURCE=host
         echo "yuruna: building monitoring services from LOCAL host repo ${YR_BASE} -- no github dependency"
       else
-        echo "== YURUNA: Syzygy service unreachable (host.env IP='${YR_HOST:-unset}' port='${YR_PORT:-unset}'); falling back to github. Ensure the Syzygy service runs on the deploying host (Start-CachingProxyServiceVM / Start-SyzygyService) so a rebuild fetches the local working tree. =="
+        echo "== YURUNA: Syzygy service unreachable (host.env IP='${YR_HOST:-unset}' port='${YR_PORT:-unset}'); falling back to github. Ensure the Syzygy service runs on the deploying host (Start-CacheVM / Start-SyzygyService) so a rebuild fetches the local working tree. =="
       fi
     else
       echo "== YURUNA: /etc/yuruna/host.env absent -- no host coordinates in the seed; falling back to github for source fetch =="
@@ -6018,7 +6038,7 @@ runcmd:
         echo "== YURUNA: caching-proxy-parser-service build failed -- Recent 100 requests view will be unavailable =="
     fi
     cd /opt/pool-aggregator-service
-    for f in main.go handover.go framework_ring.go mcp.go backfill.go backfill_index.go backfill_loki.go backfill_prom.go backfill_record.go backfill_source.go backfill_state.go internal/catalog/registry.go internal/localization/localization.go internal/loki/client.go internal/loki/outbox.go internal/httpserve/httpserve.go internal/hostpoll/hostpoll.go internal/incident/incident.go internal/poolstate/poolstate.go internal/poolstate/views.go internal/poolstate/cycles.go internal/poolstate/addresses.go internal/poolstate/labcodes.go internal/poolstate/aliases.go internal/poolstate/hosts.go internal/poolstate/incidents.go internal/poolstate/announces.go internal/poolstate/ring.go internal/metrics/metrics.go internal/extensions/extensions.go internal/feed/feed.go internal/poll/poll.go internal/poll/events.go internal/rehydrate/rehydrate.go internal/routes/routes.go internal/routes/stats.go internal/routes/deeplinks.go internal/routes/labtoken.go internal/routes/ingest.go go.mod pool-aggregator-service.service pool-history-backfill.service; do
+    for f in main.go handover.go canary_ring.go mcp.go backfill.go backfill_index.go backfill_loki.go backfill_prom.go backfill_record.go backfill_source.go backfill_state.go internal/catalog/registry.go internal/localization/localization.go internal/loki/client.go internal/loki/outbox.go internal/httpserve/httpserve.go internal/hostpoll/hostpoll.go internal/incident/incident.go internal/poolstate/poolstate.go internal/poolstate/views.go internal/poolstate/cycles.go internal/poolstate/addresses.go internal/poolstate/labtokens.go internal/poolstate/aliases.go internal/poolstate/hosts.go internal/poolstate/incidents.go internal/poolstate/announces.go internal/poolstate/ring.go internal/metrics/metrics.go internal/extensions/extensions.go internal/feed/feed.go internal/poll/poll.go internal/poll/events.go internal/rehydrate/rehydrate.go internal/routes/routes.go internal/routes/stats.go internal/routes/deeplinks.go internal/routes/labtoken.go internal/routes/ingest.go go.mod pool-aggregator-service.service pool-history-backfill.service; do
       yr_fetch "test/extension/pool-aggregator-service/$f" "$f" || PA_OK=0
       # An empty file (404 from the chosen source, or a stale/incomplete mirror)
       # is caught here so the cause is obvious in /var/log/cloud-init-output.log
@@ -6080,7 +6100,7 @@ runcmd:
     mkdir -p /opt/caching-proxy-service/internal/catalog
     cd /opt/caching-proxy-service
     CPS_OK=1
-    for f in go.mod main.go squid.go switches.go registry.go mcp.go ui.go requestadapter.go landing.go localization.go internal/catalog/registry.go gitmirror.go gitmirror_types.go gitmirror_receipt.go gitmirror_registry.go gitmirror_coordinator.go gitmirror_git.go gitmirror_stream.go gitmirror_platform_unix.go gitmirror_platform_windows.go git-mirror-worker.service git-mirror-reader.service git-mirror-http-backend.sh caching-proxy-service.service; do
+    for f in go.mod main.go squid.go switches.go registry.go mcp.go ui.go requestadapter.go lab_dashboard.go localization.go internal/catalog/registry.go gitmirror.go gitmirror_types.go gitmirror_receipt.go gitmirror_registry.go gitmirror_coordinator.go gitmirror_git.go gitmirror_stream.go gitmirror_platform_unix.go gitmirror_platform_windows.go git-mirror-worker.service git-mirror-reader.service git-mirror-http-backend.sh caching-proxy-service.service; do
       yr_fetch "test/extension/caching-proxy-service/$f" "$f" || CPS_OK=0
       if [ ! -s "$f" ]; then CPS_OK=0; echo "== YURUNA: caching-proxy-service source '$f' empty/missing from ${YR_BASE}test/extension/caching-proxy-service/$f (source=${YR_SRC}) =="; fi
     done
@@ -6128,7 +6148,7 @@ runcmd:
     CACHING_PROXY_AUTH_TOKEN_FILE=/etc/yuruna/internal-auth.key
     # Query the colocated parser on loopback to republish caching_proxy_recent_requests.
     CACHING_PROXY_PARSER_URL=http://127.0.0.1:9302
-    # Names a request may carry in Host besides this VM's addresses, host name and localhost.
+    # Names a request may carry in Host besides this VM's addresses, hostname and localhost.
     CACHING_PROXY_ALLOWED_HOST_NAMES=$CPS_HOST_NAMES
     EOF
         echo "yuruna: caching-proxy-service ($CPS_VERSION) built and installed at /usr/local/bin/caching-proxy-service"

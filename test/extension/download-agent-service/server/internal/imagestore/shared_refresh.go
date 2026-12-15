@@ -41,7 +41,7 @@ func (a *Agent) listEntries() ([]Entry, error) {
 
 func (a *Agent) sharedTargets() []ImageID {
 	a.mu.Lock()
-	types := append([]string(nil), a.knownHostTypes...)
+	types := append([]string(nil), a.knownHostPlatforms...)
 	a.mu.Unlock()
 	targets := CatalogTargets(types)
 	for _, id := range targets {

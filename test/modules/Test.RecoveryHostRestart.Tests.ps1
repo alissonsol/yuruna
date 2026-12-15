@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42454869-be98-4903-a538-5a115b82367a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -279,7 +279,7 @@ Describe 'The host_restart event and the boot-recovery event wait for the next c
         Mock -ModuleName Test.Recovery Invoke-BoundedNativeCommand { New-NativeResult -StdOut 'stub output' }
         $env:YURUNA_LOG_DIR = $fx.Log
         try {
-            $summary = Invoke-YurunaBootRecovery -RuntimeDir $fx.Runtime -LogDir $fx.Log -Confirm:$false
+            $summary = Invoke-RunnerRecovery -RuntimeDir $fx.Runtime -LogDir $fx.Log -Confirm:$false
             $summary.ArchivedCycles.Count | Should -Be 1
             $queued = @(Read-QueuedEvent -RuntimeDir $fx.Runtime)
             @($queued | ForEach-Object { $_.event }) | Should -Be @('host_restart', 'boot_recovery_completed')
@@ -309,7 +309,7 @@ Describe 'The host_restart event and the boot-recovery event wait for the next c
             $null = New-Item -ItemType Directory -Path $runtime, $log -Force
             Set-Content -LiteralPath (Join-Path $runtime 'inner.pid') -Value 'not-a-pid'
             $env:YURUNA_LOG_DIR = $log
-            $summary = Invoke-YurunaBootRecovery -RuntimeDir $runtime -LogDir $log -Confirm:$false
+            $summary = Invoke-RunnerRecovery -RuntimeDir $runtime -LogDir $log -Confirm:$false
             $summary.ClearedPidFiles.Count | Should -Be 1
             $queued = @(Read-QueuedEvent -RuntimeDir $runtime)
             @($queued | ForEach-Object { $_.event }) | Should -Be @('boot_recovery_completed')
@@ -335,7 +335,7 @@ Describe 'The host_restart event and the boot-recovery event wait for the next c
                 parents = @('zsh[100]', 'sshd[90]') } | ConvertTo-Json -Compress))
             [IO.File]::WriteAllText((Join-Path $runtime 'runner.exit.json'), "{`"signal`":`"SIGHUP`",`"atUtc`":`"2026-11-07T15:35:02.0000000Z`",`"pid`":$gone}")
             $env:YURUNA_LOG_DIR = $log
-            $summary = Invoke-YurunaBootRecovery -RuntimeDir $runtime -LogDir $log -Confirm:$false
+            $summary = Invoke-RunnerRecovery -RuntimeDir $runtime -LogDir $log -Confirm:$false
             $summary.ClearedPidFiles.Count | Should -Be 1
             $queued = @(Read-QueuedEvent -RuntimeDir $runtime)
             $queued[-1].event | Should -Be 'boot_recovery_completed'
@@ -365,7 +365,7 @@ Describe 'The host_restart event and the boot-recovery event wait for the next c
             $started = (Get-Process -ID $PID).StartTime.ToUniversalTime().AddMilliseconds($OffsetMs).ToString('o')
             [IO.File]::WriteAllText((Join-Path $runtime 'runner.session.json'), (@{ schemaVersion = 1; pid = $PID; startedUtc = $started; parents = @() } | ConvertTo-Json -Compress))
             $env:YURUNA_LOG_DIR = $log
-            $summary = Invoke-YurunaBootRecovery -RuntimeDir $runtime -LogDir $log -Confirm:$false
+            $summary = Invoke-RunnerRecovery -RuntimeDir $runtime -LogDir $log -Confirm:$false
             $summary.PreviousRunner | Should -BeNullOrEmpty
             $queued = @(Read-QueuedEvent -RuntimeDir $runtime)
             $queued[-1].ContainsKey('previousRunner') | Should -BeFalse
@@ -385,7 +385,7 @@ Describe 'The host_restart event and the boot-recovery event wait for the next c
         $fx = New-RestartFixture -LastWriteUtc $lastWrite -StartedAtUtc $lastWrite.AddMinutes(-15)
         $script:BootUtc = $script:Now.AddDays(-12)
         Mock -ModuleName Test.Recovery Get-YurunaHostBootTimeUtc { $script:BootUtc }
-        Mock -ModuleName Test.Recovery Get-YurunaPlatformName { 'linux' }
+        Mock -ModuleName Test.Recovery Get-YurunaOSName { 'linux' }
         Mock -ModuleName Test.Recovery Invoke-BoundedNativeCommand { New-NativeResult -StdOut 'stub output' }
         try {
             $started = (Get-Process -ID $PID).StartTime.ToUniversalTime().AddMilliseconds($OffsetMs).ToString('o')
@@ -394,7 +394,7 @@ Describe 'The host_restart event and the boot-recovery event wait for the next c
                 terminalProgram = 'Apple_Terminal'; multiplexer = $null; parents = @('zsh[2101]') } | ConvertTo-Json -Compress))
             [IO.File]::WriteAllText((Join-Path $fx.Runtime 'runner.exit.json'), "{`"signal`":`"SIGHUP`",`"atUtc`":`"$($lastWrite.AddSeconds(13).ToString('o'))`",`"pid`":$PID}")
             $env:YURUNA_LOG_DIR = $fx.Log
-            $summary = Invoke-YurunaBootRecovery -RuntimeDir $fx.Runtime -LogDir $fx.Log -Confirm:$false
+            $summary = Invoke-RunnerRecovery -RuntimeDir $fx.Runtime -LogDir $fx.Log -Confirm:$false
             $summary.PreviousRunner.pid | Should -Be $PID
             $summary.PreviousRunnerAbsent | Should -BeNullOrEmpty
             $summary.ArchivedCycles[0].endedBy | Should -Be 'signal'
@@ -420,7 +420,7 @@ Describe 'The host_restart event and the boot-recovery event wait for the next c
             Set-Content -LiteralPath (Join-Path $runtime 'inner.pid') -Value 'not-a-pid'
             if ($null -ne $Session) { [IO.File]::WriteAllText((Join-Path $runtime 'runner.session.json'), $Session) }
             $env:YURUNA_LOG_DIR = $log
-            $summary = Invoke-YurunaBootRecovery -RuntimeDir $runtime -LogDir $log -Confirm:$false
+            $summary = Invoke-RunnerRecovery -RuntimeDir $runtime -LogDir $log -Confirm:$false
             $summary.PreviousRunnerAbsent | Should -Be $Reason
             $queued = @(Read-QueuedEvent -RuntimeDir $runtime)
             $queued.Count | Should -Be 1 -Because 'the reason rides on the event the sweep already sends; it sends no other'
@@ -436,7 +436,7 @@ Describe 'The host_restart event and the boot-recovery event wait for the next c
             $log = Join-Path $root 'log'
             $null = New-Item -ItemType Directory -Path $runtime, $log -Force
             $env:YURUNA_LOG_DIR = $log
-            $summary = Invoke-YurunaBootRecovery -RuntimeDir $runtime -LogDir $log -Confirm:$false
+            $summary = Invoke-RunnerRecovery -RuntimeDir $runtime -LogDir $log -Confirm:$false
             $summary.PreviousRunnerAbsent | Should -Be 'no-session-record'
             @(Read-QueuedEvent -RuntimeDir $runtime).Count | Should -Be 0
         } finally { Remove-YurunaTestTempDir $root }
@@ -450,7 +450,7 @@ Describe 'The host_restart event and the boot-recovery event wait for the next c
             $null = New-Item -ItemType Directory -Path $runtime, $log -Force
             Set-Content -LiteralPath (Join-Path $runtime 'control.pause') -Value 'x'
             $env:YURUNA_LOG_DIR = $log
-            $null = Invoke-YurunaBootRecovery -RuntimeDir $runtime -LogDir $log -HandoffPreservation -Confirm:$false
+            $null = Invoke-RunnerRecovery -RuntimeDir $runtime -LogDir $log -HandoffPreservation -Confirm:$false
             $queued = @(Read-QueuedEvent -RuntimeDir $runtime)
             $queued.Count | Should -Be 1
             $queued[0].event | Should -Be 'boot_recovery_completed'
@@ -480,7 +480,7 @@ Describe 'A signal the previous runner recorded ends the cycle it fell in' {
         # The sweep saves the evidence for the platform it runs on, and these
         # cases check the Linux commands; each platform's own list is checked
         # under 'Host restart evidence'.
-        Mock -ModuleName Test.Recovery Get-YurunaPlatformName { 'linux' }
+        Mock -ModuleName Test.Recovery Get-YurunaOSName { 'linux' }
     }
     AfterEach {
         Set-DeepDiagnosticsDir -Path '/var/log/yuruna/deep-diagnostics'
@@ -665,7 +665,7 @@ Describe 'A signal the previous runner recorded ends the cycle it fell in' {
                 parents = @('zsh[2101]') } | ConvertTo-Json -Compress))
             [IO.File]::WriteAllText((Join-Path $fx.Runtime 'runner.exit.json'), "{`"signal`":`"SIGHUP`",`"atUtc`":`"$($signalAt.ToString('o'))`",`"pid`":$gone}")
             $sidecars = [ordered]@{
-                'current-action.json'  = @('{"guestKey":"guest.ubuntu.server.26","vmName":"test-vm-01","line":"[2/21] startVm","code":"","label":"[2/21]","arguments":{},"updatedAt":"x"}', $newerStart.AddSeconds(40))
+                'current-action.json'  = @('{"guestKey":"guest.ubuntu.server.26","vmName":"test-vm-01","line":"[2/21] startVM","code":"","label":"[2/21]","arguments":{},"updatedAt":"x"}', $newerStart.AddSeconds(40))
                 'runner.stepHeartbeat' = @($signalAt.AddSeconds(-2).ToString('o'), $signalAt.AddSeconds(-2))
                 'runner.heartbeat'     = @($signalAt.AddSeconds(-5).ToString('o'), $signalAt.AddSeconds(-5))
             }
@@ -675,7 +675,7 @@ Describe 'A signal the previous runner recorded ends the cycle it fell in' {
                 (Get-Item -LiteralPath $path).LastWriteTimeUtc = $sidecars[$name][1]
             }
             $env:YURUNA_LOG_DIR = $fx.Log
-            $summary = Invoke-YurunaBootRecovery -RuntimeDir $fx.Runtime -LogDir $fx.Log -Confirm:$false
+            $summary = Invoke-RunnerRecovery -RuntimeDir $fx.Runtime -LogDir $fx.Log -Confirm:$false
             $summary.ArchivedCycles.Count | Should -Be 2
             $newer = @($summary.ArchivedCycles | Where-Object { $_.cycleFolder -like '000249.*' })[0]
             $older = @($summary.ArchivedCycles | Where-Object { $_.cycleFolder -like '000248.*' })[0]
@@ -687,7 +687,7 @@ Describe 'A signal the previous runner recorded ends the cycle it fell in' {
             $olderFolder = Join-Path $fx.Log $older.cycleFolder
             Test-Path -LiteralPath (Join-Path $olderFolder 'runner-state-at-loss.json') | Should -BeFalse
             $state = Get-Content -LiteralPath (Join-Path $newerFolder 'runner-state-at-loss.json') -Raw | ConvertFrom-Json -AsHashtable @script:JsonOption
-            $state.files['current-action.json'].content.line | Should -Be '[2/21] startVm'
+            $state.files['current-action.json'].content.line | Should -Be '[2/21] startVM'
             $state.files['current-action.json'].lastWriteUtc | Should -Be $newerStart.AddSeconds(40).ToString('o')
             $state.files['runner.stepHeartbeat'].content | Should -Be $signalAt.AddSeconds(-2).ToString('o')
             $state.files['runner.heartbeat'].lastWriteUtc | Should -Be $signalAt.AddSeconds(-5).ToString('o')
@@ -711,7 +711,7 @@ Describe 'A signal the previous runner recorded ends the cycle it fell in' {
             [IO.File]::WriteAllText($heartbeat, 'x')
             (Get-Item -LiteralPath $heartbeat).LastWriteTimeUtc = $start.AddHours(-3)
             $env:YURUNA_LOG_DIR = $fx.Log
-            $summary = Invoke-YurunaBootRecovery -RuntimeDir $fx.Runtime -LogDir $fx.Log -Confirm:$false
+            $summary = Invoke-RunnerRecovery -RuntimeDir $fx.Runtime -LogDir $fx.Log -Confirm:$false
             $summary.ArchivedCycles[0].runnerStateSaved | Should -BeFalse
             Test-Path -LiteralPath (Join-Path (Join-Path $fx.Log $summary.ArchivedCycles[0].cycleFolder) 'runner-state-at-loss.json') | Should -BeFalse
         } finally { Remove-YurunaTestTempDir $fx.Root }
@@ -733,13 +733,13 @@ Describe 'A signal the previous runner recorded ends the cycle it fell in' {
             $queued = @(Read-QueuedEvent -RuntimeDir $second.Runtime)
             @($queued | ForEach-Object { $_.event }) | Should -Be @('host_restart', 'runner_ended_by_signal')
             foreach ($queuedEvent in $queued) {
-                @(Test-CycleEventSchema -Record ([hashtable]$queuedEvent)) | Should -BeNullOrEmpty -Because "$($queuedEvent.event) must pass the validator"
+                @(Get-CycleEventSchemaViolation -Record ([hashtable]$queuedEvent)) | Should -BeNullOrEmpty -Because "$($queuedEvent.event) must pass the validator"
             }
             $typed = (Get-CycleEventSchemaDescriptor).TypedField
             foreach ($field in 'endedBy', 'signal', 'signalAtUtc', 'terminalProgram', 'osBuildBefore', 'osBuildAfter', 'previousRunnerAbsent') { $typed[$field] | Should -Be 'string' }
             $typed['silentSeconds'] | Should -Be 'int'
             $typed['sshSession'] | Should -Be 'bool'
-            $violations = @(Test-CycleEventSchema -Record @{ timestamp = 't'; event = 'runner_ended_by_signal'; silentSeconds = '61200' })
+            $violations = @(Get-CycleEventSchemaViolation -Record @{ timestamp = 't'; event = 'runner_ended_by_signal'; silentSeconds = '61200' })
             $violations.Count | Should -Be 1
             $violations[0] | Should -Match 'silentSeconds'
         } finally { Remove-YurunaTestTempDir $fx.Root }

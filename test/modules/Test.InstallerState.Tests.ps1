@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42d9d074-28e8-46bf-a0d7-68b45ee5ec8c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -53,7 +53,7 @@ BeforeAll {
             repoRoot = $repo; runtimeDir = $runtime; workingDirectory = (Join-Path $repo 'test')
             runner = @{ pid = 999999; startTimeUnixMs = 1 }
             parameters = @{ ConfigPath = $recordedConfig; NoGitPull = $true; NoHostService = $true
-                NoConfigGate = $false; CycleDelaySeconds = 73; logLevel = 'Debug' }
+                SkipPreCycleConfigCheck = $false; CycleDelaySeconds = 73; LogLevel = 'Debug' }
             explicitlyBound = @('ConfigPath', 'NoGitPull', 'CycleDelaySeconds')
             environment = @{ YURUNA_RUNTIME_DIR = $runtime; YURUNA_TEST_SECRET = 'private-value' }
             cleanExit = [bool]$CleanExit; endedUtc = $null
@@ -218,7 +218,7 @@ Describe 'Standalone installer recovery state' {
     }
 
     It 'keeps the complete function identical in each single-file installer' {
-        foreach ($path in @('install/windows.hyper-v.ps1', 'install/ubuntu.kvm.sh', 'install/macos.utm.sh')) {
+        foreach ($path in @('install/Install-YurunaHyperVHost.ps1', 'install/ubuntu.kvm.sh', 'install/macos.utm.sh')) {
             $text = Get-Content (Join-Path $script:RepoRoot $path) -Raw
             $text.Contains($script:FunctionText) | Should -BeTrue -Because "$path must retain its standalone recovery implementation"
         }
@@ -234,7 +234,7 @@ Describe 'Standalone installer recovery state' {
             $capture.Index | Should -BeLessThan $stop.Index
             $text.IndexOf("`nrestore_installer_state`n") | Should -BeLessThan $text.IndexOf('# --- REGION: Seed test.config.yml')
         }
-        $text = Get-Content (Join-Path $script:RepoRoot 'install/windows.hyper-v.ps1') -Raw
+        $text = Get-Content (Join-Path $script:RepoRoot 'install/Install-YurunaHyperVHost.ps1') -Raw
         $text.IndexOf('$capturedInstallerState = Invoke-YurunaInstallerState') | Should -BeLessThan $text.IndexOf("`nStop-YurunaProcess -YurunaDir")
         $text.IndexOf('$null = Invoke-YurunaInstallerState -Action Restore') | Should -BeLessThan $text.IndexOf('# --- REGION: Seed test.config.yml')
     }
@@ -287,8 +287,8 @@ Describe 'Explicit start from captured installer state' {
         $privatePath = $f.Private.Replace("'", "''")
         $runner = Join-Path $f.Repo 'test/Start-TestRunner.ps1'
         $child = @'
-param([string]$ConfigPath, [switch]$NoGitPull, [switch]$NoHostService, [switch]$NoConfigGate,
-    [ValidateRange(0, 3600)][int]$CycleDelaySeconds = 10, [string]$logLevel)
+param([string]$ConfigPath, [switch]$NoGitPull, [switch]$NoHostService, [switch]$SkipPreCycleConfigCheck,
+    [ValidateRange(0, 3600)][int]$CycleDelaySeconds = 10, [string]$LogLevel)
 $ErrorActionPreference = 'Stop'
 Import-Module '__MODULE__' -DisableNameChecking
 $runtime = $env:YURUNA_RUNTIME_DIR
@@ -327,7 +327,7 @@ Start-Sleep -Seconds 20
             $record.Record.parameters.CycleDelaySeconds | Should -Be 73
             $record.Record.parameters.NoGitPull | Should -BeTrue
             $record.Record.parameters.NoHostService | Should -BeTrue
-            $record.Record.parameters.NoConfigGate | Should -BeFalse
+            $record.Record.parameters.SkipPreCycleConfigCheck | Should -BeFalse
             $record.Record.environment.YURUNA_TEST_SECRET | Should -Be 'private-value'
             if ($Legacy) { $record.Record.environment.YURUNA_CONFIG_PATH | Should -BeNullOrEmpty }
             $saved = Invoke-YurunaInstallerState -Action Read -RepoRoot $f.Repo -SnapshotPath $f.Snapshot

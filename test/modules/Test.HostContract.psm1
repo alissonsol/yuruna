@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42a04c70-e7da-4354-977e-5dd4778e74a0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -52,7 +52,7 @@ function Stop-ConcurrentVM {
         Stops, never deletes. A running VM this function does not recognize
         may be something the operator cares about; a stop is recoverable and
         a delete is not. Guests that are the framework's own to discard are
-        removed by name prefix in the cycle sweep (Remove-TestVMFiles.ps1),
+        removed by name prefix in the cycle sweep (Remove-TestVM.ps1),
         where the prefix is what proves they are disposable.
 
         Host-neutral: enumeration and lifecycle both go through the host
@@ -69,7 +69,7 @@ function Stop-ConcurrentVM {
         answers /healthz.
 
         A service VM stopped this way is also stopped WITHOUT its marker being
-        cleared (Stop-StashServiceVM.ps1 owns that), so the dashboard keeps
+        cleared (Stop-StashVM.ps1 owns that), so the dashboard keeps
         advertising a service that is no longer running.
 
         The defaults allow the four shipped service VM names and Syzygy's
@@ -116,7 +116,7 @@ function Stop-ConcurrentVM {
         # a caller testing `-not (Stop-ConcurrentVM)` would then never refuse.
         Write-Information -MessageData (Format-YurunaOperatorMessage -Key 'runner.operator_56c32c1062db2379' -Arguments @{ name = "$name" }) -InformationAction Continue
         try {
-            [void](Stop-VMForce -VMName $name -Confirm:$false)
+            [void](Stop-YurunaVMForce -VMName $name -Confirm:$false)
         } catch {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_c28697ef783ec9f0' -Arguments @{ name = "$name"; message = "$($_.Exception.Message)" })
         }
@@ -233,7 +233,7 @@ function Write-VMAdmissionRecord {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)]$Admission,
-        [string]$HostType,
+        [string]$HostPlatform,
         [string]$RuntimeDir = $env:YURUNA_RUNTIME_DIR,
         [object[]]$StoppedVM = @()
     )
@@ -253,7 +253,7 @@ function Write-VMAdmissionRecord {
         stoppedVms    = @($StoppedVM)
         probes        = [int]$Admission.Probes
         detail        = [string]$Admission.Detail
-        hostType      = [string]$HostType
+        hostPlatform      = [string]$HostPlatform
         observedUtc   = (Get-Date).ToUniversalTime().ToString('o', [Globalization.CultureInfo]::InvariantCulture)
     }
     return [bool](Write-YurunaStateFileJson -Path $path -InputObject $record -Depth 4 -Confirm:$false)
@@ -347,8 +347,8 @@ function Invoke-HostVMAdmission {
         at the exit code.
         On a clear host the driver's Repair-VMStorageLocation, where it has one,
         then finishes any rename an interrupted snapshot promotion left half done.
-    .PARAMETER HostType
-        The host type string; on macOS UTM an occupied host also gets that
+    .PARAMETER HostPlatform
+        The host platform string; on macOS UTM an occupied host also gets that
         driver's explanation of why concurrent guests split the vmnet bridge.
     .PARAMETER ExceptVMName
         A VM to leave alone (the dev loop's target).
@@ -358,7 +358,7 @@ function Invoke-HostVMAdmission {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [string]$HostType,
+        [string]$HostPlatform,
         [string]$ExceptVMName,
         [ValidateRange(1, 10)][int]$MaxProbes = 3,
         [ValidateRange(0, 60)][int]$ProbeDelaySeconds = 3,
@@ -377,7 +377,7 @@ function Invoke-HostVMAdmission {
     switch ($admission.State) {
         'occupied' {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.vm_admission_occupied' -Arguments @{ occupants = "$($admission.Occupants -join ', ')" })
-            if ($HostType -eq 'host.macos.utm' -and (Get-Command Assert-NoConcurrentUtmVM -ErrorAction SilentlyContinue)) {
+            if ($HostPlatform -eq 'host.macos.utm' -and (Get-Command Assert-NoConcurrentUtmVM -ErrorAction SilentlyContinue)) {
                 $null = Assert-NoConcurrentUtmVM -ExceptVMName $ExceptVMName
             }
         }
@@ -397,8 +397,8 @@ function Invoke-HostVMAdmission {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.vm_storage_reconcile_failed' -Arguments @{ message = "$($_.Exception.Message)" })
         }
     }
-    $null = Write-VMAdmissionRecord -Admission $admission -HostType $HostType -RuntimeDir $RuntimeDir -StoppedVM $stoppedVms -Confirm:$false
+    $null = Write-VMAdmissionRecord -Admission $admission -HostPlatform $HostPlatform -RuntimeDir $RuntimeDir -StoppedVM $stoppedVms -Confirm:$false
     return $admission
 }
 
-Export-ModuleMember -Function Get-HostType, Get-HostFolder, Invoke-LibvirtGroupReExecIfNeeded, Initialize-YurunaHost, Get-GuestList, Test-GuestFolder, Get-TestVMName, Test-ElevationRequired, Test-HostRequirement, Assert-HostConditionSet, Get-HostConditionVerdict, Initialize-SudoCache, Install-PowerShellYamlIfMissing, Install-PSScriptAnalyzerIfMissing, Set-MacHostConditionSet, Set-MacUtmctlLink, Get-MacUtmctlRemediation, Set-MacScreenLockState, Get-MacScreenLockManualCommand, Get-MacScreenLockIssue, Get-MacSessionKind, Get-MacTccSubjectName, Get-MacOperatorGrant, Get-MacOperatorGrantState, Get-MacOperatorGrantInstruction, Assert-MacOperatorGrant, Invoke-MacOperatorGrantAssist, Set-WindowsHostConditionSet, Invoke-GitPull, Get-CurrentGitCommit, Get-FileLockingProcess, Update-ProjectClone, Test-GitRemoteAuthFailure, Write-GitAuthRefreshBanner, Stop-ConcurrentVM, Get-VMAdmission, Write-VMAdmissionRecord, Get-VMPlatformState, Invoke-HostVMAdmission, Get-MacDisplayScaleProfile, Get-MacDisplayScaleIssue, Get-WindowsDisplayScaleSetting, Get-WindowsDisplayScaleIssue
+Export-ModuleMember -Function Get-HostPlatform, Get-HostDriverPath, Invoke-LibvirtGroupReExecIfNeeded, Initialize-YurunaHost, Get-GuestList, Test-GuestFolder, Get-TestVMName, Test-ElevationRequired, Test-HostRequirement, Assert-HostConditionSet, Get-HostConditionVerdict, Initialize-SudoCache, Install-PowerShellYamlIfMissing, Install-PSScriptAnalyzerIfMissing, Set-MacHostConditionSet, Set-MacUtmctlLink, Get-MacUtmctlRemediation, Set-MacScreenLockState, Get-MacScreenLockManualCommand, Get-MacScreenLockIssue, Get-MacSessionKind, Get-MacTccSubjectName, Get-MacOperatorGrant, Get-MacOperatorGrantState, Get-MacOperatorGrantInstruction, Assert-MacOperatorGrant, Invoke-MacOperatorGrantAssist, Set-WindowsHostConditionSet, Invoke-GitPull, Get-CurrentGitCommit, Get-FileLockingProcess, Update-ProjectClone, Test-GitRemoteAuthFailure, Write-GitAuthRefreshBanner, Stop-ConcurrentVM, Get-VMAdmission, Write-VMAdmissionRecord, Get-VMPlatformState, Invoke-HostVMAdmission, Get-MacDisplayScaleProfile, Get-MacDisplayScaleIssue, Get-WindowsDisplayScaleSetting, Get-WindowsDisplayScaleIssue

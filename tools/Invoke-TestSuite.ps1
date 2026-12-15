@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.13
+.VERSION 2026.12.14
 .GUID 42859ca6-4a84-417f-b9e8-f2a3a4dd84a5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
     Discover every tracked or new *.Tests.ps1 in the selected source roots.
     See https://yuruna.link/42d38664-000b for the suite execution contract.
 
-    Each suite runs in its own pwsh process via tools/_InvokeOneSuite.ps1, so
+    Each suite runs in its own pwsh process via tools/Invoke-SingleTestSuite.ps1, so
     one suite's module imports, global state or crash cannot color another's
     result. Suites are ordered longest-first (using recorded durations when a
     baseline exists) because wall time is dominated by the slowest few.
@@ -235,7 +235,7 @@ if (-not (Get-Module -ListAvailable Pester |
 
 $Platform = if ($IsWindows) { 'windows' } elseif ($IsMacOS) { 'macos' } else { 'linux' }
 $RepoRoot = if ($Root) { (Resolve-Path -LiteralPath $Root).Path } else { Split-Path -Parent $PSScriptRoot }
-$Shim     = Join-Path $PSScriptRoot '_InvokeOneSuite.ps1'
+$Shim     = Join-Path $PSScriptRoot 'Invoke-SingleTestSuite.ps1'
 if (-not (Test-Path -LiteralPath $Shim)) {
     Write-Error "missing sibling script: $Shim" -ErrorAction Continue
     exit 2
@@ -273,12 +273,12 @@ function Assert-BaselineCount {
     return [int]$number
 }
 
-# --- REGION: Get-SuiteFloor
+# --- REGION: Get-SuiteMinimumTestCount
 # The test count a suite must reach on this platform. A row's `total` is the count
 # recorded on the reference host; a suite whose Describe blocks are defined only on
 # some platforms legitimately has fewer tests elsewhere, and its row then names the
 # floor for that platform in `platformTotal` (windows, linux or macos).
-function Get-SuiteFloor {
+function Get-SuiteMinimumTestCount {
     param([Parameter(Mandatory)]$Row, [Parameter(Mandatory)][string]$Platform)
     $floors = $Row.PSObject.Properties['platformTotal']
     if ($floors -and $floors.Value -is [pscustomobject] -and $floors.Value.PSObject.Properties[$Platform]) {
@@ -414,7 +414,7 @@ function Assert-RefreshBaseline {
             foreach ($budget in $budgets.PSObject.Properties) {
                 if ($budget.Name -cnotin @('windows', 'linux', 'macos')) { throw "Suite '$($row.Name)' names an unknown platform '$($budget.Name)'." }
                 if (($budget.Value -isnot [int] -and $budget.Value -isnot [long]) -or $budget.Value -lt 0 -or
-                    $budget.Value -gt (Get-SuiteFloor -Row $row.Value -Platform $budget.Name)) {
+                    $budget.Value -gt (Get-SuiteMinimumTestCount -Row $row.Value -Platform $budget.Name)) {
                     throw "$($row.Name).platformSkipped.$($budget.Name) must be a nonnegative integer no greater than the platform test count."
                 }
             }
@@ -460,7 +460,7 @@ function Assert-SuiteBaselineRefresh {
             $counts.skipped -gt $counts.total) { throw "Suite '$($row.path)' did not pass." }
         $previous = if ($Baseline) { $Baseline.suites.PSObject.Properties[$row.path] } else { $null }
         $skipBudget = if ($previous) { Get-SuiteSkipBudget -Row $previous.Value -Platform $Platform } else { 0 }
-        if ($previous -and $counts.total -lt (Get-SuiteFloor -Row $previous.Value -Platform $Platform)) { throw "Suite '$($row.path)' lost tests." }
+        if ($previous -and $counts.total -lt (Get-SuiteMinimumTestCount -Row $previous.Value -Platform $Platform)) { throw "Suite '$($row.path)' lost tests." }
 
         $xmlPath = Join-Path $ResultsPath ('nunit-' + ($row.path -replace '[\\/]', '_') + '.xml')
         $document = [xml](Get-Content -LiteralPath $xmlPath -Raw -ErrorAction Stop)
@@ -570,7 +570,7 @@ function Get-SuiteImpactSetting {
     $setting.Cache = Join-Path $setting.ImpactRoot $rootKey
     $setting.Python = $python.Source
     $setting.Tool = $tool
-    $setting.Context = Get-SuiteImpactContext -Root $Root -PesterVersion $PesterVersion -File @($PSCommandPath, (Join-Path $ToolDirectory '_InvokeOneSuite.ps1'), $tool)
+    $setting.Context = Get-SuiteImpactContext -Root $Root -PesterVersion $PesterVersion -File @($PSCommandPath, (Join-Path $ToolDirectory 'Invoke-SingleTestSuite.ps1'), $tool)
     $setting.Reuse = [bool]$Reuse
     if ($Record) {
         $tracer = if ($env:YURUNA_STRACE) { $env:YURUNA_STRACE } else {
@@ -1340,7 +1340,7 @@ try {
             # Missing evidence is already an infrastructure failure, not proof that
             # a suite discovered fewer tests. Keep the baseline unchanged either way.
             if (-not $seen[$p.Name].haveXml) { continue }
-            $was = Get-SuiteFloor -Row $p.Value -Platform $Platform
+            $was = Get-SuiteMinimumTestCount -Row $p.Value -Platform $Platform
             $now = $seen[$p.Name].total
             if ($now -lt $was) {
                 $problems.Add("$($p.Name): $now tests, baseline had $was -- tests disappeared")

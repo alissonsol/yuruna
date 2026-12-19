@@ -1,0 +1,675 @@
+{
+  "schema": "yuruna.catalog/v1",
+  "domain": "download",
+  "locale": "he-IL",
+  "messages": {
+    "download.verification_queue": {
+      "sourceHash": "ffbc3590e441b5981dc406e0c40c3ece7ffaa98190664e22f80f07ab2cf7f7ba",
+      "message": "תור אימות"
+    },
+    "download.catalog_pending": {
+      "sourceHash": "f2af236144542b842401e864a62f8811ca0d5b9fa51cfbb899ff2b2dd037d7c8",
+      "origin": "machine",
+      "message": "הסוכן קורא את קטלוג התמונות כבר {seconds} שניות. אם העיכוב נמשך, בדקו את אחסון התמונות."
+    },
+    "download.catalog_refresh_pending": {
+      "sourceHash": "8d451710f493a0ba9c53cab439444b764ce7b3a90ea5ad208e1721e350e95495",
+      "origin": "machine",
+      "message": "קריאת אחסון התמונות נמשכת כבר {seconds} שניות. מוצג הקטלוג האחרון מ־{time}."
+    },
+    "download.catalog_request_failed": {
+      "sourceHash": "0924df5db4737481dbb0833e572da27edb8aae79644aa942150eeaaad91b7c11",
+      "origin": "machine",
+      "message": "לא ניתן לטעון את קטלוג התמונות מ־/api/v1/images. {detail}"
+    },
+    "download.actions_need_the_internal_authentication_key_as_a_bearer": {
+      "sourceHash": "b4ecfb547ded4caa0814caf79a2806806b9eb106fc967e17fda66faa3e58b201",
+      "message": "פעולות דורשות את מפתח האימות הפנימי כאסימון bearer"
+    },
+    "download.api_arch_query_parameter_is_required_amd64_or_arm64": {
+      "sourceHash": "760cde8276da0d99417caa0866bd8ea5614bc344624455d4c1ee1a0c37decb3a",
+      "message": "פרמטר השאילתה arch נדרש (amd64 או arm64)"
+    },
+    "download.api_detail": {
+      "sourceHash": "dedbc28c9bd4823168b79740a63a8b262125e3f0a04adabbd288071591dce8a1",
+      "message": "{detail}"
+    },
+    "download.api_generation_not_found": {
+      "sourceHash": "1684e7e07b6d85aa9d085023dd45e2fc9fd7170959ddf3cf996d2f87d2fd12fb",
+      "message": "הדור לא נמצא"
+    },
+    "download.api_invalid_generation_name": {
+      "sourceHash": "a8bf8f90cc647e6a19af4860fe1bf5084fd051232e70bcee17ce8bed9c7ea09f",
+      "message": "שם הדור אינו תקין"
+    },
+    "download.api_invalid_json_body_detail": {
+      "sourceHash": "197a305e9b67a123e89bb26aeb5705654c623854c8efab0f3963e2d2fb2f3a12",
+      "message": "גוף JSON אינו תקין: {detail}"
+    },
+    "download.api_no_image_store_configured": {
+      "sourceHash": "a5198ffef701b60c67030b163cbdaa75bdd52921a86282b3265c8d140a149921",
+      "message": "לא הוגדר אחסון לדמויות מערכת"
+    },
+    "download.api_pool_refresh_refused_reason": {
+      "sourceHash": "f079c97d7ed355a5a83998a1dfa3d331e2fc58b8ce3fc5ddd06206e4135593ca",
+      "message": "רענון המאגר נדחה: {reason}"
+    },
+    "download.api_refresh_refused_reason": {
+      "sourceHash": "0113d77e8cd5b16376fcbbee76716d0406415bf58d4e27467fbca6f783db154b",
+      "message": "הרענון נדחה: {reason}"
+    },
+    "download.artifact": {
+      "sourceHash": "b71e7e93780d4342a2dda873213e62bdbdecc2d70cb199d356089f879dc00b84",
+      "message": "תוצר"
+    },
+    "download.as_of_value1_273588ee": {
+      "sourceHash": "08526db52b60a8e6b4c7cfca0e970ca3615ca5ad747d9dbcbddfe222f0d8d515",
+      "message": "נכון ל-{value1}"
+    },
+    "download.attempt_exit": {
+      "sourceHash": "dcbe131fee708bbeeca2d9fa1efc5f66a687328910d2e74ce7c2256215c14f79",
+      "message": "קוד יציאה {value}"
+    },
+    "download.available": {
+      "sourceHash": "a260075366e93491985b180fbb853d7cbe3457f3242242c1ea79cb1e6257702c",
+      "message": "זמין"
+    },
+    "download.best_effort_identity": {
+      "sourceHash": "a8cf6757a26dea35c9dc38c24c1669f21ea31405d55256cd09a78b3c4cf869ae",
+      "message": "{identity} - כמיטב האפשר"
+    },
+    "download.byte_downloads_go_direct": {
+      "sourceHash": "4f75789c7700e10107ebfb6664ba9646d24a6e6d1de181b1d6e98d1d62ad1eb3",
+      "message": "הורדות הנתונים מתבצעות ישירות."
+    },
+    "download.checksum": {
+      "sourceHash": "88f96309d02cda72989fce556b1909b8c08fceee62247c88c6ff0b0d38625901",
+      "message": "סכום ביקורת"
+    },
+    "download.configured": {
+      "sourceHash": "cfcd755d927afa8b850f67bf841c729e0f366efe31a6d6f736445b7d96f2fda4",
+      "message": "מוגדר"
+    },
+    "download.deferred_count": {
+      "sourceHash": "2e23e5f641cb2ac3ba3829e96c4a9bb58ce1052d8c990a354cc1a9934069b9b5",
+      "message": "נדחו למועד מאוחר יותר: {count}."
+    },
+    "download.delete": {
+      "sourceHash": "8460136f1d5857ab5ac14eb7844f614fd5ff196a3a5392e59fa1f135591ec72c",
+      "message": "מחקו"
+    },
+    "download.delete_every_generation_of_value1_value2_value3_value4_the_next_h": {
+      "sourceHash": "5f85b5aca91447cc5b8ebead294c2e364bd6b13f1a9a18da61f677c74f684b3e",
+      "message": "למחוק את כל הדורות של {value1} ({value2}, {value3}, {value4})?\n\nבקשת המארח הבאה או סבב האכלוס הבא יורידו אותו מחדש מהמקור. המארחים שומרים את העותקים המקומיים שלהם."
+    },
+    "download.diagnostics_load_failed_value1": {
+      "sourceHash": "6e1b235d45b26fe210cab342f465b30e960bcbfb9a49f8713f8df9462f2a6e6c",
+      "message": "טעינת נתוני האבחון נכשלה: {value1}"
+    },
+    "download.discard_the_previous_generations_of_value1_value2_value3_value4_t": {
+      "sourceHash": "bae4c2ae24bc1ea10e09078531de79ee38f07decc1eeec41c1256cf7b0db5c81",
+      "message": "למחוק את הדורות הקודמים של {value1} ({value2}, {value3}, {value4})?\n\nהדור הנוכחי נשמר. לא ניתן לשחזר את הדורות שיימחקו."
+    },
+    "download.enter_the_dashboard_lab_token_to_enable_actions": {
+      "sourceHash": "9d274d8106242657d0613d1004df784660225f394548b02d75b0549385f94520",
+      "message": "הזינו את אסימון המעבדה מלוח הבקרה כדי לאפשר פעולות"
+    },
+    "download.entry_bytes": {
+      "sourceHash": "3ace7252bef010f38a3a61c03b90a6b5eef921e90a50c527966ada2e944198ea",
+      "plural": {
+        "variants": {
+          "one": "רשומה {count} - {bytes} בדור הנוכחי",
+          "two": "{count} רשומות - {bytes} בדור הנוכחי",
+          "other": "{count} רשומות - {bytes} בדור הנוכחי"
+        }
+      }
+    },
+    "download.entry_count": {
+      "sourceHash": "7f66e599eb4744d5bd10e82521de2cf0874d17cf3a272d8ee5a4dadc170bfe51",
+      "plural": {
+        "variants": {
+          "one": "רשומה {count}",
+          "two": "{count} רשומות",
+          "other": "{count} רשומות"
+        }
+      }
+    },
+    "download.every_value1": {
+      "sourceHash": "42e9bc70eaa2529a6dfdbb89c4e060a1eb9e7b75cb66b52ccaa71e387a0cb302",
+      "message": "כל {value1}"
+    },
+    "download.expired_value1_ago": {
+      "sourceHash": "d18ee0be5d7870b0478a751c48cafefd1e69a7754305c02ef6ceef290a9a186f",
+      "message": "התוקף פג לפני {value1}"
+    },
+    "download.expires_in_value1": {
+      "sourceHash": "3d211d0800bf1d211d1b0b28117cd08164e7ebb5d326660330010007a6b9fd56",
+      "message": "התוקף יפוג בעוד {value1}"
+    },
+    "download.force_refresh": {
+      "sourceHash": "3d6137f7487396faadb96276741c8bd4250355786aef68ea9b38deffd1684760",
+      "message": "כפו רענון"
+    },
+    "download.found": {
+      "sourceHash": "964820d35e54c44893439b6263b50c44fceb937365cdc5fa68770f1e9d586023",
+      "message": "נמצא"
+    },
+    "download.freshness_window": {
+      "sourceHash": "ecf185a8d5f4108c519a11807aa91930bcfb421c206d7d696bed7c45b48bdf76",
+      "message": "עדכניות: {freshness}; זמן הקדמה לאחזור מקדים: {lead}."
+    },
+    "download.held_by_value1": {
+      "sourceHash": "b972559459f7dcc0ca9acb78de0c4e54a3d2410e99debc6ec81ca33a6e23304a",
+      "message": "מוחזק בידי {value1}"
+    },
+    "download.hosts_without_status": {
+      "sourceHash": "3bd285b6ced3de7bc0bdb6369bfcb71e5bed64c1a198378aebc3f8f738d1f384",
+      "plural": {
+        "variants": {
+          "one": "מארח {count} ללא סטטוס.",
+          "two": "{count} מארחים ללא סטטוס.",
+          "other": "{count} מארחים ללא סטטוס."
+        }
+      }
+    },
+    "download.image": {
+      "sourceHash": "ee4d7ce563d699a24030f6e479caa74eb4492e5f075035246bd7ddb2919eaccf",
+      "message": "דמות מערכת"
+    },
+    "download.interpreter_and_script_present_resolves_are_attempted": {
+      "sourceHash": "58df54fde993a41ae8de4d28c45c0c4f7fe8a8dc59bcc2fba8b8ac2d34c2fbcc",
+      "message": "המפרש והתסריט קיימים; מתבצעים ניסיונות פענוח."
+    },
+    "download.last_pass_failed_value1": {
+      "sourceHash": "37b745f1333a48f5706f62587d0c73a0eeb92547a181eb98ecfdd1c0d4d84387",
+      "message": "הסבב האחרון נכשל: {value1}"
+    },
+    "download.last_value1": {
+      "sourceHash": "c558da075cc6f9210cfde51fa0b933450c4c75afe873d62a181763140c22f8bb",
+      "message": "אחרון: {value1}"
+    },
+    "download.loaded": {
+      "sourceHash": "e5bf4b9ad58e744dcba5a5d723c2015130336bc18cae88e90e3a85381f50287a",
+      "message": "נטען:"
+    },
+    "download.manual_copy": {
+      "sourceHash": "9003dc0e887c8de6562df89e4f0a42096a1a88bdc9a02c4001e88fd2d6560e2b",
+      "message": "העתיקו את הקובץ שהורד לתיקיית היעד."
+    },
+    "download.manual_resolve": {
+      "sourceHash": "d5f965e0f347a707d5c879d5fc64437706506ab3c1b326e5252a43b2f96ed70b",
+      "message": "Fido נכשל. עברו לדף ההורדה ובחרו: {selections}."
+    },
+    "download.minted_url": {
+      "sourceHash": "2bddaf9e41632caaf9d1220382b03736a8a1c585d5b0a577e0c77b4529cac563",
+      "message": "הונפקה: {url}"
+    },
+    "download.missing": {
+      "sourceHash": "83410489a9b0a2b08bb317fba5abf7ad59e840444d766acc45c40059e70a15c6",
+      "message": "חסר"
+    },
+    "download.backup_eligible_at": {
+      "sourceHash": "5d746409b1a23c7fb9e3d636763838b364f4ab3fac7f60f1bef1ac4699c5cbb1",
+      "message": "אפשר להתחיל הורדת גיבוי בשעה {time}."
+    },
+    "download.shared_images_manual_delete": {
+      "sourceHash": "6176bc580ff830cc38c348500d9e1d4afcafcd8f26cd51b6af9cdaf8b7a39876",
+      "message": "יש למחוק ידנית ב-NAS תמונות משותפות שהורדתן הושלמה."
+    },
+    "download.next_scan": {
+      "sourceHash": "1939b930fe14f69687bb75b52697d02723c29941ad702e20a3e50c85c992d2a4",
+      "message": "הסריקה הבאה: {time}."
+    },
+    "download.no_aggregator_url_and_no_internal_authentication_key_are_configur": {
+      "sourceHash": "063ffe23c880c7c0f84f4fd397fb39798d1a4dcd342659198f8e9818658258dc",
+      "message": "לא הוגדרו כתובת URL של המרכז או מפתח אימות פנימי, ולכן בדיקת המפענח מושבתת. הגדירו {command1} או {command2} בתהליך הרקע כדי להפעיל אותה."
+    },
+    "download.no_aggregator_url_and_no_internal_authentication_key_are_configur_cb1dd86e": {
+      "sourceHash": "90c9de7c30fac0e97e687fa187a385e29bd0776e9ded609ff8fb94a4a406d655",
+      "message": "לא הוגדרו כתובת URL של המרכז או מפתח אימות פנימי, ולכן הפעולות כפו רענון, מחקו ומחקו דורות קודמים מושבתות. הגדירו בתהליך הרקע {command1} (המאפשר לאסימון המעבדה מלוח הבקרה לפתוח אותן לשימוש) או {command2} כדי להפעיל אותן."
+    },
+    "download.no_aggregator_url_or_internal_authentication_key_configured_on_th": {
+      "sourceHash": "168d698a4b2ad2ce520aabc1fc04471d0155ad5307599e34ce0e0bd209f006db",
+      "message": "לא הוגדרו בתהליך הרקע כתובת URL של המרכז או מפתח אימות פנימי"
+    },
+    "download.no_previous": {
+      "sourceHash": "36ec081d682b8e12c27158b001176f44519707285770c51b173c5c1f55bb4754",
+      "message": "אין דורות קודמים"
+    },
+    "download.no_resolver": {
+      "sourceHash": "02445557b4dbe7f4004bbfab3913fbbb2b33a2b596fe4c00be36818ff2aa7671",
+      "message": "אין מפענח"
+    },
+    "download.none": {
+      "sourceHash": "a40fcd24d34a2ad800f996769feee0bd678224a9791a7993bf6cc7d6767e9468",
+      "message": "אין"
+    },
+    "download.off": {
+      "sourceHash": "3a8d7d28a4581d4e86f1c16ae9a6fba7ff25896ae00f53d2e7c3f17a631f89f9",
+      "message": "כבוי"
+    },
+    "download.on": {
+      "sourceHash": "eac6199ca09a3b5f3ca20d2588baac14137043e7c6cc4a05c036f0eb779eb085",
+      "message": "פעיל"
+    },
+    "download.previous_value1": {
+      "sourceHash": "3c67b4b067b494956b3585b1a721bf6126532eef30204555ac4d757793156688",
+      "message": "קודם: {value1}"
+    },
+    "download.prune_previous": {
+      "sourceHash": "6ddb90221eb0f0caa286a064f347057acb53a707c79f9249baa38121fa534be0",
+      "message": "מחקו דורות קודמים"
+    },
+    "download.read_only": {
+      "sourceHash": "4253ce3e8bcbed9f5a5f174fd55d985749dd4f4907e806b8c9154d4c31d5cfd0",
+      "message": "לקריאה בלבד"
+    },
+    "download.resolve_failed_the_capture_below_says_why": {
+      "sourceHash": "ea9cfd4d7a7d5c33e0f04a24b457a3461527821788370c22d8ff44fa05a324f1",
+      "message": "הפענוח נכשל -- הפלט שנלכד בהמשך מציג את הסיבה."
+    },
+    "download.resolve_succeeded_the_family_is_usable_on_this_agent": {
+      "sourceHash": "6a6210c94cf33458e0230b9e73f98b9cd53713c1b3f6463babf9567cad387587",
+      "message": "איתור הקישור הצליח עבור הארכיטקטורה שנבחרה."
+    },
+    "download.resolved_variant": {
+      "sourceHash": "ab2cf485fef0e36a12c82c4a17e1432a0810c00423fe58e68708aab5b86b167c",
+      "message": "{identity} (פוענחה החלופה {variant})"
+    },
+    "download.resolver_test_failed_to_run_value1": {
+      "sourceHash": "8c9eeff237dd655c9b1cfb4e795c5a4dea82909ea0fced9ccdeb8d67eac3cb84",
+      "message": "הרצת בדיקת המפענח נכשלה: {value1}"
+    },
+    "download.resolver_test_refused_value1": {
+      "sourceHash": "68840901aa65a93dfd239000522fac1e02709a5d55cfe3540769e3b614771285",
+      "message": "בדיקת המפענח נדחתה: {value1}"
+    },
+    "download.size_current_previous": {
+      "sourceHash": "4a5bac62a50cbf18c63deee8522f029677c5bd1941247a4161d96d845148c819",
+      "message": "גודל (נוכחי / קודם)"
+    },
+    "download.skipped_value1": {
+      "sourceHash": "60b69b11a09aee154cacf378033fd59cf93b71594809bebab7115822798fe4e5",
+      "message": "דולג: {value1}"
+    },
+    "download.source": {
+      "sourceHash": "c1cc2f586d14e1edc41d2ede34a4154d234dd75efcb7cf592f6d11948919a9f4",
+      "message": "מקור"
+    },
+    "download.state": {
+      "sourceHash": "d2cc50d8e027054b69ef2cdb2f13068f3bad008d4f7bf806b312b52fe5b6b017",
+      "message": "מצב"
+    },
+    "download.state_absent": {
+      "sourceHash": "9088e535f016a7e61bab8bb4db4982be5cb88c060251a658afd19de72a46997b",
+      "message": "אינו קיים"
+    },
+    "download.state_adopting": {
+      "sourceHash": "b98db031748d746bb23ebc7d736fba10b3ba533336a96291401f62d2dd2f982d",
+      "message": "בתהליך אימוץ"
+    },
+    "download.state_deleting": {
+      "sourceHash": "35ec935dbe371e40585658ee48c2240f746cfb6293c6022a463c15ef7c02a7fa",
+      "message": "בתהליך מחיקה"
+    },
+    "download.state_downloading": {
+      "sourceHash": "d5555c1d420987e65a7fae44b9cc37b341b1581a39de1973d5660fd138fe48cf",
+      "message": "בתהליך הורדה"
+    },
+    "download.state_failed": {
+      "sourceHash": "f1937b13693e92d109d7a900e976cdd6d2834eeecd2ff208cb04b7a52278ba63",
+      "message": "נכשל"
+    },
+    "download.state_fresh": {
+      "sourceHash": "58557902091036f372425836d6a3b07221f96fa0b6775076849bfe3853f322b1",
+      "message": "עדכני"
+    },
+    "download.state_match": {
+      "sourceHash": "479e37fda47b6973fde3bbf48d5dbd702625d69822709d3c731eb40451dbf2a6",
+      "message": "תואם"
+    },
+    "download.state_mismatch": {
+      "sourceHash": "dd1d67b2d2a81a0dc5ac5172a7d82a341b36863368c86513b420a2c3f45d5a27",
+      "message": "אינו תואם"
+    },
+    "download.state_missing": {
+      "sourceHash": "1876a7bfc41f8c5e7757515a8374c8167d659caaee42becdb2034c8eb56c5dc6",
+      "message": "חסר"
+    },
+    "download.state_probing": {
+      "sourceHash": "d07077d681fb007da4411f1c6195dfa093b4bd8264b59b8d36b6deaab3d8d545",
+      "message": "בתהליך בדיקה"
+    },
+    "download.state_promoting": {
+      "sourceHash": "9e40e97f9fa9db0278c41cb5ee2728321e56ad65366bdfca4f692ec5078f964f",
+      "message": "בתהליך קידום"
+    },
+    "download.state_ready": {
+      "sourceHash": "429c1319329c80cc7d0be04a101e1e32f4f49507a807430c8745828e31491cd5",
+      "message": "מוכן"
+    },
+    "download.state_resolving": {
+      "sourceHash": "344559ae855ffc9fbd0ea707f6c23d6232d783f5cc103b91dcc222e2c6efbccb",
+      "message": "בתהליך פענוח"
+    },
+    "download.state_stale": {
+      "sourceHash": "1ac4d2cdb3c7a2b3d9acdd4b4e42d890ca86afbbd2549fec288b0e708c776749",
+      "message": "אינו עדכני"
+    },
+    "download.state_unavailable": {
+      "sourceHash": "2f80a9afbf5c75da989b98b8397562aefc33b54b49ee87a238fdab219161983d",
+      "message": "אינו זמין"
+    },
+    "download.state_unsupported": {
+      "sourceHash": "eef791210d7b601f35d13b4de1c083992865901768b3b23c5be794e2c4208a73",
+      "message": "אינו נתמך"
+    },
+    "download.state_verifying": {
+      "sourceHash": "45f73acc77b81d6f81708b5445a6769aae014dab314f511fbde22a543aec95fb",
+      "message": "בתהליך אימות"
+    },
+    "download.state_working": {
+      "sourceHash": "e5fba97071bfe4d0b77e4b34f3afedb82af237744977f22dec9bd9d4b8daf215",
+      "message": "בפעולה"
+    },
+    "download.the_6_character_code_on_the_yuruna_hosts_dashboard_s_lab_token_ti": {
+      "sourceHash": "dd8cba403b5e3187b0a7851d3e4b3ef75812edfe047480528006fa6f25906797",
+      "message": "הקוד בן 6 התווים באריח אסימון המעבדה בלוח הבקרה של מארחי Yuruna; אפשר להשתמש באותיות גדולות או קטנות. נדרש רק לבדיקת המפענח בהמשך -- כל שאר התוכן בדף זה מיועד לקריאה בלבד."
+    },
+    "download.the_6_character_code_on_the_yuruna_hosts_dashboard_s_lab_token_ti_c3e28ca2": {
+      "sourceHash": "5e126951f4f36b6a44a21caf4b5d19ddebc23d14ac7bb92fadeb8d7eae042912",
+      "message": "הקוד בן 6 התווים באריח אסימון המעבדה בלוח הבקרה של מארחי Yuruna; אפשר להשתמש באותיות גדולות או קטנות. מרכז המאגר בודק אותו, והוא מתחלף, ולכן קוד שנרשם בשבוע שעבר לא יאפשר גישה לשום פעולה."
+    },
+    "download.the_last_remembered_refresh_failure_per_pool_entry_newest_first_t": {
+      "sourceHash": "5084cdb9bb22b3ab6053930113589c8cd087ea72dcacc8c431a589148051fe0c",
+      "message": "כשל הרענון האחרון שנשמר לכל רשומה במאגר, מהחדש לישן. אלה השגיאות שבגללן מופיע תג נכשל בדף המאגר."
+    },
+    "download.the_pool_share_is_not_available_the_agent_still_answers_metadata_": {
+      "sourceHash": "e802c8a5068d092d397bfc4df52e78555ae6ed7179ddbdcab0458297cd1780b1",
+      "message": "השיתוף של המאגר אינו זמין. הסוכן עדיין משיב לבקשות מטא-נתונים, אך לא ניתן להוריד או להגיש תוכן עד לעיגון השיתוף."
+    },
+    "download.this_folder": {
+      "sourceHash": "f176f7c6bcee98f1c16e303af4686938c5940b5feb92048eaa3d89e3a6ea90ca",
+      "message": "תיקייה זו"
+    },
+    "download.this_page": {
+      "sourceHash": "2e35ad7971091891ed3763c8183dd2c56fd3e6649f4df733272656a5c8bfb973",
+      "message": "דף זה"
+    },
+    "download.totals": {
+      "sourceHash": "d7b07681c756e97c5d1dd7837147d46556c1965e52d9249d919206e2ffb23c4b",
+      "message": "סכומים כוללים"
+    },
+    "download.unavailable": {
+      "sourceHash": "875613151994912322e206bea4ebe576916eef616bb4cfe85e034ec1eac1e7d4",
+      "message": "אינו זמין"
+    },
+    "download.unlock_actions_first_enter_the_lab_token_above": {
+      "sourceHash": "908b598e5e25ffb2ef375ed43f05d5ed51bb6e358f55470ee6447626fbcd165e",
+      "message": "פתחו תחילה את הפעולות לשימוש -- הזינו את אסימון המעבדה שלעיל."
+    },
+    "download.value1_failed_for_value2_value3": {
+      "sourceHash": "7f02038a315cb772cc9fbc798638e00c0cd275ace86e7dc8dfc136331082f19f",
+      "message": "{value1} נכשל עבור {value2}: {value3}"
+    },
+    "download.value1_failed_value2": {
+      "sourceHash": "cb827207d02689ea8497916bcd9b688fa991f3dc81d5b59308a177ee464730f9",
+      "message": "{value1} נכשל: {value2}"
+    },
+    "download.value1_of_value2_available": {
+      "sourceHash": "20d256a98675b41e665f755a16c92723bfab39bb8bd7a9a825daa1b252c15517",
+      "message": "{value1} מתוך {value2} זמינים"
+    },
+    "download.value1_on_the_share": {
+      "sourceHash": "9bde0eeed6983b8ad57284671321cdd312b3ddab8f62af07d831a964e876995a",
+      "message": "{value1} בשיתוף"
+    },
+    "download.value1_started": {
+      "sourceHash": "79a086ed9139b8a862763d1f0f4c66769801b77d8fb472b0c96f4ee39a8545a8",
+      "message": "{value1} התחיל."
+    },
+    "download.value1_started_value2": {
+      "sourceHash": "afc20c60e2a54ff6e08177355ae9bdb8679381a5c9996efe38a0ddae16477a84",
+      "message": "{value1} - התחיל {value2}"
+    },
+    "download.verified": {
+      "sourceHash": "a24fe923501f534bdf27d69a3c042c41990c80eaa00ba84a48330f12bb27234a",
+      "message": "אומת"
+    },
+    "download.writer": {
+      "sourceHash": "0c93272c65543cfcc16c4d077022ece743b69d4d380b6e628502dd4a1300062c",
+      "message": "כותב"
+    },
+    "download.actions": {
+      "sourceHash": "e36dcbb9267d4cec0454294df4c8bd46227aff93867428cb27af9915dcc3e1be",
+      "message": "פעולות"
+    },
+    "download.as_of_value1": {
+      "sourceHash": "3ef2ed9cea3002e1f8bf0a921d3bb881a852968ed64f7d56aa0b2c8ef7c08a21",
+      "message": "נכון למועד {value1}"
+    },
+    "download.auto_seed": {
+      "sourceHash": "ea4769031c38b86d0d3fc1fa72701a42c26eee0ff1327df24e15463f509be355",
+      "message": "אכלוס אוטומטי"
+    },
+    "download.best_effort": {
+      "sourceHash": "1a855880bea2665821c36c9e248b1809d54953ecbcd3e809318a3625d1078903",
+      "message": "כמיטב היכולת"
+    },
+    "download.command_line": {
+      "sourceHash": "054e916017240450100c710cb9c37ba1f53a01f2556eec96eecaaf096c92f95e",
+      "message": "שורת פקודה"
+    },
+    "download.diagnostics": {
+      "sourceHash": "e49468a270eff97892a362db876f637ae864b361bf93e2acd6c48f12d57d7643",
+      "message": "אבחון"
+    },
+    "download.diagnostics_yuruna_download_agent": {
+      "sourceHash": "377ea12c24a5857a5494b2f6ef5b0da8d537a4cf6d36ef77b337b982b99a1eba",
+      "message": "אבחון — סוכן ההורדות של Yuruna",
+      "origin": "machine"
+    },
+    "download.download_pool": {
+      "sourceHash": "649fd92ca205f1d09ef54fb91af68bac1c0d7b4eeddca6efe1a8997f3cdb1679",
+      "message": "מאגר הורדות"
+    },
+    "download.download_pool_yuruna_download_agent": {
+      "sourceHash": "c558928939159fc7bb6f2dbdc1c617f3f81ae685df1fff29622c5b2946013b0c",
+      "message": "מאגר הורדות — סוכן ההורדות של Yuruna",
+      "origin": "machine"
+    },
+    "download.entry": {
+      "sourceHash": "b1928b902bddc9f96b75d5ff602f4f279306a8d4b4447c63ccb5d20418758bf3",
+      "message": "רשומה"
+    },
+    "download.error": {
+      "sourceHash": "6bb07cb346e5bd1dc9eb21ff34f88b4b2a4211bfec801c13ac7eb464c6f2baa6",
+      "message": "שגיאה"
+    },
+    "download.failed": {
+      "sourceHash": "dd0b6a3e2e9a1830b63b03851c80481ed280e7486e27645140676183ed3aeabd",
+      "message": "נכשל"
+    },
+    "download.fido_script": {
+      "sourceHash": "68426900f9ebf86c9c8eae23f598c3e30f0aaa2336f4e6e31b3179c8c057d8b9",
+      "message": "סקריפט Fido"
+    },
+    "download.guest": {
+      "sourceHash": "51fcee8b4ead63a9945e068d5cd816a25bd4fc36492e77909e0e7152233a089a",
+      "message": "אורח"
+    },
+    "download.guide": {
+      "sourceHash": "7884d87f729a0a198a6d6e9d3d854bdbcc15e39cc0d56bef49bc5d7f8f98a008",
+      "message": "מדריך"
+    },
+    "download.interpreter": {
+      "sourceHash": "bc4f1ca62525876af853afb3c561ae73c0743531471395d2f43185007856c672",
+      "message": "מפרש"
+    },
+    "download.ips": {
+      "sourceHash": "9340223a6de65c6be332fb8f23d68920e57cd9e3c0157c9d481ebf93484eac22",
+      "message": "כתובות IP:"
+    },
+    "download.lab_token": {
+      "sourceHash": "5a8f976da72dbf100277edaac745d4610931f380fdf590ddc969806eccb8d4e3",
+      "message": "אסימון מעבדה"
+    },
+    "download.last_resolver_run": {
+      "sourceHash": "2911ea14fc5b19a09b67ca80101d6b1f8f8550e62d1866040ac9594be969f250",
+      "message": "הרצה אחרונה של מפענח הכתובות"
+    },
+    "download.lease": {
+      "sourceHash": "a4984bb4927b1ce70dd02f91f0dd6a8a7b195c65e5749c57cfba5ec2bb3cc095",
+      "message": "חכירה"
+    },
+    "download.menu": {
+      "sourceHash": "4fe86d9917fc817ebcc3fde4ac73598f8717c3f4de78f98581eacde206bc7e83",
+      "message": "תפריט"
+    },
+    "download.no_pool_entries_yet_the_scanner_seeds_the_pool_on_its_next_pass_o": {
+      "sourceHash": "efca40ff30317ceef2ea199f310370ff28dd208f9419521784491faf32ef2d32",
+      "message": "עדיין אין רשומות במאגר. הסורק יאכלס את המאגר בסריקה הבאה, או השתמשו באפשרות רענון כפוי בשורה כדי להתחיל כעת."
+    },
+    "download.no_remembered_refresh_errors": {
+      "sourceHash": "9a19bfd6d3e356e88f2dec18f082cea81eac386444afb46c11cf9cf4e974a108",
+      "message": "אין שגיאות רענון שמורות."
+    },
+    "download.no_resolver_run_recorded_since_the_daemon_started_a_scan_a_host_r": {
+      "sourceHash": "4e79bceafd5364c71d53646cdb5984c476dce45d3ea20eee2262312bb46b16eb",
+      "message": "לא תועדה הרצה של מפענח הכתובות מאז הפעלת תהליך הרקע. סריקה, בקשת מארח או לחיצה על לחצן הבדיקה לעיל יובילו לתיעוד הרצה."
+    },
+    "download.pages": {
+      "sourceHash": "65a12f28260da3e40ca80e47230e38a035d1db4892bcd64d5f8a4b4cc4b40762",
+      "message": "דפים"
+    },
+    "download.pause": {
+      "sourceHash": "6c45f08cde2225e40c4b1f95545c5e0ad4ab2da81aeaeb86b84b881991fbe13f",
+      "message": "השהיה"
+    },
+    "download.pool": {
+      "sourceHash": "a46773673128b14e66350b1d04024737ead67a2495bafbfb7d60792cd9dcc17e",
+      "message": "מאגר"
+    },
+    "download.pool_bytes": {
+      "sourceHash": "17f4c15d1c157217fb1c4d1f7f97dfc3684dce85ed604d17f1cc799eceaf09e6",
+      "message": "בתים במאגר"
+    },
+    "download.proxy": {
+      "sourceHash": "3a3ae1a13be5d31e40f93365959c0c4f7c84056e056865b5008546e92b5452a7",
+      "message": "שרת מתווך"
+    },
+    "download.recent_errors": {
+      "sourceHash": "dfb4831b8b17e6ad2d788bdd361e864ac742ba24ebf278e05dc53990c9e91f7a",
+      "message": "שגיאות אחרונות"
+    },
+    "download.recent_image_errors": {
+      "sourceHash": "56556a9350b6a51dab84edf0587903895d1bd6f7062d7c0c8bec012cdbdb37a3",
+      "message": "שגיאות אחרונות בתמונות מערכת"
+    },
+    "download.refresh": {
+      "sourceHash": "ddba0ac2dfd3c8b52136f2c12f9bd5c1410df86e92f03c1c389d6469c7f68ce0",
+      "message": "רענון"
+    },
+    "download.refresh_view": {
+      "sourceHash": "364399a31c428d81332546f6c640e7ea7474f206a9c23e6edb497ea9c7959cab",
+      "message": "רענון התצוגה"
+    },
+    "download.resolver_test": {
+      "sourceHash": "3182383c750f72812f92f66f9e9894af9b6df478d9b1b469dee38c65ef2f07ab",
+      "message": "בדיקת מפענח הכתובות"
+    },
+    "download.row_number": {
+      "sourceHash": "9e1bc75873fe6de8f4c151b931cacf567118f03701c574c14e6cdef75f667088",
+      "message": "מספר שורה"
+    },
+    "download.running_a_resolve_can_take_up_to_3_minutes": {
+      "sourceHash": "be99a8873b2424e779dc87811eac34bbd59257611dc75100db516be73331f0a4",
+      "message": "מתבצע — פענוח כתובת עשוי להימשך עד 3 דקות…"
+    },
+    "download.runs_the_vendored_fido_once_with_the_exact_parameters_a_resolve_u": {
+      "sourceHash": "a11f805959bf2aecb9f332945a2c7c5b3567ae5626261682da9e9648dfe05c76",
+      "message": "מריץ את העותק המצורף של Fido פעם אחת עם אותם פרמטרים בדיוק המשמשים לפענוח כתובת.\n      הוא יוצר כתובת URL חתומה ואינו מוריד דבר, אך כל הרצה מנצלת\n      הפעלה מול Microsoft (השרתים שלהם חוסמים כתובות ששולחות בקשות בתדירות גבוהה), לכן השתמשו בו\n      לאבחון ולא לתשאול מחזורי. בדיקה מוצלחת מנקה מיד כשל שמור;\n      בדיקה שנכשלת מפעילה אותו מחדש."
+    },
+    "download.scanner": {
+      "sourceHash": "918acae561273ad176a95eb04aea8b8457f7a94c5d3674c59fd7c198457a77fd",
+      "message": "סורק"
+    },
+    "download.six_character_lab_token_from_the_dashboard": {
+      "sourceHash": "79227c8ad3540bb58fb67c16423c8dd3725c332d8c3d55978c742e985c418a1c",
+      "message": "אסימון מעבדה בן שישה תווים מלוח הבקרה"
+    },
+    "download.standard_error": {
+      "sourceHash": "92b7087f250a0841976e557134f807ba8cd038f378ffe23a4e15bbf530aa942e",
+      "message": "פלט שגיאות תקני"
+    },
+    "download.standard_output": {
+      "sourceHash": "66a25365b95ba1e17e5635fcc830d10c9c87e02e469edccd0c82c9f0244e2bd0",
+      "message": "פלט תקני"
+    },
+    "download.test_amd64_resolve": {
+      "sourceHash": "c839d654827aa02cd57d12140b8db23f7b5c45263ee3708500c98b885af6d0b1",
+      "message": "בדקו פענוח כתובת עבור amd64"
+    },
+    "download.test_arm64_resolve": {
+      "sourceHash": "d711de46b733e24daa21d14f1051365138dc87ae26142975ecc97684d691d16b",
+      "message": "בדקו פענוח כתובת עבור arm64"
+    },
+    "download.unlock_actions": {
+      "sourceHash": "11287b86568e49cd7a1c5bd8a44561a2563d309d01416698df76d9a70b638495",
+      "message": "בטלו את נעילת הפעולות"
+    },
+    "download.when": {
+      "sourceHash": "c422ec4062aa57a608813ee912d3eefe929023d7fe4d03c269ddf8119ae7f163",
+      "message": "מועד"
+    },
+    "download.windows_11_family": {
+      "sourceHash": "3129dac50880ec1cb80c4d508951c92e3b61309e7fd8138ac28f54296b336989",
+      "message": "משפחת Windows 11"
+    },
+    "download.refresh_origin_probe": {
+      "sourceHash": "29f647998effa25e60cf0c0dc0571ea4f1ccd68b8ea4bda1b6fde49c508dcba6",
+      "message": "בדיקת המקור {url}: {detail}"
+    },
+    "download.refresh_proxy_retry": {
+      "sourceHash": "290462950ab9b143cd28eed58fdc24974435fa94d255392c3f74803da19f11e1",
+      "message": "ההזרמה דרך שרת התיווך נכשלה ({proxy}); ניסיון חוזר ישיר: {direct}"
+    },
+    "download.refresh_size_mismatch": {
+      "sourceHash": "1e1edf1e2bf54fc76b6e6ac269456fd33dfe9191498794cc8db6b7dd25fa2af5",
+      "message": "המקור {url}: HEAD דיווח על {expected} בתים, ההורדה הניבה {actual}"
+    },
+    "download.retries_after": {
+      "sourceHash": "7a235b6f81778caa6c56d3ee86f0dba5382185e1b6d225e79268f0293e6fdab6",
+      "message": "ניסיונות חוזרים לאחר {time}."
+    },
+    "download.argv_value1": {
+      "sourceHash": "1d3c0352fdc4e9645f2c7cdcf23f6b58aa772e2b1d33d105a1291e00441512e7",
+      "message": "ארגומנטים argv: {value1}"
+    },
+    "download.attempt_arch": {
+      "sourceHash": "4fa02f7e732d591f64e69c3773c777bcb3135eca5e9b030351a30385f76db69f",
+      "message": "ארכיטקטורה {value}"
+    },
+    "download.stderr": {
+      "sourceHash": "907abfe62bc7743239954bc89367059b5bf536e56a86ade832d928b6578049e7",
+      "message": "פלט שגיאות תקני (stderr)"
+    },
+    "download.stdout": {
+      "sourceHash": "138b1436e06e4dedf2c0436fb1d62d2617a36ee321d73d77007f40e9b5eacaf8",
+      "message": "פלט תקני (stdout)"
+    },
+    "download.yuruna_download_agent": {
+      "sourceHash": "988a5334dbd0a4f59438c2ca3879779c89db3ffb6a9f7cf6b7ca2e8803a4376e",
+      "message": "סוכן ההורדות של Yuruna",
+      "origin": "machine"
+    },
+    "download.api_delete_refused_reason": {
+      "sourceHash": "f7a6111ac04bd59aede7577c385b2971070c8fe04ab1579dcae4d54ee2127599",
+      "message": "המחיקה נדחתה: {reason}"
+    },
+    "download.api_prune_refused_reason": {
+      "sourceHash": "8fe230b8968c15d14ee3076ab7a0bde0d54025211965fa7d6d41c81956a853c4",
+      "message": "הגיזום נדחה: {reason}"
+    }
+  }
+}

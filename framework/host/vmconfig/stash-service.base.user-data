@@ -1,0 +1,432 @@
+#cloud-config
+# LICENSEURI https://yuruna.link/license
+# Copyright (c) 2019-2026 by Alisson Sol et al.
+# GUID: 422c7330-334c-4e79-a563-a2ba52714eaf
+#vim:syntax=yaml
+# See https://yuruna.link/429f3d06
+# See https://yuruna.link/42f5e921
+# See https://yuruna.link/42e220c4-0006
+# --- REGION: hostname
+hostname: yuruna-stash-service
+# --- REGION: users
+# See https://yuruna.link/429f3d06-0034
+users:
+  - name: stash-admin
+    gecos: stash service user
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    lock_passwd: false
+    # See https://yuruna.link/429f3d06-000d
+    plain_text_passwd: PASSWORD_PLACEHOLDER
+    ssh_authorized_keys:
+      - SSH_AUTHORIZED_KEY_PLACEHOLDER
+# --- REGION: chpasswd
+chpasswd:
+  expire: false
+  users:
+    - name: stash-admin
+      password: PASSWORD_PLACEHOLDER
+      type: text
+# --- REGION: ssh_pwauth
+ssh_pwauth: true
+# --- REGION: package_update
+package_update: true
+# --- REGION: packages
+packages:
+  # The service mounts its network shares with cifs-utils.
+  - cifs-utils
+  # --- REGION: https://yuruna.link/429f3d06-003a
+  # Network tools support console and SSH diagnostics.
+  - net-tools
+  - iputils-ping
+  # === YURUNA_OVERLAY_HOST_AGENT_PKG ===
+# --- REGION: write_files
+write_files:
+  # --- REGION: https://yuruna.link/4220a755-004c
+  - path: /etc/ssh/sshd_config.d/60-yuruna-keepalive.conf
+    permissions: '0644'
+    owner: root:root
+    content: |
+      ClientAliveInterval 15
+      ClientAliveCountMax 4
+      TCPKeepAlive yes
+  # --- REGION: Service coordinates
+  # The stash reader expects single-quoted values. Never source this file.
+  - path: /etc/yuruna/ystash-nas.env
+    permissions: '0644'
+    owner: root:root
+    content: |
+      YSTASH_NAS_NETWORK_PATH='YSTASH_NAS_NETWORK_PATH_PLACEHOLDER'
+      YSTASH_NAS_NETWORK_IP='YSTASH_NAS_NETWORK_IP_PLACEHOLDER'
+      YSTASH_NAS_NETWORK_USER='YSTASH_NAS_NETWORK_USER_PLACEHOLDER'
+      YSTASH_NAS_HOST_ID='YSTASH_NAS_HOST_ID_PLACEHOLDER'
+      YSTASH_NAS_MOUNT='/mnt/ystash-nas'
+  # --- REGION: https://yuruna.link/429f3d06-005e
+  # The guest fetches NAS credentials over mutual TLS on first boot.
+  - path: /etc/yuruna/host-config/config.env
+    permissions: '0644'
+    owner: root:root
+    content: |
+      YURUNA_CONFIG_SERVICE_PORT=YURUNA_CONFIG_SERVICE_PORT_PLACEHOLDER
+  - path: /etc/yuruna/host-config/ca.crt
+    permissions: '0644'
+    owner: root:root
+    encoding: b64
+    content: 'YURUNA_CONFIG_SERVICE_CA_CERT_BASE64_PLACEHOLDER'
+  - path: /etc/yuruna/host-config/client.crt
+    permissions: '0644'
+    owner: root:root
+    encoding: b64
+    content: 'YURUNA_CONFIG_SERVICE_CLIENT_CERT_BASE64_PLACEHOLDER'
+  - path: /etc/yuruna/host-config/client.key
+    permissions: '0600'
+    owner: root:root
+    encoding: b64
+    content: 'YURUNA_CONFIG_SERVICE_CLIENT_KEY_BASE64_PLACEHOLDER'
+  - path: /usr/local/bin/yuruna-nas-credential.sh
+    permissions: '0755'
+    owner: root:root
+    encoding: b64
+    content: YURUNA_NAS_CREDENTIAL_BASE64_PLACEHOLDER
+  # --- REGION: https://yuruna.link/42fffc2c-0013
+  # Accept a host archive only when it matches this digest for the seeded commit.
+  - path: /etc/yuruna/framework-archive.sha256
+    permissions: '0644'
+    owner: root:root
+    content: |
+      YURUNA_FRAMEWORK_ARCHIVE_SHA256_PLACEHOLDER
+  # --- REGION: https://yuruna.link/42fffc2c-000d
+  - path: /etc/yuruna/globalization.env
+    owner: root:root
+    permissions: '0644'
+    content: |
+      YURUNA_LANGUAGE=YURUNA_LANGUAGE_PLACEHOLDER
+      YURUNA_ALLOW_PSEUDO_LOCALE=YURUNA_ALLOW_PSEUDO_LOCALE_PLACEHOLDER
+
+  # --- REGION: https://yuruna.link/429f3d06-0029
+  # If the host address is missing, try the LAN mirror before the public mirror.
+  - path: /etc/yuruna/host.env
+    permissions: '0644'
+    owner: root:root
+    content: |
+      YURUNA_HOST_ID=YURUNA_HOST_ID_PLACEHOLDER
+      YURUNA_SYZYGY_SERVICE_IP=YURUNA_SYZYGY_SERVICE_IP_PLACEHOLDER
+      YURUNA_SYZYGY_SERVICE_PORT=YURUNA_SYZYGY_SERVICE_PORT_PLACEHOLDER
+      YURUNA_CACHING_PROXY_SERVICE_IP=YURUNA_CACHING_PROXY_SERVICE_IP_PLACEHOLDER
+      YURUNA_CA_SHA256=YURUNA_CA_SHA256_PLACEHOLDER
+      YURUNA_GITHUB_REPO=YURUNA_GITHUB_REPO_PLACEHOLDER
+      YURUNA_GITHUB_REF=YURUNA_GITHUB_REF_PLACEHOLDER
+  # --- REGION: Guest-channel key
+  # See https://yuruna.link/42fa6f45-0006
+  # An empty key leaves host discovery probes unverified.
+  - path: /etc/yuruna/guest-channel.key
+    permissions: '0644'
+    owner: root:root
+    content: |
+      YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER
+  # --- REGION: Service hostnames
+  # See https://yuruna.link/42b11c32-0015
+  # Read the configured aliases with sed. Never source this file.
+  - path: /etc/yuruna/service-host-names.env
+    permissions: '0644'
+    owner: root:root
+    content: |
+      YURUNA_SERVICE_HOST_NAMES='YURUNA_SERVICE_HOST_NAMES_PLACEHOLDER'
+  # Optional pool aggregator URL; quote it like ystash-nas.env, and leave it empty to disable dependent features.
+  - path: /etc/yuruna/pool.env
+    permissions: '0644'
+    owner: root:root
+    content: |
+      YURUNA_AGGREGATOR_URL='YURUNA_AGGREGATOR_URL_PLACEHOLDER'
+  # --- REGION: https://yuruna.link/429f3d06-0087
+  - path: /usr/local/lib/yuruna/stash-bringup.sh
+    permissions: '0755'
+    owner: root:root
+    content: |
+      #!/bin/bash
+      # Yuruna stash service bring-up, driven by the systemd unit below.
+
+      # --- REGION: Mount the stash share
+      # See https://yuruna.link/429f3d06-0088
+      set +e
+      ENVF=/etc/yuruna/ystash-nas.env
+      NETPATH=$(sed -nE "s/^YSTASH_NAS_NETWORK_PATH='(.*)'\$/\1/p" "$ENVF" 2>/dev/null | head -n1)
+      NETIP=$(sed -nE "s/^YSTASH_NAS_NETWORK_IP='(.*)'\$/\1/p" "$ENVF" 2>/dev/null | head -n1)
+      HOST_ID=$(sed -nE "s/^YSTASH_NAS_HOST_ID='(.*)'\$/\1/p" "$ENVF" 2>/dev/null | head -n1)
+      MOUNT=$(sed -nE "s/^YSTASH_NAS_MOUNT='(.*)'\$/\1/p" "$ENVF" 2>/dev/null | head -n1); MOUNT=${MOUNT:-/mnt/ystash-nas}
+      if [ -n "$NETPATH" ] && [ -n "$HOST_ID" ]; then
+        # The NAS password reaches this guest only here. The networkUser is the
+        # single NAS account (host drain + this guest mount alike); scope it
+        # storage-only on the NAS.
+        /usr/local/bin/yuruna-nas-credential.sh stash /etc/yuruna/ystash-nas.cifs.cred ||
+          echo "yuruna stash: no NAS credential from the configuration service; the share mount below will fail." >&2
+        systemctl enable --now yuruna-nas-credential-refresh.timer ||
+          echo "yuruna stash: the NAS credential refresh timer did not start; a rotated NAS password needs a rebuild." >&2
+        mkdir -p "$MOUNT"
+        SVC_UID=$(id -u stash-admin); SVC_GID=$(id -g stash-admin)
+        # Open modes and the absent iocharset are load-bearing; see the topic above.
+        OPTS="credentials=/etc/yuruna/ystash-nas.cifs.cred,vers=3.0,uid=$SVC_UID,gid=$SVC_GID,file_mode=0666,dir_mode=0777,noperm,nofail,_netdev"
+        # ip= lets cifs connect when the guest can't resolve a bare NetBIOS name.
+        [ -n "$NETIP" ] && OPTS="$OPTS,ip=$NETIP"
+        if ! grep -q " $MOUNT cifs " /etc/fstab 2>/dev/null; then
+          printf '%s %s cifs %s 0 0\n' "$NETPATH" "$MOUNT" "$OPTS" >> /etc/fstab
+        fi
+        systemctl daemon-reload
+        mountpoint -q "$MOUNT" || timeout 60 mount "$MOUNT" || true
+        if mountpoint -q "$MOUNT"; then
+          # No chown: with 0777/0666 the tree is already pool-accessible, and a
+          # chown on a mode-mapped cifs mount can re-impose an owner-only ACL.
+          mkdir -p "$MOUNT/stash/$HOST_ID"
+          echo "yuruna stash: stash share mounted at $MOUNT; StashFolder $MOUNT/stash/$HOST_ID"
+        else
+          echo "yuruna stash: share '$NETPATH' did not mount at $MOUNT; the daemon will buffer locally until it does." >&2
+        fi
+      else
+        echo "yuruna stash: stash storage not configured in the seed; the daemon will use local fallback storage." >&2
+      fi
+
+      # See https://yuruna.link/42fffc2c-0013
+      # --- REGION: Fetch the framework
+      set +e
+      HF=/etc/yuruna/host.env
+      YR_HOST=$(sed -nE 's/^YURUNA_SYZYGY_SERVICE_IP=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
+      YR_PORT=$(sed -nE 's/^YURUNA_SYZYGY_SERVICE_PORT=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
+      DEST=/home/stash-admin/yuruna
+      MIRROR_URL=https://github.com/alissonsol/yuruna
+      FETCH_DIR=$(mktemp -d "${DEST}.fetch.XXXXXX") || FETCH_DIR=''
+      # --- REGION: yuruna_accept_framework
+      # Only a validated tree may replace a previously usable checkout.
+      yuruna_accept_framework() {
+        [ -f "$FETCH_DIR/tree/VERSION" ] && [ -s "$FETCH_DIR/tree/VERSION" ] || return 1
+        [ ! -e "$FETCH_DIR/previous" ] || return 1
+        if [ -e "$DEST" ]; then mv "$DEST" "$FETCH_DIR/previous" || return 1; fi
+        if mv "$FETCH_DIR/tree" "$DEST"; then rm -rf "$FETCH_DIR/previous"; return 0; fi
+        if [ -e "$FETCH_DIR/previous" ]; then
+          mv "$FETCH_DIR/previous" "$DEST" || echo "yuruna: previous checkout retained at $FETCH_DIR/previous after restore failed." >&2
+        fi
+        return 1
+      }
+      OK=0
+      SRC=mirror
+      SRC_URL="$MIRROR_URL"
+      # The host archive is the seeded commit, and is accepted only when it
+      # matches the seeded digest; without either, the verified paths below run.
+      YR_ARCHIVE_COMMIT=$(sed -nE 's/^YURUNA_GITHUB_REF=([0-9a-f]{40})$/\1/p' "$HF" 2>/dev/null | head -n1)
+      YR_ARCHIVE_SHA=$(sed -nE 's/^([0-9a-f]{64})$/\1/p' /etc/yuruna/framework-archive.sha256 2>/dev/null | head -n1)
+      # --- REGION: Fetch the host archive
+      # See https://yuruna.link/42e220c4-0006
+      ATTEMPT=1
+      # Without the seeded digest and commit no host archive can be accepted, so
+      # waiting for one would only delay the verified paths below.
+      if [ -z "$YR_ARCHIVE_SHA" ] || [ -z "$YR_ARCHIVE_COMMIT" ]; then
+        echo "yuruna stash: the seed carries no framework archive digest; skipping the host archive for the verified paths." >&2
+        ATTEMPT=7
+      fi
+      while [ "$ATTEMPT" -le 6 ]; do
+        if [ -n "$YR_HOST" ] && [ -n "$YR_PORT" ] && wget -q --no-proxy --tries=1 --timeout=5 -O /dev/null "http://$YR_HOST:$YR_PORT/livecheck"; then
+          # Check the transfer separately; tar can succeed after wget fails.
+          if [ -n "$FETCH_DIR" ] &&
+             [ -n "$YR_ARCHIVE_SHA" ] && [ -n "$YR_ARCHIVE_COMMIT" ] &&
+             wget --no-proxy --timeout=30 --tries=1 -qO "$FETCH_DIR/archive.tar.gz" "http://$YR_HOST:$YR_PORT/yuruna-archive.tar.gz?commit=$YR_ARCHIVE_COMMIT" &&
+             printf '%s  %s\n' "$YR_ARCHIVE_SHA" "$FETCH_DIR/archive.tar.gz" | sha256sum -c --strict --status &&
+             mkdir -p "$FETCH_DIR/tree" && tar -xzf "$FETCH_DIR/archive.tar.gz" -C "$FETCH_DIR/tree" && yuruna_accept_framework; then
+            OK=1; SRC=host; SRC_URL="http://$YR_HOST:$YR_PORT"
+            echo "yuruna stash: framework extracted from host $SRC_URL"
+            break
+          fi
+          if [ -n "$FETCH_DIR" ]; then rm -rf "$FETCH_DIR/tree"; fi
+        fi
+        if [ "$ATTEMPT" -lt 6 ]; then sleep 10; fi
+        # Re-read the coordinates every attempt: waiting is only worth anything if
+        # the address the resolver has since corrected is the one the retry uses.
+        YR_HOST=$(sed -nE 's/^YURUNA_SYZYGY_SERVICE_IP=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
+        YR_PORT=$(sed -nE 's/^YURUNA_SYZYGY_SERVICE_PORT=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
+        ATTEMPT=$((ATTEMPT + 1))
+      done
+      # --- REGION: Fetch the pinned commit from the LAN mirror
+      # The seed identity is trusted; the LAN supplies only its exact Git objects.
+      if [ "$OK" -eq 0 ] && [ -n "$FETCH_DIR" ]; then
+        YR_PROXY=$(sed -nE 's/^YURUNA_CACHING_PROXY_SERVICE_IP=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
+        YR_REPO=$(sed -nE 's/^YURUNA_GITHUB_REPO=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
+        YR_SHA=$(sed -nE 's/^YURUNA_GITHUB_REF=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
+        if printf '%s\n' "$YR_PROXY" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9.-]*$' &&
+           printf '%s\n' "$YR_REPO" | grep -Eq '^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$' &&
+           printf '%s\n' "$YR_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+          LAN_URL="http://$YR_PROXY/git/$YR_REPO.git"
+          rm -rf "$FETCH_DIR/tree"
+          if mkdir -p "$FETCH_DIR/empty-home" && git init --quiet "$FETCH_DIR/tree" &&
+             env -i PATH="$PATH" HOME="$FETCH_DIR/empty-home" XDG_CONFIG_HOME="$FETCH_DIR/empty-home" \
+               GIT_CONFIG_COUNT=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_SYSTEM=/dev/null \
+               GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= SSH_ASKPASS= GCM_INTERACTIVE=never \
+               timeout --kill-after=5 120 git -C "$FETCH_DIR/tree" -c http.proxy= -c credential.helper= \
+               -c http.extraHeader= -c http.followRedirects=false fetch --quiet --depth 1 --no-tags -- "$LAN_URL" "$YR_SHA" &&
+             git -C "$FETCH_DIR/tree" checkout --quiet --detach FETCH_HEAD &&
+             [ "$(git -C "$FETCH_DIR/tree" rev-parse HEAD)" = "$YR_SHA" ]; then
+            printf '%s\n' "$YR_SHA" > "$FETCH_DIR/tree/.yuruna-revision"
+            printf 'https://github.com/%s.git\n' "$YR_REPO" > "$FETCH_DIR/tree/.yuruna-origin"
+            rm -rf "$FETCH_DIR/tree/dev-only" "$FETCH_DIR/tree/docs"
+            if yuruna_accept_framework; then OK=1; SRC=lan-mirror; SRC_URL="$LAN_URL"; fi
+          fi
+          [ "$OK" -eq 1 ] || rm -rf "$FETCH_DIR/tree"
+        fi
+      fi
+      # --- REGION: Clone the public mirror
+      if [ "$OK" -eq 0 ]; then
+        echo "yuruna stash: neither the host archive nor the LAN mirror provided the framework; cloning the public mirror instead -- this daemon will run PUBLISHED code, which is older than the host's enlistment." >&2
+        if [ -n "$FETCH_DIR" ] &&
+           git -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=60 clone --depth 1 "$MIRROR_URL" "$FETCH_DIR/tree" && yuruna_accept_framework; then OK=1; fi
+      fi
+      # --- REGION: Record the framework source
+      # See https://yuruna.link/42fffc2c-0013
+      # The unprivileged seed account reads this record during readiness checks.
+      if [ "$OK" -eq 1 ]; then
+        mkdir -p /etc/yuruna
+        {
+          echo "source=$SRC"
+          echo "url=$SRC_URL"
+          if [ "$SRC" = lan-mirror ]; then echo "commit=$YR_SHA"; fi
+          echo "version=$(head -n1 "$DEST/VERSION" 2>/dev/null | tr -d '[:space:]')"
+          echo "fetchedAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        } > /etc/yuruna/framework-source
+        chmod 0644 /etc/yuruna/framework-source
+      fi
+      if [ -n "$FETCH_DIR" ] && [ ! -e "$FETCH_DIR/previous" ]; then rm -rf "$FETCH_DIR"; fi
+      chown -R stash-admin:stash-admin "$DEST" 2>/dev/null || true
+      [ "$OK" -eq 1 ] || echo "yuruna stash: could not obtain the framework source; run the bring-up manually." >&2
+
+      # --- REGION: Build and start the service
+      set +e
+      SCRIPT=/home/stash-admin/yuruna/framework/guest/ubuntu.server.26/ubuntu.server.26.stash-service.sh
+      if [ -f "$SCRIPT" ]; then
+        bash "$SCRIPT" || echo "yuruna stash: bring-up script exited non-zero; see cloud-init-output.log." >&2
+      else
+        echo "yuruna stash: bring-up script not found at $SCRIPT (framework not fetched?)." >&2
+      fi
+
+      # The unit's ConditionPathExists gate reads this: present means converged, absent
+      # means the next boot tries again.
+      if [ -x /usr/local/bin/stash-service ]; then
+        echo "yuruna stash: bring-up complete; /usr/local/bin/stash-service is installed."
+        exit 0
+      fi
+      echo "yuruna stash: bring-up did NOT install /usr/local/bin/stash-service; the next boot will retry." >&2
+      exit 1
+
+  - path: /etc/systemd/system/yuruna-stash-bringup.service
+    permissions: '0644'
+    owner: root:root
+    content: |
+      # --- REGION: [Unit]
+      [Unit]
+      Description=Yuruna stash service bring-up (idempotent; converges a half-built VM)
+      Documentation=https://yuruna.link/42f5e921
+      Wants=network-online.target
+      After=network-online.target cloud-init.service
+      # Skips instantly once the daemon is installed: a healthy boot pays nothing, and only a VM that still needs work does any.
+      ConditionPathExists=!/usr/local/bin/stash-service
+
+      # --- REGION: [Service]
+      [Service]
+      Type=oneshot
+      # The NAS credential refresh runs ubuntu.server.26.stash-service.sh again
+      # under the same lock after it mounts a share this run could not.
+      ExecStart=/usr/bin/flock /run/lock/yuruna-service-bringup.lock /usr/local/lib/yuruna/stash-bringup.sh
+      # The first run compiles the Go daemon. systemd's default 90s start timeout
+      # would kill it partway through and leave exactly the half-built VM this unit
+      # exists to converge.
+      TimeoutStartSec=1800
+      StandardOutput=journal
+      StandardError=journal
+
+      # --- REGION: [Install]
+      [Install]
+      WantedBy=multi-user.target
+  # --- REGION: https://yuruna.link/429f3d06-002a
+  # This VM is provisioned once and runs for weeks, so it accumulates host
+  # renumbers a per-cycle test guest never sees.
+  - path: /usr/local/lib/yuruna/yuruna-host-locate.sh
+    encoding: base64
+    content: YURUNA_HOST_LOCATE_BASE64_PLACEHOLDER
+    permissions: '0755'
+  - path: /etc/systemd/system/yuruna-host-locate.service
+    permissions: '0644'
+    content: |
+      # --- REGION: [Unit]
+      [Unit]
+      Description=Refresh Yuruna host coordinates if the host has changed address
+      After=network.target NetworkManager-wait-online.service systemd-networkd-wait-online.service
+      Before=network-online.target
+
+      # --- REGION: [Service]
+      [Service]
+      Type=oneshot
+      TimeoutStartSec=30
+      ExecStart=/usr/local/lib/yuruna/yuruna-host-locate.sh
+
+      # --- REGION: [Install]
+      [Install]
+      WantedBy=network-online.target
+  - path: /etc/systemd/system/yuruna-host-locate.timer
+    permissions: '0644'
+    content: |
+      # --- REGION: [Unit]
+      [Unit]
+      Description=Periodic Yuruna host coordinate refresh
+
+      # --- REGION: [Timer]
+      [Timer]
+      OnBootSec=30s
+      OnUnitActiveSec=60s
+      AccuracySec=5s
+
+      # --- REGION: [Install]
+      [Install]
+      WantedBy=timers.target
+  # --- REGION: NAS credential refresh
+  # See https://yuruna.link/428405a0-0013
+  # Refresh credentials and retry unavailable mounts.
+  - path: /etc/systemd/system/yuruna-nas-credential-refresh.service
+    permissions: '0644'
+    content: |
+      # --- REGION: [Unit]
+      [Unit]
+      Description=Re-fetch the NAS credential from the configuration service
+
+      # --- REGION: [Service]
+      [Service]
+      Type=oneshot
+      # Allow bring-up to rebuild the daemon after a late mount.
+      TimeoutStartSec=1800
+      Environment=YURUNA_NAS_CREDENTIAL_ATTEMPTS=2
+      ExecStart=/usr/local/bin/yuruna-nas-credential.sh stash /etc/yuruna/ystash-nas.cifs.cred /mnt/ystash-nas /home/stash-admin/yuruna/framework/guest/ubuntu.server.26/ubuntu.server.26.stash-service.sh
+  - path: /etc/systemd/system/yuruna-nas-credential-refresh.timer
+    permissions: '0644'
+    content: |
+      # --- REGION: [Unit]
+      [Unit]
+      Description=Periodic NAS credential refresh
+
+      # --- REGION: [Timer]
+      [Timer]
+      OnBootSec=15min
+      OnUnitActiveSec=30min
+      RandomizedDelaySec=2min
+
+      # --- REGION: [Install]
+      [Install]
+      WantedBy=timers.target
+# --- REGION: runcmd
+runcmd:
+  # See https://yuruna.link/429f3d06-0086
+  # === YURUNA_OVERLAY_RUNCMD_HOST_AGENT ===
+  # --- REGION: Apply SSH keepalive settings
+  # See https://yuruna.link/4220a755-004c
+  # Reload the running daemon so the drop-in takes effect on this boot.
+  - systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true
+  # --- REGION: https://yuruna.link/429f3d06-002a
+  # Refresh host coordinates before the source fetches below read host.env.
+  - systemctl enable --now yuruna-host-locate.service yuruna-host-locate.timer || true
+  # --- REGION: https://yuruna.link/429f3d06-0087
+  # systemd runs bring-up now and retries an interrupted build on the next boot.
+  - systemctl daemon-reload
+  - systemctl enable --now yuruna-stash-bringup.service

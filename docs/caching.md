@@ -47,8 +47,8 @@ unset YurunaCacheContent                  # clear
 ```
 
 Read by: guest README `irm ... | iex` one-liners,
-[`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh),
-and `wget`/`curl` calls in each `guest/<name>/` install script.
+[`framework/automation/fetch-and-execute.sh`](../framework/automation/fetch-and-execute.sh),
+and `wget`/`curl` calls in each `framework/guest/<name>/` install script.
 `fetch-and-execute.sh` also honors an explicit `EXEC_QUERY_PARAMS`
 override (used verbatim, takes precedence).
 
@@ -105,17 +105,17 @@ egresses every UTM VM through the host's single public IP.
 From an elevated PowerShell (one-time):
 
 ```
-cd $HOME\git\yuruna\host\windows.hyper-v\guest.caching-proxy-service
+cd $HOME\git\yuruna\framework\host\windows.hyper-v\guest.caching-proxy-service
 pwsh .\Initialize-GuestImage.ps1
 pwsh .\New-GuestVM.ps1
 ```
 
-- [Initialize-GuestImage.ps1](../host/windows.hyper-v/guest.caching-proxy-service/Initialize-GuestImage.ps1)
+- [Initialize-GuestImage.ps1](../framework/host/windows.hyper-v/guest.caching-proxy-service/Initialize-GuestImage.ps1)
   downloads Ubuntu Server Resolute for the host's own architecture (amd64 or
   arm64 -- Hyper-V has no cross-architecture emulation, so the host's
   architecture is the guest's), converts qcow2->VHDX via `qemu-img`, keeps the
   image's native capacity (`New-GuestVM.ps1` grows the VM's own copy to 512 GB).
-- [New-GuestVM.ps1](../host/windows.hyper-v/guest.caching-proxy-service/New-GuestVM.ps1)
+- [New-GuestVM.ps1](../framework/host/windows.hyper-v/guest.caching-proxy-service/New-GuestVM.ps1)
   creates Gen 2 VM `yuruna-caching-proxy-service` on the Yuruna-External vSwitch
   (falling back to the Default Switch when no LAN-routable NIC is
   available), attaches a cloud-init seed ISO that installs and configures
@@ -126,16 +126,16 @@ pwsh .\New-GuestVM.ps1
 ### macOS UTM
 
 ```
-cd ~/git/yuruna/host/macos.utm/guest.caching-proxy-service
+cd ~/git/yuruna/framework/host/macos.utm/guest.caching-proxy-service
 pwsh ./Initialize-GuestImage.ps1
 pwsh ./New-GuestVM.ps1
 ```
 
-- [Initialize-GuestImage.ps1](../host/macos.utm/guest.caching-proxy-service/Initialize-GuestImage.ps1)
+- [Initialize-GuestImage.ps1](../framework/host/macos.utm/guest.caching-proxy-service/Initialize-GuestImage.ps1)
   downloads arm64 qcow2, keeps it qcow2 (a raw disk trips the macOS
   F_PUNCHHOLE sparse-clone path) at the image's native capacity
   (`New-GuestVM.ps1` grows the VM's own copy to 512 GB).
-- [New-GuestVM.ps1](../host/macos.utm/guest.caching-proxy-service/New-GuestVM.ps1)
+- [New-GuestVM.ps1](../framework/host/macos.utm/guest.caching-proxy-service/New-GuestVM.ps1)
   assembles `~/.yuruna/guest.nosync/yuruna-caching-proxy-service.utm/`
   with `config.plist` (QEMU backend),
   `Data/disk.qcow2` (APFS-clone of the qcow2 image),
@@ -147,28 +147,26 @@ pwsh ./New-GuestVM.ps1
 ### Ubuntu KVM/libvirt
 
 ```
-cd ~/git/yuruna/host/ubuntu.kvm/guest.caching-proxy-service
+cd ~/git/yuruna/framework/host/ubuntu.kvm/guest.caching-proxy-service
 pwsh ./Initialize-GuestImage.ps1
 pwsh ./New-GuestVM.ps1
 ```
 
-- [Initialize-GuestImage.ps1](../host/ubuntu.kvm/guest.caching-proxy-service/Initialize-GuestImage.ps1)
+- [Initialize-GuestImage.ps1](../framework/host/ubuntu.kvm/guest.caching-proxy-service/Initialize-GuestImage.ps1)
   downloads the Ubuntu Server Resolute cloud image native to the host's
   architecture (amd64 or arm64), keeps qcow2 (libvirt-qemu boots it
   natively -- no conversion) at the image's native capacity
   (`New-GuestVM.ps1` grows the VM's own sparse copy to 512 GB).
-- [New-GuestVM.ps1](../host/ubuntu.kvm/guest.caching-proxy-service/New-GuestVM.ps1)
-  copies the base image into `~/git/yuruna/host-data/vms/yuruna-caching-proxy-service/`,
-  generates a seed ISO with `genisoimage`, then runs
-  `virt-install --import` against either the bridged `yuruna-external`
-  libvirt network (LAN-routable IP -- preferred) or the NAT `default`
-  network (host-only fallback). Waits for the VM to obtain an IP and
-  for squid to listen on `:3128`. Prints the proxy URL on ready.
+- [New-GuestVM.ps1](../framework/host/ubuntu.kvm/guest.caching-proxy-service/New-GuestVM.ps1)
+  copies the base image to `~/git/yuruna/data/vms/yuruna-caching-proxy-service/`. It
+  makes a seed ISO with `genisoimage` and runs `virt-install --import`. The preferred
+  libvirt network is the `yuruna-external` bridge with a LAN address. The alternative
+  is the `default` NAT network for host access only. The script waits for a VM
+  address and for Squid to listen on `:3128`. Then it shows the proxy URL.
 
-The bridged `yuruna-external` network is auto-provisioned by
-`test/service/Start-CacheVM.ps1` on first run; see
-[Cache VM (Ubuntu KVM)](../host/ubuntu.kvm/guest.caching-proxy-service/README.md)
-for manual bridge setup and rollback.
+On the first run, `operate/service/Start-CacheVM.ps1` sets up the `yuruna-external`
+bridge. For manual setup and rollback, see [Cache VM (Ubuntu
+KVM)](../framework/host/ubuntu.kvm/guest.caching-proxy-service/README.md).
 
 <a id="42f6b05f-000a"></a>
 
@@ -178,7 +176,7 @@ for manual bridge setup and rollback.
 |------|--------|
 | **Hyper-V** | `Get-VM yuruna-caching-proxy-service \| Get-VMNetworkAdapter`, or reuse the IP `New-GuestVM.ps1` printed. |
 | **UTM** | `utmctl ip-address yuruna-caching-proxy-service` (preferred, answers through the qemu-guest-agent the UTM overlay installs once the guest has booted); otherwise (a) read `eth0: <ip>` at the console login; (b) `awk -F'[ =]' '/name=yuruna-caching-proxy-service/{f=1} f && /ip_address/{print $NF; exit}' /var/db/dhcpd_leases`; (c) port-scan 192.168.64.2-254 for `:3128`. |
-| **KVM/libvirt** | `virsh -c qemu:///system domifaddr --source agent yuruna-caching-proxy-service` (preferred, requires qemu-guest-agent which the cloud-init user-data installs); falls back to `--source lease` for the NAT `default` network and `--source arp` for bridged networks. `Get-VMIP` in `host/ubuntu.kvm/modules/Yuruna.Host.psm1` runs the same source-of-sources lookup with loopback/link-local filtering. |
+| **KVM/libvirt** | `virsh -c qemu:///system domifaddr --source agent yuruna-caching-proxy-service` (preferred, requires qemu-guest-agent which the cloud-init user-data installs); falls back to `--source lease` for the NAT `default` network and `--source arp` for bridged networks. `Get-VMIP` in `framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1` runs the same source-of-sources lookup with loopback/link-local filtering. |
 
 <a id="42f6b05f-000b"></a>
 
@@ -270,7 +268,7 @@ stays; the cache keeps serving when origin is unreachable. Fully
 populated = guest installs with zero internet.
 
 Config lives in the shared
-[`host/vmconfig/caching-proxy-service.base.user-data`](../host/vmconfig/caching-proxy-service.base.user-data)
+[`framework/host/vmconfig/caching-proxy-service.base.user-data`](../framework/host/vmconfig/caching-proxy-service.base.user-data)
 plus the per-host `caching-proxy-service.{hyperv,kvm,utm}.overlay.yml` (the overlay
 swaps only the guest agent, NIC offload, gateway alias and arch-specific package
 list; New-YurunaVM merges them via
@@ -347,7 +345,7 @@ Guests reach these endpoints through the SSL-bumped `:3129` listener
 cached responses without the install scripts knowing about the proxy.
 
 Source: the `refresh_pattern` block in
-[`host/vmconfig/caching-proxy-service.base.user-data`](../host/vmconfig/caching-proxy-service.base.user-data).
+[`framework/host/vmconfig/caching-proxy-service.base.user-data`](../framework/host/vmconfig/caching-proxy-service.base.user-data).
 
 <a id="42f6b05f-0014"></a>
 
@@ -599,10 +597,10 @@ letting it take effect -- a squid that FATALs on a drop-in does not fall
 back to the previous config; it fails to start and takes the lab's proxy
 with it -- then reloads.
 
-A refused fetch returns **503 with `Retry-After: 3600`**, not 403. The
-retry helpers in [automation/yuruna-retry.sh](../automation/yuruna-retry.sh)
-classify 4xx as permanent and stop; a 403 would turn a mode meant to be
-switched off and retried into an aborted provisioning run.
+A refused fetch returns **503 with `Retry-After: 3600`**. The retry functions in
+[framework/automation/yuruna-retry.sh](../framework/automation/yuruna-retry.sh) stop
+on any 4xx response because they interpret it as permanent. A 403 would stop
+provisioning before the operator could disable the mode and try again.
 
 Because zot's egress is routed through squid, this covers OCI pulls too.
 An unrouted registry would keep reaching Docker Hub while the proxy in
@@ -664,7 +662,7 @@ The example workload scripts start a local Docker registry from
 
 A bare `registry:2.8.3` is a docker.io reference, and dockerd resolves those
 through the `registry-mirrors` entry in `/etc/docker/daemon.json` (set by
-`guest/<GUEST>/<GUEST>.k8s.sh` at provision time). That entry is a
+`framework/guest/<GUEST>/<GUEST>.k8s.sh` at provision time). That entry is a
 *mirror*: dockerd abandons it once it is slower than dockerd's own
 patience and completes the pull against docker.io directly. Revalidating
 a mutable tag through an anonymous pull-through routinely costs tens of
@@ -687,7 +685,7 @@ project's `tools/example-workload.sh`. The caching proxy's warm set
 (`WORKLOAD_REFS` in `zot-prewarm.sh`) names the same tag, so the image a
 guest pulls is the one the cache keeps resident. Another release changes
 both and reaches the cache with a caching proxy rebuild. The project
-workload parity case in `test/modules/Test.SourceConsistency.Tests.ps1`
+workload parity case in `framework/runner/modules/Test.SourceConsistency.Tests.ps1`
 fails while the two differ.
 
 Taking the image from `public.ecr.aws/docker/library/registry` to dodge
@@ -721,10 +719,9 @@ own. The replacement VM refuses connections on `:5000` for as long as it
 takes to boot and start zot, which is minutes rather than seconds, so the
 ladder is sized to outlast that (five attempts over roughly two and a half
 minutes) and only the last attempt turns the refusal into a failed run.
-`guest/<GUEST>/<GUEST>.k8s.sh` waits out the same window on the `/v2/`
-liveness endpoint (`YURUNA_CACHE_WAIT_SECONDS`, default 180 s); that
-endpoint spends nothing from the lab's shared pull budget, so waiting on it
-is free.
+`framework/guest/<GUEST>/<GUEST>.k8s.sh` waits for the same interval on the `/v2/`
+liveness endpoint. The default for `YURUNA_CACHE_WAIT_SECONDS` is 180 s. Requests to
+this endpoint do not decrease the shared pull allowance for the lab.
 
 What that wait reports is what the guest itself can see, because curl prints
 one `could not connect` for a refused port, a missing address and a missing
@@ -1005,7 +1002,7 @@ billed where the upstream meters. See
 
 Guests reach `zot` at `http://<cache-vm>:5000` and configure
 `dockerd` with `registry-mirrors` (set by
-`guest/ubuntu.server.24/ubuntu.server.24.k8s.sh` at provision
+`framework/guest/ubuntu.server.24/ubuntu.server.24.k8s.sh` at provision
 time). Plain HTTP (no TLS) -- intra-LAN, same trust boundary as the
 proxy CA the guests already trust. The `zot` binary is fetched
 from GitHub releases by `runcmd` and installed only when its SHA-256
@@ -1066,7 +1063,7 @@ state, by construction: any tag it can measure cheaply and repeatedly is one the
 cache already holds. The warm-set residency counts are the reading that shows
 it.
 
-Source: **`host/vmconfig/caching-proxy-service.base.user-data`.**
+Source: **`framework/host/vmconfig/caching-proxy-service.base.user-data`.**
 
 <a id="42f6b05f-0055"></a>
 
@@ -1127,9 +1124,9 @@ contract; the dynamic guest versions are resolved instead of pinned here:
 
 | Set | Resolved from |
 |---|---|
-| Workload support | fixed cache route `mirror.gcr.io/library/registry:2.8.3`, the release the project's `tools/example-workload.sh` pins; direct requests are required because that upstream has no catalog |
-| Kubernetes control plane | `YURUNA_K8S_MINOR` fetched from `automation/yuruna-versions.sh` -> `dl.k8s.io/release/stable-<minor>.txt` -> `kubeadm config images list` run from the matching release binary |
-| CNI (flannel) | `YURUNA_FLANNEL_VERSION` fetched from `automation/yuruna-versions.sh` (the `releases/latest` redirect only for a versions file without that pin), then the `image:` names in the `kube-flannel.yml` that tag publishes |
+| Workload support | The project script `tools/example-workload.sh` specifies the release for the fixed cache route `mirror.gcr.io/library/registry:2.8.3`. The upstream registry has no catalog, so it requires direct requests. |
+| Kubernetes control plane | `YURUNA_K8S_MINOR` fetched from `framework/automation/yuruna-versions.sh` -> `dl.k8s.io/release/stable-<minor>.txt` -> `kubeadm config images list` run from the matching release binary |
+| CNI (flannel) | `YURUNA_FLANNEL_VERSION` fetched from `framework/automation/yuruna-versions.sh` (the `releases/latest` redirect only for a versions file without that pin), then the `image:` names in the `kube-flannel.yml` that tag publishes |
 
 Resolving through `kubeadm` itself is not indirection for its own sake:
 `coredns`, `pause` and `etcd` carry tags of their own, baked into the binary and
@@ -1265,7 +1262,7 @@ last lines of the build's cloud-init readiness summary. From there it reaches:
   squid answers and exits 1 for `INCOMPATIBLE`, or for a zot that does not
   answer `/v2/`, printing the cache's fix
   instructions. On UTM, and for a cache built earlier,
-  `test/Test-CachingProxy.ps1` reports it.
+  `operate/Test-CachingProxy.ps1` reports it.
 - **Cycle start.** The registry wait before a Kubernetes guest ends at once on
   `INCOMPATIBLE` and names the release, the refused image and the mode, rather
   than waiting out `vmStart.cachingProxyRegistryWaitSeconds`.
@@ -1293,16 +1290,18 @@ last lines of the build's cloud-init readiness summary. From there it reaches:
 
 **Before a release ships it.** A change to `ZOT_VERSION`, either
 `ZOT_SHA256_*` pin, `/etc/zot/config.json` or the probe list in the seed needs
-a passing live sync. `python3 tools/Test-ZotRelease.py` downloads the pinned
-release once into the user cache directory, starts it on the contributing
-machine with the seed's routing table, runs the seed's own self-test against
-it, and records the pass, with a fingerprint of those inputs, in
-`host/vmconfig/caching-proxy-service.zot-qualified.json`. The pre-commit hook
+a passing live sync. `python3 framework/tools/Test-ZotRelease.py` downloads the
+specified release once to the user cache. The tool starts the release locally with
+the routing table from the seed. It runs the seed self-test and records a successful
+result and the input fingerprint in
+`framework/host/vmconfig/caching-proxy-service.zot-qualified.json`.
+
+The pre-commit hook
 runs it whenever the seed or that record is staged; an unchanged fingerprint is
 settled offline in well under a second. A release that does not qualify blocks
 the commit with zot's own words and what to change, and so does a
 qualification that cannot run. The release gate's `zot-qualification` row runs
-`test/modules/Test.ZotQualification.Tests.ps1`, which recomputes the
+`framework/runner/modules/Test.ZotQualification.Tests.ps1`, which recomputes the
 fingerprint without network or Python, so a pin committed past the hook still
 cannot ship.
 
@@ -1487,9 +1486,9 @@ carry different retry budgets and cannot be collapsed into one.
 ## macOS UTM platform notes
 
 Apple Virtualization framework (AVF) and UTM Shared NAT introduce
-several traps that the cache-VM `user-data` accounts for. They only
-fire on `host/macos.utm/`; the same image on Hyper-V or KVM doesn't
-need any of this.
+several traps that the cache-VM `user-data` accounts for. These conditions apply only
+to `framework/host/macos.utm/`. The same image needs no special configuration on
+Hyper-V or KVM.
 
 <a id="42f6b05f-0025"></a>
 
@@ -1608,10 +1607,10 @@ suppresses ubuntu creation):
 
 - **Password** -- managed by the authentication extension
   (code at
-  [`test/extension/authentication/`](../test/extension/authentication/);
+  [`framework/runner/extension/authentication/`](../framework/runner/extension/authentication/);
   the persistent vault at
   `vault/current/vault.yml`). Cross-cycle
-  persistence lives in `test/status/runtime/yuruna-caching-proxy-service.yml`
+  persistence lives in `data/runtime/yuruna-caching-proxy-service.yml`
   (host-agnostic), kept aligned with the vault as described in
   [Cache-VM password persistence](#cache-vm-password-persistence).
   The ready banner prints the path of the file holding it, never the value;
@@ -1620,8 +1619,8 @@ suppresses ubuntu creation):
   generates a fresh 10-character random password (alphanumeric first
   character, so the vault value never needs YAML quoting); subsequent
   rebuilds preserve it.
-- **SSH key** -- harness public key from `test/status/ssh/yuruna_ed25519` via
-  [Test.Ssh.psm1](../test/modules/Test.Ssh.psm1). `ssh caching-proxy-service-admin@<ip>` is
+- **SSH key** -- harness public key from `data/ssh/yuruna_ed25519` via
+  [Test.Ssh.psm1](../framework/runner/modules/Test.Ssh.psm1). `ssh caching-proxy-service-admin@<ip>` is
   passwordless from the host.
 - **Sudo** -- passwordless (`NOPASSWD:ALL`). VM is on a private switch,
   RFC1918-only.
@@ -1667,7 +1666,7 @@ what each host's network stack allows.
 Apple VZ Shared NAT keeps `192.168.64.0/24` behind the Mac (guests on the
 same Mac reach each other directly on that bridge), so LAN clients can't
 reach the cache VM directly. The Mac host runs
-[`Start-ProxyForwarderWorker.ps1`](../host/macos.utm/Start-ProxyForwarderWorker.ps1)
+[`Start-ProxyForwarderWorker.ps1`](../framework/host/macos.utm/Start-ProxyForwarderWorker.ps1)
 on `0.0.0.0:3128` / `:3129`, accepts each LAN client's TCP connection,
 opens an upstream connection to the cache VM's `:3138` / `:3139` (Squid
 binds with `require-proxy-header`), prepends the PROXY v1 line, and
@@ -1691,14 +1690,15 @@ mode and rewrites the source IP at the kernel NAT.
 
 The fix is to **bypass the host's forwarder layer entirely**: bridge the
 cache VM to LAN with a Hyper-V external switch.
-[`host/windows.hyper-v/modules/Yuruna.Host.psm1`](../host/windows.hyper-v/modules/Yuruna.Host.psm1)
-exposes `Initialize-YurunaExternalSwitch`, which idempotently creates
-`Yuruna-External` bound to the host's primary physical NIC (default
-IPv4 route, `-AllowManagementOS:$true` so the host keeps its own
-network);
-[`guest.caching-proxy-service/New-GuestVM.ps1`](../host/windows.hyper-v/guest.caching-proxy-service/New-GuestVM.ps1)
-calls it on every provision and falls back to `Default Switch` if no
-LAN-routed NIC is available. The cache VM then gets a real LAN IP via
+[`framework/host/windows.hyper-v/modules/Yuruna.Host.psm1`](../framework/host/windows.hyper-v/modules/Yuruna.Host.psm1)
+supplies `Initialize-YurunaExternalSwitch`. If necessary, this function makes
+`Yuruna-External` on the physical NIC for the default IPv4 route. The host keeps its
+network connection through `-AllowManagementOS:$true`.
+[`guest.caching-proxy-service/New-GuestVM.ps1`](../framework/host/windows.hyper-v/guest.caching-proxy-service/New-GuestVM.ps1)
+calls the function each time it provisions the VM. If no NIC has a LAN route, it uses
+`Default Switch`.
+
+The cache VM then gets a real LAN IP via
 DHCP; remote clients hit `<cache-lan-ip>:3128` directly -- Squid sees
 real client IPs at TCP level, no PROXY protocol needed.
 
@@ -1748,47 +1748,46 @@ deny-by-default posture costs nothing.
 
 #### Windows fallback: Default Switch + netsh portproxy
 
-When `Initialize-YurunaExternalSwitch` cannot bridge the uplink (no
-LAN-routable NIC; a not-bridgeable uplink -- Wi-Fi or a USB Ethernet
-adapter -- so switch creation is skipped; or the existing Hyper-V external
-switch has lost its uplink binding, see
-[Why a reused Hyper-V external switch is validated before it is handed out](network.md#why-a-reused-external-vswitch-is-validated-before-it-is-handed-out)),
-the cache VM lands on the built-in `Default Switch` and the `test/`
-scripts re-enable netsh portproxy. LAN clients reach `<host-lan-ip>:3128`
-and squid logs the host's vEthernet IP -- the source-IP-loss gap kept as
-a fallback, not a default. The runtime detection switch is
+If `Initialize-YurunaExternalSwitch` cannot bridge the uplink, the cache VM
+uses the built-in `Default Switch`. The host can lack a LAN adapter.
+Some Wi-Fi and USB Ethernet adapters do not support a bridge.
+An existing switch can also lose its connection to the uplink.
+See [Why a reused Hyper-V external switch is validated before it is handed out](network.md#why-a-reused-external-vswitch-is-validated-before-it-is-handed-out).
+
+In these conditions, the scripts in `operate/service/` enable `netsh portproxy` again.
+LAN clients use `<host-lan-ip>:3128`.
+Squid records the vEthernet IP address of the host and loses the client IP address.
+The runtime detection switch is
 `Test-CacheVMOnExternalNetwork`, the Yuruna.Host contract function built
 on `Test-CacheVMOnYurunaExternalSwitch` in
-[`host/windows.hyper-v/modules/Yuruna.Host.psm1`](../host/windows.hyper-v/modules/Yuruna.Host.psm1).
+[`framework/host/windows.hyper-v/modules/Yuruna.Host.psm1`](../framework/host/windows.hyper-v/modules/Yuruna.Host.psm1).
 
 <a id="42f6b05f-0030"></a>
 
 #### Windows: App Execution Alias self-heal (latent)
 
 `Add-PortForwarding` in
-[`host/windows.hyper-v/modules/Yuruna.Host.psm1`](../host/windows.hyper-v/modules/Yuruna.Host.psm1)
-carries a self-heal for one Windows path-resolution failure mode: after
-the userspace forwarder spawns pwsh, it reads
-`(Get-Process -Id <pid>).Path` and rewrites the per-program firewall
-rule, in case `Get-Command pwsh` returned a Microsoft Store App
-Execution Alias stub. Not exercised today (the Hyper-V external switch path
-doesn't use the userspace forwarder on Windows) -- kept ready.
+[`framework/host/windows.hyper-v/modules/Yuruna.Host.psm1`](../framework/host/windows.hyper-v/modules/Yuruna.Host.psm1)
+corrects the firewall rule if `Get-Command pwsh` returns a Microsoft Store App
+Execution Alias. After the userspace forwarder starts pwsh, the function reads
+`(Get-Process -Id <pid>).Path`. It uses the actual program path in the rule. The
+Hyper-V external switch does not use this forwarder on Windows.
 
 Implementation:
 * macOS -- `-PrependProxyV1` on
-  [`Start-ProxyForwarderWorker.ps1`](../host/macos.utm/Start-ProxyForwarderWorker.ps1),
+  [`Start-ProxyForwarderWorker.ps1`](../framework/host/macos.utm/Start-ProxyForwarderWorker.ps1),
   wired through `-ProxyProtocolPort` on `Add-PortForwarding` in
-  [`host/macos.utm/modules/Yuruna.Host.psm1`](../host/macos.utm/modules/Yuruna.Host.psm1).
+  [`framework/host/macos.utm/modules/Yuruna.Host.psm1`](../framework/host/macos.utm/modules/Yuruna.Host.psm1).
 * Windows -- `Initialize-YurunaExternalSwitch` and
   `Test-CacheVMOnYurunaExternalSwitch` in
-  [`Yuruna.Host.psm1`](../host/windows.hyper-v/modules/Yuruna.Host.psm1),
+  [`Yuruna.Host.psm1`](../framework/host/windows.hyper-v/modules/Yuruna.Host.psm1),
   exposed cross-platform via the `New-ExternalNetwork` /
   `Test-CacheVMOnExternalNetwork` contract functions, consumed by
-  [`guest.caching-proxy-service/New-GuestVM.ps1`](../host/windows.hyper-v/guest.caching-proxy-service/New-GuestVM.ps1)
+  [`guest.caching-proxy-service/New-GuestVM.ps1`](../framework/host/windows.hyper-v/guest.caching-proxy-service/New-GuestVM.ps1)
   and by the Windows branches of
-  [`Start-CacheVM.ps1`](../test/service/Start-CacheVM.ps1),
-  [`Start-TestRunner.ps1`](../test/Start-TestRunner.ps1), and
-  [`Start-HostService.ps1`](../test/service/Start-HostService.ps1).
+  [`Start-CacheVM.ps1`](../operate/service/Start-CacheVM.ps1),
+  [`Start-TestRunner.ps1`](../operate/Start-TestRunner.ps1), and
+  [`Start-HostService.ps1`](../operate/service/Start-HostService.ps1).
 
 The console password isn't a secret: Squid's `http_access` ACL restricts
 proxy use to RFC1918. The VM is most often debugged before cloud-init
@@ -1800,7 +1799,7 @@ console fallback via `vmconnect` is the normal path during that window.
 ## Management
 
 The cache VM is independent of the test harness -- **not** created or
-destroyed by [Start-TestRunner.ps1](../test/Start-TestRunner.ps1).
+destroyed by [Start-TestRunner.ps1](../operate/Start-TestRunner.ps1).
 
 The bring-up script starts the host service before creating the guest.
 Status startup holds an exclusive file handle and releases it in `finally`,
@@ -1966,11 +1965,11 @@ tests exercise real configuration loading as well as signature verification.
 Keep the existing pin when repairing a rotation. On the **proxy builder**, run:
 
 ```powershell
-pwsh -NoProfile -File test/service/Start-CacheVM.ps1
+pwsh -NoProfile -File operate/service/Start-CacheVM.ps1
 ```
 
 The lab wrapper uses the same recovery by default:
-`pwsh test/lab/Start-Syzygy.ps1`. No recovery argument is needed. Both entry
+`pwsh operate/lab/Start-Syzygy.ps1`. No recovery argument is needed. Both entry
 points rebuild the cache and attempt to enroll its signing key on every
 discovered host. Unavailable hosts remain pending with per-host diagnostics;
 they do not prevent a working proxy or the remaining lab services from starting.
@@ -1986,32 +1985,33 @@ does not turn every remote host into a proxy startup prerequisite. To retain
 adopt-if-healthy startup, explicitly pass `-RepairPoolCaTrust:$false` to the proxy launcher: this retains
 adopt-if-healthy behavior and best-effort enrollment after a full rebuild.
 
-The rebuilt proxy reuses the builder's CA pair and publishes its signed CA
-statement. Recovery validates that statement against the builder's **local**
-`test/status/runtime/git-mirror-public-key.json` export, then adds that public
-key to each discovered pool host through audience-bound authenticated control
-requests using the builder's existing internal authentication key. No key is
-learned from HTTP.
-The rebuild keeps the previous aggregator's host inventory in memory so stopped
-cycles do not have to generate new traffic for recovery to find their hosts.
-Existing verification keys, mirror mode/URL, repository URLs, secrets, and CA
-pins remain intact. Each replacement is reported before it is requested, as
-`<hostID> repositories.mirror.verificationPublicKeys: [<previous key ids>] -> [<new key ids>]`
-with the host's address. A host that accepts the change archives the prior
-bytes under `config/previous/test.config.yml/`. Hosts explicitly using another
-proxy are skipped.
-Recovery warnings say whether the host's `test.config.yml` changed, give
-the confirmed cause and explain how to retry when possible. A write with no
-clear answer is unconfirmed. When the host refuses the read or the save with an HTTP
-error that is not a control refusal, the builder keeps only the status; the
-host's host service logs the reason in its `test/status/runtime/server.err`,
-which that warning points to.
-A closing line counts the hosts checked, enrolled, already enrolled, using
-another proxy, previewed and failed. Partial recovery fails an explicitly
-requested recovery and is reported as pending during automatic startup. The
-next guest build verifies the signed
-rotation and persists the new CA normally; existing guests need a rebuild to
-receive it. Confirm that new cycles pass `New-YurunaVM` and no longer report exit 65.
+The rebuilt proxy reuses the CA pair from the builder and publishes its signed CA
+statement. Recovery verifies this statement with the **local** export in
+`data/runtime/git-mirror-public-key.json`. Recovery adds this public key to each
+applicable pool host. It uses control requests for each specific host and the
+existing internal authentication key on the builder. It does not get a key from HTTP.
+
+The rebuild keeps the previous aggregator inventory in memory. Thus, recovery can
+find hosts even if their cycles stopped. It skips hosts that explicitly use a
+different proxy. It keeps the existing verification keys, mirror mode and URL,
+repository URLs, secrets and CA pins.
+
+Before each replacement request, the builder shows the host address and the change as
+`<hostID> repositories.mirror.verificationPublicKeys: [<previous key ids>] -> [<new
+key ids>]`. If a host accepts the change, it saves the original bytes under
+`config/previous/test.config.yml/`.
+
+Recovery warnings give the confirmed cause and show if the host configuration in
+`test.config.yml` changed. When possible, the warnings give instructions for a retry.
+An unclear response leaves the write unconfirmed. For HTTP read or write errors other
+than a control refusal, the builder keeps only the status. The host service records
+the cause in `data/runtime/server.err`. The warning gives this path.
+
+The last line gives totals for hosts examined, enrolled, already enrolled, on another
+proxy, in preview and with failures. Incomplete recovery causes an explicit recovery
+request to fail. During automatic startup, the status stays pending. The next guest
+build verifies the signed rotation and saves the new CA. Rebuild existing guests to
+give them the new CA. Make sure that new cycles pass `New-YurunaVM` without exit 65.
 
 The configuration service supplies its resolved NAS address with the credential
 over mutual TLS, so guest name resolution can differ from the host's hosts file
@@ -2047,28 +2047,35 @@ proxy's address and the stop. `Start-Syzygy.ps1` does not print the lab
 dashboard line, because pool workers cannot discover a lab whose other
 services did not start. Correct the cause, then repeat the start.
 
-When a host refuses the `host-config-write` with `proof-invalid` or
-`proof-expired`, the builder reads that host's public `/control/control-status`
-once and compares it with its own state, so the warning names the cause.
-When the builder creates and stores a new internal authentication key, `Start-Syzygy.ps1` treats
-that as setup information. It groups HTTP 403 refusals with a different
-`tokenTag` into one warning listing the affected hosts. The proxy can be
-ready while those hosts still hold a different key. Repeating the same
-request cannot resolve that mismatch. For each listed host that belongs to
-this lab, run
-`pwsh test/lab/Register-LabHost.ps1 -LabToken <code> -CachingProxyAddress <proxy> -RestartHostService`
-with the current Lab token, then repeat the start on the builder. `host-token-missing`
-means the host holds no key, with the same remedy. When the builder's own key
-holds whitespace or a quote, the proxy build refuses it and bakes no key, so
-the proxy shows no Lab token: the warning then sends the operator to the
-builder's vault instead of the host. A different `hostID` means the
-inventory row is out of date or an older listener holds a stale identity:
-restart it with `pwsh test/service/Start-HostService.ps1 -Restart`. A `utcNow`
-outside the proof's window means clock skew. When the reply settles nothing, as
-with a listener too old to serve the route, the warning asks for that comparison
-by hand. The listener reads the current `runtime/host.uuid` for each audience
-check, including after initial creation or host repair. Keep audience-bound
-proofs and existing CA pins intact.
+If a host refuses `host-config-write` with `proof-invalid` or `proof-expired`, the
+builder reads the public `/control/control-status` on that host once. It compares the
+result with its own state to identify the cause in the warning. If the builder makes
+and stores a new internal authentication key, `Start-Syzygy.ps1` reports this as
+setup information.
+
+For HTTP 403 refusals with a different `tokenTag`, one warning lists all applicable
+hosts. The proxy can be ready while these hosts still have different keys. A retry
+cannot correct this difference. The code `host-token-missing` means that the host has
+no key.
+
+For either condition, use the current lab token for each listed host that belongs to
+this lab. Run `pwsh operate/lab/Register-LabHost.ps1 -LabToken <code>
+-CachingProxyAddress <proxy> -RestartHostService`. Then start it again on the
+builder.
+
+If the builder key contains whitespace or a quotation mark, the proxy build excludes
+the key. The proxy shows no lab token. The warning directs the operator to the vault
+on the builder.
+
+A different `hostID` indicates an obsolete inventory entry or an old identity in the
+listener. Restart the listener with `pwsh operate/service/Start-HostService.ps1
+-Restart`. A value of `utcNow` outside the proof interval indicates clock skew. If an
+old listener lacks this route or the response is inconclusive, the warning requests a
+manual comparison.
+
+For each audience check, the listener reads the current `runtime/host.uuid`,
+including after setup or host repair. Keep the proofs for each audience and all
+existing CA pins.
 
 The builder base64-encodes the CA and splices it into the seed as
 `CA_CERT_BASE64_PLACEHOLDER`, and the renderer writes its SHA-256 (of the DER
@@ -2336,7 +2343,7 @@ pairing exists to prevent.
 This is a DEDICATED cache VM (squid and the zot OCI pull-through registry
 are its only top-priority workloads), so the memory budget is sized around
 those two rather than the other way around. Per the
-`host/vmconfig/caching-proxy-service.base.user-data` tuning, Squid's `cache_mem`
+`framework/host/vmconfig/caching-proxy-service.base.user-data` tuning, Squid's `cache_mem`
 is **3 GB** by default and **7 GB** on a Syzygy host. Empirically Squid's RSS runs
 ~1 GB above `cache_mem` (sslcrtd children + connection buffers + in-RAM hot
 objects), so those imply ~4 GB and ~8 GB of Squid RSS respectively.
@@ -2388,7 +2395,7 @@ it creates its database at first start. The builder records it with
 `Set-Password 'caching-proxy-grafana-admin'` after the seed renders and before
 it removes the old VM, and a failed write stops the build there. Run on its own,
 the builder then leaves the old VM running. A rebuild through
-`test/service/Start-CacheVM.ps1` does not: that script removes the
+`operate/service/Start-CacheVM.ps1` does not: that script removes the
 VM in its Step 1, before the builder runs. The vault keeps the value the write
 replaces as `previousPassword`.
 
@@ -2444,7 +2451,7 @@ or corrupt the baked token file and the runner's bearer header.
 
 A cache VM on Hyper-V Default Switch or UTM Shared NAT is only reachable
 from its own host. To let a different LAN machine use it,
-[Start-CacheVM.ps1](../test/service/Start-CacheVM.ps1) forwards the VM's
+[Start-CacheVM.ps1](../operate/service/Start-CacheVM.ps1) forwards the VM's
 ports onto the host's interfaces: `:3128` (HTTP + HTTPS CONNECT), `:3129`
 (ssl-bump), `:80` (Apache + CA cert), `:3000` (Grafana), `:9302` (parser live
 tail), `:9400` (pool aggregator) and `8022 -> 22` (SSH).
@@ -2452,7 +2459,7 @@ tail), `:9400` (pool aggregator) and `8022 -> 22` (SSH).
 **Windows Hyper-V** (elevated PowerShell):
 
 ```
-cd $HOME\git\yuruna\test\service
+cd $HOME\git\yuruna\operate\service
 pwsh .\Start-CacheVM.ps1
 ```
 
@@ -2465,7 +2472,7 @@ on the Default Switch.
 **macOS UTM** -- run it **unelevated**:
 
 ```
-cd ~/git/yuruna/test/service
+cd ~/git/yuruna/operate/service
 pwsh ./Start-CacheVM.ps1
 ```
 
@@ -2496,7 +2503,7 @@ where it is actually reachable. Unconfigured it answers with Ubuntu's stock
 apache2 placeholder, which says nothing about this VM.
 
 The page is built by the caching proxy management daemon
-([`lab_dashboard.go`](../test/extension/caching-proxy-service/lab_dashboard.go)), which is
+([`lab_dashboard.go`](../framework/runner/extension/caching-proxy-service/lab_dashboard.go)), which is
 what lets a link's presence mean something: it asks Grafana which dashboards
 exist and the aggregator where each extension service is, and renders plain
 text plus "(unavailable)" for anything it cannot find. An operator hunting a
@@ -2616,9 +2623,9 @@ Rules of thumb:
 A client machine names a remote cache through two sources, resolved at
 cycle start by `Resolve-CachingProxyEndpoint` (Test.CachingProxy) --
 shared by `Invoke-InnerRunner.ps1` and
-[Debug-TestSequence.ps1](../test/Debug-TestSequence.ps1);
-[Start-TestRunner.ps1](../test/Start-TestRunner.ps1) and
-[Invoke-ProjectCycle.ps1](../test/Invoke-ProjectCycle.ps1) both funnel into the
+[Debug-TestSequence.ps1](../operate/Debug-TestSequence.ps1);
+[Start-TestRunner.ps1](../operate/Start-TestRunner.ps1) and
+[Invoke-ProjectCycle.ps1](../operate/Invoke-ProjectCycle.ps1) both funnel into the
 former. In priority order:
 
 1. `vmStart.cachingProxyIPAddress` in `config/current/test.config.yml` -- persistent key,
@@ -2639,7 +2646,7 @@ export YURUNA_CACHING_PROXY_SERVICE_IP=10.0.0.5
 
 The winner (from either source) is published into
 `$Env:YURUNA_CACHING_PROXY_SERVICE_IP` for the rest of the cycle, so
-[Start-HostService.ps1](../test/service/Start-HostService.ps1) and every
+[Start-HostService.ps1](../operate/service/Start-HostService.ps1) and every
 downstream consumer route through the remote IP. Guest `New-GuestVM.ps1`
 inherits the URL, fetches the CA from
 `http://<remote>/yuruna-squid-ca.crt`, and configures apt with:
@@ -2735,20 +2742,20 @@ drop the escapes silently.
 
 ### Updating the Yuruna hosts dashboard without a rebuild
 
-The Yuruna hosts dashboard the proxy serves on `:3000` is baked into the VM at
-build time: cloud-init carries an inline copy of
-`test/extension/pool-aggregator-service/grafana-yuruna-hosts-dashboard.json` and writes
-it once to `/var/lib/grafana/dashboards/pool.json`. A running proxy never reads
-the repo again, so a dashboard correction -- a renamed panel label, a new
-Extension value mapping, a fixed link -- reaches it only when the VM is rebuilt.
+The proxy serves the Yuruna hosts dashboard on `:3000`. During the VM build,
+cloud-init uses an embedded copy of
+`framework/runner/extension/pool-aggregator-service/grafana-yuruna-hosts-dashboard.json`.
+It writes this copy once to `/var/lib/grafana/dashboards/pool.json`. A running proxy
+does not read the repository again. To apply a new panel label, an extension value
+mapping or a corrected link, rebuild the VM.
 
-[Sync-YurunaHostsDashboard.ps1](../test/pool/Sync-YurunaHostsDashboard.ps1) pushes the
+[Sync-YurunaHostsDashboard.ps1](../operate/pool/Sync-YurunaHostsDashboard.ps1) pushes the
 canonical file onto a **running** proxy instead:
 
 ```
-pwsh test/pool/Sync-YurunaHostsDashboard.ps1            # resolve the proxy and push
-pwsh test/pool/Sync-YurunaHostsDashboard.ps1 -WhatIf    # say what would happen, change nothing
-pwsh test/pool/Sync-YurunaHostsDashboard.ps1 -ProxyAddress 10.0.0.5
+pwsh operate/pool/Sync-YurunaHostsDashboard.ps1            # resolve the proxy and push
+pwsh operate/pool/Sync-YurunaHostsDashboard.ps1 -WhatIf    # say what would happen, change nothing
+pwsh operate/pool/Sync-YurunaHostsDashboard.ps1 -ProxyAddress 10.0.0.5
 ```
 
 It resolves the proxy the way the runner does -- `vmStart.cachingProxyIPAddress`, then
@@ -2784,26 +2791,26 @@ every run, and it means the pushed file arrives already branded rather than
 going without until the brander's timer next fires. A proxy with no brander
 (an older build) says `BRAND-SKIPPED:` and serves the dashboard unbranded.
 
-A **VM rebuild remains the fallback**, and the only option when the guest is not
-reachable over SSH, when Grafana itself is missing, or when the change is
-anything more than the dashboard JSON -- the inline copy in
-`host/vmconfig/caching-proxy-service.base.user-data` is what a rebuilt proxy
-reads, and the two copies are kept byte-identical for exactly that reason.
+A **VM rebuild** is the alternative if the update fails. A rebuild is necessary if
+SSH cannot reach the guest, Grafana is missing or the change affects more than the
+dashboard JSON. The rebuilt proxy reads the embedded copy in
+`framework/host/vmconfig/caching-proxy-service.base.user-data`. Thus, both copies
+must contain identical bytes.
 
 <a id="42f6b05f-0049"></a>
 
 ### Validating before a run
 
-[Test-CachingProxy.ps1](../test/Test-CachingProxy.ps1) probes every port the
+[Test-CachingProxy.ps1](../operate/Test-CachingProxy.ps1) probes every port the
 runner relies on and reports PASS/FAIL/WARN -- runnable from any machine,
 even without Hyper-V / UTM installed:
 
 ```
 $Env:YURUNA_CACHING_PROXY_SERVICE_IP = '10.0.0.5'
-pwsh test/Test-CachingProxy.ps1
+pwsh operate/Test-CachingProxy.ps1
 # == Summary: 6 PASS, 0 WARN, 0 FAIL ==
 
-pwsh test/Test-CachingProxy.ps1 -CacheIP 10.0.0.5   # ad-hoc, no env var
+pwsh operate/Test-CachingProxy.ps1 -CacheIP 10.0.0.5   # ad-hoc, no env var
 ```
 
 With no `-CacheIP`, the script resolves the cache in the **same order
@@ -2885,7 +2892,7 @@ ubuntu.kvm / windows.hyper-v / macos.utm -- all three run the same
 
 How to replace the cache VM (host retirement, resize, newer base
 image) without ever serving clients from a cold cache.
-[Move-SquidCache.ps1](../test/service/Move-SquidCache.ps1) builds a
+[Move-SquidCache.ps1](../operate/service/Move-SquidCache.ps1) builds a
 temporary parent-child Squid hierarchy -- the NEW cache fetches its
 misses from the OLD cache's warm store at LAN speed -- and later tears
 it down and retires the old VM. Short link:
@@ -2974,7 +2981,7 @@ restores the exact prior state of both VMs.
 #### Starting the copy cycle
 
 ```
-pwsh test/service/Move-SquidCache.ps1 -Start -OldAddress 192.168.68.13 -NewAddress 192.168.68.60
+pwsh operate/service/Move-SquidCache.ps1 -Start -OldAddress 192.168.68.13 -NewAddress 192.168.68.60
 ```
 
 Prompts (masked) for both passwords; `-OldUser`/`-NewUser` default to
@@ -3010,7 +3017,7 @@ them to the new cache VM**:
   [External cache override](#external-cache-override).
 - Hand-wired clients (DNS, DHCP options, WPAD, apt proxy files):
   repoint `<old>:3128 -> <new>:3128` and `<old>:3129 -> <new>:3129`.
-- Validate from any client: `pwsh test/Test-CachingProxy.ps1 -CacheIP <new>`.
+- Validate from any client: `pwsh operate/Test-CachingProxy.ps1 -CacheIP <new>`.
 
 Re-running `-Start` is safe: it rewrites the same drop-ins.
 
@@ -3036,7 +3043,7 @@ Both VMs also expose their Grafana dashboards on `:3000`.
 When old-cache traffic is negligible:
 
 ```
-pwsh test/service/Move-SquidCache.ps1 -End -OldAddress 192.168.68.13 -NewAddress 192.168.68.60
+pwsh operate/service/Move-SquidCache.ps1 -End -OldAddress 192.168.68.13 -NewAddress 192.168.68.60
 ```
 
 The script then:
@@ -3052,7 +3059,7 @@ The script then:
    - Power off: `Stop-YurunaVM` (Hyper-V) / `virsh shutdown` (KVM) /
      `utmctl stop` (UTM).
    - Tear down host-side plumbing that pointed at it (port forwards,
-     host-proxy promotion): `pwsh test/service/Stop-CacheVM.ps1` on that
+     host-proxy promotion): `pwsh operate/service/Stop-CacheVM.ps1` on that
      host.
    - Keep the powered-off VM for a grace period; rollback is booting
      it and `sudo systemctl enable --now squid`. Delete the VM and its
@@ -3148,14 +3155,14 @@ endpoint precedence, and key encoding.
    The control-proof configuration editor and a hand edit are also valid
    enrollment paths. Mirror and pool responses cannot enroll trust.
 4. Relaunch an already outer runner to activate its new pause policy. Use
-   `test/lab/Invoke-HostRepair.ps1 -Force -MaxRung reclaim` locally when an
+   `operate/lab/Invoke-HostRepair.ps1 -Force -MaxRung reclaim` locally when an
    otherwise healthy runner must be replaced. HTTP control does not accept
-   `-Force`. The clean-exit guard still applies; an installer-captured launch
-   can be resumed explicitly with `test/lab/Start-CapturedRunner.ps1`.
+   `-Force`. The clean-exit guard still applies. To resume a launch that the
+   installer recorded, run `operate/lab/Start-CapturedRunner.ps1`.
    macOS launch requires the user's Aqua session.
 
 To configure the optional GitHub personal access token (PAT), run
-`test/service/Start-CacheVM.ps1` interactively on the proxy-owning
+`operate/service/Start-CacheVM.ps1` interactively on the proxy-owning
 host. Its optional Git mirror PAT prompt hides the input and automatically stores
 the token in that host's vault, preserving an existing custom vault-key mapping. Use a
 read-only Contents token limited to the GitHub repositories the mirror needs.
@@ -3260,6 +3267,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

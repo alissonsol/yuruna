@@ -40,7 +40,7 @@ forma não assistida e o modelo de ameaças do cofre do hospedeiro.
 ## Google Cloud
 
 > **Observação:** a implantação no GCP está planejada e ainda não está
-> disponível -- os modelos de recurso em `global/resources/gcp/` ainda não
+> disponível -- os modelos de recurso em `framework/deployment/resources/gcp/` ainda não
 > são distribuídos. Estas etapas preparam o terreno para isso.
 
 - Inicialização única:
@@ -70,15 +70,15 @@ forma não assistida e o modelo de ameaças do cofre do hospedeiro.
 
 As etapas acima são o que um operador digita uma vez por sessão. O
 pipeline de push de componentes em
-[`automation/Yuruna.Component.psm1`](../../automation/Yuruna.Component.psm1)
+[`framework/automation/Yuruna.Component.psm1`](../../framework/automation/Yuruna.Component.psm1)
 faz o equivalente de forma não assistida: faz login no registro de
 contêineres de destino antes de enviar a imagem compilada. Os
 registros suportados (Azure ACR, AWS ECR, Google Artifact Registry,
 Docker Hub, login genérico do Docker) usam, cada um, uma CLI e um
 modelo de credenciais diferentes. O despachante em
-[`automation/Yuruna.Component.Registry.psm1`](../../automation/Yuruna.Component.Registry.psm1)
+[`framework/automation/Yuruna.Component.Registry.psm1`](../../framework/automation/Yuruna.Component.Registry.psm1)
 pergunta ao registro de provedores de credenciais em
-[`automation/Yuruna.CredentialProvider.psm1`](../../automation/Yuruna.CredentialProvider.psm1)
+[`framework/automation/Yuruna.CredentialProvider.psm1`](../../framework/automation/Yuruna.CredentialProvider.psm1)
 "qual é o comando de login para `<host>`?" e canaliza a resposta
 pelo mesmo wrapper `Invoke-ComponentCommand` que cuida de
 build / tag / push, de modo que a fase `registryLogin` compartilha
@@ -95,21 +95,19 @@ muda.
 
 ### Camadas
 
-Tanto o `Yuruna.Component` quanto o registro de provedores de
-credenciais vivem em `automation/`: o registro (a âncora
-`$global:YurunaCredentialProviders`, `Register-CredentialProvider`,
-`Get-CredentialProvider` e os cinco registros de provedores embutidos)
-está em
-[`automation/Yuruna.CredentialProvider.psm1`](../../automation/Yuruna.CredentialProvider.psm1),
-de modo que o pipeline de push de componentes em tempo de execução
-nunca importa de `test/`: não existe aresta de importação
-`automation/ -> test/`. Os auxiliares exclusivos de teste
+`framework/automation/` contém `Yuruna.Component` e o registro dos provedores de
+credenciais.
+[`framework/automation/Yuruna.CredentialProvider.psm1`](../../framework/automation/Yuruna.CredentialProvider.psm1)
+define `$global:YurunaCredentialProviders`, `Register-CredentialProvider` e
+`Get-CredentialProvider`. O módulo registra os cinco provedores internos. Assim, o
+pipeline pode publicar componentes sem importar módulos de `framework/runner/`. Os
+auxiliares exclusivos de teste
 (`Get-CredentialProviderMatrix`, `Repair-Credential`,
 `Clear-CredentialProvider`) permanecem em
-[`test/modules/Test.CredentialProvider.psm1`](../../test/modules/Test.CredentialProvider.psm1),
+[`framework/runner/modules/Test.CredentialProvider.psm1`](../../framework/runner/modules/Test.CredentialProvider.psm1),
 que importa o módulo de automação com `-Global` e reexpõe
 `Register`/`Get` aos chamadores de teste. O arquivo-ponte
-[`automation/Yuruna.Component.Registry.psm1`](../../automation/Yuruna.Component.Registry.psm1)
+[`framework/automation/Yuruna.Component.Registry.psm1`](../../framework/automation/Yuruna.Component.Registry.psm1)
 concentra o despacho em um único lugar.
 
 <a id="427ac634-0008"></a>
@@ -185,7 +183,7 @@ qualquer registro sem credenciais fornecidas por um provedor.
 2. Implemente os dois scriptblocks (`Authenticator` de autocorreção e
    `LoginCommand` em lote); retorne `[bool]` e `[string]`, respectivamente.
 3. Chame `Register-CredentialProvider` no fim de
-   [`Yuruna.CredentialProvider`](../../automation/Yuruna.CredentialProvider.psm1)
+   [`Yuruna.CredentialProvider`](../../framework/automation/Yuruna.CredentialProvider.psm1)
    na ordem de registro -- padrões mais específicos primeiro.
 4. O pipeline de push passa a usar o novo provedor no próximo
    reinício externo.
@@ -239,7 +237,7 @@ Os mapeamentos e comentários existentes são preservados.
 O que nunca vai parar nele: credenciais de provedores de nuvem
 (`aws configure` / `az login` / `gcloud auth ...` mantêm seus próprios
 arquivos, veja as seções acima) e chaves de host SSH (essas ficam em
-`test/status/ssh/`).
+`data/ssh/`).
 
 Limite de confiança:
 
@@ -247,7 +245,7 @@ Limite de confiança:
 |-------|-----------|----------------------------|
 | Sistema de arquivos | Os arquivos ativos do cofre e suas versões anteriores são ignorados pelo Git e acessíveis somente ao proprietário. O serviço do hospedeiro bloqueia o acesso a ambos os locais. | Um atacante com acesso de leitura ao sistema de arquivos já está na máquina do operador, com capacidade equivalente ou maior. |
 | Processo | Leituras e gravações normais usam o bloqueio do cofre. A substituição do arquivo é atômica. As prévias somente leitura consultam o snapshot atômico atual. | Ciclos concorrentes não podem corromper o arquivo; não é um controle de confidencialidade. |
-| Auditoria | Leituras / escritas / rotações normais acrescentam uma linha JSON a `test/status/extension/authentication/events.log`. As prévias somente leitura não gravam eventos de auditoria. Senhas nunca aparecem no log. | Detecção de adulteração, não criptografia. |
+| Auditoria | Leituras / escritas / rotações normais acrescentam uma linha JSON a `data/extension/authentication/events.log`. As prévias somente leitura não gravam eventos de auditoria. Senhas nunca aparecem no log. | Detecção de adulteração, não criptografia. |
 
 As prévias dos construtores de VMs de serviço usam a capacidade opcional
 `Get-Password -ReadOnly` do provedor selecionado. O provedor padrão lê os
@@ -272,7 +270,7 @@ apoiada em DPAPI / chaveiro do sistema / um gerenciador de segredos de
 verdade. A extensão `default` de hoje é intencionalmente mínima.
 
 Implementação:
-[`test/extension/authentication/default.psm1`](../../test/extension/authentication/default.psm1)
+[`framework/runner/extension/authentication/default.psm1`](../../framework/runner/extension/authentication/default.psm1)
 (o comentário de cabeçalho dela traz um ponteiro de uma linha de volta
 para esta seção).
 
@@ -314,6 +312,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.14
+Última revisão: 2026.12.18
 
 Voltar para [Yuruna](../../README.md)

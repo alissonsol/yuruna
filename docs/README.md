@@ -22,13 +22,11 @@ the source of truth.
   three-phase Resources -> Components -> Workloads model, plus the CLI entry
   points. Cross-cutting concepts every other README links to rather than
   repeats.
-- **[install.md](install.md)** -- load-bearing rationale for the three bootstrap
-  installers (Windows Hyper-V, Ubuntu KVM, macOS UTM): what each step does and
-  why it is ordered that way. The installers stop at packages and the clone;
-  [`install/Invoke-YurunaSetup.ps1`](../install/README.md#guided-setup) takes a machine from
-  there to a working standalone host or lab, and
-  [`test/lab/Disable-TestAutomation.ps1`](operator.md#putting-the-machine-back)
-  puts it back.
+- **[install.md](install.md)** gives the steps for Windows Hyper-V, Ubuntu KVM and macOS
+  UTM. It explains the sequence of the steps. The installers install packages and clone
+  the repository. [`install/Invoke-YurunaSetup.ps1`](../install/README.md#guided-setup)
+  then prepares a standalone host or a lab. To restore the machine, use
+  [`operate/lab/Disable-TestAutomation.ps1`](operator.md#putting-the-machine-back).
 - **[operator.md](operator.md)** -- bring-up runbook for a single test
   host: OS baseline to a passing cycle, the test user, and the
   cache VM and stash VM. Its [host
@@ -57,7 +55,7 @@ the source of truth.
 - **[kubernetes.md](kubernetes.md)** -- the user-facing quick start: deploy a
   containerized app to localhost, Azure, or AWS with one workflow, and clean up
   the cloud resources afterward.
-- **[EKS resource and workload contract](../global/resources/aws/eks-cluster/README.md)** --
+- **[EKS resource and workload contract](../framework/deployment/resources/aws/eks-cluster/README.md)** --
   node-group requirements, ingress ports, outputs, and isolated template validation.
 - **[authentication.md](authentication.md)** -- how to authenticate to Docker
   Desktop, AWS, Azure, and Google Cloud, how the [component-push pipeline logs
@@ -71,17 +69,15 @@ the source of truth.
 
 ## Test harness
 
-- **[test-harness.md](test-harness.md)** -- how `test/` is put together: entry
-  points and modules, including the
-  [host-condition registry](test-harness.md#host-condition-registry) --
-  the three-method contract each host platform implements to apply and
-  verify host settings, how a drifted
-  [host clock](test-harness.md#the-host-clock) is reported, and the
-  [capability matrix and cycle plan
-  checks](test-harness.md#42d38664-000f) -- the per-cycle
-  banner naming what the harness can actually do on the current host (OCR
-  engines, host I/O, and more), and the gate that refuses a cycle needing a
-  backend this host has not wired.
+- **[test-harness.md](test-harness.md)** describes the commands in
+  `operate/` and the modules in `framework/runner/`.
+  The [host-condition registry](test-harness.md#host-condition-registry)
+  gives each platform three methods to apply and check host settings.
+  The guide explains how the runner reports errors in the
+  [host clock](test-harness.md#the-host-clock).
+  The [capability matrix and cycle plan checks](test-harness.md#42d38664-000f)
+  show which OCR engines and I/O functions the host can use.
+  The runner refuses a cycle if the host lacks a necessary backend.
 - **[test-sequences.md](test-sequences.md)** -- authoritative reference for every
   action available in a sequence file, the [action handler
   contract](test-sequences.md#428e4df6-0029) for the verb registry that
@@ -101,7 +97,7 @@ the source of truth.
   survive guest, network, and host-OS failures, and the runner's six-state
   lifecycle machine.
 - **[extensions-api.md](extensions-api.md)** -- the eight classes of swappable
-  behavior under `test/extension/` and the contract each area implements.
+  behavior under `framework/runner/extension/` and the contract each area implements.
 - **[ocr.md](ocr.md)** -- how the guest framebuffer is polled for text, and the
   three pluggable matching providers behind `waitForText` and friends.
 - **[loglevels.md](loglevels.md)** -- the single resolved log level, how it gates
@@ -138,12 +134,11 @@ the source of truth.
   and PATH issues. Intentionally brief.
 - **[host-io.md](host-io.md)** -- the dispatcher every GUI-driving step goes
   through for keystrokes, text input, and mouse clicks.
-- **[guest-image-setup.md](guest-image-setup.md)** -- the shared image lifecycle
-  every `host/<HOST>/guest.<GUEST>/` folder follows; per-host READMEs document
-  only the deltas. Continues past first boot into the scripts that run *inside*
-  the guest: the per-guest update script and the optional
-  [software workloads](guest-image-setup.md#guest-workloads) installed via
-  `fetch-and-execute.sh`.
+- **[guest-image-setup.md](guest-image-setup.md)** gives the procedure for images in each
+  `framework/host/<HOST>/guest.<GUEST>/` directory. The host README files give only the
+  differences. The guide also describes the update script that runs in each guest after
+  the first boot. The guest can use `fetch-and-execute.sh` to install optional
+  [software workloads](guest-image-setup.md#guest-workloads).
 - **[vmconfig.md](vmconfig.md)** -- rationale behind every non-trivial line in the
   per-guest `vmconfig/` artifacts, so the seed files themselves stay short, plus
   the shared base + per-host overlay rendering pipeline that produces them, and
@@ -159,7 +154,7 @@ the source of truth.
   rationale linked from host, runner, example, stash service, and pool aggregator
   source files.
 - **[host-source-rationale.md](host-source-rationale.md)** -- supplemental host rationale
-  for the `host/` scripts, read after the host implementation notes.
+  for the `framework/host/` scripts, read after the host implementation notes.
 
 <a id="42d43217-0007"></a>
 
@@ -296,7 +291,7 @@ External documentation for the tools Yuruna uses, grouped by topic.
     `Measure-SilentCatch` rule through a `CustomRulePath` that PSScriptAnalyzer
     resolves against the current directory. The rule and its allowance lists,
     which only shrink, are described in
-    [Contributing](../CONTRIBUTING.md#guidelines).
+    [Contributing](../.github/CONTRIBUTING.md#guidelines).
 - [Quickstart: Configure Terraform using Azure PowerShell](https://learn.microsoft.com/en-us/azure/developer/terraform/get-started-powershell) (applicable to OpenTofu)
 
 <a id="42d43217-0012"></a>
@@ -314,6 +309,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

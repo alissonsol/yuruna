@@ -69,7 +69,7 @@ serving is not transient; `apt_retry` purges it (see
 [Healing an apt index the caching proxy holds out of step](#4220a755-005e)).
 
 **Library.** All five retry wrappers live in
-[automation/yuruna-retry.sh](../automation/yuruna-retry.sh) -- single
+[framework/automation/yuruna-retry.sh](../framework/automation/yuruna-retry.sh) -- single
 source of truth. cloud-init's `write_files:` deploys it
 (base64-encoded) to every supported guest at install time, landing at
 `/usr/local/lib/yuruna/yuruna-retry.sh` before any provisioning
@@ -388,7 +388,7 @@ the apt line and these reports into `causeDetail.aptIndexMismatch` (see
 
 ### Defining yuruna versions pins
 
-[automation/yuruna-versions.sh](../automation/yuruna-versions.sh) is the
+[framework/automation/yuruna-versions.sh](../framework/automation/yuruna-versions.sh) is the
 single source of truth for the pinned upstream dependency versions the guest
 provisioning scripts install. cloud-init deploys it (base64) to
 `/usr/local/lib/yuruna/` alongside `yuruna-retry.sh`, and the retry library
@@ -459,12 +459,12 @@ runtime on one tested major across Ubuntu (nvm) and Amazon Linux (NodeSource),
 while allowing security and patch releases within that major. Review the
 workloads and both installation paths before advancing either pin.
 
-**Format is load-bearing.** Keep the file POSIX-simple -- one `export KEY=value`
-per line, value unquoted and free of spaces -- so
-[automation/Compare-DependencyVersion.ps1](../automation/Compare-DependencyVersion.ps1)
-can parse it with a line regex instead of sourcing a shell. Values are
-`export`ed so they survive into the `bash << 'EOF'` heredocs the nvm/node guest
-scripts use; a child shell only inherits exported state.
+**File format.** Use one POSIX statement of the form `export KEY=value` on each line. Do
+not put spaces or quotation marks in the value.
+[framework/automation/Compare-DependencyVersion.ps1](../framework/automation/Compare-DependencyVersion.ps1)
+can then read each line with a regular expression. It does not run a shell. The child
+shell for the `bash << 'EOF'` heredocs in the nvm/node guest scripts gets only values from
+`export`.
 
 **To bump a dependency.** Run `Compare-DependencyVersion.ps1`; when it reports a
 newer stable release upstream, edit the matching number here **and** replace
@@ -494,11 +494,11 @@ has nothing left, and guests then boot with **no IPv4 at all** -- `wget` fails,
 the guest script exits non-zero, and cycles fail on unrelated hosts and
 hypervisors at once, with no shared cause visible from any single one of them.
 
-The fix is to stop asking for new leases. `Get-YurunaGuestMacAddress`
-([automation/Yuruna.Common.psm1](../automation/Yuruna.Common.psm1)) derives a MAC
-from **identity instead of randomness**, so the same host rebuilding the same
-guest slot presents the same address and the server hands back the lease it
-already holds. Every `New-GuestVM.ps1` on all three host platforms pins its NIC to it.
+`Get-YurunaGuestMacAddress`
+([framework/automation/Yuruna.Common.psm1](../framework/automation/Yuruna.Common.psm1))
+calculates the MAC address from the identity of the host and the guest slot. All three
+host platforms use `New-GuestVM.ps1` to set this address on the NIC. When the host creates
+the guest again in the same slot, the DHCP server gives it the same lease.
 
 ```
 42 : HH:HH : VV:VV:VV
@@ -565,6 +565,14 @@ had before restores the address it carried under that name while the NIC still h
 what that rename wrote (`Resolve-YurunaRenameMac`). The record lives in the process
 that renamed the VM; every other rename follows the outgoing-name rule.
 
+**A rebuild under a new managed snapshot name uses that name.** After a new
+installation, the runner can find a managed snapshot without its manifest file.
+The runner keeps that VM and makes the baseline again under `<ID>-<suffix>`
+([managed snapshots](test-sequences.md#428e4df6-0009)). The two VMs have the same
+hostname, but the runner gives the new name to the builder as `-MacAddressKey`.
+The builder derives the address from that key, not from the hostname. Without the
+key, `virt-install` does not accept the build because the VM that stays uses the address.
+
 The pool footprint this settles at is one address per *guest identity* a host has
 built, not one per slot: two guests built one after another in the same slot now hold
 two leases rather than passing one between them. That is the point -- an address the
@@ -585,7 +593,7 @@ it a **second** address. Every build drew twice from the pool.
 
 Every **netplan** guest Yuruna builds pins its client identity to its MAC the
 same way: `dhcp-identifier: mac` in
-[guest-dhcp.network-config](../host/vmconfig/guest-dhcp.network-config), shipped
+[guest-dhcp.network-config](../framework/host/vmconfig/guest-dhcp.network-config), shipped
 on the cidata seed as `network-config`.
 
 Amazon Linux receives **no seed `network-config` at all**, and that is a
@@ -645,7 +653,7 @@ These details are load-bearing:
   Dropping it in the directory is enough for the builders that image a whole
   directory (Hyper-V, UTM) and a silent no-op for the ones that enumerate --
   the ISO builds fine either way.
-  [Test.GuestDhcpIdentity](../test/modules/Test.GuestDhcpIdentity.Tests.ps1)
+  [Test.GuestDhcpIdentity](../framework/runner/modules/Test.GuestDhcpIdentity.Tests.ps1)
   pins all of it, including which guests are in scope.
 
 `windows.11` and `macos.26` carry no pin and need none: their DHCP clients send
@@ -680,13 +688,13 @@ bookkeeping can take it away. Lease renewal still runs on networkd's timers.
 The release on shutdown is unaffected: `network_release` brings the link down
 with `networkctl down`, which stops the DHCP client and sends the
 `DHCPRELEASE` whatever lifetime the address was installed with
-([Test.GuestLeaseRelease](../test/modules/Test.GuestLeaseRelease.Tests.ps1)).
+([Test.GuestLeaseRelease](../framework/runner/modules/Test.GuestLeaseRelease.Tests.ps1)).
 In the late-command, the critical pin is a second pass with its own
 `grep -q 'critical:'` guard, anchored on the `dhcp-identifier: mac` line the
 first pass guarantees: the identity guard skips every file the installer
 already wrote from the overlay, which is the common case, so a pin folded into
 that pass would never land there.
-[Test.GuestDhcpIdentity](../test/modules/Test.GuestDhcpIdentity.Tests.ps1)
+[Test.GuestDhcpIdentity](../framework/runner/modules/Test.GuestDhcpIdentity.Tests.ps1)
 pins both places.
 
 <a id="4220a755-000c"></a>
@@ -737,7 +745,7 @@ bounded. The optional `nmcli` path pins existing connections for a different
 image renderer without changing this networkd contract.
 
 Only a real guest cycle can establish that a replacement seed network mapping
-works. Until then, [Test.GuestDhcpIdentity](../test/modules/Test.GuestDhcpIdentity.Tests.ps1)
+works. Until then, [Test.GuestDhcpIdentity](../framework/runner/modules/Test.GuestDhcpIdentity.Tests.ps1)
 asserts that the Amazon Linux seed carries no `network-config` by any name.
 
 <a id="4220a755-000d"></a>
@@ -863,7 +871,7 @@ machine where it works perfectly from a login shell.
 **The SSH path remains, for the kills the guest never sees.** Teardown is a hard
 power-off on the paths that discard the disk, and a guest that is wedged or
 already gone runs no shutdown unit. `Invoke-GuestDhcpRelease`
-([Test.VMUtility.psm1](../test/modules/Test.VMUtility.psm1)) asks over SSH
+([Test.VMUtility.psm1](../framework/runner/modules/Test.VMUtility.psm1)) asks over SSH
 immediately before the kill, calling the same `network_release` by path rather
 than reimplementing it, so there stays one answer to "how does a guest give a
 lease back". It is strictly best-effort and tightly bounded: one short attempt,
@@ -880,12 +888,12 @@ abandoned; it cannot reduce how many are abandoned, because it can always miss.
 ### Defining yuruna network lib
 
 The guest network helper lives in
-[automation/yuruna-network.sh](../automation/yuruna-network.sh) -- the
+[framework/automation/yuruna-network.sh](../framework/automation/yuruna-network.sh) -- the
 network-specific sibling of the retry library above. cloud-init deploys
 it to `/usr/local/lib/yuruna/yuruna-network.sh` at install time. It
 targets Ubuntu Server and Amazon Linux 2023, which both ship `ip` and a
 systemd-networkd DHCP client. The file is `source`d by
-[fetch-and-execute.sh](../automation/fetch-and-execute.sh) (for
+[fetch-and-execute.sh](../framework/automation/fetch-and-execute.sh) (for
 `network_diag`, so a failing guest step can attach that diagnostic to
 its failure output) and invoked by the `networkRelease` action
 (for `network_release`).
@@ -941,15 +949,15 @@ need exactly the network such a guest does not have, so this console
 capture is its only record and its correctness carries
 disproportionate weight.
 
-Output is bounded: the link-down verdict reports the total count and
-names only the first few interfaces, so the block stays a fixed number
-of lines however many interfaces exist. That matters because the
-diagnostic is printed immediately before the `NONZERO SCRIPT EXIT:`
-marker the host's OCR watches for, and an unbounded block can push the
-marker off the captured frame -- turning a classified failure into an
-unclassified timeout. For the same reason no message in this file may
-contain the words "fetch" or "execute": they fuzzy-match the echoed
-command line and would close a healthy run's OCR wait early.
+The link report gives the total number of interfaces and the names of
+the first few interfaces. The script then shows the nonzero script exit
+marker (`NONZERO SCRIPT EXIT:`). A longer report can move the exit marker
+out of the image that the host reads with OCR. Then the host can show
+a timeout without the cause of the failure.
+
+Keep "fetch" and "execute" out of the messages in this file.
+A partial match with the command on the screen can stop the OCR wait
+before the result is available.
 
 `YURUNA_NET_SYSFS` overrides the sysfs root the walk reads (default
 `/sys/class/net`) so the function can be driven against a fixture tree
@@ -1060,22 +1068,21 @@ relaxing egress:
   guest boots CA-less and will self-heal at update time; plain-HTTP caching
   via `:3128` is unaffected by the missing CA -- only bumped `:3129` HTTPS
   needs the trust anchor.
-- **Guest CA self-heal.** `yuruna_ca_selfheal` (in `automation/yuruna-retry.sh`,
-  so every fetched script has it) detects an untrusted bump and re-fetches the
-  CA from the host service's `/ca.crt` endpoint over the
-  RFC1918-permitted plain-HTTP path (`wget --no-proxy`), then
-  `update-ca-certificates` and re-probe. The
-  endpoint **live-reads the current cache** (never a stale cached CA),
-  falling back to the persisted CA only when the cache is unreachable, and
-  `404`s when neither resolves so the guest fails with a clear diagnostic
-  rather than a silent pass. By update time the cache has usually recovered
-  (apt over `:3128` already succeeds), so this is the layer that turns the
-  flap-during-provisioning failure into a pass. Installing the CA
-  does not relax egress: HTTPS still flows through the auditable bump; the
-  self-heal only supplies the trust anchor the bump already expects. The
-  guest side is best-effort and nonfatal: a missing `host.env`, an
-  unreachable host, or an empty body leaves the guest in the original
-  rc=60 state with a clear diagnostic, never aborting the update run.
+- **Guest CA recovery.** All downloaded scripts get `yuruna_ca_selfheal` from
+  `framework/automation/yuruna-retry.sh`. If the guest does not trust the proxy
+  certificate, this function gets the CA again from the host service at `/ca.crt`. It uses
+  `wget --no-proxy` over the HTTP route that RFC1918 addresses can use. It then runs
+  `update-ca-certificates` and does the probe again.
+
+  The endpoint reads the CA directly from the current cache. Only if the cache is
+  unavailable does the endpoint use the saved CA. If the two sources cannot supply a CA,
+  the endpoint returns `404` and the guest reports the error.
+
+  Usually, the cache operates again before the update and apt can use port `:3128`. The
+  new CA restores trust after a temporary failure during setup. HTTPS traffic must still
+  go through the proxy for inspection. If `host.env` is missing, the host is unavailable
+  or the response is empty, the guest reports the initial error (`rc=60`). The update
+  continues.
 - **Re-anchoring at every step boundary.** An empty seed CA is not the only
   way a guest ends up holding the wrong one: the CA is a *copy*, and it goes
   stale the moment the cache is rebuilt with another root -- by a different
@@ -1183,7 +1190,7 @@ as an optimization that may be absent, never as a dependency.
 
 ### Why the rail is not wired up
 
-Nothing calls `host/ubuntu.kvm/modules/Yuruna.GuestRail.psm1`. It is kept for
+Nothing calls `framework/host/ubuntu.kvm/modules/Yuruna.GuestRail.psm1`. It is kept for
 the derivation and its tests, and wiring it back in as it stands would break VM
 creation on the second guest of every cycle -- which it did, twice, before being
 disconnected.
@@ -1201,7 +1208,7 @@ per guest -- the domain UUID, or a MAC allocated at creation and registered unde
 the final name once `saveDiskSnapshot` assigns it. Until then this stays
 disconnected.
 
-**`host/ubuntu.kvm/modules/Yuruna.GuestRail.psm1`.**
+**`framework/host/ubuntu.kvm/modules/Yuruna.GuestRail.psm1`.**
 
 A second, stable libvirt-NAT address per guest, for guests that must reach
 EACH OTHER. KVM-only: every consumer treats a rail address as an optimization
@@ -1294,13 +1301,12 @@ missed: the `networkStorage` server (`ypool-nas` / `ystash-nas`). That
 name is resolved on the HOST, so on a host running local lab storage it
 resolves to the loopback address -- correct for the host's own mount,
 and meaningless inside a guest, which would dial its own loopback and
-fail with `cifs_mount -111`. It must be derived for the guest's
-network like the other two, not inherited from the host's resolver:
-`Get-YurunaPoolSeedValue` / `Get-YurunaStashSeedValue`
-(`test/modules/Test.PoolStorage.psm1`) substitute the guest-reachable
-host address whenever the resolved one is loopback or link-local, and
-the caching proxy's `yuruna-config-fetch.sh` does the equivalent in the
-guest for the address the configuration service hands it at runtime.
+fail with `cifs_mount -111`. The guest must use an address on its network.
+If the host gets a loopback or link-local address, `Get-YurunaPoolSeedValue` and
+`Get-YurunaStashSeedValue` select a host address that the guest can use. The two functions
+are in `framework/runner/modules/Test.PoolStorage.psm1`. In the guest, the caching proxy
+uses `yuruna-config-fetch.sh` for the same operation on the address from the configuration
+service.
 
 On **macos.utm** the mode is resolved once per build by
 `Resolve-UtmNetworkMode` and rendered into the bundle's
@@ -1339,24 +1345,23 @@ placement for the agent; prefer a bridged host.
 
 ### Defining registry rate limit 400
 
-Workload scripts that `docker run` a local registry container detect
-upstream pull throttling in the failure output before deciding whether
-to retry. Two shapes must both be recognized:
+The workload scripts use `docker run` to start a local registry container.
+If the command gives an error, the scripts look for a **rate limit exceeded** response
+before they try again.
 
-- **Docker Hub** documents its throttle responses: the strings
-  `pull rate limit`, `toomanyrequests`, and `429 Too Many Requests`.
-- **AWS ECR Public** returns **400 Bad Request** -- not 429 -- when its
-  anonymous-pull quota is exhausted, so a plain 429 match misses it.
-  The detector pairs `400 Bad Request` with the `public.ecr.aws` host
-  substring (in either order) to avoid treating every 400 as a
-  throttle.
+- **Docker Hub** can return `pull rate limit`, `toomanyrequests` or
+  `429 Too Many Requests`.
+- **AWS ECR Public** returns `400 Bad Request` when an anonymous client
+  uses all its quota. The scripts look for `400 Bad Request` and
+  `public.ecr.aws` in the response, in one sequence or the other.
+  Other errors with code 400 can have a different cause.
 
-A rate limit is keyed to the egress IP's quota window and will not
-clear on a 10-30 s retry, so the scripts surface operator guidance
-(wait, authenticate the pull-through proxy, bake the image into the
-guest base, or check the caching proxy's zot endpoint) and exit
-immediately instead of burning the remaining retry budget on a
-foregone conclusion.
+The quota applies to the external IP address for a specified period.
+A wait of 10 to 30 seconds does not reset the quota.
+The scripts show instructions and stop immediately.
+The operator can wait or authenticate the proxy.
+Other options are to include the image in the guest base image
+or to examine the zot endpoint on the caching proxy.
 
 <a id="4220a755-001e"></a>
 
@@ -1379,10 +1384,10 @@ allow-set of PRIMARY-key fingerprints before it is trusted:
 - Only **primary-key** fingerprints are checked, so a vendor rotating a
   signing *subkey* under a stable primary stays trusted without a pin
   update.
-- **Fail-closed**: an unreadable key file, any fingerprint outside the
-  allow-set, or a missing required fingerprint returns non-zero, and the
-  call sites abort the script (`NONZERO SCRIPT EXIT: ... fingerprint
-  mismatch`) rather than installing the key.
+- If the helper cannot read the key file, it returns a nonzero status.
+  It does the same for an unlisted fingerprint or a missing necessary fingerprint.
+  The caller stops before it installs the key.
+  The exit marker shows the failure (`NONZERO SCRIPT EXIT: ... fingerprint mismatch`).
 - The helper mirrors `verify_key_fingerprints` in
   [install/ubuntu.kvm.sh](../install/ubuntu.kvm.sh); keep the two in
   sync when the pinning scheme changes.
@@ -1410,7 +1415,7 @@ a `helm: not recognized` abort in the k8s.website workload.
 ## Why Hyper-V never bridges Wi-Fi or USB uplinks
 
 `Initialize-YurunaExternalSwitch`
-(`host/windows.hyper-v/modules/Yuruna.Host.psm1`) opens with a
+(`framework/host/windows.hyper-v/modules/Yuruna.Host.psm1`) opens with a
 not-bridgeable-uplink divert that mirrors macos.utm's Shared-vs-Bridged
 choice keyed on `Test-MacUplinkNotBridgeable`. A Hyper-V external switch
 bridges the guest MAC onto the uplink, and Wi-Fi (802.11) and USB
@@ -1463,7 +1468,7 @@ classifies a switch before it returns its name.
 
 **The verdicts.** `Test-YurunaExternalSwitchUplink` is driver-private
 to
-[`host/windows.hyper-v/modules/Yuruna.Host.psm1`](../host/windows.hyper-v/modules/Yuruna.Host.psm1)
+[`framework/host/windows.hyper-v/modules/Yuruna.Host.psm1`](../framework/host/windows.hyper-v/modules/Yuruna.Host.psm1)
 (callers outside that module resolve it through `Get-Command` and treat
 its absence as `unknown`). It returns exactly one string:
 
@@ -1634,7 +1639,7 @@ something the runner does on its own.
 ## KVM host bridge netplan: identity pins
 
 The generated netplan that moves the NIC onto the yuruna bridge
-(`host/ubuntu.kvm/modules/Yuruna.Host.psm1`) carries three
+(`framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1`) carries three
 identity/ownership pins so it behaves the same on every host:
 
 - `renderer: networkd` on each stanza -- a global
@@ -1681,7 +1686,7 @@ That asymmetry is why the check reads the *shape* of the changes rather than
 their rate. A host renumbering on reboots and link events produces changes at
 irregular intervals; a host whose DHCP identity is not being honored produces
 them at one interval, repeated, because that interval **is** the renewal timer.
-`Get-HostAddressChurnVerdict` ([Test.HostAddressBeacon.psm1](../test/modules/Test.HostAddressBeacon.psm1))
+`Get-HostAddressChurnVerdict` ([Test.HostAddressBeacon.psm1](../framework/runner/modules/Test.HostAddressBeacon.psm1))
 reports `renewal-churn` for the second shape at any period, so the verdict is
 the same on a 20-minute lease and a week-long one.
 
@@ -1691,7 +1696,7 @@ carrier-up interface, and a network diagnostic that can only list possibilities.
 Nothing in that output names the host that consumed the addresses.
 
 The pin and the observation are checked as a **pair**, by
-`Get-HostAddressStabilityReport`, surfaced in `pwsh test/Test-RunnerConfig.ps1`. A pin
+`Get-HostAddressStabilityReport`, surfaced in `pwsh operate/Test-RunnerConfig.ps1`. A pin
 the DHCP server ignores looks like a working pin from the configuration and
 like no pin at all from the address log; only the pair separates "nobody pinned
 it" (fix it here) from "it is pinned and the server does not care" (no pin will
@@ -1748,7 +1753,7 @@ host anyway -- the failure the `dhcp-identifier` line exists to prevent.
 
 Both pins apply at profile creation, and nobody rebuilds a working bridge -- so
 a host built before they existed would keep renumbering forever while the
-remedy sat in this document. `pwsh test/Test-RunnerConfig.ps1` therefore **applies**
+remedy sat in this document. `pwsh operate/Test-RunnerConfig.ps1` therefore **applies**
 it rather than printing it, through `Set-HostBridgeDhcpIdentity`. That check is
 the runner's pre-cycle configuration check, so it runs on every host at every runner start.
 
@@ -1763,7 +1768,7 @@ rewriting `/etc/netplan` and running `netplan apply`, which re-plumbs the
 host's IP stack -- an operator action with eyes on the console.
 
 The unattended remedy needs root for one `nmcli` call, and
-`host/ubuntu.kvm/yuruna-bridge-pin.sudoers` grants exactly that call. The rule
+`framework/host/ubuntu.kvm/yuruna-bridge-pin.sudoers` grants exactly that call. The rule
 spells out the whole argument vector rather than ending in `nmcli connection
 modify yuruna-br0 *`: a trailing wildcard would permit any property on that
 connection, including `ipv4.method`, `ipv4.addresses` and
@@ -1771,7 +1776,7 @@ connection, including `ipv4.method`, `ipv4.addresses` and
 permanently. Matching the exact vector grants the three identity properties
 and nothing else, and it is the same vector `Set-HostBridgeDhcpIdentity`
 builds, so a change to either has to be a change to both; a test holds them
-equal. The neighboring `test/lab/yuruna-churn.sudoers` grants `connection up`,
+equal. The neighboring `operate/lab/yuruna-churn.sudoers` grants `connection up`,
 which does reactivate the connection. The two are separate grants on purpose,
 and neither implies the other.
 
@@ -1856,23 +1861,21 @@ inside a cycle is recorded on its `cycle_end` event as
 `hostAddressChangesDuringCycle`; each re-attach is a `guest_run_reattach` event.
 Pairing the two shows which steps were in flight when each change landed.
 
-Where the lease is too long to produce changes on demand,
-`test/lab/Start-HostAddressChurn.ps1` forces renewals on an interval so the
-test does not depend on the router's mood. It needs permission to activate the
-connection -- `test/lab/yuruna-churn.sudoers` grants exactly that -- and refuses
-to start without it, rather than running all cycle and injecting nothing.
-That grant is two spelled-out commands on one named connection: the version
-probe the injector uses to check its own privilege, and the activation itself.
-A wildcard such as `nmcli *` would also permit `nmcli connection modify`,
-`nmcli connection delete` and `nmcli device disconnect`, any of which can take
-the host off the network permanently rather than for the second a renewal
-costs.
+If the lease is too long for the test, `operate/lab/Start-HostAddressChurn.ps1` starts
+renewals at regular intervals. The script needs permission to activate the connection.
+Without this permission, it does not start.
+
+`operate/lab/yuruna-churn.sudoers` permits only two commands for one specified connection.
+The first command gets the version to test permissions. The second command activates the
+connection. A wildcard such as `nmcli *` would also permit `nmcli connection modify`,
+`nmcli connection delete` and `nmcli device disconnect`. These commands can disconnect the
+host permanently. A renewal usually disconnects it for only one second.
 
 <a id="4220a755-002b"></a>
 
 ### Diagnosing it
 
-From inside a guest, `automation/Test-HostServiceEndpoint.ps1` reports whether
+From inside a guest, `framework/automation/Test-HostServiceEndpoint.ps1` reports whether
 `host.env`, the `yuruna-host` alias and the live service agree. A stale
 name-to-address mapping is called out explicitly.
 
@@ -1896,7 +1899,7 @@ fetch path and the project's own scripts alike -- builds URLs at a host that
 is no longer there. Short non-sticky leases make that the normal case in a
 lab whose DHCP server is the site router.
 
-[automation/yuruna-host-locate.sh](../automation/yuruna-host-locate.sh)
+[framework/automation/yuruna-host-locate.sh](../framework/automation/yuruna-host-locate.sh)
 (and its Windows peer `Resolve-YurunaHostAddress.ps1`) is an indirection the
 consumers never see. Identity is the constant on both ends: the host is
 named by its `hostID`, persistent across reboots, reimages and address
@@ -2145,7 +2148,7 @@ the same cadence from a SYSTEM scheduled task instead.
 
 ### Defining yuruna run supervisor
 
-[automation/yuruna-run.sh](../automation/yuruna-run.sh) is the guest-side
+[framework/automation/yuruna-run.sh](../framework/automation/yuruna-run.sh) is the guest-side
 start-or-attach supervisor behind a detached step. An SSH session dies when
 either endpoint's address moves under it, and the command it was running
 dies with it -- all the host sees is `ssh`'s own exit 255, which says nothing
@@ -2309,7 +2312,7 @@ back forever by the complete-lines rule.
 
 ### Defining the yuruna-web-browser launcher
 
-[automation/yuruna-web-browser.sh](../automation/yuruna-web-browser.sh)
+[framework/automation/yuruna-web-browser.sh](../framework/automation/yuruna-web-browser.sh)
 starts, holds and stops the headless browser of a web session in the guest.
 Like the run supervisor it is never installed: the host sends its text inside
 the ssh command, so a guest restored from an old snapshot still runs the
@@ -2339,7 +2342,7 @@ its folder, and no state is left on the host. A tunnel opened with `ssh -N`
 would have no remote command to tie the browser to, and it would outlive an
 owner that was killed.
 
-On the host, [`Test.WebSession`](../test/modules/Test.WebSession.psm1)
+On the host, [`Test.WebSession`](../framework/runner/modules/Test.WebSession.psm1)
 uses the SSH tunnel to reach the browser's DevTools endpoint. Its registries
 retain one session per VM and a generation counter across forced imports of
 the web and SSH modules. A script block or PowerShell class instance would
@@ -2447,11 +2450,10 @@ failed.
 
 ### Why a started run with no exit is a lost session
 
-When the exit marker is absent, its absence is itself the evidence. The
-supervisor announces itself before it streams anything, so a start or
-attach line with no exit line means the session ended while the run was
-still live. That is a lost transport by construction, independent of what
-the `ssh` client did or did not say about it.
+The supervisor sends a start or attach line before it sends output.
+If you see that line without an exit line, the session stopped while
+the script was in operation. The missing exit line identifies a loss
+of the connection independently of the messages from `ssh`.
 
 That inference is worth more than the client's wording, and it is available
 only on the detached path. The call sites run with `LogLevel=ERROR`, so
@@ -2625,7 +2627,7 @@ A canary host proves nothing on a quiet network. If the harness
 waits for the site router to renumber it, the evidence becomes a matter
 of luck -- the lease is what it is, the changes fall where they fall, and
 a green cycle may only mean the run happened to sit inside a calm half
-hour. `test/lab/Start-HostAddressChurn.ps1` drives the renewal instead,
+hour. `operate/lab/Start-HostAddressChurn.ps1` drives the renewal instead,
 so "this cycle passed through N address changes" describes the harness
 rather than the router's mood. The 780-second default puts three or more
 renewals inside a typical ~50-minute cycle without landing on the cycle's
@@ -2664,7 +2666,7 @@ Activating a connection is privileged and the test runner is deliberately
 not root, so the probe is `sudo -n nmcli --version`. The `-n` matters:
 without it a missing rule blocks on a password prompt that nobody is
 present to answer, turning a hard failure into a hang. The error names
-the exact `install` command for `test/lab/yuruna-churn.sudoers` and says
+the exact `install` command for `operate/lab/yuruna-churn.sudoers` and says
 plainly that a pass without the rule is not evidence.
 
 That sudoers file grants the two spelled-out commands -- the version probe
@@ -3004,6 +3006,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

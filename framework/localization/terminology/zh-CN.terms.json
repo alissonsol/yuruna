@@ -1,0 +1,381 @@
+{
+  "schema": "yuruna.terminology/v1",
+  "locale": "zh-CN",
+  "terms": [
+    {
+      "sourceTerm": "host",
+      "meaning": "A computer that runs Yuruna automation, prepares guests and supplies host services. Usually, the host is a physical computer. A virtual machine that does this work is a nested host.",
+      "sourceHeadings": [
+        "Defining fetch-and-execute host environment variables",
+        "Defining the VM core-count policy"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "宿主机"
+      }
+    },
+    {
+      "sourceTerm": "guest",
+      "meaning": "A virtual machine that a host prepares and controls for a test or a service.",
+      "sourceHeadings": [
+        "Defining the VM memory policy"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "客户机"
+      }
+    },
+    {
+      "sourceTerm": "pool",
+      "meaning": "A group of test hosts with one name, one configuration and one label for reports. Each host runs its full cycle plan.",
+      "sourceHeadings": [
+        "Defining the cycle.events.ndjson record shape",
+        "Defining the runner-state enum"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "池"
+      }
+    },
+    {
+      "sourceTerm": "cycle",
+      "meaning": "One test run. The start time and the cycle directory identify the run. The directory contains the events in sequence and the artifacts from the run.",
+      "sourceHeadings": [
+        "Defining the cycle directory base name",
+        "Defining the cycle.events.ndjson event-name catalog"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "周期"
+      }
+    },
+    {
+      "sourceTerm": "workload",
+      "meaning": "An application deployment with one or more components and a workload configuration. For example, Yuruna uses Helm to install a workload with components from a registry.",
+      "sourceHeadings": [
+        "Canonical yuruna concepts"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "工作负载"
+      }
+    },
+    {
+      "sourceTerm": "component",
+      "meaning": "A part of an application. A container runs the application in an isolated environment. A container image supplies the files for the container. Yuruna builds an image for the component and sends the image to a registry.",
+      "sourceHeadings": [
+        "Canonical yuruna concepts"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "组件"
+      }
+    },
+    {
+      "sourceTerm": "resource",
+      "meaning": "An item of infrastructure that the deployment adds from the project configuration. For example, Yuruna uses OpenTofu to prepare resources. Components get the results from resources.output.yml.",
+      "sourceHeadings": [
+        "Canonical yuruna concepts"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "资源"
+      }
+    },
+    {
+      "sourceTerm": "stash",
+      "meaning": "The destination for artifacts that a guest or a host sends.",
+      "sourceHeadings": [
+        "Defining the VM memory policy"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "暂存区"
+      }
+    },
+    {
+      "sourceTerm": "stash service",
+      "meaning": "The service that receives artifacts as data streams. It keeps the artifacts in stash storage and their metadata in SQLite.",
+      "sourceHeadings": [
+        "Defining the VM memory policy"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "存储服务"
+      }
+    },
+    {
+      "sourceTerm": "stash entry",
+      "meaning": "One item or a group of items in one upload to the stash service. The entry includes the metadata for that upload.",
+      "sourceHeadings": [
+        "Defining the VM memory policy"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "暂存条目"
+      }
+    },
+    {
+      "sourceTerm": "pause",
+      "meaning": "An operator request to stop the test at the next step boundary or cycle boundary.",
+      "sourceHeadings": [
+        "Defining the status-page banner",
+        "Defining the runner-state enum"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "暂停"
+      }
+    },
+    {
+      "sourceTerm": "drain",
+      "meaning": "For a stream drain, a child process reads the input to the specified boundary before it sends a response. A pool drain lets cycles in progress finish and prevents new cycles. For a host update, the runner stops after the cycle ends. Pool storage replication copies the remaining cycle directories to pool storage.",
+      "sourceHeadings": [
+        "Defining the tofu external hook shell choice"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "读取完毕"
+      }
+    },
+    {
+      "sourceTerm": "cache",
+      "meaning": "Data that a system keeps for subsequent use. In Yuruna, a cache is usually the caching proxy on the cache VM.",
+      "sourceHeadings": [
+        "Defining containerd hosts.toml cache mirror"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "缓存"
+      }
+    },
+    {
+      "sourceTerm": "operation",
+      "meaning": "One step in the Yuruna command line interface (CLI). The CLI does the resources, components and workloads operations in that sequence.",
+      "sourceHeadings": [
+        "Canonical yuruna concepts"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "操作"
+      }
+    },
+    {
+      "sourceTerm": "forwarder",
+      "meaning": "A program on the host that sends TCP traffic to Squid for the caching proxy.",
+      "sourceHeadings": [
+        "Canonical yuruna concepts"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "转发器"
+      }
+    },
+    {
+      "sourceTerm": "lab token",
+      "meaning": "A code of 6 characters that changes at intervals. An operator can use the code one time to get the internal authentication key.",
+      "sourceHeadings": [
+        "Defining the two lab secrets"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "实验室令牌"
+      }
+    },
+    {
+      "sourceTerm": "internal authentication key",
+      "meaning": "A key of 48 characters that stays the same when the lab token changes. Hosts use this key for control proofs, authorization to send data and access to credentials on other hosts.",
+      "sourceHeadings": [
+        "Defining the two lab secrets"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "内部身份验证密钥"
+      }
+    },
+    {
+      "sourceTerm": "Baseline",
+      "meaning": "The requirements for the system. The Baseline gives the permitted results and the necessary results independently of the settings and observations.",
+      "sourceHeadings": [
+        "Defining Baseline, Configuration, Implementation, and Telemetry"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "基线"
+      }
+    },
+    {
+      "sourceTerm": "Configuration",
+      "meaning": "The settings in code, files and tools. The requirements and the operation of the system can be different from these settings.",
+      "sourceHeadings": [
+        "Defining Baseline, Configuration, Implementation, and Telemetry"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "配置"
+      }
+    },
+    {
+      "sourceTerm": "Implementation",
+      "meaning": "The system in operation and its behavior. Source code and a software bill of materials (SBOM) cannot fully show this behavior.",
+      "sourceHeadings": [
+        "Defining Baseline, Configuration, Implementation, and Telemetry"
+      ],
+      "decision": {
+        "status": "explained",
+        "targetTerm": "实际运行状态",
+        "rationale": "Use a phrase meaning actual running state to distinguish this view from source-code implementation."
+      }
+    },
+    {
+      "sourceTerm": "Telemetry",
+      "meaning": "The observations and other data from the system. These data can show only part of the Implementation.",
+      "sourceHeadings": [
+        "Defining Baseline, Configuration, Implementation, and Telemetry"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "遥测"
+      }
+    },
+    {
+      "sourceTerm": "configured state",
+      "meaning": "The setting that the pool keeps in its configuration (run, paused or drain). Each member reports its status independently. The controls to pause or continue work immediately have a different function.",
+      "sourceHeadings": [
+        "Defining Baseline, Configuration, Implementation, and Telemetry"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "配置状态"
+      }
+    },
+    {
+      "sourceTerm": "Authorized",
+      "meaning": "Access that the Baseline identifies as permitted. The authorization decision of a tool and the type of incident have different meanings.",
+      "sourceHeadings": [
+        "Defining access conditions and differences"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "授权访问"
+      }
+    },
+    {
+      "sourceTerm": "Shortfall",
+      "meaning": "Results in the Configuration that are not permitted in the Baseline (C minus B). Each set must have the same scope, format for results and period of observation.",
+      "sourceHeadings": [
+        "Defining access conditions and differences"
+      ],
+      "decision": {
+        "status": "explained",
+        "targetTerm": "配置不足",
+        "rationale": "Use a configuration-specific phrase for configured outcomes beyond the Baseline, rather than a generic shortage."
+      }
+    },
+    {
+      "sourceTerm": "Patch",
+      "meaning": "The part of a Shortfall that the Implementation does not include ((C minus B) minus I). This difference can be good. The Configuration and the Implementation must agree.",
+      "sourceHeadings": [
+        "Defining access conditions and differences"
+      ],
+      "decision": {
+        "status": "explained",
+        "targetTerm": "直接修正",
+        "rationale": "This assessment term denotes a directly corrected configured Shortfall, not every software package update."
+      }
+    },
+    {
+      "sourceTerm": "Drift",
+      "meaning": "Results in the Implementation that the Configuration does not include, together with Patch ((I minus C) union Patch). Drift can include good changes. Drift does not always show an incident.",
+      "sourceHeadings": [
+        "Defining access conditions and differences"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "漂移"
+      }
+    },
+    {
+      "sourceTerm": "Finding",
+      "meaning": "Results in the Telemetry that the Configuration does not include (T minus C). A missing namespace declaration does not always show a Finding.",
+      "sourceHeadings": [
+        "Defining access conditions and differences"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "发现项"
+      }
+    },
+    {
+      "sourceTerm": "Unmonitored",
+      "meaning": "Results in the Implementation that the Telemetry does not show (I minus T). If observations are missing, they cannot show which results occur in the Implementation.",
+      "sourceHeadings": [
+        "Defining access conditions and differences"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "未监测"
+      }
+    },
+    {
+      "sourceTerm": "Nonconformity",
+      "meaning": "Results in the Telemetry that are not permitted in the Baseline (T minus B). This condition does not automatically identify the type of incident.",
+      "sourceHeadings": [
+        "Defining access conditions and differences"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "不符合项"
+      }
+    },
+    {
+      "sourceTerm": "Exposure",
+      "meaning": "Results in the Implementation that are not permitted in the Baseline (I minus B). This condition does not automatically identify the type of incident.",
+      "sourceHeadings": [
+        "Defining access conditions and differences"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "暴露"
+      }
+    },
+    {
+      "sourceTerm": "Unavailability",
+      "meaning": "Necessary results that the Implementation does not include (N minus I). N is the set of necessary results in the Baseline. A service interruption does not always show this condition.",
+      "sourceHeadings": [
+        "Defining access conditions and differences"
+      ],
+      "decision": {
+        "status": "translated",
+        "targetTerm": "不可用"
+      }
+    }
+  ],
+  "retiredNameRulings": [
+    {
+      "retired": "status server",
+      "current": "host service",
+      "translationPolicy": "preserve-exact-english"
+    },
+    {
+      "retired": "status service",
+      "current": "host service",
+      "translationPolicy": "preserve-exact-english"
+    },
+    {
+      "retired": "stash appliance",
+      "current": "stash service",
+      "translationPolicy": "preserve-exact-english"
+    },
+    {
+      "retired": "HostConfigService",
+      "current": "ConfigService",
+      "translationPolicy": "preserve-exact-english"
+    },
+    {
+      "retired": "stash-server",
+      "current": "stash-service",
+      "translationPolicy": "preserve-exact-english"
+    }
+  ]
+}

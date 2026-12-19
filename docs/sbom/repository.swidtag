@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
-<SoftwareIdentity xmlns="http://standards.iso.org/iso/19770/-2/2015/schema.xsd" xmlns:sbom="urn:yuruna:sbom:1" name="yuruna-repository" tagId="urn:uuid:1aa924db-a6b3-5a46-a5db-9cf4d86f98f2" version="2026.12.14" versionScheme="alphanumeric" tagVersion="0" corpus="true">
+<SoftwareIdentity xmlns="http://standards.iso.org/iso/19770/-2/2015/schema.xsd" xmlns:sbom="urn:yuruna:sbom:1" name="yuruna-repository" tagId="urn:uuid:7ad9ffb1-4cda-533e-b6c7-8983dac7d849" version="2026.12.18" versionScheme="alphanumeric" tagVersion="0" corpus="true">
   <Entity name="Alisson Sol et al." regid="yuruna.com" role="tagCreator" />
-  <Meta sbom:generator="tools/Sync-Sbom.py" sbom:scope="repository" sbom:inventory-kind="declared-source" />
+  <Meta sbom:generator="framework/tools/Sync-Sbom.py" sbom:scope="repository" sbom:inventory-kind="declared-source" />
   <Link rel="requires" href="swid/repository-a918c6f303ac3cfdd0e8.swidtag" />
   <Link rel="requires" href="swid/repository-d177cf988c867818ae63.swidtag" />
   <Link rel="requires" href="swid/repository-5b86315870921f109bf2.swidtag" />
@@ -42,20 +42,20 @@
   <Link rel="requires" href="swid/repository-08a7725ec86fb430317b.swidtag" />
   <Link rel="requires" href="swid/repository-070ba5f14e1b7ce30bbc.swidtag" />
   <Link rel="requires" href="swid/repository-f9b42cdcad718e5a0d9f.swidtag" />
-  <Link rel="requires" href="swid/repository-9756508f804a7e5f5603.swidtag" />
-  <Link rel="requires" href="swid/repository-882d4bb41cb57da0b374.swidtag" />
-  <Link rel="requires" href="swid/repository-7909813fb9c6b99a751b.swidtag" />
-  <Link rel="requires" href="swid/repository-99fce750b9e0c923e887.swidtag" />
-  <Link rel="requires" href="swid/repository-d554a81a5a8e7741aa3b.swidtag" />
-  <Link rel="requires" href="swid/repository-a61f0e12e70e2e59d861.swidtag" />
-  <Link rel="requires" href="swid/repository-ae191d8df8d3085693f6.swidtag" />
-  <Link rel="requires" href="swid/repository-40a7db3a530a7e4c4531.swidtag" />
-  <Link rel="requires" href="swid/repository-48d9ec1f813835e178d9.swidtag" />
-  <Link rel="requires" href="swid/repository-22cdaecada1415d26fa9.swidtag" />
-  <Link rel="requires" href="swid/repository-a6726f896a788aa23d0c.swidtag" />
-  <Link rel="requires" href="swid/repository-70532f4e1158659fd728.swidtag" />
-  <Link rel="requires" href="swid/repository-93ef0133b7121038f806.swidtag" />
-  <Link rel="requires" href="swid/repository-5f3c88a73f01f726a9af.swidtag" />
+  <Link rel="requires" href="swid/repository-82178271bde7a1a0ce14.swidtag" />
+  <Link rel="requires" href="swid/repository-4b2662b0035e811313ff.swidtag" />
+  <Link rel="requires" href="swid/repository-189227105a680b27cdae.swidtag" />
+  <Link rel="requires" href="swid/repository-27176771069fe90c8a4a.swidtag" />
+  <Link rel="requires" href="swid/repository-09d5ca68ba191308e673.swidtag" />
+  <Link rel="requires" href="swid/repository-63118a8e9dd8d56d5c62.swidtag" />
+  <Link rel="requires" href="swid/repository-f2ae4ca88cf311223158.swidtag" />
+  <Link rel="requires" href="swid/repository-4f747a9c86d79f03b561.swidtag" />
+  <Link rel="requires" href="swid/repository-214b47bf910b93cacd90.swidtag" />
+  <Link rel="requires" href="swid/repository-e63afbe217bcfca09e85.swidtag" />
+  <Link rel="requires" href="swid/repository-acc68307fc0c7f8ea68a.swidtag" />
+  <Link rel="requires" href="swid/repository-efceab1637b29cecb72c.swidtag" />
+  <Link rel="requires" href="swid/repository-e2da45b1ba6823c35403.swidtag" />
+  <Link rel="requires" href="swid/repository-eddb00c228e993c0a638.swidtag" />
   <Link rel="requires" href="swid/repository-d4da385fc11f7e9f7d15.swidtag" />
   <Link rel="requires" href="swid/repository-c04377f548d4f48dc896.swidtag" />
   <Link rel="requires" href="swid/repository-bee70e6aa0b7eb181c62.swidtag" />

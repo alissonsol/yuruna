@@ -1,0 +1,293 @@
+{
+  "schema": "yuruna.catalog/v1",
+  "domain": "cache",
+  "locale": "zh-CN",
+  "messages": {
+    "cache.assign_hosts_to_pools_and_pools_to_test_sequences": {
+      "sourceHash": "a53d251a9266d314afd891681e2a1eb388c64a4bde2f629c7a9822d4c83f8580",
+      "message": "将宿主机分配到池，并将池分配到测试序列"
+    },
+    "cache.cache_size_kb": {
+      "sourceHash": "f5972134dd18fdbb5b295ecf234f60a3ea9dfca9c927b9cab5bf2b6292e57fa9",
+      "message": "缓存大小（KB）"
+    },
+    "cache.caching_proxy_service": {
+      "sourceHash": "b81fc76b75fbb15ad0113dd30123ce8ebd0fb1ceaad8d77b3efc38025225fc01",
+      "message": "缓存代理",
+      "origin": "machine"
+    },
+    "cache.caching_proxy_service_value1": {
+      "sourceHash": "2a5fff03317ea731af3794194bf140201ba534fa5b0b831689c92a42b540f9e0",
+      "origin": "machine",
+      "message": "缓存代理 - {value1}"
+    },
+    "cache.caching_proxy_statistics": {
+      "sourceHash": "f5b05699ae5035708e6c11f3000d2b6f396186693f2afe4ae0c2c575659900e0",
+      "message": "缓存代理统计信息"
+    },
+    "cache.canary": {
+      "sourceHash": "73951d84b5820cc3d38db8747e99c8fdf6bb4ef0e6957e6dadc75f0a5a0fbf35",
+      "message": "金丝雀探测"
+    },
+    "cache.canary_latency_s": {
+      "sourceHash": "2d46e5ff31cec10fc05912b238ccf71971a575d4a46da62ea4c0de77e030da05",
+      "message": "金丝雀探测延迟（s）"
+    },
+    "cache.community_zot_statistics": {
+      "sourceHash": "633177c12926776078ec373b1ba390f6cd93148f4c0bfeb84da9ebaa3f78932d",
+      "message": "社区Zot统计信息"
+    },
+    "cache.dashboards_may_demand_a_compatible_browser": {
+      "sourceHash": "9cf5df3001556f2f35bc1219d91973d417796a9d5e047fe14930e1665a200217",
+      "message": "仪表板（可能需要兼容的浏览器）"
+    },
+    "cache.download_agent_control": {
+      "sourceHash": "38dfb49d3b2bc4509c8fdc2f6d7660da196c3b6aa9abab9ebdfa64ebd111f791",
+      "message": "下载代理控制"
+    },
+    "cache.download_agent_service": {
+      "sourceHash": "9d800d42caed2c2bc4b334e1212558ededd03a68bb505d00efe10e3a2cd9e3fa",
+      "message": "下载代理",
+      "origin": "machine"
+    },
+    "cache.error": {
+      "sourceHash": "673a26bf7746400b22729345f60d91a5acd188d300b441ff68a89bdf152b5444",
+      "message": "错误"
+    },
+    "cache.everything_this_lab_serves_and_whether_it_is_reachable_right_now": {
+      "sourceHash": "bcde8728eaf9f88d8808d6c513987cf029b26f068d3e534d327c1ed365c2393d",
+      "message": "此实验室提供的所有服务及其当前是否可访问。"
+    },
+    "cache.extension_hosts": {
+      "sourceHash": "70c38b05dba2fe02ce3bad9030759e771c2f9ad343d4388454e9cfce70850de8",
+      "message": "扩展宿主机"
+    },
+    "cache.storage": {
+      "sourceHash": "d6ae39132db460c8c400cdb801bbc6c0adf63abd9c44e56c440cb1377a23f090",
+      "origin": "machine",
+      "message": "存储"
+    },
+    "cache.pool_parent_directory": {
+      "sourceHash": "d73f4329a5a8b71aa894adf5a15a2a81e8dcc0def5df7aeea4f36295385dd0ac",
+      "origin": "machine",
+      "message": "池的 NAS 父目录："
+    },
+    "cache.pool_account": {
+      "sourceHash": "224dfc39da7087fc0f6b59f252e68f4a2ead1e6dfe27194c34c5e81a99d5fd97",
+      "origin": "machine",
+      "message": "池的 NAS 账户："
+    },
+    "cache.stash_parent_directory": {
+      "sourceHash": "49effc1ea5941d277ac38d202b1dc6a11167f583fdfa36398174b74f17c5f3c3",
+      "origin": "machine",
+      "message": "存储服务的 NAS 父目录："
+    },
+    "cache.stash_account": {
+      "sourceHash": "0a27538db97fba5e68f7595db311609dee1ef8f32098d3a07c7ba47579783e96",
+      "origin": "machine",
+      "message": "存储服务的 NAS 账户："
+    },
+    "cache.images_parent_directory": {
+      "sourceHash": "17348671612d05d1bc902aa533c9b5075b041c4f511fcd439d0833cb287cffe7",
+      "origin": "machine",
+      "message": "镜像的 NAS 父目录："
+    },
+    "cache.images_account": {
+      "sourceHash": "5ff5ca3a523ab1f769d5e0ee2567d9dfb63a46cffc5251d960bd2662aee3f487",
+      "origin": "machine",
+      "message": "镜像的 NAS 账户："
+    },
+    "cache.storage_unavailable": {
+      "sourceHash": "b24a0f1c676abbf83a9abb04644c847bdde2d905cd2547085726b4c1b3ebcc17",
+      "origin": "machine",
+      "message": "不可用"
+    },
+    "cache.file_descriptors": {
+      "sourceHash": "1d1efbd0dd761f204e774b6fe06f2dbb990ec4468ddb22c3d86f9076f928fb33",
+      "message": "文件描述符"
+    },
+    "cache.flip_a_switch_post_api_switches_offline_on_true_with_the_internal": {
+      "sourceHash": "7a67a71fe2e173fcdf76820bd87a6f8543f1236fa05c1ccced27f31d7b7a0a0e",
+      "message": "切换开关：以内部身份验证密钥作为持有者令牌，发送POST /api/switches/offline {\"on\":true}。"
+    },
+    "cache.hit_ratio_5min": {
+      "sourceHash": "c989a8369787ef78d3fe4f871f440fd69f45736206361170c7b6a80baa1dda11",
+      "message": "命中率（5min %）"
+    },
+    "cache.hosts_and_test_execution_progress": {
+      "sourceHash": "ccd205809fc225188f1cde69066f5b20aaa2740567de5ab9481f4188e7503e46",
+      "message": "宿主机和测试执行进度",
+      "origin": "machine"
+    },
+    "cache.landing_caching_proxy_service": {
+      "sourceHash": "7f4e7fd1c29a054563f1eaaabe6720044e56d5f91387eaef2bbd4c00e36d3e46",
+      "message": "缓存代理",
+      "origin": "machine"
+    },
+    "cache.landing_unavailable": {
+      "sourceHash": "dc89b88a520bff37fdea01c1e8ae0d54b80a7de8078dc4954bf0b98629b3f382",
+      "message": "{description}（不可用）"
+    },
+    "cache.no": {
+      "sourceHash": "063707a7372b1c57c1aeaa36e81dbb79ee279e65a6d4fe9ad3717255befa7ef1",
+      "message": "否"
+    },
+    "cache.no_upstream": {
+      "sourceHash": "4b861374bb7eeabbca7310e05d3380ba537aa0067c6bfc0f6017fa2103e6cb5f",
+      "message": "无上游"
+    },
+    "cache.no_upstream_explanation": {
+      "sourceHash": "5fbc3c835b1beac6ee195d3cc371bea3e7630e93dfa9962b8d7f956d22587be2",
+      "message": "此缓存处于无上游模式。以下对象未存储在本地，此缓存也不会获取该对象。"
+    },
+    "cache.no_upstream_instruction": {
+      "sourceHash": "9a1eed0a3210dcb694c9744bfbbd5f9f53687fb1bcc101bfa5098af63885e074",
+      "message": "要允许获取该对象，请在缓存代理虚拟机上运行{command}，重新执行获取操作，然后重新启用无上游模式。",
+      "origin": "machine"
+    },
+    "cache.not_ok": {
+      "sourceHash": "9920e446928ed4c3ac644f649496e0c5d2e4297c427e715cc298d360133052e3",
+      "message": "异常"
+    },
+    "cache.note": {
+      "sourceHash": "94c0047f0e85d1c5742484932a2430d6d31fc4ee70dd788e18165f3c23766673",
+      "message": "备注"
+    },
+    "cache.off": {
+      "sourceHash": "6032522c69d850e9a5c6c27474c59e71140dfe08024c309c2980a32a965216bb",
+      "message": "关闭"
+    },
+    "cache.offline_mode": {
+      "sourceHash": "45b6bf2571c66d01f34ce1bc00cc4faf0730ebdd954fa685a1f169b5de265a7f",
+      "message": "离线模式"
+    },
+    "cache.ok": {
+      "sourceHash": "e2975d19b2eea07d52d9ead2891c9454dea35a7daa264372c9fb5d9bc1c69262",
+      "message": "正常"
+    },
+    "cache.on": {
+      "sourceHash": "bb48e67ec888229d47bd41ca3f9f6d401c7e2709abd7b05a4782ebcaa108f16a",
+      "message": "开启"
+    },
+    "cache.pause_auto_refresh": {
+      "sourceHash": "a0b0fdfdeb22bf29bd42474bcadd5796b30a929cf1e7f7fb1ff6955988c4e09c",
+      "message": "暂停自动刷新"
+    },
+    "cache.pool_control_service": {
+      "sourceHash": "d29cebdcd4f1b6d4dd13395122abb5fb51755d0d1b64aa3863177e12257a4103",
+      "message": "池控制服务",
+      "origin": "machine"
+    },
+    "cache.prewarm_held": {
+      "sourceHash": "22613f5a72bcfe31a9292c25534da4449070a09c7a96f4a195689dc66d5c7644",
+      "message": "已缓存的映像"
+    },
+    "cache.prewarm_last_run": {
+      "sourceHash": "67fef3c214711289d85454899751e2e1ad5fd9dc7035dba00b0203769ed6f020",
+      "message": "上次缓存预热"
+    },
+    "cache.reachable": {
+      "sourceHash": "98bfcfe4dd9c41a036ff6383e5a3b5147f0ca1a888805985ecfa6bfbb5aee798",
+      "message": "可访问"
+    },
+    "cache.read_from": {
+      "sourceHash": "8d805e2278e3c2fb404b71d857834e057b3d4f5105d3f18ec13f4a7d9efb19b7",
+      "message": "读取来源"
+    },
+    "cache.read_only_json": {
+      "sourceHash": "eeb2ce423c355a4ed2b7da0513e2adfd3285f7e35a79df7eee2400dcad377e71",
+      "message": "只读。JSON："
+    },
+    "cache.refresh_failed": {
+      "sourceHash": "8ba9aedf7be4be997cb6ca90f6fd4e2e6e65cb2a309e986b9c4091ee39af3234",
+      "message": "（刷新失败）"
+    },
+    "cache.refresh_failed_the_values_below_are_from_the_last_successful_read": {
+      "sourceHash": "8d60b29c2fd99bb382b416e6fa4eb2b206ed4ab3c71b24c5f9c43a6449870e79",
+      "message": "刷新失败。以下数值来自上次成功读取的结果。"
+    },
+    "cache.registry": {
+      "sourceHash": "e4c0b56d3a30388e36ffc68b6fecbbff0b37a2cd687b9d18a896b6e0d0b8c553",
+      "message": "镜像仓库"
+    },
+    "cache.registry_http": {
+      "sourceHash": "f8ef335bc99fb1d8d8dcba3c37a2c44dc939a903b8cb32371aa6b478c90e0542",
+      "message": "镜像仓库目录：HTTP {status}"
+    },
+    "cache.registry_invalid_json": {
+      "sourceHash": "b925eaa3ee45af440bdf81f4eb2a82e55989698e9c0cf4091502fdf8dbacfcae",
+      "message": "镜像仓库目录不是JSON格式：{detail}"
+    },
+    "cache.registry_unconfigured": {
+      "sourceHash": "9386f54a1f6d10e67543275f3bd8188d1abcf96661b713cc79b0331bb3a62ad7",
+      "message": "未配置镜像仓库URL"
+    },
+    "cache.remote_mode_the_switches_are_readable_here_but_can_only_be_applie": {
+      "sourceHash": "d8e8a35038f188e3bb7d951e12287c943bfa61c67d591d30cd21f8dea74f631b",
+      "message": "远程模式：可在此读取开关状态，但只能由代理虚拟机自身的守护进程应用开关设置。",
+      "origin": "machine"
+    },
+    "cache.repositories": {
+      "sourceHash": "ae3f2f9b87028c08cddfef84da2aba70de6d9a3df5397186a936b2ecf9ff3f23",
+      "message": "仓库"
+    },
+    "cache.requests": {
+      "sourceHash": "45fe81224d390c72550715f871f19fcad6f717958aa300260276d8b9fb5dbfac",
+      "message": "请求"
+    },
+    "cache.resume_auto_refresh": {
+      "sourceHash": "88ea577ec727b41c0f2f241f0840689e263f534392c7ac917faf728fd88d7515",
+      "message": "恢复自动刷新"
+    },
+    "cache.stash_inspection_and_creating": {
+      "sourceHash": "9f948b18a4b0799ba768ff101d64ffa32a625af1e200877bfe5b9c98e6aae9c8",
+      "message": "存储服务检查与创建"
+    },
+    "cache.stash_service": {
+      "sourceHash": "af2f5c30b1c9afc3e3e0b0b1eed7722939b4591ef564298bd4a256398c771f29",
+      "message": "存储服务"
+    },
+    "cache.statistics_summary": {
+      "sourceHash": "5740cd3a36fe366205bb31d9de36a676f148d32cb949b5f48a9a4c5e658c2806",
+      "message": "统计摘要"
+    },
+    "cache.switches": {
+      "sourceHash": "baec0ecccb76e351e2233700653f774234cf5deaa6b47f4161bb477761be7be1",
+      "message": "开关"
+    },
+    "cache.upstream_fetch_refused": {
+      "sourceHash": "7498a1a7626f7e0711adf6daa59fb5b500c21591032847bea6638a6ad632c6a4",
+      "message": "从上游获取的请求被拒绝"
+    },
+    "cache.uptime_s": {
+      "sourceHash": "e153e1b511aaf19db12e83bfaae20b4efc9202016e567c0507ff7d204a29b90c",
+      "message": "运行时间（s）"
+    },
+    "cache.value1_mode_v_value2_refreshed_value3": {
+      "sourceHash": "1d686df7ee9e281fa8802c1a1f03989315a13fd1b0378a74714ae7cc3150f2b4",
+      "message": "（{value1}模式，v{value2}，刷新时间{value3}）"
+    },
+    "cache.version": {
+      "sourceHash": "6d079ff9811eb4b2b8d6a01fae9e53a2de017439f8a29a733c952b2b6acf4547",
+      "message": "版本"
+    },
+    "cache.yes": {
+      "sourceHash": "6f0dad5c9354237c830f94ae5428cfa6a6e35540bf620ce12e0a4bf69ed20b72",
+      "message": "是"
+    },
+    "cache.yuruna_caching_proxy_service": {
+      "sourceHash": "33237088c8816326982b0261430508708e9c68843c59e6e059fb5f3fd86b6a55",
+      "message": "缓存代理仪表板",
+      "origin": "machine"
+    },
+    "cache.yuruna_hosts": {
+      "sourceHash": "e8cbe25a57c0f4b4bb6df74ca4a176d18fa88a15923e90a90e30ca521c5a113b",
+      "message": "Yuruna 宿主机仪表板",
+      "origin": "machine"
+    },
+    "cache.zot_official_grafana_id_20501": {
+      "sourceHash": "3b71bc96920776c7cad075b7d50d4023177665788bb86784734d9b243b7f268c",
+      "message": "Zot（官方，Grafana ID 20501）"
+    }
+  }
+}

@@ -73,15 +73,16 @@ PowerShell 7.0+ com `$PSVersionTable`. Instalação:
 <https://aka.ms/powershell>. Versões usadas nos testes:
 [Pré-requisitos do hospedeiro](../operator.md#42ad660e-0014).
 
-**PowerShell instalado para apenas um usuário** -- uma instalação por
-usuário (um MSI por usuário ou o pacote da Microsoft Store, ambos sob
-`%LOCALAPPDATA%`) só pode ser executada pela conta que a instalou. Toda
-outra conta do hospedeiro, incluindo o usuário de teste do Yuruna, recebe
-`Access is denied` -- portanto `test/New-LocalTestUser.ps1` não consegue
-definir a política de execução do PowerShell 7 dessa conta, e uma tarefa
-agendada apontada para o mesmo `pwsh.exe` falha do mesmo jeito. Verifique
-com `(Get-Command pwsh).Source`; qualquer coisa sob `C:\Users\` é por
-usuário. Corrija a partir de um prompt elevado:
+**PowerShell instalado para apenas um usuário.** Um MSI por usuário ou o pacote da
+Microsoft Store instala o PowerShell em `%LOCALAPPDATA%`. Apenas a conta que instalou o
+PowerShell pode executar essa cópia. Todas as outras contas do hospedeiro, inclusive o
+usuário de teste do Yuruna, recebem `Access is denied`. Por isso,
+`operate/New-LocalTestUser.ps1` não consegue definir a política de execução do PowerShell
+7 para essa conta. Uma tarefa agendada que usa o mesmo `pwsh.exe` também falha.
+
+Execute `(Get-Command pwsh).Source` para ver o caminho da instalação. Um caminho em
+`C:\Users\` indica uma instalação por usuário. Para instalar o PowerShell para todos os
+usuários, execute estes comandos em um prompt elevado.
 
 ```powershell
 winget uninstall --id Microsoft.PowerShell
@@ -147,34 +148,31 @@ recursos/componentes/cargas de trabalho.
 configMaps, pods etc.); ao obter o comportamento pretendido, registre-o como
 instruções `kubectl patch`.
 
-**Depurando o localhost** -- redefinir o cluster Kubernetes do Docker e
-reconectar os contextos costuma ajudar. `automation/Copy-KubernetesContext.ps1
--SourceContext <src> -DestinationContext <dst>`; os nomes de contexto
-estão em `resources.output.yml`. Veja
-[docker/for-mac#4903](https://github.com/docker/for-mac/issues/4903).
+**Depuração do localhost.** Redefinir o cluster Kubernetes do Docker e reconectar os
+contextos pode corrigir esse problema. Use os nomes de contexto de `resources.output.yml`.
+Execute
+`framework/automation/Copy-KubernetesContext.ps1 -SourceContext <src> -DestinationContext <dst>`.
+Veja [docker/for-mac#4903](https://github.com/docker/for-mac/issues/4903).
 
 **PodSecurityPolicy** -- `kubectl get psp -A` /
 `kubectl delete psp <name>`.
 
-**O seletor da última versão pontual do Ubuntu ordena pela versão
-interpretada, não pela string do nome de arquivo** --
-`Resolve-UbuntuServerStableImage` em
-[`host/modules/Yuruna.UbuntuImage.psm1`](../../host/modules/Yuruna.UbuntuImage.psm1)
-(consumido por todo `Initialize-GuestImage.ps1` de cada convidado em Hyper-V, UTM e
-KVM -- noble + resolute) resolve a ISO "estável mais recente" casando a
-expressão regular `ubuntu-[\d.]+-live-server-<arch>\.iso` com a listagem
-do diretório do release e depois ordenando as correspondências pela
-`[version]` interpretada de cada nome de arquivo, em ordem decrescente,
-e pegando a primeira.
-A chave `[version]` é essencial: um simples
-`Sort-Object Value -Descending` é lexicográfico, então, assim que o
-Ubuntu publicar uma versão pontual `.10`+, `ubuntu-24.04.10-...` fica
-ANTES de `ubuntu-24.04.2-...` (porque `'1' < '2'`) e o seletor fixaria a
-`24.04.9` enquanto releases.ubuntu.com já serve a `.10` -- sintoma:
+**Seleção da ISO estável mais recente do Ubuntu.** Cada `Initialize-GuestImage.ps1` para
+noble e resolute no Hyper-V, UTM e KVM chama `Resolve-UbuntuServerStableImage` em
+[`framework/host/modules/Yuruna.UbuntuImage.psm1`](../../framework/host/modules/Yuruna.UbuntuImage.psm1).
+A função encontra os nomes que correspondem a `ubuntu-[\d.]+-live-server-<arch>\.iso` no
+diretório da versão. Ela converte a versão em cada nome para `[version]`. Ela ordena os
+resultados por versão em ordem decrescente e seleciona a primeira ISO.
+
+Uma ordenação por texto (`Sort-Object Value -Descending`) compara os caracteres
+individuais. Como `'1' < '2'`, essa ordenação dá prioridade a `ubuntu-24.04.2-...` sobre
+`ubuntu-24.04.10-...`. Assim, ela pode selecionar a `24.04.9` quando releases.ubuntu.com
+já fornece a `.10`. Nesse caso, a mensagem mostra
 `Selected stable ISO: ubuntu-<NN>.04.9-live-server-<arch>.iso`.
-Preserve a ordenação com chave de versão (e seu fallback para valores
-não interpretáveis) em qualquer reescrita; uma edição no módulo
-compartilhado afeta todos os chamadores de cada convidado.
+
+Se alterar o módulo, preserve a ordenação por versão. Mantenha a alternativa para valores
+que a função não consegue converter. Uma mudança no módulo afeta todos os scripts de
+convidados que o chamam.
 
 <a id="42aaf735-0005"></a>
 
@@ -183,7 +181,7 @@ compartilhado afeta todos os chamadores de cada convidado.
 Criar um pwsh filho com qualquer fluxo padrão redirecionado (inclusive
 `& pwsh ... *> $null`)
 liga a herança de handles para esse filho. `Restart-HostService` em
-[`test/modules/Test.HostConfigSync.psm1`](../../test/modules/Test.HostConfigSync.psm1)
+[`framework/runner/modules/Test.HostConfigSync.psm1`](../../framework/runner/modules/Test.HostConfigSync.psm1)
 executa `Start-HostService.ps1 -Restart` em um pwsh filho, e o serviço
 de status que ele inicia é um neto que sobrevive ao reinício por design.
 Com a herança ligada, esse serviço herda a ponta de escrita do pipe de
@@ -224,9 +222,9 @@ falha com `The term '<Function>' is not recognized`.
 A armadilha dispara nos dois sentidos:
 
 - **O chamador perde sua visão.** `Initialize-YurunaHost` (de
-  `test/modules/Test.HostContract.psm1`) desce em cascata até
-  `host/<host platform>/modules/Yuruna.Host.psm1`, que importa de forma
-  aninhada o `test/modules/Test.CachingProxy.psm1` **sem** `-Global`.
+  `framework/runner/modules/Test.HostContract.psm1`) desce em cascata até
+  `framework/host/<host platform>/modules/Yuruna.Host.psm1`, que importa de forma
+  aninhada o `framework/runner/modules/Test.CachingProxy.psm1` **sem** `-Global`.
   Qualquer script que tenha importado o `Test.CachingProxy` para si
   perde `Read-CachingProxyState`, `Save-CachingProxyState`,
   `Invoke-CachingProxyServiceProbe` e `Get-CachingProxyStatePath` no
@@ -244,10 +242,10 @@ toda chamada a `Initialize-YurunaHost` e antes de tocar nos exports
 afetados, e sempre passe `-Global` quando um script que pode ser invocado
 a partir de um contexto de módulo importar um módulo compartilhado.
 
-Locais que dependem dessa ordem: `test/service/Start-CacheVM.ps1`,
-`test/service/Stop-CacheVM.ps1`, `test/service/Repair-CachingProxyForwarder.ps1`,
-`test/Test-CachingProxy.ps1`, `test/service/Start-HostService.ps1`,
-`test/Remove-TestVM.ps1`, `test/lab/Register-LabHost.ps1`.
+Locais que dependem dessa ordem: `operate/service/Start-CacheVM.ps1`,
+`operate/service/Stop-CacheVM.ps1`, `operate/service/Repair-CachingProxyForwarder.ps1`,
+`operate/Test-CachingProxy.ps1`, `operate/service/Start-HostService.ps1`,
+`operate/Remove-TestVM.ps1`, `operate/lab/Register-LabHost.ps1`.
 
 Os sintomas de uma reimportação faltando são silenciosos, porque o `try`
 ao redor normalmente engole o erro de resolução:
@@ -303,7 +301,7 @@ terminal anexado; mude para essa janela para fazer login.
 Solução de problemas comum aos convidados Ubuntu Server (24.04, 26.04,
 ...). Substitua `<release>` nos caminhos abaixo pelo seu release (`24`,
 `26`, ...) -- por exemplo, os caminhos de busca e execução do 24.04 usam
-`guest/ubuntu.server.24/...` (`ubuntu.server.24.update.sh`).
+`framework/guest/ubuntu.server.24/...` (`ubuntu.server.24.update.sh`).
 
 **O autoinstall nunca começa; o console é uma parede de
 `subiquity/Network/_send_update: CHANGE eth0`** -- o instalador não está
@@ -334,15 +332,16 @@ então verifique `/var/log/installer` ou `/var/log/cloud-init.log` em busca
 de `Error` ou `Failed to load` -- esses costumam apontar a linha de
 configuração problemática.
 
-**O login no console não aceita a senha** -- use `Ctrl+Alt+F3` para um TTY
-alternativo e então execute
-`E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.<release>/ubuntu.server.<release>.update.sh`
-duas ou três vezes, até não sobrar nenhuma atualização ou limpeza, e
-`sudo reboot now`. O buscador exige o SHA-256 esperado do script, calculado
-a partir do seu checkout. Quando não for possível obtê-lo, use
-`EXEC_ALLOW_UNVERIFIED=1` no lugar para executar o script sem verificação,
-com um aviso em destaque. Veja
-[Fornecer o digest manualmente](../../guest/README.md#supplying-the-digest-by-hand).
+**O console rejeita a senha.** Pressione `Ctrl+Alt+F3` para selecionar outro TTY. Calcule
+o SHA-256 do script de atualização no seu checkout. O buscador exige esse valor. Veja
+[Fornecer o digest manualmente](../../framework/guest/README.md#supplying-the-digest-by-hand).
+
+Execute
+`E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/ubuntu.server.<release>/ubuntu.server.<release>.update.sh`
+duas ou três vezes até não restar nenhuma atualização ou limpeza. Se não conseguir obter
+um digest, `EXEC_ALLOW_UNVERIFIED=1` no lugar de `E_SHA=<sha256>` executa o script sem
+verificação. Nesse caso, o buscador mostra um aviso. Após a última atualização, execute
+`sudo reboot now`.
 
 **Fuso horário incorreto** -- detectado automaticamente na instalação por
 geolocalização de IP (cloud-init). Para definir manualmente:
@@ -371,13 +370,11 @@ Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller
 Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
 ```
 
-As contas criadas por `test/New-LocalTestUser.ps1` já trazem isso: a
-política é definida na criação, a partir de um logon único como a nova
-conta, ou no primeiro sign-in dela pela tarefa agendada
-`YurunaExecutionPolicy-<account>` quando a conta não tem senha com a qual
-a execução que a criou possa fazer logon (`-NoPassword`,
-`-ForcePasswordChange`). O comando acima é para contas criadas de
-qualquer outra forma.
+O script `operate/New-LocalTestUser.ps1` define a política para cada conta que cria. Ele
+faz logon uma vez com a nova conta para definir a política. Se o script não puder usar uma
+senha (`-NoPassword`, `-ForcePasswordChange`), a tarefa agendada
+`YurunaExecutionPolicy-<account>` define a política no primeiro logon. Use o comando acima
+para contas que você criou por outros métodos.
 
 **O Docker Desktop exige reinício** -- se os comandos `docker` falharem
 depois da instalação: reinicie o computador, abra o Docker Desktop e
@@ -399,7 +396,7 @@ slmgr /ipk XXXXX-XXXXX-XXXXX-XXXXX-XXXXX
 slmgr /ato
 ```
 
-Chaves de produto: [Windows 11 ...](../../host/windows.hyper-v/guest.windows.11/vmconfig/README.md).
+Chaves de produto: [Windows 11 ...](../../framework/host/windows.hyper-v/guest.windows.11/vmconfig/README.md).
 
 ---
 
@@ -407,6 +404,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.14
+Última revisão: 2026.12.18
 
 Voltar para [Yuruna](../../README.md)

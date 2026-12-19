@@ -2,14 +2,15 @@
 
 # Extensions API
 
-The harness defers nine classes of swappable behavior to **extension
-areas** under [`test/extension/`](../test/extension/) -- authentication,
-notification transports, caching proxy log parsing, caching proxy
-management, host-side artifact stashing, multi-host pool aggregation, pool
-configuration, pool-wide guest-image downloading, and guest payload integrity. An area is a directory
+The runner uses nine interchangeable **extension areas** in
+[`framework/runner/extension/`](../framework/runner/extension/). They supply
+authentication, notification transports, log analysis for the caching proxy, proxy
+management and host storage for artifacts. The other areas aggregate data from
+multiple hosts, configure pools, download guest images for the pool and verify guest
+payloads. An area is a directory
 with one or more `.psm1` files plus a YAML config naming the active set.
 
-Loader: [`test/modules/Test.Extension.psm1`](../test/modules/Test.Extension.psm1).
+Loader: [`framework/runner/modules/Test.Extension.psm1`](../framework/runner/modules/Test.Extension.psm1).
 
 Some areas are **services on the network** rather than code loaded into a
 cycle. They share one interface, described
@@ -33,11 +34,11 @@ status, and fetch/body processing remains bounded by the request timeout.
 | `notification`         | `default`      | `Send-Notification -EventCode -EventMessage`; iterates the subscriber list and delivers each one through its declared transport. The `default` extension implements exactly one, `email` via Resend; any other value in `transports.yml` warns `Unknown transport` and delivers nothing. An empty or missing subscriber list is a silent no-op (`Verbose` only), so a first-run user with no config filled in yet gets no errors. Wire a new one by adding a branch here. |
 | `caching-proxy-parser-service` | `default`      | Tails the Squid access log into a 100-entry in-memory ring and serves it on `:9302` as JSON (`/recent-requests`) plus a self-contained HTML page. The Grafana **Recent 100 requests** panel continues to read Loki, which Alloy feeds from the Squid log. Ships a stdlib-only Go daemon (`parse.go` + `main_linux.go` + `caching-proxy-parser-service.service`) built into the cache VM; the PowerShell `default.psm1` is the host-side wrapper, exporting `Get-SquidAccessLogParserManifest`. Nothing is persisted by the parser: the ring is its retention policy. |
 | `caching-proxy-service` | `default`     | The **management plane** for the cache VM -- the area that made that VM self-describing instead of a hard-coded roster row. A stdlib+SDK Go daemon on `:9310` reports Squid's runtime summary (via the manager API), the offline / no-upstream switch state, and zot's catalog, canary and cache warming records; it owns the two operator switches, which used to be SSH-only. Nothing that serves traffic moved: Squid (`:3128`/`:3129`), zot (`:5000`), Grafana, Prometheus, Loki and the exporters are untouched. Runs either on the cache VM (`--mode local`) or on another host that can reach those APIs (`--mode remote`, read-only -- see [below](#42fffc2c-000e)). |
-| `stash-service`        | `default`      | Receives `scp`/`sftp`-uploaded artifacts (diagnostic bundles, screenshots) into a stash-storage-backed stash. Ships a Go daemon under [`server/`](../test/extension/stash-service/server/) (legacy SCP **and** SFTP, files on the ystash-nas share + VM-local SQLite index/sidecars) brought up by `Start-StashVM` + cloud-init, plus the PowerShell wrapper `default.psm1`. |
-| `pool-aggregator-service`      | `default`      | Read-only multi-host **pool view** (`Get-PoolAggregatorManifest`) plus the pool half of the service lookup below (`Get-PoolExtensionHost`). Ships a stdlib-only Go daemon that runs on the cache VM (pool services host): it auto-discovers pool members from the Squid access log, probes each one's host service, identifies on the stable `hostID`, and pushes cycle-status transitions to Loki. See [`pool-aggregator-service/README.md`](../test/extension/pool-aggregator-service/README.md). |
+| `stash-service`        | `default`      | Receives `scp`/`sftp`-uploaded artifacts (diagnostic bundles, screenshots) into a stash-storage-backed stash. Ships a Go daemon under [`server/`](../framework/runner/extension/stash-service/server/) (legacy SCP **and** SFTP, files on the ystash-nas share + VM-local SQLite index/sidecars) brought up by `Start-StashVM` + cloud-init, plus the PowerShell wrapper `default.psm1`. |
+| `pool-aggregator-service`      | `default`      | Read-only multi-host **pool view** (`Get-PoolAggregatorManifest`) plus the pool half of the service lookup below (`Get-PoolExtensionHost`). Ships a stdlib-only Go daemon that runs on the cache VM (pool services host): it auto-discovers pool members from the Squid access log, probes each one's host service, identifies on the stable `hostID`, and pushes cycle-status transitions to Loki. See [`pool-aggregator-service/README.md`](../framework/runner/extension/pool-aggregator-service/README.md). |
 | `pool-control-service` | `default`      | The operator board for **pool configuration**: which pools exist, which hosts belong to them, which framework and project repositories each one runs. Ships a stdlib-only Go daemon on its own `yuruna-pool-control-service` VM that drives the pool-configuration git store by shelling out to the pool-admin CLIs, with a web UI whose mutating actions unlock with the dashboard's rotating Lab token. The PowerShell `default.psm1` is the host-side pair -- `Get-PoolControlServiceInfo` (status stub) and `Test-PoolControlServiceHost` (the `/healthz` preflight). See [pool-admin.md](pool-admin.md#pool-control-service). |
 | `download-agent-service`       | `default`      | Pool-wide **guest-image downloader**: a stdlib-only Go daemon on its own `yuruna-download-agent-service` VM that keeps guest images fresh in image storage and serves them to hosts over HTTP. Its audit and service state stay on the pool share. Mutating actions in its web UI unlock with the dashboard's rotating Lab token. The PowerShell `default.psm1` is the host-side pair -- `Get-DownloadAgentInfo` (status stub) and `Test-DownloadAgentHost` (the `/healthz` preflight). See [download-agent.md](download-agent.md). |
-| `digest`               | `default`      | SHA-256 values a sequence step carries to a guest in its launch command, so a guest script can verify what it downloads before it extracts, installs or runs it: `${ext:digest.GetFileSha256(<path>)}`, `${ext:digest.GetArchiveSha256(project)}`, `${ext:digest.GetPublishedSha256(<name>)}`, plus the `digest.PublishGuestFileSha256` step for an artifact one guest builds and another downloads. The digest travels the same typed channel as the script's own, never the HTTP the bytes arrive on. See [`digest/README.md`](../test/extension/digest/README.md). |
+| `digest`               | `default`      | SHA-256 values a sequence step carries to a guest in its launch command, so a guest script can verify what it downloads before it extracts, installs or runs it: `${ext:digest.GetFileSha256(<path>)}`, `${ext:digest.GetArchiveSha256(project)}`, `${ext:digest.GetPublishedSha256(<name>)}`, plus the `digest.PublishGuestFileSha256` step for an artifact one guest builds and another downloads. The digest travels the same typed channel as the script's own, never the HTTP the bytes arrive on. See [`digest/README.md`](../framework/runner/extension/digest/README.md). |
 
 <a id="42fffc2c-0003"></a>
 
@@ -59,7 +60,7 @@ config/template/
 ```
 
 ```
-test/extension/
+framework/runner/extension/
 +-- authentication/
 |   +-- authentication.contract.yml     # methods + parameter shape this area exports
 |   +-- default.psm1                    # 13 exports: the vault read/write pair, the credential
@@ -135,12 +136,12 @@ area's PowerShell module must export, and `Import-Extension` checks them at
 load: a module missing a declared verb produces a warning naming the full
 delta, chosen over a throw so one stale area cannot take an unrelated cycle
 down. Because that leaves nothing failing,
-[`Test.ExtensionArea.Tests.ps1`](../test/modules/Test.ExtensionArea.Tests.ps1)
+[`Test.ExtensionArea.Tests.ps1`](../framework/runner/modules/Test.ExtensionArea.Tests.ps1)
 runs every shipped area through the loader and treats the warning as the
 failure. `Resolve-ExtensionMethod`, by contrast, enforces nothing -- it resolves
 a name and throws only when neither form is exported.
 
-Each area has a code directory at `test/extension/<area>/` and a tracked
+Each area has a code directory at `framework/runner/extension/<area>/` and a tracked
 template at `config/template/<area>.config.yml.template`. The template
 defines the default `active:` list and every framework field, including the
 `service:` block described [below](#1-the-manifest----what-the-area-declares).
@@ -151,7 +152,7 @@ A host can override only `active:` in the optional
 the template directly. Use `active: []` to disable the area on one host.
 User mappings and notification transports live in `config/current/`, and
 vault credentials live in `vault/current/`. Audit logs and other runtime
-state remain under `test/status/extension/<area>/`.
+state remain under `data/extension/<area>/`.
 
 `extension-sdk/webui` ships the browser assets every service UI shares --
 today that is the runtime in `yuruna.core.js`, while each service still
@@ -206,7 +207,7 @@ The interface is three layers, each with one source of truth.
 
 A service area's `config/template/<area>.config.yml.template` carries a
 `service:` block, validated by
-[`test/schemas/extension-config.schema.yml`](../test/schemas/extension-config.schema.yml):
+[`framework/runner/schemas/extension-config.schema.yml`](../framework/runner/schemas/extension-config.schema.yml):
 
 ```yaml
 active:
@@ -219,7 +220,7 @@ service:
   #                                   # pool-aggregator manifest declares
   healthPort: 80                      # the port a CONSUMER connects to
   healthPath: /healthz
-  startScript: Start-StashVM.ps1   # a NAME; the harness resolves it under test/service/
+  startScript: Start-StashVM.ps1   # a NAME; the harness resolves it under operate/service/
   stopScript: Stop-StashVM.ps1
   markerBaseUrlKey: stashServiceBaseUrl
   beaconInterval: 2m                  # must stay under the aggregator's 5-minute health grace
@@ -227,7 +228,7 @@ service:
 ```
 
 That one block feeds the service-VM roster the reboot sweep and the cleanup
-guard read ([`Test.ServiceGuest.psm1`](../test/modules/Test.ServiceGuest.psm1)), the
+guard read ([`Test.ServiceGuest.psm1`](../framework/runner/modules/Test.ServiceGuest.psm1)), the
 service marker's shape, and the write-gate posture. An area **without** the
 block is code the cycle loads (`authentication`, `notification`) -- not
 something the pool can locate or restart, so returning nothing for those is the
@@ -241,7 +242,7 @@ gated like any other service. `-WithVMOnly` is the switch that separates the
 two.
 
 It is read by
-[`Test.ExtensionService.psm1`](../test/modules/Test.ExtensionService.psm1),
+[`Test.ExtensionService.psm1`](../framework/runner/modules/Test.ExtensionService.psm1),
 **by lines and never through a YAML parser**. Not because a parser would be
 wrong, but because it is not always loaded: the roster is imported on its own by
 the reboot sweep and by cleanup paths, and a reader that answers only when a
@@ -254,7 +255,7 @@ will skip them. The schema constrains the block to a flat mapping of scalars, so
 
 ### 2. The Go SDK -- talking to the pool, and gating writes
 
-[`test/extension/extension-sdk/`](../test/extension/extension-sdk/) is its own
+[`framework/runner/extension/extension-sdk/`](../framework/runner/extension/extension-sdk/) is its own
 Go module. The packages a service uses directly:
 
 | Package | What a service gets |
@@ -285,11 +286,11 @@ Each daemon is its own module, built **inside its own VM** from a copy of
 `<area>/server/` alone -- a module outside that directory is not there when the
 compiler looks for it. So the bring-up copies `extension-sdk/` in beside
 `server/` and each `go.mod` resolves it as a sibling
-(`replace yuruna.com/test/extension/extension-sdk => ../extension-sdk`). One
-module, shared; no service holds a copy. In the enlistment the SDK sits one
-directory further out than that, which is why `tools/Invoke-GoTest.ps1` builds
-each service in a throwaway copy of the guest's layout instead of where the
-module lives. See [the SDK README](../test/extension/extension-sdk/README.md).
+(`replace yuruna.com/framework/runner/extension/extension-sdk => ../extension-sdk`). All
+services use one module. In the checkout, the SDK is one directory
+higher. Thus, `framework/tools/Invoke-GoTest.ps1` builds each service in a temporary
+copy of the guest directory structure. See [the SDK
+README](../framework/runner/extension/extension-sdk/README.md).
 
 <a id="42fffc2c-0008"></a>
 
@@ -297,7 +298,7 @@ module lives. See [the SDK README](../test/extension/extension-sdk/README.md).
 
 ### 3. The host-side module — the service marker
 
-[`Test.ExtensionService.psm1`](../test/modules/Test.ExtensionService.psm1) owns
+[`Test.ExtensionService.psm1`](../framework/runner/modules/Test.ExtensionService.psm1) owns
 `runtime/<area>.json`, the host's claim that it runs a service:
 
 ```
@@ -334,7 +335,7 @@ which is what that step is for, and the daemon finishes and announces itself
 without further help. Failing there would report a broken service over one that
 is merely unfinished.
 
-[`Write-HostRegistrationRecord`](../test/modules/Test.Capability.psm1) turns
+[`Write-HostRegistrationRecord`](../framework/runner/modules/Test.Capability.psm1) turns
 `Get-ActiveExtensionService` into the record's `activeExtensions` /
 `extensionTargets` -- no hard-coded block per service, so a new extension reaches
 the pool without an edit to the registration writer.
@@ -421,22 +422,24 @@ telemetry-only ([below](#post-announce-pool-aggregator-service)).
 
 1. Declare `active:` and the `service:` block in
    `config/template/<area>.config.yml.template`. Add `<area>.contract.yml` and
-   `default.psm1` to `test/extension/<area>/`. Export at least a status stub
+   `default.psm1` to `framework/runner/extension/<area>/`. Export at least a status stub
    and a `Test-<Name>Host` `/healthz` preflight.
-2. `server/` for the Go daemon. Import `beacon`, `pool` and `labgate` from
-   `yuruna.com/test/extension/extension-sdk/...`; put every configuration write
-   behind `gate.Require`. The SDK is staged beside `server/` at bring-up and
-   resolved with
-   `replace yuruna.com/test/extension/extension-sdk => ../extension-sdk`.
-3. `test/Start-<Name>VM.ps1` / `Stop-<Name>VM.ps1` calling
-   `Write-ExtensionServiceMarker` / `Remove-ExtensionServiceMarker` with the
-   readiness verdict.
-4. A guest bring-up script + `host/vmconfig/<area>.base.user-data` seeding
-   `/etc/yuruna/pool.env` (`YURUNA_AGGREGATOR_URL`) and `/etc/yuruna/host.env`
-   (`YURUNA_HOST_ID`), which is where the daemon's `--aggregator-url` and
-   `--host-id` come from.
+2. Use `server/` for the Go daemon. Import `beacon`, `pool` and `labgate` from
+   `yuruna.com/framework/runner/extension/extension-sdk/...`. Use `gate.Require` to
+   protect each configuration write. At startup, the guest has a copy of the SDK
+   next to `server/`. Go finds it with
+   `replace yuruna.com/framework/runner/extension/extension-sdk => ../extension-sdk`.
+3. Use `operate/service/Start-<Name>VM.ps1` and
+   `operate/service/Stop-<Name>VM.ps1`. These scripts call
+   `Write-ExtensionServiceMarker` and `Remove-ExtensionServiceMarker` with the
+   readiness result.
+4. Supply a guest startup script and
+   `framework/host/vmconfig/<area>.base.user-data`. Set `YURUNA_AGGREGATOR_URL` in
+   `/etc/yuruna/pool.env` and `YURUNA_HOST_ID` in `/etc/yuruna/host.env`. These
+   variables supply the daemon options `--aggregator-url` and `--host-id`,
+   respectively.
 5. Add the `area` -> `displayName` value-mapping to
-   [`grafana-yuruna-hosts-dashboard.json`](../test/extension/pool-aggregator-service/grafana-yuruna-hosts-dashboard.json)
+   [`grafana-yuruna-hosts-dashboard.json`](../framework/runner/extension/pool-aggregator-service/grafana-yuruna-hosts-dashboard.json)
    and its inline copy, so the Extension hosts cell reads the label rather than
    the slug.
 
@@ -614,8 +617,8 @@ suites assert the two match.
 | `stash-service` | `POST :80/mcp` | `stash_list`, `stash_get`, `stash_host`, `stash_hostinfo`, `stash_session`, and the gated `stash_refresh` |
 | `pool-control-service` | `POST :80/mcp` | `pool_control_board`, `pool_control_hosts`, `pool_control_host_facts`, `pool_control_state`, `pool_control_diagnostics`, `pool_control_hostinfo`, `pool_control_scan_status`, `pool_control_host_control_state`, and the gated `pool_control_add_host`, `pool_control_move_host`, `pool_control_remove_host`, `pool_control_set_host_control`, `pool_control_set_pool_repositories`, `pool_control_repair_host` (listed only while remote repair is provisioned), and `pool_control_update_host` (listed only while remote host update is provisioned) |
 | `download-agent-service` | `POST :80/mcp` | `download_agent_status`, `download_agent_images`, `download_agent_image`, `download_agent_session`, `download_agent_diagnostics`, `download_agent_hostinfo`, and the gated `download_agent_refresh_image` / `download_agent_prune_image` |
-| core framework | `test/service/Start-FrameworkMcpServer.ps1` (stdio) | the ten `automation/` entry points |
-| workload authoring | `test/service/Start-WorkloadMcpServer.ps1` (stdio) | the eleven `workload_*` tools |
+| core framework | `operate/service/Start-FrameworkMcpServer.ps1` (stdio) | the ten `framework/automation/` entry points |
+| workload authoring | `operate/service/Start-WorkloadMcpServer.ps1` (stdio) | the eleven `workload_*` tools |
 
 `caching-proxy-parser-service` is deliberately absent: it has no auth story at
 all, so there is no gate for a mutating tool to inherit and nothing to make
@@ -696,13 +699,15 @@ signal. Reading any of those by exit code alone reports the wrong thing.
 
 ### The workload MCP server
 
-`test/service/Start-WorkloadMcpServer.ps1` is a second stdio server, for
+`operate/service/Start-WorkloadMcpServer.ps1` is a second stdio server, for
 writing tests against a running guest. It serves eleven `workload_*` tools
-and holds at most one session. It runs as two processes. The front end
-answers the client and never touches a VM; the worker,
-`test/service/Start-WorkloadSessionWorker.ps1`, starts at `workload_session_start`,
-ends at `workload_session_end`, holds the runtime's one-shot lease in between
-and runs every step. A worker that exits, hangs or writes a malformed frame
+and holds at most one session. It runs as two processes. The front end answers the
+client without VM access. The worker,
+`operate/service/Start-WorkloadSessionWorker.ps1`, starts at `workload_session_start`
+and stops at `workload_session_end`. It holds the one-shot runtime lease and runs
+each step.
+
+A worker that exits, hangs or writes a malformed frame
 ends the session, and the front end goes on answering.
 
 Every call is answered within the response budget, `-MaxCallSeconds`
@@ -719,10 +724,10 @@ notification as a person who interrupts one, so the operation keeps running
 and stays reachable by its id.
 
 The `initialize` result carries the working rules for an authoring client as
-`instructions`, rendered from the `runner` catalog. Each session writes its
-journal, logs, snapshot texts and failure views to its own folder under the
-log directory, `test/status/log/workload-mcp/<session id>/`, and the server
-keeps the newest 20 session folders. The server speaks MCP `2025-06-18`.
+`instructions`, rendered from the `runner` catalog. Each session writes its journal,
+logs, snapshot texts and failure views to `data/log/workload-mcp/<session id>/`. The
+server keeps the 20 most recent session directories. The server speaks MCP
+`2025-06-18`.
 
 <a id="42fffc2c-0012"></a>
 
@@ -733,9 +738,9 @@ keeps the newest 20 session folders. The server speaks MCP `2025-06-18`.
   "mcpServers": {
     "yuruna-core": {
       "command": "pwsh",
-      "args": ["-NoProfile", "-File", "test/service/Start-FrameworkMcpServer.ps1"]
+      "args": ["-NoProfile", "-File", "operate/service/Start-FrameworkMcpServer.ps1"]
     },
-    "yuruna-workload": { "command": "pwsh", "args": ["-NoProfile", "-File", "test/service/Start-WorkloadMcpServer.ps1"] },
+    "yuruna-workload": { "command": "pwsh", "args": ["-NoProfile", "-File", "operate/service/Start-WorkloadMcpServer.ps1"] },
     "yuruna-pool": { "url": "http://<proxy>:9400/mcp" },
     "yuruna-cache": { "url": "http://<proxy>:9310/mcp" }
   }
@@ -847,7 +852,7 @@ timeout budget on a machine that no longer exists.
 `Get-ExtensionHostAddress` is the one call client code makes instead:
 
 ```powershell
-Import-Module test/modules/Test.Extension.psm1 -Force -DisableNameChecking
+Import-Module framework/runner/modules/Test.Extension.psm1 -Force -DisableNameChecking
 # @() because a single address unrolls to a scalar, and an empty result to
 # nothing at all -- the same rule as Get-ActiveExtensionName.
 $addresses = @(Get-ExtensionHostAddress -ExtensionArea 'stash-service')
@@ -866,7 +871,7 @@ The answer is a **list, nearest first**, and may be empty:
 |---|---|---|
 | 1 | `$env:YURUNA_EXTENSION_HOST_<AREA>` -- area upper-cased, non-alphanumerics -> `_` (e.g. `YURUNA_EXTENSION_HOST_STASH_SERVICE`, `YURUNA_EXTENSION_HOST_DOWNLOAD_AGENT_SERVICE`) | an operator who states an address; it is meant, so nothing discovered outranks it |
 | 2 | Host contract `Get-VMIP` on `yuruna-<area>` (override with `-VMName`, `''` skips it) -- `yuruna-stash-service`, `yuruna-pool-control-service`, `yuruna-download-agent-service` | a service VM running on **this** host, at its current address across rebuilds |
-| 3 | The pool -- the aggregator's [`/api/v1/extension-hosts`](../test/extension/pool-aggregator-service/README.md#endpoints-9400), read through `Get-PoolExtensionHost` | a service running on **another** host, from its own registration/announce record -- and only at an address the aggregator has itself reached (see [below](#only-an-address-the-pool-has-reached-is-answered)) |
+| 3 | The pool -- the aggregator's [`/api/v1/extension-hosts`](../framework/runner/extension/pool-aggregator-service/README.md#endpoints-9400), read through `Get-PoolExtensionHost` | a service running on **another** host, from its own registration/announce record -- and only at an address the aggregator has itself reached (see [below](#only-an-address-the-pool-has-reached-is-answered)) |
 
 Since the aggregator lives in the cache VM, knowing the proxy
 address -- which every host needs anyway, to reach the cache at all -- is
@@ -999,7 +1004,7 @@ instead, so the intended exports are always found.
 
 ## Adding a new extension to an existing area
 
-1. Create `<extname>.psm1` in `test/extension/<area>/`.
+1. Create `<extname>.psm1` in `framework/runner/extension/<area>/`.
 2. To activate it on this host, add `<extname>` to `active:` in
    `config/current/<area>.config.yml`. When creating that file, start with
    the template's default list and include only `active:`.
@@ -1016,14 +1021,14 @@ ambiguity (`-RequireSingle`).
 
 ## Adding a new area
 
-1. Create `test/extension/<newarea>/` with `default.psm1` and
+1. Create `framework/runner/extension/<newarea>/` with `default.psm1` and
    `<newarea>.contract.yml`. The contract declares the exported methods and
    their parameters.
 2. Create `config/template/<newarea>.config.yml.template` with the default
    `active:` list. The loader requires both the template and the code
    directory. The discovered area appears in the
    [capability matrix](test-harness.md#42d38664-000f).
-3. Validate the template against `test/schemas/extension-config.schema.yml`.
+3. Validate the template against `framework/runner/schemas/extension-config.schema.yml`.
 
 For an area that is a **service on the network** rather than code the cycle
 loads, follow [Building a new extension service](#building-a-new-extension-service)
@@ -1033,12 +1038,14 @@ instead: it adds the manifest, the SDK and the marker on top of these steps.
 
 ## POST /announce (pool-aggregator-service)
 
-`HandleAnnounce` in `test/extension/pool-aggregator-service/internal/routes/ingest.go` is the
-extension-presence write surface: a service VM (e.g. the stash service's
-beacon) POSTs `{hostID, area, targetPort, active}` on boot, every beacon
-period, and with `active=false` at shutdown, so the dashboard's Extension
-hosts row survives the owning host's host service being down (the state
-a host reboot routinely leaves behind). The route is deliberately open
+`HandleAnnounce` in
+`framework/runner/extension/pool-aggregator-service/internal/routes/ingest.go`
+records extension availability. A service VM, for example the stash VM, sends a POST
+with `{hostID, area, targetPort, active}` at startup and at each beacon interval. At
+shutdown it sends `active=false`. Thus, the dashboard can show the Extension hosts
+row when the host service stops, for example after a reboot.
+
+The route is deliberately open
 (no bearer, unlike `/ingest`) because requiring the shared
 internal authentication key would kill the beacon exactly where it is needed.
 Containment instead:
@@ -1197,11 +1204,12 @@ an enrolling host has no reason to trust that CA yet -- so nothing else
 on the path can answer the exchange and plant a token the host would
 then honor for control proofs. It also keeps the key off the
 wire in the clear when the proxy runs plain HTTP (no TLS leaf).
-`pwsh test/lab/Register-LabHost.ps1 -LabToken <code>` is the client
-(`Unprotect-LabTokenEnvelope` opens the envelope; a seal that does not
-authenticate is refused, never stored); `-lab-token-rotate 0` disables
-the exchange and the dashboard tile.
-See [`pool-aggregator-service/README.md`](../test/extension/pool-aggregator-service/README.md).
+
+The client command is `pwsh operate/lab/Register-LabHost.ps1 -LabToken <code>`.
+`Unprotect-LabTokenEnvelope` opens the envelope. If authentication fails, the client
+rejects the envelope and saves nothing. The option `-lab-token-rotate 0` disables the
+exchange and the dashboard tile.
+See [`pool-aggregator-service/README.md`](../framework/runner/extension/pool-aggregator-service/README.md).
 
 Service routes use several bounded JSON decoders. Routes using the SDK
 `jsonbody.Decode` helper enforce the full byte limit and exactly one JSON
@@ -1214,7 +1222,7 @@ snapshot, including nested slices, maps, and host status, so caller edits cannot
 change a later cache hit. Authentication gates prune the current source on each
 attempt and sweep all sources at most once per failure window.
 
-The shared stop implementation is `test/service/Stop-ExtensionService.ps1`, which
+The shared stop implementation is `operate/service/Stop-ExtensionService.ps1`, which
 handles both VM and host-process deployments. The
 public `Stop-*VM.ps1` commands remain compatible entrypoints. The caching
 proxy helper `runCommandUnbounded` explicitly retains its existing unbounded
@@ -1226,6 +1234,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

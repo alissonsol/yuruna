@@ -7,7 +7,7 @@ PowerShell streams reach the terminal AND propagates to every child
 pwsh / per-cycle inner runner / sequence engine through `$env:YURUNA_LOG_LEVEL`.
 
 The canonical implementation lives in
-[`test/modules/Test.LogLevel.psm1`](../test/modules/Test.LogLevel.psm1).
+[`framework/runner/modules/Test.LogLevel.psm1`](../framework/runner/modules/Test.LogLevel.psm1).
 This module is the single source of truth for the rank table +
 preference cascade, so it is not duplicated across the 60+ scripts and
 runner files that depend on it.
@@ -20,7 +20,7 @@ the cycle HTML), `Test.Log.psm1` (owns the cycle folder, NDJSON events, and
 `manifest.json`), and `Test.Output.psm1` (a reusable PASS/FAIL/WARN tally and
 `Write-Summary` banner for one-shot check scripts, so `Test-RunnerConfig.ps1` and
 similar scripts do not each reimplement the counters). See
-[test/modules/README.md -- Three loggers, three jobs](../test/modules/README.md#three-loggers-three-jobs)
+[framework/runner/modules/README.md -- Three loggers, three jobs](../framework/runner/modules/README.md#three-loggers-three-jobs)
 for the full decision tree and the drift scenarios it prevents.
 
 <a id="42162449-0002"></a>
@@ -83,7 +83,7 @@ script that should honor the parent's level calls it at the top:
 
 ```
 # Honor logLevel from Start-TestRunner.ps1 via $env:YURUNA_LOG_LEVEL. See docs/loglevels.md.
-$_logLevelMod = Join-Path $PSScriptRoot '../../../test/modules/Test.LogLevel.psm1'
+$_logLevelMod = Join-Path $PSScriptRoot '../../../runner/modules/Test.LogLevel.psm1'
 if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (Test-Path $_logLevelMod)) {
     Import-Module $_logLevelMod -Global
 }
@@ -91,7 +91,7 @@ if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLeve
 ```
 
 This idiom keeps each
-`host/<platform>/guest.<x>/{Save-YurunaVMImage,New-YurunaVM}.ps1` from carrying an
+`framework/host/<platform>/guest.<x>/{Save-YurunaVMImage,New-YurunaVM}.ps1` from carrying an
 11-line copy-paste rank table.
 
 **Load only when absent, never `-Force`.** Some of these scripts are
@@ -117,8 +117,8 @@ each in its own pwsh, and some of those start the per-guest builders:
 
 ```
 Invoke-YurunaSetup.ps1 -LogLevel Debug
-  +- test/service/Start-CacheVM.ps1        Use-LogLevelFromEnv
-       +- host/<platform>/guest.<x>/New-GuestVM.ps1   Use-LogLevelFromEnv
+  +- operate/service/Start-CacheVM.ps1        Use-LogLevelFromEnv
+       +- framework/host/<platform>/guest.<x>/New-GuestVM.ps1   Use-LogLevelFromEnv
 ```
 
 Nothing is passed on the command line down that chain -- the environment
@@ -187,6 +187,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

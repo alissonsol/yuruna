@@ -116,14 +116,14 @@ it runs standalone and cannot receive pool changes until access is restored.
 
 The serving regression tests run on a Linux development host with Apache 2,
 Git, PowerShell, Python 3, curl, and jq:
-`python3 -m unittest discover -s host/vmconfig/tests -p test_pool_configuration.py -v`.
+`python3 -m unittest discover -s framework/host/vmconfig/tests -p test_pool_configuration.py -v`.
 
 <a id="4207d71a-0004"></a>
 
 ## Step 1 -- Create the pool
 
 ```powershell
-pwsh test/pool/New-Pool.ps1 -PoolID lab -DisplayName 'Lab pool' -ConfigurationGitUrl <writable-url>
+pwsh operate/pool/New-Pool.ps1 -PoolID lab -DisplayName 'Lab pool' -ConfigurationGitUrl <writable-url>
 ```
 
 - `-PoolID` is a short, lowercase, DNS-safe name (`a-z 0-9 -`). It becomes the **permanent
@@ -140,7 +140,7 @@ pwsh test/pool/New-Pool.ps1 -PoolID lab -DisplayName 'Lab pool' -ConfigurationGi
 Run once per host:
 
 ```powershell
-pwsh test/pool/Add-PoolMembership.ps1 -PoolID lab -HostID 42abcdef0123456789abcdef01234567 -ConfigurationGitUrl <writable-url>
+pwsh operate/pool/Add-PoolMembership.ps1 -PoolID lab -HostID 42abcdef0123456789abcdef01234567 -ConfigurationGitUrl <writable-url>
 ```
 
 - `-HostID` is the host's `runtime/host.uuid` (`42` + 30 hex). The Yuruna hosts dashboard's
@@ -173,8 +173,8 @@ records both URLs directly on the pool.
 ## Step 4 -- Set the repositories on the pool
 
 ```powershell
-pwsh test/pool/Set-PoolRepository.ps1 -PoolID lab -FrameworkUrl <framework-url> -ProjectUrl <project-url> -ConfigurationGitUrl <writable-url>
-pwsh test/pool/Set-PoolRepository.ps1 -PoolID lab -Clear -ConfigurationGitUrl <writable-url>   # back to each member's own repositories
+pwsh operate/pool/Set-PoolRepository.ps1 -PoolID lab -FrameworkUrl <framework-url> -ProjectUrl <project-url> -ConfigurationGitUrl <writable-url>
+pwsh operate/pool/Set-PoolRepository.ps1 -PoolID lab -Clear -ConfigurationGitUrl <writable-url>   # back to each member's own repositories
 ```
 
 - A pool holds **exactly one** pair; setting it replaces the previous one, and
@@ -195,8 +195,11 @@ pwsh test/pool/Set-PoolRepository.ps1 -PoolID lab -Clear -ConfigurationGitUrl <w
         projectUrl: <project-url>
   ```
 
-  Full field reference: [`test/schemas/pools.schema.yml`](../test/schemas/pools.schema.yml);
-  a complete example: [`test/pool/examples/pools.yml`](../test/pool/examples/pools.yml).
+  See
+  [`framework/runner/schemas/pools.schema.yml`](../framework/runner/schemas/pools.schema.yml)
+  for all fields. See
+  [`operate/pool/examples/pools.yml`](../operate/pool/examples/pools.yml) for a full
+  example.
 - The auto-enrollment target pool never carries repositories: setting them
   there is refused, and `-Clear` is allowed ([Auto-enrollment](#4207d71a-0014)).
 - Nothing probes the URLs when they are set: a typo first surfaces when a
@@ -209,8 +212,8 @@ pwsh test/pool/Set-PoolRepository.ps1 -PoolID lab -Clear -ConfigurationGitUrl <w
 ## Step 5 -- Verify
 
 ```powershell
-pwsh test/pool/Test-PoolConfiguration.ps1             # schema-validates pools.yml (+ guests.compatibility.yml); host-in-one-pool invariant
-pwsh test/pool/Get-PoolStatus.ps1 -PoolID lab  # shows members, configuredState, and repositories
+pwsh operate/pool/Test-PoolConfiguration.ps1             # schema-validates pools.yml (+ guests.compatibility.yml); host-in-one-pool invariant
+pwsh operate/pool/Get-PoolStatus.ps1 -PoolID lab  # shows members, configuredState, and repositories
 ```
 
 There is nothing to "deploy": each runner picks up the new configuration at the start of its
@@ -231,8 +234,8 @@ understand the new field and must not keep running against a version 4 store.
 Then run:
 
 ```powershell
-pwsh tools/Convert-RunnerConfig.ps1 -ConfigPath <test.config.yml>
-pwsh test/pool/Update-PoolConfigurationSchema.ps1 -ConfigurationGitUrl <writable-url>
+pwsh framework/tools/Convert-RunnerConfig.ps1 -ConfigPath <test.config.yml>
+pwsh operate/pool/Update-PoolConfigurationSchema.ps1 -ConfigurationGitUrl <writable-url>
 ```
 
 The first command renames `pool.intentGitUrl` to `pool.configurationRepositoryUrl`
@@ -259,8 +262,8 @@ key taking precedence. Upgrade the service unit together with the binary.
 ## Step 6 -- Operate the pool
 
 ```powershell
-pwsh test/pool/Set-PoolConfiguredState.ps1 -PoolID lab -State paused -ConfigurationGitUrl <writable-url>   # run | paused | drain
-pwsh test/pool/Remove-PoolMembership.ps1  -PoolID lab -HostID 42<...30 hex...> -ConfigurationGitUrl <writable-url>
+pwsh operate/pool/Set-PoolConfiguredState.ps1 -PoolID lab -State paused -ConfigurationGitUrl <writable-url>   # run | paused | drain
+pwsh operate/pool/Remove-PoolMembership.ps1  -PoolID lab -HostID 42<...30 hex...> -ConfigurationGitUrl <writable-url>
 ```
 
 - **run** -- cycle normally.
@@ -313,7 +316,7 @@ kept for the aggregator's host TTL after last contact -- 24h by default, set wit
 `example/nested.host` run, a decommissioned box, an id that will never return -- use:
 
 ```powershell
-pwsh test/pool/Remove-PoolHost.ps1 -HostID 42<...30 hex...>          # add -WhatIf to preview
+pwsh operate/pool/Remove-PoolHost.ps1 -HostID 42<...30 hex...>          # add -WhatIf to preview
 ```
 
 It (1) reads `networkStorage.poolStorageMountPoint` from `test.config.yml` and deletes
@@ -377,7 +380,7 @@ successful probes afterward can miss a transient failure.
 
 ## Command summary
 
-Every command below lives in `test/pool/`.
+Every command below lives in `operate/pool/`.
 
 | Command | Does | Key parameters |
 |---|---|---|
@@ -397,11 +400,27 @@ Every command below lives in `test/pool/`.
 
 All mutating commands support `-WhatIf` (preview) and `-Confirm`, validate against the
 schemas **before** writing, and `git commit` + `push` for you. `-ConfigurationGitUrl` defaults to
-`pool.configurationRepositoryUrl` from `test.config.yml` when omitted. A failed push **fails the command**
-(non-zero exit): a change committed locally but not pushed is not durable, and a later admin
-command discards it -- recover by re-running from a writable location (on the proxy: a `file://`
-or local path to the bare repo), or delete the admin clone dir to discard the local change and
-re-clone from the remote. Every command has full help: e.g. `Get-Help test/pool/Set-PoolRepository.ps1 -Full`.
+`pool.configurationRepositoryUrl` from `test.config.yml` when omitted.
+For command help, use `Get-Help`, for example, `Get-Help operate/pool/Set-PoolRepository.ps1 -Full`.
+
+If Git cannot push a commit, the command gives an exit code other than `0`.
+The local commit stays in the admin clone.
+If the histories have a common ancestor but the store does not contain the local commit, the next command stops.
+
+> **CAUTION**
+>
+> Do not delete the admin clone or its backups.
+> You can erase the only copy of a local change.
+
+If you make a new store at the same local path, the Git history can change.
+This also applies to a NAS share.
+The command replaces the default admin clone only if the Git histories have no common ancestor.
+It keeps the previous clone as `pool-configuration-admin.previous-<guid>` in the same parent directory.
+If you use `-ConfigurationDir`, the command does not replace the clone.
+An active rebase or a different origin also prevents replacement.
+
+If the new store is empty, you can run `pwsh operate/lab/Start-Syzygy.ps1` on the Syzygy host.
+If the Syzygy pool is missing, the script creates it. It does not restore previous memberships.
 
 <a id="4207d71a-000c"></a>
 
@@ -659,7 +678,7 @@ omitted. Both take the write credential described in
 
 ### Architecture
 
-A small Go daemon (`test/extension/pool-control-service/server`, module `pool-control-service`) that:
+A small Go daemon (`framework/runner/extension/pool-control-service/server`, module `pool-control-service`) that:
 
 - Serves the embedded static pages + a JSON API. Strict page CSP; XSS-safe DOM.
   The full surface, split by the gate each route sits behind:
@@ -686,16 +705,17 @@ A small Go daemon (`test/extension/pool-control-service/server`, module `pool-co
   split is what lets the board render a card for a pool whose hosts are all
   silent (`0` reporting) instead of that pool vanishing because no Loki stream
   happened to mention it. Read-only and open, like `pool-status`.
-- **Shells out to the PowerShell pool-admin CLIs** in `test/pool/` (`Get-PoolConfiguration.ps1`,
-  `New-Pool.ps1`, `Remove-Pool.ps1`, `Set-PoolConfiguredState.ps1`,
-  `Add-PoolMembership.ps1`, `Remove-PoolMembership.ps1`, `Move-PoolMembership.ps1`,
-  `Set-PoolRepository.ps1`) rather than reimplementing
-  git + YAML + schema validation + commit/push in Go &mdash; one authoritative
-  implementation. A failed push surfaces to the UI as an error. A read starts
-  pwsh and takes the admin clone's exclusive lock, so one successful read
-  answers the open read routes for 15 seconds, callers that arrive while it
-  runs share it, and every other CLI invalidates it; at most four CLIs run at
-  once.
+- **Pool administration.** The Go service uses the PowerShell commands in `operate/pool/`
+  for Git, YAML, schema validation, commits and pushes. These commands are
+  `Get-PoolConfiguration.ps1`, `New-Pool.ps1`, `Remove-Pool.ps1`,
+  `Set-PoolConfiguredState.ps1`, `Add-PoolMembership.ps1`, `Remove-PoolMembership.ps1`,
+  `Move-PoolMembership.ps1` and `Set-PoolRepository.ps1`. If a push fails, the interface
+  shows an error.
+
+  A read starts pwsh and locks the administration clone for exclusive access. Concurrent
+  requests share the same read. A successful read supplies the open read routes for 15
+  seconds. Each other command clears the saved result. A maximum of four commands can run
+  at the same time.
 - **Drives the members' own control routes** for Pool status
   (`/api/pool/host-control`): the one thing here that acts on other machines
   rather than on the configuration store. Membership comes from configuration and addresses
@@ -728,7 +748,7 @@ ships cycle transitions and per-step events to Loki and Prometheus for the
 Grafana Yuruna hosts dashboard. Being read-only and killable without affecting any
 runner is deliberate -- nothing about scheduling or executing a cycle
 depends on it being up. Full design:
-[the aggregator's own README](../test/extension/pool-aggregator-service/README.md).
+[the aggregator's own README](../framework/runner/extension/pool-aggregator-service/README.md).
 
 **Why every extension service self-announces (beacons) independently of the
 host.** A host's own host service also reports that service in its
@@ -783,14 +803,12 @@ they give up.
 
 ### Remote host repair
 
-A host whose hypervisor or test runner has wedged can be asked to repair
-itself from here, one host at a time: reclaim a stalled runner, start a stopped
-hypervisor service, or restart a hung one where that host supports it -- the
-**restart** tier of the host's own repair ladder, never package or settings
-changes. It is the same repair `test/lab/Invoke-HostRepair.ps1` runs on the
-host; this service only authorizes and delivers the request. Pool-wide control
-(`/api/pool/host-control` and its MCP tool) never repairs: it refuses the
-action before any call leaves this service.
+If a hypervisor or test runner stops responding, request repair for one host at a time.
+The **restart** tier can reclaim a stalled runner, start a stopped hypervisor service or
+restart an unresponsive service where supported. It changes no packages or settings. The
+service only authorizes and sends the request. The host uses the same repair as
+`operate/lab/Invoke-HostRepair.ps1`. Pool control (`/api/pool/host-control` and its MCP
+tool) refuses repair requests before it sends a call.
 
 Remote repair is **off until provisioned**, and stays off for a host unless
 all of these hold:
@@ -830,25 +848,25 @@ can sign nothing for another host.
 
 #### Provisioning
 
-`test/lab/Set-HostRepairCredential.ps1` creates and moves the secrets and
+`operate/lab/Set-HostRepairCredential.ps1` creates and moves the secrets and
 prompts for nothing. Tags in its output are non-secret names you can compare;
 the secrets themselves never reach the output.
 
 ```powershell
 # 1. On the operator's machine: create the authority and the credential.
-pwsh test/lab/Set-HostRepairCredential.ps1 -NewAuthority
+pwsh operate/lab/Set-HostRepairCredential.ps1 -NewAuthority
 # Copy authority.key and operator.credential from the printed directory to the
 # pool-control VM's /etc/yuruna/host-repair/, owner-only, then restart the service.
 
 # 2. Still on the operator's machine: write one host's key.
-pwsh test/lab/Set-HostRepairCredential.ps1 -ExportHostKey -HostID <hostID> -OutputPath ./<hostID>.key
+pwsh operate/lab/Set-HostRepairCredential.ps1 -ExportHostKey -HostID <hostID> -OutputPath ./<hostID>.key
 
 # 3. On that host, after moving the file there privately: install it, then delete the file.
-pwsh test/lab/Set-HostRepairCredential.ps1 -InstallHostKey -KeyPath ./<hostID>.key
+pwsh operate/lab/Set-HostRepairCredential.ps1 -InstallHostKey -KeyPath ./<hostID>.key
 
 # Status of this host's key and of the local authority; withdraw a host.
-pwsh test/lab/Set-HostRepairCredential.ps1
-pwsh test/lab/Set-HostRepairCredential.ps1 -RemoveHostKey
+pwsh operate/lab/Set-HostRepairCredential.ps1
+pwsh operate/lab/Set-HostRepairCredential.ps1 -RemoveHostKey
 ```
 
 A host that is also the authority machine can skip the transport:
@@ -860,23 +878,42 @@ reports that it wrote `authority.key` but not `operator.credential`, run
 it without creating anything, even on a host that has no private state
 directory yet.
 
-**Secrets provisioned before 2026.11.23.** Earlier releases named this operation host
-refresh, and the Configuration page labeled its control Refresh host (now Repair host, on the
-Diagnostics page beside Update host, which starts a host update). The rename is a clean
-break: no old flag, header or key prefix is accepted. A running runner pulls the framework
-at every cycle, so stop every runner (or run it with `-NoGitPull`) before this release
-reaches the branch the hosts pull; otherwise a cycle can move the private root while the
-old listener and controller still run, and the leftover `host-refresh` directory then has
-to be removed by hand (`migration-conflict`). The authority, the credential and every host
-key are created again with `Set-HostRepairCredential.ps1 -NewAuthority -Rotate` (the old
-authority moved with the private root, or still sits in its `-AuthorityDirectory`, and no
-longer reads), then exported and installed on each host as above; the new files go to
-`/etc/yuruna/host-repair/`; then remove `/etc/yuruna/host-refresh/`. Rebuild or restart
-the pool control VM on the new code, and drop any hand-added `-refresh-authority-file` or
-`-refresh-credential-file` flag: the service refuses to start on a flag it does not know.
-Rename `config.cycle.autoRefreshAfterStalls` to `automaticHostRepairStallThreshold` in any pool
-configuration that sets it; until then each runner warns, names both keys, and keeps the
-host's own value.
+**Secrets provisioned before 2026.11.23.**
+
+Before release 2026.11.23, the **Config** page had the label **Refresh host**
+for host repair. On the **Diagnostics** page, **Repair host** sends a
+request to repair the runner or the hypervisor.
+**Update host** sends a request to update the code and start the runner again.
+An automatic page refresh only shows the data from the host.
+
+Yuruna does not accept the previous flags, headers, or key prefixes.
+Before this release is on the branch that the hosts use, stop all runners or
+run them with `-NoGitPull`. At the start of each cycle, the runner gets the
+framework from Git. The new code can move the private root while the previous
+listener and controller run.
+
+If these processes make a new `host-refresh` directory after the root moves,
+the runner shows `migration-conflict`. Stop these processes.
+Keep the `host-repair/` directory. Move the new `host-refresh/` directory
+to a different location. See the [procedure for host repair](runner-outer-loop.md#42f909ad-0022).
+
+The previous authority is in the private root or in its `-AuthorityDirectory`.
+Yuruna cannot read it. To make a new authority and credential, run
+`Set-HostRepairCredential.ps1 -NewAuthority -Rotate`. Use `-ExportHostKey`
+to export a new key for each host. On each host, install its key with
+`-InstallHostKey`.
+
+On the pool control VM, put the new `authority.key` and
+`operator.credential` files in `/etc/yuruna/host-repair/`.
+Then remove `/etc/yuruna/host-refresh/`.
+If you added `-refresh-authority-file` or `-refresh-credential-file`,
+remove these flags. If the service does not accept a flag, it cannot start.
+Build or start the VM again with the new code.
+
+If the pool configuration contains `config.cycle.autoRefreshAfterStalls`,
+change the name to `automaticHostRepairStallThreshold`.
+Until you make this change, each runner shows a warning with the 2 keys.
+The runner keeps the value from the host.
 
 <a id="4207d71a-0022"></a>
 
@@ -956,17 +993,17 @@ host update with one log line that names the file.
 ```powershell
 # 1. On the operator's machine: create the key. The output ends with the
 #    command each host runs, carrying the public key line.
-pwsh test/lab/Set-HostRepairCredential.ps1 -NewUpdateSigningKey
+pwsh operate/lab/Set-HostRepairCredential.ps1 -NewUpdateSigningKey
 # Copy update-signing.key to the pool-control VM's /etc/yuruna/host-repair/,
 # owner-only, then restart the service.
 
 # 2. On each host: install the record. The URL is where its Diagnostics page sends
 #    a press made from another machine.
-pwsh test/lab/Set-HostRepairCredential.ps1 -InstallPoolControlRecord -PoolControlUrl http://<pool-control> -PublicKey yupk1.<...>
+pwsh operate/lab/Set-HostRepairCredential.ps1 -InstallPoolControlRecord -PoolControlUrl http://<pool-control> -PublicKey yupk1.<...>
 
 # Status; withdraw a host.
-pwsh test/lab/Set-HostRepairCredential.ps1
-pwsh test/lab/Set-HostRepairCredential.ps1 -RemovePoolControlRecord
+pwsh operate/lab/Set-HostRepairCredential.ps1
+pwsh operate/lab/Set-HostRepairCredential.ps1 -RemovePoolControlRecord
 ```
 
 A host that is also the operator's machine can use `-AuthorityDirectory <dir>` in place of
@@ -999,7 +1036,7 @@ reuses on every retry), and optionally `scope` (`restart`, the default, or `full
 the running cycle before it gives up with nothing changed) and `expectCommit` (7 to 40
 lowercase hex digits the checkout must reach). A key that names `drain` in any other
 spelling is refused with `pool.host_update_field_forbidden`: no request this service sends
-ends a running cycle. To end one, run `pwsh test/lab/Invoke-HostUpdate.ps1 -Drain now` in a
+ends a running cycle. To end one, run `pwsh operate/lab/Invoke-HostUpdate.ps1 -Drain now` in a
 shell on the host.
 
 This service first reads the host's own `GET /control/control-status`, and sends nothing
@@ -1032,19 +1069,22 @@ the host's status and reason -- never a credential, key or proof.
 **Default &mdash; on its own VM:**
 
 ```powershell
-pwsh test/service/Start-PoolControlVM.ps1 [-VMName yuruna-pool-control-service]
-# stop (and tear down the VM) with test/service/Stop-PoolControlVM.ps1
+pwsh operate/service/Start-PoolControlVM.ps1 [-VMName yuruna-pool-control-service]
+# stop (and tear down the VM) with operate/service/Stop-PoolControlVM.ps1
 ```
 
-Like Start-CacheVM / Start-StashVM, this brings the service up on a
-dedicated VM. `host/vmconfig/pool-control-service.base.user-data` seeds an Ubuntu guest
-that builds the daemon, installs pwsh + `powershell-yaml`, CIFS-mounts the pool NAS
-for the state dir, and runs it under systemd (`guest/ubuntu.server.26/ubuntu.server.26.pool-control-service.sh`).
-The per-hypervisor `guest.pool-control-service/New-GuestVM.ps1` (mirroring the stash VM chain)
-generates the seed with `/etc/yuruna/{globalization.env,pool.env,host.env,pool-nas.cifs.cred}` and a
-distinct guest username. **No `go` toolchain is needed on the host.** The
-Extension hosts row then points at the VM (beacon self-IP); deleting the VM
-clears it after the announce TTL.
+Like Start-CacheVM and Start-StashVM, this command starts the service in a separate VM.
+The file `framework/host/vmconfig/pool-control-service.base.user-data` prepares an Ubuntu
+guest. The guest builds the daemon, installs pwsh and `powershell-yaml` and mounts the
+pool NAS over CIFS for the state directory. It runs the daemon under systemd (see
+`framework/guest/ubuntu.server.26/ubuntu.server.26.pool-control-service.sh`).
+
+As for the stash VM, each hypervisor uses its own
+`guest.pool-control-service/New-GuestVM.ps1` to make the seed. The seed includes
+`/etc/yuruna/{globalization.env,pool.env,host.env,pool-nas.cifs.cred}` and a separate
+guest username. **The host does not need a `go` toolchain.** The Extension hosts row shows
+the VM address from the beacon. After VM deletion, the row disappears when the
+announcement TTL expires.
 
 After the VM boots, the launcher waits for the daemon to serve on `:80`
 (45 min by default, extending to at most twice that while SSH confirms
@@ -1062,13 +1102,13 @@ key and prints them, so a failed build shows you the reason instead of a dead UR
 **Host-side (proof / fallback):**
 
 ```powershell
-pwsh test/service/Start-PoolControlVM.ps1 -HostSideProof [-Port 8090] [-AggregatorUrl <url>]
-# UI at http://<host>:8090/ ; stop with test/service/Stop-PoolControlVM.ps1
+pwsh operate/service/Start-PoolControlVM.ps1 -HostSideProof [-Port 8090] [-AggregatorUrl <url>]
+# UI at http://<host>:8090/ ; stop with operate/service/Stop-PoolControlVM.ps1
 ```
 
 `-HostSideProof` builds + runs the daemon directly on this host instead of a VM.
 Needs `go` + `pwsh` on PATH and the framework checkout (the CLIs live at
-`<repo>/test/pool/*.ps1`).
+`<repo>/operate/pool/*.ps1`).
 
 <a id="4207d71a-0014"></a>
 
@@ -1242,11 +1282,10 @@ an access log), and the page exchanges it for a session on arrival. The prompt
 below is what you see when there is no proof to spend -- the page was opened by
 typing its address, or bookmarked, or the proof expired while the tab sat open.
 
-The board's **Unlock actions** prompt takes the rotating 6-character **Lab
-token** the Yuruna hosts dashboard already displays on its own tile -- the same
-code `test/lab/Register-LabHost.ps1` redeems to enroll a host. Read it off the tile,
-type it in, and that browser stays unlocked for a week. Nothing is provisioned
-or stored on the agent VM.
+Read the current 6-character code on the **Lab token** tile of the Yuruna hosts dashboard.
+Enter it at the **Unlock actions** prompt. The browser stays unlocked for one week. The
+code changes regularly. The script `operate/lab/Register-LabHost.ps1` uses the same code
+for host enrollment. This operation installs and stores nothing on the agent VM.
 
 The daemon does not judge the code itself: it forwards it to the aggregator's
 `POST /api/v1/lab-token` exchange, which owns the rotation. So an aggregator
@@ -1266,25 +1305,28 @@ routes answer `503` -- never an ungated write.
 ### Running it
 
 ```powershell
-pwsh test/service/Start-DownloadAgentVM.ps1 [-VMName yuruna-download-agent-service]
-# stop (and tear down the VM) with test/service/Stop-DownloadAgentVM.ps1
+pwsh operate/service/Start-DownloadAgentVM.ps1 [-VMName yuruna-download-agent-service]
+# stop (and tear down the VM) with operate/service/Stop-DownloadAgentVM.ps1
 ```
 
-Like the pool control service, the daemon is built **inside** the guest (no host
-`go` toolchain) from `host/vmconfig/download-agent-service.base.user-data` +
-`guest/ubuntu.server.26/ubuntu.server.26.download-agent-service.sh`, which
-CIFS-mounts the pool share at `/mnt/yuruna-pool` and the image storage at
-`/mnt/yuruna-images`. The launcher waits for the
-daemon to serve on `:80` (45 min by default, extending to at most twice that
-while SSH confirms cloud-init is running or has not started; override with
-`YURUNA_DOWNLOAD_AGENT_SERVICE_READY_TIMEOUT_SECONDS=<seconds>`) and pulls the
-in-guest build log and journal when the bring-up fails. A confirmed ongoing
-build ends the wait as nonfatal `StillBuilding`, with an inactive marker.
-`install/Invoke-YurunaSetup.ps1` runs the
-stop/start pair for you in a lab, or in a standalone host that states
-`downloadAgentService.enabled: true`, whenever storage is configured
-(`enabled: false` skips it in either mode), and never fails setup on it. Config keys:
-[test-config.md](test-config.md#42b11c32-0006).
+As for the pool control service, the guest builds the daemon. The host needs no `go`
+toolchain. The guest uses `framework/host/vmconfig/download-agent-service.base.user-data`
+and `framework/guest/ubuntu.server.26/ubuntu.server.26.download-agent-service.sh`. The
+script mounts the pool share at `/mnt/yuruna-pool` and image storage at
+`/mnt/yuruna-images` over CIFS.
+
+The launcher waits for a response from the daemon on `:80`. The default timeout is 45
+minutes. To change it, set
+`YURUNA_DOWNLOAD_AGENT_SERVICE_READY_TIMEOUT_SECONDS=<seconds>`. If SSH confirms that
+cloud-init is active or has not started, the launcher can wait up to twice the timeout.
+After a failure at startup, it gets the build log and journal from the guest. If the build
+is still active, the wait ends with the nonfatal result `StillBuilding` and an inactive
+marker.
+
+If storage is configured, `install/Invoke-YurunaSetup.ps1` stops and restarts the service
+in a lab. On a standalone host, `downloadAgentService.enabled: true` is also necessary. In
+either mode, `enabled: false` skips this operation. A service failure does not stop setup.
+See [test-config.md](test-config.md#42b11c32-0006) for configuration keys.
 
 <a id="4207d71a-001b"></a>
 
@@ -1302,8 +1344,9 @@ stop/start pair for you in a lab, or in a standalone host that states
 
 ## Advanced: two more optional `pools.yml` blocks
 
-These have no dedicated command yet -- author them directly in `pools.yml` (validate with
-`Test-PoolConfiguration.ps1`); see [`test/schemas/pools.schema.yml`](../test/schemas/pools.schema.yml):
+These settings have no dedicated command. Write them directly in `pools.yml`. Use
+`Test-PoolConfiguration.ps1` for validation. See
+[`framework/runner/schemas/pools.schema.yml`](../framework/runner/schemas/pools.schema.yml).
 
 - **`config.cycle`** -- override cycle knobs for the whole pool (e.g.
   `stepTimeoutSeconds`, `automaticRepair.enabled`); pool value wins over each host's config.
@@ -1319,10 +1362,13 @@ These have no dedicated command yet -- author them directly in `pools.yml` (vali
 
 ## Advanced: the canary ring
 
-Without it, every member of a pool installs the framework tip at its next cycle
-boundary, so a bad commit reaches the whole pool at once. A `canaryRing` block
-on the pool, authored in `pools.yml` like the blocks above, lets a few members try
-each tip first:
+Without a canary ring, each pool member installs the newest framework revision
+at the next cycle boundary. Thus, a defective revision can go to all members.
+
+To test a revision on selected members first, add `canaryRing` to the pool
+configuration in `pools.yml`. In `canaryMembers`, list the IDs of the
+selected members. Include each ID in `members` also.
+Set `requiredPasses` to the minimum number of satisfactory cycles.
 
 ```yaml
     canaryRing:
@@ -1331,20 +1377,22 @@ each tip first:
       requiredPasses: 2
 ```
 
-- **Canary members**, each also listed in `members`, keep installing the tip.
-- **Every other member** installs the newest framework revision with at least
-  `requiredPasses` valid canary passes: completed cycles on a canary member at that
-  revision that passed and skipped no planned guest. The pool aggregator counts
-  them from the cycle history it already polls (`/api/v1/framework-ring`).
-- A member that cannot reach the aggregator, or for which no revision qualifies
-  yet, **stays on the revision it has** and says why in its cycle output; it never
-  falls back to the tip. It never moves back either: a qualifying revision older
-  than the installed one changes nothing, and neither does one outside the
-  history of the upstream the host tracks.
-- An empty `canaryMembers` list freezes every member at its current revision.
-- A member learns its role from the configuration its previous cycle pulled, so a
-  change takes effect one cycle later; a host that has never pulled the pool
-  configuration runs its first cycle as a standalone host does.
+The members in the canary ring install the newest revision.
+The pool aggregator counts the cycles for each revision from the cycle history
+(`/api/v1/framework-ring`). A cycle must finish on a canary member and pass
+without a skip for a planned guest.
+
+Other members install the newest revision with a sufficient number of passes.
+If a host cannot reach the aggregator or no revision is ready, the host keeps
+its revision. The cycle output gives the cause.
+The host does not install an earlier revision or one that is not in the
+history of its upstream branch.
+
+If `canaryMembers` is empty, all members keep their revisions.
+Each member uses the configuration from its previous cycle.
+Thus, a change has an effect in the next cycle.
+Before a host first gets the pool configuration, it runs a cycle as a standalone host.
+
 - `Remove-PoolMembership.ps1`, `Remove-PoolHost.ps1` and `Move-PoolMembership.ps1`
   keep `canaryMembers` in step with `members`, and `Test-PoolConfiguration.ps1`
   reports a canary that is not a member.
@@ -1366,7 +1414,7 @@ then to standalone -- a pool never stops a host from testing.
   buttons, and the one-time internal authentication key setup that enables them from another machine.
 - [pool-storage.md](pool-storage.md) -- optional NAS replication of pool observability data
   (a separate, NAS-only feature).
-- [test/extension/pool-aggregator-service/README.md](../test/extension/pool-aggregator-service/README.md) --
+- [framework/runner/extension/pool-aggregator-service/README.md](../framework/runner/extension/pool-aggregator-service/README.md) --
   the read-only Yuruna hosts dashboard + pool aggregator.
 - [pool-dashboard.md](pool-dashboard.md) -- what each panel of the Yuruna hosts
   dashboard means, including the caching proxy row the triage recipe above starts from.
@@ -1378,6 +1426,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

@@ -3,7 +3,7 @@
 # Stash implementation notes
 
 These notes describe the constraints the stash service daemon
-(`test/extension/stash-service/server/`) is built around. The Go sources keep
+(`framework/runner/extension/stash-service/server/`) is built around. The Go sources keep
 short comments and point here for the longer explanation. The operator view of
 the service -- how to use it, its limits and its pages -- is the
 [stash guide](stash-guide.md).

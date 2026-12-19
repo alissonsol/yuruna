@@ -8,7 +8,7 @@ pluggable: three built-in providers ship today, each with a per-platform
 availability check and a private invocation backend.
 
 Provider registry lives in
-[`test/modules/Test.OcrEngine.psm1`](../test/modules/Test.OcrEngine.psm1).
+[`framework/runner/modules/Test.OcrEngine.psm1`](../framework/runner/modules/Test.OcrEngine.psm1).
 
 <a id="42607283-0002"></a>
 
@@ -40,7 +40,7 @@ order when `$env:YURUNA_OCR_ENGINES` is unset:
 
 Why ordering matters: the default combine mode is `Or` (see
 `Get-OcrCombineMode` in
-[`Test.OcrMatch.psm1`](../test/modules/Test.OcrMatch.psm1)), which
+[`Test.OcrMatch.psm1`](../framework/runner/modules/Test.OcrMatch.psm1)), which
 short-circuits on the first engine that finds the search pattern. The
 first engine listed is therefore the primary; later engines are
 fallbacks invoked only when the primary's text did not match.
@@ -97,15 +97,15 @@ their own comparisons, so a cached failure cannot hide a newly drawn prompt.
 
 ## The known-answer check at cycle start
 
-Before any guest depends on OCR, each runner cycle reads
-`test/fixtures/ocr/selftest.png` -- nine known words in DejaVu Sans Mono,
-black on white -- through every enabled provider (`Test-OcrKnownAnswer` in
-`Test.OcrEngine`). A provider passes when it reads at least 80% of the words,
-ignoring case. The presence of an engine is not enough: one that is installed
-but cannot read (a missing language pack, a crashing helper, a permission the
-host withdrew) returns empty text, and without this check every wait would
-time out as if the guest were slow and the failure would be filed against a
-guest and its repair.
+Before a guest uses OCR in each cycle, the runner tests all enabled providers. The
+function `Test-OcrKnownAnswer` in `Test.OcrEngine` uses
+`framework/runner/fixtures/ocr/selftest.png`. The image contains nine black words in
+DejaVu Sans Mono on a white background. Each provider must read at least 80% of the words
+correctly. The test ignores case.
+
+An installed engine can return empty text if a language pack is missing, a helper fails or
+the host removes a permission. Without this test, each wait could time out. The runner
+could then report a guest failure and start repairs.
 
 With the default `Or` combine mode the cycle stops only when no provider reads
 the frame, because a wait reads through any one of them; a provider that fails
@@ -229,7 +229,7 @@ Every neighboring mode drops text the harness depends on:
 1. Implement `Invoke-<Whatever>Ocr -ImagePath <path>` in a module or
    inline.
 2. Register at the bottom of
-   [`Test.OcrEngine.psm1`](../test/modules/Test.OcrEngine.psm1):
+   [`Test.OcrEngine.psm1`](../framework/runner/modules/Test.OcrEngine.psm1):
 
    ```powershell
    Register-OcrProvider -Name 'whatever' `
@@ -250,11 +250,10 @@ provider's `AvailabilityProbe` returns `$true`.
 
 The last-resort diagnostics path types a command at a console and reads back
 what OCR saw echoed, to judge whether the terminal is actually receiving
-keystrokes or a stuck key is mangling them. `Get-ConsoleEchoIntegrity`
-(`test/modules/Test.Diagnostic.psm1`) makes that judgment as a pure
-function -- given only the text that was typed and the text OCR read off the
-screen, with no screenshot, engine or host contact -- which is what makes its
-failure signature testable against captured samples with no VM in the loop.
+keystrokes or a stuck key is mangling them. `Get-ConsoleEchoIntegrity` in
+`framework/runner/modules/Test.Diagnostic.psm1` compares the command with the text from
+OCR. It needs no screenshot or connection to the engine or host. You can thus test the
+failure with saved samples without a VM.
 
 **The hard constraint is that OCR of a console is very noisy.** A correctly
 typed line came back from a real, healthy capture as
@@ -316,6 +315,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

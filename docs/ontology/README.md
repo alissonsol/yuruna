@@ -2,12 +2,14 @@
 
 # Yuruna ontology
 
-The Yuruna ontology is the English vocabulary of Yuruna for translation,
-discovery, and configuration diagnosis. It is one self-contained OWL 2 file
-with its own version IRI and namespaces. Only the current version is published:
-the next month's version replaces it. Every IRI carries the version, so a
-concept in one version is not the same resource as its namespace-twin in
-another, and a file loaded from an earlier version never merges with this one.
+The Yuruna ontology gives the English terms for translation, discovery
+and diagnosis of configuration problems. Each version has one OWL 2 file
+with its own version IRI and namespaces. Yuruna publishes only the current
+version. A new version replaces it each month.
+
+Each IRI includes the version. A name in one version identifies a different
+resource from the same name in another version. Thus, a reader can load
+both files and keep their resources separate.
 
 | Version | Status | Guide | Ontology file | Version IRI |
 | --- | --- | --- | --- | --- |
@@ -20,25 +22,34 @@ rdflib) and gives a runnable query.
 
 ## Diagrams
 
-The concepts of version 2026/12 are partitioned into namespaces under
-`https://yuruna.com/ontology/2026/12/`, one per area of computing. The base
-namespace `y:` holds the upper categories every area shares -- `y:Entity`, its
-kinds `y:SystemElement`, `y:InformationArtifact`, `y:Process`, and
-`y:Situation`, and the generic categories and relations under them -- and the
-annotation vocabulary. Seven namespaces hold the framework's concepts, and the
-`examples:` namespace holds the concepts of the example projects, which still
-descend from and relate to the framework's categories. A class belongs to one
-namespace; its parents and the ranges of its properties can be in another.
+Each area has a namespace under `https://yuruna.com/ontology/2026/12/`.
+The base namespace `y:` includes the annotations and the categories and
+relations that all areas use. Its top class is `y:Entity`.
+The main categories are `y:SystemElement`, `y:InformationArtifact`,
+`y:Process` and `y:Situation`.
 
-[OntoMermaid](https://github.com/floresbakker/OntoMermaid) drew these diagrams
-from the subclass axioms, object properties, and existential restrictions of
-the ontology. The overview below shows the base namespace, with the other
-namespaces' direct children of `y:Entity` as boxes. Each other namespace has a
-page of its own, or several for the largest: `network:` has a page per upper
-category, `software:` separates localization and documentation from delivery
-and configuration, and `examples:` has a page per example project. A class
-drawn on another page appears as a box, and every page stays within Mermaid's
-default limits of 500 edges and 50,000 characters.
+Seven namespaces contain the terms for the framework.
+The namespace `examples:` contains the terms for the example projects.
+These classes also use the categories and relations of the framework.
+Each class has one namespace. Its parent classes and the ranges of its
+properties can have other namespaces.
+
+[OntoMermaid](https://github.com/floresbakker/OntoMermaid) uses the
+subclass axioms, object properties and existential restrictions to draw
+the diagrams. The first diagram shows the base namespace. Its boxes show
+direct subclasses of `y:Entity` from other namespaces.
+
+Some viewers show only one of the 3 arrows from `y:Entity` to `y:Entity`.
+These arrows show the relations `y:dependsOn`, `y:hasPart` and `y:partOf`.
+Each relation can connect 2 different entities.
+
+Each other namespace has one or more pages. The `network:` namespace has
+one page for each main category. The `software:` namespace has one page for
+localization and documentation and one for delivery and configuration.
+The `examples:` namespace has one page for each project.
+
+A box identifies a class from another page. Each page stays within the
+Mermaid limits of 500 edges and 50,000 characters.
 
 ```mermaid
 %%{init: {"flowchart": {"useMaxWidth": 0}}}%%
@@ -87,6 +98,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna documentation](../README.md)

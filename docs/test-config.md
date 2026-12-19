@@ -5,7 +5,7 @@
 # Runner configuration
 
 The per-host runner reads `config/current/test.config.yml`. Run
-`pwsh test/Test-RunnerConfig.ps1` to create a missing copy from
+`pwsh operate/Test-RunnerConfig.ps1` to create a missing copy from
 `config/template/test.config.yml.template`, then edit the current file.
 The [configuration and vault layout](../config/README.md) describes the
 template, current, and previous directories.
@@ -47,18 +47,20 @@ An empty `repositories.mirror.url` derives the service base URL from the caching
 proxy address without rewriting the configuration. A populated URL must be an
 HTTP or HTTPS origin without credentials, a path, a query or a fragment.
 
-`repositories.mirror.verificationPublicKeys` is a list of single-line base64 DER
-SubjectPublicKeyInfo values for RSA keys of at least 3072 bits (at most 1 KiB of
-DER per key). It defaults to an empty list, which prevents mirror requests for
-host source updates. A mirror response and a pool overlay cannot enroll trust.
-Building this host's own proxy exports its public identity in
-`test/status/runtime/git-mirror-public-key.json` (or `YURUNA_RUNTIME_DIR`);
-setup enrolls that identity when binding the host to its own proxy. A lab join
-through `Sync-HostConfiguration.ps1` prints the previous and new fingerprints
-and requires confirmation; unattended joins pass `-AcceptMirrorKey` and
-`-NonInteractive`. The protected status editor and a local hand edit can also
-enroll keys. Rotation adds the new key, switches the proxy's vault signing key
-and rebuilds it, then removes the old enrolled key.
+`repositories.mirror.verificationPublicKeys` lists RSA public keys of at least 3072 bits.
+Each entry contains a single line of base64 DER SubjectPublicKeyInfo data (maximum 1 KiB
+of DER per key). The default empty list prevents mirror requests for host source updates.
+A mirror response and a pool overlay cannot register trusted keys.
+
+A local proxy build exports its public identity to
+`data/runtime/git-mirror-public-key.json` or the directory in `YURUNA_RUNTIME_DIR`. When
+setup connects the host to its own proxy, it registers this identity. For a lab join,
+`Sync-HostConfiguration.ps1` shows the previous and new fingerprints and asks for
+confirmation. For unattended joins, use `-AcceptMirrorKey` and `-NonInteractive`. The
+protected status editor and manual local changes also permit key registration.
+
+To rotate keys, register the new public key first. Change the signing key in the vault of
+the proxy. Rebuild the proxy. Then remove the old public key.
 
 `repositories.mirror.mirrorOnlyMaxAgeSeconds` defaults to 604800 (seven days),
 accepts 0 through 1209600, and bounds outage use from the last successful origin
@@ -68,20 +70,22 @@ mode after their own GitHub attempt failed, and past it they check GitHub
 directly. Zero disables outage use. A signed immutable pin and the installed
 revision checks still apply; this setting does not authorize a rollback.
 
-`vmStart.cachingProxyGitMirrorRefreshSeconds` defaults to 60 and accepts integer
-values from 10 through 3600. It is a seed-time setting: rebuild the proxy to apply
-a change, and check the effective interval at `/git-mirror/status.json`. The
-optional `github-mirror-token` and dedicated `github-mirror-signing-key` live in
-the proxy owner's vault, never in this configuration. Missing optional tokens
-keep public mirroring anonymous. An interactive
-`test/service/Start-CacheVM.ps1` offers a hidden GitHub token prompt
-and handles the token's vault mapping automatically. Enter keeps the stored
-token or anonymous access; entering a token requests a rebuild so the VM uses
-it. Automation skips the prompt and can apply a prepopulated vault token with
-`-ForceRebuild`. See [Git mirror setup](caching.md#upgrade-and-enrollment).
-`repositories.gitHubToken` supplies separate direct and guest fallback credentials.
-A failed signing-key vault read never mints a
-replacement key. Keep seed media private because it contains the worker's key.
+`vmStart.cachingProxyGitMirrorRefreshSeconds` accepts integers from 10 through 3600. The
+default is 60. To apply a change, rebuild the proxy. Read the interval in use at
+`/git-mirror/status.json`.
+
+The vault of the proxy owner contains the optional `github-mirror-token` and the dedicated
+`github-mirror-signing-key`. Keep these values out of this configuration. Without a token,
+the mirror uses anonymous access to public repositories. In interactive mode,
+`operate/service/Start-CacheVM.ps1` prompts for a GitHub token, hides the input and sets
+the vault mapping automatically. Press Enter to keep the stored token or anonymous access.
+A new token requests a rebuild so that the VM uses the token.
+
+Automation skips this prompt. Use `-ForceRebuild` to apply a stored token from the vault.
+See [Git mirror setup](caching.md#upgrade-and-enrollment). The setting
+`repositories.gitHubToken` gives separate credentials for direct access and guest
+fallback. A failed vault read does not generate a replacement signing key. Keep seed media
+private because it contains the worker key.
 
 <a id="42b11c32-0002"></a>
 
@@ -96,17 +100,16 @@ minutes/hours-to-seconds value conversions, and the `automaticRepair` nesting
 move -- run:
 
 ```
-pwsh tools/Convert-RunnerConfig.ps1
+pwsh framework/tools/Convert-RunnerConfig.ps1
 ```
 
 The tool holds the document lock, reports each change before writing, and
 archives the bytes it replaces under `config/previous/test.config.yml/`
 with the writer name `config-naming`. It skips an already-converted file and
 refuses to write when populated old and new values disagree. Equal values are
-consolidated, and blank replacements can be filled from the old value. The
-retired-key table is
-`test/modules/Test.ConfigNaming.psm1`; the rules behind the names are in
-[naming conventions](design/naming.md).
+consolidated, and blank replacements can be filled from the old value. The file
+`framework/runner/modules/Test.ConfigNaming.psm1` contains the table of obsolete keys. See
+[naming conventions](design/naming.md) for the rules.
 
 <a id="42b11c32-0003"></a>
 
@@ -150,7 +153,7 @@ custom path, the history directory is `<path>.previous/`.
 To inspect history and restore a named version:
 
 ```powershell
-Import-Module ./automation/Yuruna.Configuration.psm1
+Import-Module ./framework/automation/Yuruna.Configuration.psm1
 Get-YurunaConfigHistory -ID test-config
 Restore-YurunaConfigDocument -ID test-config -Version '<version file name>' -Writer 'operator-restore'
 ```
@@ -240,14 +243,14 @@ config editor can only offer a knob the file contains.
 The **download agent** VM (`yuruna-download-agent-service`) keeps guest
 media fresh on the [images tier](#42b11c32-0016) so hosts can reuse verified
 images. Its audit and service state stay on the pool tier. Start it using
-`install/Invoke-YurunaSetup.ps1` or `pwsh test/service/Start-DownloadAgentVM.ps1`. Operator
+`install/Invoke-YurunaSetup.ps1` or `pwsh operate/service/Start-DownloadAgentVM.ps1`. Operator
 guide: [download-agent.md](download-agent.md); the service section of
 [pool-admin.md](pool-admin.md#4207d71a-0016).
 
 | Key | Type | Meaning |
 |---|---|---|
 | `autoSeed` | bool | Pre-download the stable image families for the host platforms the pool aggregator reports, instead of waiting for a host to ask. Default `true`; `false` leaves the pool demand-driven and manual. |
-| `enabled` | bool | Master switch for the setup bring-up. `false` makes `install/Invoke-YurunaSetup.ps1` skip the agent's reset+start pair, so a re-run neither rebuilds nor starts it; `true` brings it up in either mode. An absent key, or the template's `null`, resolves by mode: a **lab** runs the agent (sharing images across the pool's hosts is its whole point), a **standalone** host does not -- its memory goes to the test guests instead. Running `test/service/Start-DownloadAgentVM.ps1` by hand still starts it -- asking for it explicitly overrides the setup default. |
+| `enabled` | bool | Master switch for the setup bring-up. `false` makes `install/Invoke-YurunaSetup.ps1` skip the agent's reset+start pair, so a re-run neither rebuilds nor starts it; `true` brings it up in either mode. An absent key, or the template's `null`, resolves by mode: a **lab** runs the agent (sharing images across the pool's hosts is its whole point), a **standalone** host does not -- its memory goes to the test guests instead. Running `operate/service/Start-DownloadAgentVM.ps1` by hand still starts it -- asking for it explicitly overrides the setup default. |
 | `freshnessSeconds` | int | How long an image stays fresh after its last successful **direct** origin check. Default `86400` (24 h). |
 | `prefetchLeadSeconds` | int | The scanner acts on an image whose freshness expires within this window, rather than waiting for it to go stale. Default `7200` (2 h). |
 | `scanIntervalSeconds` | int | How often the agent walks the pool looking for work. Default `900` (15 min). |
@@ -285,7 +288,7 @@ The Squid cache is **not** archived (rebuildable; left to Squid pools). The stas
 tier has no mode flag -- the stash service writes its files directly to its own share.
 
 > **`pool.networkReplicate` is retired.** It is ignored wherever it still appears,
-> and `pwsh test/Test-RunnerConfig.ps1` prints one advisory naming the replacement. A host
+> and `pwsh operate/Test-RunnerConfig.ps1` prints one advisory naming the replacement. A host
 > that had the three paths populated with `networkReplicate: false` -- the
 > pre-validation state this page used to recommend -- **starts archiving in copy mode
 > at upgrade**, and its next cache VM rebuild starts replicating the proxy's
@@ -412,13 +415,12 @@ accounts**, you set **two** passwords: one for `poolStorageSmbAccount` and one f
 (`vault/current/vault.yml`) is gitignored, plaintext, and
 persists across cycles.
 
-**Already done for local storage.** If the shares live on this machine and were
-created by `pwsh test/lab/New-LocalLabStorage.ps1`, both passwords are already
-generated, mapped to a `vaultKey`, and stored -- there is nothing to do here.
-The rest of this section is for a NAS or a separate file server, whose accounts
-and passwords are owned by that device.
+**Local storage.** If you used `pwsh operate/lab/New-LocalLabStorage.ps1` for local
+shares, no further action is necessary here. The command generated and stored the two
+passwords. It mapped each password to a `vaultKey`. The rest of this section applies to
+accounts and passwords on a NAS or separate file server.
 
-**Easiest (interactive):** run `pwsh test/Test-RunnerConfig.ps1` from a terminal. When
+**Easiest (interactive):** run `pwsh operate/Test-RunnerConfig.ps1` from a terminal. When
 the pool account has no usable credential, the validator asks for the
 `poolStorageSmbAccount` password (typed twice, not echoed), maps the `vaultKey` in
 `users.yml`, stores the password, and re-checks -- so the run ends with the gate
@@ -448,7 +450,7 @@ auto-generates a wrong password, then store the value. Do this for **both** user
    silently break the mount).
 2. Store each password under its vault key:
    ```powershell
-   Import-Module test/extension/authentication/default.psm1
+   Import-Module framework/runner/extension/authentication/default.psm1
    Set-Password -Username 'smb.yuruna-pool'  -NewPassword '<pool NAS password>'
    Set-Password -Username 'smb.yuruna-stash' -NewPassword '<stash NAS password>'
    ```
@@ -461,7 +463,7 @@ Caveat: if you forget to set one, `Get-Password` auto-generates a random passwor
 and that mount fails with bad credentials -- the recommended path above prevents
 that.
 
-Verify with `pwsh test/Test-RunnerConfig.ps1`. Beyond checking that mapped vault
+Verify with `pwsh operate/Test-RunnerConfig.ps1`. Beyond checking that mapped vault
 entries exist, when the server is reachable it **actively mounts `poolStorageMountPoint`
 and creates the per-host folder `<poolStorageMountPoint>/hosts/<hostID>`** -- so a wrong password,
 a share-name typo, missing Linux passwordless sudo, or a read-only share surfaces
@@ -573,14 +575,16 @@ cycle:
   automaticHostRepairStallThreshold: 0
 ```
 
-The number of completed cycles that must see the hypervisor stop answering
-before the outer runner repairs the host itself, instead of waiting for an
-operator to run `test/lab/Invoke-HostRepair.ps1`. `0` (the default) is off.
-The recommended opt-in is `2`; `1` is treated as `2`, because one timeout is not
-proof of a wedge. A value that is not a whole number of zero or more is read as
-`0`, with a warning after each completed cycle, and `Test-RunnerConfig.ps1` warns too. A pool's
-`config.cycle.automaticHostRepairStallThreshold` wins over this file, including `0`,
-which turns automatic repair off across the pool.
+This threshold counts completed cycles in which the hypervisor stops responding. At the
+threshold, the outer runner starts host repair automatically. For manual repair, the
+operator runs `operate/lab/Invoke-HostRepair.ps1`. The default `0` disables automatic
+repair. The recommended value to enable it is `2`. The runner treats `1` as `2` because a
+single timeout does not prove a permanent failure.
+
+For a negative value or a value other than an integer, the runner uses `0` and gives a
+warning after each completed cycle. The script `Test-RunnerConfig.ps1` also gives a
+warning. The pool setting `config.cycle.automaticHostRepairStallThreshold` has priority
+over this file. A pool value of `0` disables automatic repair across the pool.
 
 **No platform acts on it yet.** Automatic repair runs only on a platform that has
 passed a native qualification run, and none has: macOS reports
@@ -617,24 +621,29 @@ counts one reads the pool configuration again -- with pool sync on, the same bou
 fetch the cycle start does, rewriting `runtime/pool.state.json` -- so a pool
 override can take effect without waiting for the next cycle.
 
-**What happens at the threshold.** After the cycle that reached it, the resident
-runner re-reads the pool configuration, reserves the day's attempt, and runs
-`test/lab/Invoke-HostRepair.ps1` itself, synchronously, at the `restart` tier
-with the highest restart-tier rung this host has qualified as the ceiling. A
-paused, draining or unreadable pool means no attempt, and so does pool sync that
-is on but yields no pool record for this host (no configuration pulled or cached, or the
-host is not a member): the runner then cycles as a single host, but an unattended
-restart cannot tell a fleet that wants the host paused from one it cannot read.
-The repair re-probes first and changes nothing if the hypervisor answers by then.
-It never force-stops UTM or its helpers, never reclaims or restarts the runner
-that called it, and restores the service VMs it disrupted. The runner waits for
-it, at most about 16 minutes. On Linux and macOS the repair starts with Ctrl+C
-(SIGINT) ignored, so a Ctrl+C in the runner's terminal reaches only the runner,
-which acts on it after the repair returns; the processes the repair starts
-inherit the ignored Ctrl+C. On Windows a console Ctrl+C reaches the repair too.
-The runner counts the attempt a success only when the recorded result is for its
-own request, from an attempt that ended after the launch, with a responsive final
-probe and the runner reported parked.
+**At the threshold.** After the cycle, the resident runner reads the pool configuration
+again and reserves the daily attempt. It runs `operate/lab/Invoke-HostRepair.ps1` at the
+`restart` tier and waits for the result. The highest qualified restart level on this host
+sets the limit.
+
+The runner makes no attempt if the pool is paused, draining or unreadable. The same
+applies if pool sync is enabled but has no record for this host. For example, the host can
+have no downloaded or cached configuration, or it can be outside the pool. The runner then
+operates as a single host. An automatic restart cannot distinguish a requested pause from
+a failure to read the pool.
+
+The repair tests the hypervisor again. If it responds, the repair changes nothing. The
+repair never forces UTM or its helpers to stop. It never reclaims or restarts the runner
+that called it. It restores the service VMs that it interrupted. The runner waits up to
+approximately 16 minutes.
+
+On Linux and macOS, the repair and its child processes ignore Ctrl+C (SIGINT). Only the
+runner receives Ctrl+C in its terminal, and it responds after the repair ends. On Windows,
+the repair also receives a console Ctrl+C.
+
+For success, the recorded result must match the request from this runner. The attempt must
+end after the launch. The final probe must show a response, and the result must identify
+the runner as parked.
 
 **Budget.** At most one automatic attempt per UTC day; the day rolls over at
 00:00:00Z. The attempt is reserved in
@@ -798,7 +807,7 @@ Strict mode (the default) blocks the cycle when an active sequence references a
 logical username missing from `users.yml`, when corporate fields are
 half-populated (`sam` set without `domain`, etc.), or when a populated
 `vaultKey` does not exist in `vault.yml` -- so the dev path exercises the
-production AD-join path every cycle. `test/Test-RunnerConfig.ps1` validates the
+production AD-join path every cycle. `operate/Test-RunnerConfig.ps1` validates the
 mapping and reports each violation.
 
 ---
@@ -807,6 +816,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

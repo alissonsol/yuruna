@@ -90,11 +90,11 @@ VERSION      text eol=lf
 
 # Installed into .git/hooks and run by git on whatever platform the developer
 # is on. `#!/bin/sh` with a CR is `$'\r': command not found` on the first line.
-tools/githooks/*  text eol=lf
+framework/tools/githooks/*  text eol=lf
 
 # Marker files that keep an otherwise-empty directory in the tree.
-global/components/placeholder  text eol=lf
-global/workloads/placeholder   text eol=lf
+framework/deployment/components/placeholder  text eol=lf
+framework/deployment/workloads/placeholder   text eol=lf
 
 # Windows-only text formats -- must be CRLF.
 *.bat        text eol=crlf
@@ -147,5 +147,5 @@ global/workloads/placeholder   text eol=lf
 # --- REGION: SBOM
 # See https://yuruna.link/427fb0be-0001
 docs/sbom/** text eol=lf
-tools/Sync-Sbom.py text eol=lf
-tools/sbom_*.py text eol=lf
+framework/tools/Sync-Sbom.py text eol=lf
+framework/tools/sbom_*.py text eol=lf

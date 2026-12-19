@@ -1,10 +1,9 @@
-# yaml-language-server: $schema=../../test/schemas/extension-config.schema.yml
+# yaml-language-server: $schema=../../framework/runner/schemas/extension-config.schema.yml
 
-# Active provider for the pool-control-service extension. Single-provider area;
-# the Go daemon under test/extension/pool-control-service/server/ is
-# fetched + built inside the yuruna-pool-control-service VM by that VM's
-# cloud-init user-data, so the area's default.psm1 carries only the metadata
-# stub and the reachability preflight.
+# The pool-control-service extension has one provider. The
+# yuruna-pool-control-service VM uses cloud-init user-data to get and build the Go
+# daemon from framework/runner/extension/pool-control-service/server/. The
+# default.psm1 file contains only the metadata stub and a test for network access.
 active:
   - default
 service:

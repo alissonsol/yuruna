@@ -1,0 +1,607 @@
+{
+  "schema": "yuruna.catalog/v1",
+  "domain": "stash",
+  "locale": "pt-BR",
+  "messages": {
+    "stash.all": {
+      "sourceHash": "14eb534074da37b004d3ba86256ab233bad796f1bec0136f9d1f6275e9c87a95",
+      "message": "Tudo"
+    },
+    "stash.all_hosts": {
+      "sourceHash": "df5797aed5102602de071729e1760a91e048289658098c74db8c0ab7b38ceaa9",
+      "message": "Todas as máquinas"
+    },
+    "stash.all_types": {
+      "sourceHash": "16e75bdc8387641100afa36d68e207846610b1bae38bf0b80cd6006a7daad650",
+      "message": "Todos os tipos"
+    },
+    "stash.api_could_not_parse_form": {
+      "sourceHash": "befa35c94b3831d24de34e688a2d3ca83e214be0195a97adce8ebd6a42b51351",
+      "message": "não foi possível processar a forma"
+    },
+    "stash.api_invalid_host": {
+      "sourceHash": "a5f06c346eca4d030d41925491eae6bc8593a3977c9fc3769fce6837d1a266b2",
+      "message": "máquina inválida"
+    },
+    "stash.api_invalid_json_body": {
+      "sourceHash": "8a87953372803d7dc58d1f4618ae1eb8cdb6fd969b27330965c18de8af244500",
+      "message": "corpo JSON inválido"
+    },
+    "stash.api_invalid_stash_path": {
+      "sourceHash": "28963f8df325ce8db7bfa38c8948eafafb9846b2f0b74e7496923f43fb6d71f3",
+      "message": "caminho inválido do stash"
+    },
+    "stash.api_no_stashes_given": {
+      "sourceHash": "7cc3ac7924da39e05e88a83d2351c09bc2d49cc0f7e4e973732b42595c055f5c",
+      "message": "nenhum stash fornecido",
+      "origin": "machine"
+    },
+    "stash.api_not_an_archive": {
+      "sourceHash": "5c4a012df62ba8f9b1937c7b956af481baf03e0cf5fa759f946624b09fe27709",
+      "message": "não é um arquivo"
+    },
+    "stash.api_not_found": {
+      "sourceHash": "0aee99d636b2582319ff0a0915fa677be69d75b508d4d655f91f55861e0b3fc5",
+      "message": "não encontrado"
+    },
+    "stash.api_nothing_to_store_provide_text_or_files": {
+      "sourceHash": "b3a4e30192d59e4d4b942174d19660ee96079af60c0b14dc05c7ad90ddab372c",
+      "message": "nada para armazenar: fornecer texto ou arquivos"
+    },
+    "stash.api_open_artifact": {
+      "sourceHash": "0a3ce2e9896ab1e83653e6f8674289c020ad94fecdb91c07f1f00e5c003aecf3",
+      "message": "artefato aberto"
+    },
+    "stash.api_open_upload": {
+      "sourceHash": "d0eed0e2b832e915af6392a87c240a7051756b9e0be7f363cfbb9a2215635af8",
+      "message": "abrir o envio"
+    },
+    "stash.api_open_uploads": {
+      "sourceHash": "b154bfadee4940c65d81d2b68baf97822c752307778d0cada4631668856589eb",
+      "message": "abrir envios"
+    },
+    "stash.api_stash_not_found": {
+      "sourceHash": "04c8b9fedbc4bbdd5270ac62cecb09c58be17fb7c575c69414e3bdd38a6426ee",
+      "message": "stash não encontrado",
+      "origin": "machine"
+    },
+    "stash.api_stat_artifact": {
+      "sourceHash": "7397ee0b92aeda10249075af266ad87c3e3f9be3a957608cb46eb09d771b4b6a",
+      "message": "stat artefact"
+    },
+    "stash.api_too_many_files_in_one_upload": {
+      "sourceHash": "007cd839f5aa738a3cd0b2c9b25fc425f69379837d49605d6a2dd94cddbee786",
+      "message": "demasiados arquivos num só envio"
+    },
+    "stash.api_too_many_stashes_in_one_request": {
+      "sourceHash": "7221c787c33573be57c4390f9ebd2b4199bab903680df7a4345f3a4b8da2f830",
+      "message": "muitos itens do item do stash em um pedido",
+      "origin": "machine"
+    },
+    "stash.archive": {
+      "sourceHash": "17344e93d4452020454e7bf687ae82c82887db2660b906f920232ae8da1078ad",
+      "message": "Arquivo"
+    },
+    "stash.archive_contents": {
+      "sourceHash": "2e27692c3bf6f7cc04d9e50c49c63d5c0d75af95fb7a2ded852d567741d0885d",
+      "message": "Conteúdo do arquivo"
+    },
+    "stash.archive_value1_contents": {
+      "sourceHash": "9a005ec7a787367d4d58ba8ca50f084febe6d98c484ca8fb4e5330f5cd2ecf1c",
+      "message": "Arquivo ({value1}) -- conteúdo:"
+    },
+    "stash.audio": {
+      "sourceHash": "7e09b97410045004854027f9e9358149c83ab13daea89aa6ee262525e0919e88",
+      "message": "Áudio"
+    },
+    "stash.author_optional": {
+      "sourceHash": "371d575bae212ea339bff0c03c700ac60f300e1b3c18c27448590c24270897e2",
+      "message": "Autor (opcional)"
+    },
+    "stash.choose_at_least_one_file": {
+      "sourceHash": "217a97e38138ec841c4fd35f2b45201f4cd96a01d7eb6eae39db97798b9c40c8",
+      "message": "Escolha pelo menos um arquivo."
+    },
+    "stash.content": {
+      "sourceHash": "7a0b7385aa813d110a7b5f8248cedbeafd593b2fb7c04554e08eca376048254e",
+      "message": "Conteúdo"
+    },
+    "stash.could_not_be_checked": {
+      "sourceHash": "a787752771a8a4ea3df13c6a70235dab841f4539d3e8bb4ce7aa36cfad8d35ef",
+      "message": "não foi possível verificar"
+    },
+    "stash.could_not_list_archive_value1": {
+      "sourceHash": "57f5e6e3268a3dfe3909a3f5e377c1dee6bba30ab8db77d7c3d61ae5fc0b0e32",
+      "message": "Não foi possível listar o arquivo: {value1}"
+    },
+    "stash.could_not_load_text_http_value1": {
+      "sourceHash": "72c009c069386f98393b9ce0e725f20fdc12f9e7ff897191bcdd7b00acb675d7",
+      "message": "Não foi possível carregar o texto: HTTP {value1}"
+    },
+    "stash.could_not_load_text_value1": {
+      "sourceHash": "b75c145da39ec5a4e26f404836fc505396771f729b8aff156c61fe5a5c9f309b",
+      "message": "Não foi possível carregar o texto: {value1}"
+    },
+    "stash.create_failed_value1": {
+      "sourceHash": "21b4cca8a612ca8517fe06eec3a8bd32b9d79425d630b632adbe8c84e5954362",
+      "message": "Falha ao criar: {value1}"
+    },
+    "stash.create_stash": {
+      "sourceHash": "9f1b6e4a03834bfec8edce8048e4d498bfac2237052517cdb6d4c1aa89860dd5",
+      "message": "Criar item do stash",
+      "origin": "machine"
+    },
+    "stash.created": {
+      "sourceHash": "4a171c902d31c65db9adfafff6ae67ffab8fba4184b6d10ea50ce16cbbe830ca",
+      "message": "Criado"
+    },
+    "stash.delete": {
+      "sourceHash": "82557fdb1c5dd0fc27b5007a5aa5c18db274393be8922c4a7fdc2493d193598a",
+      "message": "Apagar"
+    },
+    "stash.delete_failed_for_value1_value2": {
+      "sourceHash": "05f5a0b541a35d1e592944066da2ba83a2082bd334d7407c547e86e8acd4dfdd",
+      "message": "Falha na remoção do {value1}: {value2}"
+    },
+    "stash.delete_failed_value1": {
+      "sourceHash": "df10a09650e231606997da187e3fb32db4495b23b0775abca9c182fd8b1f048d",
+      "message": "Falha na remoção: {value1}"
+    },
+    "stash.delete_is_locked_unlock_actions_with_the_lab_token_above_or_open_": {
+      "sourceHash": "ebcf85eeedc433e5e7792ffb15f263434b885ba0ae5c618ce86ebdfd62dbce16",
+      "message": "A exclusão está bloqueada. Desbloqueie as ações com o token do laboratório acima, ou abra esta página do painel de máquinas Yuruna, que o desbloqueia para você."
+    },
+    "stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu": {
+      "sourceHash": "f4bb0e54d5b496c056736a575b9e7e01069a19fdf2de8443295a48b6a152332b",
+      "message": "Excluir está indisponível: este serviço não tem agregador de grupo configurado, então nenhum token do laboratório ou link do painel pode ser verificado."
+    },
+    "stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu_9d79c432": {
+      "sourceHash": "488a8a2e15b23e8e8bb16263c86b219f4fc31008b15179e1630179a04c62a1e1",
+      "message": "Excluir não está disponível: este serviço não tem nenhum agregador de pool configurado, então nenhum token do Lab pode ser selecionado."
+    },
+    "stash.delete_selected": {
+      "sourceHash": "17f10c807cbb103fee373df704c4981fd7a9c9174d853d2a302598b15e12f441",
+      "message": "Apagar seleccionado"
+    },
+    "stash.delete_stash_value1": {
+      "sourceHash": "2a4230f4ed82f68710fde806466d47f5e9ecff9e711cae77315b45924814e458",
+      "message": "Excluir item do stash {value1}",
+      "origin": "machine"
+    },
+    "stash.delete_stash_value1_this_cannot_be_undone": {
+      "sourceHash": "9cd9e3d82cee0204e3fad51642f8d37cdc6ef2e5507b7cbe642c57f2d3f6f530",
+      "message": "Excluir item do stash {value1}? Esta ação não pode ser desfeita.",
+      "origin": "machine"
+    },
+    "stash.delete_stash_value1_value2_value3_this_cannot_be_undone": {
+      "sourceHash": "8258fb6315b573800c41352e64f8c98f0e5480fc4c8892164d9089e0bf2d9c42",
+      "message": "Excluir item do stash {value1} ({value2}, {value3})? Esta ação não pode ser desfeita.",
+      "origin": "machine"
+    },
+    "stash.delete_value1_this_cannot_be_undone": {
+      "sourceHash": "f82e15a9f961ebf1c0b274ae2a1f5fb043ba1726b1cb88b0c802c25996565530",
+      "message": "Apagar o {value1}? Isto não pode ser desfeito."
+    },
+    "stash.deleting": {
+      "sourceHash": "1afc49dcc9b90de4c7d9fdd70ab00c5535abdbfa590d8a3ad39b354a3ac15cf2",
+      "message": "A apagar..."
+    },
+    "stash.download": {
+      "sourceHash": "f3fa51c8e79ca3e20ca6699b7bb2e241f4eff2c2065f779a432c5bd00638f7e4",
+      "message": "Baixar"
+    },
+    "stash.error_value1": {
+      "sourceHash": "e9535ea3b33e8d411b3080385eb6278ddf13a37581c7b154916c7362fb1533ed",
+      "message": "Erro: {value1}"
+    },
+    "stash.file_s_multiple_files_are_grouped_into_one_zip": {
+      "sourceHash": "a188e302fa74c39ab755d3611509882b23d2da1b30d2cc3069f2a87996580cc7",
+      "message": "Arquivos -- vários arquivos são agrupados em um ZIP"
+    },
+    "stash.filter_by_content_type": {
+      "sourceHash": "76ed919fbc16215f8cf68a2005d716bb3ef72f5ae92366d48288932c3646ef77",
+      "message": "Filtrar por tipo de conteúdo"
+    },
+    "stash.filter_by_host": {
+      "sourceHash": "d5dd885e6e96ca1c17cbca7befb18f33ace784efe094b4017c3a0b9e04db39fd",
+      "message": "Filtro por máquina"
+    },
+    "stash.guide": {
+      "sourceHash": "aede9af359f67e1a2c54085ec906830ee5122b8e5c92638992ad6f80e4ec999e",
+      "message": "Guia"
+    },
+    "stash.host": {
+      "sourceHash": "feb62e0baa04ab0bc42740a4c6c7bf39da3d0d5d838401e8cbc21fa8cf26ae77",
+      "message": "Hospedeiro",
+      "origin": "machine"
+    },
+    "stash.if_unlocking_answers_that_the_code_could_not_be_checked_the_code_": {
+      "sourceHash": "9b6c715b87726d0ae329d5b20a2b368aa58ed486b46b0d5bfc7eba9af8df5107",
+      "message": "Se desbloquear respostas que o código não pôde ser verificado, o código não é o problema -- o agregador de pool que verifica se ele é inacessível, e você não pode desbloquear até que ele esteja de volta."
+    },
+    "stash.image": {
+      "sourceHash": "136ba4727f066c8c5e27471a007facdde8f667963080585c9cd4532dda262ed8",
+      "message": "Imagem"
+    },
+    "stash.incomplete_upload_partial_bytes_available_via_download": {
+      "sourceHash": "a7a20b0fca77b96326eed07d710b1f9a58e850dec191b6119fc821954b5791fb",
+      "message": "Envio incompleto -- bytes parciais disponíveis via Download."
+    },
+    "stash.ips": {
+      "sourceHash": "6b14699d39995f200f762918e0da5d07192a7f8d9e9cedbdae0544d45b4c9452",
+      "message": "IPs:"
+    },
+    "stash.lab_token": {
+      "sourceHash": "21055d64f0d229a96b4e032335b77429f7e179708d572da0c579e82b68973b15",
+      "message": "Token do laboratório"
+    },
+    "stash.listed_count": {
+      "sourceHash": "889494c6badd767a393948bfb70f8a66dbc5e2be46d60a52edfa982822833853",
+      "plural": {
+        "variants": {
+          "one": "{count} item do stash (mostrando {shown})",
+          "other": "{count} itens do stash (mostrando {shown})",
+          "many": "{count} itens do stash (mostrando {shown})"
+        }
+      },
+      "origin": "machine"
+    },
+    "stash.load_more": {
+      "sourceHash": "6ac6a852dc8ad3b05ffe868f8bafa9cf2058cad78654a073f70ddb041cfcc069",
+      "message": "Carregar mais"
+    },
+    "stash.loaded": {
+      "sourceHash": "166844fe0585e8c155e0704b67cc6e0e770804c9ecc53a1db6773d6a8f67c458",
+      "message": "Carregado:"
+    },
+    "stash.loading": {
+      "sourceHash": "cb89a1d887b99ee52090b3d9fc547239b83def60491e07f80e5ed180c9204b3b",
+      "message": "Carregando..."
+    },
+    "stash.local_host_name": {
+      "sourceHash": "6fb2d934d43b270ed16b15c40f9eca410c232524d0f63270945a744a62437292",
+      "message": "{host} (esta máquina)"
+    },
+    "stash.locked_unlock_actions_with_the_lab_token_above_or_open_this_page_": {
+      "sourceHash": "1b8f06ac6d8bd2002ac9e429efa4dbbb2290d8993b1dcdf28138ff14ccc2c523",
+      "message": "Bloqueado -- desbloqueie ações com o token do Lab acima, ou abra esta página do painel de máquinas Yuruna."
+    },
+    "stash.menu": {
+      "sourceHash": "3f41147480cfe5961badb41cb761299d964c646886bf14eb4b440cf59c79a640",
+      "message": "Menu"
+    },
+    "stash.name": {
+      "sourceHash": "6f6f0334af85bc72e7d90712a35f66202d931e34dd3e569a98b2165963dfd725",
+      "message": "Nome"
+    },
+    "stash.new_stash": {
+      "sourceHash": "784a44dcec7fcddba81e24d050fbe7cb9d050e05c8308c795d18e754ed7432b3",
+      "message": "Novo item do stash",
+      "origin": "machine"
+    },
+    "stash.new_stash_yuruna_stash": {
+      "sourceHash": "9ae3affa115d962c7aec18a2bc9592b94077a03d323b096a9c60f09397c76c01",
+      "message": "Novo item do stash — Stash do Yuruna",
+      "origin": "machine"
+    },
+    "stash.no_inline_preview_for_this_type_download_to_view": {
+      "sourceHash": "8538bb55bd42f6fef22eaa4630fe806eb1617771ba17ca3f5144d3e0aae86748",
+      "message": "Nenhuma antevisão em linha para este tipo (download to view)."
+    },
+    "stash.no_pool_aggregator_is_configured_so_no_lab_token_can_be_checked_a": {
+      "sourceHash": "f25bb356c2b3692b02d5301934ede409d7f34cecd6a7170b3f809b74f20b9b97",
+      "message": "Nenhum agregador de pool está configurado, então nenhum token do Lab pode ser selecionado e nada aqui pode ser excluído. Defina {command1} no servidor para habilitá-lo."
+    },
+    "stash.notes_txt": {
+      "sourceHash": "c2bd724203b9d453430889ecedb6359cc8128a6d545383cb5a191284bd546ce9",
+      "message": "notes.txt"
+    },
+    "stash.nothing_to_store_paste_some_content_first": {
+      "sourceHash": "ee0caa7d012a8832585d63335439590b477c954ec58e7bef1b7245625cd715d7",
+      "message": "Nada para armazenar -- cole algum conteúdo primeiro."
+    },
+    "stash.open_on_that_host": {
+      "sourceHash": "73ffec35c7e840ef4679628b25fda5a31552a136188824753fa40c715fa61899",
+      "message": "abrir nessa máquina"
+    },
+    "stash.open_pdf": {
+      "sourceHash": "29851ad5c2a667fe59fc02bd1f653e2d2f59aa26ff883e78cff0fbf1f674a633",
+      "message": "Abrir PDF"
+    },
+    "stash.other": {
+      "sourceHash": "3742d5f710d1f7eea4fa67b00b4e7382ff1a3dfd105f6db9b13803d7a79bc3f5",
+      "message": "Outros"
+    },
+    "stash.pages": {
+      "sourceHash": "cc7ac7fffc65229b00ea1e91e1852dc9d38593ea2a7706bc079634860f478057",
+      "message": "Páginas"
+    },
+    "stash.paste_content_here": {
+      "sourceHash": "22c13f5668aeaf5c15db3ff1b4b8b056ce0486576ab7aa22f1e64be82184ed27",
+      "message": "Colar o conteúdo aqui..."
+    },
+    "stash.paste_text": {
+      "sourceHash": "edeea1d654baebf4ef06debfea43869f060f3fceaca5d657a23bf0e5c031e135",
+      "message": "Colar o texto"
+    },
+    "stash.pause": {
+      "sourceHash": "34472d344439797f09537c534cb3920cfe799b2cc2a12c35dd0fbb759b2b2c34",
+      "message": "Pausa"
+    },
+    "stash.pdf": {
+      "sourceHash": "bbdf2783be20236af7638a4ff7df464eddaa4aed25f86b172bd42fb6920e0982",
+      "message": "PDF"
+    },
+    "stash.permalink": {
+      "sourceHash": "38d58e9e167fabc5c50cb9e35cc4eedaa42ebb492bab133c142223436068ce78",
+      "message": "Permalink"
+    },
+    "stash.preview_truncated_download_for_the_full_content": {
+      "sourceHash": "65b69419e8938feff01feb03ba2bf8191fd8112dc9348fa3598cb81c2df389e6",
+      "message": "Preview truncated -- Baixe para o conteúdo completo."
+    },
+    "stash.preview_unavailable_use_download_to_open_the_file": {
+      "sourceHash": "37cbf6c6b2df6afbb8fee61128b1f3307205ababb25cd7b20093f774907f90cc",
+      "message": "Antevisão não disponível. Use Download para abrir o arquivo."
+    },
+    "stash.received": {
+      "sourceHash": "7ccffaf688b73ffab4f36cdf1337bed8ec631f57bfbf3fb61de60a5878d9ae5e",
+      "message": "Recebido"
+    },
+    "stash.received_by_host": {
+      "sourceHash": "75e72aaa8fe455311dde63382e175b4fe936da230fe10540996f2a349bb552df",
+      "message": "Recebido pela máquina"
+    },
+    "stash.received_host": {
+      "sourceHash": "27eddcfcc828967f269c1a303682800888ec8b9804237ff7f5f0a173d919d5bb",
+      "message": "Recebido pela máquina {host}"
+    },
+    "stash.refresh": {
+      "sourceHash": "76423a9b36298348432438fd97333c27a0e2b919711d86c8490618e9793a14cb",
+      "message": "Actualizar"
+    },
+    "stash.rescan_the_stash_share_for_other_hosts_stashes": {
+      "sourceHash": "d987e9ef9e5321fe714872e1e165230c9839105d5f53c896bfaf02bafb7d91e1",
+      "message": "Verificar de novo o armazenamento do stash em busca de itens de outros hospedeiros",
+      "origin": "machine"
+    },
+    "stash.scp_path": {
+      "sourceHash": "eef93073eeac0d7507f5fcc35abb9a33aa9755a8337a462406bedfa0d2a1d1af",
+      "message": "Caminho SCP"
+    },
+    "stash.search_id_filename_user_path": {
+      "sourceHash": "24476a94690787a0bb51c1bb59a177ee9f937671ddb9f846631be9314a9d8f1f",
+      "message": "Procurar o ID, nome do arquivo, usuário, localização...",
+      "origin": "machine"
+    },
+    "stash.select_stash_value1": {
+      "sourceHash": "42102403cfd6ace48cd6fa3756ea79c4a9e207b9b5a9e84789a1b4bd6fb48cbb",
+      "message": "Selecionar item do stash {value1}",
+      "origin": "machine"
+    },
+    "stash.selection_count": {
+      "sourceHash": "4fcd7e55f54d47439db826f9e73d1e5dbf3755977b6834ac28acc067a13c75c8",
+      "plural": {
+        "variants": {
+          "one": "{count} item do stash",
+          "other": "{count} itens do stash",
+          "many": "{count} itens do stash"
+        }
+      },
+      "origin": "machine"
+    },
+    "stash.short_link": {
+      "sourceHash": "c81a07c3624a4f06a76564d72e2d7c98c0ae6f538d6b74b163027e127acf121b",
+      "message": "Ligação curta"
+    },
+    "stash.six_character_lab_token_from_the_dashboard": {
+      "sourceHash": "b32244a75a3fa6df6d0caf5fdf376ca91d946d5e3070ea7e2eace25aa3a69d61",
+      "message": "Token do laboratório de seis caracteres do painel"
+    },
+    "stash.size": {
+      "sourceHash": "4ec345c20e18cbbbeb124da69785fcb0d3b55e28dde0f30eb01efc8c82aec759",
+      "message": "Tamanho"
+    },
+    "stash.source": {
+      "sourceHash": "de047ca4b971363ee84635b859b2f1a7152383b8564fe09eb1e7d61a1b86dc29",
+      "message": "Origem"
+    },
+    "stash.stash": {
+      "sourceHash": "d6cf0497b11b2e4aa3d3528f89d2fb88775da0379f0bf11ff6e14cf0885cd304",
+      "message": "Item do stash",
+      "origin": "machine"
+    },
+    "stash.stash_not_found": {
+      "sourceHash": "00ccec9ca22c77236b3dc0ee30adffc9079ac65684884ae63af07384bb567f8b",
+      "message": "Item do stash não encontrado.",
+      "origin": "machine"
+    },
+    "stash.stash_text_preview": {
+      "sourceHash": "038195a9c3ca11b11e2eb2916499a7cf157031cf41ec4be6a258f0018e5bbec0",
+      "message": "Prévia do texto do item do stash",
+      "origin": "machine"
+    },
+    "stash.stash_yuruna_stash": {
+      "sourceHash": "c01e852aa94f3aca5865494964414f6d9516a66c700d5c9a7b0c2da412566e4a",
+      "message": "Item do stash — Stash do Yuruna",
+      "origin": "machine"
+    },
+    "stash.stashes": {
+      "sourceHash": "de7982a7bf5eb91024789315cd57f7715710d05c5b91469a5a113ecca1395059",
+      "message": "Itens do stash",
+      "origin": "machine"
+    },
+    "stash.stashes_yuruna_stash": {
+      "sourceHash": "492dc9e1a300e6d584046f955106d0be52eb769eb7f038a9ad67404e3a0a13f2",
+      "message": "Itens do stash — Stash do Yuruna",
+      "origin": "machine"
+    },
+    "stash.state_archive": {
+      "sourceHash": "5158620f6e6b1f5b29ad19ad3f15032eab9ffc823edcfdaeeaa27eb0e0022df8",
+      "message": "arquivo"
+    },
+    "stash.state_audio": {
+      "sourceHash": "1e846b6ce71cd265c43bfbe6034734e9f383a3411b4128d65066de8b97c15047",
+      "message": "áudio"
+    },
+    "stash.state_complete": {
+      "sourceHash": "96f1d1c6ddbea5245aecdc3d4f96cb7d128ed361d805655c8e7dde919cd4127d",
+      "message": "completo"
+    },
+    "stash.state_image": {
+      "sourceHash": "54d0e837f347c3f5f2b3c02473c049dac9384fed9e05066e380264e59fb8e97a",
+      "message": "imagem"
+    },
+    "stash.state_other": {
+      "sourceHash": "8d18dee7f95b9c48c986107d5ea1723b65671a1deaa4cc001fb2cbfb46213ac3",
+      "message": "outros"
+    },
+    "stash.state_partial": {
+      "sourceHash": "e6ee7c6c70f2afceda736394b6e851eff1af0def43e1d3582fa6a417816228fa",
+      "message": "parcial"
+    },
+    "stash.state_pdf": {
+      "sourceHash": "df7eda627300ef8675fe7c4ce66f91e30d90df07c74b1cc17184aeb711da5ccf",
+      "message": "pdf"
+    },
+    "stash.state_pending": {
+      "sourceHash": "217b9a29e3629f1ac7fc229ddb6693af99526e07a213b39ec8d982c8f50b4b23",
+      "message": "pendente"
+    },
+    "stash.state_text": {
+      "sourceHash": "11ed997b1468dc1de2b4cc468d918ab597043ce000e6baa3917b5a09552cf872",
+      "message": "texto"
+    },
+    "stash.state_truncated": {
+      "sourceHash": "3a5eed9983583497363bf7649ad2a575203e9443ed2dff9ae15429d45b46ecc1",
+      "message": "truncado"
+    },
+    "stash.state_video": {
+      "sourceHash": "74b5fba6a8462196c52e011b97d04a38cb727797b42e06791ad06a45596cf18a",
+      "message": "vídeo"
+    },
+    "stash.status": {
+      "sourceHash": "afbcbf6fdd46bc2c8140ef44c333f18ceb950d32aad27b9a115b4c1ee5ced8d7",
+      "message": "Estado"
+    },
+    "stash.still_receiving_no_preview_yet": {
+      "sourceHash": "09fa8c3d067928638211ab3746e8a1e6a14c847b0e00f215062e4cfe335be302",
+      "message": "Ainda a receber -- nenhuma previsão ainda."
+    },
+    "stash.text": {
+      "sourceHash": "6bc5064748b54d884c59ed3b406acf429f04efd37fea4e373f914e4fae283f5d",
+      "message": "Texto"
+    },
+    "stash.the_6_character_code_on_the_yuruna_hosts_dashboard_s_lab_token_ti": {
+      "sourceHash": "785e5f38c4a3b18e8a2cec8a43cd389f8d8dd13b883b5a8a1b364b88a0c4ff4f",
+      "message": "O código de 6 caracteres no painel do Yuruna hospeda o token do painel; ambos funcionam em maiúsculas ou minúsculas. Abrir esta página desse painel o desbloqueia sem o código. Precisava apenas excluir."
+    },
+    "stash.this_host": {
+      "sourceHash": "fe0987c8fae4d38cd96091144c7fb54626fe469cf2f775a47ab7a9e11ad92547",
+      "message": "esta máquina"
+    },
+    "stash.title_filename_optional": {
+      "sourceHash": "4c972116c55b008bf8b179821da036d2c147270b54161f44190f5119f3421229",
+      "message": "Título / nome do arquivo (opcional)"
+    },
+    "stash.truncated_at_the_100_mb_cap_download_serves_the_capped_artifact": {
+      "sourceHash": "06b0cecc37bcd1c0ce5b640c0d742d054da3b36c1a6c924719044580edcc13e0",
+      "message": "Truncado na tampa de 100 MB -- Download serve para o artefato capped."
+    },
+    "stash.type": {
+      "sourceHash": "294d3603c3df9b49f9244c2e32a6fd708b58f7fa76a9e0ca475df681c925b5d1",
+      "message": "Tipo"
+    },
+    "stash.unlock_actions": {
+      "sourceHash": "20a9f3c25390db072ff0686cdcf24de5bc22d990863ada9887f51c0ae951488c",
+      "message": "Desbloquear ações"
+    },
+    "stash.unlock_actions_to_delete": {
+      "sourceHash": "343720ce1bcbc74932b087c943c9d2b514f4cce192f6f65e9943834c704bff8d",
+      "message": "Desbloquear ações para excluir"
+    },
+    "stash.unnamed": {
+      "sourceHash": "c156e8c7017e8eb21e77b1a1f9b41c05f36673675878e495f87f083e87ebeace",
+      "message": "(sem nome)"
+    },
+    "stash.upload_file_s": {
+      "sourceHash": "4347cd95ffd48f07dd30271f73d124379fe7987b809c337ef842b4ca54a07a0d",
+      "message": "Enviar os arquivos"
+    },
+    "stash.upload_stash": {
+      "sourceHash": "3b215e6474db9ce6900b79ba895d6337406e1ecad47b488dbbdd8017d84249a1",
+      "message": "Enviar item do stash",
+      "origin": "machine"
+    },
+    "stash.user": {
+      "sourceHash": "2f57b64b7c8f59bbd2e792c373e75057f638783a79d04717821643654bab35b6",
+      "message": "Usuário"
+    },
+    "stash.value1_malformed_permalink": {
+      "sourceHash": "6b22c299bff9f8e7b54296a49f10649676ccf1715f557efbddff2ef12dda5aee",
+      "message": "{value1} (permalink malformado)"
+    },
+    "stash.value1_of_value2_could_not_be_deleted_value3": {
+      "sourceHash": "5a7c241228b030d244e47ead8489a21496b4d300809823b083c5cb57f26f0a31",
+      "message": "{value1} do {value2} não pôde ser excluído -- {value3}"
+    },
+    "stash.value1_pdf_preview": {
+      "sourceHash": "a7006fc62f5b3fc6a3c154616902dcd4721ea3fdbbeb4cfbaef57711229671fe",
+      "message": "{value1} (visualização em PDF)"
+    },
+    "stash.value1_yuruna_stash": {
+      "sourceHash": "4a0fad3512213b6099544ed5e63bbf5d9d027d3a9e8ef62967e3616d6ddb5c19",
+      "message": "{value1} -- Yuruna Stash",
+      "origin": "machine"
+    },
+    "stash.video": {
+      "sourceHash": "d1ebc7cfe75c0cf0a81abe1e9e2adbe00fbfe0c43ffcf6de05bfc9d08c1cdfd9",
+      "message": "Vídeo"
+    },
+    "stash.web": {
+      "sourceHash": "071149f99bda7a265644b7d658f2fef5701453c4b6a4e851dfdd7c0e67887cf3",
+      "message": "Web"
+    },
+    "stash.yuruna_stash": {
+      "sourceHash": "8843c05c1adf586484e594db482188125136e4f44d98d4bf4150838b3c6a676b",
+      "message": "Stash do Yuruna",
+      "origin": "machine"
+    },
+    "stash.yuruna_stash_service": {
+      "sourceHash": "fd31e7580a81b99906a781932c9cf9f6445388c7b2b182e5264363e1f4d6f7eb",
+      "message": "Serviço de stash do Yuruna",
+      "origin": "machine"
+    },
+    "stash.api_large_text_busy": {
+      "sourceHash": "f827c53c5ff13257322318a73883143f4e3a857d427f60b481af7f5336700d14",
+      "message": "outro texto grande está sendo armazenado; tente de novo em instantes"
+    },
+    "stash.api_uploads_busy": {
+      "sourceHash": "771ce9731c9f9a278e3ef342b1792ca0865677976a0a0941f358d809d69b68f1",
+      "message": "há envios demais sendo recebidos ao mesmo tempo; tente de novo em instantes"
+    },
+    "stash.api_search_failed": {
+      "sourceHash": "e2a9e7349dfeb7409306e7f76e025f99653f26f2cc9f8d00ddda67e19e9fac5d",
+      "message": "não foi possível pesquisar o índice de stashes; o log do serviço tem a causa"
+    },
+    "stash.api_resolve_failed": {
+      "sourceHash": "4625840c4197effa9f493794d976d5106e7cb24288ec7668306fda58eb2db03a",
+      "message": "não foi possível localizar o stash; o log do serviço tem a causa",
+      "origin": "machine"
+    },
+    "stash.api_open_archive_failed": {
+      "sourceHash": "b7ec0bb854806807618b489e5377bfc6049da6c1694596be0c07a9c6a3b514d8",
+      "message": "não foi possível abrir o arquivo compactado; o log do serviço tem a causa"
+    },
+    "stash.api_create_failed": {
+      "sourceHash": "2378220bb9a3968e702e1df8c6db591ab65172bb5752b41282c2578591c5c76d",
+      "message": "não foi possível armazenar o stash; o log do serviço tem a causa",
+      "origin": "machine"
+    },
+    "stash.api_delete_failed": {
+      "sourceHash": "42064e9cbf16474de758e758ce524bc595693bb302b7ba6b152a3f650fb8f23e",
+      "message": "não foi possível excluir o stash; o log do serviço tem a causa",
+      "origin": "machine"
+    }
+  }
+}

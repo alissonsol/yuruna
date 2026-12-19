@@ -11,6 +11,18 @@ workspaces, Kubernetes deployment across multiple clouds, and a VM-based
 test harness. Architecture and conventions: [Yuruna architecture](docs/architecture.md).
 See [configuration and vault files](config/README.md) for per-host settings and history.
 
+| Directory | Use |
+| --- | --- |
+| [`install/`](install/README.md) | Install Yuruna and prepare a new host. |
+| [`config/`](config/README.md) | Set the host configuration. |
+| `vault/` | Keep credentials for the host and the lab. |
+| [`operate/`](operate/README.md) | Run tests and manage labs, pools and services. |
+| `data/` | Find logs in `data/log/` and the current project in `data/work/project/`. |
+| [`docs/`](docs/operator.md) | Read the instructions for operators. |
+| [`framework/`](docs/architecture.md) | Find the modules and tools that the commands use. |
+
+Yuruna makes `data/` when necessary. Git ignores this directory.
+
 <a id="42913bde-0002"></a>
 
 ## Safestart
@@ -23,12 +35,15 @@ Read the online drafts of chapters [0](https://yuruna.link/book/2026/ch00) and [
 
 See the **Administrator Risk Warning** in the [Yuruna License](LICENSE.md).
 
-**1 -- Install the prerequisites.** Paste the one-liner for your OS from
-the [host installation scripts](install/README.md#remote-one-liners), or run the
-matching `install/` script yourself. It installs dependencies, clones
-the framework to `~/git/yuruna` (`%USERPROFILE%\git\yuruna` on
-Windows), and seeds `config/current/test.config.yml`. Reboot if it says RESTART
-REQUIRED, then run the rest from the `yuruna` folder.
+**1 -- Install the prerequisites.** Use the
+[installation command for your OS](install/README.md#remote-one-liners)
+or the applicable script in `install/`.
+The script installs the dependencies and clones the framework into
+`~/git/yuruna`. On Windows, the directory is `%USERPROFILE%\git\yuruna`.
+The script also prepares `config/current/test.config.yml`.
+
+If the script shows `RESTART REQUIRED`, restart the host.
+Run the next commands from the `yuruna` directory.
 
 **2 -- Configure the host.**
 
@@ -36,22 +51,24 @@ REQUIRED, then run the rest from the `yuruna` folder.
 pwsh install/Invoke-YurunaSetup.ps1
 ```
 
-One guided command ([details](install/README.md#guided-setup)): it
-turns off sleep and screen lock, sets up storage, builds the
-cache VM and stash VM, and ends on the `Test-RunnerConfig`
-validation gate. On Windows it relaunches itself elevated once.
+On Windows, [the setup script](install/README.md#guided-setup) starts
+again one time if it does not have administrator permissions.
+The new process has these permissions.
+For a standalone host, the script turns off sleep and the screen lock.
+It prepares storage before it builds the cache VM and the stash VM.
+At the end, `Test-RunnerConfig` does a check of the configuration.
 
 **3 -- Run your first test.**
 
 ```
-pwsh test/Start-TestRunner.ps1
+pwsh operate/Start-TestRunner.ps1
 ```
 
-Watch progress at `http://localhost:8080/status/`. Each cycle re-clones
-the sample project (`repositories.projectUrl` in the config) and runs
-the
-[Yuruna website example](https://github.com/alissonsol/yuruna-project/tree/main/example/website)
-sequences.
+You can see the progress at `http://localhost:8080/status/`.
+For each cycle, the runner makes a new clone of the example project.
+The setting `repositories.projectUrl` gives the project URL.
+The runner then runs the sequences for the
+[Yuruna website example](https://github.com/alissonsol/yuruna-project/tree/main/example/website).
 
 Language selection and translation: [Languages and localization](docs/globalization.md). Portuguese (Brazil): [translated documents](docs/pt-BR/index.md).
 
@@ -64,32 +81,32 @@ lab.
 
 ## Host / guest support
 
-- [macOS UTM](host/macos.utm/README.md) host
+- [macOS UTM](framework/host/macos.utm/README.md) host
   - guests:
-  [Amazon Linux 2023](host/macos.utm/guest.amazon.linux.2023/README.md) -
-  [macOS 26](host/macos.utm/guest.macos.26/README.md) -
-  [Ubuntu Server 24.04](host/macos.utm/guest.ubuntu.server.24/README.md) -
-  [Ubuntu Server 26.04](host/macos.utm/guest.ubuntu.server.26/README.md) -
-  [Windows 11](host/macos.utm/guest.windows.11/README.md)
-- [Windows Hyper-V](host/windows.hyper-v/README.md) host
+  [Amazon Linux 2023](framework/host/macos.utm/guest.amazon.linux.2023/README.md) -
+  [macOS 26](framework/host/macos.utm/guest.macos.26/README.md) -
+  [Ubuntu Server 24.04](framework/host/macos.utm/guest.ubuntu.server.24/README.md) -
+  [Ubuntu Server 26.04](framework/host/macos.utm/guest.ubuntu.server.26/README.md) -
+  [Windows 11](framework/host/macos.utm/guest.windows.11/README.md)
+- [Windows Hyper-V](framework/host/windows.hyper-v/README.md) host
   - guests:
-  [Amazon Linux 2023](host/windows.hyper-v/guest.amazon.linux.2023/README.md) -
-  [Ubuntu Server 24.04](host/windows.hyper-v/guest.ubuntu.server.24/README.md) -
-  [Ubuntu Server 26.04](host/windows.hyper-v/guest.ubuntu.server.26/README.md) -
-  [Windows 11](host/windows.hyper-v/guest.windows.11/README.md)
-- [Ubuntu KVM/libvirt](host/ubuntu.kvm/README.md) host
+  [Amazon Linux 2023](framework/host/windows.hyper-v/guest.amazon.linux.2023/README.md) -
+  [Ubuntu Server 24.04](framework/host/windows.hyper-v/guest.ubuntu.server.24/README.md) -
+  [Ubuntu Server 26.04](framework/host/windows.hyper-v/guest.ubuntu.server.26/README.md) -
+  [Windows 11](framework/host/windows.hyper-v/guest.windows.11/README.md)
+- [Ubuntu KVM/libvirt](framework/host/ubuntu.kvm/README.md) host
   - guests:
-  [Amazon Linux 2023](host/ubuntu.kvm/guest.amazon.linux.2023/README.md) -
-  [Ubuntu Server 24.04](host/ubuntu.kvm/guest.ubuntu.server.24/README.md) -
-  [Ubuntu Server 26.04](host/ubuntu.kvm/guest.ubuntu.server.26/README.md) -
-  [Windows 11](host/ubuntu.kvm/guest.windows.11/README.md)
+  [Amazon Linux 2023](framework/host/ubuntu.kvm/guest.amazon.linux.2023/README.md) -
+  [Ubuntu Server 24.04](framework/host/ubuntu.kvm/guest.ubuntu.server.24/README.md) -
+  [Ubuntu Server 26.04](framework/host/ubuntu.kvm/guest.ubuntu.server.26/README.md) -
+  [Windows 11](framework/host/ubuntu.kvm/guest.windows.11/README.md)
 
 After the guest OS is up, test workloads:
-  - [Amazon Linux 2023](guest/amazon.linux.2023/README.md)
-  - [macOS 26](guest/macos.26/README.md)
-  - [Ubuntu Server 24.04](guest/ubuntu.server.24/README.md)
-  - [Ubuntu Server 26.04](guest/ubuntu.server.26/README.md)
-  - [Windows 11](guest/windows.11/README.md)
+  - [Amazon Linux 2023](framework/guest/amazon.linux.2023/README.md)
+  - [macOS 26](framework/guest/macos.26/README.md)
+  - [Ubuntu Server 24.04](framework/guest/ubuntu.server.24/README.md)
+  - [Ubuntu Server 26.04](framework/guest/ubuntu.server.26/README.md)
+  - [Windows 11](framework/guest/windows.11/README.md)
 
 <a id="42913bde-0005"></a>
 
@@ -101,8 +118,8 @@ After the guest OS is up, test workloads:
 - [Single-host operator guide](docs/operator.md) and [lab operator guide](docs/lab-operator.md)
 - [Email for each failed cycle](docs/alerts.md) -- configure Grafana to email
   once per observed failed cycle
-- [Contributing](CONTRIBUTING.md) - [Contributors](CONTRIBUTING.md#contributors) - [Contributor opportunities](docs/opportunities.md)
-- [Changelog](CHANGELOG.md) - [Security policy](SECURITY.md) - [License](LICENSE.md)
+- [Contributing](.github/CONTRIBUTING.md) - [Contributors](.github/CONTRIBUTING.md#contributors) - [Contributor opportunities](docs/opportunities.md)
+- [Changelog](docs/CHANGELOG.md) - [Security policy](.github/SECURITY.md) - [License](LICENSE.md)
 
 **Cost warning**: Cloud resources incur charges. Always clean up
 [Yuruna Resources ...](docs/kubernetes.md#cleaning-up-cloud-resources) you're not using.
@@ -113,4 +130,4 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18

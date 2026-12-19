@@ -2,11 +2,10 @@
 
 # Host I/O registry
 
-Every sequence step that drives the guest GUI (keystrokes, text input,
-mouse clicks) goes through a thin dispatcher in
-[`Test.SequenceEngine.psm1`](../test/modules/Test.SequenceEngine.psm1), which
-looks up the current host's backend in a registry exported by
-[`test/modules/Test.HostIO.psm1`](../test/modules/Test.HostIO.psm1).
+[`Test.SequenceEngine.psm1`](../framework/runner/modules/Test.SequenceEngine.psm1)
+routes each guest GUI operation, including keystrokes, text input and mouse clicks.
+It gets the backend for the host from the registry in
+[`framework/runner/modules/Test.HostIO.psm1`](../framework/runner/modules/Test.HostIO.psm1).
 
 The registry pattern mirrors the OCR provider model
 ([OCR providers](ocr.md)) and seeds the
@@ -42,14 +41,15 @@ recurs across the workspace: [SequenceAction](test-sequences.md#428e4df6-0029)
 (verb registry), [Component registry login](authentication.md#component-registry-login)
 and [Host-condition registry](test-harness.md#host-condition-registry) (provider
 matrices), [Remediation dispatcher](failure-schema.md#remediation-dispatcher) (failure-class
-handlers). Four of the five share the
-[`New-YurunaRegistry`](../test/modules/Test.Registry.psm1) primitive
-and surface through `Get-YurunaRegistryDirectory` for autonomous
-tooling; the component-login credential-provider registry uses the same
-eviction-safe global-anchor pattern but is hand-rolled in
-[`automation/Yuruna.CredentialProvider.psm1`](../automation/Yuruna.CredentialProvider.psm1)
-(so it is not in `Get-YurunaRegistryDirectory`), which keeps it out of
-`test/`, where `New-YurunaRegistry` lives.
+handlers).
+
+Four registries use
+[`New-YurunaRegistry`](../framework/runner/modules/Test.Registry.psm1) and appear in
+`Get-YurunaRegistryDirectory` for automatic discovery. The registry for component
+login credentials also uses a global variable that survives module removal.
+[`framework/automation/Yuruna.CredentialProvider.psm1`](../framework/automation/Yuruna.CredentialProvider.psm1)
+implements it separately to avoid a dependency on `framework/runner/`. Thus,
+`Get-YurunaRegistryDirectory` omits this registry.
 
 <a id="4222e5f2-0004"></a>
 
@@ -176,33 +176,38 @@ restarted the VM. Clearing it changes nothing about how the next frame is
 captured, and the ring holds the run-up a failure is read against, so
 `Wait-ForText` never clears it to repair a feed.
 
-**The SSH driver is a parallel path, not another backend in this table.**
-`Test.Ssh.psm1` bypasses the GUI keystroke flow entirely: selected by
-`test.config.yml`'s `keystrokeMechanism` (`GUI`|`SSH`, case-insensitive,
-normalized uppercase by the validator), it drives a guest over SSH instead of
-through the registry above. A per-host ed25519 key pair lives under
-`test/status/ssh/` (runtime, gitignored) and is injected into each guest's
-cloud-init user-data via `SSH_AUTHORIZED_KEY_PLACEHOLDER`. Every SSH call site
-takes its host-key options from `Get-YurunaSshHostKeyOption`. For a named guest
-the host key is pinned per guest name: the first connection records the key the
-guest presents (`-o StrictHostKeyChecking=accept-new`) in that guest's own file
-under `test/status/ssh/known_hosts.d/`, keyed by `-o HostKeyAlias` on the name
-rather than the address, and every later connection must present the same key.
-A different responder at the guest's address -- a stale lease handed to another
-machine, another host's guest on a bridged network -- is refused with "Host key
-verification failed" instead of receiving the command, and the result names the
-pin file. Yuruna recreates guests and reuses their names, so the pin is
-forgotten wherever a guest is built (the runner's and the orchestrator's New-YurunaVM
-step, `Debug-TestSequence.ps1`, and the service VM builders); for a guest rebuilt
-by hand, `Reset-GuestHostKeyPin -VMName <name>` does the same. When
-`saveDiskSnapshot` renames a guest to its snapshot id, `Move-GuestHostKeyPin`
-moves the pin to the new name, replacing the one an earlier guest of that name
-left, and rewrites the host field because ssh may store it hashed. An address
-target carries no identity -- NAT addresses move between guests -- so it keeps
-unpinned checking: `-o StrictHostKeyChecking=no`, `-o UserKnownHostsFile=/dev/null`
-and `-o GlobalKnownHostsFile=/dev/null` (the third closes the trap where
-`ssh-keyscan` would otherwise still write into `/etc/ssh/ssh_known_hosts`).
-Microsoft's OpenSSH port accepts `/dev/null` verbatim.
+**The SSH driver works independently of the GUI registry.** Set `keystrokeMechanism`
+in `test.config.yml` to `GUI` or `SSH`. The validator accepts either case and
+converts the value to uppercase. With `SSH`, `Test.Ssh.psm1` controls the guest
+directly.
+
+Each host keeps an Ed25519 key pair in `data/ssh/`. Git ignores that directory. The
+guest receives the public key through `SSH_AUTHORIZED_KEY_PLACEHOLDER` in the
+cloud-init user-data. All SSH calls get their options for host keys from
+`Get-YurunaSshHostKeyOption`.
+
+For a named guest, the first connection records the host key with `-o
+StrictHostKeyChecking=accept-new`. Each guest has a file in
+`data/ssh/known_hosts.d/`. The option `-o HostKeyAlias` identifies the guest by name.
+Each subsequent connection must present the same key. A different guest can acquire
+the address through a stale lease or a bridged network. If the key differs, SSH
+refuses the command with "Host key verification failed" and the result identifies the
+pin file.
+
+Yuruna reuses guest names. The `New-YurunaVM` steps in the runner and orchestrator
+remove the previous pin when they build a guest. `Debug-TestSequence.ps1` and the
+builders for service VMs do the same. For a manual rebuild, run
+`Reset-GuestHostKeyPin -VMName <name>`.
+
+When `saveDiskSnapshot` renames a guest to its snapshot ID, `Move-GuestHostKeyPin`
+moves the pin to the new name. It replaces any existing pin for that name. It also
+rewrites the host field because SSH can store a hash of this field.
+
+NAT can assign the same address to different guests. Thus, an address alone cannot
+identify a guest. For these targets, SSH uses `-o StrictHostKeyChecking=no`, `-o
+UserKnownHostsFile=/dev/null` and `-o GlobalKnownHostsFile=/dev/null`. The third
+option prevents a write to `/etc/ssh/ssh_known_hosts` by `ssh-keyscan`. Microsoft
+OpenSSH accepts the literal path `/dev/null`.
 
 <a id="4222e5f2-0005"></a>
 
@@ -295,7 +300,7 @@ Each `Implementation` is a `param([hashtable]$a)` script block returning
 
 1. Implement the per-host backend functions (the keystroke delivery
    mechanism -- WMI / VNC / virsh / something new).
-2. Add a per-host module `test/modules/Test.HostIO.<NewHost>.psm1`
+2. Add a per-host module `framework/runner/modules/Test.HostIO.<NewHost>.psm1`
    owning its `Register-HostIOProvider` calls (mirror
    `Test.HostIO.HyperV.psm1` / `Test.HostIO.Utm.psm1` /
    `Test.HostIO.Kvm.psm1`), and add its `Import-Module` line to
@@ -320,7 +325,7 @@ Each `Implementation` is a `param([hashtable]$a)` script block returning
 2. Implement per supported host.
 3. Register each implementation.
 4. Register the verb in
-   [`Test.Action`](../test/modules/Test.Action.psm1)
+   [`Test.Action`](../framework/runner/modules/Test.Action.psm1)
    with its `-HostIORequirement` so the
    [capability gate](test-harness.md#42d38664-000f) refuses cycles on hosts
    without a backend.
@@ -358,7 +363,7 @@ later registrations without a store.
 
 ## Backend module layout
 
-[`Test.Transport.psm1`](../test/modules/Test.Transport.psm1) holds the
+[`Test.Transport.psm1`](../framework/runner/modules/Test.Transport.psm1) holds the
 per-host I/O backends consumed by the registry:
 
 - **Key code maps** -- `UTMKeyMap`, `MacCharKeyCodes`, `PS2ScanCodes`,
@@ -427,6 +432,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

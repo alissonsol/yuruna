@@ -31,26 +31,28 @@ used by [memory.md](memory.md), [definition.md](definition.md),
 
 ## All hosts (shared rationale)
 
-Installers move the tools they manage to the newest release each tool's own
-source offers, compare them with the floors in
-`automation/Yuruna.Requirement.yml`, and report remaining shortfalls without
-turning a completed installation into a hard failure. A floor is the oldest
-version the framework accepts, not a version to stay at. On Ubuntu an attended
-run without `--all-users` leaves a package that already meets its floor where it
-is and lists the newer release instead of installing it, so a run on a prepared
-host needs no `sudo`; `--all-users` and the host update move every tool as
-before. Each installer ends
-with a "Newer versions available" report: every managed tool whose source still
-offers a newer version, with the reason the run did not upgrade it, and
-`unknown` for a lookup that did not answer. The floor checks omit tools the
-installer cannot advance. Windows excludes its in-box curl, which Windows Update
-owns; a run under pwsh hands the PowerShell upgrade to a Windows PowerShell
-process that runs it after the installer exits and verifies the active version.
-Ubuntu's AMD platform preserves its ABI-bound system Python.
-macOS repairs PATH precedence and Homebrew copies in two passes before reporting
-remaining issues.
-See the [Ubuntu floor policy](https://yuruna.link/429fb30b-0035) and
-[macOS floor repair](https://yuruna.link/429fb30b-0029).
+Each installer tries to get the latest release of each tool from its source. It
+compares the installed versions with the minimum versions in
+`framework/automation/Yuruna.Requirement.yml`. The installer reports older versions
+but does not mark the installation as a failure. The checks do not include tools
+that the installer cannot update.
+
+On Ubuntu, an interactive installation without `--all-users` keeps each package that
+meets its minimum version. The installer lists available updates. Thus, a host that
+meets all requirements needs no `sudo`. With `--all-users` or a host update, the
+installer tries to update all tools.
+
+On Windows, Windows Update controls the system copy of curl. If the installer runs in
+pwsh, a Windows PowerShell process updates PowerShell after the installer stops. This
+process also checks the active version. On Ubuntu AMD, the installer keeps the system
+Python for ABI compatibility. On macOS, the installer makes two passes to correct
+PATH precedence and repair Homebrew copies.
+
+The report "Newer versions available" lists the tools that have newer
+versions. It gives the cause for each omitted update. If a source gives no response,
+the report shows `unknown`. See the [Ubuntu floor
+policy](https://yuruna.link/429fb30b-0035) and [macOS floor
+repair](https://yuruna.link/429fb30b-0029).
 
 <a id="429fb30b-0003"></a>
 
@@ -125,12 +127,14 @@ would stall waiting for GitHub credentials this run doesn't have.
 ### Release pinning + signed integrity
 
 `VERSION` (CalVer, `YYYY.MM.DD` or `YYYY.MM.DD.N` for a patch) is the source of truth for releases.
-At release time `tools/Update-YurunaReleaseManifest.ps1` regenerates
-`install/install.sha256`, signs it (`install/install.sha256.sig`, RSA-4096),
-runs the ASCII/no-BOM gate as a hard precondition, and bumps the one tag still
-hard-coded in a URL -- the README verified installation -- so the per-release
-work is just: bump `VERSION`, run the script, cut the tag. The installers carry
-no baked version; they read `VERSION` at install time.
+For each release, update `VERSION`. Run
+`framework/tools/Update-YurunaReleaseManifest.ps1`. Then create the tag. The
+installers read `VERSION` during installation.
+
+The script accepts only ASCII files without a byte order mark (BOM). It generates
+`install/install.sha256` and writes the RSA-4096 signature to
+`install/install.sha256.sig`. It also updates the tag in the URL for verified
+installation in the README.
 
 The clone DEFAULT stays on the moving `main` branch, so a normal install
 **auto-updates the framework every cycle**. The runner fetches the configured
@@ -163,7 +167,7 @@ on Windows PowerShell), then the hash, then run -- is documented in
 ### Tolerating a v-prefixed tag ref
 
 Canonical Yuruna release tags are **bare CalVer** (`YYYY.MM.DD`, no `v`), and
-the release tool (`tools/Update-YurunaReleaseManifest.ps1`) validates `VERSION` as
+the release tool (`framework/tools/Update-YurunaReleaseManifest.ps1`) validates `VERSION` as
 bare CalVer and refuses to create a `v`-variant. A human, a tool, or a
 `-YurunaBranch` / `YURUNA_BRANCH=` argument can still ask for the wrong form,
 and a `v`-prefixed ref fails to resolve when only the bare CalVer tag exists.
@@ -370,16 +374,14 @@ on `[System.IO.Directory]::Move` never applies.
 
 ### Checkout not held open
 
-The non-ff rescue below has to rename the checkout aside, and on Windows
-a directory cannot be renamed while any process holds a handle inside
-it -- most often a shell sitting inside the tree (its working directory
-pins it), or an editor or Explorer window with the folder open. That
-failure would otherwise surface only after the WinGet installs, the
-Hyper-V enable and the `test/status` backup -- minutes of waiting for a
-surprising "item is in use" abort. The Windows installer probes up front
-with the same operation the rescue uses -- a rename to the
-`<dir>.locktest` sibling -- and a pass renames straight back, so nothing
-is disrupted.
+If a fast-forward update fails, the installer must rename the checkout. On Windows,
+an open handle in that directory prevents the rename. A shell in the directory, an
+editor or an Explorer window can keep a handle open.
+
+The Windows installer first tries to rename the checkout to `<dir>.locktest` in the
+same parent directory. If the rename succeeds, the installer immediately restores the
+original name. This check detects an "item is in use" error before WinGet installs
+packages or Windows enables Hyper-V.
 
 Besides never copying (the probe renames through `Move-YurunaDirectory`;
 see [Directory rename that stays a rename](#directory-rename-that-stays-a-rename)),
@@ -481,36 +483,34 @@ clobber local edits. Otherwise the index is emptied and `git reset
 
 <a id="429fb30b-0012"></a>
 
-### Preserve test/status runtime state across clone-update
+### Keep runtime data when the installer updates the checkout
 
-Re-running the installer on a host that has been executing cycles
-must not lose the dashboard's history, per-cycle log transcripts, or
-the runtime-dir state (`status.json` with `history[]`,
-`runner.gating.json`, `runner.quarantine.json`, `runner.pid`, control
-flags). None of those are tracked by git -- per `.gitignore` every subdir
-under `test/status/` is gitignored as runtime state -- so the fetch,
-checkout, pull and renormalize steps leave them in place
-(`git rm -r --cached . && git reset --hard HEAD` only touches tracked
-files), and an update in place copies nothing.
+An update keeps the dashboard history, cycle logs and runtime files. The files in
+`data/runtime/` include `status.json` with `history[]`, `runner.gating.json`,
+`runner.quarantine.json`, `runner.pid` and control flags.
 
-Only a re-clone starts without them. When `git pull --ff-only` cannot
-fast-forward, the installer moves the checkout aside to
-`<dir>.backup.<stamp>`, clones fresh, and moves each state subdir from
-the moved checkout into the new one. The backup sits beside the clone,
-so each move is a rename on the same disk: it needs no free space and
-finishes at once, however large the cycle history is. git ignores the
-state subdirs, so the fresh clone has none of them; one that is there
-anyway is left alone rather than nested inside. A subdir that does not
-move is reported as an install issue and is still in the backup. A clone
-that cannot finish puts the moved checkout back, with its state inside.
+The `.gitignore` file tells Git to ignore `data/`. Git leaves this directory in place during
+fetch, checkout, pull and renormalization. The commands `git rm -r --cached . && git
+reset --hard HEAD` operate on tracked files. An update in the same checkout needs
+no copies of the runtime files.
 
-A re-clone carries the runtime subdirectories under `test/status/`, including
-cycle history, performance logs, captures, and generated SSH keys. It carries
-`host-data/` at the checkout root, including KVM disks and local SMB contents.
-A Git cleanup that removes ignored files also removes this data. A re-clone also
-carries `config/current/`, `config/previous/`, `vault/current/`, and
-`vault/previous/`. These directories hold the host's active settings,
-credentials, and previous versions. See [configuration and vault files](../config/README.md).
+A new clone starts without these files. If `git pull --ff-only` cannot advance the
+checkout, the installer renames the checkout to `<dir>.backup.<stamp>`. It creates a
+new clone and moves each runtime directory from the backup. The two directories are
+on the same disk. Each move is a rename, so the installer needs no space for a copy
+of the cycle history.
+
+If a destination is present or a move fails, the installer reports the problem. The
+directory stays in the backup. If the clone fails, the installer restores the
+original checkout with its runtime files.
+
+The installer moves the runtime directories in `data/` with the cycle history,
+performance logs, captures and generated SSH keys. It also moves the KVM disks and
+local SMB data. A Git cleanup that removes ignored files also removes this data.
+
+The installer also moves `config/current/`, `config/previous/`, `vault/current/` and
+`vault/previous/`. These directories contain the active host settings, credentials
+and previous versions. See [configuration and vault files](../config/README.md).
 
 <a id="429fb30b-0013"></a>
 
@@ -518,7 +518,7 @@ credentials, and previous versions. See [configuration and vault files](../confi
 
 An install is a return-to-baseline operation. Host service + runner
 processes are killed earlier (`stop_yuruna_processes` / `Stop-YurunaProcess`);
-their VMs are not. `test/Remove-TestVM.ps1` enumerates VMs matching
+their VMs are not. `operate/Remove-TestVM.ps1` enumerates VMs matching
 the `test-` prefix and stops + removes each. The `yuruna-caching-proxy-service`
 VM does NOT match this prefix and is preserved. Failure here is
 nonfatal -- a wedged hypervisor helper or locked image file on one VM
@@ -542,11 +542,11 @@ The entry points refuse to run as root, but refusing only stops the NEXT
 root run -- it does nothing about the machine a PREVIOUS one already
 changed, and that state is silent, durable, and reads as somebody else's
 bug. `install/Invoke-YurunaSetup.ps1` therefore sweeps for it through
-[`test/modules/Test.RootArtifact.psm1`](../test/modules/Test.RootArtifact.psm1).
+[`framework/runner/modules/Test.RootArtifact.psm1`](../framework/runner/modules/Test.RootArtifact.psm1).
 
 | Artifact | How it misleads |
 |---|---|
-| Files under `test/status` owned by root | The directories stay operator-writable, so creating a NEW file still works and only an overwrite of an existing one fails -- surfacing as a permission error from whatever code happened to touch it first, naming a runtime json file rather than the sudo run that made it. |
+| Files in `data/` or `framework/runner/status/` that belong to root | The operator can create a file in a directory with write access. An overwrite of a file that belongs to root can fail. The permission error identifies the JSON file. It does not identify the sudo command that created the file. |
 | A status or configuration service still listening as root | Its socket is invisible to an unprivileged `lsof`, so the port reads as "free but unreservable" and every later bring-up refuses on a port nothing appears to hold. |
 | Base images and VM bundles under root's home | The hypervisor runs as the operator and cannot reach them, so they are pure waste -- tens of GB of it. |
 | SMB mounts of the pool/stash shares under root's home | On macOS a second mount of a share the kernel already holds is refused with "File exists", which the mount path reports as a credential failure. |
@@ -579,38 +579,39 @@ its App Nap and last-window settings. macOS privacy grants remain manual.
 
 ### powershell-yaml install
 
-`powershell-yaml` is required by `Resolve-CyclePlan` and every YAML
-reader in the harness. pwsh 7 does NOT ship it, and `test/Invoke-ProjectCycle.ps1`
-preflight fails fast with "powershell-yaml is not installed" if the
-module is missing -- the friction of every fresh-host bootstrap. Each
-installer installs `powershell-yaml` at a pinned version (CurrentUser
-scope): it downloads that version's package from the PowerShell Gallery and
-refuses it unless its SHA-512 matches the hash the gallery publishes for it.
-Every installer and `Test.HostGit.psm1` carry the same pin, and
-`Test.HostGitInstall` keeps the copies equal.
-To update a pin, read the base64 SHA-512 in `PackageHash` from
-`https://www.powershellgallery.com/api/v2/Packages(Id='<name>',Version='<version>')`
-and compare it with the downloaded `.nupkg` before updating the version and
-hash in every copy. This keeps a changed package from silently replacing code
+The function `Resolve-CyclePlan` and all YAML readers in the test framework need
+`powershell-yaml`. PowerShell 7 does not include this module. Without it, the initial
+check in `operate/Invoke-ProjectCycle.ps1` stops with `powershell-yaml is not
+installed`.
+
+Each installer downloads a specified version from the PowerShell Gallery for the
+`CurrentUser` scope. The installer rejects a package if its SHA-512 hash differs from
+the value in the gallery. The installers and `Test.HostGit.psm1` specify the same
+version and hash. The test `Test.HostGitInstall` compares these values.
+
+To change the version, get the base64 SHA-512 value from `PackageHash` at
+`https://www.powershellgallery.com/api/v2/Packages(Id='<name>',Version='<version>')`.
+Compare it with the hash of the downloaded `.nupkg`. If the values agree, update the
+version and hash in each copy. This check prevents an unexpected change to the code
 that the runners import.
-`Install-PowerShellYamlIfMissing` (defined in
-[test/modules/Test.HostGit.psm1](../test/modules/Test.HostGit.psm1)
-and re-exported via `Test.HostContract`) is still called from
-`Enable-TestAutomation.ps1` as a safety net for manual-clone
-bootstraps.
+
+For manual clones, `Enable-TestAutomation.ps1` calls
+`Install-PowerShellYamlIfMissing`. The module
+[framework/runner/modules/Test.HostGit.psm1](../framework/runner/modules/Test.HostGit.psm1)
+defines this function. The module `Test.HostContract` also exports it.
 
 <a id="429fb30b-003b"></a>
 
 ### Pester install
 
-The host installers run [`tools/Install-TestModule.ps1`](../tools/Install-TestModule.ps1),
+The host installers run [`framework/tools/Install-TestModule.ps1`](../framework/tools/Install-TestModule.ps1),
 which installs the newest Pester **6.x** for the CurrentUser scope. The suite
 runner loads that line (see
 [Running the suites](test-harness.md#running-the-suites)), and the pre-commit
 test pass requires it on the host.
 
 The installer removes nothing. An older Pester left on the host is never
-selected: `tools/Invoke-TestSuite.ps1` and `tools/Invoke-SingleTestSuite.ps1` import
+selected: `framework/tools/Invoke-TestSuite.ps1` and `framework/tools/Invoke-SingleTestSuite.ps1` import
 the newest 6.x by its resolved path. A bare `Invoke-Pester` loads the newest
 installed copy, whichever line it is on, so run the suites through the runner.
 
@@ -940,9 +941,9 @@ reset function -- a bare `[int]` cast on values with the high bit set
 throws `OverflowException`.
 
 The corresponding reset action is re-exported by
-[test/modules/Test.HostContract.psm1](../test/modules/Test.HostContract.psm1)
+[framework/runner/modules/Test.HostContract.psm1](../framework/runner/modules/Test.HostContract.psm1)
 as `Set-WindowsHostConditionSet` (defined in `Test.HostCondition.Windows.psm1`), called by
-[host/windows.hyper-v/Enable-TestAutomation.ps1](../host/windows.hyper-v/Enable-TestAutomation.ps1).
+[framework/host/windows.hyper-v/Enable-TestAutomation.ps1](../framework/host/windows.hyper-v/Enable-TestAutomation.ps1).
 It writes 100% to all three sources and emits per-monitor status lines
 via `Write-Information`. The Enable-TestAutomation script sets
 `$InformationPreference = 'Continue'` so those messages surface to the
@@ -1055,7 +1056,7 @@ is left to the App Store's updates.
 
 ### Minimum versions are repaired, not reported
 
-`automation/Yuruna.Requirement.yml` holds the floor for every tool the
+`framework/automation/Yuruna.Requirement.yml` holds the floor for every tool the
 installer manages. The run checks the tools against it, repairs what is
 below, and checks again -- twice -- before anything reaches the closing
 summary. An operator asked to fix a version by hand at the end of an
@@ -1136,29 +1137,35 @@ to automate.
 
 ### sudo announcement + keepalive
 
-Every Yuruna script that needs elevation says so up front. The
-announcement and sudo's own password prompt are yellow, and the prompt
-says why root is needed and that it wants the login password of the
-account on this machine. Before it asks, the installer lists the steps it needs root for: always the host
-settings (`host/macos.utm/Enable-TestAutomation.ps1` needs root for the
-settings a cycle cannot start without, and only running it tells whether
-one is unmet), and Homebrew, UTM or the `utmctl` link when they are
-missing. It primes sudo a single time so the Homebrew installer and cask
-post-installs all reuse the same timestamp. Run on its own (by hand, from
-`install/Invoke-YurunaSetup.ps1` or in a host update's enable phase), the settings
-script reads each setting first and asks for the credential itself, once
-per process with every write it may make on screen, when the first one
-that needs root has to change, or when its sudoers entry is not in force
-(`sudo -n -l` lists the entry's two commands as `NOPASSWD` without a
-credential); on a credential it already holds it shows the same list
-before its first write. The clock sync is advisory and runs only on a
-held credential. Without `--all-users` it
-writes no `/usr/local/bin/utmctl` where a new login shell already finds
-the bundle's `utmctl`, as it does through the cask's link in Homebrew's
-`bin` once `/etc/paths.d/homebrew` puts that directory on every login
-`PATH`; `--all-users` and an unattended run write the link as before. A background keepalive
-re-runs `sudo -n true` every 30s so the timestamp does not expire
-mid-install while brew is running its own internal sudo calls.
+Each Yuruna script tells you when it needs root access. The message and the sudo
+password prompt are yellow. The message gives the reason for root access and
+identifies the local account. Enter the login password for this account.
+
+Before the prompt, the installer lists all possible operations with root access.
+The list always includes host settings. Only
+`framework/host/macos.utm/Enable-TestAutomation.ps1` can determine which settings it
+must change before a cycle can start. The list also includes Homebrew, UTM and the
+`utmctl` link if they are missing.
+
+The installer authenticates with sudo once. The Homebrew installer and cask scripts
+use the same timestamp. A background process runs `sudo -n true` every 30 seconds.
+This keeps the timestamp valid while Homebrew calls sudo.
+
+The settings script can also run separately, manually, from
+`install/Invoke-YurunaSetup.ps1` or during a host update. It reads each setting
+before a change. It requests a credential at the first necessary change that requires
+root access or if the sudoers rule is inactive. For an active rule, `sudo -n -l`
+lists the two commands as `NOPASSWD` without a credential.
+
+Each process asks only once and lists all possible changes. If the script has
+a credential, it shows the list before the first change. Clock synchronization is
+optional and needs an available credential.
+
+For an interactive run without `--all-users`, the script checks whether a new login
+shell finds the UTM copy of `utmctl`. If it does, the script skips the link at
+`/usr/local/bin/utmctl`. The file `/etc/paths.d/homebrew` adds the Homebrew `bin`
+directory to each login `PATH`. This makes the cask link available. With
+`--all-users` or in unattended mode, the script always writes the link.
 
 `|| true` in the keepalive is load-bearing: under `set -e` (top of
 file), a transient `sudo -n true` failure -- e.g. brief timestamp-lock
@@ -1384,43 +1391,45 @@ Microsoft source files are never touched.
 When refreshing the suite's fingerprint pin, `gpg --list-packets` on its
 `InRelease` file identifies the signing key.
 
-Those sources install `pwsh` when it is absent. A re-run also moves an
-installed PowerShell to the newest release its own source offers, so a
-host is not left on whatever release it first received. A `powershell`
-package from Microsoft's repository joins the apt package list, unless
-the operator holds it with `apt-mark hold` or apt cannot install the
-candidate a source offers; either one stays out of the list and is named
-in the closing report. Once the repo is on disk, snapd is asked to
-refresh a PowerShell snap. Microsoft's package, when apt left it older
-than GitHub's latest release (or than `PWSH_VERSION`, when set), moves
-through apt from the release `.deb`, then from Microsoft's apt sources.
-The latest release is whatever GitHub marks as latest, a new minor line
-included. An apt pin does not stop the release `.deb`; only `apt-mark
-hold` does. Each run also checks the files Microsoft's package installs
-under `/opt/microsoft/powershell/7` with `dpkg -V`: files there that no
-longer match what dpkg recorded -- a tarball unpacked over the package
-leaves them so -- are replaced through apt by a release `.deb`: the
-newest release's when the package is behind it, otherwise the one for the
-version `pwsh` answers. A file outside that tree does not count: on a
-minimized Ubuntu install dpkg's own `path-exclude` setting leaves out the
-package's manual page, and no reinstall restores it. A held package is
-named in the closing summary with `sudo apt-mark unhold powershell`
-instead. A
-tarball copy under `/opt/microsoft/powershell/7` is replaced by the
-verified tarball. Nothing is downgraded, a held package is left alone,
-and no tarball is unpacked over Microsoft's package, whose files share
-that directory. A pwsh from any other source is left alone and named in
-the closing report. Only then does the run read the PowerShell floor out
-of `automation/Yuruna.Requirement.yml` and raise the interpreter to it
-if it is still below: snapd is asked to refresh a PowerShell it owns
-first, so a host keeps the provenance its operator chose, and only a
-channel that cannot reach the floor falls through to the sources above.
-The host's own Microsoft apt repo is asked only when no package is
-installed, because the package list already asked it about an installed
-one, and nothing is installed when the release the repair would install
-(`PWSH_VERSION`, or GitHub's latest) is itself below the floor. None of
-these sources replaces a package the operator holds; the closing summary
-names it with `sudo apt-mark unhold powershell`.
+If `pwsh` is missing, the installer uses these sources to install it. On subsequent
+runs, it tries to update PowerShell from the original source. It adds the Microsoft
+`powershell` package to the apt list. If the operator uses `apt-mark hold` or apt
+cannot install the candidate, the installer omits the package and reports it. For a
+PowerShell snap, the installer requests an update through snapd after it gets the
+repository.
+
+The target version is `PWSH_VERSION` if set. Otherwise, the installer uses the latest
+release on GitHub, even if the minor version changes. If apt leaves an older
+Microsoft package, the installer tries the release `.deb` through apt and then the
+Microsoft apt sources. A version pin in apt permits the release `.deb`. Only
+`apt-mark hold` prevents this update.
+
+Each run uses `dpkg -V` to check the files of the Microsoft package in
+`/opt/microsoft/powershell/7`. For example, extraction of a tarball over this package
+can change these files. If a file differs from the dpkg record, apt reinstalls the
+package from a release `.deb`. For an older package, apt uses the latest release. For
+other packages, it uses the version that `pwsh` reports.
+
+The check does not include files outside this directory. On a minimal Ubuntu installation,
+the dpkg setting `path-exclude` can omit the manual page. A reinstall cannot restore
+this file.
+
+For a tarball installation in `/opt/microsoft/powershell/7`, the installer uses a
+verified tarball. It does not extract a tarball over the Microsoft package in this
+directory. It does not install an older version. For other sources, the installer keeps
+the current copy and identifies it in the report.
+
+The installer then reads the minimum version from
+`framework/automation/Yuruna.Requirement.yml`. If the version is still below the
+minimum, the installer tries to correct it. For a snap, it first requests an update
+through snapd to keep the source that the operator selected. It tries the other
+sources only if the snap channel cannot supply the minimum version.
+
+The installer checks the local Microsoft apt repository separately only if no package
+is installed. The apt list includes installed packages. If the target release
+is below the minimum, the installer skips the repair. All sources keep a held
+package. The report identifies the package and gives the command `sudo apt-mark
+unhold powershell`.
 
 Every source is judged by the version `pwsh` answers afterward, never by
 its exit status: apt exits 0 with "already the newest version" for a
@@ -1442,7 +1451,7 @@ On ordinary Ubuntu hosts, PowerShell's sources can lead the archive; the other
 managed tools reach the host through `apt`, whose ceiling is its Candidate.
 An LTS archive freezes upstream version numbers and backports fixes. Repeating
 `apt-get install` cannot advance an already-current package. Floors in
-`automation/Yuruna.Requirement.yml` therefore describe the selected supported
+`framework/automation/Yuruna.Requirement.yml` therefore describe the selected supported
 archive, rather than promising the latest upstream version. Security patch
 level is a separate question from the upstream number.
 
@@ -1511,7 +1520,7 @@ run that holds no credential reads the access list of `$HOME` instead
 (or its world-execute bit), which shows the grant without proving it, and
 says so in a warning.
 
-KVM images and disks live under `host-data` in the checkout.
+KVM images and disks live under `data` in the checkout.
 Ubuntu’s libvirt AppArmor profile blocks hidden home paths for those files.
 The KVM builders add the required search-only ACLs on the actual storage
 directories as they prepare them.
@@ -1587,6 +1596,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

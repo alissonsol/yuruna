@@ -1,0 +1,90 @@
+{
+  "schema": "yuruna.catalog/v1",
+  "domain": "parser",
+  "locale": "en-US",
+  "messages": {
+    "parser.squid_cache_recent_100_requests": {
+      "message": "Squid cache -- recent 100 requests",
+      "description": "The page shows this text from framework/runner/extension/caching-proxy-parser-service/parse.go. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "parser.pause_auto_refresh": {
+      "message": "Pause auto-refresh",
+      "description": "The page shows this text from framework/runner/extension/caching-proxy-parser-service/parse.go. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "parser.time": {
+      "message": "time",
+      "description": "The page shows this text from framework/runner/extension/caching-proxy-parser-service/parse.go. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "parser.client": {
+      "message": "client",
+      "description": "The page shows this text from framework/runner/extension/caching-proxy-parser-service/parse.go. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "parser.status": {
+      "message": "status",
+      "description": "The page shows this text from framework/runner/extension/caching-proxy-parser-service/parse.go. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "parser.bytes": {
+      "message": "bytes",
+      "description": "The page shows this text from framework/runner/extension/caching-proxy-parser-service/parse.go. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "parser.method": {
+      "message": "method",
+      "description": "The page shows this text from framework/runner/extension/caching-proxy-parser-service/parse.go. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "parser.url": {
+      "message": "url",
+      "description": "The page shows this text from framework/runner/extension/caching-proxy-parser-service/parse.go. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "parser.user_agent": {
+      "message": "user-agent",
+      "description": "The page shows this text from framework/runner/extension/caching-proxy-parser-service/parse.go. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "parser.refresh_failed": {
+      "message": "(refresh failed)",
+      "description": "The browser shows the operator this message from framework/runner/extension/caching-proxy-parser-service/parse.go. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "parser.refresh_failed_the_rows_below_are_from_the_last_successful_read": {
+      "message": "Refresh failed. The rows below are from the last successful read.",
+      "description": "The browser shows the operator this message from framework/runner/extension/caching-proxy-parser-service/parse.go. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "parser.resume_auto_refresh": {
+      "message": "Resume auto-refresh",
+      "description": "The browser shows the operator this message from framework/runner/extension/caching-proxy-parser-service/parse.go. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "parser.refreshed_rows": {
+      "description": "The count changes the message for the operator. Translate the full message for each count. Do not add a translated noun, plural suffix or sentence fragment.",
+      "lifecycle": "active",
+      "placeholders": {
+        "count": {
+          "type": "integer",
+          "trust": "internal",
+          "example": 3
+        },
+        "time": {
+          "type": "text",
+          "trust": "internal",
+          "example": "example"
+        }
+      },
+      "plural": {
+        "selector": "count",
+        "variants": {
+          "one": "({count} row, refreshed {time})",
+          "other": "({count} rows, refreshed {time})"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "schema": "yuruna.catalog/v1",
+  "domain": "notification",
+  "locale": "pt-BR",
+  "messages": {
+    "notification.all_delivery_failed": {
+      "sourceHash": "1b8caa4d8e8582e3d515c3a08431f2d4d7cef70ed355852439900e92c875cb64",
+      "message": "Notificação '{eventCode}': todas as tentativas de entrega do {attempted} falharam. Último erro: {detail}"
+    },
+    "notification.config_mapping_required": {
+      "sourceHash": "380a3d6e085bd90cc0606692c2142c7363d4f24f5aa84841bb04fd715920b1f9",
+      "message": "transports.yml não analisou para um mapeamento; tratando como vazio."
+    },
+    "notification.config_parse_failed": {
+      "sourceHash": "d578e715ee49936099ae2aa0b26e554a03dbd308c5a2d54204115e73da3228ac",
+      "message": "o processamento do transports.yml falhou: {detail}. Tratando como vazio."
+    },
+    "notification.delivered": {
+      "sourceHash": "d16da8b65138ab0c1eda3e790e5a8b83d693b4ae5e5f06decae1164c7f54b92e",
+      "message": "Notificação «{eventCode}» entregue ao {address}"
+    },
+    "notification.delivery_failed": {
+      "sourceHash": "615696378989b966f3ddf0d57d3c22441892da30a7a4f21594469f68351fbdd3",
+      "message": "Falha na entrega da notificação para '{eventCode}' -> {address}: {detail}"
+    },
+    "notification.failure_body": {
+      "sourceHash": "4a36e19765b76b23b43a39f0d397d40583c034376e565719179a331271c76863",
+      "message": "Yuruna Test Failure\n\nHost:     {host}\nMachine:  {machine}\nGuest:    {guest}\nStep:     {step}\nError:    {error}\nCycle start: {cycleStart}\nCommit:   {commit}\nTime:     {time}"
+    },
+    "notification.failure_subject": {
+      "sourceHash": "70886aef6f28f9854be5a6d94f38c0b1e694bc867a66fa39472985a5f4fe643b",
+      "message": "Teste de Yuruna: FAIL em {host} / {subject}"
+    },
+    "notification.resend_config_required": {
+      "sourceHash": "906926b6699f8a72ec18c29711b234dced37a8f3cc86b8652e1d00c5ae6fa32c",
+      "message": "transports.resend.apiKey e transports.resend. fromEmail são necessários."
+    },
+    "notification.unknown_transport": {
+      "sourceHash": "7c09654a72297db8cfbac2086ce02e04e32d5fdad3fec9978f553962cdc405be",
+      "message": "Transporte desconhecido '{transport}' para o evento '{eventCode}'."
+    }
+  }
+}

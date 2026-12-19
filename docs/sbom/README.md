@@ -73,16 +73,19 @@ inputs. This makes maintenance reproducible across Windows, macOS, and Ubuntu.
 Use Python 3.11 or newer and Git from a repository root:
 
 ```sh
-python tools/Sync-Sbom.py --update
-python tools/Sync-Sbom.py --check
+python framework/tools/Sync-Sbom.py --update
+python framework/tools/Sync-Sbom.py --check
 ```
 
-Use `python3` where that is the Python command. Each generator and collector is
-identical across the four repositories; `tools/sbom-policy.json` supplies the
-repository name, source URL, creator, creation date, and declared license.
-The canonical tool sources live in the framework's `tools/` folder. Copy all
-three Python files together when changing their implementation, and run
-`python -m unittest discover -s tools/tests -p 'test_sbom*.py'` in the framework.
+If necessary, use `python3` for the Python command.
+In Yuruna, `framework/tools/sbom-policy.json` gives the repository name,
+source URL, creator, creation date, and license.
+The other three repositories keep the same tools in `tools/`.
+
+If you change a generator or collector, copy all three Python files
+from `framework/tools/` to each repository.
+In Yuruna, run
+`python -m unittest discover -s framework/tools/tests -p 'test_sbom*.py'`.
 
 Only changed output is written. Before replacement, its old bytes are saved
 to the same filename with `.previous` appended. A newly created SBOM has no
@@ -110,7 +113,7 @@ misrepresented. Staging failure restores the previous output files.
 Enable the tracked hook in a clone with:
 
 ```sh
-git config core.hooksPath tools/githooks
+git config core.hooksPath framework/tools/githooks
 ```
 
 Hook activation is local Git configuration. Each clone needs this setting
@@ -122,8 +125,8 @@ and suite checks retain their behavior.
 For an explicit staged update:
 
 ```sh
-python tools/Sync-Sbom.py --update --staged --stage
-python tools/Sync-Sbom.py --check --staged
+python framework/tools/Sync-Sbom.py --update --staged --stage
+python framework/tools/Sync-Sbom.py --check --staged
 ```
 
 ---

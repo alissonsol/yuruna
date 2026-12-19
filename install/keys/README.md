@@ -34,7 +34,7 @@ recomputable: `openssl pkey -pubin -in yuruna-release-signing.pub.pem
 ## The private key
 
 The private key is **never** in the repo. It is held by the release owner and
-read by the release script (`tools/Update-YurunaReleaseManifest.ps1`) only at
+read by the release script (`framework/tools/Update-YurunaReleaseManifest.ps1`) only at
 release time, from a path/env the owner supplies.
 
 ## Rotation / refresh
@@ -55,6 +55,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../../README.md)

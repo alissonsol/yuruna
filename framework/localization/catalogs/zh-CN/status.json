@@ -1,0 +1,2322 @@
+{
+  "schema": "yuruna.catalog/v1",
+  "domain": "status",
+  "locale": "zh-CN",
+  "messages": {
+    "status.api_guest_channel_key_absent": {
+      "sourceHash": "89e1e8af6c2a96a2c74150a8bfd3901102403a1b9e1c807877893d97bfb257ba",
+      "message": "此主机尚无来宾通道密钥；密钥会在主机首次生成来宾种子时创建"
+    },
+    "status.api_query_invalid": {
+      "sourceHash": "9addf93af5a40ad149cb0957b2ac69f88f60a4094dd366752a02972af18f74ec",
+      "message": "无效的查询：{field} {reason}"
+    },
+    "status.runner_attempt_failed": {
+      "sourceHash": "2522657915d7f3328fdb9d80d4010043ec53b5eae88e225ae8007db0e48e9ab1",
+      "message": "运行器尝试失败：{failureClass}"
+    },
+    "status.runner_attempt_started": {
+      "sourceHash": "d6a2825db6728c6ed868da79066f240109eb55ac975f321fcc7b58afaacea2dc",
+      "message": "尝试开始时间：{startedAt}"
+    },
+    "status.runner_failure_record": {
+      "sourceHash": "3ce8d19929a644a345491f6db75edda7a9c2729a935d21115f6facf69162849a",
+      "message": "失败记录"
+    },
+    "status.runner_failure_transcript": {
+      "sourceHash": "7da91d4f68c7c6237aecfb06682c75fd6ae530a367fde878461cd5b0463004cd",
+      "message": "配置检查记录"
+    },
+    "status.runner_framework_commit": {
+      "sourceHash": "05214150535b72987a9440a454ec47043f01235669e57c1f807a0b5fb378331d",
+      "message": "框架提交：{commit}"
+    },
+    "status.runner_resident": {
+      "sourceHash": "0e990d6c7e5371fb6102955936c48e69c4cc94e61b1d7c9b3a8834d95e640344",
+      "message": "常驻运行器：提交 {commit}，启动于 {startedAt}。",
+      "origin": "machine"
+    },
+    "status.runner_resident_unreported": {
+      "sourceHash": "914235c114c1abb5bd36efd2f657453f32e52c34a36bf63caf62f0029561fa9a",
+      "message": "外层运行器尚未报告提交和启动时间。旧版运行器会在重启时报告这两项。",
+      "origin": "machine"
+    },
+    "status.true": {
+      "sourceHash": "b4d48c4e8fd100cf178c9ddd2b96969f133ddd91950137a9e979160131e6f2aa",
+      "message": "真"
+    },
+    "status.unavailable": {
+      "sourceHash": "b95d3ac36b89bae707f4980fd48d8362a1374ab887fbe42f8876bdd2b6f22871",
+      "message": "（不可用）"
+    },
+    "status.unknown": {
+      "sourceHash": "796be201972402dbfda38e40392ae48ca407b7051eca7fb44d9b3c5bf925e9dc",
+      "message": "（未知）"
+    },
+    "status.unnamed": {
+      "sourceHash": "b216059ed3b8bd151f255721f11fcaf617c2c1d84d9927d7dd8700e80eadd65a",
+      "message": "（未命名）"
+    },
+    "status.user_account": {
+      "sourceHash": "5d38596ceef727edc92aa9bdfa25d7212e5710600aea0e665f2ae7e1db187714",
+      "message": "用户账户："
+    },
+    "status.value1_returning_to_status_in_6_seconds": {
+      "sourceHash": "ea138b9f8b805f30c3fd47442010fb0cc6f2401aa2cea0ab3e78a1f660eef421",
+      "message": "{value1}。将在6秒后返回状态页面……"
+    },
+    "status.value1_work_value2": {
+      "sourceHash": "9a0aff87b6de0d9a4e6b61562237cf2b9964fb81eea28a731fae0d28d3d79871",
+      "message": "{value1}\n工作 · {value2}"
+    },
+    "status.value1_yuruna_status": {
+      "sourceHash": "57810e2df9e1a450416a2898f98f970b6ebc2019f3177414971720378b0a0e77",
+      "message": "{value1} — Yuruna状态"
+    },
+    "status.vm_name": {
+      "sourceHash": "031d902feefaaa811fb7a1c1f532c5977a77e3afe914854ff2f12e47a5525408",
+      "message": "虚拟机：{name}"
+    },
+    "status.working": {
+      "sourceHash": "6b7ae18d19f61b7ca7c47eea25be306391fce05adc2fc83a7b38a06bc0d17e14",
+      "message": "正在处理……"
+    },
+    "status.yuruna_host_status": {
+      "sourceHash": "6091a4c8dfa22d0cd167766a9fc24098ca4b39335bcde95839842be26d71cda7",
+      "message": "Yuruna宿主机状态"
+    },
+    "status.yuruna_status": {
+      "sourceHash": "531be1086956617d5a9686c704922263a8e8260403355bc535d4699e250ddb61",
+      "origin": "machine",
+      "message": "Yuruna状态"
+    },
+    "status.config_loading": {
+      "sourceHash": "3fd5dffed6a0384c7db2ba2d2175d12923a675b5045d8607bf7617eaba02288d",
+      "message": "正在加载…"
+    },
+    "status.config_type_array": {
+      "sourceHash": "fa1409cc6c5424a2251c49862a0b76b76210c8a2d84274aade17210465ec6289",
+      "message": "数组（{count}）"
+    },
+    "status.config_type_boolean": {
+      "sourceHash": "ecfd7a6392fa6155fa98e78bd4a7242055037927a1bc4e58ef4b96ce840b0527",
+      "message": "布尔值（{count}）"
+    },
+    "status.config_type_number": {
+      "sourceHash": "76b914bda247ef7bdc38b704cf00be482d002792e3eaf8f173ffc0cbd65db108",
+      "message": "数字（{count}）"
+    },
+    "status.config_type_object": {
+      "sourceHash": "a0e3f09dd07d197b6189f28a5aae2e1c1e3e1f1cc738701f4c909f97fdfd4157",
+      "message": "对象（{count}）"
+    },
+    "status.config_type_string": {
+      "sourceHash": "cdf9c8a31c2d3ec9e6b98969d1962faa41af3a3dc81a2cc50f2589f9f26b923d",
+      "message": "字符串（{count}）"
+    },
+    "status.control_host_token_missing": {
+      "sourceHash": "ceda81e14af232627e7f967d982425997184d5e367a80e2801e2864f3cbc6537",
+      "message": "此宿主机尚无内部身份验证密钥。"
+    },
+    "status.control_instructions": {
+      "sourceHash": "3b030a4a989876bf0bfcd49ac88028681d6d560ff28a9f9f213f75a5b7075775",
+      "message": "此宿主机仅接受来自宿主机本地浏览器（{address}）或通过Yuruna宿主机仪表板链接打开的浏览器的控制（该链接会授予短期控制证明）。要从其他计算机控制此宿主机，请通过仪表板打开；如果此宿主机从未注册，请使用仪表板“实验室令牌”卡片中的代码运行{command}。"
+    },
+    "status.control_proof_expired": {
+      "sourceHash": "64558d2f88ad78e9f444ff3a12d176823bd998d907f12e88bece2f2e9cbeda56",
+      "message": "此页面的控制证明已过期（证明有效期为15分钟）。"
+    },
+    "status.control_proof_expired_re_open_this_host_from_the_dashboard_link_b": {
+      "sourceHash": "f8b71b4ce0d3f634bfd292b5b63cd91d7300c39ad1f701021ec855b42155e6d0",
+      "message": "控制凭证已过期，请在保存前通过仪表板链接重新打开此宿主机。在此之前，所做的编辑会保留。"
+    },
+    "status.control_proof_expires_in_value1_s_save_soon_or_re_open_this_host_": {
+      "sourceHash": "240abc34acb4987c29f708affcb32f27449a160521ac5f4977b180cfc7fc48c4",
+      "message": "控制凭证将在{value1} s后过期，请尽快保存，或通过仪表板链接重新打开此宿主机以获取新凭证。"
+    },
+    "status.control_proof_invalid": {
+      "sourceHash": "0d71ad5731802ae6bd1d8dcc993ef71953b5cb5696529c9057ff5b5c6ae5444e",
+      "message": "此页面的控制证明在此处验证失败，此宿主机的内部身份验证密钥可能与实验室当前的密钥不同，请使用实验室令牌重新注册。"
+    },
+    "status.control_proof_missing": {
+      "sourceHash": "61193e9868bdd925bc1a0ad084bc89326677bf65a51bba3563e6ff6653896e1f",
+      "message": "打开此页面时未携带控制证明，因此未发送证明。"
+    },
+    "status.control_refused": {
+      "sourceHash": "b235043be7dcf33ec0676045312f28fee1ba052f148e28318d51573ba3e62a41",
+      "message": "控制请求被拒绝。"
+    },
+    "status.control_routes": {
+      "sourceHash": "6e47d39a8eb864ea11c4813d9ffb200c2073e87f22b1aac6dd73c8d76c65c098",
+      "message": "控制路由设置"
+    },
+    "status.control_this_host_has_no_lab_auth_token_so_remote_control_is_l_f0440f80": {
+      "sourceHash": "00d04656a2603c62dca929e4f56def5bce9540c563cb9140af51fba209ce83b0",
+      "message": "此宿主机没有内部身份验证密钥，因此远程控制仅限回环连接。请在宿主机上通过{address}打开此页面，或注册此宿主机：{command} <code from the dashboard’s Lab token tile>。参见{documentation}"
+    },
+    "status.control_verifier_unavailable": {
+      "sourceHash": "b88986874e6bd5c438c90b304a1f9e9b26270b5d8dbca07c84280b301a1cadd1",
+      "origin": "machine",
+      "message": "此宿主机的host service无法加载其令牌验证器（请检查宿主机上的data/runtime/server.err）。"
+    },
+    "status.could_not_check_the_cycle_folder_first": {
+      "sourceHash": "66a1b5d75a8e9ae7d70ebddd26aab7317fa262ee4a7b9ba25593a7aee6c8f272",
+      "message": "无法先检查周期文件夹。 "
+    },
+    "status.could_not_determine_runner_status_value1_save_and_start_cycle_any": {
+      "sourceHash": "d06493c315a42c5011ebe9646f092222d3a6831864435ea9acf721f728c9610b",
+      "message": "运行器状态未知（{value1}）。仍要保存并启动周期？每台虚拟机在移除前有约 30 秒的关机时间。多台虚拟机可能需要一两分钟，尤其是在 macOS/UTM 上。",
+      "origin": "machine"
+    },
+    "status.could_not_load_aggregates_value1": {
+      "sourceHash": "00a2a8d1e4e51f4bd50f79bebf505f13ef24b66ab392150496699e612a5b9a24",
+      "message": "无法加载汇总数据：{value1}"
+    },
+    "status.could_not_load_config_value1": {
+      "sourceHash": "97046005acd1c7d01102fba3e528eb11d5da4845ff506f47d8ac51d78c7d9cef",
+      "message": "无法加载配置：{value1}"
+    },
+    "status.could_not_load_test_status_refresh_to_retry": {
+      "sourceHash": "fe12ba52b6023ad568f6d7467b468b4b7ca344e70dc05384314e901913aa7fd4",
+      "message": "无法加载测试状态。请刷新以重试。"
+    },
+    "status.could_not_load_value1": {
+      "sourceHash": "f8496d6fbb8a3b72f2131b61db6c9281f432e8854fd78f45a843123db3b6fc5a",
+      "message": "无法加载：{value1}"
+    },
+    "status.could_not_serialize_value1": {
+      "sourceHash": "4216f1ad115b4d6cef0337c1f6a9fa3b3ef1d9abfb82e76fefb9be0fa58bc576",
+      "message": "无法序列化：{value1}"
+    },
+    "status.cycle": {
+      "sourceHash": "4641f9fc72fc41dc8bc83ca3d5bd438423ffacf38f7bc749bf207db6dda74bb2",
+      "message": "周期"
+    },
+    "status.cycle_duration": {
+      "sourceHash": "503bc5d76241836291610f8139f8bc9535a1bda7920100c37d6ab9c1a7d1b023",
+      "message": "耗时：{elapsed}"
+    },
+    "status.cycle_paused": {
+      "sourceHash": "2e718d4e03a915ba41f37acd0383fdfc8db90840b248f85f8cbd7d2290239d3d",
+      "message": "已暂停，等待继续。"
+    },
+    "status.cycle_performance": {
+      "sourceHash": "23b71d2403a59d5b7eb7d6e01c8899b46cca9eb9bdd173ba07103d678b94b245",
+      "message": "周期性能"
+    },
+    "status.cycle_resume_action": {
+      "sourceHash": "b9c75dac11d355f2c51777c38d161ef74cf67043478c57eea982476db032520f",
+      "message": "继续"
+    },
+    "status.cycle_resuming": {
+      "sourceHash": "76889a5357c4a962204071c9b8d0cfd0eececd3dbe0165019dd59c652df947f8",
+      "message": "正在继续…"
+    },
+    "status.cycle_running": {
+      "sourceHash": "ca7c5ee9ccdbc77112028c2c69c46b08ad8f99f10d9b7275b84e4b285c97352b",
+      "message": "{cycle}（仍在运行）"
+    },
+    "status.cycle_start_utc": {
+      "sourceHash": "df6b39cc9eb2623da5bcff7c4337da73f3e216018635eb8c79246a45d6e99d7b",
+      "message": "周期开始时间（UTC）"
+    },
+    "status.dashboards": {
+      "sourceHash": "71981b8cccc4b42837b347bfa208024026ebeedbf94f4aef8a48b94cb6379507",
+      "message": "仪表板"
+    },
+    "status.delete_item_value1": {
+      "sourceHash": "fc26f08d42e5d401931f7dfe03efa73d3197424406358f6a4b85484a3a48a4bf",
+      "message": "删除项目{value1}"
+    },
+    "status.diagnostics": {
+      "sourceHash": "cb9c5c98a474cd0a5046e0226c7223c0617d4a13a1f05a52a4d4dc8ac8c9eeb6",
+      "message": "诊断"
+    },
+    "status.diagnostics_yuruna": {
+      "sourceHash": "184aabdf0337580a64f5ef27e0e11b6f085beecdebd7aa8f8a0957365022012f",
+      "message": "诊断 — Yuruna"
+    },
+    "status.directory_column_modified_utc": {
+      "sourceHash": "f37d441ca975e0e9363deeed97da4b01e73b55cc85fca46975c856e4923141f1",
+      "message": "修改时间（UTC）"
+    },
+    "status.directory_column_name": {
+      "sourceHash": "9c3d15263ad664fd8cbd155c4bd7a678e3b3c82b88c10e925a109a8a333312da",
+      "message": "名称"
+    },
+    "status.directory_column_size": {
+      "sourceHash": "cc3dbfd0d4684034125f2ae43364ebc00ac4cd82b3915e54a7acfe51d4a1dcad",
+      "message": "大小"
+    },
+    "status.directory_contents_caption": {
+      "sourceHash": "ef12dbc4a4c5414839bc0eb4ed17e712070e4fd4ef1ec0747032e7379479b2d0",
+      "message": "{path}的内容"
+    },
+    "status.directory_index_title": {
+      "sourceHash": "df415b643f71e7d034197bf82e393e4708bb0fc6b83cd48ea9177a9d8784b885",
+      "message": "{path}的索引"
+    },
+    "status.directory_parent": {
+      "sourceHash": "b13cfdc3d53159ea3c3883418d71917c97c4b25e948b8c0f67fc07b5ac63eb7a",
+      "message": "上级目录"
+    },
+    "status.discard": {
+      "sourceHash": "200ec3cec1bf3fd50eb635a0b1a793e58a594886be3ecf1322f324f035c28888",
+      "message": "放弃"
+    },
+    "status.discard_unsaved_config_changes_and_return_to_status": {
+      "sourceHash": "d91fcc0d648b8bffc64f533b9de084b861d0268ae0ee5a3c5da3187e7184b239",
+      "message": "要放弃未保存的配置更改并返回状态页面吗？"
+    },
+    "status.download_the_archive": {
+      "sourceHash": "5f2a94bb442a9cfd3dca687d2b500e684954995cb91bde8beaa384f8fed14a4e",
+      "message": "下载归档文件"
+    },
+    "status.download_value1": {
+      "sourceHash": "7c00a75cb703ffe2df4aa90cba15b4cea99f1560c58d514c84705ab5f5a4af37",
+      "message": "下载{value1}"
+    },
+    "status.draft_emails_cannot_automatically_include_attachments_so_please_m": {
+      "sourceHash": "34dec32675e47f004bc7eb218d049f681914d7ffb9eaceb1264c2fe49889c5d1",
+      "message": "邮件草稿无法自动包含附件，请在发送前手动附上已下载的文件。"
+    },
+    "status.duration": {
+      "sourceHash": "4030f95eb8ff1a085ab8092cf110b90323683f6f13b018ef789f06d232e9eacd",
+      "message": "耗时"
+    },
+    "status.each_row_is_one_sequence_invocation_bars_show_elapsed_time_hover_": {
+      "sourceHash": "14ec79c909648a0434c34105b869ad8ff39138fc4b0541480893685c3ae4f992",
+      "message": "每行代表一次序列调用。条形显示耗时；将指针悬停其上可查看工作和重试详情。"
+    },
+    "status.elapsed_duration": {
+      "sourceHash": "a39b54cdaf09bd29c9475894c63ca4594ea84cb2a94bd008ac55557a612ed82f",
+      "message": "耗时：{duration}"
+    },
+    "status.a_cycle_is_currently_running_save_the_config_abort_the_running_cy": {
+      "sourceHash": "4b6fe2ed6be260d29f508e4674bc3470ad6676429dfe422fe36f5503382f153c",
+      "message": "保存配置、中止当前周期并启动新周期？每台虚拟机在移除前有约 30 秒的关机时间。多台虚拟机可能需要一两分钟，尤其是在 macOS/UTM 上。",
+      "origin": "machine"
+    },
+    "status.add_item": {
+      "sourceHash": "6bbb182861a8542425e62f73bfc7f066632d98534463888709a7c2660d08fde0",
+      "message": "+ 添加项"
+    },
+    "status.add_item_all_guests_added": {
+      "sourceHash": "52f8b969bacacf8a524f005e8b2416fe154da30eaac5389da8c6c275bb34c1de",
+      "message": "+ 添加项（已添加所有客户机）"
+    },
+    "status.aggregate_summary": {
+      "sourceHash": "a4a8a50c8d72c7198629f5eb888c1cbc06fce6c02465c6fac035cf93a72d5b37",
+      "plural": {
+        "variants": {
+          "other": "{count}个序列 · 每个序列最近{cycles}个周期 · 生成时间：{generated}"
+        }
+      }
+    },
+    "status.api_admission_unavailable": {
+      "sourceHash": "8d44e9a0c0885a41ee1cd95ad6743082d16106f7ea5a0f6f1aa06f962ce5d6a9",
+      "message": "宿主机无法记录请求（{reason}）"
+    },
+    "status.api_another_start_cycle_request_is_in_progress_3f51d139": {
+      "sourceHash": "c62beb538a23524407ddd9f720f9a0545c4bdda39c7c3a04df4b2f56e8d38981",
+      "message": "另一个启动周期请求正在处理中"
+    },
+    "status.api_authentication_extension_unavailable_2ece9896": {
+      "sourceHash": "48f3a29f2d71c9783b799c0cd286f46d90d58ddfbe83a0783319b6cedbe76997",
+      "message": "身份验证扩展不可用"
+    },
+    "status.api_body_must_be_a_json_object_831ab327": {
+      "sourceHash": "19800744be38c2c194252c8dd93fa067556df3f4b3284ea241b83a01466b6e33",
+      "message": "请求正文必须是JSON对象"
+    },
+    "status.api_could_not_pack_folder_detail_268ee848": {
+      "sourceHash": "d8eeea5aa89b03d227703e7dda66e3b6d55a3cd4701c0768655fd3cf4fe18a22",
+      "message": "无法打包{folder}：{detail}"
+    },
+    "status.api_could_not_read_body_aa31dc00": {
+      "sourceHash": "579aeb430401114fca5fe7262baa139d7dc72bf0912ad44cb1dbb36d36aa87e6",
+      "message": "无法读取请求正文"
+    },
+    "status.api_detail_caf3c2c2": {
+      "sourceHash": "faabe4b0ae73c93775e368e9584933389c0003b795ad1efa46119e279de57255",
+      "message": "{detail}"
+    },
+    "status.api_diagnostic_failed": {
+      "sourceHash": "b5c3123f4bd6a26efab8cbb5ce0ea661f03e1335d564aea88ce051d2966a9776",
+      "message": "运行Get-SystemDiagnostic.ps1时出错：{detail}"
+    },
+    "status.api_diagnostic_script_missing": {
+      "sourceHash": "af1427f939bf3560d6e917193ac6d0d213a19fbf7556ed7545d803a53c1a4ea4",
+      "message": "在{path}未找到Get-SystemDiagnostic.ps1"
+    },
+    "status.api_expected_diagnostics_folder_filename_5f581c78": {
+      "sourceHash": "cbaa8434d59e5360450017d3d85a1beff6ce1cd3f31f24b0dea0eb774c0788c2",
+      "message": "应使用/diagnostics/<folder>.../<filename>格式"
+    },
+    "status.api_failure_folder_not_found_runner_must_have_created_it_f_2d632e5e": {
+      "sourceHash": "fca9d22e3c771e4e214064b7d98e39dcf39d18773e4dc6579e6433f158996ba1",
+      "message": "未找到故障文件夹；运行程序必须先创建该文件夹"
+    },
+    "status.api_filename_must_match_system_diagnostic_id_txt_ec048334": {
+      "sourceHash": "60601a23bfd0579cec0a56e57751109b9c9f62c8c1be2f1312a140fb050aff4b",
+      "message": "文件名必须匹配*.system.diagnostic.<id>.txt"
+    },
+    "status.api_folder_segment_contains_traversal_or_backslash_0ada7fa5": {
+      "sourceHash": "d1d8526bce2afeede940b23ed34d726719b37082fda0fdfb80e8283e6f80d59f",
+      "message": "文件夹路径段包含路径遍历内容或反斜杠"
+    },
+    "status.api_forbidden_78342a09": {
+      "sourceHash": "7a37320718cf0e6fa17fe414289089b2a87639221bc14e6074c2008054630b03",
+      "message": "禁止访问"
+    },
+    "status.api_forbidden_deny_list_1c7d1cfa": {
+      "sourceHash": "5e0e83ff8d9b4b3d77f3bd2c572250552d0cc7447efd38e2b00e94dee7aa4981",
+      "message": "禁止访问（拒绝列表）",
+      "origin": "machine"
+    },
+    "status.api_forbidden_directory_listing_disabled_5d107f5b": {
+      "sourceHash": "66e97f2124ef626b3027bae27db0c77056322826ecb046a314da62a78c0239c2",
+      "message": "禁止访问（已禁用目录列表）"
+    },
+    "status.api_forbidden_missing_x_yuruna_request_header_cross_site_r_c47c4ea5": {
+      "sourceHash": "1a3056b1af6c43f2ae077c511d0ad197a1639ddbeb16ea0d8d146458b7bd74fb",
+      "message": "禁止访问：缺少X-Yuruna请求头（跨站请求防护）"
+    },
+    "status.api_host_repair_authorization_refused": {
+      "sourceHash": "df888ef8ea47f15940484b7f895ce2d49a7b6c45b0d6a960452199e1e00d20c0",
+      "message": "修复授权被拒绝（{reason}）"
+    },
+    "status.api_host_repair_busy": {
+      "sourceHash": "7766a90099ade3d9bcaf411e7d06eadeb5bfb5b1c711669fdade946377693a88",
+      "message": "另一个宿主机操作正在进行中"
+    },
+    "status.api_host_repair_request_closed": {
+      "sourceHash": "d236f932f4b4ea8c7e85095ba61e7d1327dcc3d6f0a149d8d42743477757d0e1",
+      "message": "此请求ID已关闭（{state}）"
+    },
+    "status.api_host_repair_request_conflict": {
+      "sourceHash": "5f2fa03fb73f41cf6916d3871c0ca4c2ec25096bfe8afe9be2199d909033532d",
+      "message": "此请求ID已用于不同的设置"
+    },
+    "status.api_host_repair_unavailable": {
+      "sourceHash": "0d38ed734712baa719996ee6f0129d48d487f52ed1cf5002676ed904999267c4",
+      "message": "此宿主机不支持宿主机修复（{reason}）"
+    },
+    "status.api_host_update_busy": {
+      "sourceHash": "70dcbc495ce5905866cf1b44a36c2b0f007dcbfcd3c1f0f5b5a9ea57d43ef98f",
+      "message": "此宿主机上正在进行宿主机更新"
+    },
+    "status.api_host_update_controller_absent": {
+      "sourceHash": "7c6a03c0ae2ee2dc7f3f4dd7ff528b9ca9c059b656bbb7320d9ff6fd1fdc23db",
+      "message": "此宿主机上没有正在运行的宿主机控制器；未排队任何请求"
+    },
+    "status.api_host_update_proof_missing": {
+      "sourceHash": "7cb0e544ecd131769d703dfcbd2670b4b1b1b400f31feefdc0b3b6b303564af5",
+      "origin": "machine",
+      "message": "来自其他机器的宿主机更新需要pool-control提供的更新证明；未加入任何队列"
+    },
+    "status.api_host_update_authorization_refused": {
+      "sourceHash": "3dd0c79364ce8bf3c21885612b21f1287698c5c9d74493d749eb370b71919a0a",
+      "origin": "machine",
+      "message": "宿主机更新授权被拒绝（{reason}）"
+    },
+    "status.api_host_update_scope_unavailable": {
+      "sourceHash": "a906c5e97247bd5c2bf750b8da411bd261732b5973438cceb334fb251b174b3e",
+      "message": "宿主机控制器不运行 {scope} 范围；未排队任何请求"
+    },
+    "status.api_internal_authentication_key_not_configured_on_this_hos_db3031f0": {
+      "sourceHash": "3ace86486596d942cb667aa5b7f67d954362e03eec92b4eb8d192394194b287a",
+      "message": "此宿主机未配置内部身份验证密钥"
+    },
+    "status.api_internal_error": {
+      "sourceHash": "bafa6cbd4e8b1ef7650b98d568e103846f79956ead992500b58d883148e118d6",
+      "message": "请求在宿主机上执行失败；请查看server.err"
+    },
+    "status.api_invalid_json_detail_c907dfc3": {
+      "sourceHash": "f907fbbe28f126a916cfed858e0ce3bb0d0b6614c2201fa23d75217f7855ef7c",
+      "message": "JSON无效：{detail}"
+    },
+    "status.api_invalid_upload_path_must_end_in_log_txt_json_err_crash_7020967c": {
+      "sourceHash": "9a7edd0629194aa033697fa0b54c207d6bf82dc373c6a261dbd364afc1029aa2",
+      "message": "上传路径无效（必须以.log/.txt/.json/.err/.crash/.tar结尾，不允许路径遍历）"
+    },
+    "status.api_listener_busy": {
+      "sourceHash": "d4e98c1a86c336529a31bb8aa74bb801a1ea66c84e6bde17b9a807d618117c22",
+      "message": "正在读取的请求正文过多；请稍后重试"
+    },
+    "status.api_listener_dependency_missing": {
+      "sourceHash": "3b47966220ccf9e3fb6465360e2c8f151e10b7aab4c4946c0f645aa1637daddc",
+      "message": "无法加载此路由所需的模块；请查看server.err"
+    },
+    "status.api_method_not_allowed_be4fb6a2": {
+      "sourceHash": "380ce790299116e5223b4c7fcf946045840fc61807a9b075000e24364258ac6d",
+      "message": "不允许使用此方法"
+    },
+    "status.api_method_not_allowed_post_the_checkpoint_body_85c8aecf": {
+      "sourceHash": "3d625c143aef21b785137871477b79ea46a16a27168657db4b9fdfdcaada9ec6",
+      "message": "不允许使用此方法；请使用POST提交检查点正文"
+    },
+    "status.api_method_not_allowed_post_the_dump_body_fa73866b": {
+      "sourceHash": "d734f1e40ca812b693a1dcc10119068393e55bc2dd80fcfdce483f0ac93ad4dd",
+      "message": "不允许使用此方法；请使用POST提交转储正文"
+    },
+    "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa": {
+      "sourceHash": "7e2b1cbca6bfacfd36eb3226316217e8b61e1503e812cf47dc608a5748ba3252",
+      "message": "无法解析缓存代理的证书颁发机构（CA）",
+      "origin": "machine"
+    },
+    "status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2": {
+      "sourceHash": "316810684df4b700f3a89eee6e3507e39019b1d1667ad99dea3de65f985861f3",
+      "message": "保留的日志历史记录中没有周期{cycle}。"
+    },
+    "status.api_no_cycle_results_folder_folder_on_this_host_51798923": {
+      "sourceHash": "6828313ce1773b130cbefc6559e962f18f8dd27843a7641860f311a3a81ab5ce",
+      "message": "此宿主机上没有周期结果文件夹{folder}。"
+    },
+    "status.api_no_stored_credential_for_that_user_on_this_host_3f8ab13b": {
+      "sourceHash": "69b97f17e4fcf0248b499b5119e8576ad9e9de5a213ee542c71f9c96500c66bd",
+      "message": "此宿主机上未存储该用户的凭据"
+    },
+    "status.api_not_a_cycle_results_archive_name_395b9777": {
+      "sourceHash": "da78f0145110e1a95197168681691bfc83c8c6572dbce5ce845ff3024e07d738",
+      "message": "不是周期结果归档文件名。"
+    },
+    "status.api_path_escapes_log_dir_355b2034": {
+      "sourceHash": "3a30ca9f930799ac50a48707962a87f2d87e1afce8bb339e288ba2e905edc1c1",
+      "message": "路径超出日志目录范围"
+    },
+    "status.api_path_escapes_log_root_13754cf8": {
+      "sourceHash": "4b3e722daee41a4000af8bfd6969ecf01c35f3387345053146aa39c27748000b",
+      "message": "路径超出日志根目录范围"
+    },
+    "status.api_payload_too_large_1_mb_350b49df": {
+      "sourceHash": "ccf91672348ed32ea22e492787040320a5283be8650ae5c14e9a722788137970",
+      "message": "载荷过大（>1 MB）"
+    },
+    "status.api_payload_too_large_256_kb_ad49d5cd": {
+      "sourceHash": "62db297b1f69276241120a4dc1c666f0803183709de225791bff66634ebc176a",
+      "message": "载荷过大（>256 KB）"
+    },
+    "status.api_payload_too_large_4_kb": {
+      "sourceHash": "c7d9803373f885454d7e1925cae0bbc99cdf2dc024e49669022a068d940af50d",
+      "message": "载荷过大（最大4 KB）"
+    },
+    "status.api_payload_too_large_4_mb_3455f869": {
+      "sourceHash": "091ffb1a0b5320d79a868735fac35b3f7e809b3a64bca832052ea43a54ce251d",
+      "message": "载荷过大（>4 MB）"
+    },
+    "status.api_payload_too_large_5_mb_ab90ca52": {
+      "sourceHash": "680d92852f2f6bcd5727163f1515ed4db6dbdcffaf5ef81b63bd77f97433d5c6",
+      "message": "载荷过大（>5 MB）"
+    },
+    "status.api_post_required_663cc07c": {
+      "sourceHash": "fbe96a764a0d541049ea74ea01379428de35d0eb58bbc11403ab3c65c2545db0",
+      "message": "必须使用POST"
+    },
+    "status.api_private_state_unavailable": {
+      "sourceHash": "26c5c5e70e3c1f1ccef05beb5005e447f05868c48a6c33e8cb1b21c0bffd632d",
+      "message": "宿主机的私有状态目录不可用（{reason}）"
+    },
+    "status.api_project_repo_not_present_on_host_885e6338": {
+      "sourceHash": "650e14502c4e967fe9dff58f9629b10c70666f87bfdb075ce7a3d837d6bd507d",
+      "message": "宿主机上不存在项目仓库"
+    },
+    "status.api_proof_mismatch_wrong_or_stale_internal_authentication__9dcc8f9b": {
+      "sourceHash": "3815d59f9e40c258db0d3b7a84ce895f2fb9c5fe8b586771f7575b4b8c53831a",
+      "message": "验证证明不匹配（内部身份验证密钥错误或已过期）"
+    },
+    "status.api_put_or_post_required_1f919659": {
+      "sourceHash": "5cbc8991a3d416ee5f0cfb20f2f7445d70eaaa7383c32f73dad1059906f14b1b",
+      "message": "必须使用PUT或POST"
+    },
+    "status.api_request_body_invalid": {
+      "sourceHash": "1f75377e4979c28e9379810868be8b0845e7b3b5ff847a90d737fb495ec17d00",
+      "message": "请求正文无效：{reason}（{field}）"
+    },
+    "status.api_request_body_timeout": {
+      "sourceHash": "3807be21640a3c31faa17875264da936f08924a8f84821400fd31404b10303be",
+      "message": "请求正文未在2秒内到达"
+    },
+    "status.api_runner_script_missing": {
+      "sourceHash": "1bea9ff3f1a50d2b3cc4118c8a985319ddc2f584749d6cd27809dc24901ac42d",
+      "message": "在{path}未找到Start-TestRunner.ps1"
+    },
+    "status.api_test_config_yml_not_found_3b38d785": {
+      "sourceHash": "1105c81c88985bb2057b78df5b6102f8cc159c44c8bfb99a19634ba4458cee13",
+      "message": "未找到test.config.yml"
+    },
+    "status.api_test_configservicesync_test_config_could_not_be_loaded_084ff97c": {
+      "sourceHash": "0b8fdb7afd2a9961532cd0073812411d6233f48470ca37685264914394fc1eba",
+      "message": "无法在服务器运行空间中加载Test.HostConfigSync / Test.Config（请查看runtime/server.err）"
+    },
+    "status.api_test_poolstorage_test_config_could_not_be_loaded_in_th_108a1c6c": {
+      "sourceHash": "ac34dc8ad1b688593b1b3d33d9b6ebaa5d48191c4a8e3e5cc996a34ab5d9ff25",
+      "message": "无法在服务器运行空间中加载Test.PoolStorage / Test.Config（请查看runtime/server.err）"
+    },
+    "status.api_unsupported_media_type": {
+      "sourceHash": "f3146e0159bc59b1814b376bd65f6552760e402d574581cea232b5d3b69d68fa",
+      "message": "Content-Type必须为application/json"
+    },
+    "status.api_user_nonce_and_proof_query_parameters_are_required_1a7f21f9": {
+      "sourceHash": "e5fe3f4c5d71926119d28e864f05c47f8ea4fb866ce71dec56d3216c20f9fa73",
+      "message": "必须提供user、nonce和proof查询参数"
+    },
+    "status.api_user_not_referenced_by_this_host_s_networkstorage_conf_08561dd3": {
+      "sourceHash": "1f12eee180d266597035ba636993551c366b751b5e0ea04114b92f540c5519ae",
+      "message": "此宿主机的networkStorage配置未引用该用户"
+    },
+    "status.api_worker_launcher_failed": {
+      "sourceHash": "a18535a86f70ddd7908f6a5548c6cea5784df8f07a7b31ddec01b8b2426cf292",
+      "message": "无法启动工作进程（{reason}）；可以重试请求"
+    },
+    "status.api_write_failed_detail_c07681e1": {
+      "sourceHash": "f77ef4628796a90b791823490eaa2c20f054b3924e2893fbb3858e51305b0307",
+      "message": "写入失败：{detail}"
+    },
+    "status.api_yaml_parse_failed_detail_363d5cf4": {
+      "sourceHash": "14800f2697ce1150933e6ee98f5639f161bb0ec6f00c282e8465e8cde53f9eb7",
+      "message": "YAML解析失败：{detail}"
+    },
+    "status.archive": {
+      "sourceHash": "de2784866ec796427c8dad542fa43b207e4efb68bb4dcc65b75b56040417fba9",
+      "message": "归档"
+    },
+    "status.attach_downloaded_file": {
+      "sourceHash": "30f3e75164bab34b56fcc1d53f13ed2dc08ee46b9b79b62d5957751722c86505",
+      "message": "邮件草稿无法自动添加附件，请在发送前手动附上已下载的文件。"
+    },
+    "status.auto_refresh_paused": {
+      "sourceHash": "4eafebc097ab1987c020f4d4f9eed24019e32f6e333c9ca6a3f83f1f86c4a4d1",
+      "message": "自动刷新已暂停"
+    },
+    "status.banner_fail": {
+      "sourceHash": "47a7ae11c659cf30e079b99c227eedceae78f5898e5721ceaf9ff9522e785d3f",
+      "message": "检测到故障——请查看状态"
+    },
+    "status.banner_idle": {
+      "sourceHash": "5fb02b14684eca38ac26d05776e405436ee5f992e96136994a5e86bcf8289bdd",
+      "message": "暂无测试数据"
+    },
+    "status.banner_incident_details": {
+      "sourceHash": "96ffdeb0c71230cac8ce11e9c073ebe92f5bff4cad1ff1254c621ac30373fa3c",
+      "message": "检测到故障——请查看以下详情"
+    },
+    "status.banner_pass": {
+      "sourceHash": "7129f334af1ee15baf3be47008367c3223cd67edd27168f1053845327bc6b9c3",
+      "message": "所有客户机均运行正常"
+    },
+    "status.banner_running": {
+      "sourceHash": "0d34e88bf6c8a0632de59d93e00cd4982979e2ad7589d18dc56e5d1b72b9edbe",
+      "message": "测试正在进行中"
+    },
+    "status.banner_stopped": {
+      "sourceHash": "62f70f9f43430a08bd4ce08d14bd054b36c6a763ef1075498d57a50aa46a7dbf",
+      "message": "测试运行程序已停止"
+    },
+    "status.cache_caching_proxy_service_306beb37": {
+      "sourceHash": "c0abca12c5a54f2d69f5772c933779d71b2fae0bebfb459ad19ae540edca8176",
+      "message": "缓存代理：",
+      "origin": "machine"
+    },
+    "status.cache_caching_proxy_service_configured_at_address_not_answer_df71d10d": {
+      "sourceHash": "37cd96c2a9bd409f110ab2de08f9d4305d7a93f223559428eb77e375c4184b9c",
+      "message": "缓存代理：已配置为{address}，无响应",
+      "origin": "machine"
+    },
+    "status.cache_caching_proxy_service_detected_port_map_failed_28a5d3cf": {
+      "sourceHash": "c7c117a5d0cd12d8b13dbeaafb4afd1c80f354a794e929790fea8609627d8fba",
+      "message": "缓存代理：已检测到（端口映射失败）",
+      "origin": "machine"
+    },
+    "status.cache_caching_proxy_service_not_detected_eeb2edfb": {
+      "sourceHash": "73a4864f3c10e1a6d02c99efb3d6d3f51fa4d098835253c877cf36ba2bd973eb",
+      "message": "缓存代理：未检测到",
+      "origin": "machine"
+    },
+    "status.cache_detected_b96da48a": {
+      "sourceHash": "5003b540fad3ed214ebc1659b62ca492781e932ccf3336fe279950ced1b53459",
+      "message": "已检测到"
+    },
+    "status.caching_proxy_test_endpoint_unavailable_value1": {
+      "sourceHash": "121122a7551d7a92143b02cc27d3cf1cb2c82c2cfec88a2c9748b8015886ff64",
+      "message": "缓存代理测试端点不可用：{value1}",
+      "origin": "machine"
+    },
+    "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host": {
+      "sourceHash": "63f380b840d5262019044b06c538944790b53a7a340e619c507ecd6e894423f2",
+      "message": "缓存代理测试超时（15 s）——是否无法从此宿主机访问？",
+      "origin": "machine"
+    },
+    "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65": {
+      "sourceHash": "207749233f6c225654de38d7b37366b1117c7d0b90ccadcda51b2b926cf19cd3",
+      "message": "缓存代理测试超时（15 s）——是否无法从此宿主机访问？",
+      "origin": "machine"
+    },
+    "status.commit": {
+      "sourceHash": "8a1d93b722eb4ff1f3d7f8179a76f8dbad85f1a8ac8a0c2c76164dd04fb51ecb",
+      "message": "提交"
+    },
+    "status.config": {
+      "sourceHash": "b4fff789ae323e3d445c35e7e8b53b2cece927ccc2ea0ad0e3ad9f909a20f67b",
+      "message": "配置"
+    },
+    "status.elapsed_interval_value1_summed_top_level_work_value2_top_level_st": {
+      "sourceHash": "be38847c3717e2e83d9a814a7a68b7a3202a5aeea4d432426bdc726c7af07426",
+      "message": "经过时间：{value1}\n顶层工作耗时总和：{value2}\n顶层步骤数：{value3}\n失败的重试子项数：{value4}"
+    },
+    "status.empty_array": {
+      "sourceHash": "c88d3a0acf95a8ae2ec910329ccdcc04804c761db4c9903c6d92e5931ed0b0da",
+      "message": "（空数组）"
+    },
+    "status.empty_object": {
+      "sourceHash": "ced112061c411e6ebce215101d1a6ccef12c8201abfcad7db870162e2d9688b4",
+      "message": "（空对象）"
+    },
+    "status.empty_value": {
+      "sourceHash": "53cf8f8b56036b9cc3572b5de5b887d196dd6325015a2d2a7357bb120570aca8",
+      "message": "（空）"
+    },
+    "status.enter_a_valid_ip_address_to_test_caching_proxy_service_connectivi": {
+      "sourceHash": "9e27a3c8c2329773bdc380a6d9e33e53cffb6243c0cf1806c8bdaea512260975",
+      "message": "输入有效的IP地址，以测试从宿主机到caching-proxy-service的连接。",
+      "origin": "machine"
+    },
+    "status.enum_invalid": {
+      "sourceHash": "34033ccd86297f7dfc6ec591f5ebfe6eedcf81b1a6d6f9b7307b6446843b37b2",
+      "message": "{value}（无效，请选择一项）"
+    },
+    "status.error_file_too_large": {
+      "sourceHash": "1e27bcc40486c0d8835f7e7ce79ef9a037c1b9dc2a37201ed6c26c0d6e7859d1",
+      "message": "文件过大"
+    },
+    "status.error_not_found": {
+      "sourceHash": "c412687082e1174baeaa834f1e63ee9ec2a84ff420bcd25c6f0d4a07989619e3",
+      "message": "未找到"
+    },
+    "status.every_guest_folder_under_this_host_is_already_in_the_list": {
+      "sourceHash": "27866caff78c329ebe806e4e6d815281ddb3b62c260ce97ab7a8645fb444ae4a",
+      "message": "此宿主机下的所有客户机文件夹均已在列表中"
+    },
+    "status.explain_details": {
+      "sourceHash": "9e353d0594c66209ad4da0c44c1c93addc6ebfe0e11233cac31cbad1cde1baf5",
+      "message": "详细信息"
+    },
+    "status.external_detail": {
+      "sourceHash": "0e170252dc136b5efb624111cebf305a81efef1aa7ee125a239eb4a4490ca648",
+      "message": "工具报告：{detail}"
+    },
+    "status.failure_sequence": {
+      "sourceHash": "37379b02051633e2855d19b6362d67100ec85e2c395170f8da869664cda11310",
+      "message": "序列：{sequence}"
+    },
+    "status.failure_sequence_step": {
+      "sourceHash": "5d61c3afb286c6192ee11125fd60a4be8211778ca35b39b0ca4a1a6aae70dc61",
+      "message": "序列：{sequence}（步骤{step}）"
+    },
+    "status.failure_severity": {
+      "sourceHash": "17c09d64424283189ef4c469e59dc3a071dd76a303741d82d36d395d513c5dd2",
+      "message": "严重程度：{severity}"
+    },
+    "status.false": {
+      "sourceHash": "2e151693fdf3df6c59391495afc5bfaa53bd4b41d22e89b43b6fa9346c26e29d",
+      "message": "假"
+    },
+    "status.guest_not_found": {
+      "sourceHash": "ea4497a51916884fcdb329dbc9514e702b41bedb7e0e7c643e1be3e743b77fa4",
+      "message": "{guest}（不在宿主机文件夹下）"
+    },
+    "status.guest_sequence_fallback_note": {
+      "sourceHash": "d055ad2ccb65eb2d228343973dba552d9e15099432560ad18a634c932da88491",
+      "message": "仅用于回退。客户机集合来自项目仓库中的{file}；仅当该文件未解析出任何计划时，才读取此列表。"
+    },
+    "status.guest_sequence_last_plan": {
+      "sourceHash": "fd64b23c2382d85cb86b7f4941034e72d9515470f56b9bbd1d1a5bfc891bd37e",
+      "message": "上一个周期运行的计划：{plan}。"
+    },
+    "status.guest_sequence_no_plan": {
+      "sourceHash": "27414be1c883e4886302c7118ffbbdd002106e685e285ad1d0396c0dcbdee8fb",
+      "message": "未记录上一个周期解析出的计划。"
+    },
+    "status.guide": {
+      "sourceHash": "ac483555d60445895491dd3f08b7f2167d2444d7011ff0ccd847c390c0fec322",
+      "message": "指南"
+    },
+    "status.host": {
+      "sourceHash": "af39079d1baaaf498f1128b9922a02966f4bac308f0c957f8fbd679ebb2ea3bd",
+      "message": "宿主机"
+    },
+    "status.host_diagnostic_pending": {
+      "sourceHash": "9a0a60c2c60e56aaab1f5e2e92d202bd446e4737607f2c97168bb31d8daf22f6",
+      "message": "正在收集宿主机诊断信息，可能需要一分钟……"
+    },
+    "status.host_diagnostic_timeout": {
+      "sourceHash": "e1d74f698f72ab81d607708a37ac58303de3f459a7fb01478c8b9211c0151ccc",
+      "message": "宿主机诊断未在{seconds}秒内完成。请重新加载页面以重试。"
+    },
+    "status.host_diagnostics": {
+      "sourceHash": "18a15efd3264555e6e6fb5c08d7be8bb4b3fd3d0c5a55e91ccbab33dd6ef8df0",
+      "message": "宿主机诊断"
+    },
+    "status.host_ip_addresses": {
+      "sourceHash": "4f7d6eef2f786c5c1c2b6d45739cb3eeb545265dcd069edd863f9e44300162ab",
+      "message": "宿主机IP地址"
+    },
+    "status.host_online_count": {
+      "sourceHash": "178f5a3cbbb43587fef11f48baed0388d0e80e436f0b6301958119c3c91e7e4f",
+      "plural": {
+        "variants": {
+          "other": "{count}台宿主机在线。"
+        }
+      }
+    },
+    "status.host_repair_action_dispose_obligations": {
+      "sourceHash": "fe0cdc265045493f4c890563114dded4a19e72272759a9b66c0676369f1db073",
+      "message": "下一步：查看宿主机上尚未完成的恢复项，并使用pwsh operate/lab/Invoke-HostRepair.ps1 -DisposeObligation进行处置。"
+    },
+    "status.host_repair_action_elevate": {
+      "sourceHash": "4ab3b9f0d7173cd673040f66f20f254bc87b65cf0d10365e5f54fbf3ed840181",
+      "message": "下一步：修复需要管理员权限；请在宿主机上以提升权限的会话运行修复。"
+    },
+    "status.host_repair_action_grant_automation": {
+      "sourceHash": "55a0475f95df80f25941f84cce9b61ed3702bb73ebbe68648417c4892f5e6573",
+      "message": "下一步：允许此宿主机的自动化程序访问UTM，然后再次修复。"
+    },
+    "status.host_repair_action_gui_session": {
+      "sourceHash": "04ecc48531aa3bf19b76d2ffe32276460f4b22fdb62d6a9d933a37d5f3f8109f",
+      "message": "下一步：登录宿主机的桌面会话，然后再次修复。"
+    },
+    "status.host_repair_action_install_client": {
+      "sourceHash": "723240e54d8b3444bb00d39491e9df31c6221241c44d915ce1afdbe388e37714",
+      "message": "下一步：在宿主机上安装虚拟机监控程序的命令行客户端，然后再次修复。"
+    },
+    "status.host_repair_action_resume_request": {
+      "sourceHash": "f0306a46e5d894987bf27a3bccdf049092a308748a4c4021a52a326b6c2167f8",
+      "message": "下一步：在宿主机上使用pwsh operate/lab/Invoke-HostRepair.ps1 -Resume继续此请求。"
+    },
+    "status.host_repair_action_start_runner": {
+      "sourceHash": "3c172073156a5ea2ac065f1caae8ec4a0303b7a38510793d3d184a039dc9696b",
+      "message": "下一步：在宿主机上启动运行器；没有可用于重启运行器的启动记录。"
+    },
+    "status.host_repair_authorization_refused": {
+      "sourceHash": "d873810628d596683b327ed2d7837d36393ae5cb068df6932d5b7c13e4055190",
+      "message": "此次修复需要修复证明，但此页面没有该证明（{reason}）。请使用宿主机本机上的状态页面，或pool-control修复操作。"
+    },
+    "status.host_repair_busy": {
+      "sourceHash": "d85ea0bcb905938f2bd63e6f7f55e1f42a236aa929666532bae9023dce2f0418",
+      "message": "另一个宿主机修复请求（{requestID}）正在进行中；正在显示其进度。"
+    },
+    "status.host_repair_check_host": {
+      "sourceHash": "faeed98bfdf008ca5445dd6aae4747b0307936f2bda132ee12a433ac00772c30",
+      "message": "在宿主机上运行pwsh operate/lab/Invoke-HostRepair.ps1 -WhatIf以查看当前状态。"
+    },
+    "status.host_repair_closed": {
+      "sourceHash": "14a19a99e72a7808b52b143e1d005ae13d6685d55c9032572b8070c626df56b9",
+      "message": "请求{requestID}已关闭（{state}）；请发起新的修复。"
+    },
+    "status.host_repair_confirm": {
+      "sourceHash": "129db24a5cf4645a87f33428179c295545106b5e1a282cbd7dd511078664a782",
+      "message": "在虚拟机监控程序恢复期间，此宿主机上的客户机可能会被挂起或重启，运行器也会重启。此过程最多需要{minutes}分钟。是否修复此宿主机，最多执行到{ceiling}步骤？"
+    },
+    "status.host_request_conflict": {
+      "sourceHash": "e2ab63db984af5d3f2b9f931f6df9f27fadb93ddd59cb4f7f1bc9f11e79fca44",
+      "message": "请求{requestID}已使用不同的设置发送；请发起新的请求。"
+    },
+    "status.host_repair_launcher_failed": {
+      "sourceHash": "b349bcd942fc93aee0697120974d6309d61eb198e24d9522b6951e7f1974cd2d",
+      "message": "宿主机无法启动修复工作进程。请求已保留；请选择“重试”以再次启动。"
+    },
+    "status.host_repair_lost": {
+      "sourceHash": "3b33fdce1a605b0f883384acdbc84cc379d70389c248f4b1a877379abf32670c",
+      "message": "修复{requestID}：{seconds}秒后仍无结果，或后续请求已替换其报告。选择“重试”以向宿主机查询其最终结果，或选择“修复宿主机”以发起新的修复。"
+    },
+    "status.host_repair_note": {
+      "sourceHash": "9438c113dc7a2b68a78f8b3602e2d3b658315b948b03e040ff94c508c3779b85",
+      "message": "修复此宿主机上停滞的运行器或虚拟机监控程序。在虚拟机监控程序恢复期间，此宿主机上的客户机可能会被挂起或重启。"
+    },
+    "status.host_repair_progress": {
+      "sourceHash": "9707c5b1dd4e8ade705226f67c159c0c1f8883526ad91b819442cd73807a8447",
+      "message": "修复{requestID}：第{step}步，共{count}步（{stepName}），最多剩余{remainingSeconds}秒。"
+    },
+    "status.host_repair_recovery_pending": {
+      "sourceHash": "e134ff0700095112b8b6947b37b8efb8269ac4c07d8eb4a66be306b5602fff84",
+      "message": "服务或运行器仍需恢复。选择“重试”将继续同一请求。"
+    },
+    "status.host_request_rejected": {
+      "sourceHash": "cd7b51f3f13fffdda278e7133fa850e076498aa8fc96aa8290e092f60e81459d",
+      "message": "宿主机拒绝了请求：{detail}"
+    },
+    "status.host_repair_remote_viewer": {
+      "sourceHash": "44d6b7c072634dda9a9ed5944f1fe3dc38bde2c1a13b0a4f48dcb1e9effcc040",
+      "message": "此页面是从另一台计算机打开的，因此只能观察宿主机修复，无法启动修复。请在宿主机上启动：使用其本机仪表板，或运行pwsh operate/lab/Invoke-HostRepair.ps1。"
+    },
+    "status.host_repair_retry": {
+      "sourceHash": "b2301eb068919dcd8b584255ad8d9b7dc286ae2518c8bad5a6166e0b8ebb8f40",
+      "message": "重试"
+    },
+    "status.host_repair_stale": {
+      "sourceHash": "4f83881fd6d6dcbc2abb8eab2e0dc34c97b6bfe4f36765af302410d11ea8271c",
+      "message": "修复{requestID}：已连续{seconds}秒没有进度报告。工作进程可能已停止；请先检查宿主机，再发起另一次修复。"
+    },
+    "status.host_repair_start": {
+      "sourceHash": "d1f069eedf8ac10e81b3232428dd61dc3514c17e38a373956a389f4c7da0fe37",
+      "message": "修复宿主机"
+    },
+    "status.host_repair_start_cycle_busy": {
+      "sourceHash": "c2c8ff3d7400da8687e0b2060edb4bba718513b56aa5063e5be136a66b3bff17",
+      "message": "启动周期的请求正在进行中；请在其完成后重试。"
+    },
+    "status.host_request_submitting": {
+      "sourceHash": "1fc89e8c66a146bd0ad402cc18886b8d115b0b312982d3194f7ed84de447b7da",
+      "message": "正在发送请求……"
+    },
+    "status.host_repair_title": {
+      "sourceHash": "f83b4d7ab9c73820ea97c7a70a0c93c0bd071b96d50262a969d88996045f8675",
+      "message": "宿主机修复"
+    },
+    "status.host_repair_unavailable": {
+      "sourceHash": "28a055e5b7e20b2d8f39a7ac82cf331ba302a1bbbb65ceb2d17933a69285e33f",
+      "message": "此宿主机不支持宿主机修复（{reason}）。"
+    },
+    "status.host_repair_verdict_abandoned": {
+      "sourceHash": "41ca68b1836fc3a8a38e6f4c73e2f90c182870f6d29ed66a83a1435c9cc59f9a",
+      "message": "修复{requestID}在多次尝试后已放弃；其恢复记录保留在宿主机上。"
+    },
+    "status.host_repair_verdict_already_healthy": {
+      "sourceHash": "30ec15c0f383b9af6e2c37c02852378be25d567c15b7ecb3d866289db8fd8234",
+      "message": "修复{requestID}已完成：宿主机原本就处于正常状态，因此未做任何更改。"
+    },
+    "status.host_repair_verdict_failed": {
+      "sourceHash": "90d8e80e41a5656e8fd86d9adb5b1c1d65e3e9fa42ac4dcf055b5a9a2a210b50",
+      "message": "修复{requestID}失败（{reason}）。"
+    },
+    "status.host_repair_verdict_partial": {
+      "sourceHash": "58d5ee18875401681a3a1701f16c5ab378745b997d1fd20da256afc58f065ba1",
+      "message": "修复{requestID}已结束，但未全部完成（{reason}）；部分服务或运行器仍需处理。"
+    },
+    "status.host_repair_verdict_refused": {
+      "sourceHash": "1e0607c279f706677c963c6ae63bcae602d7523791629c8600fb2eb2c55f7ab7",
+      "message": "修复{requestID}在做出任何更改之前被拒绝（{reason}）。"
+    },
+    "status.host_repair_verdict_repaired": {
+      "sourceHash": "9ed2be0e4fd3bf50446a68804e7c0abacd4966ae5bc35bf99c441748cb5192d7",
+      "message": "修复{requestID}已完成：宿主机已修复，运行器已就绪。"
+    },
+    "status.host_repair_verdict_still_unresponsive": {
+      "sourceHash": "496a74163092b50d47aeb6c3ec0a1d6e0cbb2f901d2d552ef59b462358bf78e5",
+      "message": "修复{requestID}已结束：虚拟机监控程序仍无响应。"
+    },
+    "status.host_repair_verdict_unknown": {
+      "sourceHash": "6af49cae3da91c3851010223c1e215e620ca783e5a8182f36e38d0b536510b5d",
+      "message": "修复{requestID}已结束，但此页面无法识别其结果（{verdict}）。"
+    },
+    "status.host_repair_waiting": {
+      "sourceHash": "a67c73718adb9fa78fb859774e29471b76c3874e894a48ba72cadf0345bd40c7",
+      "message": "修复{requestID}已接受；正在等待工作进程的首份报告。"
+    },
+    "status.host_repair_waiting_long": {
+      "sourceHash": "21f87f184e739bbcdd1813f734e940354d936f275a666ba51acfb6ba8e3ce14d",
+      "message": "修复{requestID}：{seconds}秒后仍无报告。工作进程可能未能启动；请检查宿主机。"
+    },
+    "status.host_update_title": {
+      "sourceHash": "3b321de14c57c7b60d0b534449091af4552145646a3770a9dbf519679dc06ce5",
+      "message": "宿主机更新"
+    },
+    "status.host_update_start": {
+      "sourceHash": "03b1182aca3d880604ca2c54617de8384477476741ef009a6c84bacb6f93686f",
+      "message": "更新宿主机"
+    },
+    "status.host_update_note": {
+      "sourceHash": "8a351d0b82eed6277cfb4e1fd348a49804ff5f617e930e9a6e5b00e8cde5acb6",
+      "message": "在当前周期结束时更新此宿主机的代码并重启运行器，{minutes} 分钟后放弃。要立即结束周期，请在宿主机上运行：{command}"
+    },
+    "status.host_update_scope": {
+      "sourceHash": "7190d3aedec7252e470f6a265d0035c7776d753d30a51ba256a807ece377189b",
+      "select": {
+        "variants": {
+          "restart": "在当前代码上重启运行器",
+          "full": "重新安装依赖和设置，然后重启",
+          "other": "{scope}"
+        }
+      }
+    },
+    "status.host_update_confirm": {
+      "sourceHash": "04982db6aac73ca216a383360b74af0d0425214bce6d8ec1bce360312e50d14d",
+      "message": "更新宿主机（{scope}）？运行器会在当前周期结束时停止，并在当前代码上重启；更新在 {minutes} 分钟后放弃。要立即结束周期，请在宿主机上运行：{command}"
+    },
+    "status.host_update_cycle_time": {
+      "sourceHash": "b83668da51ba8f9185f8595b894b8f01b09e0ab998f1ab973061824e418a75ea",
+      "message": "当前周期已运行 {elapsed}；最近的周期约需 {median}。"
+    },
+    "status.host_update_unavailable": {
+      "sourceHash": "02caa4caf9797420e390dbf752347de339e243672c5e7266968d34e04cbde283",
+      "origin": "machine",
+      "select": {
+        "variants": {
+          "controller_absent": "此宿主机上没有运行宿主机控制器。要设置一个，请在宿主机上运行：{command}",
+          "controller_absent_macos": "此宿主机上没有运行宿主机控制器。在 macOS 上由运行器的启动来启动它：请在桌面会话的终端中运行 {runner}，或在正在运行的运行器完成当前周期后停止它，再以这种方式重新启动。对于从未为宿主机更新做过设置的宿主机，请先运行 {command}。",
+          "controller_absent_gate": "一个宿主机更新占用此宿主机的运行器，且没有正在运行的宿主机控制器。请在桌面会话的终端中再运行一次 {runner}，并保持正在运行的运行器不变：该启动会停在运行器门控处并启动控制器，由控制器继续此更新。",
+          "host_type": "此宿主机平台尚不支持宿主机更新。",
+          "journal_unreadable": "宿主机无法读取其操作日志；请检查宿主机。",
+          "session_unusable": "宿主机控制器的会话无法启动可正常工作的运行器：它不是桌面会话，或其中缺少某项隐私权限。请在宿主机上用 {tmux} 结束会话 yuruna-controller（使用 screen 时，结束 {screen} 列出的 yuruna-controller 会话），在正在运行的运行器完成当前周期后停止它，然后从拥有这些权限的桌面会话终端重新启动运行器。",
+          "listener_dependency_missing": "宿主机服务未能加载宿主机更新所需的内容；请在宿主机上重启它。",
+          "remote": "从其他机器打开时，此页面只能查看宿主机更新；在宿主机上安装 {file} 之前，请在宿主机上按“更新宿主机”。",
+          "scope_unavailable": "此宿主机目前无法运行所选范围。",
+          "other": "此宿主机不提供宿主机更新（{reason}）。"
+        }
+      }
+    },
+    "status.host_update_remote_hint": {
+      "sourceHash": "82fecf38e9be208408266a5161f4eef866aa52994eda5262f43b53d5021e0d78",
+      "origin": "machine",
+      "message": "“更新宿主机”会打开 {url} 上的 pool-control，由它签署请求并带您返回此处。"
+    },
+    "status.host_update_busy": {
+      "sourceHash": "2c1626d2b5edba73c2cdf474701f70c22070fa304a0ff1b7146720cca342b736",
+      "select": {
+        "variants": {
+          "host_update": "另一个宿主机更新（{requestID}）正在进行；正在显示其进度。",
+          "host_repair": "宿主机修复（{requestID}）正在进行；请在其完成后重试。",
+          "other": "启动周期的请求正在进行中；请在其完成后重试。"
+        }
+      }
+    },
+    "status.host_update_blocks": {
+      "sourceHash": "f7214ba77c790c4c10da89c177cfe1cb6aeaad5a2a9a81bc4a02ec90707a136e",
+      "message": "宿主机更新（{requestID}）正在进行；请在其完成后重试。",
+      "origin": "machine"
+    },
+    "status.host_update_queued": {
+      "sourceHash": "6024726f18ed3a02380f8d4fdb20d1bbc3a95c3a20a9cbf3b256da31407e5052",
+      "message": "宿主机更新 {requestID} 已排队；它会在当前周期结束时开始。"
+    },
+    "status.host_update_progress": {
+      "sourceHash": "a595d9ab34c09cd0d1fd9579de23a943bb9102d2905228f02ba205d5db99741b",
+      "message": "宿主机更新 {requestID}：第 {index} 阶段，共 {count} 个（{phase}），上限 {bound}。"
+    },
+    "status.host_update_stale": {
+      "sourceHash": "ae9d81458afffe8af09d8430aad0cf660dd15f077de4137b1fbe1014d3f24ae1",
+      "message": "宿主机更新 {requestID}：已 {seconds} 秒没有报告；请检查宿主机。"
+    },
+    "status.host_update_lost": {
+      "sourceHash": "207f822b740ab2d7dd3c6aa02fb4c3a0933a29d3db2bacbae4dbdc0f5eea5331",
+      "message": "宿主机更新 {requestID}：宿主机已不再报告它，因此这里无法得知其结果；请检查宿主机。"
+    },
+    "status.host_update_countdown": {
+      "sourceHash": "65859dd0aae4636821d69ccfdd3070ed442f55b69bac75dc68809886e28da7cf",
+      "origin": "machine",
+      "message": "宿主机服务正在重启；预计 {seconds} 秒后恢复。"
+    },
+    "status.host_update_verdict": {
+      "sourceHash": "5ee3cf1f90cbeeb79fbd14daa679c66476b2ae29ce5cd5855812cd286b233af5",
+      "origin": "machine",
+      "select": {
+        "variants": {
+          "refused": "宿主机更新 {requestID} 被拒绝；没有任何更改（{reason}）。",
+          "drain_timeout": "宿主机更新 {requestID} 已放弃：当前周期超出了等待时间。没有任何更改。",
+          "stop_failed": "宿主机更新 {requestID}：无法停止运行器，因此没有启动任何内容。",
+          "recovering": "宿主机更新 {requestID}：运行器尚未运行；宿主机会继续尝试（{reason}）。",
+          "recovering_without_controller": "宿主机更新 {requestID}：运行器尚未运行（{reason}），且没有正在运行的宿主机控制器来重试。",
+          "released": "宿主机更新 {requestID} 已在宿主机上释放。",
+          "superseded": "宿主机更新 {requestID} 已被 {supersededBy} 接管。",
+          "failed_restored": "宿主机更新 {requestID} 未完成（{reason}）；宿主机已恢复。",
+          "reboot_required": "宿主机更新 {requestID} 已完成，但必须先重启 Windows，虚拟机监控程序才能运行，因此运行器未启动。",
+          "updated_not_started": "宿主机更新 {requestID} 已完成；运行器在更新前已停止，因此未启动。",
+          "updated_with_remarks": "宿主机更新 {requestID} 已完成但有备注；运行器运行当前代码。",
+          "updated": "宿主机更新 {requestID} 已完成；运行器运行当前代码。",
+          "other": "宿主机更新 {requestID} 以本页面无法识别的结果结束（{verdict}）。"
+        }
+      }
+    },
+    "status.host_update_action": {
+      "sourceHash": "1ad58fd639b8ae2d827edae0ff4c8d452fd6a09b1c6f0268971a595004c7e3b0",
+      "origin": "machine",
+      "select": {
+        "variants": {
+          "end_one_shot": "下一步：在宿主机上结束一次性会话，然后再按一次。",
+          "release_diagnostic_hold": "下一步：释放为诊断保留的 VM，然后再按一次。",
+          "provision_elevation": "下一步：在宿主机上为运行器配置 sudoers 规则，然后再按一次。",
+          "provision_elevation_macos": "下一步：在宿主机上，从桌面会话的终端运行 {command} 并回答其提示；它会安装宿主机更新所用的 sudoers 条目。然后再按一次。",
+          "retry_or_drain_now": "下一步：再按一次，或在宿主机上立即结束周期：{command}",
+          "stop_runner_by_hand": "下一步：在宿主机上手动停止运行器。",
+          "repair_checkout": "下一步：修复宿主机上的代码检出；宿主机会继续尝试。",
+          "act_at_host": "下一步：检查宿主机并在那里处理。",
+          "release": "下一步：要结束它，请在宿主机上运行：{command}",
+          "read_remarks": "下一步：阅读备注。",
+          "start_runner": "下一步：在宿主机上启动运行器。",
+          "reboot_host": "下一步：在宿主机上重启 Windows，然后启动运行器。",
+          "other": "下一步：{action}。"
+        }
+      }
+    },
+    "status.host_update_remarks": {
+      "sourceHash": "54d979ddbcb6994f47ae471dd4ae34db801d3459ab85610fef752ee4333f8fb2",
+      "message": "备注：{remarks}。"
+    },
+    "status.host_update_debt": {
+      "sourceHash": "2f52f00c634f9a93ca1b38161b7d275d38089d8812130f0328cd10cf06cc980f",
+      "message": "宿主机上仍待处理：{actions}。"
+    },
+    "status.host_update_console": {
+      "sourceHash": "19f63f186620cb1bcd94db5bfaf31478f09a691ca357fe63472555b2aeabb959",
+      "origin": "machine",
+      "select": {
+        "variants": {
+          "tmux": "要打开运行器的控制台，请在宿主机上运行：{command}",
+          "window": "运行器的控制台是测试账户桌面上的一个独立窗口：请在本机上打开，或通过远程桌面连接到该会话打开。",
+          "none": "运行器启动时没有控制台。",
+          "other": "运行器的控制台：{console}。"
+        }
+      }
+    },
+    "status.host_update_first_cycle": {
+      "sourceHash": "f7e12d79830e321979272f2dbf26954ad90fe105488d093b7453c40fdca63d19",
+      "select": {
+        "variants": {
+          "pass": "更新后的第一个周期已通过。",
+          "fail": "更新后的第一个周期失败。",
+          "other": "正在等待更新后的第一个周期。"
+        }
+      }
+    },
+    "status.host_value1": {
+      "sourceHash": "3bb083f5eadb68b1ef199d7f9183d1d743660dc830996cc3d1278a963c8284cc",
+      "message": "宿主机：{value1}"
+    },
+    "status.guest_name_suffix_value1": {
+      "sourceHash": "51b4fb8713906e2e676a676d00f26191cb095a22c7cbb5b8c12e7ef546a7d95d",
+      "origin": "machine",
+      "message": "：{value1}"
+    },
+    "status.images_refresh": {
+      "sourceHash": "060905ee15b9a0e1ae3ce781b5d256702fa100719e688be5d3c006660553e8c3",
+      "message": "镜像刷新"
+    },
+    "status.invocation_inferred_from_legacy_step_order_concurrent_or_incomple": {
+      "sourceHash": "42d4817ecadfb935ca5272cea87758d6c6a6e1bc58a9dbf9ebc12f05d848fb77",
+      "message": "调用根据旧版步骤顺序推断；并发或未完成的运行可能仍会合并在一起。"
+    },
+    "status.ips": {
+      "sourceHash": "ce7501e5605b82256d9b516dd6878840a900f5bec84591af2003d6c9a1ad28d0",
+      "message": "IP地址："
+    },
+    "status.lab_hold": {
+      "sourceHash": "1f9f32b36b9beb697f991ea3dd361c9ce175ffcff96394472318dacdcd2ffa95",
+      "message": "实验室暂缓运行，正在等待{areas}"
+    },
+    "status.lab_hold_unspecified": {
+      "sourceHash": "70d75d8eca84ae002ea2b4cad24ff39c5f9fbedfb7b280df407b1347ef464c2b",
+      "message": "实验室暂缓运行，正在等待实验室服务"
+    },
+    "status.latest_cycle": {
+      "sourceHash": "b6806fbb58a02830b5c4e3cbc2fae033eef0291b2aa942088a884f25f5aab0ff",
+      "origin": "machine",
+      "message": "最新周期"
+    },
+    "status.latest_runs": {
+      "sourceHash": "dda55b6ad19e729b23a9bd2e489bfc9effee208d96332761e0fd7c7b13b0d4dd",
+      "plural": {
+        "variants": {
+          "other": "共{count}次运行中的最新{shown}次"
+        }
+      }
+    },
+    "status.latest_runs_failures": {
+      "sourceHash": "50371249306ef1c7768b4d09e9fe786a9fd5d57e74953592d710ade1746b4764",
+      "plural": {
+        "variants": {
+          "other": "共{count}次运行中的最新{shown}次 · {failed}次存在失败"
+        }
+      }
+    },
+    "status.leave_the_field_to_test_caching_proxy_service_from_host": {
+      "sourceHash": "50b4b497736eedc0cbdfb11b9008cd0a438fd4d71fd667664753c0fdb0ef87c2",
+      "message": "将焦点移出此字段，以从宿主机测试缓存代理。",
+      "origin": "machine"
+    },
+    "status.loaded": {
+      "sourceHash": "8995b95cf936cc920049ac7a309eb7d7c5d6f1e87c88c904858ebd22abedc526",
+      "message": "已加载："
+    },
+    "status.loading": {
+      "sourceHash": "9896cf627520f67a47850bc945f0312b8bb40cf3a5168071b0ef56f5d4e73281",
+      "message": "正在加载……"
+    },
+    "status.loading_47d2a515": {
+      "sourceHash": "07d88c622276e84a7dfaf95502163d7b920865d58182134e3599012225b11ca3",
+      "message": "正在加载……"
+    },
+    "status.loading_perf_aggregates": {
+      "sourceHash": "204f5de7f5dd2d2ae3986568057edd110caa913f7421322f9b4870004661e07f",
+      "message": "正在加载性能汇总数据……"
+    },
+    "status.log_level_debug": {
+      "sourceHash": "03e9a00b8912b9cdec2ed039e9b7fab49e8d638889ad6b93dc3fe722ceb72409",
+      "message": "调试"
+    },
+    "status.log_level_error": {
+      "sourceHash": "2c2dff52ec317353f0891b544ece56c9f2021da5ddfa0ab1e465691e79fdf3f2",
+      "message": "错误"
+    },
+    "status.log_level_information": {
+      "sourceHash": "83d68548cd3dcf5a0be00f4eb4f3c0ac38ae3c3dfcb6fbf0b843879f9f202ac9",
+      "message": "信息"
+    },
+    "status.log_level_verbose": {
+      "sourceHash": "de18abd7158d100016ec71fc4e82cc677d138784a16039208160dace32071c99",
+      "message": "详细"
+    },
+    "status.log_level_warning": {
+      "sourceHash": "931c24a6f8eaefab0ac177fa5456c49539167e9b903618f1a92647f4aca5ca43",
+      "message": "警告"
+    },
+    "status.menu": {
+      "sourceHash": "43132480585edef178fa29f3deaceabde107487d1d864c0244b0626380259de6",
+      "message": "菜单"
+    },
+    "status.missing_step_timing": {
+      "sourceHash": "42eba9275d25d918a95298630033d42a2c9d833267870eb08c320c149f06ae0e",
+      "plural": {
+        "variants": {
+          "other": "{count}个周期缺少各步骤的计时数据，每个周期显示为单个灰色条形。这通常意味着独立运行的host-service进程版本早于{endpoint}中的逐步骤计时功能。请使用以下命令重启该进程：{command}，然后重新加载此页面。"
+        }
+      }
+    },
+    "status.never": {
+      "sourceHash": "18bb5de921db8a8d1508ee410cb4412c264b86e5a368a00caee8389e774083ae",
+      "message": "从未"
+    },
+    "status.no_aggregates_available": {
+      "sourceHash": "61261433a212ca31bf160954cdc42f3fb4989e3c59dacfcc4ee2a2841c109fbf",
+      "message": "暂无汇总数据。"
+    },
+    "status.no_cycle_folder_recorded_for_this_cycle": {
+      "sourceHash": "99afced1e2fc37d20505f23cc44e646338a1365f7687f5d8772a988fd9d8eec8",
+      "message": "未记录此周期的周期文件夹"
+    },
+    "status.no_cycle_to_share_open_this_page_from_the_cycle_timeline_on_the_y": {
+      "sourceHash": "a7b50fa22bfbace20e00468a636d1efd8e22a575e79b0d5599ce29d8d35f4dca",
+      "message": "没有可分享的周期。请从Yuruna宿主机仪表板上的周期时间线打开此页面。"
+    },
+    "status.no_dashboard_server": {
+      "sourceHash": "d2d9e342e05890ccf38cc8bfe20c4b70ece1a111d64f747772208fb2a217b4ed",
+      "message": "无仪表板服务器"
+    },
+    "status.no_data": {
+      "sourceHash": "ba4f5a416593c4ed17b45ae0b77388351dd5ec16de4eeea71ee4177eefd01688",
+      "message": "（无数据）"
+    },
+    "status.no_ip_set_nothing_to_test": {
+      "sourceHash": "2583586025e54068ff36e6c09aa1a2dbbff333cb91c06e55c5d82f129ac0c117",
+      "message": "未设置IP地址，无法测试。"
+    },
+    "status.no_output": {
+      "sourceHash": "7c37b7e03f67231ad577d1fa22280a2b4808bac9712b8d03a7e733e3d161978c",
+      "message": "（无输出）"
+    },
+    "status.no_perf_data_yet_run_at_least_one_cycle": {
+      "sourceHash": "110f5398865826f5ac3c89e42642bd9e8ab89a6b5dc0179f4f3f208adbf3710a",
+      "message": "暂无性能数据，请至少运行一个周期。",
+      "origin": "machine"
+    },
+    "status.no_test_data_yet": {
+      "sourceHash": "d630de6f0974210885c2caedb9da65c37a1d0df227185043c244466a00345bae",
+      "message": "暂无测试数据"
+    },
+    "status.not_a_valid_ipv4_or_ipv6_address_save_will_be_rejected": {
+      "sourceHash": "8353bc613de24c64b43fd52374ea8cdd2f885636728ee3a1a37d9b8c5173349f",
+      "message": "IPv4或IPv6地址无效。保存将被拒绝。"
+    },
+    "status.not_a_valid_ipv4_or_ipv6_address_test_skipped": {
+      "sourceHash": "964baa00bc0fa51ef9ee7f8690abba14a5238c90fb394492c4f58b3815b85cb8",
+      "message": "IPv4或IPv6地址无效，已跳过测试。"
+    },
+    "status.open_cycle_data_folder": {
+      "sourceHash": "d3e21490c6ec397d216611580a4c1e02f0e13cab7f51d4eb4cf1da3d0c825132",
+      "message": "打开周期数据文件夹"
+    },
+    "status.open_the_email_draft": {
+      "sourceHash": "544e81e57eb9e7569d9f119c475c486d3060fac01cef7022d3b2cdf9221f0808",
+      "message": "打开邮件草稿"
+    },
+    "status.pack_and_download_the_cycle_results": {
+      "sourceHash": "feaa9e81545e948abdf9f15647171e88b227fea26bb5cbd52ea25e16a7722063",
+      "message": "打包并下载周期结果"
+    },
+    "status.packing_value1": {
+      "sourceHash": "129a0c754b294bce448a996c3871a0208b8e3e079df0bf7564d509a3493e2b2a",
+      "message": "正在打包{value1}……"
+    },
+    "status.pages": {
+      "sourceHash": "fcee241fb8ec180d0c375c55f76d61dc03ed71e35a81edb399c0cbbf6ff88bca",
+      "message": "页面"
+    },
+    "status.partial_coverage": {
+      "sourceHash": "0709ba0ad328b1c7cc94363899800801fbbabc2b6a03581aeb2954e154a1b64d",
+      "message": "部分通过 · 因隔离跳过的客户机运行次数：{count}",
+      "origin": "machine"
+    },
+    "status.pause": {
+      "sourceHash": "63541c029f83122bd391117d1d20c8c98885da944192ad3ca28c4a436a184507",
+      "message": "暂停"
+    },
+    "status.pause_after_cycle": {
+      "sourceHash": "4cff1ceab1c34a987eba530d83cb27c40832586797d15e049004af5ff31300ac",
+      "message": "周期结束后暂停"
+    },
+    "status.pause_after_step": {
+      "sourceHash": "319a65ee6a0a79b50b57cfcb8f27d2c76c809a7da2b16b031aa0cc1ba48962b1",
+      "message": "步骤结束后暂停"
+    },
+    "status.paused": {
+      "sourceHash": "98bdc68afd1e0be8938faae32f0523c6fcac4de70023b0ee3acbfeda853e8c25",
+      "message": "测试已暂停"
+    },
+    "status.paused_age": {
+      "sourceHash": "429a6116eac96d1cacb7d72cc98eafc39c6456db35c6ab29bb5db666f2ada05d",
+      "message": "测试已暂停——{age}"
+    },
+    "status.paused_age_guest": {
+      "sourceHash": "e5b6c33e1400ef09cb7e415a922ccd9f3c8aebd13f270a10f60e6c9217e78fe5",
+      "message": "测试已暂停——{age}，客户机{guest}正在运行"
+    },
+    "status.paused_guest": {
+      "sourceHash": "43e3688178c50aca0488359d365454b13799fb991ef6260d1a52f1581c08f633",
+      "message": "测试已暂停——客户机{guest}正在运行"
+    },
+    "status.pausing_after_cycle": {
+      "sourceHash": "8ce02d8230689253f82a754c8fcab17c4c831acf646da75a19232a7810c5ee87",
+      "message": "测试即将暂停（周期结束后）"
+    },
+    "status.pausing_after_step": {
+      "sourceHash": "d24fdf0bbcfdcdc21832ccafec7d0a9cf84652600323eff7bba89e4534293b65",
+      "message": "测试即将暂停（步骤结束后）"
+    },
+    "status.perf_yuruna": {
+      "sourceHash": "7b2ce5cf75857877cebc20fb6ef76e24bb09d1ed0d11ed348aca11df6d35cc2a",
+      "message": "性能——Yuruna"
+    },
+    "status.performance": {
+      "sourceHash": "1911af723ef2684d2e61607c871379cc07a970d6b16b333442bcec27b38cf36e",
+      "message": "性能"
+    },
+    "status.performance_fit": {
+      "sourceHash": "146a96eb9a4cf9ed231ed1f6b5abc2c91ad469ff6cb81ee56f63eed182e315ba",
+      "message": "显示全部"
+    },
+    "status.performance_select_bar": {
+      "sourceHash": "fb5ebe61544fff2066986f0ba930f3231a746a3f0f6df8ae0f498eecc7780ae9",
+      "message": "选择一个时长或一个条形，即可在此处查看其详细信息。"
+    },
+    "status.performance_zoom": {
+      "sourceHash": "eb17fcdc5f28e69509dfe2c811e41b1f65368090ee6557a7744ebe21e4c64a5a",
+      "message": "时间缩放"
+    },
+    "status.pill_new_vm_resource": {
+      "sourceHash": "5438bb40764e6f1f2a40b8b287088e87a6ed9c0222ce65fffe94f4f7bd4f51d5",
+      "message": "新建虚拟机"
+    },
+    "status.pill_start_guestos": {
+      "sourceHash": "7a4a15fe656ae9f7bbe5591598882965e3fd3654449ae00d6589972c2140c517",
+      "message": "启动操作系统"
+    },
+    "status.pill_start_guestworkload": {
+      "sourceHash": "4e7a81a6491e8f94fe209f7070356b2bfafae2e12411b25ccdfe7732beae613a",
+      "message": "工作负载"
+    },
+    "status.process_environment_value_the_host_service_inherited_at_startup": {
+      "sourceHash": "5408e957be385d37a266ca845b831acb1f4592e3de1c342473a38d9ba1148a34",
+      "origin": "machine",
+      "message": "来自宿主机服务环境的只读备用值。周期开始时，如果端口 3128 有响应，则优先使用 vmStart.cachingProxyIPAddress。请在启动 Start-TestRunner.ps1 的 shell 中导出备用值。"
+    },
+    "status.quarantine_pinned": {
+      "sourceHash": "8b4f578851276d65188190de22879a1a9e68f38403b7f28f5cebabbc26160c23",
+      "message": "因同类故障反复发生而被隔离（在有新提交前跳过；固定在{commit}）"
+    },
+    "status.quarantine_reason": {
+      "sourceHash": "85675e998585d390841bb0b2395f6c21dddb28b219d291de14ec13cc566df2f8",
+      "message": "因同类故障反复发生而被隔离"
+    },
+    "status.quarantined": {
+      "sourceHash": "2a8c53ead81207899f71aec0a4d41e5eed2bb0f2ca8700fb1c9a7936e87eeb12",
+      "message": "已隔离"
+    },
+    "status.re_scan_test_status_perf_cycles_jsonl_and_refresh_every_chart": {
+      "sourceHash": "5af0b7ab280cc56d47087ffd058c07aa518e8f083b82aa43f9455802eae3fb74",
+      "message": "重新扫描data/perf/cycles/*.jsonl并刷新所有图表。"
+    },
+    "status.recalculate": {
+      "sourceHash": "5207f95b1418674012d6d413ec2f511d7bd517a44f08fc8e0949e458c72c82d0",
+      "message": "重新计算"
+    },
+    "status.recalculating": {
+      "sourceHash": "1fbbd2cd29cad414e7a7d6ba0aa8e1596e94dea5ebf6fff2e430ace724d49a01",
+      "message": "正在重新计算……"
+    },
+    "status.recalculating_perf_aggregates": {
+      "sourceHash": "18d366b24930b99a2dfaeae7153959e99e736d906038ab6bfd52d5b9cb4a450d",
+      "message": "正在重新计算性能汇总数据……"
+    },
+    "status.recent_cycles": {
+      "sourceHash": "68ca69102700a789011f9657a2baf2edbe9a77a628f7f22e2c342bc4fa95bcd9",
+      "origin": "machine",
+      "message": "最近的周期"
+    },
+    "status.refresh": {
+      "sourceHash": "d6ddd0aad673cac2d70403370a880d98b6ed0a8faba86cc73386ccc78d0721ef",
+      "message": "刷新"
+    },
+    "status.results_folder": {
+      "sourceHash": "2daaa923378880b3e8654a855e29c0ce2d5c52f4fdd40746f01ca774acafb163",
+      "message": "打开{name}的结果文件夹"
+    },
+    "status.resume": {
+      "sourceHash": "99b4b57766e9cce6abf2c39c29295bad28255671878f21f1a4b0a0a14b1366cd",
+      "message": "继续"
+    },
+    "status.resume_in_place": {
+      "sourceHash": "b61069f790125acc451bb32c4d284056661dca693004921af8768d3d022186bc",
+      "message": "从当前位置继续执行序列（不还原快照）"
+    },
+    "status.run_command1_to_start_a_cycle": {
+      "sourceHash": "d6fad246eea256ab7807193d750142c0bb87e4e2e83bebb4b6922e062f6d16f2",
+      "message": "运行{command1}以启动周期。",
+      "origin": "machine"
+    },
+    "status.run_start_testrunner_ps1_to_start_a_cycle": {
+      "sourceHash": "9263d1859242c4c4c4c0a9700ea09cfb3a62f4f1b6aef867894e9187d7c87fe5",
+      "message": "运行Start-TestRunner.ps1以启动周期。",
+      "origin": "machine"
+    },
+    "status.save": {
+      "sourceHash": "a9c0cf63c5da5a5b942d94245b33abe5b3c3efea5b2409a2fc64db1a664048ec",
+      "message": "保存"
+    },
+    "status.save_and_start_cycle": {
+      "sourceHash": "45b7bb505f2cdc61e6496eed277a415d2308440c56d72299632664dd24b767d1",
+      "message": "保存并启动周期"
+    },
+    "status.save_and_start_cycle_failed_value1": {
+      "sourceHash": "e82898b6285a6a1ae585ce26240310b9b1e701a58b87b418f23e89ccf84c643e",
+      "message": "保存并启动周期失败：{value1}"
+    },
+    "status.save_failed_value1": {
+      "sourceHash": "07247deaade7afac5c7503364f3cc2825936cacae6a9c31af61c679b6b0e8e4c",
+      "message": "保存失败：{value1}"
+    },
+    "status.saved_returning_to_status": {
+      "sourceHash": "859d5dda1482468ccac72d74f27861a3a002078dd006673d25fc6f9d54a1a02c",
+      "message": "已保存。正在返回状态页……"
+    },
+    "status.saved_stopping_in_progress_vms_up_to_30s_each_and_starting_a_new_": {
+      "sourceHash": "64bc9df50e3f27e3ce7782a0e22e5fab063581d2991d8180d6365231eaf85c83",
+      "message": "已保存。正在停止运行中的虚拟机（每台最长约30s）并启动新周期——这可能需要一两分钟……"
+    },
+    "status.saving": {
+      "sourceHash": "aeab2652ff803c40c5bee9231d15bbe0bf066231baf49a240faf2cdba8399466",
+      "message": "正在保存……"
+    },
+    "status.saving_config": {
+      "sourceHash": "d3bdf750f25b72f2790e021e7129a5bbbd43f65d519b16045e1c612617a38179",
+      "message": "正在保存配置……"
+    },
+    "status.sequences": {
+      "sourceHash": "2958d7c6ca52f17dac0c83354bdd9672851da992d8ccbcdb76577bdb391c637e",
+      "message": "序列"
+    },
+    "status.server_reports_ip_not_valid_test_skipped": {
+      "sourceHash": "b4ddb6742a5695af51ee613ffb6ea13ab9aae1fb2cc6e7133816f93fa9e2703c",
+      "message": "服务器报告IP无效——已跳过测试。"
+    },
+    "status.setup": {
+      "sourceHash": "0e5b4fc218ad2e849a9b54919f73ead947bbba076c6af9de820ec0c8b0cf035a",
+      "message": "（设置）"
+    },
+    "status.share_body": {
+      "sourceHash": "af8d82af8eaaa75556ada7e8bfd49797ec43290c636ca6123bb4dc48ae03084b",
+      "message": "已附上Yuruna周期结果"
+    },
+    "status.share_cycle_results": {
+      "sourceHash": "a499dac27b7ced7b3a0e5f8d14cb914c13fda850e497e5ecae1ff722261dd905",
+      "message": "分享周期结果"
+    },
+    "status.share_cycle_yuruna": {
+      "sourceHash": "d6eea9b80fa6b87645a2376fb40ada3a0d8a81c402d2949766014498dd90cb08",
+      "message": "分享周期——Yuruna"
+    },
+    "status.share_download_manual": {
+      "sourceHash": "bed1782fa1bf8af5520cb4ce48ea8e03c4ff4ef219e0fce035e5ed76a49c9d8a",
+      "message": "使用第一个链接下载{file}。然后打开草稿，在发送前附上该文件。"
+    },
+    "status.share_download_started": {
+      "sourceHash": "19d610bf254d8486306088b19183e5797b32ed39ab4a1c0d3116e28d247872a2",
+      "message": "正在下载{file}。宿主机需先打包整个文件夹才会开始传输，请稍候。然后打开草稿，在发送前附上该文件。"
+    },
+    "status.share_subject": {
+      "sourceHash": "26ad93b0ae311f13088664dffa522bc94d01805089620b5774fb89537ee1e7eb",
+      "message": "Yuruna宿主机{host}，时间：{time}"
+    },
+    "status.shared_value1_value2": {
+      "sourceHash": "5e5480c7ef2658a31f61a0848af1edb2fb1b121a3cfe2d468fdbbecd4f11bb16",
+      "message": "已分享{value1}（{value2}）。"
+    },
+    "status.sharing_canceled": {
+      "sourceHash": "a759a1ff0245ea3911ac1f90c3a4ff70a1131842d648af5f6fb6e0974e7d33ac",
+      "message": "已取消分享。"
+    },
+    "status.show_only_the_first_8_characters": {
+      "sourceHash": "8176b5f5787eb32a63ba6840861b94c21d80e29d8029f47baff022c4bcfe11ea",
+      "message": "仅显示前8个字符"
+    },
+    "status.show_the_full_id": {
+      "sourceHash": "b1d8604fa451618f4b8b5cbe90b96d348cfc112b19bd836d2ba70dc821dd8191",
+      "message": "显示完整标识符"
+    },
+    "status.skip_suffix": {
+      "sourceHash": "1d827630338b701d143378966eb50ca35590850950687ad99a744eca137fb8c2",
+      "message": " （跳过）"
+    },
+    "status.snapshot_restore": {
+      "sourceHash": "d32283d9332bb51028dc7771978a4b69ae1a01e2cc58864291aac13d74a0ece3",
+      "message": "还原标识符为{snapshot}的快照，重启虚拟机，然后继续执行序列"
+    },
+    "status.start_cycle_blocked_by_repair": {
+      "sourceHash": "6dce70f2d53be6b1b07c3454b300d7d995a72d36fe5ee73e318a060c2e741794",
+      "message": "宿主机修复（{requestID}）正在进行；完成后才能启动周期。",
+      "origin": "machine"
+    },
+    "status.start_cycle_cycle_restarted": {
+      "sourceHash": "cc587b34c0486655038674ddd1084b7c579d8eb6dd7e366dd74249f0412ae73b",
+      "message": "周期已重新启动",
+      "origin": "machine"
+    },
+    "status.start_cycle_failed": {
+      "sourceHash": "02658027edf2c77895f1171dfe59ba8b079d0dd50277beeeca6c33d07a069553",
+      "message": "启动周期失败（{reason}）。",
+      "origin": "machine"
+    },
+    "status.start_cycle_no_report": {
+      "sourceHash": "abf8659b2965db255ab6b520d48ee84271b364a78bfdfe63c66f81f1679d12c8",
+      "message": "启动周期操作{operationId}在{seconds}秒后仍未报告结果；请检查宿主机。",
+      "origin": "machine"
+    },
+    "status.start_cycle_not_spawned": {
+      "sourceHash": "2abf81a41cdba27218381277576bfe105be12065cc5290c7c86ea20ac642c1bd",
+      "message": "运行器状态未知（{reason}）。为避免启动第二个运行器，仅请求重启周期。如果没有活动的运行器，请在宿主机上启动它。",
+      "origin": "machine"
+    },
+    "status.start_cycle_queued": {
+      "sourceHash": "c82c977ffa091895f2e99f7cbe4fc827f0632a1dde2c2f94ff2076d28411ed75",
+      "message": "已接受启动周期请求；正在停止运行中的虚拟机并启动运行器……",
+      "origin": "machine"
+    },
+    "status.start_cycle_runner_started": {
+      "sourceHash": "1bb9ebec08d1b5becb953329149a5a291dbdd335a797ecf93b4ff03138bf3f42",
+      "message": "运行器已启动",
+      "origin": "machine"
+    },
+    "status.started": {
+      "sourceHash": "b181baa8ce5a4bc93d89e9f855eac068f560abdd174361843addfca186d6f506",
+      "message": "开始时间"
+    },
+    "status.started_utc": {
+      "sourceHash": "8f4317e80b92f5aa734389d8351dc0e55dea6542fda1eb9d853daba2b507a829",
+      "message": "开始时间（UTC）"
+    },
+    "status.status": {
+      "sourceHash": "e9494c2c542ef19f39b693c8de34ee9ac599f5204be28724f0518db63df3163f",
+      "message": "状态"
+    },
+    "status.status_unavailable": {
+      "sourceHash": "8be45d4a24f1f271a958aa8d4f60164c11e584e5a83edbfb19e5f7460ff015d1",
+      "message": "状态不可用"
+    },
+    "status.step_timing_unavailable": {
+      "sourceHash": "b3c1f896245de178abdece38029ae73b396712d0404df5959debb1c478b6277d",
+      "message": "此周期未记录各步骤的耗时。"
+    },
+    "status.test_caching_proxy_service_from_host_failed_value1_fail_value2_va": {
+      "sourceHash": "e6216fad035369534e823bf3b9c1d154c9a33f1a4c653df9e1c0e6c5ab2f8d54",
+      "message": "从宿主机测试缓存代理失败（{value1}项失败{value2}{value3}）。",
+      "origin": "machine"
+    },
+    "status.test_caching_proxy_service_from_host_succeeded_value1_pass_value2": {
+      "sourceHash": "bf8439502afd3b329f35e3d6ca8b3ffb4b793098089ead1d05c49bc949ac36e0",
+      "message": "从宿主机测试缓存代理成功（{value1}项通过{value2}）。",
+      "origin": "machine"
+    },
+    "status.test_config_yml": {
+      "sourceHash": "c2d002b4a845cdaa094f27004fa96959acb1bd43da2570c46e4a4117dd31178d",
+      "message": "test.config.yml"
+    },
+    "status.test_sequences": {
+      "sourceHash": "6346b3fb987488e4297caefc48d51151d98e90f8af3cd13a1e41c97ab5c962a3",
+      "message": "测试序列"
+    },
+    "status.testing_caching_proxy_service_from_host": {
+      "sourceHash": "4b7e4e2218f09cf5c890c409964ee308ea7bb37568483adc6bd23a89d614fa52",
+      "message": "正在从宿主机测试缓存代理……",
+      "origin": "machine"
+    },
+    "status.the_archive_is_built_from_server_logs_only_and_downloaded_to_this": {
+      "sourceHash": "004424945fedf109f4d831e5cc066702cc4ab36e94073bd34926a23aa46f02e0",
+      "message": "归档文件仅由服务器日志生成，并下载到本机。不包含本次浏览会话的任何数据。"
+    },
+    "status.the_control_proof_expired_re_open_this_host_from_the_dashboard_li": {
+      "sourceHash": "f41a922b839e8223014220c0325cbb784af1965138741128ca5921cfeb2c7829",
+      "message": "控制凭证已过期。请通过仪表板链接重新打开此宿主机，以获取新凭证。"
+    },
+    "status.the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif": {
+      "sourceHash": "04903b5a6f0a93bfdf0716a53b216c144e56b09df819beb78a3b171a5b1d9087",
+      "message": "主机拒绝了控制证明。内部身份验证密钥可能不同。请使用 operate/lab/Register-LabHost.ps1 重新注册此主机以同步密钥。"
+    },
+    "status.the_host_could_not_load_its_control_proof_verifier_check_the_stat": {
+      "sourceHash": "5242b9c419f3f9a20267dacbbf555a05151f069ec95067ac0c95783aa3a3fd07",
+      "origin": "machine",
+      "message": "宿主机无法加载控制凭证验证器；请检查host service日志。"
+    },
+    "status.the_share_sheet_expired_while_the_host_packed_the_folder": {
+      "sourceHash": "e2f694211470b6adbf388491640a8fd639de8d23fca174a0dd9630214944fd2e",
+      "message": "宿主机打包文件夹期间，分享面板已过期。 "
+    },
+    "status.this_browser_could_not_attach_the_file_to_a_message_itself": {
+      "sourceHash": "7378ebd5a1aee148d5387e0a446583ad5c20780bfed4041cedc391d3ca558a68",
+      "message": "此浏览器无法自动将文件附加到消息中。 "
+    },
+    "status.this_cycle_is_still_running_the_archive_will_hold_what_has_been_w": {
+      "sourceHash": "92ea53b06e08ef88e12e192e12e3fa70635b32ffe73ea129f6d52d7ba4ff8912",
+      "message": "此周期仍在运行。归档文件将包含截至目前已写入的内容。"
+    },
+    "status.this_host_will_not_pack_value1_http_value2_the_cycle_may_have_rot": {
+      "sourceHash": "b90047b78c5074d25a3ef3159f1456e70e7d430b881da2f769d7032e09a342c7",
+      "message": "此宿主机无法打包{value1}（HTTP {value2}）。该周期可能已在日志轮转时从保留的历史记录中移除。"
+    },
+    "status.timing_cycle_started": {
+      "sourceHash": "c816e863e1b292988399e63843261533922cd7447f62d7fd7e77adf34f641851",
+      "message": "周期：{value}"
+    },
+    "status.timing_diagnostic": {
+      "sourceHash": "38805db7e1d84fcf4fac1cbeb282f70a3a18537f317b60ca07c4ccfa769f24fe",
+      "message": "诊断：{value}"
+    },
+    "status.timing_duration": {
+      "sourceHash": "41268db33883e5e78fc3febf864c5f49808fda6b7f7f5923f6beb10427b999d3",
+      "message": "持续时间：{value}"
+    },
+    "status.timing_evidence": {
+      "sourceHash": "3fdaf52752973d70a20306c305565ee10185ed0a3cd3f499196f85295c36ae28",
+      "message": "步骤内证据采集：{value}"
+    },
+    "status.timing_incomplete_capture": {
+      "sourceHash": "5bda500a5fd79c259fff3b951c353af65f846ffbc74db3833485e77b7572ef64",
+      "plural": {
+        "variants": {
+          "other": "{count}次不完整采集"
+        }
+      }
+    },
+    "status.timing_incomplete_record": {
+      "sourceHash": "98c86120874327c9561724470fee4870cc0d51aa7300edab7cad4d74bf840dea",
+      "message": "不完整记录"
+    },
+    "status.timing_kind": {
+      "sourceHash": "6f0a21b4ff380941cddc7753b8fe3f1d6c6dbf8d9b6da15ddf47b99c37e625f4",
+      "message": "类型：{value}"
+    },
+    "status.timing_outcome": {
+      "sourceHash": "c0f2f4685dce71342f65a77d2a27cfd6414ccb315f9c58841edfdb1f01ca89ff",
+      "message": "结果：{value}"
+    },
+    "status.timing_reused": {
+      "sourceHash": "fa0e0670929d4a6fce2f23d5e27876a136c5abf8e8ca4bf673715ad5a7c04fac",
+      "message": "复用的执行：{value}"
+    },
+    "status.timing_summed_work": {
+      "sourceHash": "e2040c241ed2d4532612491e25f59d619b23765425fb3233ff1e5c5fca8ee297",
+      "message": "工作耗时{duration}"
+    },
+    "status.timing_unavailable_value": {
+      "sourceHash": "603c7ea687d5cbb06d517486b9f31d2695dbe13ad2fda4489337afe38a80749c",
+      "message": "不可用"
+    },
+    "status.timing_within": {
+      "sourceHash": "724dbff6809bc278319543f2bf66b8e630393874ae50ed7aacf13bbc2cc4b5ab",
+      "message": "所属：{value}"
+    },
+    "status.timing_within_attempt": {
+      "sourceHash": "e755a825b4f5b38b1180119f89ef8bd9ab9facbc37d290f95c76d4da4c9112c6",
+      "message": "所属：{value}，第{attempt}次尝试"
+    },
+    "status.transcript_for": {
+      "sourceHash": "c00471f7c3bc788e6a967916306cd98fc924a3b2b0bccac184f3a1be7410f29b",
+      "message": "打开{name}的转录记录"
+    },
+    "status.config_field_poolstoragenetworkuser": {
+      "sourceHash": "0c43ae7b8b327163330e1a54e63ebe680817d6c3232887855569a8160c380fbe",
+      "message": "池存储 SMB 帐户",
+      "origin": "machine"
+    },
+    "status.config_field_port": {
+      "sourceHash": "90dd532ce3f26322f2e0dd6e93c644fc04246751e23546597866e85709cbf0cc",
+      "message": "端口（port）"
+    },
+    "status.config_field_prefetchleadseconds": {
+      "sourceHash": "7197e9c373dadd6d7100c8b7fdcd12f2db6fcc483165f33f79c699c4a2c0c05a",
+      "message": "预取提前秒数（prefetchLeadSeconds）"
+    },
+    "status.config_field_projecturl": {
+      "sourceHash": "ddea7dfbce5a02faa4b1e24d5252d52c18e28916de393103de1f638c3dbcb399",
+      "message": "项目网址（projectUrl）"
+    },
+    "status.config_field_pulltimeoutseconds": {
+      "sourceHash": "fefa731b26288998dfefb8b9b1520e46a81685083da7285dd21a16c5e8952cb7",
+      "message": "拉取超时秒数（pullTimeoutSeconds）"
+    },
+    "status.config_field_recentdisplaycount": {
+      "sourceHash": "0c27850d79ceaf8b29037ad310511c2dca20debe47207c7e8d879bd3cf3c04c7",
+      "message": "最近条目显示数量（recentDisplayCount）"
+    },
+    "status.config_field_refreshseconds": {
+      "sourceHash": "43556c1a988c3bbfc1cc987a0aae2b5a61e9008fbcc990036f8e030546da610d",
+      "message": "虚拟机映像刷新间隔",
+      "origin": "machine"
+    },
+    "status.config_field_repositories": {
+      "sourceHash": "bbb0e7166a0398ac713c25ef8d99e3480abb9b4d826c1340f6548903f01c9438",
+      "message": "仓库（repositories）"
+    },
+    "status.config_field_require": {
+      "sourceHash": "979b3a497788af896ceb7d1592faab583d89217501fb7616aded5fa4bed5f35a",
+      "message": "要求（require）"
+    },
+    "status.config_field_scanintervalseconds": {
+      "sourceHash": "0bad3ab60d264098a73d4cb285962828604fc560477e639fd6e5aadae5b19f41",
+      "message": "扫描间隔秒数（scanIntervalSeconds）"
+    },
+    "status.config_field_screenhistorysize": {
+      "sourceHash": "ee7e9504e32f1a0f543a5219cd50db610beef199a5b5856aafeedf1c8a3dcede",
+      "message": "屏幕历史记录容量（screenHistorySize）"
+    },
+    "status.config_field_skipcycles": {
+      "sourceHash": "ab41d8d2c059b767277ff9530414120c58a36cb8bfc917691ae598a19ffbf864",
+      "message": "跳过周期（skipCycles）"
+    },
+    "status.config_field_starttimeoutseconds": {
+      "sourceHash": "f75d48f55c645bf163beb53fddc85390443a5b7aaad50a5aa914208277e90252",
+      "message": "启动超时秒数（startTimeoutSeconds）"
+    },
+    "status.config_field_stashstoragelocalpath": {
+      "sourceHash": "20ffa7fde37c400754df3e792ffb5a1b4a59471987a1b8884329b1dbf5b22c33",
+      "message": "暂存区挂载点",
+      "origin": "machine"
+    },
+    "status.config_field_stashstoragenetworkpath": {
+      "sourceHash": "67e419da390f552e873a2b0aee8113b17bd3004d00c21a00becba6c997cdaf13",
+      "message": "暂存区网络路径",
+      "origin": "machine"
+    },
+    "status.config_field_stashstoragenetworkuser": {
+      "sourceHash": "5f761149a5039eaf89f01cb68a144a911918792d498289587d3b0d781b93b0ac",
+      "message": "暂存区 SMB 帐户",
+      "origin": "machine"
+    },
+    "status.config_field_hostservice": {
+      "sourceHash": "0542597fc5e240865fd8ad4dc233b0191bffe5a18e1f78377571a6da2eab1928",
+      "origin": "machine",
+      "message": "宿主机服务"
+    },
+    "status.config_field_steptimeoutseconds": {
+      "sourceHash": "f81bd84d953c9c693f0b7d57a136c011897b838a4d3958ac31f845491a23d4ee",
+      "message": "步骤超时",
+      "origin": "machine"
+    },
+    "status.config_field_stoponfailure": {
+      "sourceHash": "477d5dcb533f22e629beb0b4a943065259d95ced96bb299e135cf65c49df716f",
+      "message": "失败时停止周期",
+      "origin": "machine"
+    },
+    "status.config_field_cycle": {
+      "sourceHash": "ae0e28865aa8bde5bf92634bbe7063d9740c88df82540c97f6479f3fc83ae8ce",
+      "message": "周期",
+      "origin": "machine"
+    },
+    "status.config_field_testvmnameprefix": {
+      "sourceHash": "fd999f9e863a2d10222b195db9de53a05262a954218e150d1fe8a3ded671e7da",
+      "message": "测试虚拟机名称前缀（testVMNamePrefix）"
+    },
+    "status.config_field_timeoutseconds": {
+      "sourceHash": "cbfa485ab0733128d3b40f5738c512e3ede56a770f5ebfecea6d378e65214718",
+      "message": "超时秒数（timeoutSeconds）"
+    },
+    "status.config_field_vmcommunication": {
+      "sourceHash": "e0d38ed3fe9a74cb4126e9edd0c79862df6439009752e94ed98618376cbf3569",
+      "message": "虚拟机通信（vmCommunication）"
+    },
+    "status.config_field_vmimage": {
+      "sourceHash": "d794ef90f12753825319260a713c594a7e4d38e08168f80e890753a453a46808",
+      "message": "虚拟机镜像（vmImage）"
+    },
+    "status.config_field_vmstart": {
+      "sourceHash": "ded93a2e4262d858e386b393f8ac86a9e8b234ffd6f65825d52b3ea210c0e9ad",
+      "message": "虚拟机启动（vmStart）"
+    },
+    "status.config_field_vncport": {
+      "sourceHash": "63146e95e27441aa728929bee637427b90a903e9e0314ef3a686f060ffad1b6d",
+      "message": "VNC端口（vncPort）"
+    },
+    "status.e_g_192_168_1_42_probed_first_empty_env_var_fallback_else_local_d": {
+      "sourceHash": "2b1244b3e928861fea545383525141a2a7d59ec3a29a9fd08147e586874dbec6",
+      "message": "例如（e.g.）192.168.1.42（优先探测；留空则回退到环境变量，否则使用本地发现）"
+    },
+    "status.file_size_bytes": {
+      "sourceHash": "b46fe7fb367a1e6faa1350899108126a532c85b588147b71076a1a12addf44ea",
+      "message": "大小：{size} B"
+    },
+    "status.file_size_gigabytes": {
+      "sourceHash": "73f672f056add1cbdde41e5f76a92644f7cd07771608a7e333adf086a453b518",
+      "message": "大小：{size} GB"
+    },
+    "status.file_size_kilobytes": {
+      "sourceHash": "25addcc3fe876c3e228f8b06c5ce05c081b95d4d82fa0dc34f1553f62a43eae3",
+      "message": "大小：{size} KB"
+    },
+    "status.file_size_megabytes": {
+      "sourceHash": "53b66a475f81fd195f7c24ca34e5315909212c074a55e45eeb840a9f0234b508",
+      "message": "大小：{size} MB"
+    },
+    "status.http_value1": {
+      "sourceHash": "da3a860e87728a8b6714a03ea176008a3103e67b623721aadde6251c25ebeddb",
+      "message": "HTTP值：{value1}"
+    },
+    "status.no_control_proof_was_presented_reach_this_page_through_the_dashbo": {
+      "sourceHash": "1db5ffcdfd7a0b983d753379c7155474f968579d65eca25cb5e7f82d8b1a3322",
+      "message": "未提供控制权限证明。请通过仪表板链接访问此页面，或在宿主机本机上访问 http://localhost:{value1}/ 。"
+    },
+    "status.null": {
+      "sourceHash": "b924a0660c1cc3bfe1a6d46d1ccf6b8952104f13f0299ce5375cffc3726259eb",
+      "message": "空值（null）"
+    },
+    "status.test_config_yml_yuruna": {
+      "sourceHash": "d2046542d4fc5b47ae9b3fcb98f009c18b9003fe040e93860acb11f3db301ee3",
+      "message": "test.config.yml 配置 — Yuruna"
+    },
+    "status.api_follow_guidance_at_https_yuruna_link_42185271_0007_ed03dcd1": {
+      "sourceHash": "b152567a8c4d67120457c46e13da1e3765c90f3afd3059dd457b777389fde8b5",
+      "message": "请遵循以下链接中的指导：https://yuruna.link/42185271-0007"
+    },
+    "status.api_forbidden_probe_target_must_be_a_private_loopback_rfc1_2c763dac": {
+      "sourceHash": "db97301a0264b1df540e936b38b14a9c29367c0c132c0243ba8364d85a8b88fd",
+      "message": "禁止访问：探测目标必须是私有地址（loopback/RFC1918/link-local）或配置的缓存IP"
+    },
+    "status.api_sidecar_write_failed_0ce361a9": {
+      "sourceHash": "8e7965772e0efa78499d03b26e25561784dfe3fe27559e93cab8efda7418f4fd",
+      "message": "边车写入失败"
+    },
+    "status.cache_caching_proxy_service_detected_port_map_owned_by_a_bri_e1fa0937": {
+      "sourceHash": "24c83dff1f739d35f59a9a7ca04cbdfb61a960447e778cb82780d9f87e0c1b2d",
+      "message": "缓存代理：已检测到（端口映射归启动过程所有）",
+      "origin": "machine"
+    },
+    "status.config_field_alwaysredownload": {
+      "sourceHash": "5bb2377df56c799aa75d22252160ae24493843a64be6234d9a45845c69d50b67",
+      "message": "始终重新下载（alwaysRedownload）"
+    },
+    "status.config_field_armwindowhours": {
+      "sourceHash": "578b64e5355e7272e9aa089e11466b834c5c8cdd521e33c98868ea5f3314885b",
+      "message": "配置项armWindowHours"
+    },
+    "status.config_field_autorepairafterstalls": {
+      "sourceHash": "cec75dab04f7fcf58618a1aff0ea38618c506351ae8c6be715078b8de5965caf",
+      "message": "触发宿主机自动修复的停滞次数",
+      "origin": "machine"
+    },
+    "status.config_field_autoremediation": {
+      "sourceHash": "f0c5731a701f12081a1b29ccdd81220544a6975a7a5437f3af86f8713bfb1e54",
+      "message": "自动修复",
+      "origin": "machine"
+    },
+    "status.config_field_autoseed": {
+      "sourceHash": "7b1caed77872365f57df793767cc30450b3ceec21bf7f68e3c376d901d4da1ec",
+      "message": "配置项autoSeed"
+    },
+    "status.config_field_bootdelayseconds": {
+      "sourceHash": "f98cbdebdacfbe43905ed7fdc17e1afdcff5c20e4b855e8fb1e51c641f878414",
+      "message": "启动延迟秒数（bootDelaySeconds）"
+    },
+    "status.config_field_cachingproxyip": {
+      "sourceHash": "5be7da1275d8f80b7ee880c88021a9668297b7e933483ed5e17b82b525d680c6",
+      "message": "缓存代理 IP 地址",
+      "origin": "machine"
+    },
+    "status.config_field_chardelayms": {
+      "sourceHash": "5d82ebbd319a91e35fa2921d03b551ecf2333e311e9f2dfba7b78c7a66297140",
+      "message": "字符间延迟",
+      "origin": "machine"
+    },
+    "status.config_field_cleanupvmnameprefixes": {
+      "sourceHash": "e54ff9cf46daaed697a4f4dde976c52568c27360ed17bc7a9879c5c2d8c3f02e",
+      "message": "清理虚拟机名称前缀（cleanupVMNamePrefixes）"
+    },
+    "status.config_field_configservice": {
+      "sourceHash": "b51b924fb473257c0810ca74844a87c17bb08bcc9e32fc1316b78c9fc1322016",
+      "message": "配置服务",
+      "origin": "machine"
+    },
+    "status.config_field_cycledelayseconds": {
+      "sourceHash": "d84a95a956cd3e4717cd5899208cfe8f493904065045aa2cc49b500fe1ff2e75",
+      "message": "周期延迟秒数（cycleDelaySeconds）"
+    },
+    "status.config_field_discoveryintervalseconds": {
+      "sourceHash": "2b5c48307098d6864544598c5903b532b04ee230c4f037c636221f4072fc83d3",
+      "message": "发现间隔秒数（discoveryIntervalSeconds）"
+    },
+    "status.config_field_downloadagentservice": {
+      "sourceHash": "83f194301212cde251fb1e605d7f8334b2a728621ba38e3dae54a8a6d1882c51",
+      "message": "下载代理服务（downloadAgentService）"
+    },
+    "status.config_field_enabled": {
+      "sourceHash": "edcb940475f922a0cfbbcf0c9702b0d06ad1b9108f6f0954e188f00d244b77f1",
+      "message": "已启用（enabled）"
+    },
+    "status.config_field_failuresbeforealert": {
+      "sourceHash": "2a8ba2dc37ff5367eb578466d54e902e5a2a11b4fdba9bc96bf2f75de08d0cd6",
+      "message": "触发告警的失败次数（failuresBeforeAlert）"
+    },
+    "status.config_field_failurestoquarantine": {
+      "sourceHash": "3ec889efd238e98bdeefdcb027ed7e1a16000f1d946ed699bafa3116723c8df1",
+      "message": "触发隔离的失败次数（failuresToQuarantine）"
+    },
+    "status.config_field_frameworkurl": {
+      "sourceHash": "c8d672d40e84f249d8697668c88ad944108310154dd950f23723a60d3bca870f",
+      "message": "框架网址（frameworkUrl）"
+    },
+    "status.config_field_freshnessseconds": {
+      "sourceHash": "5168008d8d367b97832d26a8500456468e52eece1cee90d52535355bf9a3dff5",
+      "message": "新鲜度秒数（freshnessSeconds）"
+    },
+    "status.config_field_ghtoken": {
+      "sourceHash": "17b64539bedc2bad9f9839d38f2582d21311f4bd08dffe8c4c2c9149f2915f29",
+      "message": "GitHub 令牌",
+      "origin": "machine"
+    },
+    "status.config_field_guestquarantine": {
+      "sourceHash": "adf650e3320e4d3fec195676d7f7f52484a927a88fa2213241251dc769bb7bc3",
+      "message": "客户机隔离（guestQuarantine）"
+    },
+    "status.config_field_guestsequence": {
+      "sourceHash": "ff5c789161fab77863a1a38a3891399b56bcdd96a1a1cb8b363ed08e2dae60e1",
+      "message": "客户机序列（guestSequence）"
+    },
+    "status.config_field_configurationgiturl": {
+      "sourceHash": "0beccb60624d1ed70ae166bd0e0ed84b432483dc51a67ea3bffc492a6b004c0d",
+      "message": "池配置仓库 URL",
+      "origin": "machine"
+    },
+    "status.config_field_labhealth": {
+      "sourceHash": "bbbcc829f39e7147fcc83fbb9908aa8f42483f74ce1a214d40c46af9e046529f",
+      "message": "实验室健康状况（labHealth）"
+    },
+    "status.config_field_language": {
+      "sourceHash": "0ea6930536efc202e8989ae7dab2ea1f510c4c2690aea5e9f1fde17ad4ba9495",
+      "message": "语言（language）"
+    },
+    "status.config_field_localclonepath": {
+      "sourceHash": "02d7d7f8893bd5ae9e6e82364d46ef567b16d500869e40f84e98cc3ef6d31285",
+      "message": "本地克隆路径（localClonePath）"
+    },
+    "status.config_field_loglevel": {
+      "sourceHash": "c31c74ba416ab6f93ae2d3116a8d770ab9afd84dc72567ef3eafeb98df65deeb",
+      "message": "日志级别（logLevel）"
+    },
+    "status.config_field_maxattempts": {
+      "sourceHash": "3242c89ea69a477f864a49c08c841f9b21f76e5c2b91ede6fb3c0e439ed6c3fa",
+      "message": "最大尝试次数（maxAttempts）"
+    },
+    "status.config_field_maxattemptspercycle": {
+      "sourceHash": "4b457642e601d3f58de1bb2ee6451a43ad39175cab601b5905e0e3d8ab042a49",
+      "message": "修复尝试次数上限",
+      "origin": "machine"
+    },
+    "status.config_field_maxholdattempts": {
+      "sourceHash": "401d51c8adc336edf4473c1b2c6e5a0be872f42f261abfe408a7599090a6bca8",
+      "message": "配置项maxHoldAttempts"
+    },
+    "status.config_field_minintervalseconds": {
+      "sourceHash": "d1828c6b2c168767c47aa99979f0a0606388375bda26669e19be94ae4a9b8164",
+      "message": "最小间隔秒数（minIntervalSeconds）"
+    },
+    "status.config_field_movelogstopoolstorage": {
+      "sourceHash": "ec01852344a0d24d78c6c91cb72a220a1eb2cfe579c1f26c1b8773f2d18c6548",
+      "message": "将日志移至池存储（moveLogsToPoolStorage）"
+    },
+    "status.config_field_networkstorage": {
+      "sourceHash": "84dd35a80296ddbdec8a6c3261f204c637143ffac5e2b153f1ee9d87c25b1589",
+      "message": "网络存储（networkStorage）"
+    },
+    "status.config_field_notification": {
+      "sourceHash": "0d7f022c77a1f2bec9918f797b0d76916864a593e36c7807fe3c4b091cb9c20a",
+      "message": "通知（notification）"
+    },
+    "status.config_field_perflog": {
+      "sourceHash": "42076f84d9a1f4c7bc5e91c6087cb09ce30a8d91e802431d884fc2eb7d87280e",
+      "message": "性能日志（perfLog）"
+    },
+    "status.config_field_pollseconds": {
+      "sourceHash": "ccb31ec770f63e012aba117f88d816eade5de0fd917bbbd0d06212ea406386f4",
+      "message": "轮询秒数（pollSeconds）"
+    },
+    "status.config_field_pool": {
+      "sourceHash": "d06205ae6d20439e300d5448c2dee8b4d849b84e3ae928730f4186f3f2439f99",
+      "message": "池",
+      "origin": "machine"
+    },
+    "status.config_field_poolstoragelocalpath": {
+      "sourceHash": "505d6458d3c7e6eb29ce564e5a40ca6ee8ebad60399a97e5367a0e3d2ed3ba71",
+      "message": "池存储挂载点",
+      "origin": "machine"
+    },
+    "status.config_field_poolstoragenetworkpath": {
+      "sourceHash": "b8c7cf199fd87b21c2861b96fdf63367f08fc30415149844b0ad5c7e467ef41a",
+      "message": "池存储网络路径",
+      "origin": "machine"
+    },
+    "status.api_no_break_active_bc29bdab": {
+      "sourceHash": "4d9a976ba3b97c2ef8972fb839b5724e4d60233d9ae8890c7a206e1afb0eeb1f",
+      "message": "当前未处于暂停状态"
+    },
+    "status.api_no_lab_hold_is_active_49dd8185": {
+      "sourceHash": "c860534d65930687a458d596823b368e9d5130cd68a0d39fbc262390552d7ae5",
+      "message": "当前未因实验室依赖项而暂停"
+    },
+    "status.config_field_preambletimeoutseconds": {
+      "sourceHash": "a72ba60d39d2f8acbd2b18a53e169933ebb1665eb82cd1d32683a500babca3bb",
+      "message": "前导阶段超时时间（秒）"
+    },
+    "status.config_field_successesbeforerearm": {
+      "sourceHash": "7e2ab231c65c5a6ec7ac39c4ae8825c0d4230ae5d3ec10c9be8d2361c024eb9c",
+      "message": "重新启用前的成功次数"
+    },
+    "status.config_field_warmresume": {
+      "sourceHash": "2e9562848a92ec5ab450c7e9a57a246a2ecab32a67d6b8a631ac6dccbaa6f044",
+      "message": "热恢复"
+    },
+    "status.preflight_failed": {
+      "sourceHash": "14b5c8745016df3f09b3e8e4c65da13a4b81662920dd38f5d0c931e6240cf1e8",
+      "origin": "machine",
+      "message": "预检失败"
+    },
+    "status.runner_attempts_title": {
+      "sourceHash": "f424289c7e871ddb789be2cc58a7c586089e2339ddd5144d2def45b926ccb8b6",
+      "message": "运行器尝试失败记录"
+    },
+    "status.runner_attempts_description": {
+      "sourceHash": "6f584405b87ca00baf5f3900448029bca1e95f1c8ec8c8cb616a18777abfaff8",
+      "message": "显示最近 20 次运行尝试中的失败记录，以及后续已通过的最多 30 条更早的失败记录。预检失败发生在周期开始前。",
+      "origin": "machine"
+    },
+    "status.runner_attempts_empty": {
+      "sourceHash": "c9d1b0d4291b2e1d28e3c3562b21885552523dbb427ce4f6222f4512e95d4ffd",
+      "message": "没有保留的运行器尝试失败记录。"
+    },
+    "status.runner_attempts_unavailable": {
+      "sourceHash": "61a96ef0db4d80c0ca0b694f9bf762a6598f04c8222b89230edd167fa839b0c2",
+      "message": "运行器尝试历史记录不可用。"
+    },
+    "status.git_source_mirror_confirmed": {
+      "sourceHash": "7143b0a93f7fd8dd7af85ea01ca20141da64f9a09c8a996207491cd40fb8350b",
+      "origin": "machine",
+      "message": "mirror"
+    },
+    "status.git_source_mirror_stale": {
+      "sourceHash": "6b0a8abaa6a9c7149c83e2743e85d3ae4c944105f5b014ffb9c67a5e149a6c64",
+      "origin": "machine",
+      "message": "mirror stale"
+    },
+    "status.git_source_origin_direct": {
+      "sourceHash": "3d601be3b595fde0ab8ee9785ded465cead33a04526836a79e365dcaa4acbfb4",
+      "origin": "machine",
+      "message": "remote"
+    },
+    "status.git_source_not_applicable": {
+      "sourceHash": "a1d5ed37f7f2f2461b89ba0312f48aaa1e5d210637ce33c22d3561d47d52d6e9",
+      "origin": "machine",
+      "message": "not applicable"
+    },
+    "status.git_source_mirror_fresh": {
+      "sourceHash": "b0e35dd683a376f2e50f5e59e42aca58ecd8e607f8b5b20706418856fcd18c68",
+      "origin": "machine",
+      "message": "mirror fresh"
+    },
+    "status.banner_unguarded": {
+      "sourceHash": "86b311e585114d04313f6dc9d79e40ee206e80d54130e097d5576f43bb20a6fd",
+      "message": "测试正在进行，但没有步骤看门狗；由运行器代为约束本周期"
+    },
+    "status.banner_stalled": {
+      "sourceHash": "bd23f45f6753995a511b1a81b60ffecf825036650c06e8c401e69753deed7d4b",
+      "message": "测试正在进行，但在 {boundSeconds} s 上限内没有任何步骤推进"
+    },
+    "status.api_forbidden_not_served": {
+      "sourceHash": "e86cd3f09157bc31700ea754823946efcb98ed084e8a214c3e41d0d0aee465f9",
+      "message": "禁止（不是提供的文件）"
+    },
+    "status.banner_recovery_disabled": {
+      "sourceHash": "4a8ba479bdbd12fa927361e7e1508ede6d6324c68f08662fa85c3c056d06e50d",
+      "message": "自动恢复已关闭：无法读取或写入恢复台账。"
+    },
+    "status.api_config_leaf_readonly": {
+      "sourceHash": "cfb7a1f3ab2ad7c28091f59a7915b7212d55093dbea90aeb1580fa2e04cce0c3",
+      "message": "请在主机上更改此配置设置。"
+    },
+    "status.api_config_revision_conflict": {
+      "sourceHash": "297b61d775751013ad6c1ac4d368a86e360a792ed2d824f68fe707d276097fc2",
+      "message": "此配置在读取后已更改。请重新加载文档。"
+    },
+    "status.api_config_revision_required": {
+      "sourceHash": "0262548c14a5935e52fabdde3bd5094b19bbe29836fc94453d1fae5594bd17ee",
+      "message": "需要配置修订版本。请重新加载文档后再保存。"
+    },
+    "status.config_add_user": {
+      "sourceHash": "7f481da03a82b971933578594f274e74359bedf06045a795f710a42d79558829",
+      "message": "添加用户"
+    },
+    "status.config_conflict_title": {
+      "sourceHash": "5772942ff4f8b2656f993c04e1ca68355b53e98db1c8e5a17950d21616528743",
+      "message": "此文档已在主机上更改"
+    },
+    "status.config_document_picker": {
+      "sourceHash": "0421adf1d7668b2c5b829ec312df55a58d5b1db89ce62ed3a63fd689f4ab1872",
+      "message": "配置文档"
+    },
+    "status.config_documents_title": {
+      "sourceHash": "359d394e107a2e2dcf8819898707aadf7510967e97fd6b4148e47543cae82e9e",
+      "message": "配置 — Yuruna"
+    },
+    "status.config_edits_at_risk": {
+      "sourceHash": "8c3d41917181bbb4ee8326d6047c8721d809876e38d6349b3a85b4a13e9ab471",
+      "message": "继续将丢弃 {count} 个已编辑的值。"
+    },
+    "status.config_field_active": {
+      "sourceHash": "ec3fd68b4f3b805a513c5a43682cd7d0b92060eb1c0cc595e00c5d63c337cbc5",
+      "message": "活动扩展"
+    },
+    "status.config_field_address": {
+      "sourceHash": "fe210efd08d4595a843eacc8966500a91f230c5159d036013d3640b4d4b3e5ed",
+      "message": "订阅者地址"
+    },
+    "status.config_field_apikey": {
+      "sourceHash": "684c3c666c718fedb63ab03d33eac6a6e2122ed58833f3070ee5a76935763016",
+      "message": "API 密钥"
+    },
+    "status.config_field_configurationgitpath": {
+      "sourceHash": "659325bfa9310c58c15c29d370f17cc95e3a4f2f8ea1fb55e22acd77a514cc2d",
+      "message": "池配置仓库路径",
+      "origin": "machine"
+    },
+    "status.config_field_corporate": {
+      "sourceHash": "0c42d277680fdd9bc4b60dbac021b5ea1437b88824af12836c9c18bde912b2d7",
+      "message": "企业标识"
+    },
+    "status.config_field_createdutc": {
+      "sourceHash": "21fbedb33e16e72070f3496f98d64c7f9049f62519f46d5009840aa68e27b5e9",
+      "message": "创建时间（UTC）"
+    },
+    "status.config_field_domain": {
+      "sourceHash": "6016790534525fd6ccb1e3e033de714858b25c2d730dea5388ca63c46fc38516",
+      "message": "域"
+    },
+    "status.config_field_fromemail": {
+      "sourceHash": "ce564f2a4499165dd461e28be83aca16ed76bc41695bf34b45b5d0a2093f840f",
+      "message": "发件人电子邮件"
+    },
+    "status.config_field_lab": {
+      "sourceHash": "eb81d93cd2a242a8fdc5d920e58f37296443f4758f87aec882a762fbca4b1d1d",
+      "message": "实验室"
+    },
+    "status.config_field_localospasswordref": {
+      "sourceHash": "347fee4adae9edc6a31b96aa46e9c42b847d47f36ee8a3e90aa63c30e24ee919",
+      "message": "本地操作系统密码引用"
+    },
+    "status.config_field_localosuser": {
+      "sourceHash": "0c957e2fd742ab6a9e46340b53c3f1df93b18e86fb03851ef0ef1172ed563471",
+      "message": "本地操作系统用户"
+    },
+    "status.config_field_name": {
+      "sourceHash": "c10b2aa84ed2919019a6b50f46d64531c2e2aff810f7239883a567e3fbda176d",
+      "message": "名称"
+    },
+    "status.config_field_poolpath": {
+      "sourceHash": "67351b64b1ae98e670a01fef483f301268a5fd487dfef3758a7ccfc527ef6836",
+      "message": "池路径"
+    },
+    "status.config_field_resend": {
+      "sourceHash": "4f4aa01366c1ca9836b95cbfc40d6d5c68ecb8a3a650a571457d9cd74403bd6f",
+      "message": "Resend"
+    },
+    "status.config_field_sam": {
+      "sourceHash": "6cb9ab634d960254fd3d2e7ff36eb288d50b57599ffea518aa18c293dbf6a200",
+      "message": "SAM 帐户名"
+    },
+    "status.config_field_schemaversion": {
+      "sourceHash": "e9b137a798d02cae2898b467364ea6aede2cb0f0282655acda671c4a4fcc25d7",
+      "message": "架构版本"
+    },
+    "status.config_field_secrets": {
+      "sourceHash": "c661813457b2900dfe33eb82164b88a6bd9fa81d4182cb1cee3bba58527786c4",
+      "message": "密钥"
+    },
+    "status.config_field_service": {
+      "sourceHash": "b8809385ea1c46488827ac932ab2b511f23a41817f82cbd7c0d3d2c32c93117b",
+      "message": "服务"
+    },
+    "status.config_field_stashpath": {
+      "sourceHash": "48b5751960a1aab065c48ac94a8ee50e8cf3627432e543faed3abedde36e476d",
+      "message": "暂存路径"
+    },
+    "status.config_field_strict": {
+      "sourceHash": "bc6b0f2b10d52335080523dd2d7016d47e4a1970e834dbdc5450349bb76e128b",
+      "message": "要求已声明的用户"
+    },
+    "status.config_field_subscribers": {
+      "sourceHash": "dd2bd8c508789ddd269bf6b99ce3c6ddf5f3b694abc127bddb852a52b917113e",
+      "message": "订阅者"
+    },
+    "status.config_field_transport": {
+      "sourceHash": "cc95668a33c886a3e7fd4279cf1f3526583e462b74e973e2bc720e91fe047a72",
+      "message": "传输方式"
+    },
+    "status.config_field_transports": {
+      "sourceHash": "749a34639b82595ddfeb064e3fa893583849e6d9adb84fac64ad25876cf31332",
+      "message": "传输方式"
+    },
+    "status.config_field_upn": {
+      "sourceHash": "3fa736a9d0a27e78172643f624d91fe237a7c78d32095081e85baa3bfcd15466",
+      "message": "用户主体名称"
+    },
+    "status.config_field_users": {
+      "sourceHash": "f680a1c6ca25304b0f7bd375a11338eafd5b0d0ac16acd12d8fb4d3aca9edf09",
+      "message": "用户"
+    },
+    "status.config_field_vaultkey": {
+      "sourceHash": "0a266cffd4ad539210ad26471490e49e4a9864b5954d0145636956b289c345c0",
+      "message": "保险库键"
+    },
+    "status.config_host_only": {
+      "sourceHash": "ed43e7bf723de30d67dd5fa797a6b5a9af1ff712869133cb4702cf17d406afd9",
+      "message": "在主机上编辑"
+    },
+    "status.config_invalid_response": {
+      "sourceHash": "2ea2048972c35d71fb3f1c70c13c4523d183097dc6471d3b131f501f0393b985",
+      "message": "主机返回了无效的配置响应。"
+    },
+    "status.config_keep_edits": {
+      "sourceHash": "99b6fa47a7bf8bf1af7d4ebbeb3c60782632f543190cad1fd91e765d759f5578",
+      "message": "2 保留我的编辑"
+    },
+    "status.config_not_created": {
+      "sourceHash": "89b77678595f61532a78fba7fce3cb64e2b48fad644c26adb6023d34d9b18a26",
+      "message": "尚未创建此文档。"
+    },
+    "status.config_override": {
+      "sourceHash": "80ec114a2403ceae66d50b0ed06e16382ded28a6df90b268009528778f9410af",
+      "message": "{source} 将此值覆盖为 {value}。"
+    },
+    "status.config_override_launch_record": {
+      "sourceHash": "6239f8a6526767c07e103a547c2b0acb34cb980092551eaf77d3518a347fd02f",
+      "message": "运行器启动记录"
+    },
+    "status.config_override_pool_manifest": {
+      "sourceHash": "49c1cf0ad544ed3f9d42efb13266d117a518c3df188dfe52e10931b30fe04030",
+      "message": "池清单"
+    },
+    "status.config_pool_overlays_hidden": {
+      "sourceHash": "190dbab1ec81b3f02817eb0f9bb2eafd48876028f12fd6fb30ac6b29da0e53cd",
+      "message": "此处不显示 cycle 的池覆盖值。",
+      "origin": "machine"
+    },
+    "status.config_read_only": {
+      "sourceHash": "891ebadafabf645336e2fcbe87ad22154525d3ce96f147a8748fee3ae45fe3e9",
+      "message": "只读"
+    },
+    "status.config_reload_edits": {
+      "sourceHash": "a9890ecd2ff63770db312f661510b1074eb0c11e08e4db5150814ad84d323bdb",
+      "message": "1 重新加载并丢弃我的编辑"
+    },
+    "status.config_reload_required": {
+      "sourceHash": "ffed67ddb436c19250349c73894b43355bc9e51e91fdd1fcd4dc5a1b4e8c4439",
+      "message": "再次保存前请重新加载此文档。"
+    },
+    "status.config_revision_missing": {
+      "sourceHash": "4a9517a8746abaa70b41b9fde9c236dcebe95f26cd84ddc920b28a4c039a4a7a",
+      "message": "主机未提供修订版本。请重新加载后再保存。"
+    },
+    "status.config_secret_dangling": {
+      "sourceHash": "791f91ea7006b2560ad5aec73cad453c255d238bf320bda3871e94779f810626",
+      "message": "保险库条目缺失"
+    },
+    "status.config_secret_host_steps": {
+      "sourceHash": "2f8242f71561be970e77a606a937a9c4c635cb9c822b731a17934a5407755e80",
+      "message": "1. 在主机上运行 {command} 并输入密钥。2. 将 {key} 设为 {reference}。",
+      "origin": "machine"
+    },
+    "status.config_secret_on_host": {
+      "sourceHash": "dac61ed9edf0c6f7bb13a5fd26f3158c68bcd2e06a06371ce2c10d74e8e6b646",
+      "message": "请在主机上编辑此密钥。"
+    },
+    "status.config_secret_reference": {
+      "sourceHash": "445da6293fb35f6a9c364b29153c160070ad621b6f7be7ef2f9a3cbef6c488b3",
+      "message": "{key} 的保险库引用",
+      "origin": "machine"
+    },
+    "status.config_secret_reference_invalid": {
+      "sourceHash": "9cc78d12dd4aff9176b42d085d623bc9701f6ed19c8baf5bbaf7bc6eb4c982fa",
+      "message": "请输入 vault: 引用，使用字母、数字、点、下划线或连字符。"
+    },
+    "status.config_secret_set": {
+      "sourceHash": "5b93f8167c2d7b7258da37d57993d59e1f1d08a0e5dc156632efcec8dc9a0f4c",
+      "message": "已设置"
+    },
+    "status.config_secret_unset": {
+      "sourceHash": "82301c9fc9ce4cb4eeab802bd560460e0f7356d850d74c18957dfdca44976c42",
+      "message": "未设置"
+    },
+    "status.config_switch_edits": {
+      "sourceHash": "548d73e7b2d2f48ce3c618d0c68740bfea6492e4e70af3bd06a5702a33cebe97",
+      "message": "1 切换并丢弃我的编辑"
+    },
+    "status.config_switch_title": {
+      "sourceHash": "44855470e0c838dbb50d9444e35a637f85d2a8daae5b93c13189d5299cea38e9",
+      "message": "切换配置文档"
+    },
+    "status.config_user_name": {
+      "sourceHash": "1f9e24fe50e470bea768ed730085a752434c3fc034e69df584e77f0c9b64cf6f",
+      "message": "逻辑用户名"
+    },
+    "status.config_user_name_in_use": {
+      "sourceHash": "1957821d133cc656e12a89b340cd6a223c1f2721dd839eb92674737e7972418b",
+      "message": "此用户名已被使用。"
+    },
+    "status.config_user_name_invalid": {
+      "sourceHash": "83faa4d1c8fae2aafd942b4ccdb30657e56a1c4134628db6c43430dd4dd53889",
+      "message": "请使用字母、数字、点、下划线或连字符。"
+    },
+    "status.config_field_configurationservice_enabled": {
+      "sourceHash": "492e50db1d18a3581a00a988634e4bc583d620b45287c51b6f66bf54fe8dfdd4",
+      "origin": "machine",
+      "message": "启用配置服务"
+    },
+    "status.config_field_hostservice_enabled": {
+      "sourceHash": "85b7cb57d29583f4a83f5c3666361f2336652242188cfd68d01333f11c17cd7f",
+      "origin": "machine",
+      "message": "启用宿主机服务"
+    },
+    "status.config_field_hostservice_port": {
+      "sourceHash": "20a79d16fcbb762a064dd6eea2bfb3edb4499adc051ae17d26d734a401ac80a1",
+      "origin": "machine",
+      "message": "宿主机服务端口"
+    },
+    "status.config_field_automaticrepair_enabled": {
+      "sourceHash": "2196f13a6abe628ff0abde0294c7445ac21f664640655cbc7cf37443a4241039",
+      "origin": "machine",
+      "message": "启用周期自动修复"
+    }
+  }
+}

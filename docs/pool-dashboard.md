@@ -19,7 +19,7 @@ This tile shows the lab token and the pool aggregator's health.
 internal authentication key with this command.
 
 ```
-pwsh test/lab/Register-LabHost.ps1 -LabToken CODE
+pwsh operate/lab/Register-LabHost.ps1 -LabToken CODE
 ```
 
 It rotates every minute (aggregator `-lab-token-rotate`), and a displayed code stays
@@ -335,6 +335,22 @@ The collapsed row under the timeline. Its panels share the dashboard time range:
   class to open its meaning and diagnostic guidance on yuruna.link.
 - **Recent step failures** -- the failing step's action, number, class, severity and
   reason per host/cycle, with deep-links into that host's full cycle artifacts.
+  When the guest log matches the failed invocation, a separate diagnostic can
+  show the command, a recognized error and the attempts used and allowed.
+  The last retry may have ended before the step failed.
+- **Image transfer rate by host** shows the latest completed transfer in bytes
+  per second. The rate includes the network path and writes on the host.
+  A resumed download counts only bytes received during this transfer.
+- **Image verification rate by host** measures reading the file and computing
+  SHA-256 on the host. Storage, the file cache and CPU all affect the result.
+  Both panels use real image operations. A host without a positive measurement
+  in the selected range has no bar. Compare similar images and sources across
+  labs before attributing a difference to the network.
+- **Image progress across the pool** separates preparation, transfer and
+  verification by host, guest and image. Check elapsed time, bytes, time left,
+  retry count and resume offset. Compare the queue and SHA-256 times with the
+  [download agent row](download-agent.md#4268e4cb-000a). An earlier hash
+  completion time can indicate reuse of a verified image.
 - **Host restarts and runner faults** -- the events that say a host or its runner went
   away. Three come from the host's own event file: `host_restart`, a host that booted
   after a cycle's last write (the aborted cycle, its last write, the boot time and the
@@ -616,6 +632,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

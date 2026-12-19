@@ -1,0 +1,60 @@
+# LICENSEURI https://yuruna.link/license
+# Copyright (c) 2019-2026 by Alisson Sol et al.
+# GUID: 4266f224-13ed-4f66-a770-b90f74a994e9
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://yuruna.com/schemas/actions.schema.yml
+title: Yuruna action catalog
+description: >
+  Documentation file (framework/runner/sequences/actions.yml) describing the parameters
+  for every action handled by Test.SequenceEngine.psm1. Pure prose -- the runner
+  never reads this file; it's a reference for sequence authors. The action
+  names here are the same enum as in sequence.schema.yml's step.action.
+
+type: object
+required: [actions]
+additionalProperties: false
+
+properties:
+
+  actions:
+    type: object
+    description: Map<actionName, plain-prose description>.
+    propertyNames:
+      # Held equal to the registered verbs and to the action enum of
+      # sequence.schema.yml by framework/runner/modules/Test.SequenceCatalogParity.Tests.ps1.
+      enum:
+        - breakpoint
+        - callExtension
+        - fetchAndExecute
+        - inputText
+        - typeTextAndPressEnter
+        - loadDiskSnapshot
+        - recoverFromSnapshot
+        - networkRelease
+        - passwdPrompt
+        - pressKey
+        - retry
+        - saveDiskSnapshot
+        - saveGuestClockSnapshot
+        - saveSystemDiagnostic
+        - sshExec
+        - sshFetchAndExecute
+        - sshWaitReady
+        - startVM
+        - stopVM
+        - takeScreenshot
+        - tapOn
+        - waitForAndEnter
+        - waitForSeconds
+        - waitForText
+        - waitForTextWithNudge
+        - webClick
+        - webClose
+        - webExpect
+        - webFill
+        - webOpen
+        - webPress
+        - webSelect
+    additionalProperties:
+      type: string
+      minLength: 1

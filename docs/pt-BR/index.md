@@ -6,7 +6,7 @@ verdade: cada arquivo aqui é uma cópia traduzida, e o original em inglês
 nunca é alterado por uma tradução.
 
 > **Revisão por documento.** O manifesto de traduções do framework registra
-> a revisão aceita para cada arquivo. `tools/Test-DocTranslation.ps1`
+> a revisão aceita para cada arquivo. `framework/tools/Test-DocTranslation.ps1`
 > verifica esse registro e mudanças no original em inglês. Alterações
 > posteriores na tradução precisam de nova revisão humana; a verificação
 > de integridade não substitui essa revisão.
@@ -52,6 +52,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Voltar para [Yuruna](../../README.md)

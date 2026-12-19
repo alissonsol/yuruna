@@ -17,18 +17,19 @@ cannot edit anything under **Alerting**, ask the Grafana administrator for
 those prerequisites. The current Yuruna proxy provisions no email contact
 point or SMTP settings; a new rule alone cannot send mail.
 
-Sign in as `admin`. Each build of the cache VM gives that account a
-new random password; there is no default. The host that built the proxy keeps
-it in its vault with the proxy's other secrets, as the logical user
-`caching-proxy-grafana-admin`. With the default authentication extension, that
-is the `users.caching-proxy-grafana-admin.password` value in
-`vault/current/vault.yml`, and `previousPassword` beside
-it holds the one before. The proxy keeps the same value in
-`/etc/yuruna/grafana-admin.env`, which only root can read. From the host that
-built it, for example:
-`ssh -i test/status/ssh/yuruna_ed25519 caching-proxy-service-admin@<proxy address> sudo cat /etc/yuruna/grafana-admin.env`.
-A rebuild replaces the password, and a password changed in Grafana itself is
-not written back to either place.
+Sign in as `admin`. Each build of the cache VM sets a new random password for this
+account. There is no default password. The host that built the proxy stores this
+password in its vault under the logical user `caching-proxy-grafana-admin`.
+
+With the default authentication extension,
+`users.caching-proxy-grafana-admin.password` in `vault/current/vault.yml` gives the
+password. The adjacent field `previousPassword` gives the previous password. The
+proxy stores a copy in `/etc/yuruna/grafana-admin.env`. Only root can read this file.
+
+For example, from the host that built the proxy, run `ssh -i data/ssh/yuruna_ed25519
+caching-proxy-service-admin@<proxy address> sudo cat /etc/yuruna/grafana-admin.env`.
+A rebuild replaces the password. If you change the password in Grafana, Grafana does
+not update either copy.
 
 The steps below use the **Yuruna hosts dashboard** on the cache VM.
 For example, the current lab serves it at
@@ -190,6 +191,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

@@ -1,9 +1,9 @@
-# yaml-language-server: $schema=../../test/schemas/extension-config.schema.yml
+# yaml-language-server: $schema=../../framework/runner/schemas/extension-config.schema.yml
 
 # Active provider for the caching-proxy-service extension. Single-provider area.
-# The Go daemon in test/extension/caching-proxy-service/ is fetched + built into
-# the cache VM by that VM's cloud-init user-data, the same way its two
-# sibling services there are.
+# The cache VM uses cloud-init user-data to get and build the Go daemon from
+# framework/runner/extension/caching-proxy-service/. It uses the same procedure
+# for two other services.
 active:
   - default
 service:

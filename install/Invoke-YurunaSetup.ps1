@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.14
+.VERSION 2026.12.18
 .GUID 42801635-2de0-4574-8b48-dbac5d2347c2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,74 +18,84 @@
 
 <#
 .SYNOPSIS
-    Guided setup for a pool worker, standalone host, or Syzygy host.
+    Configure a pool worker, a standalone host or a Syzygy host.
 .DESCRIPTION
-    Runs AFTER the OS bootstrapper (install/ubuntu.kvm.sh, install/macos.utm.sh,
-    install/Install-YurunaHyperVHost.ps1) has installed packages and cloned the repo.
-    This script installs nothing and clones nothing: it asks what it cannot
-    infer, then orchestrates the scripts that already do each job.
+    First, run the installer for the host OS.
+    Use install/ubuntu.kvm.sh, install/macos.utm.sh or
+    install/Install-YurunaHyperVHost.ps1.
+    The installer installs the packages and clones the repository.
+    Setup uses the scripts in the repository.
+    If setup cannot get a value automatically, it asks for that value.
 
-    Three modes:
+    Setup has 3 modes.
 
-      Pool worker      joins an existing Syzygy lab from its caching proxy URL.
-                       Discovers the remote services, enrolls the host, and adds
-                       it to the lab's Syzygy pool if it has no membership, or
-                       to an older lab's 'default' pool. With neither, the host
-                       stays unassigned and setup warns. Existing local service
-                       VMs and shares require consent to retire. After joining,
-                       setup offers to enable host automation and validates the
-                       resulting configuration.
-      Standalone host  one machine that runs tests by itself. Storage defaults
-                       to this machine. Brings up only the caching proxy (its
-                       smaller profile) and the stash service; further service
-                       VMs are started by hand when wanted (e.g.
-                       test/service/Start-DownloadAgentVM.ps1), or opted into
-                       the run with their config key.
-      Lab              a beacon that other machines join: shared storage, the
-                       caching proxy, the stash, download agent and
-                       pool control services, and the Syzygy's own pool.
+    Pool worker
 
-    ORDERING. Storage comes BEFORE the service guests on standalone hosts and Syzygy hosts. The stash
-    service exits 1 without configured storage, and the caching proxy bakes
-    storage into its guest seed at build time -- so a proxy built first is a
-    proxy that has to be rebuilt.
+        Setup uses the URL of the caching proxy to find the services in
+        a Syzygy lab. It enrolls the host.
 
-    RE-RUNNABLE. Re-running detects what is already true and skips it, so a run
-    interrupted halfway is resumed by running it again.
+        If the host has no pool, setup adds it to the Syzygy pool.
+        In a previous version of the lab, setup can use the 'default'
+        pool. If these pools are not available, setup shows a warning.
+        The host then has no pool.
 
-    A service VM that is already healthy is ADOPTED rather than rebuilt, because
-    a re-run is usually a repair. Adoption keeps the base image, the seed and the
-    configuration baked in at build time, so -Rebuild is what forces the teardown
-    that APPLIES a change instead of preserving the very thing the change was
-    meant to replace -- and it is also what clears a half-removed VM the last run
-    left registered. Budget for it: rebuilding the proxy is roughly 15 minutes.
+        Before setup removes local service VMs or shares, it must have
+        your permission. After the host joins the lab, setup gives you
+        the option to activate host automation. Then it does a check of
+        the configuration.
 
-    LOGGED. Every run writes test/status/log/setup.<yyyy.MM.dd.HH.mm>.log: each
-    question, the answer taken and where it came from, each step and its outcome,
-    each child script's command line and exit code, and the closing report. A
-    setup run is long and mostly unattended in the middle, so by the time anyone
-    asks what it did the console is usually gone. The child scripts keep the
-    console -- see Invoke-RepoScript for why piping them would make their prompts
-    invisible -- and transcribe themselves alongside the run log instead; a child
-    that exits non-zero has its tail folded into the log, so a failed step names
-    its own reason rather than only its exit code.
+    Standalone host
 
-    WINDOWS RUNS ELEVATED. Enable-TestAutomation and all three Start-*VM scripts
-    independently refuse without Administrator, so the whole run is elevated
-    once, up front, rather than failing four steps in. The Stop-*VM scripts need
-    it just as much and announce it far less: they remove Hyper-V VMs, so
-    unelevated they fail somewhere inside the teardown instead of refusing at
-    the top.
+        The host runs tests independently. The default is local storage.
+        Setup starts the caching proxy with its smaller profile and
+        starts the stash service. To start other service VMs during setup,
+        use their configuration keys. You can also start a service VM
+        manually. For example, run operate/service/Start-DownloadAgentVM.ps1.
+
+    Lab
+
+        Other hosts can join this Syzygy lab. Setup prepares shared storage,
+        the caching proxy, the stash service, the download agent and the
+        pool control service. The lab has a Syzygy pool.
+
+    On standalone hosts and Syzygy hosts, setup prepares storage before
+    it starts the service VMs. Without storage, the stash service stops
+    with exit code 1. The caching proxy uses the storage configuration
+    when it makes the guest seed.
+
+    If setup stops before the last step, run it again.
+    Setup skips the steps that it completed.
+    If a service VM is in good condition, setup keeps that VM.
+    The VM keeps its base image, seed and initial configuration.
+
+    To use a different initial configuration, use -Rebuild.
+    This option removes the VM and makes a new VM.
+    It also removes a VM if a previous run did not fully remove that VM.
+    Setup usually builds the new proxy in approximately 15 minutes.
+
+    The default log is data/log/setup.<yyyy.MM.dd.HH.mm>.log.
+    It contains the questions, the answers and their sources.
+    It also gives each step, its result and the last report.
+    For each child script, setup records the command line and exit code.
+
+    Invoke-RepoScript closes standard input for the child script.
+    It saves standard output and error messages in a .console.log file.
+    If a child script stops with an error, setup copies the last lines
+    of its log into the setup log.
+
+    On Windows, setup gets administrator permissions at the start.
+    Enable-TestAutomation and the Start-*VM scripts must have these permissions.
+    The Stop-*VM scripts also use them to remove Hyper-V VMs.
 .PARAMETER AnswerFile
-    YAML answers for an unattended run -- the same code path as the interactive
-    one, with no prompts. A guided run writes the answer file it used, so the
-    next machine can be set up with it. Schema:
+    Use a YAML file to supply the answers for unattended setup.
+    Setup uses the steps of a guided run without the prompts.
+    A guided run saves the answers in a file.
+    You can use this file to configure a different host.
 
         setup:
           type: standalone          # standalone | lab | worker
-          runTests: true            # configure this machine's host settings
-          projectUrl: ''            # '' keeps whatever test.config.yml has;
-                                    # omit the key to take the script's default
+          runTests: true            # Configure the host for tests.
+          projectUrl: ''            # Keep the URL in test.config.yml.
         storage:
           kind: local               # local | nas | none  ('none' is standalone-only)
           localRoot: '/srv'         # kind: local -- REQUIRED unattended, see below
@@ -97,77 +107,78 @@
         lab:
           name: workshop
 
-    A worker answer file uses setup.type: worker with syzygy.address set to the
-    caching proxy landing URL. It can set syzygy.retireLocalServices: true to
-    authorize retiring this machine's local service VMs and SMB shares. The
-    worker discovers its storage settings from the lab and uses no storage answers.
+    For a pool worker, set setup.type to 'worker'.
+    Set syzygy.address to the URL of the caching proxy.
+    Setup gets the storage settings from the lab and ignores the
+    storage answers for a worker.
 
-    There is no lab.createDefaultPool key. A Syzygy host always ends with its
-    Syzygy's own pool, named syzygy-<host platform>-<suffix> (as in
-    syzygy-macos-159, with the suffix the service VM names carry): the run
-    inspects the pool storage it just configured and creates the pool in that
-    configuration store when it carries none, leaving an existing pool of that
-    name untouched. A 'default' pool from an older lab stays as it is. A lab
-    without a pool is a lab nothing can enroll into, so declining it only ever
-    produced a beacon that looked finished. The key is warned about and
-    ignored if an older answer file still carries it.
+    If you agree to remove the local service VMs and SMB shares, set
+    syzygy.retireLocalServices to true. This setting lets setup remove
+    the VMs and shares from the host.
 
-    setup.projectUrl is never prompted for. A run with no answer file entry uses
-    the $DefaultProjectUrl set at the top of the script, so an operator who does
-    not know the project repo still ends with a testable machine. Setting the key
-    to '' opts out and keeps whatever test.config.yml already has.
+    A Syzygy lab must have a pool for workers to join.
+    Setup looks for the Syzygy pool in the pool storage.
+    If the pool is missing, setup makes it.
+    The name is syzygy-<host platform>-<suffix>, for example,
+    syzygy-macos-159. The suffix is the same as in the names of the
+    service VMs.
 
-    storage.localRoot is required for an unattended kind: local run (and for an
-    unattended NAS run whose onFailure is 'local'). Interactively the root is
-    resolved here from the platform's convention and never asked for, because
-    New-LocalLabStorage.ps1 runs as a child with its stdin closed and a question
-    it asks reaches nobody. Unattended there is no convention anyone chose, so
-    the run stops with this key named rather than creating OS accounts and shares
-    at a path nobody picked.
+    Setup keeps the Syzygy pool and the previous 'default' pool if available.
+    If the answer file contains lab.createDefaultPool, setup shows a
+    warning and ignores this key.
 
-    storage.onFailure governs an unreachable NAS, identically in both modes. The
-    default is 'stop': a lab quietly becoming beacon-local when the operator
-    asked for a NAS is the kind of divergence nobody notices until the beacon is
-    a single point of failure. Set it to 'local' to have an unreachable NAS fall
-    back to real local shares on this machine.
+    Setup shows no prompt for setup.projectUrl.
+    To keep the URL in test.config.yml, set setup.projectUrl to ''.
+    If you supply a different URL in the answer file, setup replaces the
+    previous URL. Without this key, a worker uses the host or pool
+    configuration. On other hosts, setup uses $DefaultProjectUrl only
+    when the configuration has no URL.
 
-    NAS answers default to the corresponding values already in test.config.yml.
-    Pool and stash use independent shares and accounts; an older answer file can
-    omit the stash answers when this machine already has them configured.
-    Existing local mount paths are preserved. Interactive runs ask for each NAS
-    password securely; Enter keeps an existing stored credential. Unattended
-    runs require the real NAS credentials to be stored beforehand. Passwords
-    never appear in the answer file or setup log.
+    For unattended setup with local storage, set storage.localRoot.
+    Setup cannot make the local accounts and shares without a path.
+    During guided setup, the host OS supplies the default path.
+    Setup closes standard input for New-LocalLabStorage.ps1.
+    This script cannot read a path from the console.
+
+    If setup cannot connect to the NAS, storage.onFailure controls the
+    next step in the 2 modes. The default is 'stop'.
+    To use local shares if setup cannot mount the NAS, set storage.onFailure
+    to 'local'. If unattended setup must use local shares, the answer file
+    must have storage.localRoot.
+    If setup can mount the NAS, it does not use storage.localRoot.
+
+    Setup gets the default NAS settings from test.config.yml.
+    The pool and stash have different shares and accounts.
+    If test.config.yml has the stash settings, they are optional in the
+    answer file. Setup keeps the local mount paths.
+
+    During guided setup, type each NAS password at the secure prompt.
+    To keep a saved credential, push Enter.
+    Before unattended setup, save the NAS credentials on the host.
+    Setup does not write passwords to the answer file or the log.
 .PARAMETER Rebuild
-    Tear down and rebuild every service VM this run touches instead of adopting
-    a healthy one. This is how a changed address or credential reaches a guest:
-    the seed is baked at build time, so adoption by definition preserves the
-    very thing the change was meant to replace. Budget roughly 15 minutes for
-    the caching proxy, and expect its warm squid cache to be discarded.
+    Use -Rebuild to give a service VM a new address or credential.
+    Setup removes each service VM in this run and builds it again.
+    Each new VM gets the new settings from its seed.
+    For the caching proxy, this operation removes the data in the Squid
+    cache. Setup usually builds the proxy in approximately 15 minutes.
 .PARAMETER LogPath
-    Continue an existing run log instead of opening a new one. The Windows
-    elevated relaunch passes it to itself so one file holds the whole run; there
-    is no reason to set it by hand.
+    Use the same log file when setup starts again.
+    On Windows, setup supplies this path when it starts again with
+    administrator permissions.
 .PARAMETER LogLevel
-    Error | Warning | Information | Verbose | Debug -- how much of the run
-    reaches the console. Each level shows itself and every higher-priority one,
-    so Debug shows everything. Omitted, the level comes from logLevel: in
-    config/current/test.config.yml, and from 'Information' when that file says nothing
-    either.
+    Select Error, Warning, Information, Verbose or Debug for the console.
+    Each level includes the messages from the levels before it in this list.
+    Without -LogLevel, setup uses logLevel in config/current/test.config.yml.
+    If the file gives no level, setup uses Information.
 
-    It does not stop at this script. The resolved level is published as
-    $env:YURUNA_LOG_LEVEL, and every script started from here -- down to the
-    per-guest image and VM builders -- reads it from the environment it
-    inherits, because PowerShell preference variables do not cross a process
-    boundary. So -LogLevel Debug makes the WHOLE setup verbose, which is what a
-    bring-up that failed somewhere inside a child script needs.
-
-    The run log records what this script emits whatever the level is set to;
-    this only decides how much of it also reaches the terminal.
+    Setup sets $env:YURUNA_LOG_LEVEL for the child scripts.
+    PowerShell does not automatically give its preference variables to a
+    new process. To see all messages from setup and its child scripts,
+    use -LogLevel Debug. The console level does not change the setup log.
 .PARAMETER WhatIf
-    Print the ordered task list and stop, changing nothing -- except the run log,
-    which a preview writes like any other run. What the preview would do is
-    exactly what is worth keeping.
+    Show the steps in sequence. Setup writes the log for this preview.
+    It makes no other changes.
 .EXAMPLE
     pwsh install/Invoke-YurunaSetup.ps1
 .EXAMPLE
@@ -176,7 +187,7 @@
     pwsh install/Invoke-YurunaSetup.ps1 -AnswerFile lab-answers.yml
 .EXAMPLE
     pwsh install/Invoke-YurunaSetup.ps1 -LogLevel Debug
-    Everything this script and every child script it starts can say.
+    Show all messages from setup and its child scripts.
 #>
 
 [CmdletBinding(SupportsShouldProcess)]
@@ -189,8 +200,8 @@ param(
     [Parameter(DontShow)][switch]$ReportRunnerReady
 )
 
-Import-Module (Join-Path $PSScriptRoot '../automation/Yuruna.Globalization.psm1') -DisableNameChecking
-Import-Module (Join-Path $PSScriptRoot '../automation/Yuruna.Configuration.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../framework/automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../framework/automation/Yuruna.Configuration.psm1') -DisableNameChecking
 $ErrorActionPreference = 'Stop'
 $InformationPreference = 'Continue'
 # Several preflight probes read a native command's exit code as the ANSWER
@@ -218,7 +229,7 @@ if (-not $Script:InvokedWith) { $Script:InvokedWith = '(no parameters)' }
 
 $setupEnvironment = @{ NonInteractive = $env:YURUNA_NONINTERACTIVE; SudoPrimed = $env:YURUNA_SUDO_PRIMED }
 $RepoRoot = Split-Path -Parent $PSScriptRoot
-$TestRoot = Join-Path $RepoRoot 'test'
+$TestRoot = Join-Path $RepoRoot 'framework/runner'
 # The original Windows prompt owns its working directory. A distinct child
 # exit code tells it to present the runner handoff in that prompt.
 $Script:RunnerReadyExitCode = 3
@@ -284,9 +295,9 @@ $EffectiveLogLevel = Test.LogLevel\Resolve-LogLevel -CmdLineLevel $LogLevel -Con
 $InformationPreference = $global:InformationPreference
 
 # --- REGION: Run log
-# Every question, answer and message also lands in the setup run log under
-# test/status/log, and a failing child's transcript tail is folded in: the record has to
-# outlive the scrollback.
+# The setup log in data/log records each question, answer and message. If a child
+# process fails, the log includes the end of its transcript. The log keeps this
+# information after the terminal discards it.
 # See https://yuruna.link/4213a0b3-019e
 $Script:LogFile     = ''
 $Script:ChildLogRoot = ''
@@ -440,16 +451,18 @@ function Initialize-SetupLog {
     log, then hands the path down. Empty means "start a new one".
 .DESCRIPTION
     Minute precision in the generated name, matching the timestamps elsewhere
-    under status/log. Two runs started inside the same minute share a file and
+    under data/log. Two runs started inside the same minute share a file and
     each writes its own header, which reads better than two half-records under
     names that differ by a second.
 #>
     param([string]$Path = '')
     $target = $Path
     if (-not $target) {
-        $target = Join-Path (Join-Path $TestRoot 'status/log') ('setup.{0}.log' -f (Get-Date).ToString('yyyy.MM.dd.HH.mm', [System.Globalization.CultureInfo]::InvariantCulture))
+        $target = Join-Path (Join-Path $RepoRoot 'data/log') ('setup.{0}.log' -f (Get-Date).ToString('yyyy.MM.dd.HH.mm', [System.Globalization.CultureInfo]::InvariantCulture))
     }
     try {
+        # The new process can start in a different directory.
+        $target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($target)
         $parent = Split-Path -Parent $target
         if ($parent -and -not (Test-Path -LiteralPath $parent)) {
             New-Item -ItemType Directory -Force -Path $parent -WhatIf:$false | Out-Null
@@ -480,7 +493,7 @@ function Initialize-SetupLog {
         # Child transcripts sit beside the run log under a name derived from it,
         # so a run's own output and the output of everything it started are found
         # together and age out together.
-        $Script:ChildLogRoot = Join-Path (Split-Path -Parent $target) `
+        $Script:ChildLogRoot = Join-Path $parent `
             (((Split-Path -Leaf $target) -replace '\.log$', '') + '.children')
     } catch {
         $Script:LogFile = ''
@@ -1005,7 +1018,7 @@ function Get-SetupBaseImagePath {
     }
     if ($IncludeServices) {
         try {
-            Import-SetupModule (Join-Path $RepoRoot 'host/modules/Yuruna.Image.psm1')
+            Import-SetupModule (Join-Path $RepoRoot 'framework/host/modules/Yuruna.Image.psm1')
             # All service VMs use one shared base image.
             (Get-UbuntuExtensionImageInfo -HostPlatform $HostFolderName).BaseImageFile
         } catch { Write-SetupVerbose "service guest image path: $($_.Exception.Message)" }
@@ -1276,12 +1289,12 @@ function Initialize-SetupElevationOnce {
     # deliberately does not name the terminal it lands on.
     # See https://yuruna.link/4213a0b3-01a1
     Write-SetupSudoNotice ''
-    Write-SetupSudoNotice 'sudo will ask for your password on the next line. Typing is not echoed.'
+    Write-SetupSudoNotice 'sudo will show the password prompt. The terminal does not show your password.'
     $Script:SetupElevationAsked = $true
     # Called directly, and it must stay that way: sudo reads the password from /dev/tty, and a child
     # started through Start-Process inherits a terminal it can write to but not read, so the prompt
     # can never be answered. This call therefore holds the console and cannot be bounded.
-    & sudo -p (Get-YurunaSudoPrompt -Reason 'make the setup changes listed above') -v
+    & sudo -p (Get-YurunaSudoPrompt -Reason 'make the setup changes shown above') -v
     if ($LASTEXITCODE -ne 0) {
         # Covers a wrong password, a canceled prompt, and an account without
         # sudo rights alike: sudo reports all three the same way, and what the
@@ -1614,7 +1627,7 @@ function Invoke-ServiceVMReset {
         [Parameter(Mandatory)][string]$Service,
         [Parameter(Mandatory)][string]$StopScript
     )
-    $stopPath = Join-Path $TestRoot (Join-Path 'service' $StopScript)
+    $stopPath = Join-Path $RepoRoot (Join-Path 'operate/service' $StopScript)
     [void](Invoke-SetupStep -Name "Stop and remove any existing $Service VM (clean slate for the start)" -Action {
         [void](Invoke-RepoScript -Path $stopPath)
     })
@@ -1767,7 +1780,7 @@ function Invoke-ServiceVMEnsure {
     # PSReviewUnusedParameter cannot follow a use that happens only inside a
     # script block handed to another command, so a parameter used only there
     # reads to the analyzer as unused.
-    $startPath = Join-Path $TestRoot (Join-Path 'service' $StartScript)
+    $startPath = Join-Path $RepoRoot (Join-Path 'operate/service' $StartScript)
     $startArgs = $StartArguments
 
     if ($Requires.Count -gt 0) {
@@ -2608,7 +2621,7 @@ function Invoke-SetupHostConfiguration {
         $hostSettingsArguments = @('-SkipPoolStorage')
         if ($IsWindows) { $hostSettingsArguments += '-ReportConditions' }
         $capturedOutput = @()
-        $code = Invoke-RepoScript -Path (Join-Path $TestRoot 'lab/Enable-TestAutomation.ps1') `
+        $code = Invoke-RepoScript -Path (Join-Path $RepoRoot 'operate/lab/Enable-TestAutomation.ps1') `
             -Arguments $hostSettingsArguments -TolerateFailure -CapturedOutput ([ref]$capturedOutput)
         if ($code -eq 0) { return }
 
@@ -2695,26 +2708,26 @@ function Write-SetupRunnerHandoff {
     if (-not $AutomationEnabled -or $AnswerFile -or $WhatIfPreference -or
         $Script:Failed.Count -gt 0 -or $Script:Warned.Count -gt 0) { return }
     if ($ReportRunnerReady) { Exit-Setup $Script:RunnerReadyExitCode }
-    Set-Location -LiteralPath $TestRoot
+    Set-Location -LiteralPath (Join-Path $RepoRoot 'operate')
     Write-SetupMessage ''
     Write-SetupMessage 'pwsh -NoProfile -File ./Start-RunnerConsole.ps1'
 }
 
 # --- REGION: Preflight
-Import-SetupModule (Join-Path $RepoRoot 'automation/Yuruna.HostRedirect.psm1')
+Import-SetupModule (Join-Path $RepoRoot 'framework/automation/Yuruna.HostRedirect.psm1')
 # Yuruna.Common in its own right: Yuruna.HostRedirect imports it into its OWN
 # session state, which does not put the helpers in reach of this script.
-Import-SetupModule (Join-Path $RepoRoot 'automation/Yuruna.Common.psm1')
+Import-SetupModule (Join-Path $RepoRoot 'framework/automation/Yuruna.Common.psm1')
 # Test.HostDetection directly: Yuruna.HostRedirect keeps its own
 # Import-HostDetectionModule private, and Get-HostPlatform / Get-HostDriverPath are what
 # this needs.
-Import-SetupModule (Join-Path $RepoRoot 'test/modules/Test.HostDetection.psm1')
+Import-SetupModule (Join-Path $RepoRoot 'framework/runner/modules/Test.HostDetection.psm1')
 $HostPlatform = Get-HostPlatform
 if (-not $HostPlatform) {
     Write-SetupError (Format-YurunaOperatorMessage -Key 'automation.operator_2beedb6fff0f94ac')
     Exit-Setup 1
 }
-$HostFolderName = (Get-HostDriverPath $HostPlatform) -replace '^host[/\\]', ''
+$HostFolderName = (Get-HostDriverPath $HostPlatform) -replace '^framework[/\\]host[/\\]', ''
 
 Write-SetupMessage ''
 Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_2fbfbb8a667a9470' -Arguments @{ hostFolderName = "$HostFolderName" })
@@ -2766,14 +2779,23 @@ if ($IsWindows) {
             # from test.config.yml survives the elevation too.
             $relaunchArgs += @('-LogLevel', $EffectiveLogLevel)
             try {
+                # Start-Process uses spaces between arguments. A user name can contain a space.
+                Import-SetupModule (Join-Path $TestRoot 'modules/Test.InnerSpawn.psm1')
                 # -Confirm:$false so an ambient $ConfirmPreference cannot turn the
                 # relaunch into a prompt that the elevated child never sees.
-                $proc = Start-Process -FilePath (Get-CurrentPwshPath) -ArgumentList $relaunchArgs -Verb RunAs -PassThru -Wait -Confirm:$false
+                $proc = Start-Process -FilePath (Get-CurrentPwshPath) -ArgumentList (ConvertTo-YurunaWindowsCommandLine -Argument $relaunchArgs) -Verb RunAs -PassThru -Wait -Confirm:$false
                 if (-not $proc) { throw 'the elevated process did not start' }
                 Write-SetupLogLine -Level 'NOTE' -Message 'the elevated run''s record is the block above, in this same file'
                 if ($proc.ExitCode -eq $Script:RunnerReadyExitCode) {
                     Write-SetupRunnerHandoff -AutomationEnabled $true
                     Exit-Setup 0
+                }
+                if ($proc.ExitCode -ne 0) {
+                    Write-SetupError (Format-YurunaOperatorMessage -Key 'automation.operator_0966db03993b9bcb' -Arguments @{
+                        lastExitCode = "$($proc.ExitCode)"
+                        executionCommand = $PSCommandPath
+                    })
+                    if ($Script:LogFile) { Write-SetupMessage "Log: $Script:LogFile" }
                 }
                 Exit-Setup ([int]$proc.ExitCode)
             } catch {
@@ -3332,7 +3354,7 @@ if (-not $IsWindows) {
 
 # --- REGION: 3. Folders
 [void](Invoke-SetupStep -Name 'Create the image, VM, log and runtime folders' -Action {
-    $directories = @((Join-Path $TestRoot 'status/log'), (Join-Path $TestRoot 'status/runtime'))
+    $directories = @((Join-Path $RepoRoot 'data/log'), (Join-Path $RepoRoot 'data/runtime'))
     $directories += @(switch ($HostPlatform) {
         'host.ubuntu.kvm' {
             # The libvirt AppArmor profile denies disks in hidden home directories.
@@ -3523,7 +3545,7 @@ if ($storageKind -eq 'none') {
         return $true
     } -Action {
         $storageArgs = Get-LocalLabStorageArgument -LabName $labName -LocalRoot $storageLocalRoot
-        [void](Invoke-RepoScript -Path (Join-Path $TestRoot 'lab/New-LocalLabStorage.ps1') -Arguments $storageArgs)
+        [void](Invoke-RepoScript -Path (Join-Path $RepoRoot 'operate/lab/New-LocalLabStorage.ps1') -Arguments $storageArgs)
     })
 } else {
     # NOT critical on its own: an unreachable NAS is ordinary -- it is down, or a
@@ -3558,7 +3580,7 @@ if ($storageKind -eq 'none') {
             }
             $fallbackOk = Invoke-SetupStep -Name 'Fall back to local pool and stash shares (New-LocalLabStorage)' -Critical -Provides 'storage' -Action {
                 $storageArgs = Get-LocalLabStorageArgument -LabName $labName -LocalRoot $storageLocalRoot
-                [void](Invoke-RepoScript -Path (Join-Path $TestRoot 'lab/New-LocalLabStorage.ps1') -Arguments $storageArgs)
+                [void](Invoke-RepoScript -Path (Join-Path $RepoRoot 'operate/lab/New-LocalLabStorage.ps1') -Arguments $storageArgs)
             }
             if ($fallbackOk) {
                 if ($Script:Failed.Count -gt $nasFailureIndex -and
@@ -3615,7 +3637,7 @@ if (-not $isLab -and $storageKind -eq 'local') {
         $hostsFile = if ($IsWindows) { "$env:SystemRoot\System32\drivers\etc\hosts" } else { '/etc/hosts' }
         throw ("$(($stale | ForEach-Object { $_.Name }) -join ', ') still resolve(s) to this machine, which is left over from local " +
                "shares and would point the mount at this host instead of the NAS. Remove those line(s) from $hostsFile " +
-               "(or run: pwsh automation/Set-HostAlias.ps1 -Hostname <name>, with no -IPAddress, elevated) and re-run.")
+               "(or run: pwsh framework/automation/Set-HostAlias.ps1 -Hostname <name>, with no -IPAddress, elevated) and re-run.")
     })
 }
 
@@ -3697,7 +3719,7 @@ Invoke-SetupConfigValidation -ExpectStorageConfigured ($storageKind -ne 'none')
 # Non-critical by design. A lab shares images across its hosts, so the service VM runs by default
 # there; a standalone host gains nothing from it. An explicit downloadAgentService.enabled overrides
 # the mode default either way, and the VM can always be started by hand
-# (test/service/Start-DownloadAgentVM.ps1).
+# (operate/service/Start-DownloadAgentVM.ps1).
 $downloadAgentEnabled = $isLab
 $downloadAgentStated  = $null
 if (-not $WhatIfPreference) { $downloadAgentStated = Get-DownloadAgentServiceEnabledValue -Path $ConfigPath }
@@ -3706,7 +3728,7 @@ if (-not $downloadAgentEnabled) {
     if ($null -ne $downloadAgentStated) {
         Add-SkippedStep -Description 'Download agent (downloadAgentService.enabled is false)'
     } else {
-        Add-SkippedStep -Description 'Download agent (standalone default: start it with test/service/Start-DownloadAgentVM.ps1, or set downloadAgentService.enabled: true)'
+        Add-SkippedStep -Description 'Download agent (standalone default: start it with operate/service/Start-DownloadAgentVM.ps1, or set downloadAgentService.enabled: true)'
     }
 } else {
     # -Requires 'storage': the agent has nowhere to put the images without the
@@ -3730,8 +3752,8 @@ if ($isLab) {
         $proxyBase = [UriBuilder]::new('http', $proxyIP).Uri.GetLeftPart([UriPartial]::Authority)
         $code = try { Get-YurunaSyzygyLabToken -Lab @{ ProxyBaseUrl = $proxyBase } }
         catch { Write-SetupVerbose "lab token read: $($_.Exception.Message)"; '' }
-        if (-not $code) { throw "could not read the lab token from the dashboard at ${proxyIP}:3000; its 'Lab token' tile shows it, and 'pwsh test/lab/Register-LabHost.ps1 -LabToken <code> -CachingProxyAddress $proxyIP -RestartHostService' finishes this step" }
-        [void](Invoke-RepoScript -Path (Join-Path $TestRoot 'lab/Register-LabHost.ps1') `
+        if (-not $code) { throw "could not read the lab token from the dashboard at ${proxyIP}:3000; its 'Lab token' tile shows it, and 'pwsh operate/lab/Register-LabHost.ps1 -LabToken <code> -CachingProxyAddress $proxyIP -RestartHostService' finishes this step" }
+        [void](Invoke-RepoScript -Path (Join-Path $RepoRoot 'operate/lab/Register-LabHost.ps1') `
             -Arguments @($code, '-CachingProxyAddress', $proxyIP, '-RestartHostService', '-NonInteractive'))
     })
 
@@ -3756,13 +3778,13 @@ if ($isLab) {
         # -IfMissing leaves an existing pool as the operator configured it,
         # without a commit. New-Pool seeds the bare store if the pool folder
         # does not have one, so a NAS tier can start without running New-Lab.
-        [void](Invoke-RepoScript -Path (Join-Path $TestRoot 'pool/New-Pool.ps1') `
+        [void](Invoke-RepoScript -Path (Join-Path $RepoRoot 'operate/pool/New-Pool.ps1') `
             -Arguments @('-PoolID', $syzygyPoolID, '-IfMissing', '-ConfigurationGitUrl', $script:configurationRepositoryUrl))
     })
 
     [void](Invoke-SetupStep -Name 'Validate the pool configuration repository' -Requires 'storage' -Action {
         if (-not $configurationRepositoryUrl) { throw 'no configuration store URL was resolved' }
-        [void](Invoke-RepoScript -Path (Join-Path $TestRoot 'pool/Test-PoolConfiguration.ps1') -Arguments @('-ConfigurationGitUrl', $configurationRepositoryUrl))
+        [void](Invoke-RepoScript -Path (Join-Path $RepoRoot 'operate/pool/Test-PoolConfiguration.ps1') -Arguments @('-ConfigurationGitUrl', $configurationRepositoryUrl))
     })
 
     # Runs last among the lab steps, after the configuration store exists: the pool control service
@@ -3860,7 +3882,7 @@ if ($isLab) {
         Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_5c07f5289661e7e1')
         Write-SetupMessage "  http://${proxyIP}:3000"
         Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_f6931515ec49fa8a')
-        Write-SetupMessage "  pwsh test/lab/Register-LabHost.ps1 -CachingProxyAddress $proxyIP -LabToken <code from the tile>"
+        Write-SetupMessage "  pwsh operate/lab/Register-LabHost.ps1 -CachingProxyAddress $proxyIP -LabToken <code from the tile>"
     }
     if ($storageKind -eq 'local') {
         Write-SetupMessage ''

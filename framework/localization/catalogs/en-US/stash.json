@@ -1,0 +1,947 @@
+{
+  "schema": "yuruna.catalog/v1",
+  "domain": "stash",
+  "locale": "en-US",
+  "messages": {
+    "stash.stashes_yuruna_stash": {
+      "message": "Stash entries — Yuruna stash",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.yuruna_stash": {
+      "message": "Yuruna stash",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.menu": {
+      "message": "Menu",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.pages": {
+      "message": "Pages",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.stashes": {
+      "message": "Stash entries",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.new_stash": {
+      "message": "New stash entry",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.guide": {
+      "message": "Guide",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.search_id_filename_user_path": {
+      "message": "Search ID, filename, user, path...",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.filter_by_content_type": {
+      "message": "Filter by content type",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.all_types": {
+      "message": "All types",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.text": {
+      "message": "Text",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.image": {
+      "message": "Image",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.pdf": {
+      "message": "PDF",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.audio": {
+      "message": "Audio",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.video": {
+      "message": "Video",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.archive": {
+      "message": "Archive",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.other": {
+      "message": "Other",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.filter_by_host": {
+      "message": "Filter by host",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.all_hosts": {
+      "message": "All hosts",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.refresh": {
+      "message": "Refresh",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.rescan_the_stash_share_for_other_hosts_stashes": {
+      "message": "Rescan stash storage for other hosts’ stash entries",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.six_character_lab_token_from_the_dashboard": {
+      "message": "Six-character lab token from the dashboard",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.lab_token": {
+      "message": "Lab token",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.unlock_actions": {
+      "message": "Unlock actions",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.could_not_be_checked": {
+      "message": "could not be checked",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.delete_selected": {
+      "message": "Delete selected",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.all": {
+      "message": "All",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.type": {
+      "message": "Type",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.name": {
+      "message": "Name",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.host": {
+      "message": "Host",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.user": {
+      "message": "User",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.size": {
+      "message": "Size",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.created": {
+      "message": "Created",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.status": {
+      "message": "Status",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.load_more": {
+      "message": "Load more",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.ips": {
+      "message": "IPs:",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.pause": {
+      "message": "Pause",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.new_stash_yuruna_stash": {
+      "message": "New stash entry — Yuruna stash",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/new.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.paste_text": {
+      "message": "Paste text",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/new.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.upload_file_s": {
+      "message": "Upload file(s)",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/new.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.title_filename_optional": {
+      "message": "Title / filename (optional)",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/new.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.notes_txt": {
+      "message": "notes.txt",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/new.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.author_optional": {
+      "message": "Author (optional)",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/new.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.web": {
+      "message": "web",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/new.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.content": {
+      "message": "Content",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/new.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.paste_content_here": {
+      "message": "Paste content here...",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/new.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.create_stash": {
+      "message": "Create stash entry",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/new.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.file_s_multiple_files_are_grouped_into_one_zip": {
+      "message": "File(s) -- multiple files are grouped into one ZIP",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/new.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.upload_stash": {
+      "message": "Upload stash entry",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/new.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.stash_yuruna_stash": {
+      "message": "Stash entry — Yuruna stash",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/stash.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.stash": {
+      "message": "Stash entry",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/stash.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.loading": {
+      "message": "Loading...",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/stash.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.yuruna_stash_service": {
+      "message": "Yuruna stash service",
+      "description": "The page shows this text from framework/runner/extension/stash-service/server/internal/httpsrv/web/stash.html. Do not change product names, protocol tokens or keyboard shortcuts.",
+      "lifecycle": "active"
+    },
+    "stash.delete_is_locked_unlock_actions_with_the_lab_token_above_or_open_": {
+      "message": "Delete is locked. Unlock actions with the Lab token above, or open this page from the Yuruna hosts dashboard, which unlocks it for you.",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/index.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu": {
+      "message": "Delete is unavailable: this service has no pool aggregator configured, so no Lab token or dashboard link can be checked.",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/index.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.select_stash_value1": {
+      "message": "Select stash entry {value1}",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/index.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.delete_stash_value1": {
+      "message": "Delete stash entry {value1}",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/index.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.unnamed": {
+      "description": "Translate the full instruction or status line for the operator in the browser. Named arguments contain data. Keep links and protocol identifiers out of the translation.",
+      "lifecycle": "active",
+      "message": "(unnamed)"
+    },
+    "stash.this_host": {
+      "message": "this host",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/index.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.delete_stash_value1_this_cannot_be_undone": {
+      "message": "Delete stash entry {value1}? This cannot be undone.",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/index.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.delete_value1_this_cannot_be_undone": {
+      "message": "Delete {value1}? This cannot be undone.",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/index.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.error_value1": {
+      "message": "Error: {value1}",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/index.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.download": {
+      "message": "Download",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.unlock_actions_to_delete": {
+      "message": "Unlock actions to delete",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.open_on_that_host": {
+      "message": "open on that host",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.delete_stash_value1_value2_value3_this_cannot_be_undone": {
+      "message": "Delete stash entry {value1} ({value2}, {value3})? This cannot be undone.",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        },
+        "value2": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        },
+        "value3": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.still_receiving_no_preview_yet": {
+      "message": "Still receiving -- no preview yet.",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.incomplete_upload_partial_bytes_available_via_download": {
+      "message": "Incomplete upload -- partial bytes available via Download.",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.truncated_at_the_100_mb_cap_download_serves_the_capped_artifact": {
+      "message": "Truncated at the 100 MB cap -- Download serves the capped artifact.",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.value1_pdf_preview": {
+      "message": "{value1} (PDF preview)",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.open_pdf": {
+      "message": "Open PDF",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.no_inline_preview_for_this_type_download_to_view": {
+      "message": "No inline preview for this type (download to view).",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.preview_unavailable_use_download_to_open_the_file": {
+      "message": "Preview unavailable. Use Download to open the file.",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.could_not_load_text_http_value1": {
+      "message": "Could not load text: HTTP {value1}",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.stash_text_preview": {
+      "message": "Stash entry text preview",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.preview_truncated_download_for_the_full_content": {
+      "message": "Preview truncated -- Download for the full content.",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.could_not_load_text_value1": {
+      "message": "Could not load text: {value1}",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.archive_value1_contents": {
+      "message": "Archive ({value1}) -- contents:",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.archive_contents": {
+      "message": "Archive contents",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.could_not_list_archive_value1": {
+      "message": "Could not list archive: {value1}",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.value1_yuruna_stash": {
+      "message": "{value1} -- Yuruna stash",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.q": {
+      "description": "API query parameter names are protocol identifiers and remain literal in every locale.",
+      "lifecycle": "tombstone"
+    },
+    "stash.class": {
+      "description": "API query parameter names are protocol identifiers and remain literal in every locale.",
+      "lifecycle": "tombstone"
+    },
+    "stash.host_4740ae63": {
+      "description": "API query parameter names are protocol identifiers and remain literal in every locale.",
+      "lifecycle": "tombstone"
+    },
+    "stash.sort": {
+      "description": "API query parameter names are protocol identifiers and remain literal in every locale.",
+      "lifecycle": "tombstone"
+    },
+    "stash.dir": {
+      "description": "API query parameter names are protocol identifiers and remain literal in every locale.",
+      "lifecycle": "tombstone"
+    },
+    "stash.limit": {
+      "description": "API query parameter names are protocol identifiers and remain literal in every locale.",
+      "lifecycle": "tombstone"
+    },
+    "stash.offset": {
+      "description": "API query parameter names are protocol identifiers and remain literal in every locale.",
+      "lifecycle": "tombstone"
+    },
+    "stash.deleting": {
+      "message": "Deleting...",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/index.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.create_failed_value1": {
+      "message": "Create failed: {value1}",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/new.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.nothing_to_store_paste_some_content_first": {
+      "message": "Nothing to store -- paste some content first.",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/new.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.choose_at_least_one_file": {
+      "message": "Choose at least one file.",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/new.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.source": {
+      "message": "Source",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.scp_path": {
+      "message": "SCP path",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.received": {
+      "message": "Received",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.short_link": {
+      "message": "Short link",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.permalink": {
+      "message": "Permalink",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.delete_failed_value1": {
+      "message": "Delete failed: {value1}",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.stash_not_found": {
+      "message": "Stash entry not found.",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.value1_malformed_permalink": {
+      "message": "{value1} (malformed permalink)",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/index.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.the_6_character_code_on_the_yuruna_hosts_dashboard_s_lab_token_ti": {
+      "message": "The 6-character code on the Yuruna hosts dashboard's Lab token tile; upper or lower case both work. Opening this page from that dashboard unlocks it without the code. Needed only to delete.",
+      "description": "Translate the full paragraph or label in framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Keep the syntax of the commands in the placeholders.",
+      "lifecycle": "active"
+    },
+    "stash.if_unlocking_answers_that_the_code_could_not_be_checked_the_code_": {
+      "message": "If unlocking answers that the code could not be checked, the code is not the problem -- the pool aggregator that checks it is unreachable, and you cannot unlock until it is back.",
+      "description": "Translate the full paragraph or label in framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Keep the syntax of the commands in the placeholders.",
+      "lifecycle": "active"
+    },
+    "stash.no_pool_aggregator_is_configured_so_no_lab_token_can_be_checked_a": {
+      "message": "No pool aggregator is configured, so no Lab token can be checked and nothing here can be deleted. Set {command1} on the daemon to enable it.",
+      "description": "Translate the full paragraph or label in framework/runner/extension/stash-service/server/internal/httpsrv/web/index.html. Keep the syntax of the commands in the placeholders.",
+      "lifecycle": "active",
+      "placeholders": {
+        "command1": {
+          "type": "token",
+          "trust": "internal",
+          "example": "--aggregator-url"
+        }
+      }
+    },
+    "stash.loaded": {
+      "message": "Loaded:",
+      "description": "Translate the full paragraph or label in framework/runner/extension/stash-service/server/internal/httpsrv/web/new.html. Keep the syntax of the commands in the placeholders.",
+      "lifecycle": "active"
+    },
+    "stash.state_pending": {
+      "message": "pending",
+      "description": "Display label for the stable pending state. The underlying protocol token and CSS class never change.",
+      "lifecycle": "active"
+    },
+    "stash.state_partial": {
+      "message": "partial",
+      "description": "Display label for the stable partial state. The underlying protocol token and CSS class never change.",
+      "lifecycle": "active"
+    },
+    "stash.state_complete": {
+      "message": "complete",
+      "description": "Display label for the stable complete state. The underlying protocol token and CSS class never change.",
+      "lifecycle": "active"
+    },
+    "stash.state_truncated": {
+      "message": "truncated",
+      "description": "Display label for the stable truncated state. The underlying protocol token and CSS class never change.",
+      "lifecycle": "active"
+    },
+    "stash.state_text": {
+      "message": "text",
+      "description": "Display label for the stable text state. The underlying protocol token and CSS class never change.",
+      "lifecycle": "active"
+    },
+    "stash.state_image": {
+      "message": "image",
+      "description": "Display label for the stable image state. The underlying protocol token and CSS class never change.",
+      "lifecycle": "active"
+    },
+    "stash.state_pdf": {
+      "message": "pdf",
+      "description": "Display label for the stable pdf state. The underlying protocol token and CSS class never change.",
+      "lifecycle": "active"
+    },
+    "stash.state_audio": {
+      "message": "audio",
+      "description": "Display label for the stable audio state. The underlying protocol token and CSS class never change.",
+      "lifecycle": "active"
+    },
+    "stash.state_video": {
+      "message": "video",
+      "description": "Display label for the stable video state. The underlying protocol token and CSS class never change.",
+      "lifecycle": "active"
+    },
+    "stash.state_archive": {
+      "message": "archive",
+      "description": "Display label for the stable archive state. The underlying protocol token and CSS class never change.",
+      "lifecycle": "active"
+    },
+    "stash.state_other": {
+      "message": "other",
+      "description": "Display label for the stable other state. The underlying protocol token and CSS class never change.",
+      "lifecycle": "active"
+    },
+    "stash.listed_count": {
+      "description": "The count changes the message for the operator. Translate the full message for each count. Do not add a translated noun, plural suffix or sentence fragment.",
+      "lifecycle": "active",
+      "placeholders": {
+        "count": {
+          "type": "integer",
+          "trust": "internal",
+          "example": 3
+        },
+        "shown": {
+          "type": "integer",
+          "trust": "internal",
+          "example": 2
+        }
+      },
+      "plural": {
+        "selector": "count",
+        "variants": {
+          "one": "{count} stash entry (showing {shown})",
+          "other": "{count} stash entries (showing {shown})"
+        }
+      }
+    },
+    "stash.selection_count": {
+      "description": "The count changes the message for the operator. Translate the full message for each count. Do not add a translated noun, plural suffix or sentence fragment.",
+      "lifecycle": "active",
+      "placeholders": {
+        "count": {
+          "type": "integer",
+          "trust": "internal",
+          "example": 3
+        }
+      },
+      "plural": {
+        "selector": "count",
+        "variants": {
+          "one": "{count} stash entry",
+          "other": "{count} stash entries"
+        }
+      }
+    },
+    "stash.delete": {
+      "message": "Delete",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/index.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.delete_failed_for_value1_value2": {
+      "message": "Delete failed for {value1}: {value2}",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/index.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        },
+        "value2": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.value1_of_value2_could_not_be_deleted_value3": {
+      "message": "{value1} of {value2} could not be deleted -- {value3}",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/index.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        },
+        "value2": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        },
+        "value3": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.locked_unlock_actions_with_the_lab_token_above_or_open_this_page_": {
+      "message": " Locked -- unlock actions with the Lab token above, or open this page from the Yuruna hosts dashboard.",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.delete_is_unavailable_this_service_has_no_pool_aggregator_configu_9d79c432": {
+      "message": " Delete is unavailable: this service has no pool aggregator configured, so no Lab token can be checked.",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.received_by_host": {
+      "message": " Received by host ",
+      "description": "The browser shows the operator this message from framework/runner/extension/stash-service/server/internal/httpsrv/web/assets/stash.js. Values from services or the configuration are untrusted data for the display. Keep the placeholders and protocol identifiers.",
+      "lifecycle": "active"
+    },
+    "stash.api_search_detail": {
+      "description": "HTTP error display text. The additive code and existing reason/status remain stable; never use translated prose to decide application behavior. External detail is displayed as data.",
+      "lifecycle": "tombstone"
+    },
+    "stash.api_invalid_stash_path": {
+      "message": "invalid stash path",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_detail": {
+      "description": "HTTP error display text. The additive code and existing reason/status remain stable; never use translated prose to decide application behavior. External detail is displayed as data.",
+      "lifecycle": "tombstone"
+    },
+    "stash.api_stash_not_found": {
+      "message": "stash entry not found",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_not_an_archive": {
+      "message": "not an archive",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_open_archive_detail": {
+      "description": "HTTP error display text. The additive code and existing reason/status remain stable; never use translated prose to decide application behavior. External detail is displayed as data.",
+      "lifecycle": "tombstone"
+    },
+    "stash.api_invalid_json_body": {
+      "message": "invalid JSON body",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_could_not_parse_form": {
+      "message": "could not parse form",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_too_many_files_in_one_upload": {
+      "message": "too many files in one upload",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_open_upload": {
+      "message": "open upload",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_open_uploads": {
+      "message": "open uploads",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_nothing_to_store_provide_text_or_files": {
+      "message": "nothing to store: provide text or files",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_no_stashes_given": {
+      "message": "no stash entries given",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_too_many_stashes_in_one_request": {
+      "message": "too many stash entries in one request",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_invalid_host": {
+      "message": "invalid host",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_create_detail": {
+      "description": "HTTP error display text. The additive code and existing reason/status remain stable; never use translated prose to decide application behavior. External detail is displayed as data.",
+      "lifecycle": "tombstone"
+    },
+    "stash.api_open_artifact": {
+      "message": "open artifact",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_stat_artifact": {
+      "message": "stat artifact",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_not_found": {
+      "message": "not found",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.local_host_name": {
+      "description": "Translate the full instruction or status line for the operator in the browser. Named arguments contain data. Keep links and protocol identifiers out of the translation.",
+      "lifecycle": "active",
+      "message": "{host}  (this host)",
+      "placeholders": {
+        "host": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.received_host": {
+      "description": "Translate the full instruction or status line for the operator in the browser. Named arguments contain data. Keep links and protocol identifiers out of the translation.",
+      "lifecycle": "active",
+      "message": "Received by host {host}",
+      "placeholders": {
+        "host": {
+          "type": "detail",
+          "trust": "external",
+          "example": "value"
+        }
+      }
+    },
+    "stash.api_large_text_busy": {
+      "message": "another large text is being stored; try again shortly",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_uploads_busy": {
+      "message": "too many uploads are being received at once; try again shortly",
+      "description": "The stash service gives this HTTP error for a 503 answer with Retry-After at the limit of simultaneous multipart creates. These include pastes and file uploads from the web UI. The additive code and existing reason/status remain stable. Never use translated prose to decide application behavior.",
+      "lifecycle": "active"
+    },
+    "stash.api_search_failed": {
+      "message": "the stash index could not be searched; the service log has the cause",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_resolve_failed": {
+      "message": "the stash entry could not be looked up; the service log has the cause",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_open_archive_failed": {
+      "message": "the archive could not be opened; the service log has the cause",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_create_failed": {
+      "message": "the stash entry could not be stored; the service log has the cause",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    },
+    "stash.api_delete_failed": {
+      "message": "the stash entry could not be deleted; the service log has the cause",
+      "description": "The application shows this HTTP error. Keep the new code, the initial reason and the status. Do not use the translation to control the application. Show external details as data.",
+      "lifecycle": "active"
+    }
+  }
+}

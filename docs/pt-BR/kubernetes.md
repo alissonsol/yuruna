@@ -23,7 +23,7 @@ Implante o site de exemplo em `.NET` no Kubernetes do Docker Desktop. Não
 ```
 git clone https://github.com/alissonsol/yuruna.git
 cd yuruna
-./Add-AutomationPath.ps1
+./operate/Add-AutomationPath.ps1
 ```
 
 Crie o certificado de desenvolvimento HTTPS. As cargas de trabalho `k8s` dos
@@ -59,7 +59,7 @@ A automação sem certificado de desenvolvimento define
 Implante:
 
 ```
-cd project/example
+cd data/work/project/example
 Deploy-Resource.ps1  website localhost -LogLevel Debug
 Test-Runtime.ps1
 Publish-Component.ps1 website localhost -LogLevel Debug
@@ -200,13 +200,13 @@ para clusters locais. Veja [Pré-requisitos do
 hospedeiro](../operator.md#42ad660e-0014). Padrão de carga de
 trabalho de convidado: [Arquitetura do Yuruna](../architecture.md). O buscador
 exige o SHA-256 esperado do script como `E_SHA` na frente dos comandos Linux
-abaixo; veja [Fornecer o digest manualmente](../../guest/README.md#supplying-the-digest-by-hand).
+abaixo; veja [Fornecer o digest manualmente](../../framework/guest/README.md#supplying-the-digest-by-hand).
 
 | Convidado | Comando |
 |---|---|
-| **Ubuntu Server 24.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.24/ubuntu.server.24.k8s.sh` |
-| **Ubuntu Server 26.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.26/ubuntu.server.26.k8s.sh` |
-| **Windows 11** | `irm ".../guest/windows.11/Install-WindowsKubernetesToolchain.ps1$nc" \| iex` (veja [Windows 11 ...](../../guest/windows.11/README.md)) |
+| **Ubuntu Server 24.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/ubuntu.server.24/ubuntu.server.24.k8s.sh` |
+| **Ubuntu Server 26.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/ubuntu.server.26/ubuntu.server.26.k8s.sh` |
+| **Windows 11** | `irm ".../framework/guest/windows.11/Install-WindowsKubernetesToolchain.ps1$nc" \| iex` (veja [Windows 11 ...](../../framework/guest/windows.11/README.md)) |
 
 **Ubuntu -- opcional depois:** altere o nome da máquina com
 `sudo hostnamectl set-hostname <name>`; pode ser necessário reiniciar o
@@ -282,6 +282,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.14
+Última revisão: 2026.12.18
 
 Voltar para [Yuruna](../../README.md)

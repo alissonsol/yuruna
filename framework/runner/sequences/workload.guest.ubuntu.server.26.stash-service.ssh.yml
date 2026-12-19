@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../schemas/sequence.schema.yml
+
+# LICENSEURI https://yuruna.link/license
+# Copyright (c) 2019-2026 by Alisson Sol et al.
+
+# Standalone SMOKE TEST of the stash service build + launch on a vanilla
+# Ubuntu guest (no NAS seed -> the daemon uses local-fallback storage).
+# It is NOT the production bring-up and is NOT listed in any test.runner.yml;
+# run it manually to verify the daemon compiles + starts.
+
+# The deploy is the LAST step on purpose: ubuntu.server.26.stash-service.sh
+# masks the OS sshd and rebinds :22 to the Yuruna stash service, so any later
+# sshExec/sshWaitReady would hit the stash protocol on :22, not OpenSSH, and
+# hang or false-fail.
+
+sequenceGuid: 420b70c9-7921-4194-b84c-7569563c0131
+sequenceRevision: 1
+
+description: "Ubuntu Server 26.04 (SSH): bring up the Yuruna stash service daemon."
+keystrokeMechanism: ssh
+
+# --- REGION: guestPrerequisites
+guestPrerequisites:
+  ubuntu.server.26:
+    - start.guest.ubuntu.server.26.ssh
+variables:
+  # This account cascades into the VM seed and prerequisite login.
+  username: stash-admin
+
+# --- REGION: component
+component:
+  - action: sshWaitReady
+    timeoutSeconds: 300
+    description: "Wait for sshd after reboot"
+
+  - action: sshExec
+    command: "whoami && hostname"
+    description: "Smoke test: whoami/hostname"
+
+# --- REGION: workload
+workload:
+  - action: sshFetchAndExecute
+    command: "/usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/ubuntu.server.26/ubuntu.server.26.stash-service.sh"
+    timeoutSeconds: 1800
+    description: "ubuntu.server.26.stash-service.sh (LAST step: masks OS sshd + rebinds :22 to the stash service on success)"

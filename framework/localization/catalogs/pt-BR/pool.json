@@ -1,0 +1,1534 @@
+{
+  "schema": "yuruna.catalog/v1",
+  "domain": "pool",
+  "locale": "pt-BR",
+  "messages": {
+    "pool.a_pool_groups_hosts_under_a_stable_pool_id_guid_a_host_belongs_to": {
+      "sourceHash": "84669c6afcb3250d64054546aa473ec5bf057eb8f8e2bd50530028e4a8d1a140",
+      "origin": "machine",
+      "message": "Um grupo reúne hospedeiros sob um ID do grupo (um GUID estável); cada hospedeiro pertence a no máximo um grupo. O estado do grupo mostra o que os membros estão fazendo agora — escolher um valor o aplica a todos os membros."
+    },
+    "pool.a_scan_of_value1_is_already_running_following_that_one": {
+      "sourceHash": "0c63ee0e60387d4f4ef8eab307bd9e8b933b3604be6d9aa89e40baf905958084",
+      "message": "Uma verificação do {value1} já está em execução; seguindo essa."
+    },
+    "pool.actions": {
+      "sourceHash": "52be9d2057ee5cc448310592431b622d9fd99e54a0f7a7c7d0fa6d982abc4c16",
+      "message": "Acções"
+    },
+    "pool.add_host_failed_value1": {
+      "sourceHash": "8488bb984de1e0a18dc0289dcec2b86c97d82ad2142b67591fd15dd8557ade8d",
+      "message": "Falha ao adicionar a máquina: {value1}"
+    },
+    "pool.added_value1": {
+      "sourceHash": "78216b8444a01288d36400cefa00d325da094b721396964db3dfe787d785ec11",
+      "message": "Adicionado {value1}."
+    },
+    "pool.added_value1_to_value2": {
+      "sourceHash": "250f8488cd69b75cb438699f2c87979b111b31d6b7ba9ba08eec9a715d0c9e2b",
+      "message": "Adicionado {value1} ao {value2}"
+    },
+    "pool.address": {
+      "sourceHash": "90d1276316944c9e5f2c1880d64dc18e2d04345e80351dbdeb04b7946fe8e5f9",
+      "message": "Endereço"
+    },
+    "pool.aggregator_unavailable_value1_control_state_is_unknown_moving_hos": {
+      "sourceHash": "411e98405b4534e82d1335784111a1998bb6f41b9109d098853d5dd2ba5ab0b9",
+      "message": "O agregador não está disponível ({value1}); o estado de controle é desconhecido. As máquinas em movimento ainda funcionam."
+    },
+    "pool.aggregator_url": {
+      "sourceHash": "d7b60602e81a50a87b47192b2aab30cd39e4fa5f58b455e8c6450570d4728d20",
+      "origin": "machine",
+      "message": "URL do agregador"
+    },
+    "pool.all_checks_passed_pool_control_service_value1_value2_collected_va": {
+      "sourceHash": "078d05350b30b2e9112b4981c290d832490ad1c6768e3834ba24c7a3208b5a8c",
+      "message": "Todos os controlos aprovados. pool-control-service {value1} ({value2}), recolhidos {value3}"
+    },
+    "pool.apply_value1_to_all_value2_host_s_in_pool_value3": {
+      "sourceHash": "a184ca3bf152f4ca1d4e431cc094e82e079632ce15390194844a9fc08d5905bc",
+      "message": "Aplicar \"{value1}\" a todas as máquinas {value2} no grupo {value3}?"
+    },
+    "pool.asks_every_address_in_the_network_for_a_yuruna_host_status_servic": {
+      "sourceHash": "43908afc586afcc9eaffe4d71d21dcff68a92e77c567537628ed5f059597c2c6",
+      "origin": "machine",
+      "message": "Pede a todos os endereços da rede um serviço do hospedeiro Yuruna e adiciona os mesmos\nEssa resposta aos hospedeiros monitorizados — agrupados ou não, inscritos ou não.\nA digitalização não muda nada nos hospedeiros."
+    },
+    "pool.board": {
+      "sourceHash": "1badd48aac63a7e86a6156bb28ccd991c91873421cbc88e39a8d8b09f119d11a",
+      "message": "Placa"
+    },
+    "pool.board_yuruna_pool_control": {
+      "sourceHash": "a930a6430a7467f08e12849a8938ffc715f9c9fa472b1b3af25d22f4ac0a0222",
+      "message": "Tabuleiro — Controle de grupos Yuruna",
+      "origin": "machine"
+    },
+    "pool.cancel": {
+      "sourceHash": "ec65315c5901998bf8f7b72aac589199780ad993e11b9934a6f13578329c09bc",
+      "message": "Cancelar"
+    },
+    "pool.check": {
+      "sourceHash": "cf65ecc3da7c1cd7b6b6f211062f9fdaa0511330b25a3865767127ab7a18f4fe",
+      "message": "Verificar"
+    },
+    "pool.command1_scans_command2_through_command3_a_smaller_prefix_number_": {
+      "sourceHash": "76ef3321f3ff9d5049e089e2bd04829b58869e4fa12047695de2dc3eb64d9b97",
+      "message": "{command1} scans {command2} through {command3}; um número de prefixo menor cobre mais endereços ({command4} é 65,536), um maior menos ({command5} é uma máquina). Um endereço dentro da rede significa a mesma subrede: {command6} é igual a {command7}."
+    },
+    "pool.continue": {
+      "sourceHash": "4c106e7849d73b6e893fa41108592230838ba02b59051907fe4295706f7a2853",
+      "message": "Continuar"
+    },
+    "pool.control": {
+      "sourceHash": "c117f9ac85deb3ba474f9a0b1c921f9799e2932f864f095f0c938713915a32a9",
+      "message": "Controlo"
+    },
+    "pool.cores": {
+      "sourceHash": "b28b278c5b3d62eba3a45a5662c88cca6bdfe63b73188e57e032de29f8c99b36",
+      "message": "Cores"
+    },
+    "pool.could_not_collect_diagnostics_value1": {
+      "sourceHash": "629a4879e4182ade08a42f929a8cb56c35ff23c7f186bbb487899a51ed34da53",
+      "message": "Não foi possível coletar diagnósticos: {value1}"
+    },
+    "pool.could_not_forget_that_host_value1": {
+      "sourceHash": "d622d88875c4757e13a832ff405a3b12af63d39e544efb94511c3714f2c4a3e0",
+      "message": "Não foi possível esquecer essa máquina: {value1}"
+    },
+    "pool.could_not_load_pools_value1": {
+      "sourceHash": "c39ce75d79916b561e80dd98010a5e7c8138b2df553892b331f4babec241381b",
+      "message": "Não foi possível carregar conjuntos: {value1}"
+    },
+    "pool.could_not_load_the_board_value1_retrying_on_the_next_refresh": {
+      "sourceHash": "af40d7e65e1ef37005b2574f13e2916f809a476654b623141fd24ed2201f6526",
+      "message": "Não foi possível carregar o tabuleiro: {value1}. A tentar novamente na próxima atualização."
+    },
+    "pool.could_not_read_the_scan_status_value1": {
+      "sourceHash": "8cd7177927ac948a3cec435c3b0541b029d3d2fd69da23fe916de5c3b03046b2",
+      "message": "Não foi possível ler o estado da pesquisa: {value1}"
+    },
+    "pool.create_failed_value1": {
+      "sourceHash": "325dce0dbc57f6820d617c5588f31c1bacd93e1ebfe65c216d01eef4b97eb8cc",
+      "message": "Falha ao criar: {value1}"
+    },
+    "pool.create_pool": {
+      "sourceHash": "59e2152365f5907320be8b5fa68194d474003ec72204f4a6a622dffdd9aae582",
+      "message": "Criar um pool"
+    },
+    "pool.created_pool_value1": {
+      "sourceHash": "3ab510aa3fe596f216da692a590c6b10e4c8eaedf5585fa30b09d650ed5754ea",
+      "message": "Criado o grupo '{value1}'."
+    },
+    "pool.cycles": {
+      "sourceHash": "a6c223c45080d062adb475ec62c151d7e541c3fcc09fd2342fa093223dfe95c2",
+      "message": "ciclos"
+    },
+    "pool.delete_failed_value1": {
+      "sourceHash": "17bcc3b620aea215d64485198e4d4198d313804f504d5be8197accff4752c0fc",
+      "message": "Falha na remoção: {value1}"
+    },
+    "pool.delete_pool": {
+      "sourceHash": "8eec652d7cc52496a6ce8f96e552ffb098dfc8f1882bad1b6ea8f232af46b673",
+      "message": "Apagar o pool"
+    },
+    "pool.delete_pool_value1": {
+      "sourceHash": "49b6c6ac1129f300c5af6f375fac8f2da190e64e264cca2e44bc0edfb2c21aaa",
+      "message": "Apagar o pool {value1}"
+    },
+    "pool.delete_pool_value1_this_cannot_be_undone": {
+      "sourceHash": "7e429e533434e04a47be7a927248f42754e26f2681d93081a35bafbad7d1d1b9",
+      "message": "Apagar o pool '{value1}'? Isto não pode ser desfeito."
+    },
+    "pool.deleted_pool_value1": {
+      "sourceHash": "bc43719b9ed1684dc5aa54d6346c6b3c6183ab0b7a07d23670a96761c769b1ea",
+      "message": "Conjunto excluído '{value1}'."
+    },
+    "pool.detail": {
+      "sourceHash": "fdefb9ca93731a8335840616901bb0731bf6193ce5302f8bdda418ff53ef864e",
+      "message": "Detalhe"
+    },
+    "pool.diagnostic_auto_enrollment_assignment": {
+      "sourceHash": "a5d9db8e0aaf950d3dc54e66df60d9d3f248cb8d65b7f6cc8848c51868103bc5",
+      "message": "Os hospedeiros chegam aqui automaticamente e continuam a executar o seu próprio projecto."
+    },
+    "pool.diagnostic_configure_repo": {
+      "sourceHash": "41a381e9105f68261a7642c0a98928e07385e7e5c973b83d6d79e9ae69fd1dcd",
+      "message": "Passe --repo-dir apontando para a verificação do framework yuruna."
+    },
+    "pool.diagnostic_git_not_found": {
+      "sourceHash": "547b26502e236de78d007eb5bd40e0e0a54cb4eae97027a2296ba90e18456243",
+      "message": "não encontrado no PATH: {detail}"
+    },
+    "pool.diagnostic_install_git": {
+      "sourceHash": "2cb0f300d817fedc6badec24e1c8d88af8b7e499f3663dd2e023780830495ba2",
+      "message": "As CLIs de administração do grupo clonam e enviam a configuração do grupo; instale git no convidado."
+    },
+    "pool.diagnostic_install_pwsh": {
+      "sourceHash": "725ed64499bb42edd8688432b1166bd3aebaaf31ec82eefcfc76e15d099330d9",
+      "message": "Instale PowerShell no guest. packages.microsoft.com não tem pacote powershell para esta versão do Ubuntu; use o tarball GitHub-release, em seguida, reinicie pool-control-service.service."
+    },
+    "pool.diagnostic_configuration_absent": {
+      "sourceHash": "b017e38dfc2506fc3d1e4b15ae64f3601944216e761edc280c556d5c47e48783",
+      "message": "nenhuma URL de configuração para verificar"
+    },
+    "pool.diagnostic_configuration_configure": {
+      "sourceHash": "b489f23a6211fd9932cefc0b6654b19d3cc747cef2c5b0bc2e1f3c9e699a58b3",
+      "message": "A preparação do convidado cria um repositório gravável no NAS do grupo quando ele não existe; um valor vazio aqui significa que o NAS não estava montado durante a preparação. Defina POOL_CONTROL_CONFIGURATION_GIT_URL em /etc/yuruna/pool-control-service.env (relido a cada solicitação, sem reiniciar) ou pool.configurationRepositoryUrl em config/current/test.config.yml antes de reconstruir.",
+      "origin": "machine"
+    },
+    "pool.diagnostic_configuration_empty": {
+      "sourceHash": "c7acc310581a4e3b5ca738d51a35722ed263f1b62d6bd2c5d8643e5ea3596d37",
+      "message": "vazio: nenhum repositório de configuração foi determinado pela opção de inicialização ou pelo arquivo de configuração"
+    },
+    "pool.diagnostic_configuration_initialize": {
+      "sourceHash": "5f9d575d6b83459547a450f84447c3f1c124c12e06e8be6d55a313348c0ac1c4",
+      "message": "O repositório no NAS do grupo é criado durante a preparação do convidado; se o NAS foi montado depois, execute novamente o script de preparação ou use git init --bare para criá-lo."
+    },
+    "pool.diagnostic_configuration_not_bare": {
+      "sourceHash": "b66f4ee5385fb92e89bb9ddb63bd42075d7b4818fd2c93bb703d601544b4ffe2",
+      "message": "{path}: não é um repositório git bare ({detail})"
+    },
+    "pool.diagnostic_configuration_not_writable": {
+      "sourceHash": "3146541294f67bbdb454b80d2a524d694c773971dcdb161d54356bca210e880e",
+      "message": "{path}: repositório bare presente, mas NÃO gravável: {detail}"
+    },
+    "pool.diagnostic_configuration_override": {
+      "sourceHash": "534b513ab7132e8e1f75608a963391462580d871b7b960b4fe5740eb49bacc91",
+      "message": "  (o arquivo de configuração prevalece sobre a opção de inicialização {flag})"
+    },
+    "pool.diagnostic_configuration_permission": {
+      "sourceHash": "e88329b8874d4c95b1e6c6ff449785c6a08b31bfbbaa57e437724c2fa7d1c0dc",
+      "message": "As gravações falharão no push. Compare uid/gid da montagem do NAS do grupo com o usuário do serviço."
+    },
+    "pool.diagnostic_configuration_pull_only": {
+      "sourceHash": "e73ee940678aa0a30dc7b199d71c2de1dd6d3fb3589dde1dd63e0f99045675d9",
+      "message": "Um repositório de configuração http(s) permite apenas leitura, a menos que o servidor execute git-http-backend: as leituras funcionarão, e todas as gravações falharão no push. O repositório gravável é o repositório bare no NAS do grupo."
+    },
+    "pool.diagnostic_configuration_remote": {
+      "sourceHash": "c03fde95939e15ea439fc2c60e14dcbd59d55751ff5af1e61a2af57c22d6820d",
+      "message": "URL remota; a acessibilidade é verificada por configuration-read"
+    },
+    "pool.diagnostic_configuration_writable": {
+      "sourceHash": "1a13a464124eec8f8a2781ed2d91c523589a36f637bba1386080bcbd00b9cbcb",
+      "message": "{path}: repositório bare, gravável"
+    },
+    "pool.diagnostic_no_output": {
+      "sourceHash": "4af5cde803f76b07dd57e069484c0af7f5eb5d03714a172379578a3f88237e55",
+      "message": "sem saída"
+    },
+    "pool.diagnostic_not_configured": {
+      "sourceHash": "e8ee543536f0b7c61c5064aba788b817a49881cb78a23921cd64dd2ee23efca7",
+      "message": "não configurado"
+    },
+    "pool.diagnostic_persistence_configure": {
+      "sourceHash": "7a6dc6f1347fa0ab917db9fbb6a0dd86dbf4c9580723c295005a64108452c59f",
+      "message": "Passe Options.StateDir ao lado de Options.Store para que esta verificação possa sondar o caminho real."
+    },
+    "pool.diagnostic_persistence_disabled": {
+      "sourceHash": "4342368246b51df8b4fcf46f6ec590b230127f1fc7b579e27d3f3978543420ec",
+      "message": "persistência desactivada (nenhuma pasta de estado configurada)"
+    },
+    "pool.diagnostic_persistence_logs_missing": {
+      "sourceHash": "e9905dbfa08aae0e3b46201de25c34752989ad9f795ef4fcf28e34f5abacd6e6",
+      "message": "O registro de auditoria e status.json não estão sendo escritos; o pool NAS mount é o que fornece esta dir."
+    },
+    "pool.diagnostic_persistence_nas_missing": {
+      "sourceHash": "f913174fb24c138d7fbf27c37966a53ff982d2a7be64220e3d2043fce5c43523",
+      "message": "A montagem do pool NAS está ausente; o registro de auditoria não é durável."
+    },
+    "pool.diagnostic_persistence_permission": {
+      "sourceHash": "29cf17c76bf128bd9cd51cf4950c905b6e568e60ec735bd7000ac4e283c8a932",
+      "message": "Verifique as opções UID/gid da montagem contra o usuário do serviço."
+    },
+    "pool.diagnostic_persistence_unknown": {
+      "sourceHash": "04c9b2ca231dafebbbb6ed68eb4eef42dc71a25aba292814c3118c597fe457d4",
+      "message": "o armazenamento está habilitado, mas nenhuma pasta de estado foi reportada ao servidor"
+    },
+    "pool.diagnostic_pwsh_execution": {
+      "sourceHash": "1a31eabd051e75be14b54b9d0c4e0bb6e40e2991fb0a96d2846e85de6b00bfed",
+      "message": "pwsh existe no {path} mas não foi executado; verifique suas dependências de bibliotecas compartilhadas."
+    },
+    "pool.diagnostic_pwsh_not_found": {
+      "sourceHash": "e42458ea5754339a082630638bf7fdfefb795ffe27d04848a3cc0b3f146150f6",
+      "message": "não encontrado: {detail}"
+    },
+    "pool.diagnostic_raw_invocation": {
+      "sourceHash": "137917c5760c5e550f6aa92dd4c3931352aad7ee08ae940da41c5639277c1849",
+      "message": "Veja a invocação bruta abaixo para o próprio resultado do CLI; as verificações acima nomeiam qualquer dependência em falta."
+    },
+    "pool.diagnostic_repo_complete": {
+      "sourceHash": "e5e4672976ded0186f6b173d141b6faa6c1054a1bb12a4bb04e6aafdbab46d16",
+      "message": "{path}: todos {count} pool-admin CLIs presentes"
+    },
+    "pool.diagnostic_repo_missing": {
+      "sourceHash": "b9e5999d827565e45a759dab54aca7e8e5f637095248dee0485ee292ec1038ba",
+      "message": "Falta a verificação do framework; execute novamente o script de introdução de convidados."
+    },
+    "pool.diagnostic_repo_missing_files": {
+      "sourceHash": "54f4cb191de1f674f0a20046171310d43976df19b1ba7b0f01258afa7048f4f2",
+      "message": "{path}: faltando {files}"
+    },
+    "pool.diagnostic_repo_partial": {
+      "sourceHash": "a8bbf629f9b2dfe545fcaba88e1df489ddcf5a0f350db9464358d8abf25df6af",
+      "message": "O checkout é obsoleto ou parcial; re-fetch o arquivo de framework."
+    },
+    "pool.diagnostic_revision_archive": {
+      "sourceHash": "0709d4726cc7a34954c11b0f16d28a35cf7cb32df9f78a3193b51ec108255f93",
+      "message": "{revision} ({file}, checkout somente de arquivos)"
+    },
+    "pool.diagnostic_revision_conflict": {
+      "sourceHash": "aaaa09424cfe0c61e87443179fb522219009d92bf90bd1aadc43c3fc49f00959",
+      "message": "git relata {git} mas {file} registra {sidecar}"
+    },
+    "pool.diagnostic_revision_corrupt": {
+      "sourceHash": "09900efc014ab58290d9f5a2b985acbee825f2757aac7b033d26fed22696922f",
+      "origin": "machine",
+      "message": "O sidecar de revisão está corrompido, por isso o commit implantado é improvável. Re-fetch o arquivo de framework do serviço do hospedeiro e reiniciar pool-control-service.service."
+    },
+    "pool.diagnostic_revision_git": {
+      "sourceHash": "ffbfb730c831b1d27938ae59b157392eb2b17cdc23ec07e41a78ea10156eafc1",
+      "message": "{revision} (Git checkout)"
+    },
+    "pool.diagnostic_revision_missing": {
+      "sourceHash": "427a0bcd9c3b4673a222c0e1b64f2feb78a64347000d3130af1694ec563c3b0a",
+      "origin": "machine",
+      "message": "Nada nos nomes de checkout de um commit, então esta implementação não pode ser vinculada ao código-fonte revisado. Re-fetch o arquivo de framework do serviço do hospedeiro e reiniciar pool-control-service.service."
+    },
+    "pool.diagnostic_revision_mixed": {
+      "sourceHash": "7fd21a011cb45ffeead9635dffd11c160de0c3c55f422f4126ad5791645fc745",
+      "origin": "machine",
+      "message": "O checkout e seu sidecar de revisão descrevem diferentes commits; a árvore é uma mistura de fontes. Re-fetch o arquivo de framework do serviço do hospedeiro e reiniciar pool-control-service.service."
+    },
+    "pool.diagnostic_revision_no_source": {
+      "sourceHash": "a1c0317d1334d415e9e34bf9aa53841ba4fd65c471b51fb48e920da8f16f2736",
+      "message": "sem saída Git e sem {file}"
+    },
+    "pool.diagnostic_state_not_writable": {
+      "sourceHash": "f223c9491d99690e76093b88abaa8d4b3473390dc8535c4e29a30613ca652d86",
+      "message": "{path}: não gravável: {detail}"
+    },
+    "pool.diagnostic_state_writable": {
+      "sourceHash": "a17ef69887f2a2d05cfcc113c9db9b2f477145a44c608e8a02fba581d6b867d6",
+      "message": "{path}: gravável"
+    },
+    "pool.diagnostics": {
+      "sourceHash": "2949a867e8fca16ca91b89f178097f5443dda49a5286baea84747a0e87c64413",
+      "message": "Diagnósticos"
+    },
+    "pool.diagnostics_yuruna_pool_control": {
+      "sourceHash": "4581c1c92baa016809bb56de74bc24322d3a1fded538248d57e04a7c9187ad52",
+      "message": "Diagnósticos — Controle de Yuruna Pool",
+      "origin": "machine"
+    },
+    "pool.discovered": {
+      "sourceHash": "007d39623d2bc493d61095cea01c9b05fa8d0659984d9a87a92d38b51329b68a",
+      "message": "descoberto"
+    },
+    "pool.discovered_hosts_are_not_being_saved_value1": {
+      "sourceHash": "e7d15c33905af9fa06575e54411e589ba4948c422fab5caaf340bd26d97f7975",
+      "message": "As máquinas descobertas não estão sendo salvas: {value1}"
+    },
+    "pool.display_name": {
+      "sourceHash": "0761fea0a2c09cce15c45d764b1e4a955dde4d14407fe83cf07c70211cffa6c7",
+      "message": "Mostrar o nome"
+    },
+    "pool.duration": {
+      "sourceHash": "ccbf875ea96e0ed3395130e7678c3b86f04ce33794b40872feb813c9635dcaa7",
+      "origin": "machine",
+      "message": "Duração"
+    },
+    "pool.each_of_the_four_numbers_must_be_0_to_255": {
+      "sourceHash": "6923f2719e232bdc79cc43a593af6b37f8a644cd781c2bd35b733123c6bd3d69",
+      "message": "Cada um dos quatro números deve ser de 0 a 255."
+    },
+    "pool.empty": {
+      "sourceHash": "d80fd07a22fdf4d14ac37e3789d2b347a2c51fc966e254fa52632d2255fb8811",
+      "message": "(vazio)"
+    },
+    "pool.enrollment_target": {
+      "sourceHash": "21ee11479709a10de1d002944576cced9989ed843e26b98062db64d25e00ee66",
+      "message": "{pool} -- alvo de inscrição automática"
+    },
+    "pool.enter_a_network_for_example_value1": {
+      "sourceHash": "5506fe6039003f450fa1cf43d1007cf0a1579d0a9c859713cf9c813bf7ec046e",
+      "message": "Digite uma rede, por exemplo {value1}."
+    },
+    "pool.enter_a_pool_id": {
+      "sourceHash": "350f234074c2333593372a4c158f03b4d8c8724f87b250608cbb302113ddc05a",
+      "message": "Digite um id de grupo.",
+      "origin": "machine"
+    },
+    "pool.enter_the_lab_token": {
+      "sourceHash": "14f357a1b08c84382d336c242876589558423a53b1b81adf268b84d1fe00f2df",
+      "message": "Digite o item do laboratório"
+    },
+    "pool.every_dependency_a_ui_request_touches_probed_in_the_order_a_reque": {
+      "sourceHash": "c769ea1e07c16714cf8b365394de2d7de31c8049f3b5cbfe37381a2e05b1e5aa",
+      "message": "Cada dependência que uma solicitação de IU toca, sondada na ordem que uma solicitação toca. Um nome de verificação falhando o que corrigir no convidado."
+    },
+    "pool.every_host_the_aggregator_knows_control_command1_this_lab_s_token": {
+      "sourceHash": "93996796a58bb9fb798f5c97bcccdc2b5d6b88622dd86322d583ae277035c1b3",
+      "message": "Cada máquina que o agregador conhece. Controle: {command1} (o token deste laboratório, o relógio concorda — apenas estes auto-matrícula), {command2} (token diferente), {command3} (problema do relógio), {command4} (nunca se inscreveu). Escolha um pool move a máquina — uma máquina pertence, no máximo, a uma. Framework e Project são os repos dos relatórios da máquina, ligados à sua fonte; {command5} significa que ela não pode ler o configurado. Uma linha re-chaveada é a de uma máquina identidade antiga: foi reimaged ou re-cloned, de modo que o host live responde sob o id mostrado ao lado dele enquanto qualquer membro do pool permanece no antigo — entregue-o a partir dessa linha. Hostnames aparece uma vez que este navegador é Destrancada."
+    },
+    "pool.exit_code": {
+      "sourceHash": "203507f86373fb692d1e66a53e3c86125a4b6c22851240a75f20ff0ce86b8138",
+      "origin": "machine",
+      "message": "Código de saída"
+    },
+    "pool.fail": {
+      "sourceHash": "d95cfe9cbc05f79e4eb279f754432dcb7970a66ea24f62447fef267e332e381f",
+      "message": "FALHA"
+    },
+    "pool.failed": {
+      "sourceHash": "8964248ea9ed0706be7c36adbb85d0600b2e865e9e8e8ae22c8641123968cb41",
+      "message": "falhou"
+    },
+    "pool.first_seen": {
+      "sourceHash": "6c5876f6daa86919dd54109dea9568ab875bd257c8f41ed5ceed929e606a2089",
+      "message": "Primeiro visto"
+    },
+    "pool.forget": {
+      "sourceHash": "c51831b64267944a69b64d2baa8246bc1f6f64253c61add733dbedfd3dd01672",
+      "message": "Esquece."
+    },
+    "pool.found": {
+      "sourceHash": "b5699594fc9cc398e887b20db453d9805317666b66fb8995c3b960be1da86ee5",
+      "message": "Encontrado"
+    },
+    "pool.found_and_added": {
+      "sourceHash": "9e9c3faaaf7d9cd72c7109d2d798102382e23e42bbaa990297f614c3d8f13463",
+      "message": "Encontrado e adicionado"
+    },
+    "pool.found_by_a_network_scan_value1": {
+      "sourceHash": "e4f92861c23ca3c42e2c5a6698e635b97496bd8e77481dc9d13a318f0411aee8",
+      "message": "Encontrado por um scan de rede{value1}"
+    },
+    "pool.found_by_scanning_the_network_it_belongs_to_no_pool_and_has_not_r": {
+      "sourceHash": "ab96bda410d92cc21b769c4c866b351f6a04bd1d47ce476539bf8a4a896d73d5",
+      "message": "Encontrado digitalizando a rede; ele pertence a nenhum pool e não se registrou com o agregador."
+    },
+    "pool.framework": {
+      "sourceHash": "a9be9c74ff58a83ea59b7a1964b0eb3d23c11d2b65beac1c3c5ccaac6b4fb896",
+      "message": "Quadro"
+    },
+    "pool.framework_project": {
+      "sourceHash": "e4044cf1ddeb0231041a3b1c774df3eb58c1e822b25a1d86d201c6a485bc8f66",
+      "message": "Framework / Projeto"
+    },
+    "pool.framework_revision": {
+      "sourceHash": "7765de653e0ee0935189b8d7b775fffaa4e27dab24f034253f910cc2f9411a62",
+      "origin": "machine",
+      "message": "Revisão do framework"
+    },
+    "pool.framework_url": {
+      "sourceHash": "8a9807d5b9194094db23536848ddc77cd1153dac1f86474281891bf15103dfb5",
+      "message": "URL do framework"
+    },
+    "pool.framework_version": {
+      "sourceHash": "d7b49536a5a65d1c08063213bb80b595e5db96b65ebe515ff938b2b434c08835",
+      "origin": "machine",
+      "message": "Versão do framework"
+    },
+    "pool.free_storage": {
+      "sourceHash": "87f129552d327c42c9d0bc60fed387b37532014f47ed922b51e9dee561d6ebbb",
+      "origin": "machine",
+      "message": "Armazenamento livre"
+    },
+    "pool.go": {
+      "sourceHash": "fbe0038f0644945ffafe7a0cf4814edc0d194a1d14fa190fc80134d5b572b5aa",
+      "origin": "machine",
+      "message": "Go"
+    },
+    "pool.guide": {
+      "sourceHash": "0843e7db4c4b709d5b534e099f1d0742f2ca6dfe15cbf24946528168d5d0a959",
+      "message": "Guia"
+    },
+    "pool.hand_over": {
+      "sourceHash": "fb72c4dfd845c2ad3fbe06961eb482d7271ba0f29cae1050baaf823721211267",
+      "message": "Entrega"
+    },
+    "pool.hand_over_failed_value1": {
+      "sourceHash": "ba8a7fb8ea083c34be300e7840f9a05c3be7ea0c106942644cdb5994c7354be2",
+      "message": "Falha na entrega: {value1}"
+    },
+    "pool.holds_a_different_token_re_enroll_against_this_proxy": {
+      "sourceHash": "5b26910affb82b02757a77380d3af7b36c2eed2bdab5f873d0b8c50da6f83cc1",
+      "message": "Mantém um token DIFERENTE -- re-inroll contra este proxy."
+    },
+    "pool.holds_this_lab_s_token_clock_agrees": {
+      "sourceHash": "634815d00ae859fca57fb8f7f6e689c25786e2301889659fc3ff923106435955",
+      "message": "O relógio concorda."
+    },
+    "pool.home": {
+      "sourceHash": "5e095d402720564123650039d450f0fbced27328e9c3c6708154716d17e2a6ff",
+      "message": "HOME"
+    },
+    "pool.host": {
+      "sourceHash": "f4ba601b8f5a18b47d0e195863981504a9de72075f8168da3b88369e4ea83a65",
+      "message": "+ máquina"
+    },
+    "pool.host_id": {
+      "sourceHash": "e1fd1cf669ccfea872c6290f48bfa78dbba67f262ddcd94e1a6502ef0f41f1e1",
+      "origin": "machine",
+      "message": "ID do hospedeiro"
+    },
+    "pool.host_id_7b624c8f": {
+      "sourceHash": "dc811120ef106dc7cd2baaf8b85ad274a74e00bad8184e543dc61f74d0013f24",
+      "origin": "machine",
+      "message": "ID do hospedeiro"
+    },
+    "pool.host_id_to_add_to_pool_value1": {
+      "sourceHash": "e7dd14f3edd942e94f67df06ec5d481ae2f19bb690206e6e138578c894a64c36",
+      "origin": "machine",
+      "message": "ID do hospedeiro a adicionar ao grupo {value1}"
+    },
+    "pool.host_value1_no_longer_answers_at_value2_value3_does_move_the_pool": {
+      "sourceHash": "4ec7220a829b61feb6cc91a6b177be66d332ec3007a2d33e984923b7c9de3f7b",
+      "message": "Host {value1} não responde mais em {value2}; {value3} responde.\n\nMudar a associação para o ID e esquecer este?"
+    },
+    "pool.hostid_42_30hex": {
+      "sourceHash": "212c540eca3050f92645b885d7092c4ed22c396def8a28affdc1ed2b795d7290",
+      "message": "hostID (42+30hex)"
+    },
+    "pool.hostname": {
+      "sourceHash": "deaa7b07c4ed25ea9306f8eb13360d00110f47d5e0e3647bafac926280890acf",
+      "message": "Nome da máquina"
+    },
+    "pool.hosts": {
+      "sourceHash": "154c76d2cb0abf82d46897e0ca99ef1f97166e675ae294b2013403a6b9ed4e66",
+      "message": "Máquinas"
+    },
+    "pool.hosts_project_denied": {
+      "sourceHash": "25b48d094b6349f2666deb3b9bfe2d39977400e0c8ac5fb0864b3d059cbf7e1d",
+      "plural": {
+        "variants": {
+          "one": "{count} hospedeiro não consegue ler o projeto atribuído. Conceda acesso ao token dele ou defina, na página Pools, uma URL de projeto que todos os membros possam ler.",
+          "many": "{count} hospedeiros não conseguem ler o projeto atribuído. Conceda acesso aos tokens deles ou defina, na página Pools, uma URL de projeto que todos os membros possam ler.",
+          "other": "{count} hospedeiros não conseguem ler o projeto atribuído. Conceda acesso aos tokens deles ou defina, na página Pools, uma URL de projeto que todos os membros possam ler."
+        }
+      }
+    },
+    "pool.hosts_reporting": {
+      "sourceHash": "8d930f55cdcc4f692f147bfcc125f6e193116b4a05e651eaa36847849379c177",
+      "plural": {
+        "variants": {
+          "one": "Host {count} - Relatório {reporting}",
+          "other": "Servidores {count} - Relatório {reporting}",
+          "many": "Servidores {count} - Relatório {reporting}"
+        }
+      }
+    },
+    "pool.hosts_switch_project": {
+      "sourceHash": "add530ee44885013458ff9101be038b5b59416e5593f1689e0733a4023a20e47",
+      "plural": {
+        "variants": {
+          "one": "{count} host irá mudar para {project} em seu próximo ciclo.",
+          "other": "Os hosts {count} mudarão para {project} em seu próximo ciclo.",
+          "many": "Os hosts {count} mudarão para {project} em seu próximo ciclo."
+        }
+      }
+    },
+    "pool.hosts_yuruna_pool_control": {
+      "sourceHash": "c1162c3848d8c74773751f9c829187cf3c8930b1232a240faf4a80faf07e799d",
+      "message": "Hospedeiras — Controle de Grupos Yuruna",
+      "origin": "machine"
+    },
+    "pool.configuration_git_url": {
+      "sourceHash": "af5583aa160790378f1f3003b6da5064420b95bc6b3111719c149a010d9bc7cc",
+      "origin": "machine",
+      "message": "URL git da configuração"
+    },
+    "pool.configuration_read_raw_invocation": {
+      "sourceHash": "401a27a3e9e9392c7af8d4b9a8d6a88d9dff5378c7d1cc23325f25a64ce18e46",
+      "message": "Leitura da configuração — invocação original"
+    },
+    "pool.ips": {
+      "sourceHash": "9c1c6d282f85d32ad58240f530608fb9529655ac794f1cb344f5579a97f116c8",
+      "message": "IPs:"
+    },
+    "pool.it_will_also_be_excluded_from_auto_enrollment_so_the_sweep_will_n": {
+      "sourceHash": "364e1374ceff8d2bbcd2fc8a7f70852ce5b2c4fbf37168dea80403f634952074",
+      "message": "\n\nEle também será excluído do auto-inscrição, então a varredura não irá adicioná-lo de volta."
+    },
+    "pool.lab_token": {
+      "sourceHash": "50f793a798dec454de3b5560aa791612e81967fe46b5234c9592b0dca8ccbae9",
+      "message": "Token do laboratório"
+    },
+    "pool.label_1h": {
+      "sourceHash": "c99bd5d4c534a9dafd67fe4443664831987c5a328fcaba8b98440257a1eb59d1",
+      "message": "1h"
+    },
+    "pool.label_24h": {
+      "sourceHash": "f811b901a5033a3e3c5f779a33cb1b93c1ce09d30bff41ed8e39606b79af92fc",
+      "message": "24h"
+    },
+    "pool.label_30d": {
+      "sourceHash": "5e924976a8015556ec066cfe6aed076b9c84f45397ccb7ab0911b2630099a640",
+      "message": "30d"
+    },
+    "pool.label_7d": {
+      "sourceHash": "e3b1878907fbf2a7f8d2ee5e0475ab07d43180dc558c6ba4016ac34293aa9725",
+      "message": "7d"
+    },
+    "pool.last_seen": {
+      "sourceHash": "daf6efc2729184ec189f121b03418792d17b12c0fe484df837a3793ef6517e3d",
+      "message": "Visto pela última vez"
+    },
+    "pool.last_seen_value1": {
+      "sourceHash": "2e13f2ccca70d4c28e9d4e52940cd0ddf916b7253ada2c823d5ac8a4a26d1d37",
+      "message": ", visto pela última vez em {value1}"
+    },
+    "pool.listen_addr": {
+      "sourceHash": "aac4204f71d56acde4838def6616c5665a1e615db77bc598a73ff6a3699f4bbe",
+      "origin": "machine",
+      "message": "Endereço de escuta"
+    },
+    "pool.loaded": {
+      "sourceHash": "c740814112d53c2c12ea2165e68cb4dae8c4b9e04eb3b78903bae074a2a256b0",
+      "message": "Carregado:"
+    },
+    "pool.loading_hosts": {
+      "sourceHash": "a45b970905dc9d8c049919649ec26808a908437c373ab9f1a6da1022479424ed",
+      "message": "Carregando máquinas..."
+    },
+    "pool.loading_pools": {
+      "sourceHash": "6f34b1e7c77fbf43cf934e5f17cf643e7635dcd0fe55135747dcf116748fbbf9",
+      "message": "Carregando grupos..."
+    },
+    "pool.lowercase_dns_safe": {
+      "sourceHash": "1a934dcdd17761bd8cf91ef44881b23bb4230a72fd88ced9425fecda7afd19a4",
+      "message": "minúsculas, dns-safe"
+    },
+    "pool.members_1044a4c0": {
+      "sourceHash": "a8936b8c06f55cbf96ec2acb4c051a5fe5d9f84c959d7d645ff6c1274e28a179",
+      "message": "Membros"
+    },
+    "pool.memory": {
+      "sourceHash": "14c7d1764233aee48aa4da73def2cfe6730d097187935da3f47cbff8e2c2e524",
+      "message": "Memória"
+    },
+    "pool.menu": {
+      "sourceHash": "5f3b91754a8c3dbbf926db94d089ed6fbbcb6788990e1cd60f880471eb438622",
+      "message": "Menu"
+    },
+    "pool.mixed": {
+      "sourceHash": "6e1fb0a45f3998d37592d5446e2ec7ec4b6b10b66980f95d3274f220f1b1d83d",
+      "message": "Misturado"
+    },
+    "pool.monitored_by_discovery": {
+      "sourceHash": "30e92b37a079758e37bbf9252f40a83762f353270379cc9357a3f10c6d316373",
+      "message": "Monitorado pela descoberta"
+    },
+    "pool.move_failed_value1": {
+      "sourceHash": "b916df616e323502ad5bf90be175b86a4c028f3d1f49a770c09d425ee899308e",
+      "message": "Falha na movimentação: {value1}"
+    },
+    "pool.move_host_value1_to_value2_value3": {
+      "sourceHash": "520edc5b09dfa4ec49164a9f14831227f7e6cdeceed08e6a2024f0fed99d3b45",
+      "message": "Mover a máquina {value1} para {value2}?{value3}"
+    },
+    "pool.move_this_host_s_pool_membership_to_value1_the_id_that_answers_at": {
+      "sourceHash": "adfcb831be6988c4bb0be233ca263a186b5d29946006c353cf4ffca2cfc7e27e",
+      "message": "Mova a associação deste host para {value1}, o id que responde neste endereço, e pare de mostrar este."
+    },
+    "pool.moved_to_value1": {
+      "sourceHash": "fc166477ea7e8490b74383d9d1af73ef485753546d73b05d8db6a702574ad871",
+      "message": "Transferido para {value1}."
+    },
+    "pool.moves": {
+      "sourceHash": "850e5e31b8b4d965f82463a7bef409159acfd82a8b62c6916c3e9644b78a391d",
+      "message": "movimentos"
+    },
+    "pool.name": {
+      "sourceHash": "9a807bc1f21cff04058215488619adab795ec336bad3bda783e2e052aa2bd8ae",
+      "message": "Nome"
+    },
+    "pool.network": {
+      "sourceHash": "269a2ed16e121cfcf378811c3b803945d09d7acb0e1863e6b16934d953f454e9",
+      "message": "Rede"
+    },
+    "pool.never_enrolled_a_lab_token_run_set_labtoken_ps1_on_the_host": {
+      "sourceHash": "12209a7079adf0c1141ba885be26c16ea472a6b437dffee4f6d283c80c57068d",
+      "message": "Nunca matriculou um token do laboratório -- execute o Register-LabHost.ps1 no host."
+    },
+    "pool.no_hosts_discovered_yet": {
+      "sourceHash": "7ed13b5d97d4fd2a1730914b870de4c1ddc7b77d50305bf39abeb7427dc7d156",
+      "message": "Ainda não foram descobertos hospedeiros."
+    },
+    "pool.no_id_reported": {
+      "sourceHash": "34026842ecf91308f4ea5585acec17138e03d72c125461ad8b26735fa42fac27",
+      "message": "(sem id comunicado)"
+    },
+    "pool.no_pools_yet": {
+      "sourceHash": "49ee519491a2b3af0024356d1e3360f208f1275e86994325bcea69c23a492997",
+      "message": "Ainda não há grupos."
+    },
+    "pool.no_pools_yet_create_one_from_menu_pools": {
+      "sourceHash": "49d4cfb7827b0b013041840051ff4e1f41315100472dd105402838e6c242137d",
+      "message": "Sem grupos ainda. Crie uma a partir do Menu → Grupos."
+    },
+    "pool.no_scan_has_run_yet": {
+      "sourceHash": "b2eaa43c3bd3259302001fe366ec3896b77355c975b5f62237097ee2e2658973",
+      "message": "Ainda não foi feita nenhuma análise."
+    },
+    "pool.none": {
+      "sourceHash": "857612b92f91969f408d3c3eed9b5631a777d57cc9e6724bf77b39527b9c5dae",
+      "message": "(Nenhuma)"
+    },
+    "pool.not_answered_yet_or_the_proxy_holds_no_token_of_its_own": {
+      "sourceHash": "573466d9051167782a851a9fef97170ed774a244549b5ba499d356a48b345cbd",
+      "message": "Ainda não respondeu, ou o proxy não possui nenhum símbolo próprio."
+    },
+    "pool.not_cidr_notation_write_an_address_a_slash_and_a_prefix_length_19": {
+      "sourceHash": "6a7d4bdd4bc182d783890b6a494b13ec3fe4138f297c7ce8a2c905919fdd7304",
+      "message": "Não notação CIDR. Escreva um endereço, uma barra e um comprimento de prefixo: 192.168.7.0/24."
+    },
+    "pool.nothing_new_every_yuruna_host_in_that_range_was_already_monitored": {
+      "sourceHash": "75c94bf9c6899808bba6e185d557255706cab68e694ba130487cf87b5b3496c6",
+      "message": "Todos os hospedeiros da Yuruna já tinham sido monitorados."
+    },
+    "pool.nothing_to_move_the_live_id_already_has_the_pool_it_should": {
+      "sourceHash": "f8db4957962b6bde05906d825f0da689a89b2dee1d1b93982d0e907b7a7b1589",
+      "message": "Nada a mover: o ID ativo já pertence ao grupo correto."
+    },
+    "pool.only_hosts_this_scan_added_a_yuruna_host_that_was_already_monitor": {
+      "sourceHash": "cbb6c9ea1326362385cd5c646cb1cc344620f7fdd1f6a9d0425f89edf543221b",
+      "message": "Apenas as máquinas que esta verificação adicionou. Uma máquina Yuruna que já foi monitorada é contada acima, não listada novamente."
+    },
+    "pool.open_this_host_s_own_status_page_at_value1_found_by_a_network_sca": {
+      "sourceHash": "3b2e8580d1fb6ef0cd08afff3c96eda63486e41481317ecb103fcfdb991e1edd",
+      "message": "Abra a própria página de status desta máquina no {value1} (encontrado por uma rede de varredura{value2})"
+    },
+    "pool.optional": {
+      "sourceHash": "e8b2c7195b19a49e5d4b3c9c796969eee85995aec9cfb225dbd941450dfecb22",
+      "message": "opcional"
+    },
+    "pool.own_network": {
+      "sourceHash": "d4eb856b1f4d467a619962757ebc5c4fd3d2b1afef5116436b2eb17cca51cefe",
+      "message": "rede própria deste serviço"
+    },
+    "pool.pages": {
+      "sourceHash": "aa5cb1137541fe14d178006902b188f9b5e617ad9201772ab691863d02891115",
+      "message": "Páginas"
+    },
+    "pool.partial_coverage": {
+      "sourceHash": "ad81bc96a924a2d66d43840cba2fa9d92c3119ce71271ee18edd8828b80c09db",
+      "message": "Aprovações com cobertura parcial: {count}",
+      "origin": "machine"
+    },
+    "pool.pass": {
+      "sourceHash": "c9b69dfd217f2250f47f44394e02b46b5110212fa32382ccfb8193b2ce73b192",
+      "message": "PASS"
+    },
+    "pool.path": {
+      "sourceHash": "7c27f0c342264ca472650d37856b58d952c501a7dec425af6b54be8975746795",
+      "message": "PATH"
+    },
+    "pool.pause": {
+      "sourceHash": "afc4960b37b49f1c67c26ab45c911615ea26e5b380e4c519c682d88f4037c93f",
+      "message": "Pausa"
+    },
+    "pool.pause_after_cycle": {
+      "sourceHash": "9f91779eaa96a1da95bd4b10c6e16f41ff5ac726826b344b105111b7d16e4540",
+      "message": "Pausa após o ciclo"
+    },
+    "pool.pause_after_step": {
+      "sourceHash": "4586842b23b6aa78ec2db3a6d96a5eddb3b75cbfbe358c1be052ee5a9355fc46",
+      "message": "Pausa após passo"
+    },
+    "pool.paused_after_cycle_and_step": {
+      "sourceHash": "f25cf3edc0b0c211b90271d854fd389e36bab2e5a05f484638fbed3a07dfe144",
+      "message": "Pausa após ciclo e passo"
+    },
+    "pool.persisted_health": {
+      "sourceHash": "ba866004dd7d587b84e480ae6acdf31cc3ce41540e45c034875a2fd35788f2e1",
+      "message": "Saúde persistente"
+    },
+    "pool.persistence_disabled": {
+      "sourceHash": "6fb54f619c098f5662b88d3b6c0fb56a3a6331ccee2ac1c9beda840ac80c7913",
+      "message": "(persistência deficiente)"
+    },
+    "pool.pid": {
+      "sourceHash": "c4200dd976aef6a2a8bdf21ff4bfbdede6642049af8afad508677bc93b2afc5a",
+      "origin": "machine",
+      "message": "PID"
+    },
+    "pool.platform": {
+      "sourceHash": "8991f4747f2eafcc3d058f20e9f148b541e932cc9cbb93e2fa81591d985f8984",
+      "origin": "machine",
+      "message": "Plataforma"
+    },
+    "pool.pool": {
+      "sourceHash": "a80b1aa6a2a062fac86bcf222e2bac6b7414fb63c5ef8e1ffb08533b867e098b",
+      "message": "Grupo"
+    },
+    "pool.pool_for_host_value1": {
+      "sourceHash": "68772ff62f44d311e522698e4c56844ffd03cc0da0a0eb56784526b7f64007d8",
+      "message": "Pool para a máquina {value1}"
+    },
+    "pool.pool_id": {
+      "sourceHash": "c85dc368ac5da6daef8d03b052bfb45d557ae6d830fcb3f4b63e4306bc7349da",
+      "message": "ID do grupo"
+    },
+    "pool.pool_id_66d3d3f3": {
+      "sourceHash": "df239ca712bc939ef2424e08f1cea9998a9f0a62574bc5c4eb381bd6229c4654",
+      "origin": "machine",
+      "message": "ID do grupo"
+    },
+    "pool.pool_membership_moved_to_value1": {
+      "sourceHash": "c4c85b70f899a9d39c44903cdf3a96fd81bc9905a0c0e049a9ea9ab7819909f3",
+      "message": "Os membros do grupo mudaram-se para {value1}."
+    },
+    "pool.pool_project_denied": {
+      "sourceHash": "fa0ee58c2daee62d3bd561602b2a6e5682520703933c1f33402d398fe691e5da",
+      "message": "O pool atribuiu a esta máquina um projecto que a sua credencial git não consegue ler. Conceda o seu acesso ao repositório, ou reatribua o pool a cada membro que possa ler. Os seus ciclos falham até então, e nenhuma repetição poderá corrigi-lo."
+    },
+    "pool.pool_project_unreachable": {
+      "sourceHash": "4397cd638219e5f0db5d6c5e7d60c818ca205b32f22b56451aa73e891c6b2513",
+      "message": "O projecto que esta máquina atribuiu não respondeu. Esta é a rede, não a permissão, e o clone volta a tentar através do backoff normal."
+    },
+    "pool.pool_status": {
+      "sourceHash": "71923ff3df1b60ada3e60b9d3e6764fcca5707c1d162d3c3cc67bea44a959618",
+      "origin": "machine",
+      "message": "Estado do grupo"
+    },
+    "pool.pool_status_change_failed_value1": {
+      "sourceHash": "23ae7dccb47c95226e6cbc37db9ac2f581de19384d9b5feb4573752545b01d08",
+      "message": "Falha na alteração do estado do grupo: {value1}"
+    },
+    "pool.pool_status_for_value1": {
+      "sourceHash": "eeea0ae84ab41579a37bf09612901ae3867222b8d8c6a6baea011685cef819e4",
+      "message": "Estado do grupo para {value1}"
+    },
+    "pool.pool_value1_has_members_remove_them_first": {
+      "sourceHash": "b5855cb643f5a170fb4a7d2b4ba769388af5bb5467d284d35b1bb7858499aec7",
+      "message": "Pool '{value1}' tem membros; remova-os primeiro."
+    },
+    "pool.pool_value1_has_no_members_nothing_to_drive": {
+      "sourceHash": "e997c3ff67caf97c28072b01aeb3b0648a7d5332c72f3b5dba5397a91ea2a55d",
+      "message": "Pool '{value1}' não tem membros; nada para dirigir."
+    },
+    "pool.pools": {
+      "sourceHash": "8eef840536ecda2c183375841a0767d511bd31401a663a7d6ac579f2fed6bbca",
+      "message": "Grupos"
+    },
+    "pool.pools_yuruna_pool_control": {
+      "sourceHash": "9ec26bf4693040abdc032161ef1a0153907465e1febd254f05cc9454eff98e07",
+      "message": "Pools — Controle de grupos Yuruna",
+      "origin": "machine"
+    },
+    "pool.process": {
+      "sourceHash": "c6f83d9145cd6e44f251cef18e65be935dd6cd5b30807f7e6843a460dc7ccc68",
+      "message": "Processo"
+    },
+    "pool.progress": {
+      "sourceHash": "66e75babaa62f00f4848fe34bf96197b6c2f240522b40a60c44545446823f2ee",
+      "message": "Progresso"
+    },
+    "pool.project": {
+      "sourceHash": "1f58b567e941c748fe31db8c2d81909291d3c3fe475589e3b4464d5ae228effb",
+      "message": "Projeto"
+    },
+    "pool.project_url": {
+      "sourceHash": "f3d1235b0c90488a9dd729baaacf25e40841d0a50b08c68aebc02532bc252a3e",
+      "message": "URL do projeto"
+    },
+    "pool.pwsh_pwsh_flag": {
+      "sourceHash": "f5ae3b5e68070c7d3fc3dfbc78ffbb13b3abe438e91d4b9ed5c2c79815c56821",
+      "message": "pwsh (opção --pwsh)"
+    },
+    "pool.pwsh_resolved": {
+      "sourceHash": "b8200888837b33074bff7b16856afa1479ffaac5d7bbc310c63bc5ef6b7e1eed",
+      "message": "pwsh (resolvido)"
+    },
+    "pool.quarantine_skips": {
+      "sourceHash": "3f6b5fc51e142500a8d2e46e243aae58b0d55e9c307be3d1b662822cd77ff78f",
+      "message": "Execuções de convidados ignoradas por quarentena: {count}",
+      "origin": "machine"
+    },
+    "pool.re_keyed": {
+      "sourceHash": "6b23853ead45d068925390ce1c15e3acd79ef2069195ef8f0b723e5e22d1e929",
+      "message": "re-chaveado"
+    },
+    "pool.re_run_checks": {
+      "sourceHash": "d4e892bb7c3ecc6b41b9ff08d89f0da5c6a66224d381a4c55c14f0ea46dfe3f0",
+      "message": "Controlos de repetição"
+    },
+    "pool.refresh": {
+      "sourceHash": "516b5d6f7b6cf68585c02d59a76abfc997cb1c86e3b59cffc23fd79c1f708a1e",
+      "message": "Actualizar"
+    },
+    "pool.remove_failed_value1": {
+      "sourceHash": "ec7958a8658c2496a6c53162c957c7d63933b32005a390ddbdf7a9a472911943",
+      "message": "A remoção falhou: {value1}"
+    },
+    "pool.remove_host_failed_value1": {
+      "sourceHash": "3f4e583f492c2394643ff32c2be9bfab1f43a22ee2c3e60ea49923bcc0838376",
+      "message": "Falha ao remover a máquina: {value1}"
+    },
+    "pool.remove_host_value1_from_pool_value2": {
+      "sourceHash": "27c24307d8be01cf1e8562f4c711d69dfe8aead94486f94bdf7582f6f8fad0a0",
+      "message": "Remover a máquina {value1} do grupo {value2}"
+    },
+    "pool.remove_host_value1_from_pool_value2_this_cannot_be_undone": {
+      "sourceHash": "023d0cb3fd5d2f0a5e962bd512c474c94f1e32478094709a5e93b888401627c9",
+      "message": "Remover a máquina {value1} do grupo {value2}? Isto não pode ser desfeito."
+    },
+    "pool.repo_denied_detail": {
+      "sourceHash": "75570cc42f89a32c71dc9cd4b90291d1161096eeed2c0ddd335c47ac1d3773fc",
+      "select": {
+        "variants": {
+          "framework": "Esta máquina não consegue ler o repositório de framework com o qual está configurado. Verifique a sua credencial git e o url no test.config.yml.",
+          "project": "Esta máquina não consegue ler o repositório do projecto com o qual está configurado. Verifique a sua credencial git e o URL no test.config.yml.",
+          "other": "Esta máquina não consegue ler o repositório com o qual está configurado. Verifique a sua credencial git e o URL no test.config.yml."
+        }
+      }
+    },
+    "pool.repo_dir": {
+      "sourceHash": "acd3ded69110a36cbb162a40dbd4f960ff0516526040ec0026e15acc2abaf17a",
+      "origin": "machine",
+      "message": "Pasta do repositório"
+    },
+    "pool.repo_held_detail": {
+      "sourceHash": "8d1ad4e97407c40a6ca1397ae0f1aad7a9f82c2dceec0a56fcc2b4f1bb9e6940",
+      "select": {
+        "variants": {
+          "framework": "O repositório de framework que esta máquina mantém.",
+          "project": "O repositório de projetos que esta máquina mantém.",
+          "other": "O repositório que esta máquina mantém."
+        }
+      }
+    },
+    "pool.repo_no_access": {
+      "sourceHash": "e212bf9a5072675a50b78af0b0087d0d327a4e39a902aa590d8d6132526ad011",
+      "message": "Sem acesso"
+    },
+    "pool.repo_unconfigured_detail": {
+      "sourceHash": "af91a98f8b6e6f1937e2341655258d649d30d00d26e04ef05ff365fe8ddb1bb0",
+      "select": {
+        "variants": {
+          "framework": "Esta máquina não tem nenhum repositório de framework e nenhum configurado, ou ainda não respondeu.",
+          "project": "Esta máquina não tem nenhum repositório de projeto e nenhum configurado, ou ainda não respondeu.",
+          "other": "Esta máquina não tem nenhum repositório e nenhum configurado, ou ainda não respondeu."
+        }
+      }
+    },
+    "pool.result": {
+      "sourceHash": "823359d2e53dbb9e45dec9c51aa295cb0dd1e827e7a6cec68c42ba89e7ba1f29",
+      "message": "Resultado"
+    },
+    "pool.row_number": {
+      "sourceHash": "b5986995a5cd8ea87e9584cdc1a6a7e5cc528fbfc403fe6105a571edbffc51f7",
+      "message": "Número da linha"
+    },
+    "pool.runner": {
+      "sourceHash": "ba7b135f2b6319e773c4ffe12e91786a587bdb229ce52759de95b98c0bd84433",
+      "message": "Executor",
+      "origin": "machine"
+    },
+    "pool.runner_cell": {
+      "sourceHash": "e843ce2a0e430c15fb95af3af600c8e8269a7226ab963f3bd00a72c6500186b2",
+      "message": "{commit} desde {startedAt}",
+      "origin": "machine"
+    },
+    "pool.runner_unreported": {
+      "sourceHash": "7578295667a36edc852c388dcf4a6be8972b1940aac871f4f0ca8710e20c961c",
+      "message": "O executor deste hospedeiro não informou seu commit e seu horário de início. Um executor iniciado antes de esse relatório existir passa a informá-los após o próximo reinício.",
+      "origin": "machine"
+    },
+    "pool.running": {
+      "sourceHash": "2e4ad2b3326bcff4b5c899a55d8d466002afaa726e55e27d0f1f511b3de73ec3",
+      "message": "Em execução:"
+    },
+    "pool.running_checks": {
+      "sourceHash": "772d7b303cb27677469f008dec53f4a53884da8f7bb7d921650a4f2624e8f8f6",
+      "message": "A verificar..."
+    },
+    "pool.process_environment": {
+      "sourceHash": "950c97cb6b7401931943fef79eb5a3d0bef0a539fe9d4eb99d1c5f319c4c52f6",
+      "message": "Ambiente do processo"
+    },
+    "pool.save_failed_value1": {
+      "sourceHash": "936f26348eef04c4dcea7ed953931fe64886668d897123c5e28d729feb22b85c",
+      "message": "Falha ao salvar: {value1}"
+    },
+    "pool.scan": {
+      "sourceHash": "7b1c1f1922695893c93fe734e5f82899c882cb80ef81f99d96516aa15c29a7cf",
+      "message": "Digitalizar"
+    },
+    "pool.scan_a_network_for_yuruna_hosts": {
+      "sourceHash": "5b185d6b06f23e67a387927add0ae2ea396ec0cf024ce8df140b4a81e9cf8c1f",
+      "message": "Analisar uma rede para as máquinas do Yuruna"
+    },
+    "pool.scan_count": {
+      "sourceHash": "82199f0af1b3eb86d9c1e93c97dbab024402acdc84c4fe2de25a27d617599937",
+      "plural": {
+        "variants": {
+          "one": "Verifica o endereço {count}.",
+          "other": "Verifica endereços {count}.",
+          "many": "Verifica endereços {count}."
+        }
+      }
+    },
+    "pool.scan_finished": {
+      "sourceHash": "f8486bf0e1371b55aeae321681f98c7b53db8369742c37a997de55513c3fbae3",
+      "plural": {
+        "variants": {
+          "one": "{kind} de {network} terminado {time}: {done} de endereços {total} sondado, {count} adicionado, {monitored} já monitorado. {detail}",
+          "other": "{kind} de {network} terminado {time}: {done} de endereços {total} sondado, {count} adicionado, {monitored} já monitorado. {detail}",
+          "many": "{kind} de {network} terminado {time}: {done} de endereços {total} sondado, {count} adicionado, {monitored} já monitorado. {detail}"
+        }
+      }
+    },
+    "pool.scan_label": {
+      "sourceHash": "9ee4c53b518a6fd99022300e7144edfcd99acff10417ed87483376c3494ce5ae",
+      "message": "Digitalizar"
+    },
+    "pool.scan_limit": {
+      "sourceHash": "d3c29afbcf36be87681c1227315037c5780d5dbe6e65d279de4d371ca5cfe5bf",
+      "message": "/{prefix} cobre endereços {count}; este serviço verifica no máximo {limit}. Use uma rede mais estreita (um comprimento de prefixo maior)."
+    },
+    "pool.scan_refused_value1": {
+      "sourceHash": "1c40b14c903dd2299a1c402cca6378ea8837e3e6a2459ba3c6dd200eb84f926a",
+      "message": "Digitalização recusada: {value1}"
+    },
+    "pool.scan_yuruna_pool_control": {
+      "sourceHash": "192a4c21517f5a7efc7d2a0eaa6016758ea1a237594662e8b7e606f927f137c3",
+      "message": "Controle de grupos de Yuruna",
+      "origin": "machine"
+    },
+    "pool.service_diagnostics": {
+      "sourceHash": "1d3f4e34fb9e7df6b48b17eeade8ab3a404214143a76763c263d250df2a5e61e",
+      "message": "Diagnóstico de serviço"
+    },
+    "pool.service_user": {
+      "sourceHash": "b0bd3fc8980185d54ba2de3562ec45992705a8a0e06249732d4e4de3f3ddebd0",
+      "origin": "machine",
+      "message": "Usuário do serviço"
+    },
+    "pool.show_hostnames": {
+      "sourceHash": "73cf8a440fcea72face94978aa36830516f986b75fcfa39cad57b8235719d4da",
+      "message": "Mostrar os nomes das máquinas"
+    },
+    "pool.started_at": {
+      "sourceHash": "af53dcd9003802731f41f908d1e6c5c59d89e5a52696c36ecba4bfbaeec6223a",
+      "origin": "machine",
+      "message": "Iniciado em"
+    },
+    "pool.state_dir": {
+      "sourceHash": "f357b0c311be00887c70b9b4993639efec6c19536b1df111a960487e1dcb07b3",
+      "origin": "machine",
+      "message": "Pasta de estado"
+    },
+    "pool.state_fail": {
+      "sourceHash": "51eaf9c03217d212a0c4dd63b22253c8f483df9c43cde24708ba96d6b33547ad",
+      "message": "falha"
+    },
+    "pool.state_idle": {
+      "sourceHash": "241fc69ce1cbbd5b947f277fe3f79aa24b90ef2c2275cd3294a75f9f7aebedec",
+      "message": "ocioso"
+    },
+    "pool.state_mismatch": {
+      "sourceHash": "a0fe262be797b708471fa7bf09209adf2a31e7e2af6008a5f34812c9e80e6268",
+      "message": "desfasamento"
+    },
+    "pool.state_none": {
+      "sourceHash": "261b495525deba39371fbfb75acd1feba1125ce4cf0102978ba5d9e7e2e9a9d0",
+      "message": "nenhum"
+    },
+    "pool.state_pass": {
+      "sourceHash": "e5b7d7c1b1852e71069860f86b0ec4220723bb3b9bd3f0701d9a7a7d48b2ffe5",
+      "message": "passar"
+    },
+    "pool.state_paused": {
+      "sourceHash": "8164af41bd2e4925bfdd27977400025f91daebcef2f0f4ce3bc9b90da07f1106",
+      "message": "pausado"
+    },
+    "pool.state_ready": {
+      "sourceHash": "eba89feb44e9de662cef395c4a7fafa240e33c8ebd63188e4d450ee284af803a",
+      "message": "pronto"
+    },
+    "pool.state_running": {
+      "sourceHash": "aaa58ba6a26dd1f52038840738e2eb693ffb582b37715d7c90c9029602ae6a86",
+      "message": "em execução"
+    },
+    "pool.state_skew": {
+      "sourceHash": "0b0798ec06e75d9d5a1e5c90653a6cc20a6eb41eb327fde9dc3a409c14b8ccb4",
+      "message": "skew"
+    },
+    "pool.state_stopped": {
+      "sourceHash": "bc58d073b626f3bcd05f1b4b8a19dbe03fc5bd63108a43c38ec67b429b5b8e0d",
+      "message": "parado"
+    },
+    "pool.state_unknown": {
+      "sourceHash": "b6d9971f4ef7ff56774372722dc56efd75dca554a5f1413ba2e980580b43c234",
+      "message": "desconhecido"
+    },
+    "pool.stdout": {
+      "sourceHash": "bf6c88131b55328072d9d37829d9f6e8fa2137beee671554ec20f69a86807c94",
+      "message": "stdout"
+    },
+    "pool.stop_monitoring_value1_the_next_scan_of_that_network_will_find_it": {
+      "sourceHash": "e0757bdc71a049d90f9e81733e8dc38f619758a8d094ee90a91b3735a11c56d9",
+      "message": "Parar de monitorar {value1}?\n\nO próximo scan dessa rede irá encontrá-lo novamente se ainda estiver lá."
+    },
+    "pool.success": {
+      "sourceHash": "38f6d45f7d381c32cdd8915298b9b8b9782ab5083114e22d5a65cd19f0bd77db",
+      "message": "sucesso"
+    },
+    "pool.sweep_label": {
+      "sourceHash": "8c4e6c9489b91610ed6d9d0ed84e80178a646004b77517cd533b12bd5c6e6757",
+      "message": "Varredura periódica"
+    },
+    "pool.sweep_minutes": {
+      "sourceHash": "254a695599c3dec9e80e1a691946aee50e24d31e49a6a5cdfe1a69a2ed6a9a2f",
+      "plural": {
+        "variants": {
+          "one": "Uma varredura de {network} roda por conta própria a cada minuto {count}, pedindo porta {port}.",
+          "other": "Uma varredura de {network} roda por conta própria a cada minutos {count}, perguntando porta {port}.",
+          "many": "Uma varredura de {network} roda por conta própria a cada minutos {count}, perguntando porta {port}."
+        }
+      }
+    },
+    "pool.sweep_seconds": {
+      "sourceHash": "166464c2d82cfdf261983c95332cdf93720ec9236481e87d2bd6f8a2d94fa57b",
+      "plural": {
+        "variants": {
+          "one": "Uma varredura de {network} roda por conta própria a cada {count} segundo, pedindo porta {port}.",
+          "other": "Uma varredura de {network} roda por conta própria a cada {count} segundos, perguntando porta {port}.",
+          "many": "Uma varredura de {network} roda por conta própria a cada {count} segundos, perguntando porta {port}."
+        }
+      }
+    },
+    "pool.the_6_character_code_on_the_yuruna_hosts_dashboard_s_lab_token_ti": {
+      "sourceHash": "630861941ecb76f0b9c833afeb4e88ca1fdb7cc1d841e62cb812ba9c5ce66e08",
+      "message": "O código de 6 caracteres no painel de bordo do Yuruna. Um código que você acabou de ler permanece válido por cerca de três minutos, então não há necessidade de apressar."
+    },
+    "pool.the_exact_command_its_exit_code_and_both_streams_verbatim_the_poo": {
+      "sourceHash": "d2aab99dc580d66d228dc822a29d46fcdafa4505b27c56cbf318c9ca3f981db9",
+      "message": "O comando exato, seu código de saída e ambos os fluxos verbatim. O pool-admin CLIs reporta falhas como JSON no stdout, então stdout é geralmente onde a mensagem real está."
+    },
+    "pool.the_hosts_own_projects": {
+      "sourceHash": "d2de1912b3157a2eaf1622ed783483468e8ab6067d7ab3545ae39f23d0ba92fd",
+      "message": "projetos próprios dos hospedeiros"
+    },
+    "pool.the_id_that_answers_at_this_address_now": {
+      "sourceHash": "9de5d56d4cadb40b927a8f063a26b3794c9f2dabc676adea8f2bd112832ff657",
+      "message": "O ID que responde neste endereço agora."
+    },
+    "pool.the_periodic_sweep_is_off_this_page_is_the_only_way_a_scan_runs": {
+      "sourceHash": "8a81ddeb8402f295bc3240b809b2335f6e33aa12c52a47de8fe0a8254bcfd8e1",
+      "message": "A varredura periódica está desligada; esta página é a única forma de uma varredura ser executada."
+    },
+    "pool.the_prefix_length_must_be_0_to_32": {
+      "sourceHash": "fab73f04f17e4a241f0ae98480fb4739e8dfe80be93b5e7cd36c55e87970f7c8",
+      "message": "O comprimento do prefixo deve ser de 0 a 32."
+    },
+    "pool.the_same_document_command1_serves_from_the_state_dir_on_the_pool_": {
+      "sourceHash": "f25d0978f42e20d6a0042a50176f8fb687504b0e451fd79abac34c9938d36f9b",
+      "message": "O mesmo documento {command1} serve, a partir da dir estado no NAS grupo."
+    },
+    "pool.this_host_answered_but_its_registration_record_could_not_be_read": {
+      "sourceHash": "70dfca723b15a1413c76d15f8892c200473996290c91345dd9a9107eccce70cd",
+      "message": "Este hospedeiro respondeu, mas seu registro não pôde ser lido."
+    },
+    "pool.this_host_has_not_reported_a_name": {
+      "sourceHash": "688bd120cc7dc0327ba0bfa3691ba39210fac76c58141347821eeab7f96b947b",
+      "message": "Esta máquina não relatou um nome."
+    },
+    "pool.this_host_has_not_reported_an_id_so_it_cannot_be_assigned_to_a_po": {
+      "sourceHash": "d0cba1f64a0756a1d7d800cec31a014dad914abcdd00de115578e18c097eb56c",
+      "message": "Esta máquina não relatou um id, por isso ainda não pode ser atribuída a um pool."
+    },
+    "pool.this_host_has_not_reported_hardware_facts": {
+      "sourceHash": "2493b01243e300c2a346172b13371364cd1f587dd78ec0478c150e188a0ee87b",
+      "message": "Esta máquina não relatou os factos de hardware."
+    },
+    "pool.this_id_no_longer_answers_at_this_address_the_id_beside_it_does_o": {
+      "sourceHash": "68587f9c6c1420429232ead1b52cacd92b2c58890833f098ade8b45560b1afee",
+      "message": "Este ID não responde mais neste endereço; o ID ao lado responde. Um host, dois IDs — a máquina foi recriada a partir de uma imagem ou clonada novamente. A associação ao grupo ainda está registrada no ID antigo, então o host ativo trabalha fora do grupo."
+    },
+    "pool.time_period": {
+      "sourceHash": "3d91e3703d06750e831065dcbc2b8b30e33f85a2c0c9d1d49542d576ecc7f0a6",
+      "message": "Período"
+    },
+    "pool.token_is_right_but_the_clock_is_off_fix_the_host_clock": {
+      "sourceHash": "77caef37d86a648dca2f2f87868f984c06343d669d675e8481bc9804b24ec6e6",
+      "message": "O Token está certo, mas o relógio está desligado. Conserte o relógio do hospedeiro."
+    },
+    "pool.total_storage": {
+      "sourceHash": "36023a1cdd5d644e9c38263bad9f6150cdd5273fcfde69e725f2f19b623e162e",
+      "origin": "machine",
+      "message": "Armazenamento total"
+    },
+    "pool.type": {
+      "sourceHash": "ba84c4c129f404a0bdeac0cb3f8fa219859becaafcc4d77a1f957b422abb4b1d",
+      "message": "Tipo"
+    },
+    "pool.unlock": {
+      "sourceHash": "5ca6d5e542daaf3ee80582ec2228f2202a87d6e4a85b11142a86a84939067945",
+      "message": "Desbloquear"
+    },
+    "pool.unlock_with_the_lab_token_to_see_hostnames": {
+      "sourceHash": "90eec9a5654bf833219872175d23ac960d08c3ff07163f1c328fabbcdcbf4d8f",
+      "message": "Desbloqueie com o token do laboratório para ver os nomes das máquinas."
+    },
+    "pool.unsupported_range": {
+      "sourceHash": "11a005a34ad5787b4b0277d89c92b56cd74577a48162bcbe85f964a3d7eb1971",
+      "message": "intervalo não suportado; use 1h, 24h, 7d ou 30d"
+    },
+    "pool.uptime": {
+      "sourceHash": "b3ae923df1194fb34717f3d55ec44038fc7ca0add238528425edb6b12998e70b",
+      "origin": "machine",
+      "message": "Tempo de atividade"
+    },
+    "pool.use_this_network": {
+      "sourceHash": "645485884d59b0fe06aa475b356c9dcb048108415fd714267c8134178c857209",
+      "message": "Usar esta rede"
+    },
+    "pool.value1_applied_to_value2_host_s_in_pool_value3": {
+      "sourceHash": "9cc32047a3176e1f1f9a28c4f75f2629bab38249052ddb0860f3b7aa9a866646",
+      "message": "{value1}: aplicado à(s) máquina(s) {value2} no grupo '{value3}'."
+    },
+    "pool.value1_of_value2_checks_failing_pool_control_service_value3_value": {
+      "sourceHash": "a173dcb9c9a6f8abe88d75d09804feb74f1b1f36ed88fb37a13ce49f751ac08b",
+      "message": "{value1} de {value2} verificações falhando. pool-control-service {value3} ({value4}), coletado {value5}"
+    },
+    "pool.value1_of_value2_value3_of_value4_addresses": {
+      "sourceHash": "ca2bd3a6cca041c597463b20b5d5cbd32715e5ad67a4a98dc4a552e2f9000a18",
+      "message": "{value1} de {value2}: {value3} de endereços {value4}."
+    },
+    "pool.value1_value2_applied_value3_failed_value4": {
+      "sourceHash": "899f7248fb774588c4fff71adb493dde55a4967ec606ff6718a91fbc509db9dc",
+      "message": "{value1}: {value2} aplicado, {value3} falhou -- {value4}"
+    },
+    "pool.version": {
+      "sourceHash": "0ca7d70beb2e833a94d1351260246bc61a8afcb34fb905a3acd9d367fcb49fc4",
+      "origin": "machine",
+      "message": "Versão"
+    },
+    "pool.what_the_daemon_was_launched_with_and_the_environment_its_pwsh_ch": {
+      "sourceHash": "4b4b72f2a0625c29578d2707297f4c52836e02a1aaa4ce976b865b2fbf653bb9",
+      "message": "O que o daemon foi lançado com, eo ambiente seus processos pwsh filho herdar."
+    },
+    "pool.what_to_do": {
+      "sourceHash": "a9b133d32797751a5cb10592e0ab56b2d6e53188c1a8cbfe6e804d0e0d909456",
+      "message": "O que fazer"
+    },
+    "pool.which_build_is_actually_running_and_for_how_long_establishes_whet": {
+      "sourceHash": "5fdbe6ead9e31b8c135e98f38afd6de85a1d307727ba2e02977085bebdb35214",
+      "message": "Que construção está realmente em execução, e por quanto tempo — estabelece se uma correção foi implementada em tudo."
+    },
+    "pool.which_network_cidr_notation": {
+      "sourceHash": "cb43a1fc4c47bd32cec8f9a869c357f7cde53b3ceb266db062a2d746d6c9a7a4",
+      "message": "Que rede? (Notação do CIDR)"
+    },
+    "pool.yuruna_pool_control": {
+      "sourceHash": "230b2d8cb3834260515f8bd8708e254201ef0084937acc8d8c2e629b72c98ee1",
+      "message": "Controle de Grupos Yuruna",
+      "origin": "machine"
+    },
+    "pool.host_repair_body_invalid": {
+      "sourceHash": "28e85e6b89bd9e4945557c1ddebcc8a2cfb3196c3ca7008a15bbec731c32b2e9",
+      "message": "A solicitação de reparo deve ser um objeto JSON de strings contendo apenas hostID, requestId, tier e maxRung ({detail})."
+    },
+    "pool.host_repair_busy": {
+      "sourceHash": "6b921d8cc8b1bca2c1da47ae4d1ab13b6b385471c302d9efda0a44b86414e1ce",
+      "message": "O hospedeiro {hostID} já está processando a solicitação de reparo {activeRequestId}; acompanhe essa solicitação em vez de iniciar outra."
+    },
+    "pool.host_repair_control_proof_unavailable": {
+      "sourceHash": "a55debdbfec04b3f75179928966693fe29c040ada28cf758e03f664c48f08a2b",
+      "message": "Não foi possível obter uma prova de controle para o hospedeiro {hostID} ({detail})."
+    },
+    "pool.host_repair_field_unsupported": {
+      "sourceHash": "aa1ed4debcdb42a8bab247fa320d9ac7309db3eeb6f4a6404560c3c9b19e037f",
+      "message": "A solicitação de reparo contém o campo não suportado {field}; as opções de reparo forçado e de parada forçada nunca são aceitas remotamente."
+    },
+    "pool.host_repair_host_address_unknown": {
+      "sourceHash": "30c1760356d5d8d42c6a63a15be00d8e761f8a51cc70c89ad911efbe61a1cc31",
+      "message": "O agregador do grupo conhece o hospedeiro {hostID}, mas não tem um endereço para ele."
+    },
+    "pool.host_repair_host_id_invalid": {
+      "sourceHash": "0ad5def395b662d44f0ff138166efb4b3e242679710ab811248c1a5722e9bc77",
+      "message": "O hostID deve ser um id de hospedeiro de 32 caracteres hexadecimais.",
+      "origin": "machine"
+    },
+    "pool.host_repair_host_refused": {
+      "sourceHash": "41d326e92cba296e1741119b65ef90bcc2b80b4b125aebba777bd61d8c56de9a",
+      "message": "O hospedeiro {hostID} recusou o reparo (HTTP {status}, {hostReason})."
+    },
+    "pool.host_repair_host_unavailable": {
+      "sourceHash": "08bc928d469d076f53124b018f403ffa0c37236e0c6a408379b3e870a8a6ee6c",
+      "message": "O hospedeiro {hostID} não conseguiu iniciar o reparo (HTTP {status}, {hostReason}); tente novamente com o mesmo id da solicitação {requestID}."
+    },
+    "pool.host_repair_host_unknown": {
+      "sourceHash": "0ba7f1981bbe4aaff94394d57f3c77d92e1fcc65d5f96964a4a6e37e8d2ee051",
+      "message": "O agregador do grupo não conhece o hospedeiro {hostID}."
+    },
+    "pool.host_repair_host_unreachable": {
+      "sourceHash": "02f3ff69f78fd636e9e136234fed716a0d20766831ea8881323be2d5c7332e1e",
+      "message": "O hospedeiro {hostID} não respondeu; tente novamente com o mesmo id da solicitação {requestID}."
+    },
+    "pool.host_repair_mint_failed": {
+      "sourceHash": "18ec9b3f1cf4fab21ad0c43bcf2f3da6f3d8369188d84082da0d8731d021a870",
+      "message": "Este serviço não conseguiu assinar a solicitação de reparo para o hospedeiro {hostID}."
+    },
+    "pool.host_repair_reply_invalid": {
+      "sourceHash": "db3580f9166a5f6ceb88681f993e9b1e7642ed4aa8e016a8c320e922d2bf6723",
+      "message": "O hospedeiro {hostID} enviou uma resposta que este serviço não consegue usar ({detail})."
+    },
+    "pool.host_repair_request_closed": {
+      "sourceHash": "197eaec6694162514862e09979c669aa26b2fe1d7720e24c8ed84ec5ab9a534b",
+      "message": "A solicitação {requestID} no hospedeiro {hostID} já terminou ({state}, {verdict}); gere um novo id de solicitação para reparar novamente."
+    },
+    "pool.host_repair_request_conflict": {
+      "sourceHash": "b784b279f0e05b9567ed1b12421cc6ef40bbc7414ec85625cc8ea5c292b28902",
+      "message": "A solicitação {requestID} já foi usada com outro nível ou outro teto; reenvie a política original ou gere um novo id de solicitação."
+    },
+    "pool.host_repair_request_id_invalid": {
+      "sourceHash": "873bb279f6baa5d7f03875224c4886e4b35b64d07d77b14d80b078c2fcbf83ad",
+      "message": "O requestId deve ser um UUID em minúsculas (8-4-4-4-12) que o chamador gera uma vez e reutiliza em cada nova tentativa."
+    },
+    "pool.host_repair_rung_unsupported": {
+      "sourceHash": "cf866a004f8b881fd1ef7124eb316204b081b7e7baa80bf5c92e77eb226e5e05",
+      "message": "O maxRung deve ser probe, reclaim, start-if-stopped, restart-if-hung ou restart-broker."
+    },
+    "pool.host_repair_signing_unconfigured": {
+      "sourceHash": "db67f0bf770994e8982760362bc77a3516bcfe27f479ba0a84fbda352a975f03",
+      "message": "O reparo remoto do hospedeiro está desativado: este serviço não possui autoridade de assinatura de reparo ({path})."
+    },
+    "pool.host_repair_tier_unsupported": {
+      "sourceHash": "d017dc4f10458822f77421631b268aafe8809613533b8eae4b5454a03286b3c2",
+      "message": "Somente o nível restart pode ser solicitado remotamente; o nível full é apenas local."
+    },
+    "pool.host_repair_unavailable": {
+      "sourceHash": "6a9fe66a9c07c9babe9a0c4261ce90b9e32e26abe52d8d27fbec32e1efc07633",
+      "message": "O hospedeiro {hostID} não anuncia suporte ao reparo remoto ({reason})."
+    },
+    "pool.host_update_body_invalid": {
+      "sourceHash": "4aea41631a39186890bdc04dfdb86856fba6e3a7474f011523ff2fc78d269281",
+      "origin": "machine",
+      "message": "A solicitação de atualização deve ser um único objeto JSON com apenas hostID, requestId, scope, drainSeconds e expectCommit, cada um uma vez ({detail})."
+    },
+    "pool.host_update_field_unsupported": {
+      "sourceHash": "a7dc0ad14c9b0e41543788e3b086adb6518651746150c3b334f7c4985953448d",
+      "origin": "machine",
+      "message": "A solicitação de atualização trouxe o campo não suportado {field}."
+    },
+    "pool.host_update_field_forbidden": {
+      "sourceHash": "97afe25ed969dde87f8ed1604e09bcf809594fbf7626442b2a183af490e18a2d",
+      "origin": "machine",
+      "message": "A solicitação de atualização trouxe {field}; nenhuma solicitação deste serviço encerra um ciclo em execução. Para encerrar um, execute Invoke-HostUpdate.ps1 -Drain now em um shell no hospedeiro."
+    },
+    "pool.host_update_scope_invalid": {
+      "sourceHash": "2915a51de90953cd4c2237aa3e37056a335d65d79fea52378444ea37b0efd5df",
+      "origin": "machine",
+      "message": "scope deve ser restart ou full."
+    },
+    "pool.host_update_drain_invalid": {
+      "sourceHash": "6b9b52f0d113a924ab44bc50ce50d04329c0e1c0eccbcc40c748898e52883844",
+      "origin": "machine",
+      "message": "drainSeconds deve ser um número inteiro de 60 a 21600."
+    },
+    "pool.host_update_commit_invalid": {
+      "sourceHash": "3baf52a2781a2da70c9e4e870c62b793150b28609f8964017260892cd7e0449b",
+      "origin": "machine",
+      "message": "expectCommit deve ter de 7 a 40 dígitos hexadecimais minúsculos."
+    },
+    "pool.host_update_signing_unconfigured": {
+      "sourceHash": "a16ef0fb60fe1577750c82bb1ce1ef2b8f457208565560cc91486836d4040e15",
+      "origin": "machine",
+      "message": "A atualização remota de hospedeiro está desativada: este serviço não possui chave de assinatura de atualização ou credencial de operador ({path})."
+    },
+    "pool.host_update_unavailable": {
+      "sourceHash": "f8f7788613612f7ae7202e150aa4ff7dd5ec08ca815116e040a2263715b4d7a9",
+      "origin": "machine",
+      "message": "O hospedeiro {hostID} não pode aceitar uma atualização remota agora ({reason})."
+    },
+    "pool.host_update_mint_failed": {
+      "sourceHash": "1cc68d5c55263f284d176796b761fb2738840a1ad0d9cb21cee9b44e3c9b0b7a",
+      "origin": "machine",
+      "message": "Este serviço não conseguiu assinar a solicitação de atualização para o hospedeiro {hostID}."
+    },
+    "pool.host_update_busy": {
+      "sourceHash": "c7b976c6c110bd22769ee33ebdf39fff7c30d542c6ff4598ba30946c819d15d1",
+      "origin": "machine",
+      "message": "O hospedeiro {hostID} está ocupado com a solicitação {activeRequestId}; acompanhe essa solicitação em vez de iniciar outra."
+    },
+    "pool.host_update_request_conflict": {
+      "sourceHash": "e9fab4d038488bd0860bd664cc9d3db55b718e8842001c3318bb215fa063829c",
+      "origin": "machine",
+      "message": "A solicitação {requestID} já foi usada com outro escopo, limite de drenagem ou commit esperado; reenvie a solicitação original ou inicie uma nova."
+    },
+    "pool.host_update_host_refused": {
+      "sourceHash": "e684049afe0b67c6c670c9bf8c2710aa59d607f3ec5f3709842de41cddaa400c",
+      "origin": "machine",
+      "message": "O hospedeiro {hostID} recusou a atualização (HTTP {status}, {hostReason})."
+    },
+    "pool.host_update_host_unavailable": {
+      "sourceHash": "65ccfdf8369c50d093ad1490a5d2029fde3f8f9cc60dd2e0222089b627b737b5",
+      "origin": "machine",
+      "message": "O hospedeiro {hostID} não conseguiu enfileirar a atualização (HTTP {status}, {hostReason}); tente novamente com o mesmo id de solicitação {requestID}."
+    },
+    "pool.host_update_page_title": {
+      "sourceHash": "d5f526c3dcfa97b21a463d92b60d0769013f87608f34414e636531f1a55702dc",
+      "origin": "machine",
+      "message": "Atualizar hospedeiro — Yuruna Pool Control"
+    },
+    "pool.host_update_heading": {
+      "sourceHash": "f590978429bacf432b8165fdb525f827989d665b75f695965a533a7cce5a97fb",
+      "origin": "machine",
+      "message": "Atualizar hospedeiro"
+    },
+    "pool.host_update_intro": {
+      "sourceHash": "635f68683ba569a49cada27bdcd543e1d58d03ec9ed0f55a6290f8d552865b54",
+      "origin": "machine",
+      "message": "Esta página assina uma atualização para o hospedeiro abaixo e a envia para ele. O hospedeiro espera o ciclo em execução terminar, então para o executor, atualiza seu checkout e inicia o executor de novo; ele desiste após o limite de drenagem sem mudar nada. Nenhuma solicitação desta página encerra um ciclo em execução: para encerrar um, execute o comando mostrado abaixo em um shell no hospedeiro."
+    },
+    "pool.host_update_scope_label": {
+      "sourceHash": "f18c35c082d044d0beeb60f676d1b8136af67ddf4a3b94773189f6ed4dd5f8a3",
+      "origin": "machine",
+      "message": "Escopo"
+    },
+    "pool.host_update_drain_label": {
+      "sourceHash": "71ea54d92a430d72b741dd701f02b0c080bf9e540c189b6116e0269e4086fc72",
+      "origin": "machine",
+      "message": "Limite de drenagem"
+    },
+    "pool.host_update_commit_label": {
+      "sourceHash": "1cecad9ba8ec214508353cdb646251f00aef0c0b1df506ab119e07852169b436",
+      "origin": "machine",
+      "message": "Commit esperado"
+    },
+    "pool.host_update_request_label": {
+      "sourceHash": "997ead3dbdb8100e9c40e24245376c213b27af8520f2101d7aba8abdba87395a",
+      "origin": "machine",
+      "message": "ID da solicitação"
+    },
+    "pool.host_update_drain_now_label": {
+      "sourceHash": "731ab326ce914e7c489ccc8cb69d5522fd8e845590ab816951b97f61c29da341",
+      "origin": "machine",
+      "message": "Para encerrar o ciclo em execução agora"
+    },
+    "pool.host_update_credential_label": {
+      "sourceHash": "311708dd4aa78843937a8da80fb529b1921bf27695e0f43667bad4cccafe4024",
+      "origin": "machine",
+      "message": "Credencial do operador"
+    },
+    "pool.host_update_submit": {
+      "sourceHash": "f823ff772345b49842e1eb0c7d74ff93219b440b05c1e392c16d9d9e35a251eb",
+      "origin": "machine",
+      "message": "Enviar a atualização"
+    },
+    "pool.host_update_open_diagnostics": {
+      "sourceHash": "a10d1c82e9a0461a6baee5f958016158ab12ef03b13d42d103b5134dc9190c47",
+      "origin": "machine",
+      "message": "Abrir a página Diagnósticos do hospedeiro"
+    },
+    "pool.host_update_scope": {
+      "sourceHash": "dac009cb8e50474ae6b698d5907289d12d71df9313a68fb7fd0029983611d311",
+      "origin": "machine",
+      "select": {
+        "variants": {
+          "restart": "Reiniciar o executor no código atual",
+          "full": "Reinstalar dependências e configurações, depois reiniciar",
+          "other": "{scope}"
+        }
+      }
+    },
+    "pool.host_update_drain_value": {
+      "sourceHash": "7eac6ed50a8213cb45167443809387914a3a1af547523315fff8f64ba75d2de7",
+      "origin": "machine",
+      "message": "{seconds} s ({minutes} min)"
+    },
+    "pool.host_update_not_offered": {
+      "sourceHash": "acc732d32a8df3c0b1910e589c8016d16d856db72ef9c262a3fd73dc5f3fc77e",
+      "origin": "machine",
+      "message": "O hospedeiro {hostID} não pode aceitar uma atualização remota agora ({reason})."
+    },
+    "pool.host_update_loading": {
+      "sourceHash": "09502f3211d6ca11fe589e9a6c8282eba1f75fd6d1c49d8f9e9d014700104aea",
+      "origin": "machine",
+      "message": "Lendo o hospedeiro…"
+    },
+    "pool.host_update_credential_missing": {
+      "sourceHash": "e24c62eb9d3bcc1edbcff2f3de092d4d80e7f6b20fa1942b56be35bdbf1422cf",
+      "origin": "machine",
+      "message": "Informe a credencial do operador."
+    },
+    "pool.host_update_sending": {
+      "sourceHash": "7c15847838c8df98594296d405b45c8a22c24c8ae793f2805ea6433e8e5112d0",
+      "origin": "machine",
+      "message": "Assinando e enviando a atualização…"
+    },
+    "pool.host_update_sent": {
+      "sourceHash": "3c10d4fe98fab220e01e5ac48d19295016b2a6cc7300abac6bc393102455ceec",
+      "origin": "machine",
+      "message": "O hospedeiro {hostID} enfileirou a atualização {requestID}; abrindo a página Diagnósticos dele."
+    },
+    "pool.host_update_completed": {
+      "sourceHash": "14f44759e4998bb4e1816f35abbb3508e333c33eabd25c35b0c1c3c62d2aac47",
+      "origin": "machine",
+      "message": "A solicitação {requestID} já terminou no hospedeiro {hostID} ({verdict})."
+    },
+    "pool.host_update_action": {
+      "sourceHash": "4bdcce3d4e73db499950fcba885d0cb68b775577f82d16475fb6d0032e1a6c52",
+      "origin": "machine",
+      "message": "Atualizar hospedeiro"
+    },
+    "pool.board_live_numbers_unavailable": {
+      "sourceHash": "62d2e4b8ca2a8e391e619b0253d87a48c2e72d6fdebb918a8bcaf972317c2ac6",
+      "message": "Números em tempo real indisponíveis ({detail})."
+    },
+    "pool.hosts_switch_own_projects": {
+      "sourceHash": "db9a6236a05bff0a4626e92aa71675f63d08fe2b1e02bd3488ed3a34934443f2",
+      "plural": {
+        "variants": {
+          "one": "{count} hospedeiro voltará ao próprio projeto no próximo ciclo.",
+          "many": "{count} hospedeiros voltarão aos próprios projetos no próximo ciclo.",
+          "other": "{count} hospedeiros voltarão aos próprios projetos no próximo ciclo."
+        }
+      }
+    },
+    "pool.repositories_both_or_neither": {
+      "sourceHash": "fed95c2c7a88c1ed4db261b92de14a37dabb7f7e54560a51807752023bb225d8",
+      "message": "Informe uma URL de framework e uma URL de projeto, ou deixe ambas vazias para limpá-las."
+    },
+    "pool.repositories_clear": {
+      "sourceHash": "4da7ef2f0efd3f925ab72312ee94abc16f4b47ed34944fc9096eda3ab05a3b7a",
+      "message": "Limpar"
+    },
+    "pool.repositories_clear_label": {
+      "sourceHash": "2cac64bbe0bdb19938f66e6d1030ff8c7a8a3d361e11fc79ee06e31c9ffbbe52",
+      "message": "Limpar as URLs de framework e de projeto do grupo {pool}",
+      "origin": "machine"
+    },
+    "pool.repositories_cleared": {
+      "sourceHash": "654edd4df0171988ff84254d055071da89a79f4b555c1dd8b445ecad8e45c4e1",
+      "message": "URLs de framework e de projeto do grupo {pool} limpas. Os hospedeiros dele executam os próprios projetos a partir do próximo ciclo."
+    },
+    "pool.repositories_framework_label": {
+      "sourceHash": "c3cc02546b1e5f753f8cd6ac4f1ac06344c6d6cd11f57d0fceb1ed2d4164f22e",
+      "message": "URL do framework do grupo {pool}",
+      "origin": "machine"
+    },
+    "pool.repositories_project_label": {
+      "sourceHash": "d68d73eece6b1a32aebd3de40b8e22b92f72e2ba252905d15f6e736ca33cedea",
+      "message": "URL do projeto do grupo {pool}",
+      "origin": "machine"
+    },
+    "pool.repositories_save": {
+      "sourceHash": "aaadf7cd152f1a5042a84c9a32dc69bd8c5293bdb932d7a2ac4c3a04c5e172ce",
+      "message": "Salvar"
+    },
+    "pool.repositories_save_label": {
+      "sourceHash": "fb23cfc039fc44979496b6875369adc12411bfe98da016197ffc603a1700e886",
+      "message": "Salvar as URLs de framework e de projeto do grupo {pool}",
+      "origin": "machine"
+    },
+    "pool.repositories_saved": {
+      "sourceHash": "2c1a7c948cc3e8b766c74730a68167c06b157a514f135498750ee2b6d42bcd30",
+      "message": "URLs de framework e de projeto do grupo {pool} salvas."
+    }
+  }
+}

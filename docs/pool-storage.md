@@ -22,26 +22,26 @@ This document is the **architecture + operations** reference. For
 `test.config.yml` parameters (and how to set the SMB password in the
 vault) see [test-config.md](test-config.md).
 
-**No NAS?** `pwsh test/lab/New-LocalLabStorage.ps1` turns the machine you are
-standing at into its own pool and stash storage server -- folders, storage
-accounts, shares, vault entries, mounts, and config, in one idempotent command on
-Windows, macOS, or Ubuntu. The shares are local but are consumed **as if they
-were remote** (a loopback host alias per tier, mounted over SMB by the same
-`Connect-YurunaPoolStorage` used below), so everything on this page applies
-unchanged and moving to real hardware later only changes what the alias
-resolves to. Later labs on that machine need only
-`pwsh test/lab/New-Lab.ps1 -Name <lab-name>`, which reuses the storage root and the
-share credentials already there instead of minting a second, conflicting set.
-It is for **local** storage only: a NAS owns its own accounts and permissions,
-which have to be created on the device itself. See
-[operator.md](operator.md#b7-local-shares-for-pool-and-stash-storage).
+**Local storage without a NAS.** On Windows, macOS or Ubuntu, run
+`pwsh operate/lab/New-LocalLabStorage.ps1` to use this host for pool and stash storage.
+The command prepares the folders, storage accounts, shares, vault entries, mounts and
+configuration. You can repeat the command safely. Each tier has a host alias for the
+loopback address. `Connect-YurunaPoolStorage` mounts the local shares over SMB, as it does
+for remote shares.
+
+To move to separate hardware, change only the address for each alias.
+
+For subsequent labs on this host, run `pwsh operate/lab/New-Lab.ps1 -Name <lab-name>`. The
+command uses the same storage root and share credentials to prevent conflicts. This
+procedure applies only to local storage. For a NAS, set the accounts and permissions on
+the device. See [operator.md](operator.md#b7-local-shares-for-pool-and-stash-storage).
 
 <a id="428405a0-0002"></a>
 
 ## The model
 
 - **Local stays local while a cycle runs.** The runner writes cycle folders to
-  `test/status/log/` unchanged. poolStorage never changes the live data path or its
+  `data/log/` unchanged. poolStorage never changes the live data path or its
   performance; in move mode a finished folder is removed only after its copy is
   verified on the share.
 - **Stash storage is isolated.** The stash service has its own tier under
@@ -73,7 +73,7 @@ which have to be created on the device itself. See
   on timeout, so a wedged NAS can never freeze the loop. Move mode is the
   deliberate exception at the edges, described next.
 
-[`Test.LabStorageSetup`](../test/modules/Test.LabStorageSetup.psm1) handles the
+[`Test.LabStorageSetup`](../framework/runner/modules/Test.LabStorageSetup.psm1) handles the
 NAS questions for both tiers. `install/Invoke-YurunaSetup.ps1` loads the NAS commands into
 its session. Loading them again inside the module would shadow commands the
 caller supplied, including the recording substitutes in setup tests.
@@ -121,10 +121,10 @@ left mounted on the host.
 
 At the end of every cycle, while the cycle still holds the share mounted, the
 outer runner
-([Test.OuterRunner.psm1](../test/modules/Test.OuterRunner.psm1)) runs
+([Test.OuterRunner.psm1](../framework/runner/modules/Test.OuterRunner.psm1)) runs
 pool storage replication in the same process through `Invoke-PoolStorageReplication`
-([Test.PoolStorage.psm1](../test/modules/Test.PoolStorage.psm1)).
-[Invoke-PoolReplicationWorker.ps1](../test/modules/Invoke-PoolReplicationWorker.ps1) runs
+([Test.PoolStorage.psm1](../framework/runner/modules/Test.PoolStorage.psm1)).
+[Invoke-PoolReplicationWorker.ps1](../framework/runner/modules/Invoke-PoolReplicationWorker.ps1) runs
 the same operation manually.
 
 **Bounded in copy mode.** Replication in copy mode starts no new cycle copy once 10
@@ -155,7 +155,7 @@ The cycle's identity is its **stable base name** -- a folder moves through
 `<base>.incomplete` -> `<base>` -> `<base>.aborted.<UTC>` over its lifecycle
 (in-progress -> clean close -> boot-recovered crash), and the ledger/destination
 key on the suffix-stripped identity
-([Get-CycleFolderIdentity](../test/modules/Test.Log.psm1)) so a crashed cycle is
+([Get-CycleFolderIdentity](../framework/runner/modules/Test.Log.psm1)) so a crashed cycle is
 replicated **once**, not again under each renamed form.
 
 **Single-instance.** Pool storage replication takes a lock file
@@ -171,7 +171,7 @@ credential exists for `poolStorageSmbAccount`. If the user has an empty `vaultKe
 no stored vault entry, mounting would make `Get-Password` auto-generate a random
 password the NAS will reject -- so replication **stops with a warning** (no mount,
 no junk vault entry). The check is read-only
-([Test-VaultEntry](../test/extension/authentication/default.psm1) -- it never
+([Test-VaultEntry](../framework/runner/extension/authentication/default.psm1) -- it never
 writes the vault or auto-generates). The fix is the recommended vault setup in
 [test-config.md](test-config.md#setting-the-smb-passwords-in-the-vault):
 map a nonempty `vaultKey` and `Set-Password` it.
@@ -343,7 +343,7 @@ and fails loudly on its own if the share really is full.
 
 **Nothing prunes the share.** Running out of room is an expected, recoverable state
 whose remedy is a human deleting old archives -- which is exactly what the failure
-message says. `test/pool/Remove-PoolHost.ps1` removes a retired host's whole archive
+message says. `operate/pool/Remove-PoolHost.ps1` removes a retired host's whole archive
 root (and its pre-unification one, if any).
 
 <a id="428405a0-0008"></a>
@@ -445,7 +445,7 @@ whose hash covers the whole rule. Example (one line; adjust binary paths to your
 distro):
 
 ```
-test ALL=(root) NOPASSWD: /usr/bin/mkdir -p /mnt/yuruna.pool, /usr/bin/mount -t cifs //nas/yuruna.pool /mnt/yuruna.pool -o credentials\=/home/test/yuruna/test/status/runtime/poolstorage.0123456789abcdef.cifs.cred\,vers\=3.0\,uid\=1000\,gid\=1000\,iocharset\=utf8\,nofail, /usr/bin/umount /mnt/yuruna.pool, /usr/bin/mkdir --version, /usr/bin/mount --version, /usr/bin/umount --version, /usr/bin/true yuruna-poolstorage-0123456789abcdef
+test ALL=(root) NOPASSWD: /usr/bin/mkdir -p /mnt/yuruna.pool, /usr/bin/mount -t cifs //nas/yuruna.pool /mnt/yuruna.pool -o credentials\=/home/test/yuruna/data/runtime/poolstorage.0123456789abcdef.cifs.cred\,vers\=3.0\,uid\=1000\,gid\=1000\,iocharset\=utf8\,nofail, /usr/bin/umount /mnt/yuruna.pool, /usr/bin/mkdir --version, /usr/bin/mount --version, /usr/bin/umount --version, /usr/bin/true yuruna-poolstorage-0123456789abcdef
 ```
 
 Because the rule names the share and the mount point, changing either in
@@ -632,25 +632,25 @@ therefore erase the section it was asked for, reporting only that the tier was
 being cleared.
 
 The renames it handles are in `Get-RetiredConfigKeyMap`
-(`test/modules/Test.ConfigNaming.psm1`) -- including the six
+(`framework/runner/modules/Test.ConfigNaming.psm1`) -- including the six
 `networkStorage.pool*`/`stash*` -> `*Storage*` moves and unit changes such as
 `cycle.stepTimeoutMinutes` -> `stepTimeoutSeconds` (x60).
 
-The translation is **per sync**. The reference keeps serving old names to
-everything else, so the sync warns and points at the permanent fix -- run
-`pwsh tools/Convert-RunnerConfig.ps1` then `pwsh test/Test-RunnerConfig.ps1` on the
-reference host.
+The conversion applies to **one sync**. The reference host continues to supply the old
+names. The sync gives a warning and instructions for a permanent correction. On the
+reference host, run `pwsh framework/tools/Convert-RunnerConfig.ps1`. Then run
+`pwsh operate/Test-RunnerConfig.ps1`.
 
 <a id="428405a0-0011"></a>
 
 ### The copy itself
 
-`host/<type>/Sync-HostConfiguration.ps1 -ReferenceHost <name-or-ip>` copies a
-working pool host's `test.config.yml` onto this host -- reference host of ANY
-host platform -- so a new or reimaged host doesn't have to be configured by hand.
-The heavy lifting lives in `test/modules/Test.HostConfigSync.psm1`; the three
-scripts for each host platform are thin shells (run the one matching this host's OS;
-the Windows variant needs an elevated session for the hosts-file write).
+On a new host or a host with a new image, run
+`framework/host/<type>/Sync-HostConfiguration.ps1 -ReferenceHost <name-or-ip>`. Select the
+script for the local operating system. On Windows, use an administrator session to write
+the hosts file. Each of the three scripts uses
+`framework/runner/modules/Test.HostConfigSync.psm1` to copy `test.config.yml` from an
+operational pool host. The reference host can use a different supported platform.
 
 **Opting out of pool membership (`-NoPool`).** A disposable or self-verification
 host -- e.g. the `example/nested.host` nested-host cycle -- that only needs the
@@ -680,13 +680,14 @@ What it does, in order:
    its address is adopted whenever it disagrees with what this host resolves
    the name to. That makes a re-run repair a **stale** alias (a NAS that
    moved address) instead of keeping the old entry because it still
-   "resolves". Written via
-   `automation/Set-HostAlias.ps1` (sudo on Linux/macOS); nothing is written
-   when the two already agree. If the reference can't supply an address, a
-   working local mapping is kept and only a genuinely-unresolved name
-   prompts. A failed alias fetch is reported with the server's reason (e.g.
-   the 500 a host service that started without its modules returns -- restart
-   it on the reference) rather than silently dropping to a prompt.
+   "resolves". If the addresses differ, the sync runs
+   `framework/automation/Set-HostAlias.ps1` (with sudo on Linux and macOS). If the
+   addresses agree, the file stays the same.
+
+   If the reference supplies no address, the sync keeps a valid local entry. Only an
+   unresolved name causes a prompt. If the request fails, the sync reports the cause from
+   the server. For example, a host service that starts without its modules returns HTTP
+   500. In this case, restart the service on the reference host.
 3. **Vault credential.** Each networkStorage user's credential is reconciled
    against the reference's `GET /control/vault-credential`. That route is
    gated by the internal authentication key (the same one that
@@ -711,7 +712,7 @@ What it does, in order:
    drop-in the poolStorage mount needs, so validation's mount succeeds instead
    of warning while the runner buffers locally. See the Linux precondition
    above; no-op on macOS/Windows and when already configured.
-5. **Validate.** Runs `pwsh test/Test-RunnerConfig.ps1` (skippable with
+5. **Validate.** Runs `pwsh operate/Test-RunnerConfig.ps1` (skippable with
    `-SkipValidation`) so a wrong password / share typo / missing sudoers rule
    surfaces immediately -- the same gate described below. Its framework/project
    freshness and `projectUrl` reachability checks authenticate to github.com
@@ -728,7 +729,7 @@ host.
 
 ## Operating & troubleshooting
 
-`pwsh test/Test-RunnerConfig.ps1` is the preflight check -- it validates the
+`pwsh operate/Test-RunnerConfig.ps1` is the preflight check -- it validates the
 networkStorage pool block (all three pool paths set, a usable vault credential so
 the mount won't auto-generate a junk password, and SMB `:445` reachability) before
 a cycle runs. When the credential is configured **and** the server is reachable, it
@@ -765,7 +766,7 @@ A replication summary might read `connectOk=True copied=20 pending=1097 error=''
 where `$env:YURUNA_*` are set:
 
 ```powershell
-pwsh -NoProfile -File ./test/modules/Invoke-PoolReplicationWorker.ps1 -HostID '<hostID>'
+pwsh -NoProfile -File ./framework/runner/modules/Invoke-PoolReplicationWorker.ps1 -HostID '<hostID>'
 ```
 
 The script resolves the mode from config, so a hand-run on a move-mode host moves
@@ -778,7 +779,7 @@ or call the function directly after importing the module set
 extension):
 
 ```powershell
-Import-Module ./test/modules/Test.PoolStorage.psm1 -Force
+Import-Module ./framework/runner/modules/Test.PoolStorage.psm1 -Force
 Invoke-PoolStorageReplication -HostID '<hostID>' -LogDir $env:YURUNA_LOG_DIR -RuntimeDir $env:YURUNA_RUNTIME_DIR -MaxPerRun 500
 ```
 
@@ -814,11 +815,12 @@ Common findings:
   `-SkipPreCycleConfigCheck` for an unrelated in-progress edit.
 - **`spaceShort=True`, or the cycle fails with `pool_storage_full`** -- the share is
   out of room (see [Free space](#free-space-and-what-a-full-share-does)). Nothing was
-  archived and nothing was deleted, so no results were lost. Delete old cycle
-  archives under `<poolStorageMountPoint>/hosts/*/cycles/`, or retire dead hosts
-  with `test/pool/Remove-PoolHost.ps1`; the runner re-checks before each cycle and
-  resumes on its own. Check what else is on the volume first -- the guest-image pool
-  under `images/` is usually the largest tenant.
+  archived and nothing was deleted, so no results were lost. First, examine the volume.
+  The guest images under `images/` usually use the most space.
+
+  Delete old archives under `<poolStorageMountPoint>/hosts/*/cycles/`, or use
+  `operate/pool/Remove-PoolHost.ps1` to remove obsolete hosts. The runner measures the
+  free space before each cycle and starts again automatically.
 - **A dashboard cycle link 404s on a move-mode host** -- the host's own host service
   serves archived cycles from its mount, and the aggregator serves them from the
   proxy's. If both are away the results are reachable only from the NAS directly.
@@ -959,6 +961,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

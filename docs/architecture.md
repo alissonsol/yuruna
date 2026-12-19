@@ -10,8 +10,8 @@ Cross-cutting concepts every other doc links to rather than repeats.
 
 1. **Reproducible host/guest VM setups** -- provision development
    workspaces as VMs on macOS UTM, Windows Hyper-V, or Ubuntu
-   KVM/libvirt. See [Hosts](../host/README.md) and
-   [Guests](../guest/README.md).
+   KVM/libvirt. See [Hosts](../framework/host/README.md) and
+   [Guests](../framework/guest/README.md).
 2. **Kubernetes deployment** -- three-phase model targeting localhost,
    AWS, or Azure with the same project layout (GCP is planned, not yet
    available). See
@@ -44,8 +44,8 @@ next:
 
 ## CLI entry points
 
-Run any of these from a project folder under `project/` (after
-`./Add-AutomationPath.ps1`):
+Run any of these from a project folder under `data/work/project/` (after
+`./operate/Add-AutomationPath.ps1`):
 
 ```
 Deploy-Resource.ps1  [ProjectRoot] [ConfigSubfolder] [options]
@@ -77,21 +77,34 @@ console is set by `-LogLevel`: [Yuruna Log Levels](loglevels.md).
 
 ```
 yuruna/
-+-- automation/         # Set-*, Test-*, Invoke-*, Get-* scripts and Yuruna.*.psm1 modules
-+-- global/resources/   # OpenTofu templates per cloud
-+-- install/            # Per-host installer entry points (curl|bash, irm|iex)
-+-- project/            # Project under verification (cloned from test.config.yml's repositories.projectUrl each cycle)
-+-- docs/               # User-facing documentation
-+-- host/               # Per-hypervisor VM provisioning (macos.utm, windows.hyper-v, ubuntu.kvm)
-+-- guest/              # Workload scripts run inside a running guest
-+-- test/               # Continuous test harness
++-- config/             # Host settings and templates
++-- data/               # Local files that Yuruna creates
+|   +-- log/            # Test results
+|   +-- runtime/        # Host and runner status
+|   +-- work/project/   # Project for the current cycle
++-- docs/               # Operator guides and technical information
++-- framework/          # Support files
+|   +-- automation/     # Shared scripts and modules
+|   +-- deployment/     # Resources, components and workloads
+|   +-- guest/          # Scripts for guest systems
+|   +-- host/           # Drivers for each host platform
+|   +-- localization/   # Messages and translations
+|   +-- runner/         # Test engine, sequences and status pages
+|   +-- tools/          # Development and release tools
++-- install/            # Installation and setup
++-- operate/            # Commands to run tests
+|   +-- check/          # Host tests
+|   +-- lab/            # Lab setup and maintenance
+|   +-- pool/           # Pool administration
+|   +-- service/        # Host services and service VMs
++-- vault/              # Credentials and templates
 ```
 
-- A `.yuruna` folder is created under `ProjectRoot` for temporary files.
+Yuruna makes the `data/` directory when necessary.
+Git ignores its contents.
+Each cycle gets the project from the URL in `repositories.projectUrl`.
+The project keeps temporary files in `<ProjectRoot>/.yuruna/`.
 
-Directories are not system blocks, and several of these do
-not line up with one -- `automation/` is a shared library root rather than only
-the deploy engine, and `project/` is re-cloned every cycle rather than tracked.
 [Context and components](design/01-context-and-components.md) draws the blocks
 and names every place the boundaries diverge.
 
@@ -104,11 +117,11 @@ for OpenTofu. The resource writer removes its obsolete `terraform.tfvars` file;
 quotes, backslashes, newlines, and Unicode survive serialization. Workload helpers
 restore the caller's working directory even when a tool or log write throws.
 
-Deployment secrets are published to the environment and expanded into tool command
-strings, so every phase logs through one redaction rule: `Protect-YurunaSecretText`
-in `automation/Yuruna.Retry.psm1` replaces the value of every environment variable
-whose name contains password, passwd, passphrase, secret, token, credential, api key,
-private key or access key with `<redacted>`. It covers the retry log headers and
+Deployment tools expand secrets from environment variables into command strings. Each
+phase uses `Protect-YurunaSecretText` in `framework/automation/Yuruna.Retry.psm1` to
+protect these secrets in logs. The function replaces a value with `<redacted>` if the
+variable name contains password, passwd, passphrase, secret, token, credential, API
+key, private key or access key. It covers the retry log headers and
 captured output, the retry events, the console lines and the result manifest of the
 workload and component phases. Values shorter than four characters and the literals
 true, false, null, none, yes and no are left alone. The standalone system diagnostic
@@ -220,7 +233,7 @@ The shared backoff policy covers the retried calls across the three phases.
 The transient-failure classifier gates only the calls described below.
 Both live in Yuruna.Retry.psm1 and are
 mirrored on the guest side by
-[automation/yuruna-retry.sh](../automation/yuruna-retry.sh) -- see
+[framework/automation/yuruna-retry.sh](../framework/automation/yuruna-retry.sh) -- see
 [Defining yuruna retry lib](network.md#defining-yuruna-retry-lib).
 
 **Defaults:** 5 attempts, 10s initial delay, `*= 2` backoff, +/-25%
@@ -248,7 +261,9 @@ fast instead of spending the whole backoff budget. The classifier matches:
 - **Network blips** -- `failed to fetch`, `i/o timeout`, `no such host`,
   `server misbehaving`, connection refused/reset, `client.timeout`,
   `TLS handshake`, `temporary failure`, `EOF`, HTTP 429/500/502/503/504,
-  `too many requests`.
+  `too many requests`. A NuGet restore also qualifies when the `NU1301`
+  line reports `Resource temporarily unavailable`. The error code alone
+  can also indicate an invalid package source and does not trigger a retry.
 - **Backend locks** -- tofu remote-state contention (`Error acquiring
   the state lock`, DynamoDB `ConditionalCheckFailedException`).
 - **An API server that is not serving yet** -- `etcdserver: request timed
@@ -405,7 +420,7 @@ The three phases run as three processes (`Deploy-Resource`, `Publish-Component`,
 `Deploy-Workload`), so a deployment script run again after its workloads phase
 failed would provision and rebuild everything before it reached the phase that
 failed. `.yuruna/<config>/deploy-ledger.json`
-([Yuruna.DeploymentPhaseLedger.psm1](../automation/Yuruna.DeploymentPhaseLedger.psm1)) records
+([Yuruna.DeploymentPhaseLedger.psm1](../framework/automation/Yuruna.DeploymentPhaseLedger.psm1)) records
 each phase's outcome, and a phase that passed is skipped, with a passing result
 that has `skipped` set, only when all of these hold:
 
@@ -474,6 +489,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

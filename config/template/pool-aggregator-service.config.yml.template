@@ -1,9 +1,9 @@
-# yaml-language-server: $schema=../../test/schemas/extension-config.schema.yml
+# yaml-language-server: $schema=../../framework/runner/schemas/extension-config.schema.yml
 
-# Active provider for the pool-aggregator-service extension. Single-provider area;
-# the Go source in test/extension/pool-aggregator-service/ is fetched + built
-# into the caching-proxy-service VM (the pool services host) via that VM's
-# cloud-init user-data.
+# The pool-aggregator-service extension has one provider. The
+# caching-proxy-service VM hosts the pool services. It uses cloud-init user-data
+# to get and build the Go source from
+# framework/runner/extension/pool-aggregator-service/.
 active:
   - default
 service:

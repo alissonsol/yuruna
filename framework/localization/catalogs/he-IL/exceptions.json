@@ -1,0 +1,719 @@
+{
+  "schema": "yuruna.catalog/v1",
+  "domain": "exceptions",
+  "locale": "he-IL",
+  "messages": {
+    "exceptions.config_naming_blocked_path": {
+      "sourceHash": "ab64e15cddc20cee700f17dbd620f8e2d768d9dcc0cc39a1e9539260f42998c1",
+      "message": "לא ניתן להעביר את '{old}' אל '{replacement}': ערך סקלרי חוסם את נתיב ההחלפה. הקובץ לא שונה.",
+      "origin": "machine"
+    },
+    "exceptions.config_naming_conflict": {
+      "sourceHash": "7bb01e37688d46ae2f0f0d33d7d91062aa24db4edec12aa385626b6eb158adab",
+      "message": "התנגשות בשמות התצורה: '{old}' ו־'{replacement}' מכילים ערכים שונים שאינם ריקים. יש להשאיר ערך אחד לפני ניסיון נוסף. הקובץ לא שונה.",
+      "origin": "machine"
+    },
+    "exceptions.config_naming_duplicate_parked": {
+      "sourceHash": "4c83129fbf1aff8b061c0a43cf13fb7794a2aeaae4f8e003243f012afecf9369",
+      "message": "רשומות תצורה מיושנות סותרות עבור '{path}'. יש להשאיר ערך אחד לפני ניסיון נוסף. הקובץ לא שונה."
+    },
+    "exceptions.config_naming_invalid_duration": {
+      "sourceHash": "7312b88173b187168ecdb92f8ea559afa457374eaba29d619eb8246c80825c96",
+      "message": "לא ניתן להעביר את מפתח התצורה '{old}': נדרש משך זמן מספרי. הקובץ לא שונה.",
+      "origin": "machine"
+    },
+    "exceptions.config_naming_invalid_parked_scalar": {
+      "sourceHash": "e5283e6ca101e6aa39e40e10aea7cf69d5c5ebda16f3603a007a9a2d9cf431cb",
+      "message": "לא ניתן להעביר את מפתח התצורה המיושן '{old}': נדרש ערך סקלרי תקין של YAML. הקובץ לא שונה."
+    },
+    "exceptions.config_naming_save_failed": {
+      "sourceHash": "5f9bb7ea448a1baa32ae23d9721f101ea9ea46cb27ef9030b102f04d75b5feff",
+      "message": "לא ניתן לשמור את העברת שמות התצורה אל '{configPath}'; הקובץ המקורי והגיבוי עדיין זמינים."
+    },
+    "exceptions.host_1568d9e12a12e190": {
+      "sourceHash": "6f075f0be26a9a633b61e95566f75f21c2ff4ee23d269e24895d3ff8766431ae",
+      "message": "הסקריפט הזה מיועד ל־⁦Ubuntu KVM⁩. בפלטפורמה זו הריצו ⁦framework/host/<type>/Sync-HostConfiguration.ps1⁩."
+    },
+    "exceptions.host_1c714189825ec0e2": {
+      "sourceHash": "5ee43154dc80d686ad791c1b76676d6f9e0a57bacea7c8b19038858351427360",
+      "message": "Hyper-V\\⁦Remove-VM⁩ נכשל עבור '{vmName}': {message}\nהמצב הנוכחי של Hyper-V:\n{diag}"
+    },
+    "exceptions.host_29df6c21ee80406c": {
+      "sourceHash": "e75497fa15a51e7cc9411603e80d25351ffff31957c3c47ef1123c335b689198",
+      "message": "ההורדה לא כתבה קובץ אל {tmp}"
+    },
+    "exceptions.host_29ec111859986081": {
+      "sourceHash": "6f4d34ea91e813bf46ac0133fbc2b7f3a3a09ec404798172ed019c6bcb247eb0",
+      "message": "הכתיבה אל '{leasePath}' נכשלה (קוד יציאה {exitCode}): {trim}"
+    },
+    "exceptions.host_3229f8d0887eda42": {
+      "sourceHash": "281ee7e3cd7a3fd69b3a2bd20182d3758322f521b2f90a5f6bc7030cbd9b3bad",
+      "message": "Fido לא החזיר כתובת URL להורדה."
+    },
+    "exceptions.host_34a5ef05cab6ab38": {
+      "sourceHash": "24af1e38e782629f55ca4834c4c75f1db38de6077b3e6a38a2f9aa012242b971",
+      "message": "SourceDir לא נמצא: {sourceDir}"
+    },
+    "exceptions.host_35a1dbbdd2006dae": {
+      "sourceHash": "67169cfedde833644b80730dfd484b8c2873bb1a413e2ea11b4a88e82e783206",
+      "message": "sysadminctl -screenLock {target} נכשל: {output}"
+    },
+    "exceptions.host_37d35a4c65c7d70a": {
+      "sourceHash": "7f3baed66b34964e166ab90091f886aece1ded03749e55f2e706323f6b6c89ce",
+      "message": "כתיבת הגדרת ההתנתקות האוטומטית נכשלה: {output}"
+    },
+    "exceptions.host_3fa13d65fc1bcf6d": {
+      "sourceHash": "f9adc64e5d15c3b83ade71f1304b31b6606c494b18009609f3eb547641bce2b8",
+      "message": "HTTP {statusCode} {reasonPhrase} עבור {uri}"
+    },
+    "exceptions.host_4e1b665678bb8be4": {
+      "sourceHash": "ac87acd03094c1717eecd74a3eba3797bd31bdd3ed25a841eddfc79cd68b5511",
+      "message": "defaults write {dLabel} נכשל (קוד יציאה {lastExitCode})"
+    },
+    "exceptions.host_4ff2b596d293bb78": {
+      "sourceHash": "efbe1fe649c8c142fa3fdd64f3b9344e1246d09786b054ea135621cc171eae07",
+      "message": "systemsetup -setusingnetworktime {onOff} נכשל: {output}"
+    },
+    "exceptions.host_5fbd4e8bd8efc5cc": {
+      "sourceHash": "eb506410aa3c1c9da30836d0a1e42a30bccc83fce05d53da27a7f6aebb09048e",
+      "message": "ארכיטקטורה לא נתמכת עבור דמות הבסיס של extension-service: {osArch}. מארח Hyper-V חייב להיות מסוג AMD64 או ARM64."
+    },
+    "exceptions.host_607d7ff275d56f40": {
+      "sourceHash": "2ad214f11492d4ed39915c410b421d4e18b6d2a6c1d07682e8cd8691ea3731f1",
+      "message": "⁦Initialize-GuestImage.ps1⁩ עבור ⁦guest.macos.26⁩ פועל רק ב-macOS (נדרש Apple Virtualization)."
+    },
+    "exceptions.host_634b857addaa8df5": {
+      "sourceHash": "4674d908b57a993fddd4cae07508ad6498553cb3249f54cfde7c94bdfe5eb07d",
+      "message": "Hyper-V\\⁦Remove-VM⁩ החזיר הצלחה עבור '{vmName}', אך ⁦Get-VM⁩ עדיין מוצא אותה; התהליך מופסק לפני יצירה מחדש."
+    },
+    "exceptions.host_674dd7c6c0448e92": {
+      "sourceHash": "75918f5d3de8e72e2bd30ce7e3e177a46af8e29749c0ecd363d08c237b399fc7",
+      "message": "sudo -v נכשל -- לא ניתן להשיג הרשאות root עבור networksetup. בדקו את תצורת sudo."
+    },
+    "exceptions.host_6ac6dfe19b3c2194": {
+      "sourceHash": "717ae0032ea8293dbf161558a6c45d68ad1e3257921179d15985f532b2150341",
+      "message": "ערך לא תקין עבור ⁦-ExposeVirtualizationExtensions⁩: '{exposeVirtualizationExtensions}'; נדרש 'true' או 'false'."
+    },
+    "exceptions.host_74d716391a86a463": {
+      "sourceHash": "1e9f26b78e1ea7d752d2b81b46154590962269eb7b85c359a928c8f92280c2f3",
+      "message": "⁦New-GuestVM.ps1⁩ עבור ⁦guest.macos.26⁩ פועל רק ב-macOS (נדרש Apple Virtualization)."
+    },
+    "exceptions.host_75249e3feb95694e": {
+      "sourceHash": "da57fa3a02bd65483ec47a67a4fedff8a05c0e78bfcc1bab2e53b14b2fe8e13b",
+      "message": "הסקריפט הזה מיועד ל־⁦macOS UTM⁩. בפלטפורמה זו הריצו ⁦framework/host/<type>/Sync-HostConfiguration.ps1⁩."
+    },
+    "exceptions.host_78d93fd740dd1ed5": {
+      "sourceHash": "604c405a829424764fd5c3e7e08cb98eef1c804c39bf4827668372d826c3a32b",
+      "message": "ההורדה נכשלה: {message}"
+    },
+    "exceptions.host_7c4b552da601ab61": {
+      "sourceHash": "c3629c0786da3cdc9a20f58282fe2f3087c4a83b52af6615e01b69d9829aec4a",
+      "message": "⁦Get-VMName⁩: לא ניתן היה להתחבר מ-utmctl אל UTM. הפעילו מתוך הפעלת Terminal עם הרשאת אוטומציה עבור pwsh, לאחר הפעלת ⁦UTM.app⁩ וכניסת משתמש דרך הממשק הגרפי. פלט:\n{text}"
+    },
+    "exceptions.host_7e0c1c27f76157e5": {
+      "sourceHash": "112e022027633bbdb731e5a068188fe682ef66d53f7384f7d2a57599c96df2f6",
+      "message": "הסקריפט הזה מיועד ל־⁦Windows Hyper-V⁩. בפלטפורמה זו הריצו ⁦framework/host/<type>/Sync-HostConfiguration.ps1⁩."
+    },
+    "exceptions.host_870df3a8573355af": {
+      "sourceHash": "cebb889ed996e9779aa9a9e332c1e0d4bd2726d647b299a21f6b4816e59b271b",
+      "message": "ההורדה נכשלה: הקובץ לא נמצא."
+    },
+    "exceptions.host_88d0b2dc03ee17c2": {
+      "sourceHash": "871bf971d150f7d3e8050f788d91a831c498002b7e8554c90c9366e2e17937d7",
+      "message": "הורדת ⁦virtio-win.iso⁩ נכשלה לאחר {attempts}/{maxAttempts} ניסיונות [lastExit={lastExit}]: {detail}\n  פלט הניסיון האחרון:\n    {tail}\n  יומן מלא לכל ניסיון: {dlLog}"
+    },
+    "exceptions.host_88e5a12c10f16189": {
+      "sourceHash": "50e33460233714b831f19826feace1907a6326bb88ca618502928f55648ca294",
+      "message": "הקובץ שהורד קטן באופן חשוד (< 1 GB). ייתכן שאינו קובץ ISO תקין."
+    },
+    "exceptions.host_8d770e16b147abe9": {
+      "sourceHash": "e0d37ac7c9c58ab66dc91e18ce96ca4a96e1f5f7f3abba812f6ff6f45189edab",
+      "message": "gsettings אינו קיים במארח זה"
+    },
+    "exceptions.host_8fa181c2fe215cd1": {
+      "sourceHash": "43fc585228a7186322f40703a6c9772979fb03165d3ac90fb14d772769395bb7",
+      "message": "השפה שהוגדרה אינה תקינה: '{languageRaw}'."
+    },
+    "exceptions.host_9174df31c5ee6350": {
+      "sourceHash": "895ebf70389abfbaffca9aaddf974b5d48856949f747865d298895f41eab375b",
+      "message": "virsh destroy + undefine הותיר את '{vmName}' מוגדרת; התהליך מופסק לפני יצירה מחדש.\ndominfo:\n{dominfo}"
+    },
+    "exceptions.host_9a18fc9562c73b34": {
+      "sourceHash": "21fe9f8f3211ae1b9df2287525e7a136b5beeb0c5ecfbda0cd0440f270a5ff36",
+      "message": "לא ניתן היה לזהות אוטומטית את שירות הרשת הפעיל ב-macOS. העבירו ⁦-NetworkService⁩ '⁦Wi-Fi⁩' (או את שם השירות הפעיל שלכם)."
+    },
+    "exceptions.host_9a7684fc14fabdb7": {
+      "sourceHash": "485b36ef548eb585abad51898bba68aeb36d3e9d9d5e4feeea50551410459ca4",
+      "message": "pmset {flag} {key} {v} נכשל (קוד יציאה {exitCode}): {output}"
+    },
+    "exceptions.host_9aec44ead873e6bc": {
+      "sourceHash": "4174e4a5ac607d65f0e5a22b14133647840da0de5f2675c2d526553b5e717d5e",
+      "message": "genisoimage (autounattend) נכשל (קוד יציאה {lastExitCode})"
+    },
+    "exceptions.host_9bbc5dc302229fc3": {
+      "sourceHash": "520b4312b6332c432c7632fd4515d627e063aaa74835b694dff0c933da2a4c6c",
+      "message": "אימות סכום הביקורת של הדמות נכשל עבור {isoFileName} (ראו הודעה לעיל): אי-התאמה או הורדה שלא ניתן לאמת. הקובץ שהורד נמחק והתהליך הופסק; הפעילו שוב כשסכום הביקורת של המפרסם יהיה נגיש."
+    },
+    "exceptions.host_9e5168a03fb971f1": {
+      "sourceHash": "778f9debdf9535d83bd978aaf6666eb1d1cb830148400c820d200b704fab92eb",
+      "message": "pmset -a {key} {absentValue} נכשל (קוד יציאה {exitCode}): {output}"
+    },
+    "exceptions.host_a64eb0bfe41b92f6": {
+      "sourceHash": "2a3466df0bc18c56a09cc29bfe1e43fed5d502b01f870b6b9d18fa7c94494f0d",
+      "message": "השירות Windows Time אינו קיים במארח זה"
+    },
+    "exceptions.host_a6a18006853361cb": {
+      "sourceHash": "b74707ecc45a9d988ec5afc9a1d9323407f8e508d06426fb5f10a7cd39fdb8ec",
+      "message": "⁦Get-VMName⁩: לא ניתן היה למנות תחומים באמצעות virsh (האם libvirtd פועל והמעטפת הזו בקבוצת libvirt?): {join}"
+    },
+    "exceptions.host_a937232a82280ebc": {
+      "sourceHash": "8ea2fc8a62918e8c298885a17e84cbed65fe4eefed10db174ed3d23969a5a86f",
+      "message": "ההורדה יצרה קובץ ריק בנתיב {tmp}"
+    },
+    "exceptions.host_b0946878b754a138": {
+      "sourceHash": "1f76ce020578195086efe62c88e6aedd5851fc1bc263f2510c3502c48a7169b9",
+      "message": "חתימת GPG של SHA256SUMS אינה תקינה עבור {checksumUrl}"
+    },
+    "exceptions.host_b1cc462acbad03b8": {
+      "sourceHash": "f08e45533f2013590017afba6ac4e0c69e7ebaae867a6ea581dc6f6050e5fb36",
+      "message": "timedatectl set-ntp {onOff} נכשל: {output}"
+    },
+    "exceptions.host_b719fe2e9aee1899": {
+      "sourceHash": "450a86cbaff5156eb52ac6a0431858bc03b1d5d51326568e95905a5c60fbda09",
+      "message": "sysadminctl -screenLock {target} דורש את סיסמת החשבון: {output}. הפעילו ידנית: {target2}"
+    },
+    "exceptions.host_ba52b7b4134e8e12": {
+      "sourceHash": "097884a54752f62f83184605545a6bb291dd86f8d10f4056272875cfbfaaabf4",
+      "message": "⁦Oscdimg.exe⁩ לא נמצא בנתיב: {oscdimgPath}. התקינו את התכונה 'Deployment Tools' של Windows ADK (winget install --id ⁦Microsoft.WindowsADK⁩), ואז הפעילו שוב. אם ADK מותקן במקום אחר, הפנו את $script:OscdimgToolsRoot בקובץ framework/host\\⁦windows.hyper-v⁩\\modules\\⁦Yuruna.Host.psm1⁩ אל תיקיית 'Deployment Tools' שלו."
+    },
+    "exceptions.host_bf69280290368131": {
+      "sourceHash": "6da95cbca880b1168ebd80a7d1cd093aa49ac18e58ba56967c839e7dbd913de9",
+      "message": "⁦Disable-TestAutomation.ps1⁩ (⁦framework/host/macos.utm⁩) פועל רק ב-macOS."
+    },
+    "exceptions.host_c3577106b0f799eb": {
+      "sourceHash": "3337280add05edeb2d7991c24b8f22498615434552b4cd976f5998bf5f70b8f9",
+      "message": "pmset -a {key} {v} נכשל (קוד יציאה {exitCode}): {output}"
+    },
+    "exceptions.host_c499e6600386ccd3": {
+      "sourceHash": "58635425680ed0615867dbed9b778ee7ed24998e7785b5048aaad6eec6efe619",
+      "message": "המצב שנקלט, '{text}', אינו מציין מרווח זמן לשחזור"
+    },
+    "exceptions.host_ce186b06237fbe4d": {
+      "sourceHash": "0c9605dae5f3718fe56b1a856a91c6f33f5f154e5226ac9bcff8c4c843945545",
+      "message": "networksetup דורש הרשאות root והרצה זו אינה יכולה לבקש סיסמה. הפעילו 'sudo -v' במסוף שממנו מתבצעת ההרצה לפני תחילתה, או העניקו לחשבון זה כלל ללא סיסמה עבור ⁦/usr/sbin/networksetup⁩ בתוך ⁦/etc/sudoers.d.⁩"
+    },
+    "exceptions.host_d35eaa0aac5124a8": {
+      "sourceHash": "c39afc2d927839f91a0e44284f19deefa9255d4dfb647c640eb4f726126ef233",
+      "message": "הקובץ שהורד קטן מדי ({spiceSize} בתים). ייתכן שאינו קובץ ISO תקין."
+    },
+    "exceptions.host_d43d0cab95add9be": {
+      "sourceHash": "0746456c4723a79f7e9ae4f2e10e5995ee068ec1e732e5b0f2602835e9a64293",
+      "message": "לא ניתן לאמת את הסרת '{vmName}': הפקודה virsh list נכשלה: {join}"
+    },
+    "exceptions.host_dd6d74db4a58cc9d": {
+      "sourceHash": "1ed4c6e86d1832cb333cb47f9af1c1030e466d5ab764e500e0355fcb5d680a59",
+      "message": "אי-התאמה בערך הגיבוב של ⁦Fido.ps1⁩ (גרסה מקובעת ⁦v1.72⁩): צפוי {fidoSha256}, התקבל {fidoActual}"
+    },
+    "exceptions.host_de8cc2205b118bfb": {
+      "sourceHash": "982994705c1d2e0b8a953769e3b645800e805a1d0ca9d3265c091dafae07f80e",
+      "message": "⁦Get-VMName⁩: לא ניתן היה למנות מכונות וירטואליות של Hyper-V (האם הפעלה זו בעלת הרשאות מוגברות ושירות Hyper-V פועל?): {message}"
+    },
+    "exceptions.host_df96b1b9a83640ad": {
+      "sourceHash": "9f9a3ae472dc408c17222b0b7bf7c9048f262cdecb3e90c963357e14b6c43f5b",
+      "message": "אי-התאמה בסכום הביקורת של הדמות עבור {destPath} (צפוי {expected}, התקבל {actual})"
+    },
+    "exceptions.host_e9ae1d4da44d99f5": {
+      "sourceHash": "689dd94088e482dd9f43a0c5dc98d3a185942073951bc044f591f39528de87b1",
+      "message": "systemctl disable --now {unit} נכשל: {output}"
+    },
+    "exceptions.host_ee375a40b48f886b": {
+      "sourceHash": "1b939d39c7470b234599d204e7ff387bc80f6efc3afca8ba3c52db505185b7cb",
+      "message": "gsettings set {schema} {key} '{v}' נכשל (קוד יציאה {lastExitCode})"
+    },
+    "exceptions.host_fec98f88ac3a6a73": {
+      "sourceHash": "9eb7e84cd4fd788fe6c64fff95f290cc0a6c833d1c390a198a19625b30361a00",
+      "message": "ארכיטקטורה לא נתמכת עבור דמות הבסיס של extension-service: {machine}"
+    },
+    "exceptions.host_repair_auth_authority_incomplete": {
+      "sourceHash": "c21dc10e0155380aeeab9462ff8985f57be28e5a9b28c422d4a79749ee2fb401",
+      "message": "הקובץ {path} נכתב, אך {pendingPath} לא נכתב ({detail}); הפעילו עם ⁦-NewAuthority⁩ ⁦-Rotate⁩ כדי לכתוב את שניהם מחדש."
+    },
+    "exceptions.host_repair_auth_authority_missing": {
+      "sourceHash": "9df54aa2ac347f296f3ee5869bb73aadbc152f77908b7abc3c693c1165e49312",
+      "message": "לא נמצאה סמכות חתימה לתיקון תחת {path}; צרו תחילה סמכות באמצעות ⁦-NewAuthority⁩."
+    },
+    "exceptions.host_repair_auth_host_id_mismatch": {
+      "sourceHash": "ca1c0ada97c28209977e070861e456467f968f6f64bf9094750e9c937b9d8bf9",
+      "message": "מפתח אימות התיקון הונפק עבור המארח {keyHostId}, אך מארח זה הוא {hostID}; יצאו מפתח עבור מארח זה במקום זאת."
+    },
+    "exceptions.host_repair_auth_host_id_unavailable": {
+      "sourceHash": "92dbb3540d806246e357f54eecec5ddda65f7cc989b9cd42821e4708eb016999",
+      "message": "למארח זה עדיין אין מזהה מארח ({path} חסר); הפעילו את המריץ פעם אחת כדי שייווצר ⁦host.uuid⁩, ואז נסו שוב.",
+      "origin": "machine"
+    },
+    "exceptions.host_repair_auth_invalid_claim": {
+      "sourceHash": "b22f0bf51304cb423554fb3ff3b7857d5ad39aec2d89693e929b793d95d98e20",
+      "message": "השדה {field} בהוכחת התיקון אינו תקין."
+    },
+    "exceptions.host_repair_auth_key_malformed": {
+      "sourceHash": "7dce9a209aef5c281daf4be20d697818bff00f11ac8c3b0c1b3f75d8c96e9613",
+      "message": "{path} אינו קובץ של סמכות חתימה לתיקון או של מפתח אימות תיקון (נדרשת שורה אחת שמתחילה ב-{prefix})."
+    },
+    "exceptions.host_repair_auth_key_permissions_open": {
+      "sourceHash": "b0babc09f32c69818ef068508acdb957377e596382c092d61f461bb10a4d4223",
+      "message": "משתמשים אחרים יכולים לקרוא את {path}; הגבילו את הגישה לבעלי הקובץ בלבד (chmod 600) ונסו שוב."
+    },
+    "exceptions.host_repair_auth_key_unusable": {
+      "sourceHash": "4b28044de88a79a69fd94306a347920b4b994b2e2a5c2d02d32c9d4bc9f17183",
+      "message": "לא ניתן להשתמש בקובץ סמכות החתימה לתיקון או מפתח אימות התיקון {path} ({reason})."
+    },
+    "exceptions.host_repair_auth_key_write_failed": {
+      "sourceHash": "3910a7901598eb6a42ac0ead7d498914000a704f07dacdb8d06dfa446b6d41aa",
+      "message": "לא ניתן היה לכתוב את {path} עם הרשאות לבעלי הקובץ בלבד ({detail})."
+    },
+    "exceptions.host_repair_auth_private_root_unavailable": {
+      "sourceHash": "ed9e8324be114f245b6abda9885380d07e80e4bda10f7c189e9031e966d51a0c",
+      "message": "לא ניתן היה לאבטח את תיקיית השורש של המצב הפרטי ({reason}); לא נכתב סוד תיקון."
+    },
+    "exceptions.host_update_auth_signing_key_unusable": {
+      "sourceHash": "a2f345c91d82b5270281b75035c867281a2eb59a9c19eb02fd63b0a553163a7f",
+      "origin": "machine",
+      "message": "לא ניתן להשתמש במפתח החתימה לעדכון מארח {path} ({reason}); צרו מפתח באמצעות ⁦-NewUpdateSigningKey⁩."
+    },
+    "exceptions.host_update_auth_url_invalid": {
+      "sourceHash": "44c3c927136c7d1a48851ed90d876d28a6a5ad8d9ee3f8d459ebddf6e5167f7d",
+      "origin": "machine",
+      "message": "{url} אינה כתובת של pool-control: ספקו כתובת URL מוחלטת מסוג http או https באורך של עד 256 בתים, ללא שם משתמש, שאילתה או מקטע."
+    },
+    "exceptions.host_update_auth_public_key_invalid": {
+      "sourceHash": "960b472e034fbb9ca1a9e33fa749938b60aa95ed7dd7795ca24a62f439d26b44",
+      "origin": "machine",
+      "message": "המפתח הציבורי של pool-control חייב להיות שורת yupk1 היחידה ש-⁦-NewUpdateSigningKey⁩ הדפיס, ובה מפתח RSA של 3072 סיביות לפחות."
+    },
+    "exceptions.host_repair_relaunch_parameter_unsupported": {
+      "sourceHash": "378551488cb52726d2633d07e589a663f0ee7cb050ad93dd7b361826dfc02c07",
+      "message": "הפרמטר {name} הוא מסוג {type}, שאינו ניתן להעברה בהפעלה מחדש תחת קבוצת libvirt."
+    },
+    "exceptions.host_repair_worker_argument_invalid": {
+      "sourceHash": "34b4fe6fc4d7abe669ed7664fb1fe16e90d8fb1f3517820197d39d8be04ad51d",
+      "message": "ארגומנט תהליך העבודה של host-repair, ששמו {name}, אינו תואם לפרמטרים של סקריפט הכניסה; הפעלת תהליך עבודה שנקודת הכניסה לא תקבל נדחית."
+    },
+    "exceptions.host_utm_sudo_requires_noninteractive": {
+      "sourceHash": "bfa82e3f73f5021a64cf82a08c0a1c02c990eddcedd8cb4897bc4c3b29b54f65",
+      "message": "⁦Invoke-UtmHostTool⁩: יש לקרוא ל-sudo עם -n כארגומנט הראשון, כדי שלעולם לא ימתין להזנת סיסמה."
+    },
+    "exceptions.host_utmctl_kill_requires_stop": {
+      "sourceHash": "bac52aa24b1f8ee1e8e45858a0826a60d2a1dab2e045f71490a07f04cca6c2e9",
+      "message": "⁦Invoke-UtmctlLifecycle⁩: הפרמטר ⁦-Kill⁩ חל רק על הפעולה stop, ולא על '{verb}'."
+    },
+    "exceptions.runner_037f5a478339db90": {
+      "sourceHash": "7cf8ec2ff6403928bf881f60da0f9c3bdcdce70bc11ebe96a2a9437a6770cec4",
+      "message": "בתצורת המריץ אין רשומות 'sequences': {path}"
+    },
+    "exceptions.runner_054c6e454d434969": {
+      "sourceHash": "cd820edc4e83db89b32891cfeadc9c7c878eba57396e7c3c4e55268eb581c7fb",
+      "message": "נתיבי המקור של תמונת המצב חייבים להיות לא ריקים ויחסיים לעותק העבודה של המסגרת."
+    },
+    "exceptions.runner_073ccaf1b0a8e98d": {
+      "sourceHash": "0e6b3fa8b057d7136bd299996a8da55cd2a59a7c886dbd2df1272677756929ee",
+      "message": "מצב TSV של Tesseract נכשל עם קוד יציאה {exitCode}.\n{errMsg}"
+    },
+    "exceptions.runner_0ace35c12511a385": {
+      "sourceHash": "6866768388d849a9aa31615b370bc7623d1935bc5ff7bcab46e42aa0b91933fe",
+      "message": "⁦New-YurunaConfigServerCertificate⁩: הפרמטר ⁦-WhatIf⁩ מנע הנפקה ועדיין לא קיימת תעודת קצה לשרת."
+    },
+    "exceptions.runner_0c36e11e9915d052": {
+      "sourceHash": "4465887508264ebd85048f29fa64600572602401ca3f051ac0a362e943691568",
+      "message": "ב-macOS סיסמת האחסון של '{name}' אינה יכולה להתחיל ב-'-' (sysadminctl יפרש אותה כאפשרות). שנו אותה בכספת המעבדה והפעילו שוב."
+    },
+    "exceptions.runner_0d9384b17d6408a3": {
+      "sourceHash": "32ccf389077fc2aa80b878287eda73d31dab9df67ef6b5e392cb1f5031338653",
+      "message": "זיהוי טקסט אופטי באמצעות Vision נכשל: {errMsg}"
+    },
+    "exceptions.runner_0f52ca7e110a77a5": {
+      "sourceHash": "a111ce6ea3d61b98b2cbbc51a01dc704f9bc240487af59e248537b38bf06ec77",
+      "message": "לא ניתן היה לאבטח את מפתח SSH הפרטי '{sshKeyPath}': הפקודה chmod הסתיימה בקוד {lastExitCode} ({join})"
+    },
+    "exceptions.runner_1365372513779503": {
+      "sourceHash": "84d8f75622e7fb4e49e2f26fb84c590b6ac8d24d82945711aa7da48e58b2ea1d",
+      "message": "⁦Get-ConfigurationServiceCADirectory⁩: לא ניתן לאתר את תיקיית זמן הריצה (הגדירו $env:{setting} או ייבאו את ⁦Test.YurunaDirectory⁩).",
+      "origin": "machine"
+    },
+    "exceptions.runner_140e410616042231": {
+      "sourceHash": "e674b3c77e4ac9d6708a2d3c67fd2fe6a35f285afacc1a81e5d89f35882e1dbf",
+      "message": "⁦Write-YurunaStateFileJson⁩ החזיר false עבור {currentActionFile}"
+    },
+    "exceptions.runner_171dd62b87249d01": {
+      "sourceHash": "98d5adc92939916e2b04d40b4fa6ca37f404868900cbb94bcb0fcc676ab3e57e",
+      "message": "לא ניתן היה לכתוב את הכינוי '{n}' בקובץ hosts (sudo pwsh הסתיים בקוד {exitCode}): {output}\nאם הפלט מציין סביבת זמן ריצה חסרה של .NET, אז PowerShell במארח זה הוא גרסת הבנייה של נוסחת Homebrew ואינו יכול לפעול בסביבה שמשתניה הוסרו. תקנו זאת פעם אחת עבור המחשב כולו:\n  {command}\nואז הפעילו שוב סקריפט זה -- הוא אידמפוטנטי ויתכנס למצב הרצוי."
+    },
+    "exceptions.runner_187b34999bcb56f2": {
+      "sourceHash": "fab4abc5e6fd82438b6fa4eb9e316eda985813d403601ae259546f71e37b03eb",
+      "message": "⁦Invoke-InnerRunner.ps1⁩ לא נמצא בנתיב {innerScript}",
+      "origin": "machine"
+    },
+    "exceptions.runner_192d44cf22fa5b5c": {
+      "sourceHash": "c71b4fe405a6e9ddbb9a8515aaf52a9d4663aa790017d2fd9f67e6b128f55340",
+      "message": "שורש התצורה אינו מיפוי: {resolved}"
+    },
+    "exceptions.runner_21cd8bca74cb4370": {
+      "sourceHash": "abb5a6e57c45fbd8f319cb43f1b3253fb144c0c8a8f00a8dbf36657a7740add9",
+      "message": "המקטע '{key}' בתוך {p} אינו רשימת צעדים."
+    },
+    "exceptions.runner_2316b2b4214772a1": {
+      "sourceHash": "722bbc03b07bb3e606752adbd53a28f7f025395ba8138ee495f1ab0da3b62c87",
+      "message": "⁦Get-GuestRunWrapperCommand⁩: מפקח ההרצה חסר בנתיב '{runSupervisorPath}'."
+    },
+    "exceptions.runner_23c851299b3a4f8f": {
+      "sourceHash": "a3ba260cc7d9f1812aef830e0fdcbbd88cb137a294a5cc771ff7e3e0f4098c86",
+      "message": "ברשימת בקרת הגישה (ACL) שהתקבלה אין כלל גישה"
+    },
+    "exceptions.runner_249290e3cb220e63": {
+      "sourceHash": "d6650759b0bb84990a2874eda19dc947a9d997af6940dcc191a3370721301915",
+      "message": "מזהה האבטחה (SID) של הבעלים שהתקבל הוא {ownerValue}, הערך הצפוי הוא {value}"
+    },
+    "exceptions.runner_2736bc206a47f22d": {
+      "sourceHash": "4b61a1be88a4ff427b65dd7c96917e77cda2de630ad7b86f61a775184eeb96e4",
+      "message": "git fetch נכשל (קוד יציאה {exitCode}) לאחר {attempt} ניסיונות / {elapsed}s (מגבלה {maxTotalSeconds}s)."
+    },
+    "exceptions.runner_2751aa86523ed820": {
+      "sourceHash": "fbb92ca67dae9d70ce82cb97c99fca68c579bad5c6222ef2608713b474c1c5bf",
+      "message": "לא ניתן היה להסיר את מצב הבסיס המנוהל המיושן."
+    },
+    "exceptions.runner_28b94cd32cbaf4b1": {
+      "sourceHash": "556d525e819e8255a5de94ffcee35e94e2213c7626393bd3a49bac48959b9ac6",
+      "message": "קובץ התצורה לא נמצא: {path}"
+    },
+    "exceptions.runner_2b1a4abe77bcd371": {
+      "sourceHash": "39feadfc6ec6d43efe80abdd1ebc0cf0b549deb8f4455a3a302c5f390fb551f5",
+      "message": "caching-proxy-service החזיר status={statusCode} length={rawContentLength}",
+      "origin": "machine"
+    },
+    "exceptions.runner_30370fb77a74bcc8": {
+      "sourceHash": "d57888a6620b26a4e9bece1807a151138089fee85f44fd3270471051b37f3b6e",
+      "message": "ספק זיהוי התווים '{name}' אינו רשום."
+    },
+    "exceptions.runner_3045e8dd4d3523e0": {
+      "sourceHash": "5f25c923254dba16e9c0bb7d2ab4cde8eb1b3ef5aceffa30973804740d627419",
+      "message": "לא נמצא מודול הרחבה עבור האזור '{area}', בשם '{n}': {path}"
+    },
+    "exceptions.runner_31cfbd18727596c9": {
+      "sourceHash": "9f6e9776723859b5bb043f8ef84e2b8372de23aa01537875ede9f83e59fcf843",
+      "message": "שורת אימות הפקודה בממשק הגרפי חורגת ממכסת התווים להקלדה."
+    },
+    "exceptions.runner_3f7ce7bf346e3755": {
+      "sourceHash": "56b37c00f87d528883014ec7a27555c1a388c4d2b7d87da090dd187f163a2991",
+      "message": "כלי העזר ⁦mount.cifs⁩ אינו מותקן, ולכן 'mount -t cifs' אינה יכולה לפעול במארח זה (היא נכשלת עם \"unknown filesystem type 'cifs'\"). התקינו אותו: {command}",
+      "origin": "machine"
+    },
+    "exceptions.runner_40552def8b1fec50": {
+      "sourceHash": "f2f100d050d5624ffc6de5a50edc747eb1c2a0e9acc96af99c73b10d12a0c3ef",
+      "message": "התחביר הישן '{field}:' אינו נתמך עוד -- שנו את שמו ל-'guestPrerequisites:'. עיינו ב-docs⁦/test-sequences.md⁩ (resource⁦/component/workload⁩).",
+      "origin": "machine"
+    },
+    "exceptions.runner_44419ed3590574a4": {
+      "sourceHash": "3333bffee8b8e205f79638064940e14230af2a3ba6fd32569fd3a62af10ed530",
+      "message": "לא רשום בלוק סקריפט Handler עבור הפעולה '{name}'.",
+      "origin": "machine"
+    },
+    "exceptions.runner_486dd5400df4805b": {
+      "sourceHash": "74088c6feb89e70854094a504ee61fe4ff4a0b1c7bb9ddb67bd59c443d3f0b4f",
+      "message": "ירושת כללי גישה עדיין מופעלת"
+    },
+    "exceptions.runner_4a5aa2a294fb3299": {
+      "sourceHash": "d660ab17f700de3ffcad9b0288c732f90b718d2f97e9918f22d233d530b74d73",
+      "message": "כלל גישה לא צפוי עבור SID {value}"
+    },
+    "exceptions.runner_4ebab78c20241f2d": {
+      "sourceHash": "f523de37e58348992f8d43a6cd3df8682e97aef34a8bf3eabcdfc41b36ac7c5d",
+      "message": "powershell-yaml נדרש לקריאת קובצי רצף. התקינו באמצעות: {command}"
+    },
+    "exceptions.runner_511c60ef5e84a2bf": {
+      "sourceHash": "f26269c5be346df6e62c5407fb51984036bff47ff85a728701f961dad04946d3",
+      "message": "Samba דחתה את התצורה שנוצרה; השיתופים לא הופעלו: {output}"
+    },
+    "exceptions.runner_58320111b08e6feb": {
+      "sourceHash": "27e35a2a4c62942150b09ab0b285392a8f0e92f2f9d21133ce67a7d20445c6bd",
+      "message": "⁦Initialize-ConfigurationServiceCA⁩: האפשרות ⁦-WhatIf⁩ מנעה הנפקה ועדיין לא קיימת רשות אישורים."
+    },
+    "exceptions.runner_62eaa799b46f377c": {
+      "sourceHash": "be8648b9ef79ad4b133ab0dde80e5071aaa156fefd0646d42e9cfca4ff4e4f82",
+      "message": "⁦Yuruna.Host.psm1⁩ לא נמצא עבור {hostPlatform} (נערך חיפוש ב-{modulePath}). לא ניתן לשגר פעולות מארח."
+    },
+    "exceptions.runner_6305b986d1a90039": {
+      "sourceHash": "fa0e51b7042803e93a72fa3e254309b87f6a95f1fae4d5775d72b6aa304530fa",
+      "message": "אישור רשות האישורים של caching-proxy-service אינו בפורמט X509 PEM תקין",
+      "origin": "machine"
+    },
+    "exceptions.runner_636858bd74711c9e": {
+      "sourceHash": "d5a5a417aaca9fbe7d198f0f5b2ab9065de95150a454fa38301406d2039cdfd2",
+      "message": "לא ניתן לטעון את המפתח החדש שנוצר עם ביטוי סיסמה ריק. פלט ssh-keygen: {string}"
+    },
+    "exceptions.runner_6b875a73f815e66a": {
+      "sourceHash": "b5ad57903ac781c3a9d9d03091442dc534243deee9fb19686210f9dfa4e8e651",
+      "message": "לחשבון Windows הנוכחי אין SID"
+    },
+    "exceptions.runner_6c293b52d562e7c0": {
+      "sourceHash": "8831ae5919f71e9f7f91e9c96e67ed4f351c0363d5f7f116ae0e2f5227aa977b",
+      "message": "קובץ הרצף לא נמצא: {sequenceName}\nנערך חיפוש (ללא התאמה):\n{list}"
+    },
+    "exceptions.runner_6f99aa1ba9ef5572": {
+      "sourceHash": "6d8490762b465edb0f5283444b163d148215beb9b7df47846f5d6eb67fe7cfee",
+      "message": "callExtension: הערך של 'method' חייב להיות '⁦area.Method⁩' (התקבל '{methodFqn}')."
+    },
+    "exceptions.runner_7387b2930b7001c9": {
+      "sourceHash": "3594a3f57aecf4cac578833caaf80ab4889e363687cf3a20f2c59edc6f3f8c03",
+      "message": "הפעלת chmod 600 על קובץ פרטי ההזדהות נכשלה (rc={lastExitCode})"
+    },
+    "exceptions.runner_7b768110a092cc93": {
+      "sourceHash": "8fea64ff2479e73f47157731be8403deddc91e70d3e951520d1da39ab4608fc6",
+      "message": "נמצאו {count} קובצי רצף של הפרויקט בשם '{fileName}' בתיקיות test/ שטוחות:\n{list}\nהשאירו רק אחד כדי שהמתכנן יוכל לזהות קובץ רצף יחיד."
+    },
+    "exceptions.runner_7f5f244997a1c718": {
+      "sourceHash": "bd5e33f79eca8cc1ec010fbdc7c8a9bca1a0f5d26b1ac63fbb64521d20dd502f",
+      "message": "⁦Get-GuestRunWrapperCommand⁩: האסימון '{token}' חייב להתאים ל-^[⁦A-Za-z0-9._-⁩]+$ -- הוא משובץ בשורת פקודה של המעטפת."
+    },
+    "exceptions.runner_870490a8a4454890": {
+      "sourceHash": "660ceb8bd45956d53c1cf75db2aaf92ee0902b5fe72e4ddeef017136cb3175de",
+      "message": "זוהה מחזור הפניות בין מקטעים ב-'{name}' (מופנה מתוך {seqPath})."
+    },
+    "exceptions.runner_8ab33e8dd3c14ea8": {
+      "sourceHash": "ad7cbd4d1b14eaa0d3b097d4d8108c0777c0fedddda37e7330cdca7d72f2e0ca",
+      "message": "WinRT OCR לא קרא טקסט ודיווח: {errText}"
+    },
+    "exceptions.runner_956bc257626cca2e": {
+      "sourceHash": "513aeb0c2b672231511f2bbf7db9053b36ebc5e6fe5301b68a8f6388e1d067c7",
+      "message": "כלל הגישה עבור SID {value} אינו מעניק FullControl"
+    },
+    "exceptions.runner_9b97bf35e35de969": {
+      "sourceHash": "e3cb73faaa3283d1a878450f5d580f30a56e1ae3f4e118a05e32b88d3ba40ebe",
+      "message": "הערך maxAgeHours של תמונת המצב חייב להיות סופי וחיובי."
+    },
+    "exceptions.runner_9d91512a828389cf": {
+      "sourceHash": "48f5026a935c571065ea08a4356f18612f765b223e62b8cf1a468d0688ca014a",
+      "message": "שיתוף SMB בשם '{shareName}' כבר קיים במארח זה ומפנה אל '{path}', ולא אל '{folderPath}'. הסירו אותו או שנו את שמו, ואז הריצו שוב."
+    },
+    "exceptions.runner_9fe3c4a46ba0668d": {
+      "sourceHash": "a4e1efb97b9e9226453f93d687a0fec3e47c636a2290aa0ed2454269633149f2",
+      "message": "git pull --ff-only נכשלה (קוד יציאה {exitCode}): {output}"
+    },
+    "exceptions.runner_a01e6215c9b21e74": {
+      "sourceHash": "7878ab7b8555acdf18e7258a4dce9625294517991671b8259baf935970599579",
+      "message": "המקטע '{name}' שאליו מפנה {seqPath} לא נמצא. מקטעים זמינים: {available}."
+    },
+    "exceptions.runner_a038a1eea843a737": {
+      "sourceHash": "543f9b721212eb6a28a9ad93e4642325aab288072d71c766bc16fe91d282480b",
+      "message": "מדיניות תמונות המצב דורשת לפחות קובץ מקור אחד."
+    },
+    "exceptions.runner_a36f9aee4f868c72": {
+      "sourceHash": "b96018cc2709f93eca23326d9fdec8d3530f0460c76a7289057bcfa31c78618c",
+      "message": "תיקיית אזור ההרחבה לא נמצאה: {dir}"
+    },
+    "exceptions.runner_a4fb11bebe1b1114": {
+      "sourceHash": "ed2c8e559ce837128e2b57e9bdec235a60234dec4c9947f2a7c54ab0ba1c0665",
+      "origin": "machine",
+      "message": "דחיפת הנתונים הראשונית אל '{path}' נכשלה (קוד יציאה {lastExitCode}). {detail}"
+    },
+    "exceptions.runner_a6e757fc71fd4874": {
+      "sourceHash": "995ea2f88641eb3c1ec3cf5a0ad6e8e4522baf38a4d5469e95ae2422929c1eb0",
+      "message": "Tesseract נכשל עם קוד יציאה {exitCode}.\n{errMsg}"
+    },
+    "exceptions.runner_ae41cdc2535f423f": {
+      "sourceHash": "262b776ee1c75bd3c38ab308ee2ffa76040f11dc7e857fc775791f37ae4f5f89",
+      "message": "אסור לרצף אורח להשתמש ב-'steps:' ברמה העליונה -- פצלו את פעולותיו בין 'component:' לבין 'workload:'. עיינו ב-docs⁦/test-sequences.md.⁩"
+    },
+    "exceptions.runner_aebd04afebf25aaf": {
+      "sourceHash": "436e2b6390eae91443298cd8b0755e636c0f07f98cd146d26291d796ea51ca9a",
+      "message": "WinRT OCR נכשל (קוד יציאה {exitCode}): {detail}"
+    },
+    "exceptions.runner_b6abddc95da1d271": {
+      "sourceHash": "f7db9060d88738d769f7ae9e01d895d5de17084e96b826a527797019b6febd2c",
+      "message": "תצורת מנגנון ההרצה לא נמצאה: {path} (הגדירו את ⁦repositories.projectUrl⁩ בקובץ ⁦test.config.yml⁩, או מקמו את הקובץ תחת ⁦<repo>⁩⁦/data/work/project/test/⁩)"
+    },
+    "exceptions.runner_bcfafa04e60d24c8": {
+      "sourceHash": "1d733956f6ea08888c81665e3424819615210388077b812c75b4d9cbaca5a407",
+      "message": "האזור '{area}' דורש הרחבה פעילה אחת בדיוק; בקובץ {area}.⁦config.yml⁩ רשומות {count}: {join}."
+    },
+    "exceptions.runner_c8d3447d823adc70": {
+      "sourceHash": "6c508dbf05d7f9006e37fe8e22216df3225249a342fbb8934f9092799c8072a4",
+      "message": "הערך '{envVal}' עבור {setting} אינו תקין. רק 'Or' ו-'And' מותרים."
+    },
+    "exceptions.runner_c959d88998b87c80": {
+      "sourceHash": "843881f2fd1a258e14da618f6ed48610bf35a89303bed0b763e324f04a9fb174",
+      "message": "powershell-yaml נדרש להרחבת מקטעי רצף. התקינו באמצעות: {command}"
+    },
+    "exceptions.runner_d0e5e81b3dcaf9c7": {
+      "sourceHash": "e039f96ec8566441ca74cd7e18ef1c0f8364cef673c70ecaae3e41088f7c2491",
+      "message": "ssh-keygen נכשל ביצירת מפתח ב-{sshKeyPath}"
+    },
+    "exceptions.runner_d3b174912efd30ac": {
+      "sourceHash": "fae890a20237bddb685f0996fbb32065305130254b5319702d8a6ae9f3469ae4",
+      "origin": "machine",
+      "message": "הפקודה git init --bare נכשלה עבור '{path}' (קוד יציאה {lastExitCode}). {detail}"
+    },
+    "exceptions.runner_d4288d81f5c5acb3": {
+      "sourceHash": "30fc7823f8cbdf1159d1d319e078d11885dc2fbeb0f7f873ed975119a8620be3",
+      "message": "הפעולה '{name}' אינה רשומה."
+    },
+    "exceptions.runner_d65c529aa94bc884": {
+      "sourceHash": "64d3c75e8da014ea0e967592b2846a6f653c4b6dd677a6cd8de48f6953a46bb0",
+      "message": "ההרחבה '{extensionName}' (שנטענה מתוך {modPath}) אינה מייצאת את '{method}' (נוסה גם '{hyphenated}')."
+    },
+    "exceptions.runner_d661d09f953abb27": {
+      "sourceHash": "ce83c0b5dbda7e4e1313bc41bf080faa66656f2968891cf7af7ac1999759a5eb",
+      "message": "שגיאה בניתוח YAML בקובץ {path}: {message}"
+    },
+    "exceptions.runner_d6c2daddc3ec9502": {
+      "sourceHash": "64001d9bb1fe9829a1a28411b658987c16ebfc7377637137fc183b092b9607cd",
+      "message": "הרחבת המקטעים חרגה מעומק 25 ב-{seqPath} (קינון מחזורי או חריג)."
+    },
+    "exceptions.runner_d72dd7b3536de5e5": {
+      "sourceHash": "9d7395849596e8f4f449868f120406b24974d5b274227e8647c1dacf55ec4c2b",
+      "message": "חסר הרצף '{topName}'{sourceLabel}\nנערך חיפוש (ללא התאמה):\n{list}"
+    },
+    "exceptions.runner_e5734bccf5e0076c": {
+      "sourceHash": "63ac0d90b0ee29a260e8e81f7944770bf34950d7d614ade07217fd4c3002034b",
+      "message": "sudo {join} הסתיימה עם קוד יציאה {exitCode}: {output}"
+    },
+    "exceptions.runner_e80a19e94ca9be85": {
+      "sourceHash": "0f0339e70c0d078b75e1eb36929d6ce778cd879596f2da09520626a2c32727f0",
+      "message": "שם המכונה הווירטואלית שהורכב, '{vmName}', מכיל תווים מחוץ ל-[⁦A-Za-z0-9._-⁩]; תקנו את ⁦vmStart.testVMNamePrefix⁩ ('{prefix}') -- שמות מכונות וירטואליות חייבים להיות בטוחים לשימוש במעטפת."
+    },
+    "exceptions.runner_ea88e75707522b67": {
+      "sourceHash": "8ba92914e6f89f0935eb76afc7ddfb5e3753dea8ab6dcdba0b22f2c5ecb8d0aa",
+      "message": "לא ניתן ליצור את נקודת העיגון '{localPath}' (sudo -n mkdir rc={exitCode}; תיקיית אב של נקודת עיגון בבעלות root, כגון ⁦/mnt⁩, דורשת sudo ללא סיסמה עבור mkdir וגם עבור mount){stdErr}"
+    },
+    "exceptions.runner_f1bde95b1f050137": {
+      "sourceHash": "e43b76baef680a5656ef910f8723346e02c36b553aa8d3e6fdb28523b958ed48",
+      "message": "רצף דרישות הקדם לא נמצא: {sequenceName} (מופנה מתוך רשומה ב-project⁦/test/test.runner.yml⁩)\nנערך חיפוש (ללא התאמה):\n{list}"
+    },
+    "exceptions.runner_f3da34207d2a8685": {
+      "sourceHash": "98c4ef77d8a879d263ff046fda8b3824a0a936dd00d0ccdecf63d9b420813743",
+      "message": "תבנית המקור של תמונת המצב לא התאימה לשום קובץ: {pattern}"
+    },
+    "exceptions.runner_f4ad79f944023fe8": {
+      "sourceHash": "361082163a1753a748e289f8dbe5a97e84bf36bc3e183411ddd79c81de3fd335",
+      "message": "השירות Server (LanmanServer) אינו קיים במארח זה; לא ניתן להפעיל שיתוף SMB."
+    },
+    "exceptions.runner_f68eed0750b170ae": {
+      "sourceHash": "2bfe23b85f6f1db6c47ac7126a23168d15f93db1008609714dba4e90dc9e438e",
+      "message": "המקטע '{key}' מוגדר בשתי ספריות פרויקט:\n    {file}\n    {p}\nהשאירו רק אחד כדי שההפניה תזוהה באופן חד-משמעי."
+    },
+    "exceptions.runner_fc123b0e72bddd90": {
+      "sourceHash": "93ed5815309890373454de6c925a967dbb9b4b307a2e3cea64e44d6b23a4fe48",
+      "message": "המקטע '{key}' בקובץ {f} אינו רשימת שלבים."
+    },
+    "exceptions.runner_fc93013c47f0dff2": {
+      "sourceHash": "ea5d6354603edcbde44b35cfec83c060eea8d0e012df3c2de54d2bdd5510ee63",
+      "message": "שגיאה בניתוח YAML בקובץ {path} בשורה {line}:{col}: {message}"
+    },
+    "exceptions.runner_libvirt_relaunch_parameter_name_invalid": {
+      "sourceHash": "79daa236399c1fc185becd9a25c908399897d3250fa296606207ecfd4e901761",
+      "message": "⁦Invoke-LibvirtGroupReExecIfNeeded⁩: השם '{name}' אינו שם פרמטר תקין, ולכן לא ניתן להעבירו בהפעלה מחדש באמצעות sg."
+    },
+    "exceptions.runner_libvirt_relaunch_parameter_unsupported": {
+      "sourceHash": "46ed7a71b0cf41034ea5836fd1634f209a1fdaf249e2be04617294a8883b82ec",
+      "message": "⁦Invoke-LibvirtGroupReExecIfNeeded⁩: הפרמטר '{name}' מכיל ערך מסוג '{valueType}' שלא ניתן להעביר בהפעלה מחדש באמצעות sg; העבירו רק מחרוזות, מספרים, מתגים, ערכים בוליאניים ומערכי מחרוזות."
+    },
+    "exceptions.setup_service_vm_preserved": {
+      "sourceHash": "8b5afd206b605e4d7b201d96bd15c4d39c84b72fda2f1c4bd01d4099aab834da",
+      "message": "{service}: נשאר ללא שינוי משום ש-{reason}; דבר לא נעצר, הוסר או נבנה מחדש. פתרו את הבעיה במנהל המכונות הווירטואליות והריצו שוב, או העבירו ⁦-Rebuild⁩ כדי להחליפו."
+    },
+    "exceptions.setup_service_vm_preserved_retry": {
+      "sourceHash": "604da7694c14588affaeb7e32ff9a90e93ddc91c7e7573543102372ae4b2461a",
+      "message": "{service}: נשאר ללא שינוי משום ש-{reason}; דבר לא נעצר, הוסר או נבנה מחדש. הריצו שוב לאחר שהמצב ייפתר, או העבירו ⁦-Rebuild⁩ כדי להחליפו."
+    },
+    "exceptions.host_56dd0a83b1740c20": {
+      "sourceHash": "bd88e02471578d32cd458be4bfcd887ed696591ee1f488ee14660302ef706c36",
+      "message": "⁦Disable-TestAutomation.ps1⁩ (⁦framework/host/ubuntu.kvm⁩) פועל רק במערכת Linux."
+    },
+    "exceptions.host_6a438f8f59faef03": {
+      "sourceHash": "f4a384a9dee7f49c25e794946e7ab444703b13dbe3bbbc1d167bedfa4c008b89",
+      "message": "תיקיית ברירת המחדל לקובצי VHDX של Hyper-V אינה קיימת: {dir}"
+    },
+    "exceptions.host_6ce33651bd210b55": {
+      "sourceHash": "d242902e014569e7deb0f8eb24ec4a3e8c2f425c85c9843695ecd9ca2c280b06",
+      "message": "⁦Get-VMName⁩: הפקודה virsh לא נמצאה בנתיבי PATH; לא ניתן למנות את תחומי libvirt."
+    },
+    "exceptions.host_76bccb579d55bc73": {
+      "sourceHash": "30d2b77d0f9fcde43190970908e9a1d917a9ad24fac09f7a8f530d539f7db379",
+      "message": "⁦Get-VMName⁩: הפקודה utmctl לא השיבה -- ⁦UTM.app⁩ אינו מגיב לאירועי Apple Events. סגרו והפעילו מחדש את ⁦UTM.app⁩ (או הפעילו מחדש את appleeventsd) ונסו שוב; לא ניתן למנות כאן דבר עד שתתקבל תשובה."
+    },
+    "exceptions.host_81fb05f8b6924bce": {
+      "sourceHash": "457845600b51feb3910de5ea8d472acc80b012181cc3e57d9fe6abcd1b9db090",
+      "message": "⁦Get-VMName⁩: הפקודה utmctl לא נמצאה בנתיבי PATH; לא ניתן למנות את המכונות הווירטואליות של UTM."
+    },
+    "exceptions.host_8829c3d9ffaef2dd": {
+      "sourceHash": "bae8cfa69884986ee3619aef50c5e6df102d05fc1203771705e070a912e2b0ec",
+      "message": "⁦Enable-TestAutomation.ps1⁩ (⁦framework/host/ubuntu.kvm⁩) פועל רק במערכת Linux."
+    },
+    "exceptions.host_8c0479442a041d98": {
+      "sourceHash": "6fb143800be93d23dd53b2dec0e0c74a225e811470f401812ebf02e9d5698792",
+      "message": "⁦Disable-TestAutomation.ps1⁩ (⁦framework/host/windows.hyper-v⁩) פועל רק במערכת Windows."
+    },
+    "exceptions.host_ffd2efb19a40de43": {
+      "sourceHash": "b8d34c1b5d9629e75bdce1ec4eba4f81c46153b47295e77b80da7bedc649c9fa",
+      "message": "⁦Enable-TestAutomation.ps1⁩ (⁦framework/host/windows.hyper-v⁩) פועל רק במערכת Windows."
+    },
+    "exceptions.host_9e776665909b3868": {
+      "sourceHash": "8f51d38095fad65f68b1a152b7c1c7210cf2a2e8b4a942c178681e778bbd0d5b",
+      "message": "לא ניתן היה לקרוא את VirtualHardDiskPath של Hyper-V: הפקודה ⁦Get-VMHost⁩ נכשלה. ייתכן שרכיב Hyper-V אינו מותקן, או שההפעלה הנוכחית אינה בעלת הרשאות מוגברות."
+    },
+    "exceptions.host_ede3d2a333ea0452": {
+      "sourceHash": "97f802c8d375e639beb4479a68dd438cf8ecf65b80de8efe735a266e2169b326",
+      "message": "⁦Test-UtmVMRegistered⁩: לא ניתן היה לקבוע את מצב הרישום של '{vmName}' (לקוח חסר, בדיקה שנדחתה, חריגה מהזמן הקצוב או תשובה לא מזוהה). הפעילו ישירות את ⁦Get-UtmVMRegistrationState⁩ כדי לטפל במפורש במצב 'Unknown' במקום לפרש זאת כהיעדר רישום."
+    },
+    "exceptions.runner_2e7c522081d7df58": {
+      "sourceHash": "98f49ab55eb89365ea0449199499dce4b96c38a1589aa0936646a839653c5edd",
+      "message": "פעולת קלט/פלט (I⁦/O⁩) של המארח '{action}' אינה זמינה עבור '{hostPlatform}' (פעולות זמינות: {known})."
+    },
+    "exceptions.runner_3f7582b4c254198f": {
+      "sourceHash": "0fcd24717cc5504edff32cbbba22f8b7ebc77e68d854d1065d94b2c1290f4818",
+      "message": "מערכת הפעלה לא נתמכת. ⁦New-LocalLabStorage⁩ תומך במערכות Windows, macOS, וכן Ubuntu."
+    },
+    "exceptions.runner_4600bf42e8f5c6cb": {
+      "sourceHash": "bf3f465dfe906c730db278ca5973c0b7a3c813f29f5bf6f0dfc80ce109ed0faf",
+      "message": "מודול ההרחבה לא נטען עבור התחום '{area}' (בוצע חיפוש של {modPath} באמצעות ⁦Get-Module⁩)."
+    },
+    "exceptions.runner_4fc4598b71d43c23": {
+      "sourceHash": "14f68c21c38ccb58b0f2f167fcb6d719312d4d0b82d3654d00d63ae5da9e467c",
+      "message": "לא ניתן היה לאבטח את המפתח הפרטי של SSH '{path}': {message}"
+    },
+    "exceptions.runner_86e81d4c81406275": {
+      "sourceHash": "8e136744031c9a848c201429b198edb0316bbb351f65c52006888f4bf86a31a4",
+      "message": "תוצאת הפקודה mount_smbfs rc={exitCode}{stdErr}"
+    },
+    "exceptions.runner_88fa927a70dd9984": {
+      "sourceHash": "ec354ae3dff79d622ccaac97c22884145d3c561d658b496d8f8c81318767f0cc",
+      "message": "תוצאת הפקודה sudo mount -t cifs rc={exitCode}{hint}{detail}"
+    },
+    "exceptions.runner_92362a2623a29d74": {
+      "sourceHash": "d5cfe734d4d3229d6e244f7c371d697d17af83d8f61caf9aaa2cba223660f3bc",
+      "message": "ssh-keygen לא נמצא בתוך PATH. התקינו את לקוח OpenSSH."
+    },
+    "exceptions.runner_9d8762f2b5ff27c7": {
+      "sourceHash": "b0cc81b6ee473dc4aa35636a38768424faffde319f1bf30b8ddc998f2edd9314",
+      "message": "תם הזמן הקצוב של ⁦New-SmbMapping⁩ לאחר {poolStorageMountTimeoutSeconds}s"
+    },
+    "exceptions.runner_b8accd7ac3900ef3": {
+      "sourceHash": "add488814abaec1f69e0c01452630bd5367a161e42d1e764e1135be39ff2c21d",
+      "message": "לא ניתן להפעיל את שרת SMB של macOS. הפעילו את שיתוף קבצים בהגדרות המערכת > כללי > שיתוף והריצו שוב. (launchctl enable: {output}; start: {output2})"
+    },
+    "exceptions.pool_configuration_state_conflict": {
+      "sourceHash": "b0b6f24ce20fa5ec0e594c83667a0848d0962e051111d7a415371201890a3a74",
+      "message": "המאגר '{poolID}' מצהיר על ערכים סותרים עבור ⁦desiredState⁩ ו־⁦configuredState⁩; לאחר בחירת ערך ⁦configuredState⁩ הרצוי, הסירו את השדה המיושן."
+    },
+    "exceptions.pool_configuration_legacy_state": {
+      "sourceHash": "4380288b7081e67b7015b2070133dd920ccf6fed56359ec996776b71cf8d99be",
+      "message": "המאגר '{poolID}' משתמש ב־⁦desiredState⁩ ב־⁦schemaVersion 4⁩; השתמשו ב־⁦configuredState⁩."
+    },
+    "exceptions.host_signature_could_not_be_checked": {
+      "sourceHash": "a5b4a5dd1a65f6c934554d2a90da3e5b8c3dc4b1f647121bccb85d96559d3957",
+      "message": "לא ניתן היה לבדוק את חתימת GPG של SHA256SUMS עבור {checksumUrl}"
+    },
+    "exceptions.runner_ssh_key_read_only_invalid": {
+      "sourceHash": "1c6bfb74c3c9d4a2bed805fea8e6545b62ce0b02dbeede60898195aabe84fc08",
+      "message": "לא ניתן לקרוא את זוג מפתחות ה-SSH הקיים בנתיב '{path}' ללא תיקון: {reason}"
+    }
+  }
+}

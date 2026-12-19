@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../../test/schemas/users.schema.yml
+# yaml-language-server: $schema=../../framework/runner/schemas/users.schema.yml
 
 # See https://yuruna.link/42e220c4-0013
 
@@ -42,7 +42,7 @@ users:
   # credential of the others. Declared here so strict mode does not refuse a
   # cycle that references them. Cross-cycle persistence of the cache VM's password
   # is owned by Test.CachingProxy
-  # (test/status/runtime/yuruna-caching-proxy-service.yml).
+  # (data/runtime/yuruna-caching-proxy-service.yml).
   caching-proxy-service-admin:
     localOSUser: caching-proxy-service-admin
     corporate:   { domain: "", sam: "", upn: "" }

@@ -1,0 +1,18 @@
+# LICENSEURI https://yuruna.link/license
+# Copyright (c) 2019-2026 by Alisson Sol et al.
+# GUID: 42be4e86-3a20-423f-8c70-4b0e3c50505b
+#
+# Example guest-to-hypervisor compatibility rules. Validates against
+# framework/runner/schemas/guests.compatibility.schema.yml. This is validated with pool
+# configuration; current runner guest selection does not consume these rules.
+schemaVersion: 1
+rules:
+  - guestKey: guest.amazon.linux.2023
+    hypervisors: [hyper-v, kvm, utm]
+  - guestKey: guest.ubuntu.server.24
+    hypervisors: [hyper-v, kvm, utm]
+  - guestKey: guest.ubuntu.server.26
+    hypervisors: [hyper-v, kvm, utm]
+  - guestKey: guest.windows.11
+    hypervisors: [hyper-v, kvm, utm]
+    notes: On KVM the Windows 11 guest needs an x86_64 host.

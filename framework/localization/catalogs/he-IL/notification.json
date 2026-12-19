@@ -1,0 +1,43 @@
+{
+  "schema": "yuruna.catalog/v1",
+  "domain": "notification",
+  "locale": "he-IL",
+  "messages": {
+    "notification.all_delivery_failed": {
+      "sourceHash": "1b8caa4d8e8582e3d515c3a08431f2d4d7cef70ed355852439900e92c875cb64",
+      "message": "הודעה '{eventCode}': כל {attempted} ניסיונות המסירה נכשלו. השגיאה האחרונה: {detail}"
+    },
+    "notification.config_mapping_required": {
+      "sourceHash": "380a3d6e085bd90cc0606692c2142c7363d4f24f5aa84841bb04fd715920b1f9",
+      "message": "פענוח ⁦transports.yml⁩ לא הניב מיפוי; הקובץ ייחשב לריק."
+    },
+    "notification.config_parse_failed": {
+      "sourceHash": "d578e715ee49936099ae2aa0b26e554a03dbd308c5a2d54204115e73da3228ac",
+      "message": "פענוח ⁦transports.yml⁩ נכשל: {detail}. הקובץ ייחשב לריק."
+    },
+    "notification.delivered": {
+      "sourceHash": "d16da8b65138ab0c1eda3e790e5a8b83d693b4ae5e5f06decae1164c7f54b92e",
+      "message": "ההודעה '{eventCode}' נמסרה אל {address}"
+    },
+    "notification.delivery_failed": {
+      "sourceHash": "615696378989b966f3ddf0d57d3c22441892da30a7a4f21594469f68351fbdd3",
+      "message": "מסירת ההודעה נכשלה עבור '{eventCode}' -> {address}: {detail}"
+    },
+    "notification.failure_body": {
+      "sourceHash": "4a36e19765b76b23b43a39f0d397d40583c034376e565719179a331271c76863",
+      "message": "כשל בבדיקת Yuruna\n\nמארח:     {host}\nמכונה:  {machine}\nאורח:    {guest}\nשלב:     {step}\nשגיאה:    {error}\nתחילת מחזור: {cycleStart}\nקיבוע:   {commit}\nזמן:     {time}"
+    },
+    "notification.failure_subject": {
+      "sourceHash": "70886aef6f28f9854be5a6d94f38c0b1e694bc867a66fa39472985a5f4fe643b",
+      "message": "בדיקת Yuruna: FAIL במארח {host} / {subject}"
+    },
+    "notification.unknown_transport": {
+      "sourceHash": "7c09654a72297db8cfbac2086ce02e04e32d5fdad3fec9978f553962cdc405be",
+      "message": "אמצעי מסירה לא מוכר '{transport}' עבור האירוע '{eventCode}'."
+    },
+    "notification.resend_config_required": {
+      "sourceHash": "906926b6699f8a72ec18c29711b234dced37a8f3cc86b8652e1d00c5ae6fa32c",
+      "message": "השדות ⁦transports.resend.apiKey⁩ וגם ⁦transports.resend.fromEmail⁩ נדרשים."
+    }
+  }
+}

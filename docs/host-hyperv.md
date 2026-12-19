@@ -101,7 +101,7 @@ boot down, so treat any timing measured through serial as suspect and
 confirm it on a VM with no COM port attached.
 
 The Ubuntu Server overlay
-([ubuntu.server.hyperv.overlay.yml](../host/vmconfig/ubuntu.server.hyperv.overlay.yml))
+([ubuntu.server.hyperv.overlay.yml](../framework/host/vmconfig/ubuntu.server.hyperv.overlay.yml))
 picks the serial device inside the installer, where the kernel already
 runs the target's architecture: `ttyAMA0` when `uname -m` reports
 `aarch64` and `ttyS0` elsewhere, for both `yuruna-serial-journal.service` and
@@ -262,7 +262,7 @@ Get-Counter -Counter @(
 ```
 
 **Boot configuration.** The ARM64 Linux VM builders cap the guest vCPU count.
-The [host module](../host/windows.hyper-v/modules/Yuruna.Host.psm1) records an
+The [host module](../framework/host/windows.hyper-v/modules/Yuruna.Host.psm1) records an
 earlier one-vCPU versus two-vCPU boot comparison, but
 the underlying timings are not committed. Measure from the same powered-off
 checkpoint before changing the cap. Moving-console timeouts and static-console
@@ -297,7 +297,7 @@ things and must not be treated as the same counter. The
 [guest evidence recorder](system-diagnostic.md#423ef7f5-0014) preserves the first
 bounded stall report and a following sample outside its rotating history.
 
-The same [host module](../host/windows.hyper-v/modules/Yuruna.Host.psm1) records
+The same [host module](../framework/host/windows.hyper-v/modules/Yuruna.Host.psm1) records
 a same-kernel clockevent comparison as historical
 context. No raw capture or Ubuntu backport recipe for that comparison is
 committed here. Reproduce it before treating clockevent selection as a fix
@@ -598,7 +598,7 @@ to the host's DWM for rendering. DWM is gated on
 the host having an active display surface -- with no monitor detected DWM
 enters a low-power state and **stops painting the synthetic GPU's
 framebuffer**. Both code paths
-[Get-HyperVScreenshot](../host/windows.hyper-v/modules/Yuruna.Host.psm1) uses are affected:
+[Get-HyperVScreenshot](../framework/host/windows.hyper-v/modules/Yuruna.Host.psm1) uses are affected:
 
 - `GetVirtualSystemThumbnailImage` (WMI, the OCR primary path) returns an
   all-black bitmap because the synthetic GPU has nothing to read out.
@@ -663,7 +663,7 @@ would satisfy). The activation may not survive a host reboot; the
 next cycle's `Initialize-HostDisplay` re-activates the monitor without
 re-downloading or re-staging the driver.
 Install/activation/teardown transcripts land in
-`test/status/log/VirtualDisplay/usbmmidd.log`.
+`data/log/VirtualDisplay/usbmmidd.log`.
 
 **Manual fallbacks** (for hosts where auto-provisioning can't run -- host
 is offline, the checksum doesn't match, or driver install is locked
@@ -703,7 +703,7 @@ Windows keeps the desktop extended.
 
 **Automatic fix.** After attaching the virtual display, the per-cycle
 `Initialize-HostDisplay` step calls
-[`Set-YurunaDisplayCloneAndResolution`](../test/modules/Test.HostCondition.Windows.psm1),
+[`Set-YurunaDisplayCloneAndResolution`](../framework/runner/modules/Test.HostCondition.Windows.psm1),
 which:
 
 - **pins the virtual display to 1920x1080 first** -- it powers up at a
@@ -738,7 +738,7 @@ which:
 
 Idempotent: it does nothing once converged (already duplicated / already
 100% / no stray windows), so the screen does not flicker each cycle.
-Transcripts land in `test/status/log/VirtualDisplay/usbmmidd.log`.
+Transcripts land in `data/log/VirtualDisplay/usbmmidd.log`.
 
 Topology (clone vs extend) is mostly a **host-operability** concern (stranded
 windows), but the virtual display's **resolution, scale, and health are not**:
@@ -972,8 +972,14 @@ output, execution-recorder heartbeat age and SSH responsiveness. It never
 authorizes a restart. A single heavily trapping processor also occurs during
 successful workloads, so the all-processor recovery predicate remains intact.
 Kernel-stall evidence can explain a failed workload even when that recovery
-verdict remains `not-livelocked`; it does not relax the predicate. CPU-restart
-clock captures use a ten-second SSH budget. Each observation retains uptime,
+verdict remains `not-livelocked`; it does not relax the predicate.
+
+Each [clock capture](test-sequences.md#428e4df6-003a) has ten seconds for SSH
+and sampling. After a CPU restart, a separate login wait first gives SSH
+ten seconds, plus up to 15 seconds for the closing handshake. Look for
+`ready=true` and `closingHandshakeSeconds` together in the
+`guest_clock_accounting` event's `sshReadiness` to identify a late login.
+Each observation retains uptime,
 CPU accounting, interrupts, and softirqs before optional Python clock reads;
 both observations precede optional boot metadata. Missing or partial captures
 remain advisory and cannot establish that a processor-count change caused a
@@ -1001,7 +1007,7 @@ a measured claim that the overhead is negligible.
 For an operator capture during a slow phase, run from the repository root:
 
 ```powershell
-pwsh automation/Export-HostPerformanceEvidence.ps1 -Phase prerequisite-packages
+pwsh framework/automation/Export-HostPerformanceEvidence.ps1 -Phase prerequisite-packages
 ```
 
 The default records host evidence for 60 seconds at two-second intervals and
@@ -1025,7 +1031,7 @@ To install or repair the exporter by hand (elevated):
 
 ```powershell
 winget install --id Prometheus.WindowsExporter --exact --source winget --silent
-pwsh .\host\windows.hyper-v\Enable-TestAutomation.ps1
+pwsh .\framework\host\windows.hyper-v\Enable-TestAutomation.ps1
 ```
 
 `Disable-TestAutomation.ps1` removes the firewall rule and leaves the package
@@ -1062,6 +1068,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

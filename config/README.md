@@ -1,6 +1,6 @@
 # Configuration and vault files
 
-Run `pwsh test/Test-RunnerConfig.ps1` from the checkout root to create a missing
+Run `pwsh operate/Test-RunnerConfig.ps1` from the checkout root to create a missing
 `config/current/test.config.yml` from the tracked template. Edit the current
 copy to configure the host. On later runs, template reconciliation fills
 missing defaults and keeps the values already set.
@@ -19,7 +19,7 @@ credential at `vault/current/gcp-access-key.json` uses JSON. Its tracked
 [example](../vault/template/gcp-access-key.json.template) contains placeholder
 values.
 
-Extension code and contracts live under `test/extension/`. The tracked
+Extension code and contracts live under `framework/runner/extension/`. The tracked
 `config/template/<area>.config.yml.template` defines the default `active:`
 list and framework settings. An optional `config/current/<area>.config.yml`
 can override only `active:`. The loader uses the template when that file
@@ -41,7 +41,7 @@ versions. Before replacing a populated setting, the writer reports its
 previous and new values and masks any secrets.
 
 ```powershell
-Import-Module ./automation/Yuruna.Configuration.psm1
+Import-Module ./framework/automation/Yuruna.Configuration.psm1
 Get-YurunaConfigHistory -ID test-config
 Restore-YurunaConfigDocument -ID test-config -Version '<version file name>' -Writer 'operator-restore'
 ```
@@ -58,6 +58,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

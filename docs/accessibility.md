@@ -16,16 +16,16 @@ operators a keyboard reference, and tells contributors which gates to run.
 
 | Surface | Where it lives |
 |---|---|
-| pool control service UI (5 pages) | [`test/extension/pool-control-service/.../web/`](../test/extension/pool-control-service/server/internal/httpsrv/web/) |
-| download agent UI (2 pages) | [`test/extension/download-agent-service/.../web/`](../test/extension/download-agent-service/server/internal/httpsrv/web/) |
-| stash service UI | [`test/extension/stash-service/.../web/`](../test/extension/stash-service/server/internal/httpsrv/web/) |
-| caching proxy UI | [`test/extension/caching-proxy-service/ui.go`](../test/extension/caching-proxy-service/ui.go) |
-| Squid access log parser UI | [`test/extension/caching-proxy-parser-service/parse.go`](../test/extension/caching-proxy-parser-service/parse.go) |
-| status pages (5) | [`test/status/`](../test/status/) |
-| Provisioned Grafana dashboards (3) | [`host/vmconfig/caching-proxy-service.base.user-data`](../host/vmconfig/caching-proxy-service.base.user-data) |
-| Per-cycle HTML transcript | [`test/modules/Test.Log.psm1`](../test/modules/Test.Log.psm1), [`automation/Yuruna.Log.psm1`](../automation/Yuruna.Log.psm1) |
-| Log directory listings | [`test/service/Start-HostService.ps1`](../test/service/Start-HostService.ps1) |
-| Cycle-failure notification email | [`test/extension/notification/default.psm1`](../test/extension/notification/default.psm1) |
+| pool control service UI (5 pages) | [`framework/runner/extension/pool-control-service/.../web/`](../framework/runner/extension/pool-control-service/server/internal/httpsrv/web/) |
+| download agent UI (2 pages) | [`framework/runner/extension/download-agent-service/.../web/`](../framework/runner/extension/download-agent-service/server/internal/httpsrv/web/) |
+| stash service UI | [`framework/runner/extension/stash-service/.../web/`](../framework/runner/extension/stash-service/server/internal/httpsrv/web/) |
+| caching proxy UI | [`framework/runner/extension/caching-proxy-service/ui.go`](../framework/runner/extension/caching-proxy-service/ui.go) |
+| Squid access log parser UI | [`framework/runner/extension/caching-proxy-parser-service/parse.go`](../framework/runner/extension/caching-proxy-parser-service/parse.go) |
+| status pages (5) | [`framework/runner/status/`](../framework/runner/status/) |
+| Provisioned Grafana dashboards (3) | [`framework/host/vmconfig/caching-proxy-service.base.user-data`](../framework/host/vmconfig/caching-proxy-service.base.user-data) |
+| Per-cycle HTML transcript | [`framework/runner/modules/Test.Log.psm1`](../framework/runner/modules/Test.Log.psm1), [`framework/automation/Yuruna.Log.psm1`](../framework/automation/Yuruna.Log.psm1) |
+| Log directory listings | [`operate/service/Start-HostService.ps1`](../operate/service/Start-HostService.ps1) |
+| Cycle-failure notification email | [`framework/runner/extension/notification/default.psm1`](../framework/runner/extension/notification/default.psm1) |
 | CLI output | every entry point |
 
 The last four are **generated** -- there is no `.html` file anywhere in the tree
@@ -113,7 +113,7 @@ in scope and is covered.
 
 <a id="42c8b468-0008"></a>
 
-### `project/poc/**` -- demonstration material
+### `data/work/project/poc/**` -- demonstration material
 
 Two demo consoles, two slide decks and a React SPA. None is deployed; all of it
 exists to demonstrate a workload end to end. It produced sixteen accessibility
@@ -148,7 +148,7 @@ defensible where `node` is absent on the lab hosts; it is not free.
 
 - **Single-key shortcuts in the slide decks.** Bare `n`, `p` and `s` are bound
   on `window` with no off switch, no remap and no focus scoping -- a 2.1.4
-  failure. Both decks are `project/poc/**`, excluded above.
+  failure. Both decks are `data/work/project/poc/**`, excluded above.
 - **A lab-token MCP tool.** Proposed so an agent could read the rotating code,
   then declined: the code tile is already plain DOM text that a screen reader
   announces, so the tool would have added a credential to an enumerable surface
@@ -253,17 +253,18 @@ by heading rather than scrolled. Severity is carried by a word (`ERROR`,
 Two gates cover the shipped surfaces. Both run without network access and
 neither needs `node`.
 
-**[`tools/Invoke-AccessibilityCheck.ps1`](../tools/Invoke-AccessibilityCheck.ps1)** drives the
-installed Chrome over the Chrome DevTools Protocol, and Firefox over WebDriver BiDi
-where Firefox is installed, and measures what a browser paints:
-composited text contrast, non-text contrast, reflow, target size, focusable
-`aria-hidden`, dangling ARIA references, duplicate ids and empty accessible
-names. Four of those have no answer in the source -- a token table is a
+**[`framework/tools/Invoke-AccessibilityCheck.ps1`](../framework/tools/Invoke-AccessibilityCheck.ps1)**
+uses the Chrome DevTools Protocol for Chrome and WebDriver BiDi for Firefox if
+installed. It measures the contrast of text after composition, contrast of other
+elements, reflow and target size. It finds focusable `aria-hidden` elements, missing
+ARIA targets, duplicate IDs and empty accessible names.
+
+Four of those have no answer in the source -- a token table is a
 hypothesis about a color that inheritance, overlays and ancestor opacity can
 still change.
 
 ```
-pwsh tools/Invoke-AccessibilityCheck.ps1
+pwsh framework/tools/Invoke-AccessibilityCheck.ps1
 ```
 
 Each page is measured in both color schemes at the desktop widths 320 (the
@@ -284,10 +285,9 @@ browser at a time, about five minutes). `-Browser`, `-Width`, `-Phone` and
 `-State` narrow it.
 
 The gate flags a target only under 24 by 24 CSS px, so a control a stylesheet
-sizes at 24 px passes it. `test/modules/Test.MobileSourceRules.Tests.ps1` holds
-every control a stylesheet sizes under `--touch-min` to a rule under the 600 px
-width and one under a coarse pointer that lift it, so the floor is kept in the
-source.
+sizes at 24 px passes it. `framework/runner/modules/Test.MobileSourceRules.Tests.ps1`
+examines each control that a stylesheet sets below `--touch-min`. CSS rules must
+increase the size to the minimum for widths below 600 px and for coarse pointers.
 
 It exits `2` when it cannot run at all, which is never a pass. Chrome is
 required; Firefox is measured where it is installed and reported `SKIPPED`
@@ -310,21 +310,21 @@ one phone of each and check that:
 - in landscape on a phone with a notch, no text or control sits under it;
 - a dotted-underlined value or a `?` button shows its explanation when tapped.
 
-**[`tools/Export-GeneratedPage.ps1`](../tools/Export-GeneratedPage.ps1)**
-materializes the surfaces that have no file: the two Go raw-string pages, a
-transcript written by the real log tee, a directory listing produced by the
-host service's own builder, and the HTML part of the failure email. It also
+**[`framework/tools/Export-GeneratedPage.ps1`](../framework/tools/Export-GeneratedPage.ps1)**
+supplies pages that have no source file. These include two pages from Go raw strings
+and a transcript from the log tee. The tool also exports a directory listing from the
+host service and the HTML part of the failure email. It also
 copies the status overview and the performance page into `status-populated/`
 with fixture answers at the relative URLs they read (`runtime/status.json`,
 `control/perf-aggregates`), so their tables, history and timelines are measured
 the same way on every host. The gate runs it automatically; run it directly
 when you want the pages on disk to open.
 
-**[`test/modules/Test.ExtensionUIChrome.Tests.ps1`](../test/modules/Test.ExtensionUIChrome.Tests.ps1)**
-holds the static assertions that run everywhere, with no browser: a document
-language on every page, exactly one `<h1>`, no duplicate ids, no dangling ARIA
-reference, no focusable `aria-hidden`, an accessible name on every control,
-visible text contained in its accessible name, and a visible focus style.
+**[`framework/runner/modules/Test.ExtensionUIChrome.Tests.ps1`](../framework/runner/modules/Test.ExtensionUIChrome.Tests.ps1)**
+runs static tests on all platforms without a browser. Each page must specify a
+language and contain exactly one `<h1>`. The tests detect duplicate IDs, missing ARIA
+targets and focusable `aria-hidden` elements. Each control must have a visible focus
+style and an accessible name that includes the visible text.
 
 When you add a page, add it to the gate's roots. When you add a surface that
 generates HTML, add it to the exporter -- a gate that only walks the tree
@@ -336,6 +336,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

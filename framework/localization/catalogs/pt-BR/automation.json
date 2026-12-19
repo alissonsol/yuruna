@@ -1,0 +1,3098 @@
+{
+  "schema": "yuruna.catalog/v1",
+  "domain": "automation",
+  "locale": "pt-BR",
+  "messages": {
+    "automation.config_github_token_unreadable": {
+      "message": "Não foi possível resolver o token do GitHub em {path}. A imagem inicial do convidado será gerada sem token.",
+      "origin": "machine",
+      "sourceHash": "a9be52ba6a8df39dc72be21b62ece039c238c8938ad5eef66ee0199a2eae9294"
+    },
+    "automation.deploy_phase_reused": {
+      "sourceHash": "762e0b1631940517f6f71451878cbd81398c03445b45ad734c097208a2252331",
+      "message": "A fase {phase} foi ignorada: ela passou com estas entradas antes de a fase {failedPhase} falhar, e suas saídas continuam no lugar. Exclua {ledgerPath} para executar todas as fases novamente."
+    },
+    "automation.deploy_tool_deadline": {
+      "sourceHash": "d19420db966c0235756980fe32341fea2286bae17920e23d02214e1078f17afa",
+      "message": "{label} não terminou em {seconds} segundos e foi interrompido. Isso conta como tempo esgotado, e o que ele fez antes de ser interrompido é desconhecido."
+    },
+    "automation.retry_already_applied": {
+      "sourceHash": "5231a2f9f94e6a539dfb1695aa2ec657234e6b2ace051ac0dd04c82519c7ba0e",
+      "message": "{label}: a tentativa {attempt}/{maxAttempts} falhou (exit={lastExit}), mas seu resultado já havia sido aplicado por uma tentativa anterior; o comando conta como concluído."
+    },
+    "automation.retry_succeed_when_threw": {
+      "sourceHash": "884ff227df07fb55023489717f4160c3ecf393f9e55351500063efc2347ae347",
+      "message": "!! {label}: o predicado SucceedWhen lançou uma exceção ({message}); a tentativa continua sendo uma falha"
+    },
+    "automation.tofu_init_fetch_failed": {
+      "sourceHash": "f3ffd359b60b096a7eb3fb4d782e823bc9a8cb20fac53bee1e7ddf4420c4444b",
+      "message": "tofu init falhou para o recurso '{resourceName}' após {attempts} tentativas (saída final {lastExit}): a última tentativa não conseguiu baixar {url} ({reason}). Inspecione {tofuLogFile} para ver a saída completa."
+    },
+    "automation.diagnostic_checkout_unavailable": {
+      "sourceHash": "d6031dbc00e460f7246a96bd6d908105a60b53fa05aa5b3ea7e5156eb1aefcb3",
+      "message": "(não se aplica: as evidências do checkout não estão disponíveis; passe -CheckoutRoot para usar um checkout existente do Yuruna)"
+    },
+    "automation.diagnostic_phase_log_limits": {
+      "sourceHash": "8c61ce5da34cc4c87484cdfda3145afff04fcb7f852e0cef5fe57c1a3cb11fae",
+      "message": "A busca de logs de fase está limitada a 100 arquivos, 12 níveis de diretório e 10 segundos; cada log mostra no máximo seus últimos 64 KiB."
+    },
+    "automation.memory_plan": {
+      "sourceHash": "694bf1c5b6ca73f16d26e87cfe8a497212b7246763d27d7818e5340930695122",
+      "plural": {
+        "variants": {
+          "one": "{count} serviço VM esta execução começa",
+          "other": "VMs de serviço {count} esta execução começa",
+          "many": "VMs de serviço {count} esta execução começa"
+        }
+      }
+    },
+    "automation.memory_reclaim": {
+      "sourceHash": "671991b41cac27900ba0d2c57b651f9dfc1340aaa6e2bb99ea1e874639f0a5af",
+      "message": "Pular um serviço para recuperá-lo: {options}."
+    },
+    "automation.memory_service_names": {
+      "sourceHash": "cc6442314fa6068c74aae8120406130e99b7fa82e17dff3cc319c9470db5ef75",
+      "message": "{first} e {second}"
+    },
+    "automation.memory_size": {
+      "sourceHash": "28ac9a1a16bff6d6d22d69427e6e30510511d96c0d889e25b357703a16d1145b",
+      "message": "{size} GB"
+    },
+    "automation.memory_sized_plan": {
+      "sourceHash": "857958ee2b3932a1033696a440d7dece69a5fc2fb212dff7526b88fc0265a51b",
+      "plural": {
+        "variants": {
+          "one": "{count} tamanho serviço VM esta execução começa",
+          "other": "{count} tamanho serviço VMs esta execução começa",
+          "many": "{count} tamanho serviço VMs esta execução começa"
+        }
+      }
+    },
+    "automation.memory_unsized_floor": {
+      "sourceHash": "49eaa367bfe9f7acac63cd172da4efd1be169341de0d76e9a47565ad10817549",
+      "plural": {
+        "variants": {
+          "one": "Não nesse total: {names}, cujo tamanho configurado não pôde ser lido do construtor de host -- então essas figuras são um piso.",
+          "other": "Não nesse total: {names}, cujo tamanho configurado não pôde ser lido dos construtores de host -- então essas figuras são um piso.",
+          "many": "Não nesse total: {names}, cujo tamanho configurado não pôde ser lido dos construtores de host -- então essas figuras são um piso."
+        }
+      }
+    },
+    "automation.operator_00010ebe540ede32": {
+      "sourceHash": "69c68c408b70b9afd5132eba67397fe2756879ca4a2af4818c44e66f4f6ff72e",
+      "message": "esta máquina não reporta a sua memória instalada"
+    },
+    "automation.operator_0006b705ae0abd93": {
+      "sourceHash": "047feac3f9f978f6c6ea7de55bd1c25d64dea77ddad7855f51425267545634f4",
+      "message": "{label}: todas as tentativas {maxAttempts} esgotadas (exit={lastExit})"
+    },
+    "automation.operator_0052f7d7f687e07e": {
+      "sourceHash": "5e798c9f15e5d17f48dd87fdd855c8ea9f2cd62a7d9e2dfce694a591bd2ab8f4",
+      "message": "LINUX: dmesg mostra {count} linha(s) de erro de hardware/driver (erro de E/S, MCE, EDAC, etc.)."
+    },
+    "automation.operator_007dba8c891ef14e": {
+      "sourceHash": "48858485bf208f7a68bcdec0584915ee10c610d05ef05fa592d056578823982c",
+      "message": "(nenhuma declaração globalVariables.namespace encontrada em resources.output.yml)"
+    },
+    "automation.operator_0086f1b5b2c1a09c": {
+      "sourceHash": "bfcb5c1d4075aaacfbbc3abad250d453d643859670c51e61ff072f0d2e7101e9",
+      "message": "Base de dados de encaminhamento de ponte (ponte fdb mostrar br <bridge>)"
+    },
+    "automation.operator_00dc7c766802c16f": {
+      "sourceHash": "45710106af4e115fada0df088aebaf40f109c21726548640b11bc402a9976e19",
+      "message": "-> Iniciar Docker Desktop no Windows:"
+    },
+    "automation.operator_01cea68c33aef2ca": {
+      "sourceHash": "e164ed50f2d3a6cfd749457759d0f3d9483a9b7eb741af9b4f5ad7ab413a6b16",
+      "message": "({label} caminhada cronometrada após {timeoutSeconds}s -- retornando resultados parciais/vazios)"
+    },
+    "automation.operator_02f5964499aac6c9": {
+      "sourceHash": "410e009d53d6eb0e20a1dedd17748e698c0a4cb86d64a27fb4f7489cdec4e9e4",
+      "message": "Sockets em escuta (ss -tulpn)"
+    },
+    "automation.operator_0309d6a5040c85c6": {
+      "sourceHash": "96e9f0102c0a0b0ab1bac0d8c41e3cd30e8962b6ba7910b8d6fa48bdf15812fc",
+      "message": "REGISTRO: o cache não serviu um manifesto dentro de {registryCapSec}s enquanto /v2/ liveness foi {failing}. Imagem puxa resolve manifestos primeiro, então eles falham aqui, mesmo que o registro seja acessível."
+    },
+    "automation.operator_0322fcdddd1a1ac9": {
+      "sourceHash": "8c724ff96a63392c40a7dc3979a1289e7e35236df7539fdf30b7e782ccb7eede",
+      "message": "Driver : {driverVersion}"
+    },
+    "automation.operator_034d601f7f7cdb2e": {
+      "sourceHash": "03ad621a88c75bdb6ee00149a7f1ef977fae802ba7b7c608ba93bc21e1d7963f",
+      "message": "Cauda (últimos 100 linhas):"
+    },
+    "automation.operator_039d15ebf558f3cc": {
+      "sourceHash": "8c897c8be37de7d574c048d92f4e83bbfb75c5abb79b091c4e60c059d91c45f0",
+      "message": "-> Iniciar Docker no Linux:"
+    },
+    "automation.operator_04b616b009d4b902": {
+      "sourceHash": "0c34bebd9f657936f01b33b42f0bceb97a4cbe6546eefca13831d94a234da362",
+      "message": "EXITCODE: {lastExitCode} para construção: {executionCommand}"
+    },
+    "automation.operator_04cb0b06ab0deedb": {
+      "sourceHash": "cc48f70c7aedbfb5a58a90dbea2d2c812254ae3f34b64f52377a4395be0d9f88",
+      "message": "gerenciamento do sistema operacional vNIC: ausente"
+    },
+    "automation.operator_05b17216b940ff6d": {
+      "sourceHash": "03cc28fe1315599cca70fff7e65fe542095ff18a8f1aaca49d4a08128e4759ad",
+      "message": "Conjuntos de Estado (todos os espaços de nomes)"
+    },
+    "automation.operator_06024f72c4a294e2": {
+      "sourceHash": "81542f9094cf9d33be27f85edce3351d3940d0b8e404a88ebe4fea5dc0951699",
+      "message": "Para um NAS ou um servidor de arquivos separado, pare agora e responda esta pergunta de forma diferente:"
+    },
+    "automation.operator_06926d1d2c8038fd": {
+      "sourceHash": "70272519577fa6db7df69d08c640c51242d7cefc0c865b1df8b228a4b76a262e",
+      "message": "sobras de um interruptor que uma vez ponteou o mesmo NIC; o vivo é escolhido por alias"
+    },
+    "automation.operator_06a1feb4b6be0aba": {
+      "sourceHash": "f03bf77ffacc9108b4ffaa84de4174d32716d81aba0f4e95561e6f4a8a934c97",
+      "message": "(sem entradas em rede systemd)"
+    },
+    "automation.system_diagnostic_networkmanager_dhcp_none": {
+      "sourceHash": "81081efa3a9eff7a057f17974c4098b4861c1be62d5f029248b9d2ad65f2796e",
+      "message": "(nenhuma entrada dhcp4 do NetworkManager nesta inicialização)"
+    },
+    "automation.operator_0708e3afbc3562b5": {
+      "sourceHash": "a1b0d37a39814c0433aca7cb13248971af73231c968a5365c09092ca41cc517a",
+      "message": "Configuração do Netplan (/etc/netplan/*.yaml)"
+    },
+    "automation.operator_078426d92d53cf65": {
+      "sourceHash": "b6fe1a56b76e0cbcf0e0f0b52e04f929881b94f702ded82ae83751709797d97a",
+      "message": "Tempo limite da sonda (doca ps -a não retornou dentro de 5s)."
+    },
+    "automation.operator_07fabc30d24cd858": {
+      "sourceHash": "e3929431631b408a7b7ceb61ab67d69d5d587ec291f3bd6be145d4a1e187973a",
+      "message": "(sem entradas resolvidas pelo sistema nos últimos 15 minutos)"
+    },
+    "automation.operator_0889da7a4985af01": {
+      "sourceHash": "a3fde420125029535c40e414a3fc71a64dc575ca6642c4c3f5d0fb8b25c69af7",
+      "message": "com duas consequências que valem a pena saber:"
+    },
+    "automation.operator_08adaa87a2f693da": {
+      "sourceHash": "8d053a6dd1fdccda216b903738b9a39c8814fb7dc25436d5d5712f978abb4de1",
+      "message": "Falha na pesquisa: {message}"
+    },
+    "automation.operator_08d7d3525b3a0f99": {
+      "sourceHash": "8cf8cd36c57468acd61e055909b6e18adbc956e285dfcc7c84a16b231607af9f",
+      "message": "O contexto de destino não pode estar vazio"
+    },
+    "automation.operator_0966db03993b9bcb": {
+      "sourceHash": "f6728e11da1a98c71112969f2fb29111958328f9eaadb7b9132afce78cfd7da3",
+      "message": "EXITCODE: {lastExitCode} para: {executionCommand}"
+    },
+    "automation.operator_098fb3c06a9f2f65": {
+      "sourceHash": "87ec9436533aedcbdccaa3ebc65a7cdb2311e8e478248893c87bbfc2cd38eee6",
+      "message": "(... {count} aviso(s) antigo(s) omitido(s))"
+    },
+    "automation.operator_09a44e349e64e4a2": {
+      "sourceHash": "6617bde8d365f6ca1fdc26d812a3c81a1660fbdd48e07fc650a492b58902cc55",
+      "message": "-- pid {t} fds --"
+    },
+    "automation.operator_09f0b1c12db44484": {
+      "sourceHash": "d1706a1a93eb99e1d09259b3f1c5e60231a4b49928524630fea7e1ccf388053e",
+      "message": "Recusando correr como root.\n\nYuruna setup eleva as operações individuais que precisam dele e alerta para\nA execução do script inteiro sob sudo coloca cada\nartefacto na casa do root (HOME={home}) -- imagens de base, pacotes VM e o\nstorage mounts -- onde o hipervisor, que funciona como {asUser}, não consegue alcançar\nEles.\n\nRepetir sem sudo:\npwsh install/Invoke-YurunaSetup.ps1"
+    },
+    "automation.operator_0a5f2ba73289b02b": {
+      "sourceHash": "d5ba7af92b73e71968a248b2c3f554085756f75cd986ec02b323e15bb5b295bd",
+      "message": "O LINUX: /etc/cni/net.d/ está vazio -- o kubelet não irá configurar as redes pod."
+    },
+    "automation.operator_0a78863ef3d20c87": {
+      "sourceHash": "57533ef1b14a1d706e3225e66e798e2452a2e8bc823d7aa36a54969d1a4d1696",
+      "message": "Espaços de nomes que existem mas não têm Pods/Implantações"
+    },
+    "automation.operator_0a82e1007f732858": {
+      "sourceHash": "0616982678412be61655e8d0f2813fe7f309ae3e147f0e15f1f2af64c9300e56",
+      "message": "Sobreposição '{overlayPath}' define seção(s) a base nunca ancora: {join}. Remova-os ou adicione a âncora correspondente à base."
+    },
+    "automation.operator_0b45180c32513386": {
+      "sourceHash": "dfc609280c31f29ffc7320632d6b1680c3f82d42717dbf3f51338e3f1233b63f",
+      "message": "Entradas (todos os espaços de nomes)"
+    },
+    "automation.operator_0b62c1c9d3cf7476": {
+      "sourceHash": "da8abcc5f4a39a79147e14287ab9e3fcf791ff8c5cc2c1201cb18c87ac681aaa",
+      "message": "New-WindowsGuestBootstrap: requisitou o script convidado faltando: {locatePath}"
+    },
+    "automation.operator_0b83d0b9395f9cbc": {
+      "sourceHash": "054d6fd914f0077ea56506e4c37a29db59dcf2400d2ed75e6c0624450a25945a",
+      "message": "A raiz de armazenamento não pôde ser resolvida a partir da convenção de plataforma ({message})."
+    },
+    "automation.operator_0b8563c838574b32": {
+      "sourceHash": "9228ce0ee48f2f991fc5a7adf16876249cd0e2b1c02a388d79a9a08c6f5bf3cb",
+      "message": "Re-run Without -Rebuild: o proxy caching surgiu, e re-running com ele paga"
+    },
+    "automation.operator_0c0b6c2779c42621": {
+      "sourceHash": "c68d1155539f0056aee4ab87354b66162153b047d478ef743a5ed31ad66fea18",
+      "message": "(-SkipProjectGaps)"
+    },
+    "automation.operator_0e79617cabbe97da": {
+      "sourceHash": "839feaa638ffd5b8651c426992acf1ff386dd02ce6ed0208a07a119b493fe6b3",
+      "message": "/var/log/installer/ (lista de pastas privilegiadas)"
+    },
+    "automation.operator_0feb9b01ffd492f4": {
+      "sourceHash": "4e18e030a350dcb64221bddcb7410002b7fb67c95a8ea0e1158bdc0f769cb581",
+      "message": "Recurso '{resourceName}' pode expandir para nome vazio no arquivo: {resourcesFile}"
+    },
+    "automation.operator_10822e392d94ddaa": {
+      "sourceHash": "3642b5e7bee911af5fa76331f9dd2c5ce47342a8a7d9df3f58713b9ca980d40c",
+      "message": "Modelo : {name}"
+    },
+    "automation.operator_10d27b9c79644210": {
+      "sourceHash": "4ef950fdf14590231b9b527c006c54cc4afa89acbfb32d02164d6b53c17beb83",
+      "message": "Não foi possível iniciar a transcrição para '{outFile}': {message}. Continuando sem -OutFile."
+    },
+    "automation.operator_115fdbece1d774ee": {
+      "sourceHash": "2c0e92f495081767a184939b2624b2045dfa4bce1c35caa815aae0902b4f07ac",
+      "message": "O manifesto da versão não foi encontrado: {path}"
+    },
+    "automation.operator_116716ac2e661aef": {
+      "sourceHash": "f74b10aa229f714288dfb96c7836e9e57b307486ce034612566a58d30f066e62",
+      "message": "Não foi possível gravar o arquivo de resposta {answerOut} ({message}). Esta execução não é afetada, mas não há nenhum arquivo de resposta para configurar a próxima máquina com. Se existir e for de propriedade do root, remova-o (sudo rm '{answerOut}') e repetir."
+    },
+    "automation.operator_11a394b95b2cb142": {
+      "sourceHash": "3fd9667646cece070ca4fd6397574b86bedfa1b72fbb4ae6add0842714a1e713",
+      "message": "concedido: {capText}"
+    },
+    "automation.operator_11aa67846cf16f87": {
+      "sourceHash": "91bcec8a772f4d39c546a1613ba19ad159278e9f9338336a1839c3028df3898e",
+      "message": "memória: {committed} comprometida, host tem {hostMemoryMb}, {remaining} esquerda"
+    },
+    "automation.operator_11dfac53e0602112": {
+      "sourceHash": "f64cc9f4b07b6387612463a4f8ae8a6bcd88d56a37d3e20e421ecbe6c0ddc0e6",
+      "message": "essas contas e permissões têm que ser criadas nesse dispositivo, por suas próprias ferramentas."
+    },
+    "automation.operator_1228b31b1ce78688": {
+      "sourceHash": "fec7fb9daddd55c5fcf7d3adf057b5fb1e1515e5d20ee37c4af4cd50d0bbd9fe",
+      "message": "ERRO DE Get-Module: {message}"
+    },
+    "automation.operator_1277101be3303544": {
+      "sourceHash": "dc96490e50d4cdc7ff78d42ec0bd184b1fc80822e2850acbdea2291d1914419c",
+      "message": "buildCommand não pode ser nulo ou vazio no arquivo (tanto globalVariables e nível de componente): {componentsFile}"
+    },
+    "automation.operator_12ce8eb88f3b2110": {
+      "sourceHash": "a80fd385ce3ada6dc973c849fd73835aec8f84be52c6ac0ac9f0b07d2b7efcc7",
+      "message": "A raiz de armazenamento sugerida para o laboratório fica na unidade do sistema ({systemDrive}). Os arquivos do pool podem ocupar toda a unidade. Use um NAS se a capacidade da unidade do sistema for limitada."
+    },
+    "automation.operator_13047337e502a109": {
+      "sourceHash": "b9a0ba288064932a95b86675acfdcc289511d7d34da209d660cad0cd15a43b5a",
+      "message": "Hora (local) : {ssK}"
+    },
+    "automation.operator_1309c3acc622dab5": {
+      "sourceHash": "40b30bfa08e6ee13b279ba20f99ab76389ed83b706657e27bf95b492c245ddb3",
+      "message": "Pods (todos os espaços de nomes, -o wide)"
+    },
+    "automation.operator_13444d1232596727": {
+      "sourceHash": "7dc366e1e995920eb918fc665f39df6ccaedd3cd84a77dea43825004ee9037da",
+      "message": "Namespace '{name}' declarado em {file} -- presente no cluster"
+    },
+    "automation.operator_134bb283b64fa9b9": {
+      "sourceHash": "a6f965669d4e8ec8cc1339c5d357802d5775dc2c7386c6ed044067c3ff8e734e",
+      "message": "EXITCODE: {lastExitCode} para etiqueta: {executionCommand}"
+    },
+    "automation.operator_142e2f906a880a91": {
+      "sourceHash": "6ae65874cf6993b56b5a3c5ad1d9e6470b5a466247494f8964362d2152b57eab",
+      "message": "-- Imagens de Docker --"
+    },
+    "automation.operator_144a57b43107ed4c": {
+      "sourceHash": "e0e978603403eaa6b864141ff7efe64d38de913ae837711d8918664829d39e01",
+      "message": "(... {count} mais linhas omitidas)"
+    },
+    "automation.operator_1506eb75a8975ce0": {
+      "sourceHash": "31070b9a38d82deea7d6d80f21ab046cdbb7260cd6492f084fb8976e881d855f",
+      "message": "context.chart não pode ser nulo ou vazio no arquivo: {workloadsFile}"
+    },
+    "automation.operator_1510c154a8ab2b3e": {
+      "sourceHash": "3c249c4450d1a29209966e5dbe1e78090479b6c59bd03abb580393df3ecb4f9f",
+      "message": "Recursos nulos ou vazios no arquivo: {resourcesFile}"
+    },
+    "automation.operator_159f23f7bbf09a33": {
+      "sourceHash": "94b3160fe364b744f81d4209b4498020aeb317d8fe3ce1009e42777bd435b3bc",
+      "message": "  1. adicione autoEnrollment: { enabled: true, targetPoolID: default } a pools.yml no repositório de configuração"
+    },
+    "automation.operator_163577cbcc97e68e": {
+      "sourceHash": "b1b35f0a00e8c4a5635f3714c433c3543e34af73d23cb964ae079678837da7ce",
+      "message": "«{scriptName}» não está disponível para {hostPlatform} (procurado para: {scriptPath})."
+    },
+    "automation.operator_16adc8435da55782": {
+      "sourceHash": "e1fc0b7914368dcb8f684341488f56e7b1b0fc967f1f55ff621a41e33a1618af",
+      "message": "Nada no {leavingServer} é excluído, esvaziado ou alterado -- seus compartilhamentos são deixados"
+    },
+    "automation.operator_16bb848a48f76f9d": {
+      "sourceHash": "79984400d7cf37529cdea25ec06eb3ec61a2e2cbbeca08917cb3d40f0737bf25",
+      "message": "NETWORK: nenhuma conectividade de saída (a sonda de porta para 8.8.8.8:443 falhou: {gateMsg})."
+    },
+    "automation.operator_1718072c6cf398d4": {
+      "sourceHash": "6498752a477ea248e348e558f49142f7549500d6cd7eb3109d5ab3914c79a9bd",
+      "message": "Yuruna host bootstrap"
+    },
+    "automation.operator_172b5623f4f06af8": {
+      "sourceHash": "cf06a938afb03e0086ed964f530464dc53b3f39033c14d81f1f7634049248b90",
+      "message": "Comandos sugeridos pelo Linux (ufw):"
+    },
+    "automation.operator_17c3a371250a4683": {
+      "sourceHash": "3ecb8f543186c4d9c7dd84daa958936d61a68a5f9bfbec819905148ab5d955f9",
+      "message": "Sistema Get-WinEvent -- Erros nas últimas 1h"
+    },
+    "automation.operator_18152037a24112b7": {
+      "sourceHash": "fe52b19a30c3e924cfee52ec450b35a18e5983bed63693da6dda562cbd620267",
+      "message": "(no /opt/cni/bin -- Nó Kubernetes ou CNI não instalado aqui)"
+    },
+    "automation.operator_189417db054e12ad": {
+      "sourceHash": "9a463f5fe2e545ab8af23c5e7388055c0eb65cf1cc5e9edabdae7dd18da6290e",
+      "message": "(nuvem-init não em PATH)"
+    },
+    "automation.operator_18982d04385047ff": {
+      "sourceHash": "73eb0f0a0707c190da391935b5d2331c2caa1388d106d27df555a49e13802d96",
+      "message": "{updateCount} pined dependence(ies) tem uma versão estável mais recente -- bump-los em {versionsFile}."
+    },
+    "automation.operator_19207cb68304a0f3": {
+      "sourceHash": "dd14fc74364e68def10913c3dc43956cb3c23e4e5a8d57a08fdc78dd3a7663a9",
+      "message": "Núcleos : {cores}"
+    },
+    "automation.operator_196fa0e4f293a074": {
+      "sourceHash": "5efb585f83cd31c0251a87287f8195f94d9b443f690ccdf225a5c4ab7ea367cb",
+      "message": "A configuração atual do K8S está vazia: {currentConfig}"
+    },
+    "automation.operator_1976f6226f942cc8": {
+      "sourceHash": "ebe762939ede73ce70626a4d92e23cceb565bc1bd0251e7bd9a5a3e3c2099b12",
+      "message": "EXITCODE: {lastExitCode} para pós-Processo: {executionCommand}"
+    },
+    "automation.operator_19bdfd5f627c414b": {
+      "sourceHash": "0c5e07d511fa29ffdefd2669167a0af799ad8675154e7fbf46377d25138faa1c",
+      "message": "Pisos de máquinas-ferramenta de {requirementFile}"
+    },
+    "automation.operator_19ca036c78f36c2b": {
+      "sourceHash": "c036dba340420f4a2b228174bbc9efe32fc50ee872a5ce8feff941e459032277",
+      "message": "PID={processId} CMD={commandLine}"
+    },
+    "automation.operator_19cd199193631c68": {
+      "sourceHash": "5ef695e5a6974a9752b81ca0c3e2cbb5e5de655f14c7c3e388365e48149ed14d",
+      "message": "Digite um número entre 1 e {count}."
+    },
+    "automation.operator_19fa10611ea08e8b": {
+      "sourceHash": "e22a64781af3091bf86ce26e58450b468e124a48a6216af5e28bf98358579048",
+      "message": "A resolução da raiz falhou; nenhuma carga de trabalho foi enviada."
+    },
+    "automation.operator_1a3e3a5fa77346d0": {
+      "sourceHash": "af428dd8276b3bcd14ebc4084f7962362ad6ccb9daf809d06692e827c4e50e11",
+      "message": "Top 10 por CPU"
+    },
+    "automation.operator_1b15bdf8fde492ca": {
+      "sourceHash": "5a35a2026bacd8fc7c258e2ae3ada0186011096b05419d8ab28a87507c6d9d92",
+      "message": "-> Iniciar área de trabalho do Docker no macOS:"
+    },
+    "automation.operator_1b5c604fd0694be7": {
+      "sourceHash": "a81def036aa95251f14e2ed8f387f6b007007dbf3035f07ed5f044e707db92a6",
+      "message": "(nenhum inner.pid ou runner.pid em {runtimeDir} -- runner não está ativo ou não pode ser descoberto)"
+    },
+    "automation.operator_1bc33fa48746dd65": {
+      "sourceHash": "02995c8f760f20ae1d263142745d166eb8e1e15bf1e1214c048571de8c9aeca2",
+      "message": "getcap não está instalado -- o estado de capacidade de {source} é desconhecido."
+    },
+    "automation.operator_1cb63907b21a7688": {
+      "sourceHash": "a68166a7021f239e29072741a90e72b22ec5e32b191494073585ce524b80bfbc",
+      "message": "-> Verifique com: ls -l $(command -v helm); helm version --short"
+    },
+    "automation.operator_1cdaae68f0f030a5": {
+      "sourceHash": "e884a7f1d62f78b858d209a744342962beb32541d5c7c5d463005476a8f7928e",
+      "message": "(cache não publica nenhuma página de saúde no {healthUrl} -- medindo o caminho manifesto diretamente)"
+    },
+    "automation.operator_1d5a674e638004e7": {
+      "sourceHash": "802c7366d35d0ec74cd517adf600d7b2e3a2856a3c8d975fe222fa37f3cd7869",
+      "message": "(... {count} mais linhas omitidas)"
+    },
+    "automation.operator_1dbf1398dbcee3d7": {
+      "sourceHash": "0b1ac0bc21c9622b9778c97589303f677d14784b330a69ed53fca76472821928",
+      "message": "(ponte fdb mostrar br {br} retornou saída {lastExitCode}: {join})"
+    },
+    "automation.operator_1f97f627af7c6621": {
+      "sourceHash": "c4728129d900c97e52a378520a495e5740ea153195a690a316be2a73aa0bad06",
+      "message": "journalctl -xe (últimas 100 linhas após a votação deste arnês)"
+    },
+    "automation.operator_1fde11cd758abf02": {
+      "sourceHash": "9e0fd9bac6ce437de4b4157ba6ba968adfa749985d881ad5e34cd4f8a814fb3a",
+      "message": "nenhum tamanho VM de serviço poderia ser lido dos construtores de máquinas ({join})"
+    },
+    "automation.operator_2259884669944bfb": {
+      "sourceHash": "81311b68a38fef43e62d48a38272ec827e770ab81d6ae709a2b391169bf3fa31",
+      "message": "(nem resolvectl nem systemd-resolve encontrado -- systemd-resolved provavelmente não em uso)"
+    },
+    "automation.operator_227db199c3c8f906": {
+      "sourceHash": "72d829f311fe0c02e1cf8cd8fed7555b5d88569f364d32b7f755c2c529effc89",
+      "message": "-- AVISO: ARM_SUBSCRIPTION_ID não está definido e 'az account show' não retornou nenhuma assinatura; o provedor de Azurerm falhará na hora do plano até que um seja fornecido."
+    },
+    "automation.operator_22827d1698f66f24": {
+      "sourceHash": "ea186e92e6ee5994b5f9a30b667c26babc300ebddb4fb01af5ee55284f484339",
+      "message": "A pasta de componentes não foi encontrada: {buildFolder}\nUsado no arquivo: {componentsFile}"
+    },
+    "automation.operator_228896e3eb28a705": {
+      "sourceHash": "818bff667e3cb55ffc9a9eb9b7381510b027bf6ec5127ccf1ced60496781c4c2",
+      "message": "exatamente como eles são, e nada é copiado deles, então o armazenamento criado"
+    },
+    "automation.operator_231522de7ad0c540": {
+      "sourceHash": "304635883bd23ae1b9d53cd8602e641b72e2c361327995349cec85dd50d61794",
+      "message": "(nenhuma entrada crítica/erro do registro do sistema nas últimas 1h)"
+    },
+    "automation.operator_23355db5f693b7ef": {
+      "sourceHash": "4e105e433bfb0ac0ba97679f43cd6d8f8beeafc4137125319c93aa63bdfd1e3b",
+      "message": "Servidor : {gitVersion}"
+    },
+    "automation.operator_2400619d87db958d": {
+      "sourceHash": "daca3e13d4e2c9022cda95e0377a61afe3146b4da1983daf31c8ff6f27bed59d",
+      "message": "(... {count} imagem( s) mais pequena( s) omitida( s)"
+    },
+    "automation.operator_24a5e116f61aa042": {
+      "sourceHash": "f890fe3cc5191e0ae4d8fe149274e038023ea3e6871902dfda847ea3034a6f5c",
+      "message": "carga de trabalho[{contextName}]chart[{chartName}] pasta não encontrada: {chartFolder}"
+    },
+    "automation.operator_250f4d20840b7daf": {
+      "sourceHash": "2670c6cd01bbdeeb4bf2441d3217150a61b4a5d6f3920189b92c95eda5911245",
+      "message": "-> Kubelet não está activo."
+    },
+    "automation.operator_26f9c3d0c529d327": {
+      "sourceHash": "be61163a1215501d6857336811a16f216b8b9773053b55d773de5a80e495dbf0",
+      "message": "yuruna clear [ProjectRoot] [ConfigSubfolder]\nLimpar os recursos para uma dada configuração."
+    },
+    "automation.operator_27627383486fd63c": {
+      "sourceHash": "b68e6c1c9fc06baacfa56fccdd15fe2380d24ac9f1f67ba7745774526a988fc3",
+      "message": "(nenhuma VM registada na Hyper-V)"
+    },
+    "automation.operator_27c29d60062fde4f": {
+      "sourceHash": "33fe1297079cc4e4c5f65ec78f4da83856cfac0d38091336b75b580e947ef7be",
+      "message": "(imagens de doca retornadas saída {imgsExit})"
+    },
+    "automation.operator_282dc38f46468a29": {
+      "sourceHash": "884fe5d5aab9ca7cda4be87d705f46181d06e35ba4eda203a34e574c76d5a55b",
+      "message": "Cliente : {gitVersion}"
+    },
+    "automation.operator_287506e0d1314af9": {
+      "sourceHash": "0c310d925f6c688cd2e33ccf98a5a00659e5d56fcf79bb87c10316dfd8cd33c8",
+      "message": "Até que (1) seja gravado, a proteção 'o grupo de destino não contém repositórios' não fica armada para"
+    },
+    "automation.operator_29759c8a58f5d70a": {
+      "sourceHash": "14df7992d8ff7c5b390904466cfd30450fcc406153c13343624ae3f9301e4512",
+      "message": "ERRO do Get-PSRepository: {message}"
+    },
+    "automation.operator_29e3b381e78aec31": {
+      "sourceHash": "0cd2012cb7f230e3c948c61570aab17491aea659649e0960acabe715115c9f54",
+      "message": "PROVISIONING: Get-PSRepository wrowd -- Registro PSGallery não é saudável; Install-Module irá falhar com 'Nenhuma correspondência foi encontrada'."
+    },
+    "automation.operator_29e3eefb95c92048": {
+      "sourceHash": "b4be087eda5a81abf81d3d09adf02fd661556cd5a4525de1733409a3a5310245",
+      "message": "contextual. implantação deve ser {expectedKinds} no arquivo: {workloadsFile}"
+    },
+    "automation.operator_2a2ce15d34fbba77": {
+      "sourceHash": "4e8cd720b990ef0d2f7ff46ca593db591dbd2cb7f05527b1646bee9f57a4429a",
+      "message": "Imagens : {images}"
+    },
+    "automation.operator_2a3b65a19646de9d": {
+      "sourceHash": "a40892337872bf7939632f054fdba6dcb62b75ee22336a6488e117665335caff",
+      "message": "Autenticação dockerhub: 'docker' CLI não no PATH."
+    },
+    "automation.operator_2a3f562a2200635a": {
+      "sourceHash": "d28322d714249fce33b1e77e91f117d16c70c89ee69da426c4197cfe456b4fb1",
+      "message": "Eventos de aviso recentes (últimos 100 em todos os espaços de nomes)"
+    },
+    "automation.operator_2ae3b324855cd5a6": {
+      "sourceHash": "108cfb7e64bd422064bd290ac81355d08e6ce12f112ac6518165c8b63f50ec7c",
+      "message": "Núcleos : {numberOfCores} físico / {numberOfLogicalProcessors} lógico"
+    },
+    "automation.operator_2b40950464027594": {
+      "sourceHash": "ed737c6c0ba07a1f5c08eeb514402d4f6fd7134dc253df4773b5f9bee7e558eb",
+      "message": "Autenticação dockerhub: definir YURUNA_DOCKER_HUB_USERNAME e YURUNA_DOCKER_HUB_PASSWORD env vars para habilitar o login do Docker Hub."
+    },
+    "automation.operator_2bc578a9fce34264": {
+      "sourceHash": "af2b06eef94dcefa2fc1178e3f43ae7eaf607cc113c2466c04e6003e3912a231",
+      "message": "(nenhuma entrada -- nenhum convidado MAC foi visto nesta ponte)"
+    },
+    "automation.operator_2bcf3d5983bd68a0": {
+      "sourceHash": "6e70d4c7bd6ff0aa2bf1acbb90d8fd19a32cb8eaa652eb91e0ce5fd903adea8a",
+      "message": "Pasta de configuração não encontrada ou ambígua: {configRelative}"
+    },
+    "automation.operator_2bd5e3cda8731457": {
+      "sourceHash": "a17dd2851afdf394a0e1653daf5325e10468479f7c139a45d85f807b9a702606",
+      "message": "(virsh está presente mas não respondeu nada -- nenhum qemu:///system acessível)"
+    },
+    "automation.operator_2becfac1438e0c34": {
+      "sourceHash": "b9370a58cb7ae31ab0f14caae066824f8b29cf31622b52f90822ff43e3238eb2",
+      "message": "O pool e o stash partilham desta máquina."
+    },
+    "automation.operator_2beedb6fff0f94ac": {
+      "sourceHash": "30f948c4034c6c34cfef26599aed9446c8bbf02a6e6ed30093aa465ea9b5f8c0",
+      "message": "Não foi possível determinar a plataforma de hospedeiro. Só são suportados o macOS (UTM), o Windows (Hyper-V) e o Linux (KVM/libvirt)."
+    },
+    "automation.operator_2c034a64269ac7d5": {
+      "sourceHash": "6228e697ff40361f864e57d7726180f90f0d9d3fc5498254b68e98f1540c553b",
+      "message": "tofu output -json retornou vazio para o recurso '{resourceName}' -- esta base de código requer que cada recurso defina pelo menos um bloco de saída. Adicione um no {templateFolder}/*.tf, ou remova o recurso do resources.yml se ele já não é necessário."
+    },
+    "automation.operator_2c1747899df468d4": {
+      "sourceHash": "e272533894c3d54552f84fa6c022044e91b9e40d2b146140b7e37d55b401d297",
+      "message": "Problema( s) {count} marcado( s):"
+    },
+    "automation.operator_2c97df948ff5ed77": {
+      "sourceHash": "e1027bc353a521209f4b10f959b94733ed6c3d6cd6801f8e33d51708533925c7",
+      "message": "Não foi possível localizar um executável pwsh para iniciar o script da máquina."
+    },
+    "automation.operator_2cc4e66e0035e6a7": {
+      "sourceHash": "3c9dd0801854331997a8bbc8d16ee676a27a83a2fcebf62cf88b0f3ffa23a6a0",
+      "message": "O(s) passo(s) {count} falhou -- esta máquina NÃO está totalmente configurada. A lista de erros acima nomeia cada uma."
+    },
+    "automation.operator_2cf639068f11200e": {
+      "sourceHash": "9d7d2a3a0fe46cc6d02dd890d4722caf9075953228d5126d2430f9b515f20caf",
+      "message": "downloadAgentService.enabled: false in config/current/test.config.yml ignora o agente de download sozinho{daSize}"
+    },
+    "automation.operator_2dfbf02a6050f367": {
+      "sourceHash": "0b28d6d183cba77040837987299217ec34fb1de7ee5a9d402871b50555f79237",
+      "message": "Até que as terras de reconstrução, fetch-and-execute.sh vai silenciosamente cair"
+    },
+    "automation.operator_2e15c2e53d3f7ff5": {
+      "sourceHash": "f1ed47e55151d09179896e00e40f11165c5a9a731835164a6cc053dd0c3ed160",
+      "message": "(sem linhas eth0/netvsc/carrier/RA no buffer de anel de kernel)"
+    },
+    "automation.operator_2ef2b00d42a09705": {
+      "sourceHash": "807eac32ecfd5f921b576ab909f3364f218697ffca69ec76b292985e0a3d8baf",
+      "message": "REGISTRO: o cache serve sua página de saúde, mas nenhum documento métrico no {metaUrl}, então suas leituras não podem ser classificadas. A página acima ainda é legível por olho."
+    },
+    "automation.operator_2f89b400662cacb4": {
+      "sourceHash": "0ce67ad11cb8c41da9b3a5fa2323057c94922e6afa2a2c5967635b629bf3b0ba",
+      "message": "Problemas de configuração do K8S. Tente apagar contextos inválidos: {currentConfig}"
+    },
+    "automation.operator_2fbfbb8a667a9470": {
+      "sourceHash": "c7a801adf9a364628c81132745f487c121a6ff8f50b78d6bf6bd1352cde43e7d",
+      "message": "Yuruna setup -- {hostFolderName}"
+    },
+    "automation.operator_300c080adc474c41": {
+      "sourceHash": "af5d1ee3c3cc68254c369dfe6ca78dab92793264b72d6916a5fb89a51de2ca44",
+      "message": "** ERRO na secção «{title}»: {message}"
+    },
+    "automation.operator_30e5a9c36e444264": {
+      "sourceHash": "833f918685da735bea868bb2cc7b13762ca101b6e966b7ccd3f79af8fc58ed6d",
+      "message": "Última inicialização : {lastBootUpTime}"
+    },
+    "automation.operator_31d987c65f45d002": {
+      "sourceHash": "8dd81ae8312e246509a844919159b540ceb502d7bb13ec14a301728dd4f32ae1",
+      "message": "Perfis de firewall do Windows"
+    },
+    "automation.operator_3205971a3ab9d377": {
+      "sourceHash": "9d0589795b48a25317ce662ce720daf64ce75d472c497d36c8b3491fa3727d30",
+      "message": "(Get-NetTCPConnection falhou: {message})"
+    },
+    "automation.operator_3263dfddfd59f8af": {
+      "sourceHash": "e4f875fba4ec3bc2f88200e78cad81df7a389d5036f300b052f3b0e09ecc6e5f",
+      "message": "arquivos tofu.tfstate: {tfStateCount}; lançamentos do leme (todos os espaços de nomes): {helmCount}"
+    },
+    "automation.operator_337741d0b21e8f43": {
+      "sourceHash": "83cf5375b79345859a64f42312126e468ff04b655b562a6ea2ba63e186d6745b",
+      "message": "-- Componente: {projectName} de {buildFolder}"
+    },
+    "automation.operator_34010bbd70837710": {
+      "sourceHash": "abf43603271438057fe2675321b5368f32eaa0ff763ce90573fd79348855b5b9",
+      "message": "!! {label}: falha não passível de repetição (exit={lastExit}); falha rapidamente"
+    },
+    "automation.operator_3411f56fc66f3ed9": {
+      "sourceHash": "075edb8713af81da1e0ffabe4396a73afb67618037082f2d6d6cd4c81ccbfa22",
+      "message": "(sem conectividade de saída para 8.8.8.8:443 dentro de 1500 ms -- skipping endpoint sondas)"
+    },
+    "automation.operator_36a9f2bd83246e41": {
+      "sourceHash": "b4651e8c4de0116d0650e725b4393e5e1a5442cbed41783e3a2f02ac537d129b",
+      "message": "última versão {latestFull}"
+    },
+    "automation.operator_36db573bfe1ac885": {
+      "sourceHash": "30548b6bd54fcfed8517013ac255e83bdb9fca9bd7dd009196a0201066db36e1",
+      "message": "A resolução raiz falhou; nenhum recurso foi fornecido."
+    },
+    "automation.operator_37ab2c9f0d8d6336": {
+      "sourceHash": "6c3dcba65948cb8b351c0ba6591d5cac13694c1c49ad97003b917b1fba1c190a",
+      "message": "Pid raiz: {rootPid} (de {rootSource})"
+    },
+    "automation.operator_37be8f13b76494a0": {
+      "sourceHash": "69885556c1e23cabbad5956fa81a06d65dcea050dcd037ab4300b939755af575",
+      "message": "Não encontrado pasta local: {templateProjectFolder}"
+    },
+    "automation.operator_382787bb31d0ed63": {
+      "sourceHash": "31178279a596102e0485ba1b5b635e2a267e205f7565e9335482130ebb9bb2ec",
+      "message": "(ip not in PATH -- install iproute2)"
+    },
+    "automation.operator_38b2e61abf2a764b": {
+      "sourceHash": "e2eca488bcf3744d035e76406f1743abe754d56c8a7af53388b23aa479ddbab6",
+      "message": "MEMÓRIA: {pct}% utilizado (>=90%)."
+    },
+    "automation.operator_38b84356d9ef0785": {
+      "sourceHash": "184f7046d9bd30cc7ec2a555e394e2a24cd44ff9ecd3e331415766ba71e7c197",
+      "message": "Controlador do grupo : {cgroupDriver}"
+    },
+    "automation.operator_38c78044744306af": {
+      "sourceHash": "2123b5431404c04fb8687d506d8ccc7138ca6217f97a87af48dd1b69e03fffe9",
+      "message": "({tool} não é executável -- faltando, um link simbólico pendurado, ou não executável)"
+    },
+    "automation.operator_38e06e9b805aee27": {
+      "sourceHash": "0d1bd7884e8a58ce7e202489e3587608a2065dfc197c47d45af8a5a03cbc225c",
+      "message": "sonda de compilação: FAILED (sem produção binária)"
+    },
+    "automation.operator_392f4d20e6624910": {
+      "sourceHash": "926430c94db153a2a4a639d85b9623dd83739a885a36934d3b59f6b8b38d733e",
+      "message": "DISK: {cols} é {usePct}% cheio (montado em {cols2})."
+    },
+    "automation.operator_39b5280c08d21d32": {
+      "sourceHash": "ccbe7b75f9873270c590fff68e35a81baede9ebbda658c4e9187444f28fd2f61",
+      "message": "({tfStateCount} tofu.tfstate arquivo(s) presente(s) mas não leme no PATH; não pode verificar)"
+    },
+    "automation.operator_3a0c224edeb697d8": {
+      "sourceHash": "c677ebc49a850d6cc9e7de5d9bbfe2064343c9d73f4be59ac60d43c26bd72c74",
+      "message": "Falha ao {name}: {message}"
+    },
+    "automation.operator_3a40a1163d5c3772": {
+      "sourceHash": "1dd7cfbe5227af45198b47e12e50f7737f5d1380da078fc9b2d9c95ad8427e10",
+      "message": "--- {fullName} ({length} bytes, mtime {mtime}){sizeNote}{rcNote} ---"
+    },
+    "automation.operator_3a6d1507411d1aa5": {
+      "sourceHash": "6fbd848a796abe32c220bd272bf12218095768d7ed1d3b9fb9b9a162bd981094",
+      "message": "DIAG: {label} caminhada recursiva cronometrada após {timeoutSeconds}s; os resultados abaixo podem estar incompletos."
+    },
+    "automation.operator_3a9c0f6767b77dc5": {
+      "sourceHash": "1289bd0c130bbfc0aa9c2dab4cf7618588c540ff76d291de9456d279c656a43c",
+      "origin": "machine",
+      "message": "YURUNA_HOST_SERVICE_IP faltando ou vazio no {hostEnvFile}"
+    },
+    "automation.operator_3ae794313d668573": {
+      "sourceHash": "17557fdee8e91a9b3a32b07c0df44968f58ed066f43e2657ff07d9d2a6f397af",
+      "message": "sonda de compilação: OK (binário produzido; Vision OCR caminho rápido pode construir)"
+    },
+    "automation.operator_3afa1715b4f04e1b": {
+      "sourceHash": "29efb4077f3c428f9304d14ce30baf6d0c37327f00df106c5502fe5334d40d5f",
+      "origin": "machine",
+      "message": "host.env: YURUNA_HOST_SERVICE_IP={hostIp} YURUNA_HOST_SERVICE_PORT={hostPort}"
+    },
+    "automation.operator_3b6105a4e3726e67": {
+      "sourceHash": "9ac1013f6b20cf9e1392f755e9fdd6f18c6367a4cb8fcb0fe5dc18dcfd7c6c9a",
+      "message": "Processos de gerenciamento de pacotes (estado, wchan, descendentes, fds)"
+    },
+    "automation.operator_3b76598616520aa3": {
+      "sourceHash": "130dc3e9b3d154032770af0b9a615783d85b6044b202f5c834d4eebba1d42285",
+      "message": "Arquivo não encontrado: {componentsFile}"
+    },
+    "automation.operator_3bc6d2f5edbf00c0": {
+      "sourceHash": "8dfff601bed0eb8915df05ce6acaa9969c14677e9b7ebbd09d9989bf12ec8d5f",
+      "message": "-> Leme de reinstalação: https://helm.sh/docs/intro/install/"
+    },
+    "automation.operator_3c1dd62a526940d8": {
+      "sourceHash": "18003c14eba381c8f6b4f33086e55a3dc1892fe3a4059da0d3c74249a3decfae",
+      "message": "HELM: leme não instalado (ou não no PATH / não executável)."
+    },
+    "automation.operator_3c44577797e2dd05": {
+      "sourceHash": "97926fdc84da1301b0b175bebcc1dabbc78f3cb08f025f38d690255c07f2ca5a",
+      "message": "Catálogo de registro local (sonda http://localhost:5000/v2/_catalog)"
+    },
+    "automation.operator_3c501632d2ed2862": {
+      "sourceHash": "c9223ae9f0cec411ae5fc218564a2ae40d1cac8acd79cd487276dfd7e14d0dd4",
+      "message": "O endereço MAC '{macAddress}' não é válido. Use AA:BB:CC:DD:EE:FF, AA-BB-CC-DD-EE-FF, ou AABBCCDDEEFF (12 dígitos hex)."
+    },
+    "automation.operator_3ce1f61bd83a82f5": {
+      "sourceHash": "90016c3ccbfd6012fb5231336a655e08900a81b2135252ed50f891a6fe1b279a",
+      "message": "O LINUX: /opt/cni/bin/ está vazio -- nenhum plugin CNI instalado; os pods não podem obter rede."
+    },
+    "automation.operator_3d27e61ad4660394": {
+      "sourceHash": "1cd646ae2f5ca530bc97906bd3f8f87c8902ca9602bedf0fbfa4f10bf5413089",
+      "message": "As ligações aos serviços tornar-se-ão activas após a sua inicialização."
+    },
+    "automation.operator_3d4ee76ddb60efa9": {
+      "sourceHash": "c7f9c869afeeb6a4a9c891c148bed93245b7de4b91adf6c9d28e10201ae38595",
+      "message": "{v2} FAILED após {elapsedMilliseconds} ms: {message}"
+    },
+    "automation.operator_3d642d2080f94214": {
+      "sourceHash": "63bde7bd56406838b6e47429455da117bab7ff21f77c5c7f4562ba605bd1059a",
+      "message": "CPU: carga média {busy}% em todos os processadores lógicos (>=90)."
+    },
+    "automation.operator_3d926ec2c9a14019": {
+      "sourceHash": "180ecf8b584e5fa6f1cba73d458d7f2536774e5ff24499b176665a87f0955b53",
+      "message": "Nome de usuário : {userName}"
+    },
+    "automation.operator_3e3c06d4edff4846": {
+      "sourceHash": "8863161de77b76d7243eba0c45f87a28f61e17fa7d0927a983b1186c6b4e5fb2",
+      "message": "(... {count} mais linhas omitidas)"
+    },
+    "automation.operator_3e64c84b3fef9e73": {
+      "sourceHash": "8599028177733b4a848aeaa0bae75bea57bee479192ee4b4b7a7bd6e226654fb",
+      "message": "O armazenamento do laboratório desta máquina é servido por outra máquina."
+    },
+    "automation.operator_3e92708420fcba11": {
+      "sourceHash": "7a04d604d4fc27677f272bd549e50d4df3807b95b47f8ee86f320e8ad59d8cd7",
+      "message": "MEMÓRIA: {usedPct}% utilizado (>=90%)."
+    },
+    "automation.operator_3f717ea683c65c4f": {
+      "sourceHash": "2b5ab4fe2d6103419a836b77784540660a5643f83e94ebfd5631e8c42f5273a9",
+      "message": "Não foi possível processar uma etiqueta de lançamento a partir de redirecionar o alvo '{final}'."
+    },
+    "automation.operator_3fceb1a4b1db4faa": {
+      "sourceHash": "2c3951804a295464ea8a0d609f4be812df983940d265b0c07be0173c7b59e52e",
+      "message": "ip rota (quadro completo)"
+    },
+    "automation.operator_40089ed3a3e8b270": {
+      "sourceHash": "3f060cb75323dd416a9f6366860455fba8c4a89122f14ce5dc84bc8040672b1b",
+      "message": "LINUX: ping to 1.1.1.1 failed (exit {pingExit}) -- verifique rota padrão, NAT, ou conectividade upstream."
+    },
+    "automation.operator_407a4077484dc534": {
+      "sourceHash": "f1e3d2df2643422608d4716b572198b4bb149b365ce76c4f8f5d27c0d1750aa6",
+      "message": "(não foi possível escrever JSON sidecar '{sidecar}': {message})"
+    },
+    "automation.operator_40a0bcb292b4974b": {
+      "sourceHash": "4c955087e82a7ed5b2729273586f8df4ce459797626a10ed97db2f1e522b833f",
+      "message": "(nenhuma informação de processo recolhida -- executor pid {rootPid} provavelmente saiu entre sonda e caminhada)"
+    },
+    "automation.operator_413b7cf0cb658ee6": {
+      "sourceHash": "5ca2f3a32a68d18760deac6da24a9cdddec3a3f308e56166890c215b0c2b2df5",
+      "message": "-- Cargas de trabalho para o contexto: {contextName}"
+    },
+    "automation.operator_41fce0708182b250": {
+      "sourceHash": "049e99ea557901ba723789446a231d2ebe3e9468e6c483bec5553127fdacfe3d",
+      "message": "esta execução não inicia nenhuma VM de serviço"
+    },
+    "automation.operator_4212a91ebd33d406": {
+      "sourceHash": "f81c9278d72b99fa835025004f23a0e9113818deb775e560a75f9a989a95c2ed",
+      "message": "Corrija o nome e execute novamente este script: as etapas completadas detectam-se e são ignoradas."
+    },
+    "automation.operator_4221b57b738104bc": {
+      "sourceHash": "61554038ca3df3ff5565c2b285419485e9050aef9ec201d7ff005dbf36d25662",
+      "message": "(no tofu.tfstate files under {projectRoot} -- Deploy-Resource não foi executado; pulando)"
+    },
+    "automation.operator_4272d9bd74626ac9": {
+      "sourceHash": "7b5f80ba71300c0dca03fc5a389ff7c34ad34afb06d25385405aa061e065f9f1",
+      "message": "Heurística 2: espaços de nomes declarados em falta no cluster"
+    },
+    "automation.operator_428373fe65b0a16b": {
+      "sourceHash": "4e666270bc59856e576bb7fa9dfa5e86315d0690cfda2ead54de9639df216cd8",
+      "message": "Retry/Timeout/Connection-error em linhas de captura delimitadas: {count}"
+    },
+    "automation.operator_4330a0cd21a835c5": {
+      "sourceHash": "34fd395f6cd62b099aa71d6577f8a05f644d58801a21b2ffe7def876aa7f8b25",
+      "message": "(sem módulos relacionados à virtualização carregados -- metal nu ou hipervisor não reconhecido)"
+    },
+    "automation.operator_43adba726850fef5": {
+      "sourceHash": "73e4957ac538cfb81baed2b867ecd7cfea831125ce7fb294a3dd9de90f55c269",
+      "message": "===== {name} ({length} bytes) ====="
+    },
+    "automation.operator_43c9133034669a17": {
+      "sourceHash": "1c159c16f12cdb78feaa49e362de68044a5ca9a15c85ed571ed250d791991688",
+      "message": "Carga : {load}"
+    },
+    "automation.operator_44307ca3abfeb77b": {
+      "sourceHash": "6839b86a921e899b190da2149669860b4ffc2c3f4745d5a8bfd115ec234f3afc",
+      "message": "O contexto de origem não pode estar em branco"
+    },
+    "automation.operator_44b14d5da1878689": {
+      "sourceHash": "2fe4e6205c64b8119962c6206c3a8458258d2959fb45796e687cc0f0e82e0c20",
+      "message": "Apenas {value} seria deixado para o sistema operacional, o hipervisor e esta execução"
+    },
+    "automation.operator_45ac4b861def17e9": {
+      "sourceHash": "07347cb375b00ee08a1e81c42e56b63a079319382366c0ee67c408d1bfd7e4cb",
+      "message": "Heurística 4: imagem de registro local não referenciada por nenhum pod"
+    },
+    "automation.operator_47229a44b80ae93b": {
+      "sourceHash": "6fd0ed4394c764af7bec105f234fbbe889181e57856a70a1612f086a29466be8",
+      "message": "(nenhum nó Ready -- o cluster não está ativo; as verificações de implantação estão indisponíveis, veja a seção KUBE)"
+    },
+    "automation.operator_4788a5c9b68d9b0a": {
+      "sourceHash": "79c0ddf65cc88622e2c1c21729f4507bf983852c0693c7ba6f0f2b7df9a22b28",
+      "message": "{problemTag}: código de saída {lastExitCode} de '{tool} {join}'."
+    },
+    "automation.operator_485fb74637bada2f": {
+      "sourceHash": "c1c19aa0a9467a82ea74a8bcc9ade9c4afd6266d0396232eb19d1a9261bd266a",
+      "message": "Sonda de conectividade (ping -c 3 -W 2 1.1.1.1)"
+    },
+    "automation.operator_48a01e8836cadcfb": {
+      "sourceHash": "8176311c6bab6be1c5151a2f3e57e48561acd6961e829ac3ac6cdf3b9f4c6c24",
+      "message": "Estado da resolução de DNS"
+    },
+    "automation.operator_48ffd650c4a65b3b": {
+      "sourceHash": "8e49aa261ddec34a45ec71fb9be0ee8d92deb155274e4af05f6bb7e3872afe07",
+      "message": "ecr Autenticação: 'docker' CLI não no PATH; não pode concluir o login."
+    },
+    "automation.operator_495dcc6db4d4fc56": {
+      "sourceHash": "b5fe1041afaeca50b9899e368d9671c792941f3e8b86e2a8dc7f53719b447659",
+      "message": "(sem yuruna repo root em {yurunaRootCandidate} -- pulando)"
+    },
+    "automation.operator_49673525d6734038": {
+      "sourceHash": "a328f7c41d14e5d76afab32c1a6b5473d2be68a97a43250b8b3710e268bd237f",
+      "message": "(Informações do BIOS indisponível: Get-ComputerInfo retornou nenhum dado.)"
+    },
+    "automation.operator_4a34878c962422f2": {
+      "sourceHash": "dfd2ae8e6b1123b331ccdaa15346d5ec0067dfa867141b1901c657ed66e41bc0",
+      "message": "ip-br link / ip-br addr"
+    },
+    "automation.operator_4aff59adcc34fceb": {
+      "sourceHash": "6f8083658d2e4c0da2502cf39fdb986ce3f10d50c33fc38364d60fa320659b92",
+      "plural": {
+        "variants": {
+          "one": "Memória: esta máquina tem {hostMemoryMb}; o {plan} compromete {committed} de memória de convidados{list}, cerca de {resident} residente, deixando {remaining}.{floorNote}",
+          "other": "Memória: este host tem {hostMemoryMb}; o residente {plan} commit {committed} da memória convidada{list}, sobre {resident} residente, deixando {remaining}.{floorNote}",
+          "many": "Memória: este host tem {hostMemoryMb}; o residente {plan} commit {committed} da memória convidada{list}, sobre {resident} residente, deixando {remaining}.{floorNote}"
+        }
+      }
+    },
+    "automation.operator_4b5000e2da8b0a45": {
+      "sourceHash": "b295f731ed8fc336dddd0f3653a99630c2329e2d195d83837e79190eb43b7904",
+      "message": "Observação de diagnóstico: {count} imagem(ns) enviada(s) ao registro local, mas sem referência em nenhum pod -- {join}. A fase de cargas de trabalho pode não ter implantado um chart que usa essas imagens, ou o chart pode tê-las renderizado com outro prefixo de registro (verifique componentsRegistry.registryLocation em resources.output.yml). Uma imagem usada apenas como etapa de compilação é esperada aqui e, por si só, não comprova uma divergência de configuração."
+    },
+    "automation.operator_4ba3081aa0af2a76": {
+      "sourceHash": "4b2c6e88b70f1b765732dd3b29502e46615f9fe581ba5145a441e48c700a4b75",
+      "message": "(toda a janela é a votação deste arnês -- nada mais foi registrado)"
+    },
+    "automation.operator_4bcda64ddc713b3c": {
+      "sourceHash": "f2d4b67f2321b60a15ed50332c0ca9dd01dbd009b7d8a6426fe764aa567f3709",
+      "message": "kubectl config view --flatten falhou (saída {lastExitCode})"
+    },
+    "automation.operator_4c41c3b887d1d8d9": {
+      "sourceHash": "67bfe363c17e90f78ec5b4d15f42651bb17a51198f0d0a9ac713bfdc4aff205c",
+      "message": "Soquetes de escuta (Get-NetTCPConnection -State Ouça, primeiro 40)"
+    },
+    "automation.operator_4c47b23469f21be0": {
+      "sourceHash": "42aaaf3da7e4ae9bd09742221c02f3735b22ffcf7e98b7ca34d497c60a2aed02",
+      "message": "Plano energético: {trim} ({value})"
+    },
+    "automation.operator_4c8c5980fef3a417": {
+      "sourceHash": "c1d001d7ea7c3455c549c506b2cf6558e75b92d100d15f92dd8fa411819beedd",
+      "message": "-> Executar 'kubectl descrever nó <node-name>' para detalhes."
+    },
+    "automation.operator_4cd81329e032794c": {
+      "sourceHash": "f7576ac6b5647b6635757cb7c7df3e21aba8eefc198e464a4f8ed6df284c49a7",
+      "message": "{answerOut} está incompleto para uma execução não assistida: {join}."
+    },
+    "automation.operator_4d056a8f44de93c4": {
+      "sourceHash": "e92e878d84a70fe7c547a25ab2efee058ab5c3475a512606ca1cc47b7a0bcf92",
+      "message": "Falta o arquivo docker na pasta: {buildFolder}"
+    },
+    "automation.operator_4d1c48e1fe3d437b": {
+      "sourceHash": "fd54e03a54afe9cb0bd46cfa714dc54084d2f9df6162f03f5798592817cb352b",
+      "message": "Containers : total={containers}, em execução={containersRunning}, pausado={containersPaused}, parado={containersStopped}"
+    },
+    "automation.operator_4da5638570dedd1f": {
+      "sourceHash": "703ec7a6e2a10ab8a82ed290d70ac996303ee6140e3f820b6937850a13f60de2",
+      "message": "Versão do kernel : {kernelVersion}"
+    },
+    "automation.operator_4e2d63d457a25a3e": {
+      "sourceHash": "2f1cef92e31c815afbd0f314f35385697e911aaae66bb909d0dcd8de732a2b70",
+      "message": "Memória inválidaStartupBytes '{value}': deve ser um tamanho positivo."
+    },
+    "automation.operator_4e5c913a3ad57e31": {
+      "sourceHash": "6c777f82f17582f43290de76981eecdc3788043e4104b3404f49854ff1409063",
+      "message": "Erros recentes no registro do sistema (últimos 1h, 25 mais recentes)"
+    },
+    "automation.operator_4eeea39bff48dea5": {
+      "sourceHash": "e23051403259cbaab49ffcd861b380811501ca3bbe7fa7b2ab76d9e7be6145bc",
+      "message": "powershell-yaml é necessário. Instale-o com: Install-Module -Name powershell-yaml"
+    },
+    "automation.operator_4f49b26ecda1d965": {
+      "sourceHash": "8e6b61c012d377a7bc5da3f1a2235dbc159b54fb5a482c6fba8e469598bbeb38",
+      "message": "KUBE: o espaço de nomes '{n}' existe mas não tem Pods ou Implantações -- uma carga de trabalho (helm/kubectl) para este espaço de nomes provavelmente falhou em pousar."
+    },
+    "automation.operator_4f68be4909fd3297": {
+      "sourceHash": "8fcfcf589d3f63ac9b9bcb6b3602757356eb7b1873f9adcdf49b46848f17e5d1",
+      "message": "host.env não encontrado em {hostEnvFile}"
+    },
+    "automation.operator_4fbb64b5bef0972c": {
+      "sourceHash": "691f93a1ad62d34b802bb32f43aa635f7d6b806f80dcfea1e4a6971be1bfe7e6",
+      "message": "Sonda de resolução DNS (one.one.one)"
+    },
+    "automation.operator_5010c107b9432bae": {
+      "sourceHash": "b7ad0333e9af853170b8475bcbee1ae58c18839d8ed84960c04c27320f91134c",
+      "message": "O lançamento do Helm '{installName}' está em estado {pendingState} (provavelmente SIGKILL de ciclo anterior)."
+    },
+    "automation.operator_502e7583e46dd166": {
+      "sourceHash": "5e30d34a9d11c3260acdb23d89081538845d8a8586e835626ed699a8d0d797c2",
+      "message": "(Get-NetFirewallProfile falhou: {message})"
+    },
+    "automation.operator_521d33a2b84cdcd4": {
+      "sourceHash": "a18607c132ff1a7b0f28ed6df53cdf9788bbd60f8dfd9a763d85f7b8cdcebdcf",
+      "message": "outra demolição completa e reconstrução (cerca de 15 minutos, e um cache de lulas frias)."
+    },
+    "automation.operator_5240a16c69305911": {
+      "sourceHash": "aec2716a5b93b7af5b181b1c5c54c56a4aa757f90d58c976063765d1c25622e2",
+      "message": "tcpdump não está instalado -- as falhas do DHCP convidado capturam nenhuma evidência do fio."
+    },
+    "automation.operator_530e430042eaa997": {
+      "sourceHash": "eb5f7e2c2490a2dc5fe0d32dc1e255a34cc9fb4547ac890025dd6e37c76923ea",
+      "message": "(ss retornado saída {ssExit}: {join})"
+    },
+    "automation.operator_5376c9efd7b38f35": {
+      "sourceHash": "ef4fbdc88cc0302889969b72ba26ea4b6780ad2a531c652aa2b47d068009caf2",
+      "message": "REGISTRY: o cache mantém {held} de {total} imagens do conjunto {set} que um convidado baixa e ainda precisa copiar {cold} da origem. O convidado espera por cada cópia na própria requisição de manifesto, o que leva minutos por imagem e excede o limite de tempo de uma etapa de provisionamento -- enquanto todas as leituras de disponibilidade e de manifesto acima continuam verdes."
+    },
+    "automation.operator_538dbbedc6313351": {
+      "sourceHash": "dff6f4c0e7868885b9b8d1c9b07448816898eb088e7f56e880f75a38fa9b62c6",
+      "message": "- Então tente novamente este cheque."
+    },
+    "automation.operator_53d63125deb58dff": {
+      "sourceHash": "fa28c4985f0c0bedb1a237dcb443d60eb63422db2ebcedca0b28694527355cb1",
+      "message": "- esta máquina é agora o único ponto de falha para o armazenamento do grupo;"
+    },
+    "automation.operator_545f599c8329b23f": {
+      "sourceHash": "f8a70d7def1c1e0a547d51de3b0b27f1e258e1da4bf423c10058ed22138b0148",
+      "origin": "machine",
+      "message": "/etc/hosts mapeia yuruna-host para {mappedIp}, mas YURUNA_HOST_SERVICE_IP é {hostIp} -- mapeamento de nome->IP; URLs baseadas em nome atingirão o host errado."
+    },
+    "automation.operator_5462f41e8c0e63b5": {
+      "sourceHash": "0facca100467486044b71433b7bf608d0753ee9c96ef57bd4f01e24ac4011f17",
+      "message": "(swiftc not runnable -- Vision OCR fast path indisponível; OCR usa o backback interpretador/tesseract)"
+    },
+    "automation.operator_54ad31700e7323b1": {
+      "sourceHash": "c9c40c344ede01566d94bd5508c70a807f9de258a6074996a6fdd6113e27f3e6",
+      "message": "Arquivo de dados de usuário base não encontrado: {basePath}"
+    },
+    "automation.operator_54bb3bd3dc906778": {
+      "sourceHash": "3e134448dd94828031d9efdb21904c9ab3fc368c92fac7b4d08b56543c57a670",
+      "message": "Versão de Yuruna: {yurunaVersion}"
+    },
+    "automation.operator_55a6da533049c54d": {
+      "sourceHash": "42e50a2ba621eabdece5d39e5ecff5f0feeea09a8bb0fccd39e41eb72b143670",
+      "origin": "machine",
+      "message": "/livecheck JSON não se identifica como yuruna-host-service (service='{service}')"
+    },
+    "automation.operator_55c150c8e52ed5c6": {
+      "sourceHash": "58fcc80ac696d950e17d694fa0dc38ae348409fae02480d0437e52604218ef05",
+      "message": "Arquivos modificados mais recentemente sob .yuruna/ (top 100 por mtime)"
+    },
+    "automation.operator_564abb9d3abeae2e": {
+      "sourceHash": "d766060c53eb2846c69dbc7b2c0a21d385c237b7356686c9233560ee179bf707",
+      "message": "tagCommand não pode ser nulo ou vazio no arquivo (tanto globalVariables e nível de componente): {componentsFile}"
+    },
+    "automation.operator_56fa491fa25bce42": {
+      "sourceHash": "f74948210634c3a63a0b010d5479842d938da2374cddf17d1b7a9474087b960a",
+      "message": "Tempo (UTC): {z}"
+    },
+    "automation.operator_57118242879db9a9": {
+      "sourceHash": "74e3b7efb0f481ef496635df84969fe5b1250915e4c781ca3ad62254ad5c6de3",
+      "message": "alterações de iteração no host NÃO serão visíveis neste convidado."
+    },
+    "automation.operator_57e9b1596ecdf272": {
+      "sourceHash": "e0b993eb6df592f2a909ad313e2f28d2f952a8d003f7fa38ad3d17212eb757d2",
+      "message": "(-SkipDocker)"
+    },
+    "automation.operator_58e0bb2082b9b937": {
+      "sourceHash": "9acba320996bd9856a214baecb92261245e41d598ec28e70eea7cdfde141d6e9",
+      "message": "Foram encontradas sobras de propriedade da raiz, mas nenhuma delas bloqueia esta execução; continuando. O bloco acima lista-as."
+    },
+    "automation.operator_58ff80ccf6e0d414": {
+      "sourceHash": "f52fb2e5385154f34ecbb5d722c3113d0705d38568090c323a8e0944cf2c3d70",
+      "message": "Arquivo de resposta não encontrado: {answerFile}"
+    },
+    "automation.operator_5916ef3813bf8149": {
+      "sourceHash": "29a3e4f5dc57f85c6de024c4d52aa90d20dcdf37c1aba43163dc55aeade323d6",
+      "message": "KUBECTL: o kubectl não está instalado ou não está no PATH."
+    },
+    "automation.operator_5957b44c1fb2ab86": {
+      "sourceHash": "86a990f5997f1d130024577e7f1b25ba2d5f1f5cbf3f38491d2e8b82cd1fd7ef",
+      "message": "Yuruna.Component.Registry: Yuruna.CredentialProvider.psm1 não encontrado no {credentialProviderModulePath}; o login de registro componente-push será ignorado para cada registro."
+    },
+    "automation.operator_59d1126624ee215b": {
+      "sourceHash": "1ac69838625419ea0e8156ccc9730521a9db616bd22ec3816c73fde4f2b168ff",
+      "message": "pushCommand não pode ser nulo ou vazio no arquivo (tanto globalVariables quanto nível de componente): {componentsFile}"
+    },
+    "automation.operator_5af1f9a8e9d365d6": {
+      "sourceHash": "470c625e5efb3431338b9b005b2652458332bf3dd33bebe30d0acfbdd29ee565",
+      "message": "GPU : {name}"
+    },
+    "automation.operator_5b2ea4673a88ff6f": {
+      "sourceHash": "c82509195b3fc6df3e4d2be24acd4c14a5715a625c55139440aa42a38c710cc5",
+      "message": "yuruna resources [ProjectRoot] [ConfigSubfolder]\nLança recursos usando OpenTofu como helper."
+    },
+    "automation.operator_5b61d37259974d2f": {
+      "sourceHash": "78fcaf006a046382ff6ff92babc7037075e69e1749bd7c9a2abca838781bd6e8",
+      "message": "http_proxy é {plainProxyUrl}; buscando um pequeno corpo por origem do espelho de pacote através dele (revalidação forçada)."
+    },
+    "automation.operator_5b83af96edec0999": {
+      "sourceHash": "c74e765b015eadaf0fa58a1daec651e9761cb0f6387fd104f767089864a39194",
+      "message": "# # interfaces de {dom}"
+    },
+    "automation.operator_5b97d4a3f5ce357b": {
+      "sourceHash": "f817292fb0a0b9e990da6a7a36c12fac21bb03e465bed7ae3a312241c0dd8851",
+      "message": "KUBE: pod {ns}/{name} status: {status} (pronto {ready})"
+    },
+    "automation.operator_5ba0dbd55dfbc5f1": {
+      "sourceHash": "21b5e6bfab1adf5a0fa5416ac30b07ec1d471a7cc76cd1f4bf47009d500173a4",
+      "message": "(docker ps sonda cronometrado após 5s -- daemon provavelmente encravado)"
+    },
+    "automation.operator_5bb127d98fea6728": {
+      "sourceHash": "e1197fe62aea69f2a5b3e8332c6e3acb78cc14e7430495f115d70d734d0fa98f",
+      "message": "!! {label}: DeveTentar o predicado lançado ({message}); tratando a falha como reexperimentável"
+    },
+    "automation.operator_5bca1de1ae2456e7": {
+      "sourceHash": "e81d4b27fbf658d97aa9659fc1f5d1c7d7aacff34f62ef57d109bd64fd3443ba",
+      "message": "(symlink -> {join})"
+    },
+    "automation.operator_5c07f5289661e7e1": {
+      "sourceHash": "2c0a30e605ed9f94d2b1176203ce6a266a0bccee8060f5f315e8262766947752",
+      "message": "Para se juntar a outra máquina: leia o ladrilho token Lab no painel"
+    },
+    "automation.operator_5d063be800d28f8d": {
+      "sourceHash": "9653f1db75e9f5746ac9eca3051b9250a5858bb48e664888cab056c8580e2aee",
+      "message": "O endereço MAC '{macAddress}' é multicast (o primeiro bit do octeto é definido); um NIC não pode ser obtido a partir dele, então o DHCP nunca alugaria. Use um mesmo octeto (por exemplo, 02:...)."
+    },
+    "automation.operator_5dcf5d347e3917c0": {
+      "sourceHash": "6565d0bee33f3c6482d8bb7d0039e23ff48c2938c235759ebcbe2af59d9742fa",
+      "message": "locations.context não pode ser nulo ou vazio no arquivo: {workloadsFile}"
+    },
+    "automation.operator_5e0cc0356ca62c91": {
+      "sourceHash": "4ebb9e821e0dbcdddaea2680eb6dffd49669b9f8948ba469f914acef9e892119",
+      "message": "Heurística 1: estado de tofu sem liberação de leme"
+    },
+    "automation.operator_5e3e34e68522ecb2": {
+      "sourceHash": "a5f0583b2e8585f3ecfd4a80a420524059e28dedfef1df273c30a01145cd644e",
+      "message": "Nada mudou (-WhatIf)."
+    },
+    "automation.operator_5f419145bd02451c": {
+      "sourceHash": "8791251ff6c11b70892b5abacdc5390176d7da8025b72173492576e7ddf32485",
+      "message": "/var/log/installer/autoinstall-user-data (apenas metadados; credenciais de sementes omitidas)"
+    },
+    "automation.operator_5f4da68a8a0470cb": {
+      "sourceHash": "4640c613b790038ea0b743be3a799cc8370c6c6b76ca66607f716e5e7fb16817",
+      "message": "LINUX: dmesg mostra {count} OOM-killer event(s) -- a pressão da memória matou um processo."
+    },
+    "automation.operator_5fda31960d8c149a": {
+      "sourceHash": "0e39fe5cab891df38a97265090814eac03df21ee837d923406c75b828ec77b32",
+      "message": "df -P (sistemas de arquivos locais, formato POSIX 1K-block)",
+      "origin": "machine"
+    },
+    "automation.operator_60108482ffac31eb": {
+      "sourceHash": "b62e752e47950e67258a44f239828dde4f3c6f4e10381cd6d642fbbc8e4dbd7e",
+      "message": "-> Executar 'kubectl obter nós' manualmente para investigar."
+    },
+    "automation.operator_601b6a8a371d20bf": {
+      "sourceHash": "806131096ef548d69e191041d0468419e2c949fcba97547496dfed5611a24e3b",
+      "message": "NÃO concedido no {source} -- as falhas do DHCP convidado capturam nenhuma evidência do fio."
+    },
+    "automation.operator_6026e7f1ae4f2ef0": {
+      "sourceHash": "603dd8c7a96f07fe7541dd0226a67dd7aaa8f597a305a1fbedecdaa6c11b3cca",
+      "message": "Divergência de configuração: o namespace '{name}' está declarado em {file}, mas não existe no cluster. Verifique se a fase de cargas de trabalho o criou e se helm install / kubectl create namespace foi concluído com sucesso."
+    },
+    "automation.operator_6036ef007d775983": {
+      "sourceHash": "321f8609ddc3e8a4b8a4aadcc9e7677190c01dcee8b8c97873190a7e4391740d",
+      "message": "Disponível%: {usedPct}% utilizado (1 - MemAvailable/MemTotal)"
+    },
+    "automation.operator_60747ca0849cfbc6": {
+      "sourceHash": "8754b0abc676022b52d8d40df0c2434ae51074835095cc7d3b265b5e91b822b2",
+      "message": "Não foi possível determinar a plataforma de hospedeiro. Só são suportados o macOS (UTM), o Windows (Hyper-V) e o Linux (KVM/libvirt)."
+    },
+    "automation.operator_607a7ca5cfe89be1": {
+      "sourceHash": "85b6a9eb9bf31b8254825a3aad0532c8a7259dc8d938efe19e3a4e21762deb52",
+      "message": "Duplicar a seção '{currentKey}' em {overlayPath}: um cabeçalho repetido sobrescreveria silenciosamente a carga útil anterior."
+    },
+    "automation.operator_60bde44af83103ca": {
+      "sourceHash": "a0bd433f1a1e651d03892a7daad65a5adc17ca936a1c3058cf1eec66a9ea92fb",
+      "message": "VMs Hyper-V (se presentes)"
+    },
+    "automation.operator_60e4e2f2dbcc4366": {
+      "sourceHash": "28874279f1a8d9819e4be898f6224caabef40b9d4f913b5214e8fb921ff316bb",
+      "message": "Importar Test.HostContract + instalar powershell-yaml + PSScriptAnalyzer"
+    },
+    "automation.operator_6122beada92e6164": {
+      "sourceHash": "f5fe479ff26154b3cadc1acc6d3588dcbfb30f7344bfe53453956a838b353ae2",
+      "message": "PROVISÃO: {name} registra {label} parando em uma falha permanente na tentativa {attempt} de {maxAttempts} (rc={rc}) -- a causa foi classificada como não reexperimentável."
+    },
+    "automation.operator_622708460ec0912c": {
+      "sourceHash": "1d8481238d3d75e6f8d70ad8f596bc6c572b381999fa4e26d8a444d84a0451c9",
+      "message": "ifconfig (interfaces com IPv4)"
+    },
+    "automation.operator_6300fb1f8affd460": {
+      "sourceHash": "21a523eb0cee96f32dea1edb6327725c57688fde90dad86cee975667dbeea9c2",
+      "message": "Suas perguntas são feitas: a partir daqui só este script fala, e nada que ele começa pode perguntar."
+    },
+    "automation.operator_6335eb75973bfc19": {
+      "sourceHash": "bac92534a44fe340a2f3399b4f83a34325f9c7cf174e7c5eb3427bb546db8ef0",
+      "message": "a máquina yuruna está acessível. Hora do servidor: {time}"
+    },
+    "automation.operator_634f2762ed20d183": {
+      "sourceHash": "bf68b4394899a08c9add2281ee56aa64cb41dc4e519bdacbe446781bc43d70d3",
+      "message": "(ip - 4 neigh show retornado saída {lastExitCode}: {join})"
+    },
+    "automation.operator_63e3af676d098fb9": {
+      "sourceHash": "99698d7e2f456ef2a34de3b4187f5cea3fb7b2bab4b76639edb30f60cd509861",
+      "message": "/etc/hosts não tem nenhuma entrada de host yuruna -- somente URLs baseadas em IP funcionarão."
+    },
+    "automation.operator_63fd3d91f443af9b": {
+      "sourceHash": "c5d2484ccde63af541bac503032e543e1840a05018e331069bdb395dc55f7cd2",
+      "message": "NIC: {name} status={status} velocidade={linkSpeed}"
+    },
+    "automation.operator_641722ebda2acafc": {
+      "sourceHash": "d8a9754bb4bb1b306cfb6128fef68e188e10cef1f240a0c5b0adfd4ae6250dca",
+      "message": "(dmesg restrited -- rerun as root for kernel ring buffer)"
+    },
+    "automation.operator_64cf72692732e576": {
+      "sourceHash": "f806db2c8cac40216e4851a83b240ad2298bb295b0a84a3cabc5c357c4e2ff9b",
+      "message": "-- Recipientes a correr (todos) --"
+    },
+    "automation.operator_64dbb21dc24464dc": {
+      "sourceHash": "85eff8e767de22bd269e891c33d8f3d947141f43a9516de89f088a0d36afda2e",
+      "message": "Arquivo de saída de recursos: {resourcesOutputFile}"
+    },
+    "automation.operator_6530aabbb1b7a40a": {
+      "sourceHash": "7ef0fded8d3eb9908ea97b62b06b7f281aeaaff8f2dd553cc7e5561e2fa5d34a",
+      "message": "Pasta do projeto não encontrada ou ambígua: {projectRoot}"
+    },
+    "automation.operator_655a3cbad32833be": {
+      "sourceHash": "dd942a18973f67dd64d4639e7497e0d04674be1211b9874fc22eea2cb8925c3e",
+      "message": "Esta configuração precisa de sudo uma vez, agora, para:"
+    },
+    "automation.operator_657d36ac7fd4580a": {
+      "sourceHash": "4524262bdb841b2768dc1449126b76ab674f7238f82d58ccffa304198d9474c5",
+      "origin": "machine",
+      "message": "Certifique-se de que o serviço do hospedeiro está rodando no host primeiro:"
+    },
+    "automation.operator_659703929bd102c5": {
+      "sourceHash": "0ff5b6c9fda2cf51ce6aa408915823b5cf34384256fa01fd22b0e0cd0dcf155f",
+      "message": "O {nameUrl} falhou ({message}); o caminho nome->IP é quebrado embora o caminho IP funcione."
+    },
+    "automation.operator_6647068482edb16a": {
+      "sourceHash": "9ff722d7f465e1d42f7576659becbfd07c67f981b547b5942d7099550caa4a55",
+      "message": "(sem pastas de trabalho .yuruna/ sob {projectRoot} -- nenhum projeto foi implantado através do framework yuruna aqui ainda)"
+    },
+    "automation.operator_69144d64953b7a98": {
+      "sourceHash": "d8d3bb2b8fea4a340f2be8134ebe4b5220e3441baa4f96b3793459724845b75c",
+      "message": "EXITCODE: {lastExitCode} para o pré-processador: {executionCommand}"
+    },
+    "automation.operator_691593f6f5a4fa03": {
+      "sourceHash": "4d2fe3a946c97465ca124a3e1b8f4ffb897d15c7a0e5efc632a39a961787c85d",
+      "message": "tempo de análise sistematizada"
+    },
+    "automation.operator_69b9722682b44fc4": {
+      "sourceHash": "de2fbdc6480996fc185b1d13029fe51c4a001d415d35dac8ee042da167437708",
+      "message": "KUBE: pod {ns}/{name} tem o {restartCount} reinicia."
+    },
+    "automation.operator_69bcdce303eb8a3d": {
+      "sourceHash": "772da99aaa769225f75b8b586dfd14aa7638966518e7ace8cd9d9daceb679bca",
+      "message": "Não foi possível escrever o log de configuração ({message}); o resto desta execução é apenas para consoles."
+    },
+    "automation.operator_69ccbdc3edf66706": {
+      "sourceHash": "d7069438611c48e9d81c1c0092b2ac813205e81c7a5299672cdcddfc77ad359e",
+      "message": "Árvore de processo de corredor Yuruna (descendentes de inner.pid/runner.pid)"
+    },
+    "automation.operator_6a25d0419bde0a78": {
+      "sourceHash": "fa1a1dba759c75d428dc0d864d7fc09fdf8b94224eaed11527967fce6f77b91a",
+      "message": "docker stats --no-stream (contêineres em execução)"
+    },
+    "automation.operator_6adf8d997a5873b0": {
+      "sourceHash": "173fa7bc2f7a24a6e2cd0ec0bb95a58f4252c4828ed917222b0b7e346470a74a",
+      "message": "--- {healthUrl} (publicado pela cache) ---"
+    },
+    "automation.operator_6b1227d43bb8ae6b": {
+      "sourceHash": "6186f212e7b2ef11aae06380a89875300433ca61b17c917ea04f91a12a66cc38",
+      "message": "processos de entrada de kubectl (scan de máquina)"
+    },
+    "automation.operator_6b21049f8cccfe28": {
+      "sourceHash": "956d1b12b8d5b2713feebe80b6d37f7cc7b785b189c48b95cc31fb691fd07517",
+      "message": "CLUSTER: Um ou mais nós não estão em estado Pronto:"
+    },
+    "automation.operator_6ba42815e2c0ef04": {
+      "sourceHash": "633590f7ff7bbb7ee37d6f24b277d35a5f67acdabcb7c54daa44447928b35299",
+      "message": "(sem arquivos *.log)"
+    },
+    "automation.operator_6bb2b40cf71cf7e1": {
+      "sourceHash": "dd141df867e7f72c146b2ccaf5d22f1a97e85a0bb27208f832c104b079fe7cc9",
+      "message": "Tempo limite da sonda (as imagens da doca não voltaram dentro de 5s)."
+    },
+    "automation.operator_6d8cf5a6c9945be5": {
+      "sourceHash": "f750466ab3502da4f221be3b7b41ce8903e3ca7f8ebe42aab765582b53f58cd1",
+      "message": "(nvidia-smi não presente; usando o backback da plataforma)"
+    },
+    "automation.operator_6ddddbd8ec8625e1": {
+      "sourceHash": "5f33b7d116edb192d62623361d59e42974dd34c02e2ee72775e6bd27eae8e932",
+      "message": "sonda de compilação:"
+    },
+    "automation.operator_6e7a5d7d1bd2a516": {
+      "sourceHash": "e9cbf5e450a323f1693b67a036cab5bc546bcad7f8f90210f10a082ff1e80eb2",
+      "message": "(egresso do proxy {proxyHost}:{proxyPort} inatingível: {gateMsg} -- skipping endpoint sondas)"
+    },
+    "automation.operator_6f0c94761254ca79": {
+      "sourceHash": "887d53df28d61e16d5ec920966080b4a89dbe015cc10f1b34b44dd86708450d2",
+      "message": "Origem do espelho de pacotes (direct -- sem http_proxy no env)"
+    },
+    "automation.operator_6f2d0aef178bf1b3": {
+      "sourceHash": "34f2b52336100ca3f0b076a82bd5b70f4463fe64b3d0c35af46f6edb2eb984e3",
+      "message": "(sem erros na última hora)"
+    },
+    "automation.operator_6fc61f0366ccc45e": {
+      "sourceHash": "5f69ea3ebc8122eae78f6e2c63bfbf443ff04b0310dca13f9f37b7e8574f8de3",
+      "message": "{canaryTag} FAILED após {elapsedMilliseconds} ms (cap {registryCapSec}s): {message}"
+    },
+    "automation.operator_6fd9ccb12f673bfb": {
+      "sourceHash": "d065d66b93e5db98b5e811124e282703f65b5778d5176e7cd74f0c9a125c0ee4",
+      "message": "Bloqueado (algo que eles precisam não teve sucesso):"
+    },
+    "automation.operator_7062ead52be3e83c": {
+      "sourceHash": "e01284424cf624ab8d686811722191ae10c7131013d44998fced850e9bfebb6c",
+      "message": "{t} SKIPPED (orçamento de sonda compartilhado de 10s esgotado por barracas anteriores)"
+    },
+    "automation.operator_70a25bee43fda5e2": {
+      "sourceHash": "a1dd0463a139a3b2069664ff21c9dc798b06bd4529af6c0a5aed7d52ca2607f4",
+      "message": "tofu output -json devolveu {} para o recurso '{resourceName}' -- a aplicação foi bem-sucedida, mas todos os blocos de saída avaliados para vazio. O provisionador null_resource sob {templateFolder} quase certamente falhou silenciosamente (sem código de saída, Verifique o {tofuLogFile} e os scripts do fornecedor em {templateFolder}."
+    },
+    "automation.operator_70b856c7f2d86801": {
+      "sourceHash": "7ac4168d769528f07283401f15ce8374d5892ab8d938fd86181297acc5c59a98",
+      "message": "Contexto atual"
+    },
+    "automation.operator_712c78ee18789584": {
+      "sourceHash": "2fec8b17f36f62a42f0348e3bca5336aba764377692bd4f8f502ee195de04256",
+      "message": "O retrocesso do leme falhou (saída {rollbackExit}); recuando para desinstalar --no-hooks."
+    },
+    "automation.operator_719107a91a9041cd": {
+      "sourceHash": "e37121e4121501eeb6834640740ef1d8c0a1e24c4a60133d552e001bd2356272",
+      "message": "(dmesg retornou saída {dmesgExit}; kernel.dmesg_restrict pode ser 1 -- rerun como root para o buffer de anel do kernel)"
+    },
+    "automation.operator_71acf9bf9963db93": {
+      "sourceHash": "2539924cd0434dd0e0014e47b81e2ec0375303e8970d07cc647b711587d41bf8",
+      "message": "Soquetes de escuta (ss -tuln, primeiras 200 linhas)"
+    },
+    "automation.operator_71e456ef5ba1bbde": {
+      "sourceHash": "6f6f7cd234fded84fe1d971f58f19fada4dac7464a7fe1a260ee30adc41dac0c",
+      "message": "(Get-CimInstance Win32_Process falhou: {message})"
+    },
+    "automation.operator_726f2fd533779220": {
+      "sourceHash": "c061db52028d2350a62091b56690b5a8bdaf2c8cad7c3caa68470f91e5aaaaba",
+      "message": "(helm not in PATH -- as cargas de trabalho baseadas em gráficos não serão implantadas)"
+    },
+    "automation.operator_72c1075973a89231": {
+      "sourceHash": "905578efb5ea4e2bc0d85a1b330e8526319cd218429b88f61015899d7a9b9c89",
+      "message": "Observação de diagnóstico: há {tfStateCount} arquivo(s) tofu.tfstate, mas o helm não tem releases em nenhum namespace. A fase de cargas de trabalho pode ter sido ignorada ou terminado com código 0 sem chamar Deploy-Workload. Verifique os arquivos helm.stderr.log acima e as últimas linhas do script que chama essa fase."
+    },
+    "automation.operator_72e28a58e0301f9b": {
+      "sourceHash": "45f7590b5018d42f52824b4222f745f280c2252c643b44eaf55faf98faaff2f2",
+      "message": "-> Implementações de gráficos não podem ser executadas sem ele."
+    },
+    "automation.operator_72e2cb646e4c4115": {
+      "sourceHash": "42642f692975c252a58c1bb6f6822f0a3b9a42a6dd8afc08023241cc6b8c02bd",
+      "message": "NETWORK: tcpdump não possui CAP_NET_RAW, então um convidado que não consegue obter uma locação DHCP não deixa nenhuma evidência de fio. Conceda-a: sudo setcap cap_net_raw,cap_net_admin=eip $(command -v tcpdump)"
+    },
+    "automation.operator_7381c2ff7b092be4": {
+      "sourceHash": "2f1c5a155be541119903144886a0542ba36e49d611d87c8b20c78c6f9cb25bdc",
+      "message": "Nenhum http_proxy está definido, então estes vão diretamente. Os convidados obtêm os mesmos objetos através do proxy de cache; uma falha direta aqui significa a origem em si, não a cache."
+    },
+    "automation.operator_748e4216448e7f0d": {
+      "sourceHash": "fd0083dce1cedc0a5b56fd1f42b57c55eed0f95f013b96b8c54b08cc48e088e6",
+      "message": "Painel de máquinas Yuruna: http://{proxyIp}:3000{path}"
+    },
+    "automation.operator_74cd64678d9ced5d": {
+      "sourceHash": "d42ecfd13ee8bfe6c488f820807e38dc219a0e3848bb1d27a3cd2fc12d4b7718",
+      "origin": "machine",
+      "message": "O serviço do hospedeiro não é acessível. A correção suportada é reconstruir"
+    },
+    "automation.operator_74de2e28a089729b": {
+      "sourceHash": "f4884058b575454d51de61be06bdaa670ecda755915dd4b12eb82a4183c14db9",
+      "message": "libvirt guest networks (folhas, pontes, dnsmasq)"
+    },
+    "automation.operator_7547f4a3d66ac1fb": {
+      "sourceHash": "0feadfd42ff5135b09a2745277cee847afb9c22de68f48e49770dfc8105b3ea0",
+      "message": "REGISTRO: a própria sonda manifesto do cache não obteve resposta dentro de {probeCap}s enquanto /v2/ liveness permanece saudável. A imagem puxa resolver um manifesto primeiro, então eles falham aqui, mesmo que cada verificação de acessibilidade passe."
+    },
+    "automation.operator_7564908a891ca5fd": {
+      "sourceHash": "7055397ad410d27d0a239c917067e2e0118945b4b6a73346bb1b8aa6402c2249",
+      "message": "O serviço VMs sozinho quer sobre {resident} em um host com {hostMemoryMb} -- {remaining} mais do que ele tem"
+    },
+    "automation.operator_75654a06afaa3cf5": {
+      "sourceHash": "754605f391d6495e0ff2cfad6d9e789bb1592dd39963a2f58148a3b9b876aa92",
+      "message": "KUBE: versão do servidor indisponível -- cluster pode não ser acessível."
+    },
+    "automation.operator_75f1073141152b04": {
+      "sourceHash": "e029072d1036fa568b37aee08c1eebccfe6965dba9c486196c4f2804aedf65cb",
+      "message": "Versão Yuruna: {yurunaVersion} - {yurunaOrigin}"
+    },
+    "automation.operator_76bd42e13cff8e8c": {
+      "sourceHash": "3a5dc2cbc7efa1877d41e24ac4a9ac2034412e6d1ee5e68074bc3a7bfb558a75",
+      "message": "Versão do projeto: (não encontrado em {projectVerFile})"
+    },
+    "automation.operator_7734067755bb03df": {
+      "sourceHash": "35e5748bae2991da3dec288c844f4c00796bda4bbf25a98ec7d8831d2bd6bac6",
+      "message": "REGISTRY: a cache respondeu a uma solicitação manifesta no {elapsedMilliseconds} ms (liveness {a} ms). Um tempo de execução do contêiner desiste de uma tração cujos cabeçalhos de resposta não chegaram em aproximadamente 30s, então uma cache neste estado falhas puxa ao passar cada verificação de vida."
+    },
+    "automation.operator_7756a95f3b0dc2f6": {
+      "sourceHash": "b9ba5e8eabe833e6802598ddb66519f6f58ae752212172ec2772d73bb833a109",
+      "message": "Controlador de armazenamento: {driver}"
+    },
+    "automation.operator_77a6787d5a9b9be1": {
+      "sourceHash": "4b268dcce12e49f439d6b347b284c0b58cd18d87afd6d550fc62e6d40b9329b0",
+      "message": "(/opt/cni/bin/ existe mas está vazio)"
+    },
+    "automation.operator_77bedab7a23f0549": {
+      "sourceHash": "dac567bcd76e182384da820cabe64c0a776397e4bb53dd8dc6addb597d2e71cd",
+      "message": "NETWORK: A resolução DNS de 'one.one.one.one' falhou -- verifica a configuração do resolvedor."
+    },
+    "automation.operator_77e3426b7eb34748": {
+      "sourceHash": "5b15b7cc40cda2fc20014f3433b8312db58ba20e90f8ca3d97407812899590a1",
+      "message": "A memória VM do serviço não foi verificada: {missing}.{floorNote}"
+    },
+    "automation.operator_77efb8119a26e1df": {
+      "sourceHash": "b76035ccb7ed56097cb414e1c8f4ef1a975403acb11111bd4c290b1ee4efeae0",
+      "message": "O arquivo base '{basePath}' âncoras YURUNA OVERLAY {key} mas sobreposição '{overlayPath}' não define esta seção."
+    },
+    "automation.operator_77fd267fe41256a8": {
+      "sourceHash": "6ef8c60945861b3dd31e341360833e15b55ab527b2799bdeb21048e6c225cc6f",
+      "message": "Sistemas operacionais : {operatingSystem}"
+    },
+    "automation.operator_7828c795bc84626b": {
+      "sourceHash": "b2485be2ad0a310c8d206aad421962fe0cc8922a39b767e49c6958bbbd0e4bea",
+      "message": "Set-ExpandedResourcesOutput: '{resourceKey}' não é uma folha { valor: ... }; usando seu valor bruto. Verifique a forma resources.output.yml se inesperada."
+    },
+    "automation.operator_78d2e6388bf62f89": {
+      "sourceHash": "73d5c022aecb2e269fe996d3a3df2fd09b2fb89170f698e8b0e6e885f72ff70e",
+      "message": "(o Kubectl não pôde listar as imagens da página; não foi possível cruzar o catálogo de registro)"
+    },
+    "automation.operator_796c5d30f7816aa9": {
+      "sourceHash": "5f876ee7b3b0c9dcf245b9b0ae05dd2ff0ed99460927c6823e2357893a82eaf6",
+      "message": "EXITCODE: {toolExit} para: {expression}"
+    },
+    "automation.operator_79fc4de78443f4b1": {
+      "sourceHash": "3c9d4bf8a006839d1df482d49e22a2b4c768a435d992b65b99dad707df9627f5",
+      "message": "Veredito: {verdict}"
+    },
+    "automation.operator_7a8a2cc13729acb4": {
+      "sourceHash": "f8cc349c62c78736c7cc0379c6006e92cfe171c1730e88199da4cfeba3ab0f5e",
+      "message": "Autenticação docker-generic: definir YURUNA_REGISTRY_USERNAME e YURUNA_REGISTRY_PASSWORD env vars para habilitar o login para '{registryHost}'."
+    },
+    "automation.operator_7b7b0576c0414d06": {
+      "sourceHash": "5e77317bb234cdc5d671daea22ff287eb1853b8b6961a680b258f2ffa9731a53",
+      "message": "({suppressed} de entradas de erro {entryCount} são as próprias pesquisas deste arnês -- não contadas como um problema)"
+    },
+    "automation.operator_7cbd86bd81900553": {
+      "sourceHash": "ab9384233373200999d5c163e442beafc06f7bce260e925deca42603b926f6b1",
+      "message": "Não foi possível verificar a(s) dependência(s) do {failCount} (veja a coluna Detalhe)."
+    },
+    "automation.operator_7cf438f650a43df4": {
+      "sourceHash": "8a1e73bf042d90e3a6437ee4d80fd700b896f1b68abbc7d92a9d4c9f9c2e9b39",
+      "message": "Comutadores virtuais Hyper-V"
+    },
+    "automation.operator_7d384e5a632109dd": {
+      "sourceHash": "27aeb11d5f1107cd8d832207f34b00320e95249f7260d605ef33cdbbca18dc97",
+      "message": "(nenhum diretório de projeto em {candidate} -- as verificações de implantação serão ignoradas)"
+    },
+    "automation.operator_7f64bfad9ab853d4": {
+      "sourceHash": "298c864a006fb7b7b5f8acac39859d14bc33a4e68f4b3704d7b416242bd3d325",
+      "message": "Autenticação docker-generic: 'docker' CLI não no PATH."
+    },
+    "automation.operator_7fcfb4c365b13187": {
+      "sourceHash": "6d0bde9ab3200ce4a82c58bcb7cbb55a82cf5e02d6fde8ead3acdca606656232",
+      "message": "Tampão de anel de Kernel (dmesg -- precisa de root; caso contrário, mostra o log do sudo)"
+    },
+    "automation.operator_800be59d158c392f": {
+      "sourceHash": "5a344ba18fb4b5fc91a5e3dcd57abe396066f250e375acb9550da6a9d8e43eaa",
+      "message": "Implantações (todos os espaços de nomes)"
+    },
+    "automation.operator_801a366c249222a2": {
+      "sourceHash": "08c2d8045772d673acf91299e21c204e5aacd6376b0fa24a841e2ec0d88996ef",
+      "message": "Configuração CNI (/etc/cni/net.d/)"
+    },
+    "automation.operator_80503e4a3d349cc5": {
+      "sourceHash": "ec7c44d5d3148f4ab181c48cfbd92599082f4098146861c2b792e438195668f3",
+      "origin": "machine",
+      "message": "/etc/hosts mapeia yuruna-host para {mappedIp} (correspondências YURUNA_HOST_SERVICE_IP)."
+    },
+    "automation.operator_806ec1c40ae4b734": {
+      "sourceHash": "7619a2be83d45d7eb33183b09c7bb518d1b3edf27f8887c6b1707e2340b52a15",
+      "message": "DOCKER: daemon não acessível (a informação do doca foi mal-sucedida)."
+    },
+    "automation.operator_80a91c7136b5ea24": {
+      "sourceHash": "083fb370a70cacd62c489e4b42946d413dbbe1a6f2e42d20ae2e1091e44eb5bc",
+      "message": "{setting}: AC {acText} / DC {dcText}"
+    },
+    "automation.operator_80b291736892294d": {
+      "sourceHash": "d93b4efe792fb814f378e7a3424b1c2dddbd902e172b943d5084b59ed3801c77",
+      "message": "... ({count} linhas médias omitidas) ..."
+    },
+    "automation.operator_81c43d658d161aa5": {
+      "sourceHash": "0c14408f129ac022d5e6b2c2c1b11282c639b28176f18b2441c31ba90df0daa0",
+      "message": "-> Se usar o Docker Desktop, habilite o Kubernetes nas configurações do Docker Desktop."
+    },
+    "automation.operator_825b1a81c52b4a7a": {
+      "sourceHash": "0080deea12630429e2d613eb9abad33d3a5125e8542a96296f97a53be880f38f",
+      "message": "EVENTOS: Registros de erro do {realCount} Journalctl na última hora."
+    },
+    "automation.operator_82bcd42076e94095": {
+      "sourceHash": "9573f69c84d660a17fb801f99ecd0887f3a4897f5fa496a38fb5c2e4273a011a",
+      "message": "Plataforma de hospedeiro: {hostPlatform}"
+    },
+    "automation.operator_82c987150223392e": {
+      "sourceHash": "dcf4ba022322ee1b8bf119a457d181aee2ccbff12b60bf4bea9fbaa16acad5bf",
+      "message": "O Docker não está em execução ou não é saudável."
+    },
+    "automation.operator_83e94a134a825b6e": {
+      "sourceHash": "3e5e5d1b0d5e6b883b268c639bc1c73b82e4062f527bc664e9c913b0474bb40e",
+      "origin": "machine",
+      "message": "YURUNA_HOST_SERVICE_PORT faltando ou vazio no {hostEnvFile}"
+    },
+    "automation.operator_842502c243d9b6fe": {
+      "sourceHash": "f1c49f899042f126afd9a782b929b2a2ee90c32d5afb77c16feb5e800b7354cf",
+      "message": "Grátis : {free}"
+    },
+    "automation.operator_8447eca0c0a9d73f": {
+      "sourceHash": "ea83f0eeedc28d4063c240f1eedef22d4b282c79c101cdaeaeac24b811de5fef",
+      "message": "Versões de dependência do {versionsFile}"
+    },
+    "automation.operator_844deaf41917277b": {
+      "sourceHash": "f077f81b2c1e573c5e2fbf4048f9a13710ee1851748bd2abe8dcf5070a4f5f5e",
+      "message": "Arquivo de resposta {answerFile} não tem seções; deve ser um mapeamento YAML com configuração: e chaves de armazenamento."
+    },
+    "automation.operator_8673902ca1f57300": {
+      "sourceHash": "b5d30ae50af80cc5379db56e5d54eb3e231af084672d4a11ed8dca526a8e9195",
+      "message": "Recurso sem nome no arquivo: {resourcesFile}"
+    },
+    "automation.operator_86af45ab06fb8dac": {
+      "sourceHash": "69014ecd6448415c346f12ecb814c2e2d361cd0eaadd65f4f88af99e99f3c340",
+      "message": "system_profiler SPDisplaysDataType (truncado)"
+    },
+    "automation.operator_86ef52add548f1a6": {
+      "sourceHash": "fb5729a86f170275283b3461fe40d879bb506956b1c673c86b703d3d8252dc4d",
+      "message": "Corrigir {answerFile} e executar novamente."
+    },
+    "automation.operator_87bad0326d09536b": {
+      "sourceHash": "7671484ab6e48bc5cda54c52056dec8241e2012c3f590e8e3c1653b37db86192",
+      "message": "(sem regras comunicadas, nem texto de erro)"
+    },
+    "automation.operator_87bba5430b63c2ef": {
+      "sourceHash": "cc36922d2b69dd7898a8b767924763007fa0722eb0f53e705a455d8e218784d2",
+      "message": "HELM: o leme está ausente, ou está presente, mas não executável (um binário corrompido ou de comprimento zero)."
+    },
+    "automation.operator_87fbc44e5784e7ea": {
+      "sourceHash": "d01f09e7c700a5678f284a533df348f5284c84209c02e71f44e897f30d02ae4a",
+      "message": "Relógio máximo : {maxClockSpeed} MHz"
+    },
+    "automation.operator_8833009c9a699b81": {
+      "sourceHash": "c8e033ceff3756435f8091330e882a40c67670954a3232d5e97a1af9a049c6d5",
+      "message": "(arquivos {filesScanned} digitalizados, {filesSkipped} ignorados, {totalMatches} linhas correspondentes, {linesFiltered} filtrados pela lista negativa)"
+    },
+    "automation.operator_883c24367a7311b4": {
+      "sourceHash": "32f02c235c44bcf06b1bce67ab034a250ed334fd9ac1c1b253f03f415515ad84",
+      "message": "(dacker info probe cronometrado após 5s -- daemon provavelmente encravado)"
+    },
+    "automation.operator_88570e5c6483f2df": {
+      "sourceHash": "a829ea62d93dff1469f8b496301d0e40a6f2372b77134424d217e2b871d11784",
+      "message": "(Jornalctl não disponível)"
+    },
+    "automation.operator_886762e8e63ddc51": {
+      "sourceHash": "5f0723e60fd41acf5c6342f94a78974d51b83eb0f23dec66c95e8bbb3a27283a",
+      "message": "(Get-VMSwitch não disponível -- Ferramentas de gerenciamento Hyper-V não instaladas)"
+    },
+    "automation.operator_886b6f5d510a69fb": {
+      "sourceHash": "e3ca9188f6effb8b933b60aadf55978c04f3f153527b3ce7f46896b2009da2b8",
+      "message": "Não encontrado pasta global: {templateGlobalFolder}"
+    },
+    "automation.operator_886f4b1b1e46bc84": {
+      "sourceHash": "5e2200398c00679179701e83a07e3c0ad5438c4132c97435d40412693acafa86",
+      "message": "O egresso passa por {proxyHost}:{proxyPort} ({proxyUrl}); reportando viagem de volta via HTTP CONNECT."
+    },
+    "automation.operator_88d94868c16da4b7": {
+      "sourceHash": "97aeabf603de8a25dd9598b89877490e7be6f496638ff12d461e98b9f2f2a3c1",
+      "message": "O contexto de origem do K8S não foi encontrado: {sourceContext}\n"
+    },
+    "automation.operator_890c2539295306b9": {
+      "sourceHash": "c96e4f87fd925a1b136a4bbde897f2f49d62c857fccf940a3775b22074c0b8f7",
+      "message": "Tempo de funcionamento : {totalHours} horas"
+    },
+    "automation.operator_892002ebf63081aa": {
+      "sourceHash": "939eb33ade3c088f79b6b077edbcac96364c9bbd8b5ef0ae258296af6e08e185",
+      "message": "repo de registro '{repo}' -- referenciado por {count} container(s)"
+    },
+    "automation.operator_8aa84a9f7af375bd": {
+      "sourceHash": "2436a4587cf754bdb9f2199d73be4834bf2a173049de53c3c7f7d83ebf0f086d",
+      "message": "SWIFT: swiftc não pode produzir um binário -- o caminho rápido Vision OCR está em baixo (ocr_vision_slowpath). Correção usual: reinstalar as Ferramentas de Linha de Comando (xcode-select --install) ou repontá-las (sudo xcode-select -s <developer dir>)."
+    },
+    "automation.operator_8b1cc72a282b2b00": {
+      "sourceHash": "fd8d2d20fba0fc1e5fe2b0d9433acfbc35166ba40fed3e252293c1b8cebb26be",
+      "message": "{v2} HTTP 200 em {livenessMs} ms"
+    },
+    "automation.operator_8b61ddee871d0168": {
+      "sourceHash": "7a45f0526cde248b512f74bc5c13cca4eeddb70d161f3dad132af417240b9d90",
+      "message": "NETWORK: proxy de saída {proxyHost}:{proxyPort} inatingível ({gateMsg})."
+    },
+    "automation.operator_8b8f2d24872ecf9a": {
+      "sourceHash": "91c0544e2ca9d99e24a3b21dd88c05cd1c89dc2a0f180675fba18c3b7ada7b9d",
+      "message": "Sobreposição do arquivo não encontrado: {overlayPath}"
+    },
+    "automation.operator_8c7476793d8974ca": {
+      "sourceHash": "c01b5ddd949343cb74b5e772a90ec597db9f3790b1fdc2c95cc8a6887f246552",
+      "message": "(no /etc/cni/net.d -- Kubernetes não configurado aqui)"
+    },
+    "automation.operator_8cc3b54d17ecd066": {
+      "sourceHash": "036463e5daf8fe0e88d29acf09d742ac262d21391fb3dc06911a10a4419a2396",
+      "message": "yuruna workloads [ProjectRoot] [ConfigSubfolder]\nCarregar cargas de trabalho usando o Helm como ajudante."
+    },
+    "automation.operator_8deabd038eb2770d": {
+      "sourceHash": "264654c30e7afaf4dc9184d53337cd17c5890afe0857a9807ac6365b3ea7c286",
+      "message": "CLUSTER: Nenhum nó pronto relatado."
+    },
+    "automation.operator_8e17815082cb03cd": {
+      "sourceHash": "4c387d5a16b441426d84199780d772515c17bada1e067f919b36f279ed2d27b2",
+      "message": "-- Inicializando: {resourceName} do modelo {templateFolder}"
+    },
+    "automation.operator_8e214cf40db4bf91": {
+      "sourceHash": "35520d53260aad1b6068a449ff424636cad623d22fceea6a65bb9ca89c044c67",
+      "message": "DOCKER: tempo limite da sonda (dacker info --format json não retornou dentro de 5s)."
+    },
+    "automation.operator_8e387ee6ac99f4e6": {
+      "sourceHash": "766922cd1d31e198557249bfdb2c9bee58906dfea78d59a0e72ff5eeed61a60e",
+      "message": "Origem do espelho de pacotes (rota http_proxy GET/cache)"
+    },
+    "automation.operator_8e9c512867ac6ba2": {
+      "sourceHash": "5719378764f1b0067d00e29c646494de024078903b134cf4082090ece15e0947",
+      "message": "(analisar sistema não em PATH)"
+    },
+    "automation.operator_8ea0ca42f7ecc9f7": {
+      "sourceHash": "a31ebd83346361e7ed1bf358326662f7036d8716a2f9618b5e0d18b9c0a28607",
+      "message": "MUDANÇA <iface> : {count}"
+    },
+    "automation.operator_8f5850e67eb6453e": {
+      "sourceHash": "daa3b51229ada406cd619313deaf80a93cb3cf01c379f34a95ae3444ca462a3d",
+      "message": "versão do kubectl"
+    },
+    "automation.operator_8fbc9fb190730004": {
+      "sourceHash": "cfb6dcac3f52346c7c799d996d5d008adc0d86fe832abbd3a6fdd969d463e34a",
+      "message": "Não foi possível abrir o log de configuração no {target} ({message}); esta execução é apenas para console."
+    },
+    "automation.operator_906db62350cd0764": {
+      "sourceHash": "58ce438d6e354cd5899b76559402a633e9610db6171dbf742e5600690d46e3c9",
+      "message": "(A informação do BIOS está disponível apenas através do Get-ComputerInfo no Windows.)"
+    },
+    "automation.operator_90d269f47f52341e": {
+      "sourceHash": "256c19ac0de93f0cade6266e73d454723bf7f941213b3079a4998d386ca6e2cd",
+      "message": "Versão do Yuruna: (não encontrado em {yurunaVerFile})"
+    },
+    "automation.operator_90f26461d4a00353": {
+      "sourceHash": "966e3e865d4c93d7104f6acd043159a2f0d8a0ea8adf3322fb699b80bcf55e74",
+      "message": "O destruição do OpenTofu falhou (sair do {destroyExit}) para o {resourceName}; preservar o {workFolder} para tentar novamente"
+    },
+    "automation.operator_912a7349029915c6": {
+      "sourceHash": "31e87cdb5b83965a948d7bb186e3db1181f288dc56cc994ab865385d520d6f2b",
+      "message": "Nada nesta execução pode ser ignorado -- o proxy de cache é o que cada instalação de convidado passa."
+    },
+    "automation.operator_91db0522b1d981fb": {
+      "sourceHash": "a1000b15a4117227bb1bbac0cc53e33fd5f55f999bf6b56b802df479e6179802",
+      "message": "networkctl status --all"
+    },
+    "automation.operator_926bc2ef75b29511": {
+      "sourceHash": "9e7f979dca0de406743012ebcd6986b9a888b75818e6bdc52fa0a5a485712fc1",
+      "message": "Diagnóstico completo."
+    },
+    "automation.operator_92b000bbc8fbfa86": {
+      "sourceHash": "37fd827a67bd3a3a5e1e5ee974fae67386876487ea9bc5433be452dddb7f1b93",
+      "message": "comando docker não encontrado no PATH (ou presente, mas não executável)."
+    },
+    "automation.operator_92cf51282b025cb1": {
+      "sourceHash": "40032b0c125148011568a9604486d05ebdda54e72c0a575f352106700b170b62",
+      "message": "Este convidado não tem a configuração do host yuruna."
+    },
+    "automation.operator_92d670bc7925ddf3": {
+      "sourceHash": "6fab8a681e6fc675a2c7a454d7d83a1e543ca53978ad7344a9fd9e5768cbb1db",
+      "message": "Falha na descarga do apt-config: {message}"
+    },
+    "automation.operator_92e7c51c10f09b59": {
+      "sourceHash": "111732891020a455082d1415f8889263335ad9470894629e49fca2dfab0044d5",
+      "message": "INSTALL: Curtin viu pelo menos {count} retry/timeout/connection-error lines -- proxy ou mirror era lento/inalcançável; verifique o bloco apt em autoinstall-user-data."
+    },
+    "automation.operator_9378f57b64553a05": {
+      "sourceHash": "c8f62f0e0cbc97f4e52dc1171999302004a1e0d549ebdbd7db7107e8924c0b7f",
+      "message": "Modelo : {model}"
+    },
+    "automation.operator_93f5be3ae63d7cac": {
+      "sourceHash": "76957a00b7480464bce22d0b70f5ff3e007ef07467af499c4b3d083aca70ad8d",
+      "message": "voltar para https://raw.githubusercontent.com/alissonsol/yuruna/... -- ou seja,"
+    },
+    "automation.operator_93fe53da38102f00": {
+      "sourceHash": "e1255e35652290706af5760bcae8c6c6fb7b86d497c5beb01c7fa50d0f2f5c1d",
+      "message": "memória: {committed} autorizado, o host tem {hostMemoryMb} -- {remaining} curto"
+    },
+    "automation.operator_94449206290537fc": {
+      "sourceHash": "9875695c744b158db6d1c62d2a997816d129b84c4d777194cd309a73be94df80",
+      "message": "(tabelos não em PATH)"
+    },
+    "automation.operator_94793b409f5adbb8": {
+      "sourceHash": "625821d78f0b2deb7b3c5ff16728d5ba90f747b1a7f3bf93c402c20226501bea",
+      "message": "(no /var/log/yuruna -- guest update.sh não foi executado, ou seu wrapper pwsh_retry foi ignorado)"
+    },
+    "automation.operator_94cff3770e209f03": {
+      "sourceHash": "b5efad4b7dfdc19fd24308363258e77f8f8888d421149dab0c94f0dc50ca0c35",
+      "message": "Heuristic 3: cluster Pronto, mas sem pods de espaço de usuário"
+    },
+    "automation.operator_9504b598bf631fce": {
+      "sourceHash": "8e303c300b293413f94fd45d3be342018af0ff323010dd79d59e7d199affee56",
+      "message": "REGISTRO: o cache pull-through no {registryBase} não respondeu /v2/ -- os convidados puxam apenas dele, então cada imagem puxada nesta máquina falha até que ela volte."
+    },
+    "automation.operator_951861044b696fe1": {
+      "sourceHash": "5d83958b68b6e3f9482bd0b5f7d044c65a53c78509bab9c5b7c1dc2445953154",
+      "message": "O endereço MAC '{macAddress}' não tem o conjunto de bits administrado localmente (primeiro octeto 0x02); pode colidir com hardware real na LAN. Considere um primeiro octeto como 02, 06, 0A ou 0E."
+    },
+    "automation.operator_95b70a8cbc67dfd3": {
+      "sourceHash": "47e4005d96b6f2f3c5e45d06d0e8b5af8f70e304b0ef31b53e554d63090f3d7e",
+      "message": "Para habilitar a comunicação VM de serviço, permita o tráfego para sua subrede de rede local."
+    },
+    "automation.operator_95bd2668cfa67b2b": {
+      "sourceHash": "7010b26b25d8f14891e3c473eb0cd12eb1ac8243bc3e06059ea1bdf330ae1dca",
+      "message": "Processamento de configuração:"
+    },
+    "automation.operator_966e9d1dffe3cee1": {
+      "sourceHash": "c45eb79ae892573c5fd608e41d42e4e29ef9f161bba359a873707542e879f3ae",
+      "message": "({tool} sonda cronometrada após {timeoutSeconds}s -- daemon provavelmente encravado)"
+    },
+    "automation.operator_9676f7771566a233": {
+      "sourceHash": "44af41f4dce249dd2f0c1b1e3d824e2f6216819ce7bf1b4ea4d52eaf5090e73f",
+      "message": "Todas as operações de VM Hyper-V exigem."
+    },
+    "automation.operator_96ad56a16e901bb7": {
+      "sourceHash": "072cfa92aab74bbc8399c2c6cf4bcd804a499ebad42d1014cd1c44eb45d3dbe9",
+      "message": "(... {count} mais entradas omitidas)"
+    },
+    "automation.operator_96f6823edc565c32": {
+      "sourceHash": "de9b01da5ba4023c455496f83aad5b602c6a9ec5e855a39442a9e5bcb57d778b",
+      "message": "(ss não disponível -- install iproute2)"
+    },
+    "automation.operator_97598358f835a356": {
+      "sourceHash": "c56f7a8ae39cb75b78cbde219c40435248581323fea9a7acaf2d4187e1b55c29",
+      "message": "Serviços (todos os espaços de nomes)"
+    },
+    "automation.operator_977327e4a8e5b75a": {
+      "sourceHash": "3553cc5db3fa5b468152e14a49ee0cd373892eaa50fcb73f719f98e01f0e2fc7",
+      "message": "(mesma página por endereço, se o nome parar de resolver: http://{proxyIp}:3000{path})"
+    },
+    "automation.operator_97aa0bbd89aefd9a": {
+      "sourceHash": "c29be986b3993006af7895ec925301cdc2e61fbe2045e43c2469bdb03b8e7026",
+      "message": "{lastWriteTime} {length} {rel}"
+    },
+    "automation.operator_990b0100f26b0d55": {
+      "sourceHash": "16170092ef7a101b714c84ce460cdc193c6ad28c167a7a7acf2229a2ef8b019e",
+      "message": "Mover para um NAS mais tarde é uma repetição da etapa de armazenamento, não uma reconstrução."
+    },
+    "automation.operator_9911832dfc6a1a02": {
+      "sourceHash": "223032901ac9af1cd8b824a4f01fa624afbaebe5055599f699fdd6500e009bed",
+      "message": "(o diretório existe mas está vazio -- nenhuma acção pwsh_retry foi executada ainda)"
+    },
+    "automation.operator_9928c4ddab42f536": {
+      "sourceHash": "299106269145072159bd8a057f5b5c26fa0f3575048afb5023d22bffd9338442",
+      "message": "{cloudPath} (lida, cauda 200)"
+    },
+    "automation.operator_99a7029eb87427d9": {
+      "sourceHash": "40086a4da3032809e484edc4911990239f5a1ba3e4e2c8eb2420b773a822f050",
+      "message": "Cargas de trabalho nulas ou vazias no arquivo: {workloadsFile}"
+    },
+    "automation.operator_99c6f7bd7b0f53a1": {
+      "sourceHash": "da68f447ecbc939655b55cb8ca4354cb141628deb367d7b5ca1f82e6fd9f23be",
+      "message": "top -l 1 (cabeçalho PCU)"
+    },
+    "automation.operator_99f43b55d16c10d9": {
+      "sourceHash": "880012535be6655003c4c3ce55bf866b5be51c7c1f5fac4526004d6c11a79373",
+      "message": "Carga % : {loadPercentage}"
+    },
+    "automation.operator_9a08e978373feffe": {
+      "sourceHash": "be6d74191b00fa495cff15fe49e5ffba0cb88d0c36000fc2aec83bf8e88aadae",
+      "message": "-> Executar 'kubectl obter nós' manualmente; o cluster não relata nós scheduláveis."
+    },
+    "automation.operator_9a305d78bd89da96": {
+      "sourceHash": "0fbe643492eee5d18d0e9049821e098a8bc45505a5f5871be8b8d1539f38ef40",
+      "message": "Este laboratório usa ações LOCAL nesta máquina."
+    },
+    "automation.operator_9a7a2b89b445e955": {
+      "sourceHash": "a4e634b531df9dfb1e5be750054c3665d813c5b9b9167eb5bbf8107b091fcbf7",
+      "message": "Arquivos completos de *.stderr.log sob yuruna repo root (verbatim, para tofu/helm/kubectl/docker post-mortem)"
+    },
+    "automation.operator_9a85e0c370a533d9": {
+      "sourceHash": "c7d7547d809366c44b71fbd16fb8f4e3bed4e6c848445cd12381f78e24911d66",
+      "message": "gerenciamento do sistema operacional vNIC: presente ({join}) ipv4={ipText}"
+    },
+    "automation.operator_9aae0dfbbf78d36e": {
+      "sourceHash": "fe5e562d1781b24d691e80096e700313c0295d39e41effa977068b102cf82c4c",
+      "message": "2. inicie o servidor de controle de grupo com --auto-enroll",
+      "origin": "machine"
+    },
+    "automation.operator_9afc6dc3fd49c033": {
+      "sourceHash": "b52777a1ce290dffc3a35efca2aa4b0eac7e53746c4a1a58c79ce685e028f3a6",
+      "message": "(caminhada descendente em {treeCap} processo(es); crianças mais profundas não mostradas)"
+    },
+    "automation.operator_9afcda1ae598ab10": {
+      "sourceHash": "4c4b6ee812b9f94526cc65d267936af59932adc898d1c7495aa33ec8abd4f55e",
+      "message": "(ponte não no PATH -- o utilitário de ponte do iproute2 está ausente, ou /usr/sbin está fora do PATH desta conta)"
+    },
+    "automation.operator_9bcfa00b94f40a2a": {
+      "sourceHash": "846fba36141cac4751d6c8b98193d3cc448d0388174abc34e8a90c8bea4ffabc",
+      "message": "{problemTag}: '{tool}' não é um executável executável executável executável."
+    },
+    "automation.operator_9becc4a51e2efe4f": {
+      "sourceHash": "f7c6e781f262697de2ef9437ac7cfb0d3fb5a0063772bb59e0abbac735990b74",
+      "message": "As coordenadas yuruna-hospedeiro assadas neste convidado estão ociosos ou o"
+    },
+    "automation.operator_9cf3996f93916a8c": {
+      "sourceHash": "1e786593d163e76752d7f9a22a38d7d371f5e11263f5bfb34bfba2f50e1e36aa",
+      "message": "(no *.stderr.log em {diagScanRoot} -- nenhuma fase produziu saída aqui)"
+    },
+    "automation.operator_9da6aea5b3ca9c8c": {
+      "sourceHash": "f84e7da831956ce56a92951213e129b53fd0299bc71d8067d3d29d2008a84235",
+      "message": "-> Instalar kubectl: https://kubernetes.io/docs/tasks/framework/tools/"
+    },
+    "automation.operator_9dcd9b109c2d9e64": {
+      "sourceHash": "7c8916963ad8353ac35911204c2e4e4ca83bbcf04063cc1ae07aede0b70b7b5b",
+      "message": "(o arquivo está vazio)"
+    },
+    "automation.operator_9e426b0a65404260": {
+      "sourceHash": "588255c99bffd00536677a4f8ee74568e0f39f85f244175dc282a50171295f05",
+      "message": "KUBE: {count} Eventos de alerta presentes (ver kubectl get events -A)."
+    },
+    "automation.operator_9e80c4507aa91ce1": {
+      "sourceHash": "7b0d338a6b5f3d6ecc93c54c580cce961980d8567dd509693e2168efc157bebd",
+      "message": "INSTALL: subiquity  send update disparado pelo menos {count} times -- o modelo de rede está sendo re-emitido (IPv6 RAs, mirror retry storm, ou flap VF)."
+    },
+    "automation.operator_9e908d7d9bc23dd3": {
+      "sourceHash": "3cd2afc2e9a24e4c09465d2ebe23821c4aef4f1465bc0034fb04ea26e5807352",
+      "message": "Total : {total}"
+    },
+    "automation.operator_9ec31ed2e8859fe3": {
+      "sourceHash": "b7cdc7127bc5c8bb8503fecd3cb48e3d816a6b3c1e913afc141c23c52809be7c",
+      "message": "O contexto do K8S '{contextName}' não é utilizável (aglomerado não acessível ou contexto não encontrado)\nArquivo: {workloadsFile}"
+    },
+    "automation.operator_9ee6bb00d3a4a86f": {
+      "sourceHash": "c7b1dd6f764170c47491b4b4dfe197f3f82b4d0d0cfdb9a15a03d3c9fe97812e",
+      "message": "{answerFile} carrega seção(s) este script não lê: {join}. Esperado: {join2}."
+    },
+    "automation.operator_a0085d33a3129918": {
+      "sourceHash": "0686911d8f8c91f7b355f261d578d2267221169379f2d05f1c8ecc1511c9a2ba",
+      "message": "CPU: estado máximo do processador fechado em {throttleMaxAc}% no esquema de potência ativa (AC)."
+    },
+    "automation.operator_a020fcb6f53ad8cd": {
+      "sourceHash": "8c01e640e3f206d44a10e919deda739a19ce82c28882dc462b3c56182cd03f19",
+      "message": "Esta execução foi: pwsh {psCommandPath} {invokedWith}"
+    },
+    "automation.operator_a024c74dba6acc59": {
+      "sourceHash": "32e4b8fe90f01a36a42c7f9eebc8bee97114a5dddf601d020a34e9eb9484cda3",
+      "message": "Cadeia de ferramentas rápida (caminho rápido OCR de visão)"
+    },
+    "automation.operator_a0594e5a22e6ed90": {
+      "sourceHash": "4b76a71aa26c3cf0d3484d31e38ccd7546b23d31a5ec032a044964969e018970",
+      "message": "HELM: versão '{name}' (ns: {namespace}) status: {status}"
+    },
+    "automation.operator_a07107e65b3dc315": {
+      "sourceHash": "1251a77057cab97e96c490f94a04b86751dcda98a0b4c3d307071fd9eab74796",
+      "plural": {
+        "variants": {
+          "one": "storage.kind = nenhum salta o serviço {sharedNames}{sharedSize}, desistindo do armazenamento compartilhado",
+          "other": "storage.kind = nenhum salta o {sharedNames} services{sharedSize}, desistindo do armazenamento compartilhado",
+          "many": "storage.kind = nenhum salta o {sharedNames} services{sharedSize}, desistindo do armazenamento compartilhado"
+        }
+      }
+    },
+    "automation.operator_a09a0f237d2b144a": {
+      "sourceHash": "5e188fde63e70ef1a01705f707b1868d5f79ba2620cca8e28ab631b41a333e3a",
+      "message": "Cauda (últimas 80 linhas):"
+    },
+    "automation.operator_a0ec8f6ea6d810ce": {
+      "sourceHash": "85339b5766efa9c1455aa855e981ac2da004048e1ea6610c05ebce1715ae7fb1",
+      "message": "Respostas escritas para {answerOut} -- passe com -AnswerFile para configurar a próxima máquina da mesma forma."
+    },
+    "automation.operator_a102b702035dd928": {
+      "sourceHash": "61fef6d6664a3a2a16550ab87d7c348b9435ac76625e56f9716abb5063ac743a",
+      "message": "-> Instalar mkcert: https://github.com/FiloSottile/mkcert/releases"
+    },
+    "automation.operator_a15f59ef0d1479f4": {
+      "sourceHash": "b5969d74dd6e114e3787b3fb557a5163e5ebbf42923bd9176b5277ca383e2622",
+      "message": "EXITCODE: {lastExitCode} para empurrar: {executionCommand}"
+    },
+    "automation.operator_a2a19cf79b334375": {
+      "sourceHash": "ce161a9d193e67281d3b22510eaa93c012f36b11daddab00debe790621827136",
+      "message": "Não foi possível reiniciar o valor elevado ({message}). Esta conta pode não ser um administrador local; adicione-a a partir de uma que é, volte a iniciar sessão e volte a executar: pwsh {psCommandPath}"
+    },
+    "automation.operator_a2f93f5cc132a461": {
+      "sourceHash": "47749b6c2f596462a5a783290e1e3699f59a321d2b699e0246d03c869517d8f4",
+      "message": "DOCKER: tempo limite da sonda (a informação do doca não retornou dentro de 5s; daemon provavelmente encravado)."
+    },
+    "automation.operator_a2fd0c17817a279f": {
+      "sourceHash": "64c4e0bc619cb39e303a4ff3e2cb823a9927ec7f222fbe2c4bc33a35c2fe41d1",
+      "message": "- 'ypool-nas' e 'ystash-nas' mapa para loopback aqui, então cada host unindo necessidades"
+    },
+    "automation.operator_a34795a8608f486f": {
+      "sourceHash": "97aa1e0d0af1a06fcb752552187e26cac7fee26f6d719607a6c6a94bf0e7e0c3",
+      "message": "Esta configuração precisa de Administrador: configurações do host, as regras do firewall e"
+    },
+    "automation.operator_a352a82ac44d9d01": {
+      "sourceHash": "ed81fa55a100df00f9e8761050a59d2fda11c1615682b3214de794b531dc062b",
+      "message": "A sondar cada alvo através do TCP/443 directo (sem http(s) proxy no env)."
+    },
+    "automation.operator_a379553e78e3f321": {
+      "sourceHash": "632d9c0fb8714f2b0b9e239163f37944fe05468cf4e7779dbb58ab98f4fc80ab",
+      "message": "{nameUrl} devolveu HTTP {statusCode} (o caminho IP funciona; o caminho do nome degradado)."
+    },
+    "automation.operator_a3928565043bd38e": {
+      "sourceHash": "cb767bcad4dcd633454d987337f466526ad6df0c6bdf2b150dadca6f7f156525",
+      "message": "{pid} {parentPid} {eTIME} {cPU} CMD"
+    },
+    "automation.operator_a393cb03dba55e4a": {
+      "sourceHash": "ce432ec8a24c50c64a961088f312a1cbec032f39dca9f314daa4423b0a7c16ef",
+      "message": "(kubectl não está no PATH; não pode verificar)"
+    },
+    "automation.operator_a3aa7f35af447110": {
+      "sourceHash": "866f79aceda1be6a8b42cb939e5db0ae52c4ce0b8feff547e6b50f877b1f9c57",
+      "message": "(Informações do BIOS não disponíveis: O Get-ComputerInfo não está instalado.)"
+    },
+    "automation.operator_a447c115b0de3b93": {
+      "sourceHash": "8f75728888d5a7a5b5584d97d774202852d7202b34d70f5161feb336273cd1df",
+      "message": "MKCERT: Certificado de CA local em {caPem} tem comprimento zero."
+    },
+    "automation.operator_a474a4f862597d0d": {
+      "sourceHash": "59c59c3a368be6c60002c786e1729d711b51f92b7965a297a05c355707eda029",
+      "message": "Container runtime diários (últimos 100 avisos+ entradas, desde 6h atrás)"
+    },
+    "automation.operator_a4bbdffc9ba74919": {
+      "sourceHash": "7ecd046c1514dbcea41863714d8c1a37d01df68c18a7b5bf331adf0e88e3857f",
+      "message": "{cmd}: (não no PATH)"
+    },
+    "automation.operator_a4e0c8c241287bb7": {
+      "sourceHash": "fc0e2638fc5165dcac8ea8ac75f2b10d16c547cf40b59b1c235c6839072641a6",
+      "message": "Versão do sistema operacional: {caption} (construir {buildNumber})"
+    },
+    "automation.operator_a594feac6339b77c": {
+      "sourceHash": "ba9346dc43c1bfc538370ee8127bd90568e191916f7f8d5b3bf261070211606b",
+      "message": "{fullName}: (não foi possível ler: {message})"
+    },
+    "automation.operator_a5d3784c19c2e8f7": {
+      "sourceHash": "e48fc42e39aad676440fb4af85ed4adbf0d35606c586d0cc193c12c9bdfff2a3",
+      "message": "Tarefas planejadas para uma configuração {setupType} no {hostFolderName} :"
+    },
+    "automation.operator_a5f5181e50794260": {
+      "sourceHash": "de6f108ccea26106708e5f66422061cd661d979face68bd1698aa397c09ccf94",
+      "message": "Problemas detectados:"
+    },
+    "automation.operator_a6692253a1a34a18": {
+      "sourceHash": "1736c09f5acbbe956eb789e51eecf7bbc071db29ceb81807bd1f7c15d5ba7b09",
+      "message": "O endereço MAC '{macAddress}' é all-zeros; os hipervisores rejeitam-no."
+    },
+    "automation.operator_a6a3fec0977d82a0": {
+      "sourceHash": "53473f9816e70d651af0df14172fa56b5fe2a594147d6a1f7b7600d28565d47d",
+      "message": "-> Iniciar Docker Desktop no Windows (não encontrado no local padrão)."
+    },
+    "automation.operator_a85e6d3c95a02f33": {
+      "sourceHash": "49a93b7d635d913711243b0b0eebeca931c0e2920d1fb2e822c9d9568e567c80",
+      "message": "azurecr Authenticator: 'az' CLI não no PATH; não pode executar 'az acr login'."
+    },
+    "automation.operator_a864244a08aca6fd": {
+      "sourceHash": "4252eff978c56c09af008b2578c697835c82f5fc3b3344a69f36b40b5e680352",
+      "message": "sistema de docker df"
+    },
+    "automation.operator_a8ad0a1fc36b0005": {
+      "sourceHash": "060ea7174d819dceaadba2f7f9de940f8da9b97f2ed7f3beffec9f5a9f748a86",
+      "message": "(Informações do BIOS não disponíveis: o Get-ComputerInfo falhou: {message})"
+    },
+    "automation.operator_a8f43a580cdc14d3": {
+      "sourceHash": "7d8139e5a17b692faad3af7e3eaa92c3aa7efa341a67fe042619fd96468d65a9",
+      "message": "Rota padrão + interfaces (netstat -nr | head; ifconfig brief)"
+    },
+    "automation.operator_a96e14d3e499c9a0": {
+      "sourceHash": "0298c8acb09b00643bf260f93c0904c5b380c94864055f4ded4c3349c77e3348",
+      "message": "(sem arquivos)"
+    },
+    "automation.operator_aa4ec3163ff01d87": {
+      "sourceHash": "0579539e159fa3d6f1d48811271bdb7db188a19af6607f9370011a98d0522d2c",
+      "message": "(lsof not in PATH)"
+    },
+    "automation.operator_aa6008fc30719924": {
+      "sourceHash": "f7e3d4d080ff9f952bba88672d6f79eda44940e4707f3efd6573797533e24138",
+      "message": "Este checkout veio de '{remoteSlug}' mas repositórios.frameworkUrl names '{configSlug}'. Servindo o retorno do convidado de '{remoteSlug2}' para que corresponda ao commit sendo fixado; um commit de um repositório não pode ser obtido a partir do outro. Point frameworkUrl no repositório, esta máquina realmente rastreia ou executa a máquina a partir de uma verificação dela."
+    },
+    "automation.operator_aa6b37528c8d7be2": {
+      "sourceHash": "930e65b3cbd9df94669683a4f1256442bd1890c919b428e03f20956a5e99c7f0",
+      "message": "(nenhum diretório de projeto no {candidate} -- execute este script a partir de uma verificação de yuruna para povoar esta seção)"
+    },
+    "automation.operator_aa8bf2f60f5da888": {
+      "sourceHash": "549e8ad4c394b5c3fc6eed896ee029f83471b25f2c28309321e1eee44287b33b",
+      "message": "Gráfico[{chartName}] variáveis em falta['installName'] no arquivo: {workloadsFile}"
+    },
+    "automation.operator_ab010829b00c1e08": {
+      "sourceHash": "fc260266bda307bc97df4d66171989e0572edd97a892c5258ac5aa6813b0f498",
+      "message": "{value} PERDIDA: nenhuma versão detectada (tool ausente ou a sonda falhou)."
+    },
+    "automation.operator_abe933a8d836ad06": {
+      "sourceHash": "6be7f4f3827e597a354b056d75e3013db54e35aef3006c9f537fa13c8a2c4bfd",
+      "message": "dmesg | grep -iE 'eth0|netvsc|hv_|carrier|link is|accept_ra|NEWLINK' (últimas 80 ocorrências)"
+    },
+    "automation.operator_ac0d79bc35b11ca4": {
+      "sourceHash": "0dcea2b51840872f128f2bd0eca0b4f76847ec135c6cf3260301ad95b94dd462",
+      "message": "(direto TCP/443 a 8.8.8.8 recusado pelo filtro de saída local; nenhum http(s)  proxy no env -- sondas de endpoint de salto)"
+    },
+    "automation.operator_ac1256277a04aa2e": {
+      "sourceHash": "336a68275448132c484f88ad321d256a6befa5d051c1efa65633ea98868aacb7",
+      "message": "YURUNA: {totalMatches} error/fail/warning lines across .yuruna/ working folders (veja a secção acima do Projecto YURUNA)"
+    },
+    "automation.operator_ac19e0a29d150ada": {
+      "sourceHash": "0b18c1f6f0be023e4eaf20a5887a8eb66dede959e8b25fa6ab10b98e0d5328f4",
+      "message": "(ip not in PATH -- não pode enumerar dispositivos de ponte)"
+    },
+    "automation.operator_ac4b5b8a5b1fb746": {
+      "sourceHash": "db5f6ab0f7f7fc94d1931b3550172b8f630adf2ec3d89cc6c7acaf77dad58a73",
+      "message": "LINUX: /etc/resolv.conf está faltando -- a resolução do nome falhará."
+    },
+    "automation.operator_ac55f29eb491874d": {
+      "sourceHash": "5f2cf4899680546a1401d928c05f742e68d5896eb02a38e883fb26e7da4f1e1f",
+      "message": "(sem arranque anterior, ou sem entradas de aviso+)"
+    },
+    "automation.operator_acf06d0797fb527b": {
+      "sourceHash": "995b30d90b943735fcba69cc128ea0854a897ce5d3a69462f4c1746c2c0b7747",
+      "message": "-> A troca está ligada. O Kubernetes requer que a troca seja desactivada:"
+    },
+    "automation.operator_acfdc6c69e5739b9": {
+      "sourceHash": "4d488271eb7d7e9a30beb39761b8e91e57e363e49fb1d10a7e20703dc74ba04a",
+      "message": "O pré-voo em tempo de execução falhou; não foi enviada nenhuma carga de trabalho.",
+      "origin": "machine"
+    },
+    "automation.operator_ad4c01d36493a583": {
+      "sourceHash": "f91b528646682923968bdd85a0e037d22f87fe107d4bcf4f69d31d1d3c9f813a",
+      "message": "-- floresta de processo completo (primeiras 250 linhas) --"
+    },
+    "automation.operator_ad5cd796383abcb2": {
+      "sourceHash": "8412647fec7da3fd996c5c399c30f30b5b1817e2339119974ca1e50aaff0be04",
+      "message": "NIC vinculado: (não avaliável)"
+    },
+    "automation.operator_ad9c42ff8e5e7995": {
+      "sourceHash": "53180523d389425294142c4b549a8458d51294cc3489e783a0c07e5237909d7a",
+      "message": "Resolve-CloudInitPlaceholder: template ainda contém placeholder(s) não resolvido(s) após a substituição: {join}. Adicione-os a -Replacement (com valor vazio se intencional) ou passe -AllowedUnresolved."
+    },
+    "automation.operator_add466496962fbf6": {
+      "sourceHash": "76c47a4d59aa73e7c86f04cb7b07209d5460fc1f2a6a14bf496560e790f53982",
+      "message": "YURUNA: {fullName} está vazio"
+    },
+    "automation.operator_af1b6f5726980144": {
+      "sourceHash": "f5f724fcea84fe59339bc805b7e322620e3af21cd806dd389132c9c81491dc33",
+      "message": "Todas as dependências fixadas estão atualizadas com suas versões estáveis upstream."
+    },
+    "automation.operator_af3b08b6cf7fc2be": {
+      "sourceHash": "907949c91e6626d2c44ec9a26f62bac206f6c0d9cf67ea64124af06bc112afca",
+      "message": "(lspci não instalado; instale pciutils para detalhes da GPU)"
+    },
+    "automation.operator_af544eaa07446367": {
+      "sourceHash": "31813831dd9291a10831619d2cd80e837fcda571980ce7ddfd18faa506d38c95",
+      "message": "(sem entradas do dnsmasq na janela -- nenhum convidado pediu uma locação, o dnsmasq não se registra aqui, ou esta conta não pode ler o diário do sistema)"
+    },
+    "automation.operator_afe1f122a5fe1eda": {
+      "sourceHash": "d99a90062a182bacc9d162d95f368fc8101ef01be863f5242042d83347629ffc",
+      "message": "A configuração do K8S não foi encontrada: {currentConfig}"
+    },
+    "automation.operator_b02f124a17d21759": {
+      "sourceHash": "91ae07bfc54f750559941003413a689c1f104f8a234b2b2650295000d343ec4c",
+      "message": "(lista de problemas legível por máquina também escrita para {sidecar})"
+    },
+    "automation.operator_b191443e06072bac": {
+      "sourceHash": "c6bda08f2f614069ba75b408679656c2dc49e08c41b92a44204d353623f48cfb",
+      "message": "imagens docker (top 100 por tamanho)"
+    },
+    "automation.operator_b192afb689e5cf6d": {
+      "sourceHash": "013d8cf22be84ed275309aab9b1ae66f4991c0833ddaabc948168f108291729b",
+      "message": "Usado%: {pct}%"
+    },
+    "automation.operator_b2776f3a9666e4d4": {
+      "sourceHash": "789e95942c9002cfb577a8076694a2b7dd94b4f1d75aef3ea51d2ad4c73318d9",
+      "message": "-> No Linux, verifique: sudo systemctl status kubelet"
+    },
+    "automation.operator_b2baf090b729cd3c": {
+      "sourceHash": "2342c0fbb529fe285a326225fbf7d3ed8878f11fcae455cd0bfa8a3f67fb98bd",
+      "message": "(virsh not in PATH -- a libvirt não executa a rede convidada aqui)"
+    },
+    "automation.operator_b2bc1409342474de": {
+      "sourceHash": "e42cb8919a4cb8c7e5f408393cfa46f2cd6fd7874e0d06168bec820be28a9975",
+      "message": "desenvolvedor ativo dir: {join}"
+    },
+    "automation.operator_b2e83136c96ad810": {
+      "sourceHash": "1f401c6b718e9bea0abb3604ba3a906212362ae0d7c0adc995c576bc905ffd09",
+      "message": "Observação de diagnóstico: o cluster tem {count} nó(s) Ready, mas nenhum pod fora dos namespaces do sistema. Verifique se a fase de cargas de trabalho/componentes implantou a aplicação esperada."
+    },
+    "automation.operator_b31e13c9f6666800": {
+      "sourceHash": "fb5a3fccb70c7c3361768d62498f4eebe560e5770ebea067eea0a897aec35a23",
+      "message": "não foi possível limpar: {summary}. Execute os comandos listados acima à mão."
+    },
+    "automation.operator_b33c77878eaa7c77": {
+      "sourceHash": "91e8e0732208be81155d660887785c95f5ee5081b71b8145e11c0f739f4a2312",
+      "message": "!! {label}: tentativa {attempt}/{maxAttempts} falhou (exit={lastExit}); dormindo {sleep}s antes de tentar novamente"
+    },
+    "automation.operator_b34ace96616eb2ca": {
+      "sourceHash": "b57484365ef747361a2725845f165ea9e63c4dc8a7a0cbd1d44bd829ab1dd1b7",
+      "message": "(nuvem-init analisar a saída da culpa {lastExitCode})"
+    },
+    "automation.operator_b400ae75394f002b": {
+      "sourceHash": "dec1ffc39ed375574e25ed71d1a8fcd1bef5c3e4ccf27c83467a7cf5794d988d",
+      "message": "Arquivo não encontrado: {resourcesFile}"
+    },
+    "automation.operator_b4aa23b7a1644d14": {
+      "sourceHash": "ef13d4654f70e370ee371385f67622ccb717295ca36ccb9ce949658beeb8cb8a",
+      "message": "Raiz do projeto: {projectRoot}"
+    },
+    "automation.operator_b4b7d067da09b239": {
+      "sourceHash": "6bc5e96aa80638549b5b0557f503bea8af5ef849275a6c1853a0c708afb7f3a1",
+      "message": "o convidado a partir do hospedeiro:"
+    },
+    "automation.operator_b5362b267131b912": {
+      "sourceHash": "95977ac1199ae4631dc0bb6d02e5affd7fb3fc4d94ecb05d9b9dc210748f30f3",
+      "message": "O diretório de saída já existe; escolha um novo diretório para preservar evidências anteriores."
+    },
+    "automation.operator_b5e24639de15386d": {
+      "sourceHash": "3dc1997a20ed91c8b1e720596e46bd701715384848ac0cf460b185bc925159dd",
+      "message": "-> Depois de instalar, execute: mkcert -install"
+    },
+    "automation.operator_b5ed33d7f546a531": {
+      "sourceHash": "9c5307c301d54ac8d4e0428069f480d277af48d2b525885b4c719e3fc6a3c684",
+      "message": "(lsmod não em PATH)"
+    },
+    "automation.operator_b5f48e0638856581": {
+      "sourceHash": "49b0a201164af062343e7c0c198ba718375527479e8581a36922a4b71206c089",
+      "message": "NETWORK: package-mirror fetch over {plainPathLabel} falhou para {count}/{count2} origin(s): {join} -- os convidados instalam e atualizam este caminho, então uma falha aqui quebra as instalações do sistema operacional antes de qualquer convidado o diagnóstico pode ser executado."
+    },
+    "automation.operator_b67daf1100c845ef": {
+      "sourceHash": "18d5b41bb1a90b1b9842e2e8b11d06ec67e609bc6f12d94c237896f4f1016e78",
+      "message": "YURUNA: arquivo VERSION do projeto faltando ou vazio no {projectVerFile}"
+    },
+    "automation.operator_b6be1dbdabe6cc70": {
+      "sourceHash": "e43f8d352538b9e3007a275846f5af82021ef0de118e3d904a484413cd9fa58a",
+      "message": "REDE: {count}/{count2} endpoint(s) não alcançáveis: {join}"
+    },
+    "automation.operator_b77f5899ba9b851a": {
+      "sourceHash": "c184ab275b4c30b687706ff7634bff60aa4e897015687ea85162a3baea739801",
+      "message": "MKCERT: Certificado AC local não encontrado em: {caPem}"
+    },
+    "automation.operator_b78019a8c5b4d334": {
+      "sourceHash": "5dee9f7c47a3ade246aae81a29655696419d93f1da97db1e2128ef8559714477",
+      "message": "(nenhum registro local em :5000 ou seu catálogo está vazio; nada para cruzar)"
+    },
+    "automation.operator_b78f57491832bdf1": {
+      "sourceHash": "3a3375681b99ec843ecccf97f8755d27fa7436cec679acae650a891431132b67",
+      "message": "(no /etc/netplan/*.yaml -- distro provavelmente usa NetworkManager ou ifupdown)"
+    },
+    "automation.operator_b831671d51bb8258": {
+      "sourceHash": "c118f5937383d163395edee0da82d5ffdcebe0b807e11d44c7479f2e0c25df78",
+      "message": "Painel de máquinas Yuruna: http://{aliasName}:3000{path}"
+    },
+    "automation.operator_b882a1d97c6d1e64": {
+      "sourceHash": "e935f6db227a68b1c42ce515deeb069309c2c342738835411e15f17171fe4974",
+      "message": "REGISTRO: o orçamento de pull compartido a montante está esgotado (0 de {limit}). Cada convidado por trás deste IP de saída se baseia nele, e o pull-through retries upstream antes de responder, por isso a exaustão superfícies para um convidado como um cache que parou de responder a tempo ao invés de como um erro de limite de taxa."
+    },
+    "automation.operator_b89ad48331af1923": {
+      "sourceHash": "042818c298a31822e49a2ef26957d042978f73f44b0823275b295af546eaf9dd",
+      "message": "Secção «{title}» abortada: {message}"
+    },
+    "automation.operator_b8a3a38bd4c24074": {
+      "sourceHash": "f0e77468036b5514be1c74eea3d0f9df86d153ddfd097569dfa1714801e303fa",
+      "message": "(sem registro no http://localhost:5000 -- isto é normal nas máquinas que não usam o fluxo localhost)"
+    },
+    "automation.operator_b8d9c8f44a701dc0": {
+      "sourceHash": "c3d2064838d9aa864b3512549b43b98019d7d02be5cc69bd0f2369925672a3dd",
+      "message": "(a pesquisa foi mal-sucedida: {message})"
+    },
+    "automation.operator_b97395da00cd6199": {
+      "sourceHash": "fd97547d17cebf49908514b25f9adf05fc7423b13852e312a81f14c8f69cf21c",
+      "message": "(nenhum em {projectRoot} -- 'yuruna resources' não foi executado para nenhum projeto, ou seu arquivo de saída foi limpo)"
+    },
+    "automation.operator_ba76b3f8b1fdb5b8": {
+      "sourceHash": "44d796171ebf2126b9463a4651af9c7e77a20bed7c66ce6ea5dbbe8d68fdc230",
+      "message": "{problemTag}: código de saída {exit} de '{tool} {join}'."
+    },
+    "automation.operator_ba98150f5b113567": {
+      "sourceHash": "8e2f8aabe5983938aa1c5032daf06257928d4bf159f7d45be508cb96462afb51",
+      "message": "Componentes nulos ou vazios no arquivo: {componentsFile}"
+    },
+    "automation.operator_baf284244c809741": {
+      "sourceHash": "7220420e62caa768e53161c06173684fa8ba129112ff21de247f8504811f7776",
+      "message": "{envVar}='{val}' não é uma porta TCP válida; caindo para padrão."
+    },
+    "automation.operator_bb0c3d93bfb12851": {
+      "sourceHash": "fbef33373a8aa9793a9e6e4f42d54ada591bbb4ba9af4a42a8b01fb284d02d3a",
+      "message": "Nenhuma entrada LTS encontrada no nodejs.org/dist/index.json."
+    },
+    "automation.operator_bb12775978dc7d56": {
+      "sourceHash": "d38fef25ecd65b0757a0cdfaeef57148ab27b1ee6de7eeac743678089384ca09",
+      "message": "yuruna validate [ProjectRoot] [ConfigSubfolder]\nValidar os arquivos de configuração."
+    },
+    "automation.operator_bbbaa5da661ba342": {
+      "sourceHash": "6226bf1fddec659774e2826ca87a140942cc7a272e8721256daf46103bc10eb9",
+      "message": "A verificação da conectividade de rede falhou: O tráfego de saída para a sub-rede local /24 é restrito por regras de firewall."
+    },
+    "automation.operator_bbf65c9184e07ba9": {
+      "sourceHash": "5414cb95ee64c902209c8b128b392aea91aa11bcdb4cb499e335ad6e7d8eeae8",
+      "message": "Versão para servidor : {serverVersion}"
+    },
+    "automation.operator_bbfe9b036024c873": {
+      "sourceHash": "f395a35a4252961315401feb1fe32baa5859ba1148abdf50c1eb42b9af1b7ea2",
+      "message": "Mapas de configuração : {cmCount}"
+    },
+    "automation.operator_bc13de7101298f4c": {
+      "sourceHash": "e732429b57393da0abe57a48b7b4a016bd007b5e0f8746e4645e426ab56b1174",
+      "message": "/var/log/yuruna/*.log (conteúdo completo)"
+    },
+    "automation.operator_bc9fc9dd34fb6538": {
+      "sourceHash": "13243ab802639f3d371a6d2379ee2d538f8497892d1ea7b8edb84fd1bf583d5b",
+      "message": "(estado lido: {state})"
+    },
+    "automation.operator_bd1e95a93c4cad8e": {
+      "sourceHash": "90cb737158005034d0d8c3f57c051ac1941e3d1b8cf497605d1d026f71fa7124",
+      "message": "Informação do docker (campos selecionados)"
+    },
+    "automation.operator_bd1f98629ef68eb5": {
+      "sourceHash": "a3e636590a57e673623ac156245500971cd058a5daaca4f9626b2151212d9a8c",
+      "message": "Captura de fio DHCP (tcpdump CAP_NET_RAW)"
+    },
+    "automation.operator_bd3dcda0a121faa1": {
+      "sourceHash": "1f20ce5758b86a205be4bdffa5cd660ae3de067c55c8fee8d4a0536459beb9b9",
+      "message": "{deviceID} size={tot} free={fre} usado={pct}% fs={fileSystem}"
+    },
+    "automation.operator_bd5b8edfeeb6c8d5": {
+      "sourceHash": "b18326344b4f5f322fd15161487876b5252157d6a77e2c05919e92f19ae87946",
+      "message": "REGISTRO: A própria sonda manifesta do cache não teve sucesso{else}. As imagens resolvem um manifesto primeiro, então eles falham aqui, mesmo que cada verificação de acessibilidade passe."
+    },
+    "automation.operator_bd923b6990ccc65e": {
+      "sourceHash": "548d0b9f2da1d2a12f3f9c177fe6b4eb47a1cb524c0c3122ef2af396737874a5",
+      "message": "(Get-VMSwitch falhou: {message}; necessita de função Hyper-V + elevação)"
+    },
+    "automation.operator_bdb8150b986b7b72": {
+      "sourceHash": "9a7f0a95eb3488a521654d38d459bcd10c173fd6007f4a01c2e2a9d4fa8f6c96",
+      "message": "(sem aviso + entradas nas últimas 6 horas, ou unidade não presente)"
+    },
+    "automation.operator_bdbf233b751e53a0": {
+      "sourceHash": "6c7813dd2a95121b6b4646eafb99237e392649d8565d0057e7a7a1ce10ae7693",
+      "message": "Feito, com algo ainda desconhecido:"
+    },
+    "automation.operator_be35048de6a6280c": {
+      "sourceHash": "f276dbdae158293e5e58d8e8fde26fc37c650d6c73a1c40829398a0477423309",
+      "message": "cloud-init status --long"
+    },
+    "automation.operator_be415be6232790f3": {
+      "sourceHash": "ad7b75b93add558216ca2a42de68e307b51d153c80dd0de8003cc064faa20dec",
+      "message": "O comando Windows PowerShell (elevado) sugeriu:"
+    },
+    "automation.operator_beb381d52a393ad5": {
+      "sourceHash": "893351bb6655e83af62e597d44f32b883bf33db6c04d8ee31284d29da6088246",
+      "message": "(networkctl não em PATH)"
+    },
+    "automation.operator_bec7da8072d14157": {
+      "sourceHash": "6bdd6771d73e893ef613b4bccb66643e213d96f9fed1f855b43982608c18c2b2",
+      "message": "(as imagens da doca da sonda foram desligadas após os 5s -- daemon provavelmente encravado)"
+    },
+    "automation.operator_befb68c3b5ba5317": {
+      "sourceHash": "c4fab9726ddcd5b1d5570262aa8890b6708e0391ce8594620a25b54d11d4cab2",
+      "message": "Arquivo de página grátis : {kB}"
+    },
+    "automation.memory_commit_charge": {
+      "sourceHash": "7e0f1f10da14b0057b77958b2ada8d5691eb050680bb5e0f01f0ad87f6a5487b",
+      "message": "Commit : {charged} de {limit} cobrados, {uncharged} livres (o início de uma VM é cobrado contra este limite, não contra a memória física livre)"
+    },
+    "automation.memory_commit_outside_processes": {
+      "sourceHash": "c620dd9e54c2a3497ac906176adff9edc5b20deec976f0119e36141bd93803b5",
+      "message": "Commit fora de processos : {outside} dos {charged} cobrados não estão nos bytes privados de nenhum processo ({private} somados em {processes} processos). Seções de memória compartilhada, pool paginado e outras alocações do kernel são cobradas ali, e nenhuma linha da tabela de bytes privados em TOP PROCESSES as mostra."
+    },
+    "automation.operator_bf1c637eb978cee4": {
+      "sourceHash": "784e1442064270d44fdf966052c44fee96d15ad4a60ac3a538cb4097533e9647",
+      "message": "(detalhes por plataforma: SO desconhecido)"
+    },
+    "automation.operator_bf62fc801f72e42d": {
+      "sourceHash": "1b17361d7cf191a991af10edaa6ed8e898f549cc4be37601bfabba22ede21059",
+      "message": "contas OS locais, um servidor SMB, partilhas, aliases de arquivos de hosts e unidades montadas."
+    },
+    "automation.operator_bfcbf1a3d4f19f5d": {
+      "sourceHash": "c05a3d364700dfcdc6d002e38844390f0afc04209ad50eff497d5514d1d9171e",
+      "message": "Última .yuruna/ write : {ss} ({ageMinutes} min há)"
+    },
+    "automation.operator_c05e152dacede6aa": {
+      "sourceHash": "356546a15daf55646b0274ae4b02ea899c51abe02c7308491eee8ba3be356ca5",
+      "message": "dmesg -T (últimas 100 linhas, com OOM scan)"
+    },
+    "automation.operator_c08c4959cc86f9f1": {
+      "sourceHash": "ebfbfe2003931893560ecd2da1f074721be1d54d99249fed38ee49a8ee06e265",
+      "message": "(Get-VM falhou: {message}; necessita de função Hyper-V + elevação)"
+    },
+    "automation.operator_c0d772dace958bda": {
+      "sourceHash": "9ced3e621fde472d87c6b01a9d0cc0d7eff15092d421cffc2fce7570c403ae17",
+      "message": "(o cache de vizinhos está vazio -- nada foi resolvido recentemente em qualquer interface)"
+    },
+    "automation.operator_c1183a01da877148": {
+      "sourceHash": "7ced898d8429837fa757c240b3c5970a176dde0fad7a44e48cce5853ece10785",
+      "message": "CLUSTER: Não foi possível obter o estado do nó."
+    },
+    "automation.operator_c17cf396c249fccd": {
+      "sourceHash": "3b5b9e1203527235c003c76293276197a5bb492adab158a4a43b2ca910bbffb8",
+      "message": "Pasta da máquina não encontrada: {hostFolder}"
+    },
+    "automation.operator_c1e63b1cf5008b04": {
+      "sourceHash": "fa39aab8c8fec82b3c92cda1c9dc372962247eda4bbe48eb082c83d474a8d19c",
+      "message": "Aqui começa vazio."
+    },
+    "automation.operator_c1eddd578c2a9c04": {
+      "sourceHash": "69ea51f210f65145d8a6319f18bc318a94f934735a1f0f0e0be00da2ae40a773",
+      "message": "(sem processos de gerenciamento de pacotes em execução)"
+    },
+    "automation.operator_c2498d8f40bd3b7e": {
+      "sourceHash": "ad1cfb32782e23ce9a2b8fe9de077d1eae4014a52fe04c018ee4cbc6b00419c1",
+      "message": "Set-HostAlias: '{targetIp}' não é um endereço IPv4 ou IPv6 válido."
+    },
+    "automation.operator_c2d1de94ff3d2321": {
+      "sourceHash": "978760db752c68e8c361e6cca3a427c2ca19f1eefd2d57fda928205f1379f502",
+      "message": "PSRepository / PackageProvider / estado do módulo (foto atual)"
+    },
+    "automation.operator_c31b9b429279d53c": {
+      "sourceHash": "8ec10de073e8b5babca3b76cb83f39b1eb9d75afd83ccc5b874d7854fd71f294",
+      "message": "versão docker (cliente + servidor)"
+    },
+    "automation.operator_c4bb0e59cd2b6b17": {
+      "sourceHash": "51b06f5dc8a30912b53b783c1c2a87a5d125fd96452ab59de13112ca4cfbbef8",
+      "message": "{floorBehind} host-tool floor(s) rastreia seu lançamento estável upstream -- informacional; eleve-os em {requirementFile} quando um host é conhecido por carregar a compilação mais recente."
+    },
+    "automation.operator_c53fba62e994e87a": {
+      "sourceHash": "27d0e2c1c18d012d3299dab209bb940f9a194e378a0ec921153d0c8beccf0c64",
+      "message": "gar Autenticação: 'gcloud' CLI não no PATH; não pode executar 'gcloud auth print-access-token'."
+    },
+    "automation.operator_c5d7264ec6630cba": {
+      "sourceHash": "6ff2ea480a216532e147248db4552205e04e08a2f882d954974d2fe02c92cad7",
+      "message": "==Verificação de Execução: ALL OK=="
+    },
+    "automation.operator_c61cf155a222f155": {
+      "sourceHash": "ec20f7e30784fa91547ce4f8c36b4d90fcdcb45b338abeb21aa603670ea90f37",
+      "message": "memória: {committed} comprometida, host tem {hostMemoryMb}, deixando {remaining} para o próprio host -- sob {reserve}"
+    },
+    "automation.operator_c684c661d5615781": {
+      "sourceHash": "19072b247008311ce8f3d5554a5ed8e0203b48ad40db54b64dc168282b4717fa",
+      "message": "Arquivo de resposta {answerFile} não é válido YAML ({message})."
+    },
+    "automation.operator_c6903487e18366b6": {
+      "sourceHash": "3864a6641d16b88f6d68a7cbd4146f250e3395100d1fb724e0bfd0dc9ef9fa54",
+      "message": "component.project não pode ser nulo ou vazio no arquivo: {componentsFile}"
+    },
+    "automation.operator_c694f7571769d514": {
+      "sourceHash": "180e5aec22077d921fffb13085858e6f62987ce4c9f780c2227974b51099e934",
+      "message": "(dmesg requer elevação; salto)"
+    },
+    "automation.operator_c7337ea5e2763690": {
+      "sourceHash": "ce0da2e938bd099ec82529a61e18ba7648777facaa5f993ad92dd280075142a7",
+      "message": "(ping não instalado)"
+    },
+    "automation.operator_c7e1634dbc149906": {
+      "sourceHash": "da29c9da786d1bed260d7e8f456f3c2fd1f386436a5465162afdae24a603265e",
+      "message": "Cache de vizinhos IPv4 (ip -4 neigh show)"
+    },
+    "automation.operator_c897ef5902418efd": {
+      "sourceHash": "8d93c6badb79a734bae8d993796281777728e8c84e35ef5487ad07b9f438d8c3",
+      "message": "Trabalhos / CronJobs (todos os espaços de nomes)"
+    },
+    "automation.operator_c8d5acba93bb94a2": {
+      "sourceHash": "23cc758e875e3bad8d29826afb53fa9a769bc242e8ff8c1ca4c7a3500e48fcd6",
+      "message": "Memória inválidaStartupBytes '{value}': espera-se uma contagem de bytes inteiros ou um número com um sufixo KB/MB/GB/TB (por exemplo, 34359738368, 32768MB, 32GB)."
+    },
+    "automation.operator_c954ba96bb4cba77": {
+      "sourceHash": "a21f31c7e34474679497f8fdc7ff350518cad566e4d743d3c8b3fd2d0d57a591",
+      "message": "ERRO DO Get-PackageProvider: {message}"
+    },
+    "automation.operator_c9b26da18f4d0f59": {
+      "sourceHash": "4d68d606f48cd8b35c280cdc575c6ff5c4eae3b38f2a01a56539b7fc956c7bae",
+      "message": "Plug-ins CNI (/opt/cni/bin/)"
+    },
+    "automation.operator_caf9b81631b566c3": {
+      "sourceHash": "f86ab25ffd46e9178a4876b313f28f26460dac197c6d71ded99d75592fbd9547",
+      "message": "{name} : (não instalado)"
+    },
+    "automation.operator_cb3a96dd4251d42c": {
+      "sourceHash": "84e0a10fc8d4f5637d6a9824f2ebd5a2d376d016a6a3c932aab3a46ab435b3ea",
+      "message": "ecr Autenticação: 'aws' CLI não no PATH; não pode executar 'aws ecr get-login-password'."
+    },
+    "automation.operator_cb7cb002c87ecc4f": {
+      "sourceHash": "533aec1752d6182051eb4dfc3eb16e2671301f03b85b13e3702356d559f86381",
+      "message": "Um laboratório controla tudo isto, por isso a única alavanca que resta é a memória da máquina."
+    },
+    "automation.operator_cc08dcc24c89ccb5": {
+      "sourceHash": "e5c7169a92118dca425a62c25445401e15534dc37985de9352250cc6ef1ae361",
+      "message": "{cmd}: (não executável -- faltando, não executável)"
+    },
+    "automation.operator_cc2e6d3f0701ae2f": {
+      "sourceHash": "0f6dede6725177dda80fc5c0182713d25962eba21c682d0bbb7607f949bcf25f",
+      "message": "{kind} {remote} montado em {mountPoint}"
+    },
+    "automation.operator_ccb71d2cb4689150": {
+      "sourceHash": "7d16f8af9f8e4ccba9bfd390b97c84a8b6704d5e15f16043256f578930f72684",
+      "message": "========== ====== Yuruna setup ======================"
+    },
+    "automation.operator_cd63c049294a2c32": {
+      "sourceHash": "4b2588f768ba9141b66729bcd47dabcb01dd9fe1d7a97de23e9fb79d6910e5f9",
+      "message": "{problemTag}: tempo limite da sonda após {timeoutSeconds}s de '{tool} {join}'."
+    },
+    "automation.operator_cd9e1527d1f146c7": {
+      "sourceHash": "d6f47694960128367fd707e6156cb6ecb6fc7f335dc14614a643de828de896b8",
+      "message": "libertações do leme (todos os espaços de nomes)"
+    },
+    "automation.operator_ce09531d5eab7838": {
+      "sourceHash": "3f019d10fd810dc3dc01ce75a6c977599938161465435d960da1f9c543ae613b",
+      "message": "New-NetFirewallRule -DisplayName 'Permitir Subnet Local' -Direction Outbound -Action Allow -RemoteAddress LocalSubnet"
+    },
+    "automation.operator_ce3524d480509234": {
+      "sourceHash": "a6d5867e6be5274a83bfc1ec7c5dd9a43dc937e97dec3884b23f798462716da4",
+      "message": "helm upgrade --install --atomic '{installName}' FAILED (saída {installExit}, {count} Erro: linha( s)) no {workFolder}"
+    },
+    "automation.operator_cfcb46f2db95508a": {
+      "sourceHash": "e046d26f195e209b24309f938579210b177a09130c70a9dc09a312261a2747af",
+      "message": "ConvertTo-ProxyHostPort: '{url}' não é um URL http://host:port válido."
+    },
+    "automation.operator_d010ef7a06fe926c": {
+      "sourceHash": "de37a51e8fac666a769dac236adcf4b7483c6958dfc7dd7ef74333f257d0fec0",
+      "message": "Repita o mesmo comando de um PowerShell elevado (Start-Process pwsh -Verb RunAs)."
+    },
+    "automation.operator_d040472089a90429": {
+      "sourceHash": "1f59fe4b6c7f15abe54b444516cf306027fed9a301c8a2a789c6e96fcd4b2325",
+      "message": "A resolução raiz falhou; nenhum componente foi compilado."
+    },
+    "automation.operator_d06b949771ace46b": {
+      "sourceHash": "6e1d484fadfc4a1867f24d38023a8f469bd376b24c6a8c9a098e2e382804300c",
+      "message": "PROBLEMAS DETECTADOS"
+    },
+    "automation.operator_d0a19f78bb71a684": {
+      "sourceHash": "7999349fc9d85efeaad9025bb07d2fa8549af6086f3b7cf21443a3a515077d01",
+      "message": "este tempo de execução não tem AES-GCM, então a inscrição do token Lab e a troca de credenciais de configuração-sync falham neste host até que o PowerShell seja atualizado (encontrado {psVersion} no {trim})"
+    },
+    "automation.operator_d1479ec6f1e779bb": {
+      "sourceHash": "1b2299b72074396328797cd41cbc822a1041c8216f3fafcedccbaa3ae7cd4aad",
+      "message": "DaemonSets (todos os espaços de nomes)"
+    },
+    "automation.operator_d227328570c74937": {
+      "sourceHash": "e7ad75947e95cfe37c930bba6c847947e716753e6f051941d1a9e23d2e74b781",
+      "message": "Modelo de recursos não encontrado localmente ou globalmente: {resourceTemplate}\nUsado no arquivo: {resourcesFile}"
+    },
+    "automation.operator_d27a1042e1f11ccd": {
+      "sourceHash": "c64df119f7064e15e197b0cec5439ce51936f0963094047dc3c7fc46c6da780c",
+      "message": "({count} resources.output.yml arquivo(s) presente(s) mas kubectl não em PATH; não pode verificar)"
+    },
+    "automation.operator_d2b8e5f19799eb58": {
+      "sourceHash": "2b5e1ade807efe1344eee42f42c600e9514d175971163cfed0b2e62fa13a4024",
+      "message": "/var/log/yuruna/ (dir listing)"
+    },
+    "automation.operator_d2c774924094e180": {
+      "sourceHash": "59fbf49531bf29f9d3b214816eb8224b6dfdbd6b998d447343ea162809fbf7c3",
+      "message": "docker ps -a (todos os recipientes)"
+    },
+    "automation.operator_d2d4c3349fa9c41f": {
+      "sourceHash": "7d288566566cf3c408ee84f18d78438e4af5a0c7a147424b66896bed1731ff35",
+      "message": "KUBECTL: o kubectl não pode ligar-se ao conjunto Kubernetes."
+    },
+    "automation.operator_d334c6088d89072e": {
+      "sourceHash": "c54358a1cd4677f319cd1819fc1defb85ba1366356e743cd2dddebecd40d28cb",
+      "message": "EVENTOS: {count}+ Eventos de erro do sistema na última hora."
+    },
+    "automation.operator_d34d1a36cb2cfedc": {
+      "sourceHash": "ecf5fc2692a3e612f15f3d47c44f927e0e234ff98100792a01e0f54f18d882bd",
+      "message": "NETWORK: pacote espelhado obter sobre {plainPathLabel} respondeu, mas assumiu {plainSlowMs}s para {count}/{count2} origem(s): {join} -- blocos apt nestas buscas, assim uma origem lenta esgota um tempo limite de um passo Da mesma forma que um inalcançável."
+    },
+    "automation.operator_d38b56750f65cb96": {
+      "sourceHash": "005535c732ed6f71c81559faf8202d197a90524d5e35c6b7b3050bc8e2644bdb",
+      "message": "-- pid {pkgPid} e todos os descendentes (processo(es) {count}) --"
+    },
+    "automation.operator_d3ead8947216ae55": {
+      "sourceHash": "eb4000e9c2cb6c5fd060750c5bffd3cc6b93706561eecc51a58107230405eb2e",
+      "message": "Usado : {used}"
+    },
+    "automation.operator_d4587f70644914bd": {
+      "sourceHash": "31911932d77d7560677d413137c89999c86392f7b56e0ecbf2593e8d450dac6c",
+      "message": "dnsmasq transações DHCP (últimos 30 min)"
+    },
+    "automation.operator_d4ecc627a9a631cd": {
+      "sourceHash": "e233f0494cf32f3138b41779edfd1c6984c3c54ee14d39877df5ed736eae9187",
+      "message": "Apenas {freeGb} GB livre no volume segurando {home} -- As imagens VM precisam de aproximadamente 40 GB. Continuando."
+    },
+    "automation.operator_d522efedd63f0b44": {
+      "sourceHash": "4397ba0e2a1a1306324faeabe393d374eff7da9289051513dc201d64087eaa4f",
+      "message": "MKCERT: o mkcert está ausente, ou está presente, mas não está executável (um binário corrompido ou de tamanho zero)."
+    },
+    "automation.operator_d5339462df16bcf8": {
+      "sourceHash": "324a438ac2e982d80ccc36d515334257a6e56fe560526d184192350eadc6fe85",
+      "message": "Total do arquivo de página : {kB}"
+    },
+    "automation.operator_d57d57d8e669f184": {
+      "sourceHash": "3a19ab83deb4688a2958475641d0b9c82bf449a565fce6995b2bfbffbd62e13d",
+      "message": "Soquetes de escuta (lsof -nP -iTCP -sTCP:LISTEN -40)"
+    },
+    "automation.operator_d58761741eae9025": {
+      "sourceHash": "1b24e72b7ab7d6dff543d760505d8a624f0ced7c0ae4e255de640e253c44445d",
+      "message": "/livecheck devolveu 200 mas o corpo não é JSON: {length}"
+    },
+    "automation.operator_d6774599c4bb2aa3": {
+      "sourceHash": "1c25c4d10cd58247a50298a41ccad125f84b66ca7f87cf5e848eaa6cddd4381f",
+      "message": "MAC de gestão partilhada em: {join}"
+    },
+    "automation.operator_d67ba5d3e55b2ade": {
+      "sourceHash": "ad685d55debc5c9e3a2f02c9ba477a3db6aa0b4910bcd3c50ed1331fcd8b2028",
+      "message": "Nenhum http_proxy no env, por isso não há máquina de cache para derivar -- os convidados tomam a rota de registro a partir dessa mesma variável."
+    },
+    "automation.operator_d6e66216138554de": {
+      "sourceHash": "feb5e32421b59077f7b30897801b06f03fade79d0c5eb11f45f1b71f364012db",
+      "message": "kubectl get nodes -o wide"
+    },
+    "automation.operator_d700912928a3d5ac": {
+      "sourceHash": "dbfc80811f603509e1bb6e02febef84627a5ded79fcff57e6cc8a5f657127820",
+      "message": "YURUNA: {fullName} -- {iss}"
+    },
+    "automation.operator_d7469332f7ce8f65": {
+      "sourceHash": "0d6ba37f9cd1e6716543472449a3e128a41b69b9e7467d739200178dcb04c804",
+      "message": "(sem dispositivos de ponte nesta máquina)"
+    },
+    "automation.operator_d76c7f8316e11dcf": {
+      "sourceHash": "9f0d79c8ba44114701478bc0cd485adaf10b5e7980b763bcbccfd0e64176aae1",
+      "message": "Rota do registro de contentores (cache OCI pull-through)"
+    },
+    "automation.operator_d7820c1435d6f83d": {
+      "sourceHash": "ae2d38a5679faf28adfd79775ffaddcff815791342b4c8c15d31a4204c0274b5",
+      "message": "-- Criando: {resourceName} do modelo {templateFolder}"
+    },
+    "automation.operator_d79ea1202ce9e895": {
+      "sourceHash": "76166378070316729ac9bc86386192ff31233d08ff8e40f74e524c1b5fa4bb39",
+      "plural": {
+        "variants": {
+          "one": "{shortfall}. This host has {hostMemoryMb}; the {plan} commits {committed} of guest memory{list} as fixed allocations with no balloon, which the hypervisor holds at about {resident} resident. Carrying that and still leaving the host the {reserve} it needs for itself takes about {needed} of RAM.{levers}{floorNote} Continuing.",
+          "other": "{shortfall}. This host has {hostMemoryMb}; the {plan} commit {committed} of guest memory{list} as fixed allocations with no balloon, which the hypervisor holds at about {resident} resident. Carrying that and still leaving the host the {reserve} it needs for itself takes about {needed} of RAM.{levers}{floorNote} Continuing.",
+          "many": "{shortfall}. This host has {hostMemoryMb}; the {plan} commit {committed} of guest memory{list} as fixed allocations with no balloon, which the hypervisor holds at about {resident} resident. Carrying that and still leaving the host the {reserve} it needs for itself takes about {needed} of RAM.{levers}{floorNote} Continuing."
+        }
+      }
+    },
+    "automation.operator_d7dcae6d696a3bf3": {
+      "sourceHash": "28f2e26b0b77961f7a0487cd46ec2689e6e094008291ac2280e880d0052f7706",
+      "message": "Registry: a sonda de manifesto do cache respondeu em {of}s, passado o {patience}s um cliente espera por cabeçalhos de resposta. Um tempo de execução do container abandona uma atração nesse ponto, então uma cache neste estado falha Passando cada verificação de vida."
+    },
+    "automation.operator_d8870f8f0c55a665": {
+      "sourceHash": "9203bc0a14df544956a1fe605b1ad1e023c1c6226044c694bd24164c2254e7e6",
+      "message": "ConvertTo-Sha512CryptHash: não foi encontrado nenhum openssl de trabalho com o suporte SHA-512 (-6). Tentado: {join}. Instalar OpenSSL >= 1.1 (Linux/macOS) ou Git para Windows."
+    },
+    "automation.operator_d91128cf43fe5efd": {
+      "sourceHash": "3b0a4392fdc017771edaaed7103fd681f52739e2c51cb2098c2435afd9175105",
+      "message": "CPU: 1-min carga {load1m} excede 1,5x núcleos ({cores})."
+    },
+    "automation.operator_d97c4ddb2e78c92c": {
+      "sourceHash": "60dcd7d3b242b56864b8b0f3f18bec5ab1049899d99071ec41e3dfa30e23679a",
+      "message": "(Get-VM não disponível -- Ferramentas de gerenciamento Hyper-V não instaladas)"
+    },
+    "automation.operator_d984bd8b6c4ca252": {
+      "sourceHash": "ad7df1034b153b0a097959b3c16f8cf88fd893bee5532dc5a365a95969125924",
+      "message": "Câmara da memória não verificada"
+    },
+    "automation.operator_d9b96add0edcb040": {
+      "sourceHash": "af90a117278c50c43ba261440123fbb1dfe81c5724b4a89eb9484c214180e09b",
+      "message": "Rota padrão"
+    },
+    "automation.network_dhcp_lease": {
+      "sourceHash": "b22b24d3ae6f74e5ab20a2450dcd275ab5aaf7440cd3ba96cc4c66430fc23236",
+      "message": "Concessão DHCP no dispositivo da rota padrão ({device})"
+    },
+    "automation.operator_d9c1fd0b30efa8fb": {
+      "sourceHash": "7df5a259cee55fb32aeaac1898998bc7bbbd478fb8d55e8d9ebf2fe608c86278",
+      "message": "Servidor : (inalcançável)"
+    },
+    "automation.operator_daa53807f586eaba": {
+      "sourceHash": "4480ba2ac070aa6454274cc7f904ff7da9385d06dd223e0923c8ae4e00a7a03d",
+      "message": "gerenciamento do sistema operacional vNIC: (não avaliável)"
+    },
+    "automation.operator_daf5c05adf2266a4": {
+      "sourceHash": "07e7c28a159b648fb07f181ae1970dda1829ec2fbe06da381d402d23541bf65e",
+      "message": "(... {count} mais linhas fd omitidas)"
+    },
+    "automation.operator_db2c708f71117181": {
+      "sourceHash": "53e228b7984e7a3cc4bd2c3da212770bc4f708e3fe986b51b721ea18956b587c",
+      "message": "enviar atualizar linhas na captura delimitada: {count}"
+    },
+    "automation.operator_db72b63273de3023": {
+      "sourceHash": "8e989815f5f0ccd6ecbb4f17c0984cab297ea506ceff2b91e37f8cf0e1143824",
+      "message": "Uma gravação anterior ou o estado WPR localizado desconhecido impede uma nova gravação segura."
+    },
+    "automation.operator_dba4f2e3a437938b": {
+      "sourceHash": "28fd44409ec7e36d0d27e0a05eb41226cd87ec12af3eec73f3ead7991d8b45ce",
+      "message": "{t} HTTP {statusCode}, {rawContentLength} em bytes {elapsedMilliseconds} ms{cacheNote}{slowNote}"
+    },
+    "automation.operator_dcdd159b73d02608": {
+      "sourceHash": "0e1c92590d82683a76585579a122924e9e221d99f918d10130bb5524bdfcf681",
+      "message": "/livecheck devolveu HTTP {statusCode}"
+    },
+    "automation.operator_dce38997155da39d": {
+      "sourceHash": "c1b940bc53e62866fda2d4e98cae81e77884d889efab9e04fac850c699a5c225",
+      "message": "(dmesg não em PATH)"
+    },
+    "automation.operator_dcf3166a7dd19f7f": {
+      "sourceHash": "d8127c7eb485936996672e579e57244cf65e0f8967319f9a434100f60ea1b08a",
+      "message": "Falha na visualização de configuração do kubectl (saída do {lastExitCode}) para: {sourceContext}"
+    },
+    "automation.operator_dd0de2a2eaf244da": {
+      "sourceHash": "a661938d21d831b1217b202a8031ea6a0ab154750b7146f2ccd3dd2b9e297240",
+      "message": "-> Executar (pode requerer privilégios elevados): mkcert -install"
+    },
+    "automation.operator_dde796c9dd1d2e34": {
+      "sourceHash": "55cb3693069e180a9b1b269499dc75228a399fc4cc3c2c668557dca6b89c413b",
+      "message": "(ps -axo falhou: {message})"
+    },
+    "automation.operator_de05acb3122a8284": {
+      "sourceHash": "7528b93859b8dcd343da4f3b07f06368820f2af4e1b423d4d4797347cf9650cf",
+      "message": "um pool meramente NAMED default -- o guard liga-se ao autoInrollment.targetPoolID."
+    },
+    "automation.operator_de580b5b7b4a75be": {
+      "sourceHash": "07f63a961d84bbd2514a06cdaad10e1c20da75f6ed21d9d348a499698636bbd5",
+      "message": "A gravação do host terminou antes que um instantâneo de convidados sobreposto pudesse ser capturado."
+    },
+    "automation.operator_df08720fd08e0df4": {
+      "sourceHash": "976c2ba90bf1dda62ce2772a6c1c6752687c2e136b6472e49fed78e981939d66",
+      "origin": "machine",
+      "message": "setup.type deve ser 'standalone', 'lab' ou 'worker' (valor recebido '{setupType}')."
+    },
+    "automation.operator_dfef811368420551": {
+      "sourceHash": "f0ee740db0798e5bac0c0648ac69442cacc7f899fdcf5b8c23e9e124899d39b6",
+      "message": "Para instruções detalhadas, ver: {documentationUrl}"
+    },
+    "automation.operator_dff7d59ece61e081": {
+      "sourceHash": "60fdea002beebc15007c47453dd146cc459fc9086494ebb1a75cff881dbdf1ac",
+      "message": "Erros, falhas e avisos"
+    },
+    "automation.operator_e043073e5c3e6d7a": {
+      "sourceHash": "4706756490c66f725501f7be6a2816c2c670c405918d1bd494a66ca46b35e323",
+      "message": "{canaryTag} HTTP 200 em {elapsedMilliseconds} ms{slowNote}"
+    },
+    "automation.operator_e06453a569393d9a": {
+      "sourceHash": "d51aa3bc04bc3804340fb72187b29928707899c5f306803823f326b02016172b",
+      "message": "repo de registro '{repo}' -- NO pod refere"
+    },
+    "automation.operator_e06cc5e640fcddaf": {
+      "sourceHash": "1d03b16167672a6554fe73282a713891baa76f01a22b8f0e37a44411a301f18a",
+      "message": "(sem tomadas de escuta relatadas)"
+    },
+    "automation.operator_e0765f1e2dfb2c75": {
+      "sourceHash": "b7a68c04895308a25bee6030f203d237194b9e47ea8cae9239c42862ec17fccd",
+      "message": "yuruna components [ProjectRoot] [ConfigSubfolder]\nCrie e empurre componentes para o registro."
+    },
+    "automation.operator_e08ec6745a750a1d": {
+      "sourceHash": "a37b3f23f95d6731aadf0213ac6f017f2066b49e3bafec3b253651c1caa04627",
+      "message": "saída tofu -json ({resourceName})"
+    },
+    "automation.operator_e0a4bce23c46a537": {
+      "sourceHash": "d45aeaa350dfebf717be9b00f62047c4597638c1b2227a48dea484faa718be0c",
+      "message": "O projeto de componentes '{project}' pode expandir para vazio no arquivo: {componentsFile}"
+    },
+    "automation.operator_e13171542462cc83": {
+      "sourceHash": "42775acf29031db3055a92c5c73ba30d0c01c1714f582efd7339b62556e9b86d",
+      "message": "(Scutil não em PATH)"
+    },
+    "automation.operator_e1738c24bf654188": {
+      "sourceHash": "fecd0b0095a43831b5f986ef4026f4b90015003cea32b969a0ee618706fa663a",
+      "message": "Fio de leme FAILED (saída {lintExit}) para o gráfico «{installName}» em {workFolder}"
+    },
+    "automation.operator_e1a9e5fe4f68be46": {
+      "sourceHash": "bf036cbf679310c5e2dc808b5a34ee273d1f8152da3801aee940553c7863ed3c",
+      "message": "(-SkipKube)"
+    },
+    "automation.operator_e22147108d6ae87f": {
+      "sourceHash": "dc9d2fbd3a3e979029046e4a0a640d41b02c9abf2cb27c41c9844a7f8066b5da",
+      "message": "(nenhum VERSION_CODENAME encontrado: sondando índices de diretório, que uma cache pode responder sem atingir a origem)"
+    },
+    "automation.operator_e288495c99f6fc3b": {
+      "sourceHash": "aecd977b311a14811ebe8eb300639dccf5f1173ee6db9732a066f2064f06a791",
+      "message": "Docker CLI presente, mas daemon inacessível."
+    },
+    "automation.operator_e2efc72fae64b6d2": {
+      "sourceHash": "7b080048e1400e80e201c1edd034bc677aafff5c83476443b24a76b6b975a5f0",
+      "message": "Culpa (top 20):"
+    },
+    "automation.operator_e342099ae5f2fc9f": {
+      "sourceHash": "e631208f5052bd1d2cb1d2e6dba5309861c40291fb585e0f4fdb42f096683874",
+      "message": "NIC ligado: (o adaptador nomeado não está presente nesta máquina)"
+    },
+    "automation.operator_e36c08286c075185": {
+      "sourceHash": "ea4873968e3d004922fdd09c6de42f1799ed0e4e3145241b33604951723a1d80",
+      "message": "Pilha de virtualização (UTM/QEMU/utmctl)"
+    },
+    "automation.operator_e3804b3eb9e6aaab": {
+      "sourceHash": "c5da7d95de145bb17c83e461a6ab72e8f3403bdefe0370ae4b213598f5044aa3",
+      "message": "(... {count} mais linhas omitidas)"
+    },
+    "automation.operator_e39c3c3dc7a39a89": {
+      "sourceHash": "441cc2dc0c31ed43590de868ebbca999e0ee6cd6555239a1e4f41b6422e84b53",
+      "message": "Nenhum recurso implantado no arquivo: {resourcesFile}"
+    },
+    "automation.operator_e52adc6735b99987": {
+      "sourceHash": "7e75af6058af91e6d043d33182e4aafe92632499be5ccbf076d5e554851b755f",
+      "message": "Quem serve a estes montes não poderia ser estabelecido, então eles são deixados como eles são:"
+    },
+    "automation.operator_e62e8faba8815e88": {
+      "sourceHash": "9ba8fcc85f7678b765b7c0c5aeec4dfd711f2c8001459a84682bb11e694651c4",
+      "message": "Arquivo não encontrado: {workloadsFile}"
+    },
+    "automation.operator_e6aeb3342245f36c": {
+      "sourceHash": "31f6f44d0ba9df1451c842b19536a8272a0cb654d38359f775626aab1768b927",
+      "message": "Nós prontos: {count}; pods de espaço de usuário: {count2}"
+    },
+    "automation.operator_e6d55325874daa86": {
+      "sourceHash": "e38849371d43e276763319514e3679431bd73b476388da878f723ded1058e4bf",
+      "message": "uma entrada hosts-file apontando esses nomes para esta máquina, além da credencial de compartilhamento."
+    },
+    "automation.operator_e6f4dbb4910837d1": {
+      "sourceHash": "78e849d814377f03f53f8f42cdc9938830ea6b723f1871ff95dd39c363928583",
+      "message": "{k} (não definido -- o apt usa o padrão incorporado)"
+    },
+    "automation.operator_e7055db124290299": {
+      "sourceHash": "586034a9c6331101300709835998af525d69c86bfbe391e3bebc35a4e74b2457",
+      "message": "(... {count} mais entradas omitidas)"
+    },
+    "automation.operator_e7aa118c776ef4a7": {
+      "sourceHash": "fd723d7ac3922e1fb4c63cc9428e41aad2bca23d18a37b4c1995052c51d0e20a",
+      "message": "apt Adquire configurações (visão mesclada do /etc/apt/apt.conf.d)"
+    },
+    "automation.operator_e87092c2e06d1183": {
+      "sourceHash": "03945d3d0aebe865e95a1f8b7419cf7cdf44672b8e2499e75591fdaf12ab0094",
+      "message": "Set-HostAlias: '{computerName}' não é um nome de máquina válido ou FQDN."
+    },
+    "automation.operator_e89fa5a7953b2b69": {
+      "sourceHash": "0261b7ca1122c8c42141baf8c79fb1d078148a15ffb40d92b0f3841124459690",
+      "message": "ConvertTo-Sha512CryptHash: Texto simples está vazio."
+    },
+    "automation.operator_e89fa5be525e6ab3": {
+      "sourceHash": "688a231a728805f3ffbce4dcb58ebb320e7deb4ed3e1d46d024af82e0e4a078d",
+      "message": "(não foi possível ler: {message})"
+    },
+    "automation.operator_e92648502054ef88": {
+      "sourceHash": "2c931ca186b05e58fcd63158c98b64b003406e5e5254b3677e837252729acb62",
+      "message": "{value} DESAPARECIDO: {reason}"
+    },
+    "automation.operator_ea04ff3f63fe8b95": {
+      "sourceHash": "cb05bff8e5620dd528de1a1d05426eb91d11c44f501a535a445d23b56ddd58f0",
+      "message": "namespace '{name}' declarado em {file} -- Desaparecido do cluster"
+    },
+    "automation.operator_ea67c1a52bd67b37": {
+      "sourceHash": "0420bbf8bffc01d566cbc601f3036df56237709940336d56b4260bd40be8eb2a",
+      "message": "YURUNA: arquivo VERSION faltando ou vazio no {yurunaVerFile}"
+    },
+    "automation.operator_eac08d333d18b400": {
+      "sourceHash": "2dc7d204b226738c07c9aed08806d1a336fd6b90b82738b0d8f5927cbc844e67",
+      "message": "O executável WPR está indisponível."
+    },
+    "automation.operator_ebc89a16d6b57e72": {
+      "sourceHash": "f184a1a1a9e42d90d80a23e9d3ea173dc23cf20deec8eb9d22e3dd19fae9352e",
+      "message": "comando kubectl não encontrado no PATH (ou presente, mas não executável -- por exemplo, um /usr/local/bin symlink pendurado)."
+    },
+    "automation.operator_ec0ef9d3e6ca9f44": {
+      "sourceHash": "c517450272482b8a2ea968cd36b5f899c760e843180b78d838cfc650d1ac2517",
+      "message": "Módulos de kernel de virtualização (lsmod, filtrado)"
+    },
+    "automation.operator_ed6c4bcd982b86b4": {
+      "sourceHash": "ec37401aaa8b91cc2c789e436873dfbcba7e1a19f198ebfae504ad9aabea1c0e",
+      "message": "Get-YurunaGuestScriptBase64: necessário script convidado faltando: {p}"
+    },
+    "automation.operator_edd1385e46d681de": {
+      "sourceHash": "763ee7337d35cd57b36fea892ed3940a2d1f2deaea4b60799e9be3173ecfd76a",
+      "message": "Esta verificação não tem nenhum comando GitHub, de modo que o backback do convidado cai de volta para repositórios.frameworkUrl ('{repo}'). Seu commit HEAD pode não existir lá, nesse caso o backback 404s."
+    },
+    "automation.operator_edef6b8e8e995aea": {
+      "sourceHash": "6347f138b7865608cc13b4d4d75039178fc2a9bd67bff61940981b0340f76261",
+      "message": "Test.HostContract.psm1 não encontrado em: {modulePath}"
+    },
+    "automation.operator_ee4c81412b67b1c2": {
+      "sourceHash": "912fb0a36ee365e62b893656003fd735398823d2263280cd78efe5676af1e69a",
+      "message": "Especifique GuestAddress e GuestUser para incluir um instantâneo de convidados."
+    },
+    "automation.operator_ee5948b70f314800": {
+      "sourceHash": "0a2b39a64e8df75a8065a3cca0fd6aba389af7b34958f58834eeded196847374",
+      "message": "-> Verifique seu kubeconfig com: kubectl config view"
+    },
+    "automation.operator_ee81fd4c1b5a982c": {
+      "sourceHash": "8f814674b9de176acb71f00e66776e018dc93984aa1f67e8bb6fb7e857cb0510",
+      "message": "Segredos : {scCount}"
+    },
+    "automation.operator_f06dbaaa4796a8b5": {
+      "sourceHash": "975856c0d85218a8f996b6a62d0acba798adce3f37fae5cea1f001d652788946",
+      "message": "(sem erros na última hora)"
+    },
+    "automation.operator_f0cbbc50ffd86b13": {
+      "sourceHash": "c5391e89247767ae2b1e810c07d21141c93010cc84646955e21c2eb0318a9256",
+      "message": "Não está em execução como Administrador. Esta antevisão não precisa de elevação, mas a execução real precisa -- irá relançar elevada."
+    },
+    "automation.operator_f12c03f2812948ec": {
+      "sourceHash": "0ff9e843eaa6ac2e6a1e4db12e2c8a3dd84915a1f0b297e621cbd7f8f1c3a249",
+      "message": "{switchName}: switchType={switchType} allowManagementOS={allowManagementOS}"
+    },
+    "automation.operator_f147ac8566432a50": {
+      "sourceHash": "114d129518f4b9c18fedb0edbbc3de819c8ccf53c2d78c5f51cff390d40ecb24",
+      "message": "-> Verifique com: ls -l $(command -v mkcert); mkcert -versão"
+    },
+    "automation.operator_f18af6f34851269c": {
+      "sourceHash": "8e154ca830e3eed8308a8c67b46016ea81b2c774e59e129b7791fc4a13fe9d3f",
+      "message": "{t} FAILED após {elapsedMilliseconds} ms: {message}"
+    },
+    "automation.operator_f2223139d6d90a86": {
+      "sourceHash": "21ee47f5bf4214e866231afcf7fa4d7d605549c3b4e3ee847a64b12303e2686d",
+      "message": "workFolder não pode ser nulo ou vazio no arquivo: {workloadsFile}"
+    },
+    "automation.operator_f250b44132d70fac": {
+      "sourceHash": "e9cda91cfec61c817f8b7f82343542061cd939407584767d66d169b6bc266466",
+      "message": "O início do WPR ultrapassou o seu prazo; não foi possível confirmar o registro da propriedade. Inspecione o estado do WPR antes de iniciar outro rastreio."
+    },
+    "automation.operator_f2c81ff0219bedfa": {
+      "sourceHash": "93ec8f266a5bc71ee632949162dc3311915386c5e793d9897daefc814cdd7318",
+      "message": "Top 10 de memória"
+    },
+    "automation.top_processes_private_bytes": {
+      "sourceHash": "99c1f9cbc95efd03499a93293c3cab85021c027fb91ca83771497fbbf765edb9",
+      "message": "Top 10 por bytes privados (cobrança de commit)"
+    },
+    "automation.operator_f30d376c3b6737d6": {
+      "sourceHash": "7233d816c7af87beb47dcb49e7f391cc68869fcac4aeae751d505ea2d84064d8",
+      "message": "Clear-Configuration: forward resources.yml validation failed; proceed with riverdown from resources.output.yml anyway (source config may have drifted from implaption)."
+    },
+    "automation.operator_f36a3040f1c5e565": {
+      "sourceHash": "f6f938aee3e55b50af7a2961ecbd3a831b706b8437ece8dc749ec06f94bedc42",
+      "message": "Registry: registro local em :5000 é acessível, mas seu catálogo está vazio -- nenhuma imagem foi empurrada (ou o armazenamento do registro foi reiniciado)."
+    },
+    "automation.operator_f374af33972ebb69": {
+      "sourceHash": "22086626e84f4a204d5acc8f0a51089c0226c7d102f872b22718c63d0ccf52ba",
+      "message": "(/etc/cni/net.d/ existe mas está vazio)"
+    },
+    "automation.operator_f4880cadf6480c92": {
+      "sourceHash": "49d12b5f21b07af31c175bcb599e71927b6e9b67c4d939cfe4e030f49adb270a",
+      "message": "Versão do projecto: {projectVersion} - {projectOrigin}"
+    },
+    "automation.operator_f4bb767139b39bba": {
+      "sourceHash": "0523692ff36b56814b15d030add85217e4458587fd5562d5fe4e3ea603887b58",
+      "message": "gar Autenticação: 'docker' CLI não no PATH; não pode concluir o login."
+    },
+    "automation.operator_f4bc7d8c9f330da6": {
+      "sourceHash": "ad77a4bd98af3a4b80b06a42eb5e2d103e6954f157119753459cc6605cc5551b",
+      "message": "DISK: {deviceID} está {pct}% cheio."
+    },
+    "automation.operator_f4f77e3413af6867": {
+      "sourceHash": "ecfcd4095db4213935c75ac669062d3ec13308f01e4fbf39cc0c96c740b6070d",
+      "message": "Módulo de detecção da máquina não encontrado: {detectionModule}"
+    },
+    "automation.operator_f4f81454232e5a55": {
+      "sourceHash": "6968b833d5ecffe01566e09779a1df76de385d3c96ca74ba04aaecf90ae42059",
+      "message": "requisitos de yuruna\nVerifique se a máquina tem todos os requisitos."
+    },
+    "automation.operator_f61604afb0d83e33": {
+      "sourceHash": "6eb318e8e0b5ce883f0e9e947e1d4774553fe66d4694684f33d3537e2c580937",
+      "message": "ConfiguraçãoMaps + Segredos (apenas contas)"
+    },
+    "automation.operator_f623437c4d70cbb4": {
+      "sourceHash": "ff32fc9c2b1fd7d93c449404feac70e3364752f3dcc859b16367f5363f5418fa",
+      "message": "Versão do projecto: {projectVersion}"
+    },
+    "automation.operator_f6931515ec49fa8a": {
+      "sourceHash": "e3b82b5e8918fe01162bf4c9067a0deb7b548b9b638bd0955a70c3cdcdccc2ae",
+      "message": "então corra AQUI (o código gira a cada minuto, então leia-o na hora):"
+    },
+    "automation.operator_f6bd22fdf471e472": {
+      "sourceHash": "56e6c5d85b93cbee6e0a4fc3fe64c7faef3c6408ce202d77d1037777f80911ea",
+      "message": "tofu output -json falhou para o recurso '{resourceName}' (código de saída {outputExit}). Inspecione {tofuLogFile}."
+    },
+    "automation.operator_f6c3acdbc6bb49a8": {
+      "sourceHash": "d37cd0d9606ba2d0e6963cb6a7eec068e2e41720c90949210ac7a90d1ed0642a",
+      "message": "(nenhuma configuração de registro de docker/containerd encontrada nesta máquina)"
+    },
+    "automation.operator_f72a73ef3f898934": {
+      "sourceHash": "c3535359ef93de4df55322c22936bfe2e72fa8bde85cfc086d63f40b6579982f",
+      "message": "(Skipped: precisa de diárioctl e de uma máquina libvirt)"
+    },
+    "automation.operator_f779d2d738d724fe": {
+      "sourceHash": "dc2655f07cfe27a04a3158df0db4306fe17aa3d69038713144be6a1b204d8e54",
+      "message": "cloud-init analyse culp (top 25)"
+    },
+    "automation.operator_f7b74149a97de81d": {
+      "sourceHash": "31834fbea6e56cbb3c026a86b64bb0bb65357a9330bef2bf1f9f030e8a5978e3",
+      "message": "Requisitos nulos ou vazios no arquivo: {requirementsFile}"
+    },
+    "automation.operator_f7d06707f6830526": {
+      "sourceHash": "c3d4f0b4e9d2b9a7b863b4d28f328ddded249219db5e6ea95187dd71a3305d6c",
+      "message": "uplink: {uplinkText}"
+    },
+    "automation.operator_f7d6f1dda37c2a27": {
+      "sourceHash": "d37f3b7b725127c4ada26f0ec691b0b69892c0a8b3c1d2b503d01eeead6a1b56",
+      "message": "NETWORK: o tcpdump não está instalado; um convidado que não consiga obter uma locação DHCP não deixará evidência de fio. Instale o tcpdump e conceda-o: sudo setcap cap_net_raw,cap_net_admin=eip $(command -v tcpdump)"
+    },
+    "automation.operator_f8d085009c4c8200": {
+      "sourceHash": "f4ea1cbe3009bed53f3fd03352f32bfd50f674a4e3700ae068a5c2777f793880",
+      "message": "(sem interruptores virtuais definidos)"
+    },
+    "automation.operator_f92f81ef8113846a": {
+      "sourceHash": "1f6e439d9cc4010c3f0bc6da64cf49099eecb339e740083b7525af6b36dd8fa4",
+      "message": "journalctl -u systemd-resolved --since '15 min ago' (corta DNS)"
+    },
+    "automation.operator_f95d3804292ed206": {
+      "sourceHash": "cf47386fbbe178e546e889e49128e90de3f52a779265b27fa8d240326cd49b5b",
+      "message": "(sem resources.output.yml em {projectRoot} -- pulando)"
+    },
+    "automation.operator_fa511b523f557f63": {
+      "sourceHash": "4911cbd29d2b60cf2927f1d13446e9af4b30f3267b5655ea02d2295190e37e5e",
+      "message": "(pid {rootPid} (de {rootSource}) não está atualmente em execução -- o corredor terminou)"
+    },
+    "automation.operator_fa51b7fe133151e7": {
+      "sourceHash": "c5b378fe99226437a983b1bb38b82d1e1c8ebc6f4c68bdaf3c07d98aee36b3b0",
+      "message": "VRAM : {adapterRAM}"
+    },
+    "automation.operator_fa548dc8b72a02c6": {
+      "sourceHash": "e11d24c525e02b24dedd48d4837c98bb67439669d2ce89997fc64c304152f556",
+      "message": "tofu init falhou para o recurso '{resourceName}' após tentativas {attempts} (saída final {lastExit}). Inspeccione {tofuLogFile} para o erro subjacente (muitas vezes um 5x do registry.opentofu.org ou uma verificação do provedor desfasamento)."
+    },
+    "automation.operator_fac07c9b40638bff": {
+      "sourceHash": "cd1ebf8e9333e09242b85dc7a8f63a8484858e3f77365fcdc25c31786de45f80",
+      "message": "New-WindowsGuestBootstrap: template obrigatório faltando: {templatePath}"
+    },
+    "automation.operator_fb806fabc4ba34ba": {
+      "sourceHash": "708839af24b2beff05a3c2200def510038d095797100146886a391fab08b5926",
+      "message": "PROVISÃO: {name} registra {label} exausto {maxAttempts} tentativa(s) (rc={rc}) -- a ação envoltória falhou cada repetição, ciclo abortado."
+    },
+    "automation.operator_fbfc5171f0719513": {
+      "sourceHash": "17b5c58e7758c65996fc31ab110245439e1ea019d145c25395e42ec06e1b05a2",
+      "message": "Yuruna-host resolve e {nameUrl} é acessível."
+    },
+    "automation.operator_fc543d57e6ae8eda": {
+      "sourceHash": "a0301ef73d227485a25cc5d36b71b32f399d52723140eae3704ce2e58b6a4ed4",
+      "message": "Tomadas TCP estabelecidas com temporizadores (ss -tnpo)"
+    },
+    "automation.operator_fcbd291003607027": {
+      "sourceHash": "3b4c4087d26c5842611ad78178473ff9924ec97764d61dd0f00feae69d60a972",
+      "message": "(O sistema Get-WinEvent falhou: {message})"
+    },
+    "automation.operator_fcd2c71f3eb5ddd2": {
+      "sourceHash": "252d92561f33769a75aa1d8cfead63a5dc1c16f5af4f8e0ca4a32fd3f499d2b2",
+      "message": "O comando tofu '{resolvedCommand}' falhou para o recurso '{resourceName}' (saída {applyExit}). Inspecione o {tofuLogFile} para o erro subjacente (muitas vezes um provisionador null_resource retornando não-zero, ou um programa de fonte de dados falha)."
+    },
+    "automation.operator_fd2a582c09e3d15d": {
+      "sourceHash": "5933eb5b6d0bfe2b7df38febf296fc21e30ca9c7a52fd60bd19bb9160a2c5fc7",
+      "message": "journalctl -b -1 -p warning --no-pager (PREVIOUS boot -- geralmente a inicialização de instalação; head 60 + tail 60)"
+    },
+    "automation.operator_fddd431669f34dca": {
+      "sourceHash": "836727def547359ef689a24f7de9e37cf07247c62397dce027ae4b053f657c40",
+      "message": "Nome da máquina : {getHostName}"
+    },
+    "automation.operator_fdfd8304afedfbc9": {
+      "sourceHash": "67ebc6841749f4f25ae168ecfea44af83feb51f2d6ef7f49b8c4dee0b65c825a",
+      "message": "NETWORK: TCP/443 direto recusado pelo filtro de saída local e nenhum http(s)  proxy está definido."
+    },
+    "automation.operator_fe1810bb5dfc8772": {
+      "sourceHash": "c3adf928e1ae73b8ea7e6933ce929a3005a16aaafcc8ab459ce8c04be094cfe7",
+      "message": "Set-HostAlias: sistema operacional não suportado; não é possível localizar um arquivo de hosts."
+    },
+    "automation.operator_fe8311a330cc8284": {
+      "sourceHash": "8fa2bf4b784244240a6977eca7c18545e893a4566183ed736147f71a332e970d",
+      "message": "Os servidores por trás das montagens de armazenamento desta máquina não puderam ser estabelecidos ({message}); a etapa de armazenamento irá decidir sobre suas próprias evidências."
+    },
+    "automation.operator_fe8635d4be96c860": {
+      "sourceHash": "6bad2f707a60c30810a6c2623b0cf1d0becae901ad9f54a64dacd70616873052",
+      "message": "A varredura de auto-inscrição NÃO está ligada. Dois passos ativá-la quando você quiser:"
+    },
+    "automation.operator_fecdb825feac6c33": {
+      "sourceHash": "7d934ee663d1ddcb2755e2979118f4382003c18a48c319e5b886a1299d835f0c",
+      "message": "Armazenamento local muda esta máquina, sob {storageLocalRoot} :"
+    },
+    "automation.operator_ff01fa82ff0150ac": {
+      "sourceHash": "35d402c06305da93761dd3fb06c7352b0651603be4d003b70db053189789ec2e",
+      "message": "Contexto de uso da configuração do kubectl falhou (saída {lastExitCode}) para: {sourceContext}"
+    },
+    "automation.host_setup_module_install_skipped": {
+      "sourceHash": "9ae08cabc1b14bb01985f9503b70a228a689ef92a21c526c92b2d82e223b3e32",
+      "message": "{module} não está instalado, e esta execução não pode instalar módulos. Instale-o com: Install-Module {module} -Scope CurrentUser"
+    },
+    "automation.seed_value_unsafe": {
+      "sourceHash": "5bb725712c4b727a0a165554eaf4299e0ad53320027e2b1f65c4d768d89cb950",
+      "message": "O valor de seed para {placeholder} não pode ser colocado em seu contexto {context} (linha {line} do modelo): ele contém {reason}. Altere o valor; {count} ocorrência(s) de placeholder foram recusadas no total."
+    },
+    "automation.setup_service_vm_reason_intended_stopped": {
+      "sourceHash": "da346309888c814f260996e0b8120a2f48522dbe2e4f625b296694511d1f02cc",
+      "message": "foi parado de propósito; recriando porque o setup recebeu o pedido de iniciá-lo"
+    },
+    "automation.setup_service_vm_reason_lock_unavailable": {
+      "sourceHash": "8c5828cb88d006093ebb397cb97f0ce7ce95f2cef6207c70e8536028450d3333",
+      "message": "não foi possível obter o bloqueio de operação"
+    },
+    "automation.setup_service_vm_reason_operation_busy": {
+      "sourceHash": "ccff2b80484bec990a994bd53fe176de845675d450cd2f8f231a7ea409346f57",
+      "message": "outra inicialização ou parada deste serviço ainda está em execução"
+    },
+    "automation.setup_service_vm_reason_state_unknown": {
+      "sourceHash": "12be52f0a209a93963344b27f3bd84f7f154930c49666a87095c173a23722af3",
+      "message": "não foi possível confirmar o estado da VM ({reason})"
+    },
+    "automation.setup_worker_unfinished": {
+      "sourceHash": "85eb1b627e481be5ec05e8035a07e647310be929fa8d8825a49757ff5845022a",
+      "origin": "machine",
+      "message": "A configuração do nó de trabalho Syzygy tem etapas não concluídas."
+    },
+    "automation.setup_worker_unassigned": {
+      "sourceHash": "9c971688fb776a3ccd33e7e4f4647630f93c08b1a4801f1dcb1ed50e7913d8ef",
+      "origin": "machine",
+      "message": "Esta máquina entrou no laboratório Syzygy sem um grupo: o laboratório não tem seu grupo Syzygy nem um grupo 'default'. Execute Start-Syzygy.ps1 no host do laboratório para criar o grupo e execute a configuração novamente."
+    },
+    "automation.setup_worker_complete": {
+      "sourceHash": "946791261df7b7e010deeb1625a9aa27dcf542f3d536997f24e014d236b20196",
+      "origin": "machine",
+      "message": "A configuração do nó de trabalho Syzygy foi concluída. Grupo: {poolID}"
+    },
+    "automation.setup_worker_next_runner": {
+      "sourceHash": "8799a4f991e77b7983b372979b9d5ca19bf5705a26658c052e7a56cc987c02a9",
+      "origin": "machine",
+      "message": "  Próxima etapa: pwsh operate/Start-TestRunner.ps1"
+    },
+    "automation.system_diagnostic_registry_zot_compat_repaired": {
+      "sourceHash": "7ad9ba1d9f087d6bd08d68fe4a8345312df3292860532f0fb0151a727ec3352e",
+      "message": "REGISTRY: o zot {version} do cache só sincroniza as imagens do laboratório porque o autoteste de sincronização adicionou http.compat {modes} a /etc/zot/config.json, que falta na configuração que esta versão do Yuruna entrega; cada reconstrução repete o reparo. Relate o problema para que uma versão inclua o modo. Detalhes: {healthUrl}"
+    },
+    "automation.system_diagnostic_registry_zot_incompatible": {
+      "sourceHash": "53b975250b24bd8fea6fabf25787eb59c4b8171f0ce0e61f4446f938798cfc0d",
+      "message": "REGISTRY: o zot {version} do cache recusa imagens que o laboratório baixa: o autoteste de sincronização recebeu HTTP {status} para {image}, que a origem disponibiliza, e o log do zot pede http.compat {modes} ({refused} imagem(ns) de teste recusada(s)). Executar de novo não resolve. Correções que não exigem alterar código: no cache, execute sudo /usr/local/bin/zot-sync-selftest.py --heal; ou defina vmStart.cachingProxyZotVersion e vmStart.cachingProxyZotSha256 em config/current/test.config.yml com uma versão do zot que funcione e reconstrua o cache; ou atualize o Yuruna e reconstrua o cache. Detalhes: {healthUrl}"
+    },
+    "automation.system_diagnostic_registry_zot_incompatible_unexplained": {
+      "sourceHash": "3858ee45156fccc3575403e3a261ddb3bcf6711848b01cb5551b02bdf7154f6f",
+      "message": "REGISTRY: o zot {version} do cache recusa imagens que o laboratório baixa: o autoteste de sincronização recebeu HTTP {status} para {image}, que a origem disponibiliza ({refused} imagem(ns) de teste recusada(s)). Executar de novo não resolve. Correções que não exigem alterar código: altere /etc/zot/config.json no cache conforme a linha do log do zot na página de saúde, reinicie o zot e execute sudo /usr/local/bin/zot-sync-selftest.py; ou defina vmStart.cachingProxyZotVersion e vmStart.cachingProxyZotSha256 em config/current/test.config.yml com uma versão do zot que funcione e reconstrua o cache; ou atualize o Yuruna e reconstrua o cache. Detalhes: {healthUrl}"
+    },
+    "automation.system_diagnostic_restart_pending": {
+      "sourceHash": "2b1ad1dcbcb3a38c44f974a1c667bd6d5f620b98b7e0c117241fc08a65b3df13",
+      "message": "Reinicialização pendente: sim ({sources})"
+    },
+    "automation.system_diagnostic_restart_not_pending": {
+      "sourceHash": "d6476ae99ea5347ae6b303ff75a63353257a81aa55c067da9b2f8bd5c4143bea",
+      "message": "Reinicialização pendente: não"
+    },
+    "automation.system_diagnostic_utmctl_list_incomplete": {
+      "sourceHash": "e20e2d1767d91c9c8fbed3e2a6a8013bcb3b486192b3a97c13f2a6aa41a6b4e2",
+      "message": "  utmctl list não retornou uma resposta completa em {seconds} segundos; a listagem acima pode estar incompleta (o UTM pode não estar respondendo a Apple Events)."
+    },
+    "automation.system_diagnostic_registry_images_refused": {
+      "sourceHash": "1cb575803a366eaec95fa36db1c330dbe570974edff360c250156fde503fdd16",
+      "message": "REGISTRY: o cache recusou {refused} de {total} imagens do conjunto {set} que um convidado baixa (HTTP {statuses}). Uma recusa é uma resposta, não uma cópia em andamento: todo convidado que pedir essas imagens recebe a mesma resposta até que a causa seja corrigida. O log de sincronização do zot informa a causa no painel \"Sync / upstream lines\" do dashboard de saúde do cache.",
+      "origin": "machine"
+    },
+    "automation.system_diagnostic_registry_images_refused_status_unknown": {
+      "sourceHash": "6900d7a13c552b785863c3c02b3e0fbf60c66ba46ec03dbba3f3e0b31d0eef9a",
+      "message": "REGISTRY: o cache recusou {refused} de {total} imagens do conjunto {set} que um convidado baixa. Uma recusa é uma resposta, não uma cópia em andamento: todo convidado que pedir essas imagens recebe a mesma resposta até que a causa seja corrigida. O log de sincronização do zot informa a causa no painel \"Sync / upstream lines\" do dashboard de saúde do cache.",
+      "origin": "machine"
+    },
+    "automation.runtime_ipc_remove_action": {
+      "sourceHash": "82d12cd799d066295ac6109343ef6921f01c1aedead1ef0ae7d0a2d8f9e8c919",
+      "message": "Remover a entrada remanescente do runtime .NET de um processo que já não existe"
+    },
+    "automation.stale_temp_remove_action": {
+      "sourceHash": "5df11ac59997c701947fd1a29e8f3a4ea48e0b6e08e682f0b999071aebbbf7f6",
+      "message": "Remover a entrada temporária obsoleta do Yuruna"
+    },
+    "automation.system_diagnostic_journal_access": {
+      "sourceHash": "3b89bec9addc4fd71cafbdb89c647475f3d7a8a1b322a6e497e27d8b7dde1dd4",
+      "message": "Acesso ao diário do sistema"
+    },
+    "automation.system_diagnostic_journal_readable": {
+      "sourceHash": "80ce49147cc4cc9127055ce9bc11b0319f3d6e9414bfde8802d240bf10583856",
+      "message": "O diário do sistema pode ser lido aqui: journalctl --system respondeu."
+    },
+    "automation.system_diagnostic_journal_unreadable": {
+      "sourceHash": "be458bdd680e6bf20db541a676f054f4ad9db4657227507490f10012b5daa928",
+      "message": "O diário do sistema não pode ser lido por {user} (journalctl --system: {detail}). Em vez disso, o journalctl responde a partir do diário da própria conta, então o log do kernel, as inicializações anteriores e as entradas de outras unidades faltam em todas as seções de diário deste relatório."
+    },
+    "automation.system_diagnostic_journal_session_stale": {
+      "sourceHash": "942b944665d64dbe5e14b63584fa4e01b2b9972c24cf55a91856b234c85048f4",
+      "message": "{user} está no grupo 'systemd-journal' no banco de dados de grupos, mas este processo foi iniciado antes de essa associação entrar em vigor: inicie o executor de testes novamente a partir de uma nova sessão de login."
+    },
+    "automation.system_diagnostic_journal_grant": {
+      "sourceHash": "d2bd389c02a53237ec3f101ed6442ff341888d31ea135772419db14c96b41b5f",
+      "message": "Para torná-lo legível, execute 'sudo usermod -aG systemd-journal {user}' e, depois, inicie o executor de testes novamente a partir de uma nova sessão de login. Em um hospedeiro Ubuntu KVM, framework/host/ubuntu.kvm/Enable-TestAutomation.ps1 adiciona essa associação."
+    },
+    "automation.system_diagnostic_kernel_log_journal": {
+      "sourceHash": "8b68f46a963b3bce6634c25acf320ecbc1616af216de82859a28528e9eadc609",
+      "message": "(não é possível ler o dmesg aqui, então o log do kernel vem do diário do sistema: journalctl -k -b 0, com as {count} entradas mais recentes da inicialização atual analisadas e as últimas 100 exibidas)"
+    },
+    "automation.system_diagnostic_kernel_log_unavailable": {
+      "sourceHash": "401eb5c29be6d0ad9eab17df8d05f3444de5bb024e674a119cc8810780082f16",
+      "message": "(sem log do kernel: não é possível ler o dmesg aqui e journalctl -k -b 0 não retornou entradas; veja Acesso ao diário do sistema em RECENT SYSTEM EVENTS)"
+    },
+    "automation.system_diagnostic_kernel_journal_oom": {
+      "sourceHash": "a9e7a07a63ff411a3fdc9961acdecd5f84db6a35f98b6c7bef2a5c813717837a",
+      "message": "LINUX: o diário do kernel da inicialização atual mostra {count} evento(s) do OOM-killer -- a pressão de memória encerrou um processo. Consulte journalctl -k -b 0 para ver os detalhes."
+    },
+    "automation.system_diagnostic_kernel_journal_hardware": {
+      "sourceHash": "2b2f7fa35031423348195ab57560f1e4d372d616d729547effe16f700a378581",
+      "message": "LINUX: o diário do kernel da inicialização atual mostra {count} linha(s) de erro de hardware/driver (I/O error, MCE, EDAC, etc.)."
+    },
+    "automation.system_diagnostic_lockup_settings": {
+      "sourceHash": "f0f45a750591a161003ab1adaf1da853c0f785f02d8021f05c0dbd4f95672af1",
+      "message": "Configurações de travamento e de evidências de falha"
+    },
+    "automation.system_diagnostic_watchdog_none": {
+      "sourceHash": "e3cdec3dcb5981810d43516e5ada43ead7ab55a5a8562a0445c2b326f15d7dfb",
+      "message": "(nenhum dispositivo watchdog de hardware em {path})"
+    },
+    "automation.system_diagnostic_journal_persistent": {
+      "sourceHash": "211952493f11e3a21a2e772cfc6785014172b99710d69d76cce5a64c77773de8",
+      "message": "{path} existe: o diário de uma inicialização que congelar sobrevive ao reinício."
+    },
+    "automation.system_diagnostic_journal_volatile": {
+      "sourceHash": "55ec34caee24a8edf117530c8a6dcd3bdcbb7ec3ef454bf2f23c4137525cf7f5",
+      "message": "{path} não existe: o diário fica apenas na memória, então um congelamento perde o diário da inicialização que congelou."
+    },
+    "automation.system_diagnostic_deep_mode": {
+      "sourceHash": "f754ef43b7d53e67d30c107a61c502c701183095cabd4fb582934a24b7ced5d4",
+      "message": "Modo de diagnóstico aprofundado"
+    },
+    "automation.system_diagnostic_deep_mode_off": {
+      "sourceHash": "13011c2b036f14fac766205a5cf4409589b18ffe4c694887ea0dad1b95f3fc31",
+      "message": "O modo de diagnóstico aprofundado não está ativado ({path} não existe)."
+    },
+    "automation.system_diagnostic_deep_mode_on": {
+      "sourceHash": "34dc32a8061fd5955ca6584a35d32f73b29fb37271c9656f7eb4ddf257124651",
+      "message": "Modo de diagnóstico aprofundado ativado desde {enabledAtUtc}."
+    },
+    "automation.system_diagnostic_deep_mode_unreadable": {
+      "sourceHash": "7601673a8ea5531f00201b6fefd4cecd30c07c3f28eb31181cafa766c979e01a",
+      "message": "Modo de diagnóstico aprofundado: {path} não é um arquivo regular de no máximo 64 KiB, por isso não foi lido."
+    },
+    "automation.system_diagnostic_deep_mode_malformed": {
+      "sourceHash": "43edfb0afaf613982d8cf6f89907eae4427020b91b3e8fbe91f86bdaaf224d76",
+      "message": "Modo de diagnóstico aprofundado: {path} não contém um objeto JSON ({message}); nada do conteúdo dele é exibido."
+    },
+    "automation.system_diagnostic_journal_not_on_disk": {
+      "sourceHash": "aaaf254f5585c5e8329743e4e48d5bcbe68c44de0b85f63677d024f5cff801c7",
+      "message": "O journald está configurado com Storage={storage}, que não mantém nenhum diário em disco, exista ou não {path}; então um congelamento perde o diário da inicialização que congelou."
+    },
+    "automation.system_diagnostic_previous_boot_middle_omitted": {
+      "sourceHash": "0b94397a75bd25af34fea58c59fd38fc49c9db0590eadc8cba9c9d09731e74f5",
+      "message": "... (linhas intermediárias puladas sem contá-las, para que uma inicialização anterior longa não atrase este relatório) ..."
+    },
+    "automation.system_diagnostic_probe_stopped": {
+      "sourceHash": "6ca5a62ac1733212530bc3b516d6aba0da42f7d9ca6609f33b75707ec55cb0b7",
+      "message": "  ({label} não terminou em {seconds}s e foi interrompido; o que imprimiu até então está acima)"
+    },
+    "automation.private_state_moved": {
+      "sourceHash": "83bada3a11859be4ed7e04b8ffa9a39bf4195e0bd81b81860c0f3fdab2674931",
+      "message": "Estado privado do hospedeiro movido: {previous} -> {current}"
+    },
+    "automation.private_state_migration_conflict": {
+      "sourceHash": "bb3a02e62823366827aa7498950afdceac828ab7da8e66383062f404c9174977",
+      "message": "Tanto {legacy} quanto {current} existem, então a raiz de estado privada é recusada e nada foi mesclado, movido ou criado. Mantenha o diretório que guarda o estado deste hospedeiro, mova o outro para outro lugar e execute novamente."
+    },
+    "automation.private_state_migration_lock_held": {
+      "sourceHash": "a479a01925006032e2f62877052c2f66a84c4149a0c75e434f481333d095a5f3",
+      "message": "A raiz de estado privada anterior {legacy} não foi movida: {lockFile} está retido por outro processo, como um runner, um ouvinte de status ou um controlador de hospedeiro antigo. Pare esse processo e inicie novamente."
+    },
+    "automation.prompt_yes": {
+      "sourceHash": "c69c934461f4adf9c1080cf0ef59e3f5cb5e21d1746083d3013281001ffe69e6",
+      "origin": "machine",
+      "message": "Sim"
+    },
+    "automation.prompt_no": {
+      "sourceHash": "44111bd5a31afa75c9125c92e16d66da72774cdca43134fe49d3a653549d78a9",
+      "origin": "machine",
+      "message": "Não"
+    },
+    "automation.prompt_default_option": {
+      "sourceHash": "edac81c7acd26cb2a453116548fc7f00cd37cfd1cb23a73c9b24fa6105db7f55",
+      "origin": "machine",
+      "message": "{label} (padrão)"
+    },
+    "automation.prompt_password": {
+      "sourceHash": "bdaf6bc9d363d81afd03b2186aa1ffa3efed8a02a1879f636a4e516ae0eba515",
+      "origin": "machine",
+      "message": "Senha"
+    },
+    "automation.prompt_choice": {
+      "sourceHash": "76e19c0ead496e06812998bac8e004e2af3b66c16e3db13c4187fbffb89e7e16",
+      "origin": "machine",
+      "message": "Opção"
+    },
+    "automation.prompt_destructive_confirm": {
+      "sourceHash": "f28f4ca82cc77292c29248f43da64dc8e9fa789122e38d1dd610c21bc49f17c7",
+      "origin": "machine",
+      "message": "Confirme esta ação destrutiva digitando {word}"
+    },
+    "automation.prompt_destructive_confirmed": {
+      "sourceHash": "89472cadd1941a69e9c4318f4437da7a31f35b27a21b37ad42fd2d15fc2b1886",
+      "origin": "machine",
+      "message": "Confirmado. Prosseguindo; isso pode levar algum tempo."
+    },
+    "automation.prompt_destructive_word": {
+      "sourceHash": "b32246a7a59471a081a4628ba672e3a033246ba1cd8e2e0666b832dcc797da9e",
+      "origin": "machine",
+      "message": "CONFIRMAR"
+    }
+  }
+}

@@ -45,7 +45,7 @@ there to guard.
 
 The listener reads these guards, and the proof scope each route accepts, from one
 table: `Get-StatusControlRouteGuard` in
-[Test.HostControlRoute.psm1](../test/modules/Test.HostControlRoute.psm1). A new
+[Test.HostControlRoute.psm1](../framework/runner/modules/Test.HostControlRoute.psm1). A new
 state-changing route is guarded by adding its row there; a route missing from the
 table is a read route.
 
@@ -155,7 +155,7 @@ see item 5 in the 403 table below.
 **2. Enroll the host.**
 
 ```
-pwsh test/lab/Register-LabHost.ps1 -LabToken <code> -RestartHostService
+pwsh operate/lab/Register-LabHost.ps1 -LabToken <code> -RestartHostService
 ```
 
 The script redeems the code at the aggregator's `POST /api/v1/lab-token` and stores the
@@ -197,8 +197,8 @@ Bringing a **new** host into the pool? Enroll it first, then sync its config -- 
 reads the just-stored token from this host's own vault to fetch credentials:
 
 ```
-pwsh test/lab/Register-LabHost.ps1 -LabToken <code> -CachingProxyAddress <proxy> -RestartHostService
-pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host>
+pwsh operate/lab/Register-LabHost.ps1 -LabToken <code> -CachingProxyAddress <proxy> -RestartHostService
+pwsh operate/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host>
 ```
 
 (`Sync-HostConfiguration.ps1 -InternalAuthenticationKey '<raw-key>' -SaveInternalAuthenticationKey` is the
@@ -311,7 +311,7 @@ message, and the status pages render it in place of a bare `HTTP 403`:
    lasts about 15 minutes.
 3. **The host has no `internal-auth-key` vault entry** (or an empty vault key) -- non-loopback
    control is refused by design until the host is enrolled. Read the current Lab token off
-   the dashboard and run `pwsh test/lab/Register-LabHost.ps1 -LabToken <code> -RestartHostService`
+   the dashboard and run `pwsh operate/lab/Register-LabHost.ps1 -LabToken <code> -RestartHostService`
    ([Enabling remote control on a host](#enabling-remote-control-on-a-host) above).
 4. **The host's token does not match the proxy's** -- typically a host enrolled against a
    proxy since rebuilt with a new token. Re-enroll: read the current Lab token off the
@@ -344,10 +344,10 @@ is what a remote operator without a proof would see on every button.
 
 The status pages therefore show an explicit notice, and lead with **which precondition
 failed**: the host names it in the 403 body (`reason`, table above), and "open this page
-via the dashboard again" vs "enroll the host first" are different fixes. The notice markup
-is static: each `reason` resolves through a fixed map of prewritten texts in
-[`test/status/yuruna.common.js`](../test/status/yuruna.common.js), so no server-supplied
-text is ever interpolated into the page.
+via the dashboard again" vs "enroll the host first" are different fixes. The notice
+uses static markup.
+[`framework/runner/status/yuruna.common.js`](../framework/runner/status/yuruna.common.js)
+maps each `reason` to a fixed message. The page does not insert text from the server.
 
 <a id="42185271-0009"></a>
 
@@ -358,8 +358,23 @@ The four pause/resume routes flip one of two flag files, each mirrored into
 
 - `control.step-pause` -- `Invoke-Sequence` checks it at every step boundary;
   the run stops after the running step finishes.
-- `control.cycle-pause` -- `Start-TestRunner` checks it at the cycle boundary;
-  the run stops after the current cycle finishes cleanup.
+- `control.cycle-pause` is the signal for a pause after the cycle.
+  The runner removes temporary VMs before it sends the pause signal to the dashboard.
+
+For an update, select **Pause after cycle**.
+If **Pause after step** is active, select **Continue** for the step.
+Before you stop the runner, wait for **Test paused** on the host dashboard.
+If the dashboard shows **Test pausing (after cycle)**, the runner has no confirmation for this request.
+If a temporary VM stays in the inventory,
+examine the warnings from `Remove-TestVM.ps1`. A diagnostic hold prevents
+automatic removal of the VM.
+
+If the VM inventory is empty and the pause flag has an incorrect time format, select **Continue**.
+Then select **Pause after cycle** again.
+
+After an update, a new runner can find the pause flag from the previous cycle.
+It reads the VM inventory before it sends a new pause signal.
+This check does not remove VMs.
 
 The parent-side `Write-StatusJson` keeps file and JSON in sync by re-reading
 the flag files on each write. Each flag file carries the moment it was armed,
@@ -383,7 +398,7 @@ The two are not the same tool, and the difference is what keeps running:
 | | `control.cycle-pause` ("Pause after cycle") | `control.step-pause` ("Pause after step") |
 |---|---|---|
 | Holds at | the cycle boundary, after cleanup | the next step boundary, and at sequence start |
-| Guests | torn down; nothing is running | **still running**, and still printing |
+| Guests | The runner removes temporary VMs and stops managed VMs. | **still running**, and still printing |
 | Safe to leave parked | indefinitely | only as long as no guest needs driving |
 | Use it to | stop the lab, walk away, work on the host | freeze a specific guest you are about to inspect |
 
@@ -415,6 +430,12 @@ Rules of thumb:
 
 ## GET /control/runner-status
 
+The `cyclePaused` field in `status.json` shows the request.
+The `cyclePauseReached` field in this response shows confirmation.
+The service uses `runner.cycle-pause.json` to identify the request,
+the cycle, the worker and the inner runner. If the request changes or a process stops,
+the service rejects the confirmation.
+
 An always-open read route that reports whether the outer `Start-TestRunner`
 process is alive: `{ running: bool, pid: int|null }`. It reads
 `<track>/runner.pid` (owned by the outer runner) and verifies the PID really is
@@ -424,10 +445,10 @@ the outer runner via two paths:
    ISO-8601 StartTime, recorded at launch. The route cross-checks it against
    `Get-Process -Id <pid>`'s live StartTime, so a PID reused by an unrelated
    process (different StartTime) is rejected without depending on argv
-   visibility. This is what identifies the documented
-   `pwsh ~/git/yuruna/test/Start-TestRunner.ps1` launch from an interactive
-   REPL on macOS/Linux, where argv is just `pwsh` and a cmdline regex
-   false-negatives.
+   visibility. This comparison identifies `pwsh
+   ~/git/yuruna/operate/Start-TestRunner.ps1` in an interactive shell on macOS or
+   Linux. A command line pattern alone can miss this launch because the argument list
+   contains only `pwsh`.
 2. **Cmdline regex (fallback)** -- for older runners without the sidecar and for
    launches that do carry the script in argv (Windows shortcut,
    `pwsh -File ...`). Same regex the outer runner uses for its own stale-PID
@@ -492,7 +513,7 @@ since, which is what ended it. `hostRestarted` is `null` when either boot time
 is unknown. A record whose `pid` is not the one in `runner.pid` belongs to
 another runner and is not reported.
 
-**`test/service/Start-HostService.ps1`.**
+**`operate/service/Start-HostService.ps1`.**
 
 Runner-liveness detection for /control/runner-status (the start-cycle worker
 re-reads runner state itself, after its cleanup). Delegates the runner.pid + runner.start
@@ -556,7 +577,7 @@ aggregator reads this route through a 4096-byte reader and refuses a larger answ
 | `ceiling` | The highest rung above the probe that this host can run (`reclaim`, `start-if-stopped`, ...); empty when unavailable. |
 | `reason` | Empty when available; otherwise why not: `no_qualified_rung`, `protocol_unreadable`, `journal_unreadable`, `unsupported_host`, `capability_unavailable`, or `listener_dependency_missing` (a module the route needs did not load; see `server.err`). |
 | `remote` | Remote-repair provisioning: `provisioned`, `missing`, `invalid` or `unqualified`. It carries no key material. |
-| `state` | `idle`, `active` (a request is queued or running), `recovery_pending` (restoration is still owed) or `unknown`. |
+| `state` | `idle`, `active` (a repair is in the queue or in progress), or `recovery_pending` (service recovery is necessary). If the listener cannot get the repair status, `repair.state` is `unknown`. |
 | `caller` | The requesting connection's vantage: `loopback` or `remote`. A non-loopback `POST control/host-repair` needs the repair proof, which the Diagnostics page never carries, so the page keeps its **Repair host** button disabled for `remote` and explains why; the aggregator ignores the field. |
 
 The capability is recomputed on every request from two small files, with no native
@@ -567,13 +588,13 @@ command; the remote state is cached for 30 seconds.
 
 | Field | Values |
 | --- | --- |
-| `protocol` | The number in `test/host-update.protocol-version` of the listener's checkout, `-1` when it cannot be read. It is reported, and decides nothing. |
+| `protocol` | The number in `framework/runner/host-update.protocol-version` of the listener's checkout, `-1` when it cannot be read. It is reported, and decides nothing. |
 | `availability` | `available` only when the listener can run the route, a host controller holds its lock (`host-controller.lock`), the request journal can be read, and the controller's published state does not say `sessionUsable: false`; otherwise `unavailable`. |
 | `scopes` | The scopes the controller runs, from its published state: `restart`, or `restart,full`; `restart` when the state names none. Empty when unavailable. |
 | `reason` | Empty when available; otherwise the first that applies: `listener_dependency_missing`, `controller_absent`, `journal_unreadable` or `session_unusable`. On macOS `controller_absent` is the usual state until an ordinary runner start from the desktop session has started the controller, and `session_unusable` means the controller's session is an SSH login, not the desktop session, or reads a privacy grant as denied. |
 | `remote` | The state of `pool-control.record`, whatever the availability: `provisioned`, `missing` or `invalid`. Only with `provisioned` can another machine's request verify. |
 | `poolControl` | Pool control service's base URL from the record, present only with `provisioned`: an absolute `http` or `https` URL of at most 256 bytes, the one value outside the fixed vocabulary. The Diagnostics page sends a press from another machine there. |
-| `state` | `idle`, `active` (a host update is queued or claimed), `recovering`, or `unknown` (the journal cannot be read). |
+| `state` | `idle`, `active` (a host update is in the queue or the controller has the request), or `recovering`. If the listener cannot read the journal, `update.state` is `unknown`. |
 | `caller` | `loopback` when the request comes from this host by the address-and-`Host` rule of the host-update route, else `remote`. `repair.caller` keeps its address-only rule. |
 
 The controller lock is probed on every refresh of this summary; liveness comes from the
@@ -581,7 +602,7 @@ lock, never from a timestamp. The record's state is cached for 30 seconds; the r
 reads the record on every request. The summary is cached for 5 seconds, and a controller state
 file whose heartbeat is more than 30 seconds old counts as absent.
 
-**`test/service/Start-HostService.ps1`.**
+**`operate/service/Start-HostService.ps1`.**
 
 Read-only and always open -- deliberately NOT in the CSRF lists
 above: it changes nothing, and the pool aggregator must be
@@ -601,10 +622,10 @@ See docs/control-routes.md (GET /control/control-status).
 ## POST /control/host-repair
 
 Starts a **host repair**: a bounded repair of a stalled runner or hypervisor that
-restores the services it disrupts and leaves a runner ready. The route only admits the
-request and launches a detached worker (`test/lab/Invoke-HostRepair.ps1`); it never
-waits for the repair and never holds the host-operation lock. The same repair is available on
-the host itself as `pwsh test/lab/Invoke-HostRepair.ps1`.
+restores the services it disrupts and leaves a runner ready. The route accepts the
+request and starts a separate worker (`operate/lab/Invoke-HostRepair.ps1`). The route
+does not wait for the repair or hold the lock for host operations. You can also run
+`pwsh operate/lab/Invoke-HostRepair.ps1` on the host.
 
 **Guests can be suspended or restarted** while the hypervisor recovers, so the
 Diagnostics page asks for confirmation first, naming the ceiling it will use.
@@ -686,6 +707,11 @@ the file shows another request that reached `terminal` after this one was accept
 a second request is admitted only once the first is resolved. It then offers Retry, which
 resends the same `requestId` and shows the host's own answer for it.
 
+For a host repair, if `verdict` is `refused`, the worker made no change to
+the host. The **Diagnostics** page shows the code at the start of
+`reasonCodes`.
+If `reasonCodes` is empty, the page shows `state`.
+
 <a id="42185271-0014"></a>
 
 ## POST /control/host-update
@@ -698,7 +724,7 @@ session starts on macOS (see
 [Host update and the runner's console](runner-outer-loop.md#host-update-and-the-runners-console)).
 The route only records the request in the host's private request journal; it launches
 nothing, and the controller claims the request within a few seconds. The same request is
-available on the host itself as `pwsh test/lab/Invoke-HostUpdate.ps1`, which alone can
+available on the host itself as `pwsh operate/lab/Invoke-HostUpdate.ps1`, which alone can
 ask to end a running cycle (`-Drain now`).
 
 The Diagnostics page shows this control as **Update host**, on every host, disabled with the
@@ -795,16 +821,23 @@ seconds), `startedUtc`, `heartbeatUtc`, `mutated`, `listenerExpectedBackUtc`, `r
 `commit {before, after, resident}`, `runnerConsole` (`tmux`, `window` on Windows, or `none`), `supersededBy`,
 `firstCycle` (`pass`, `fail` or `pending`, read from the first cycle the new runner records
 in `status.json`) and `terminalUtc`. Every value is a token, a hash, a time or a count; a
-step's output stays in the controller's work folder. A queued request that expired
-unclaimed reads as `refused` with the reason `request_expired`, or `protocol_mismatch`
-when the controller could not claim it because the checkout's host-update protocol
-changed and no new controller could be staged. A request that took over a recovering
-update never expires: under such a protocol change it is claimed straight into
-`recovering`. The controller also publishes
-`runtime/host-controller.state.json`: `schemaVersion`, `snapshot`, `protocol`, `pid`,
+step's output stays in the controller's work folder.
+
+For an expired request in the queue for host updates, `verdict` is `refused`.
+The `reason` field usually contains `request_expired`. If the protocol
+changes and the host cannot prepare a new controller, `reason` is
+`protocol_mismatch`.
+
+If a new request continues the recovery of a host update, it has no time
+limit in the queue. If the same protocol problem occurs, the controller
+starts the new request with `state` set to `recovering`.
+
+The controller also writes `runtime/host-controller.state.json`.
+The fields are `schemaVersion`, `snapshot`, `protocol`, `pid`,
 `startTimeUnixMs`, `startedUtc`, `heartbeatUtc`, `activity` (`idle` or `busy`),
-`requestId`, `session` (`system-unit` on KVM and Windows; on macOS the controller's
-multiplexer, `tmux` or `screen`, or `terminal`), `sessionUsable` and `scopes`.
+`requestId`, `session`, `sessionUsable` and `scopes`.
+On KVM and Windows, `session` is `system-unit`.
+On macOS, `session` is `terminal` or the name of the multiplexer (`tmux` or `screen`).
 
 The phases of the `restart` scope, in order: `preflight`, `drain`, `stop_runner`,
 `update_source`, `start_listener`, `start_runner`; the `full` scope runs `install`,
@@ -813,7 +846,7 @@ The phases of the `restart` scope, in order: `preflight`, `drain`, `stop_runner`
 
 | `verdict` | The host afterwards | `operatorAction` |
 | --- | --- | --- |
-| `refused` | Untouched: the update ended in `preflight` or `drain`, or expired unclaimed. `reason` says why. | the remedy: `end_one_shot`, `release_diagnostic_hold`, `provision_elevation`, `act_at_host`, ... |
+| `refused` | The host update made no changes. The update stopped in `preflight` or `drain`, or the time in the queue was more than the limit. The `reason` field gives the cause. | the remedy: `end_one_shot`, `release_diagnostic_hold`, `provision_elevation`, `act_at_host`, ... |
 | `drain_timeout` | Untouched; the running cycle outlasted `drainSeconds`. | `retry_or_drain_now` |
 | `stop_failed` | The runner could not be identified or stopped; nothing was started. | `stop_runner_by_hand` |
 | `recovering` (not terminal) | The runner is to be started and is not running; the controller tries again after 5, 10, 15, then every 15 minutes. | `repair_checkout`, `act_at_host` or `release` |
@@ -844,10 +877,11 @@ instead, which only Administrators and SYSTEM can write, and it holds no console
 ## POST /control/start-cycle
 
 The Configuration page's **Save and start cycle** asks for this after saving `test.config.yml`.
-`POST` or `PUT`, no body. The host service changes nothing itself: it records a
-start-cycle reservation -- refused as `busy` while a host operation holds the host, so a
-runner that a host operation holds parked is never un-paused from here -- launches the detached
-worker `test/modules/Invoke-CycleRequestWorker.ps1`, and answers:
+Use `POST` or `PUT` without a body. The host service reserves a cycle start. If a
+host operation holds the host, the service returns `busy`. Thus, the route cannot
+release a runner that a host operation paused. The service starts the separate worker
+`framework/runner/modules/Invoke-CycleRequestWorker.ps1` and returns one of these
+responses.
 
 | Status | Body |
 | --- | --- |
@@ -856,21 +890,25 @@ worker `test/modules/Invoke-CycleRequestWorker.ps1`, and answers:
 | 503 | `reason: launcher_failed` (the reservation is removed; nothing was changed), `admission_unavailable`, `listener_dependency_missing` or `private_state_unavailable` |
 | 405 | `code: status.api_post_required_663cc07c` |
 
-The worker first takes the host's lifetime host-operation lock -- the one a host repair or
-a host update takes -- and confirms its reservation; a worker that cannot do both writes
-nothing. Then, in this order, it removes `control.cycle-pause`, `control.step-pause` and the lab hold
-(`control.lab-hold`, `lab-hold.json`, `control.lab-hold-release`); rewrites the matching
-`status.json` fields atomically; writes `control.cycle-restart`; runs
-`test/Remove-TestVM.ps1` under a time limit; reads the runner's state again; and
-wakes a live runner through the restart request or starts one that is positively absent.
-A runner whose state it cannot establish is left alone and reported as `runner_unknown`;
-the restart request was already written, so a live runner it could not identify still
-restarts its cycle. The runner started here reuses the options its last recorded launch
-carried. A worker that is missing a dependency, cannot take the lock or cannot confirm its
-reservation changes nothing. Whatever the outcome, the worker clears its reservation before
-it exits; one that could not load the reservation API leaves it to be cleared once the
-worker is gone. A reservation whose launch the host service could not record stays
-until that service exits, and the failure is logged to `server.err`.
+The worker takes the same lifetime lock as a host repair or update. It then confirms
+its reservation. If a dependency is missing or either operation fails, the worker
+makes no changes.
+
+The worker removes `control.cycle-pause`, `control.step-pause` and the lab hold
+(`control.lab-hold`, `lab-hold.json`, `control.lab-hold-release`). It updates the
+applicable fields in `status.json` in one atomic operation. Then it writes
+`control.cycle-restart`, runs `operate/Remove-TestVM.ps1` with a time limit and reads
+the runner state again.
+
+The restart request wakes an active runner. If the worker confirms that the runner is
+absent, it starts one with the last recorded launch options. If the state is unknown,
+the worker reports `runner_unknown` and leaves the runner alone. The request already
+exists, so an unidentified active runner still restarts its cycle.
+
+The worker clears its reservation before exit, even after a failure. If the worker
+cannot load the reservation API, cleanup occurs after the worker exits. If the host
+service cannot record the launch, the reservation stays until the service exits. The
+service records the failure in `server.err`.
 
 Progress is `runtime/start-cycle.state.json`: `operationId`, `generation`, `phase`
 (`waiting_for_lock`, `clearing_controls`, `cleanup`, `deciding`, `completed`),
@@ -880,7 +918,7 @@ Progress is `runtime/start-cycle.state.json`: `operationId`, `generation`, `phas
 `internal_error`). The worker's streams and the runner's stay in the host's private state
 directory, not under `runtime/`.
 
-**`test/service/Start-HostService.ps1`.**
+**`operate/service/Start-HostService.ps1`.**
 
 POST /control/start-cycle once the method and route checks passed: secure
 the private worker directory, reserve the host under the short admission
@@ -897,10 +935,10 @@ is tried once more. A throw still reaches the dispatcher's 500 reply.
 
 ## GET /control/host-diagnostic
 
-Runs `automation/Get-SystemDiagnostic.ps1` on the host for the Diagnostics page. The
-diagnostic can take minutes, so it runs in a detached worker
-(`test/modules/Invoke-HostDiagnosticWorker.ps1`), one run at a time, and the route only
-reads that worker's state:
+The route runs `framework/automation/Get-SystemDiagnostic.ps1` on the host for the
+Diagnostics page. A diagnostic can take minutes. A separate worker
+(`framework/runner/modules/Invoke-HostDiagnosticWorker.ps1`) runs one diagnostic at a
+time. The route only reads the worker state.
 
 | Status | Body |
 | --- | --- |
@@ -920,58 +958,63 @@ finished run whose report cannot be sent is answered with its failure sentence
 
 ## File serving: URL-prefix dispatch and denylist
 
-The host service's file-serving side dispatches by URL prefix:
-`yuruna-repo/<rel>` maps to the repo working tree (subject to the denylist),
-`runtime/<name>` to the runtime dir (pids, `status.json`, control flags,
-`ipaddresses.txt`, `caching-proxy-service.txt`, `current-action.json`, `server.err`,
-`yuruna-caching-proxy-service.yml`, `host.uuid`; only the allow-listed records below are
-served), `log/<name>` to the log dir (HTML
-transcripts, OCR/screenshot debug, failure captures), and anything else to the
-status dir (`index.html`, static assets, `perf/` and `captures/`; its other folders are
-refused, as below). Each branch pins the resolved path under its mount root
-with a StartsWith check, so traversal such as `runtime/../../../etc/passwd`
-cannot escape. A unified denylist then applies to every served path, so
-secrets under `status/` (`vault.yml`, `transports.yml`, `events.log`, the SSH
-private key, the caching proxy state file) are blocked regardless of which
-route reached them.
+The host service selects a directory from the URL prefix.
 
-**The runtime directory is served by allowlist.** It holds credentials, keys, proofs,
-journals and snapshots next to the few records pages and pool services read, and a deny
-list of names fails open for every file renamed or added later: a credential file left
-behind under an earlier name matches no pattern. Any request whose resolved file lies
-under the runtime directory --
-through `runtime/`, the `yuruna-repo/` mount or the status root -- is served only when it
-names `status.json`, `current-action.json`, `break-active.json`, `ipaddresses.txt`,
-`caching-proxy-service.txt`, `host-network.txt`, `host-network.json`,
-`host.registration.json`, `start-cycle.state.json`, `host-repair.state.json`,
-`runner.watchdog-kill.json`, `host-update.state.json`, `host-controller.state.json`,
-`runner-attempts/index.json` or a
-`runner-attempts/<id>/{config-gate.json,config-gate.log,runner-fault.json}` record; anything
-else is a 403. The `yuruna-repo/` mount also refuses every file below a `test/status/`
-subdirectory, which is harness state rather than committed source. At start the service
-removes the legacy credential copies `yuruna-caching-proxy.yml`,
-`yuruna-caching-proxy.yml.backup` and `caching-proxy.txt` from the runtime directory; a
-host that served them should rotate the proxy password.
+- `yuruna-repo/<rel>` selects the repository checkout.
+- `runtime/<name>` selects the runtime directory. This directory contains process
+  IDs, control flags, `server.err`, `yuruna-caching-proxy-service.yml` and `host.uuid`.
+  The service supplies only the records in the list below.
+- `log/<name>` selects the log directory with HTML transcripts, OCR results, screen
+  images and failure captures.
+- `perf/` and `captures/` select `data/perf/` and `data/captures/`.
+- Other file requests use the status directory with `index.html` and its assets.
 
-**The repository mount serves source files only.** A file reached through
-`yuruna-repo/<rel>` is served when git lists it in the framework checkout as tracked, or
-as untracked but not ignored (`git ls-files --cached --others --exclude-standard`);
-under `yuruna-repo/project/` the project checkout's own listing decides. Everything the
-harness writes into a checkout -- configuration, vault state, keys, caches, runtime
-records -- is ignored there, so a file is refused because git ignores it, whatever its
-name. The listing is cached and read again on a miss at most every two seconds, so a
-script created a moment ago is served without a restart. The one ignored file served on
-purpose is `project-poc.tar.gz`, the archive an AmisAd checkout publishes at the
-framework root for manual runs. Where git cannot answer (the tree is not a checkout, or
-git is missing) the denylists alone decide, as before; where it can, they still apply
-on top.
+The service checks that each path stays in the selected directory. For example,
+`runtime/../../../etc/passwd` fails this check. A common denylist also protects
+files such as `vault.yml`, `transports.yml`, `events.log`, the SSH private key and
+the state file for the caching proxy.
 
-**The status root serves its pages, the performance rows and the captures.** Below it,
-only the top-level files git lists under `test/status/` (the pages, their scripts and
-style, the locale catalogs), `perf/` and `captures/` are served; every other folder --
-`ssh/`, `extension/`, a hand-off folder, anything added later -- is refused, file and
-listing alike, so its names do not say which keys and hand-off files a host holds. The
-lab's hand-off files live under `log/handoff/`, which the log route serves.
+**The runtime directory has an allowlist.** This directory also contains credentials,
+keys, proofs, journals and snapshots. A denylist alone cannot protect new files or
+files with different names. For each route, the service returns 403 for a runtime
+file unless its name is in this list.
+
+- `status.json`, `current-action.json`, `break-active.json`, `ipaddresses.txt`
+- `caching-proxy-service.txt`, `host-network.txt`, `host-network.json`
+- `host.registration.json`, `start-cycle.state.json`, `host-repair.state.json`
+- `runner.watchdog-kill.json`, `host-update.state.json`, `host-controller.state.json`
+- `runner-attempts/index.json` or a
+  `runner-attempts/<id>/{config-gate.json,config-gate.log,runner-fault.json}` record
+
+At startup, the service removes obsolete copies of credentials from the runtime
+directory. These files are `yuruna-caching-proxy.yml`,
+`yuruna-caching-proxy.yml.backup` and `caching-proxy.txt`. If a host supplied these
+files, change the proxy password.
+
+**The repository mount checks source files.** For `yuruna-repo/<rel>`, the service
+uses `git ls-files --cached --others --exclude-standard` in the framework checkout.
+This list includes tracked files and new files that Git does not ignore. The service
+refuses ignored configuration files, vault data, keys, caches and runtime records.
+
+It keeps the list in a cache. If a file is missing, it reads the list again at most
+once in two seconds. Thus, you can add a script without a restart.
+
+The service also supplies `project-poc.tar.gz`, an ignored archive that AmisAd
+publishes in the framework root for manual runs. The denylists apply to all files.
+If Git cannot supply a list, the service uses the denylists alone for framework
+files outside `data/`.
+
+In `data/`, the repository mount supplies only project files. For
+`yuruna-repo/data/work/project/`, the service must find the file in the Git list
+from the project checkout. The service refuses links in this path and in the paths
+for performance records and captures.
+
+**The status root supplies static files.** The service supplies the top-level files
+that Git lists in `framework/runner/status/`. These include pages, scripts, styles
+and locale catalogs. The service refuses files and listings from subdirectories
+of the status root. Thus, users cannot see the names of keys or handoff files
+through the status root. The log route supplies the handoff files in
+`log/handoff/`.
 
 The shared name shapes also refuse generated copies such as `*.snapshot.json`,
 `*.snapshot.*.json`, `*.backup`, `*.bak`, and `*.tmp`. Renaming a secret into its
@@ -1006,18 +1049,21 @@ path keeps that suffix, so the spelling would reach a refused file under a name 
 pattern above matches. No file this service serves has a colon in its name.
 
 `yuruna-archive.tar.gz` and `yuruna-project-archive.tar.gz` stream committed content, not
-files, and are dispatched before this step too. `?commit=<40 hex>` selects a commit the
-checkout holds instead of `HEAD`: a service VM asks for the exact commit its seed names and
-extracts the answer only when it matches the SHA-256 seeded beside it, which
-`Export-YurunaGitArchive` in `test/modules/Test.HostGit.psm1` makes possible by building
-the archive one way for both the route and the seed renderer.
+files, and are dispatched before this step too. `?commit=<40 hex>` selects a local
+commit other than the default `HEAD`. The service VM requests the commit in its seed.
+It extracts the archive only if the SHA-256 matches the seed value. The route and the
+seed renderer both use `Export-YurunaGitArchive` in
+`framework/runner/modules/Test.HostGit.psm1` to build identical archives.
 
 `archive-digest?archive=framework|project&nonce=<16..128 hex>` serves a guest that has no
-seeded digest -- the Windows updater, which runs outside the fetch envelope. It answers the
-commit the checkout's `HEAD` names, the SHA-256 of that commit's archive, the host ID and
-`proof`: hex(HMAC-SHA256) with this host's guest-channel key of `yuruna-archive-digest/1`,
-the host ID, the nonce, the archive kind, the commit and the digest, one per line
-(`Get-YurunaGuestChannelProof` in `automation/Yuruna.Common.psm1`). The updater fetches
+seeded digest -- the Windows updater, which runs outside the fetch envelope. The
+response includes the commit at `HEAD`, the archive SHA-256, the host ID and `proof`.
+The value of `proof` is a hexadecimal HMAC-SHA256. `Get-YurunaGuestChannelProof` in
+`framework/automation/Yuruna.Common.psm1` uses the guest channel key for this host.
+Its input contains `yuruna-archive-digest/1`, the host ID, nonce, archive type,
+commit and digest, in that order, one per line.
+
+The updater fetches
 the archive by `?commit=` and extracts it only when its bytes match the proved digest. A
 host that has no key answers 404. `livecheck?nonce=` uses the same key with the
 `yuruna-livecheck/1` scope, so a guest's resolver accepts only its own host; a probe
@@ -1079,7 +1125,7 @@ directory lookup.
 The outer runner prints one of these per finished cycle, e.g.
 `Cycle 004062 - FAIL: http://192.168.7.101:8080/cycle/004062`.
 
-**`test/service/Start-HostService.ps1`.**
+**`operate/service/Start-HostService.ps1`.**
 
 Short, shareable per-cycle link: /cycle/<number> -> that cycle's
 HTML transcript. The transcript's real path carries the cycle's
@@ -1188,6 +1234,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

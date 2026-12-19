@@ -1,0 +1,551 @@
+{
+  "schema": "yuruna.catalog/v1",
+  "domain": "aggregator",
+  "locale": "zh-CN",
+  "messages": {
+    "aggregator.announce_accepted_but_not_durably_recorded_retry": {
+      "sourceHash": "e9da88bc65d1efdd90ef70eada4b0773b9f4c2def1e5ee5da2c510d602649d82",
+      "message": "通告已接受，但未持久化记录；请重试",
+      "origin": "machine"
+    },
+    "aggregator.announce_accepted_but_not_recorded": {
+      "sourceHash": "450b57f3a30664cdf3443e3b884e9c02b36dbcdba604e0f11520def654c39309",
+      "message": "通告已接受，但未记录",
+      "origin": "machine"
+    },
+    "aggregator.announce_disabled": {
+      "sourceHash": "ac5752806c61318c2255b25d7c0185ad5e9121c0b6ed56c5e822d58045e8983c",
+      "message": "通告已禁用",
+      "origin": "machine"
+    },
+    "aggregator.announced_address_did_not_serve_status_json": {
+      "sourceHash": "c2702bd4c9714ffbb8fd6f98e6ae6dfb6d577073451c2a1b1368da7cafb72324",
+      "message": "通告的地址未提供status.json",
+      "origin": "machine"
+    },
+    "aggregator.announced_address_serves_a_different_hostid": {
+      "sourceHash": "06aaffdc360cd4e558d9b6152d3524d4cf55a077aa958c5211b1ead67c0bd518",
+      "message": "通告的地址提供了不同的hostID",
+      "origin": "machine"
+    },
+    "aggregator.batch_mixes_multiple_hostids": {
+      "sourceHash": "c3416745df8ba5c6363f4081ca0ac0a7369c7d347caf493a2bc3b465777a630e",
+      "message": "批次混用了多个hostIds",
+      "origin": "machine"
+    },
+    "aggregator.control_proof_verification_disabled_this_aggregator_holds_no_inte": {
+      "sourceHash": "ec4cac8839177c8d43904a1b72982b5c514688c97db55d3099c321a4694f396e",
+      "message": "控制权证明验证已禁用：此聚合器未持有内部身份验证密钥",
+      "origin": "machine"
+    },
+    "aggregator.encode_failed": {
+      "sourceHash": "fc76bd29a87c742369867f33d64b2ff34851b038efa069509589c1eefb7f7e92",
+      "message": "编码失败"
+    },
+    "aggregator.failed_to_encode_extension_hosts": {
+      "sourceHash": "dd3c07ba53e1e4a87c3a5cfb34005bb5d642940003f5bea7fd83c92b92dcfdca",
+      "message": "扩展宿主机编码失败",
+      "origin": "machine"
+    },
+    "aggregator.failed_to_encode_pool_status": {
+      "sourceHash": "9a47d0aba5a0d24643468d8cf9a00baa62fc194e89cabf344cc9ad84727d9cee",
+      "message": "池状态编码失败"
+    },
+    "aggregator.failed_to_encode_result": {
+      "sourceHash": "9c92bc246bd234c2379d85a3451a7d58d16cfac88ccea1815845b56f69f92e5b",
+      "message": "结果编码失败",
+      "origin": "machine"
+    },
+    "aggregator.failed_to_encode_scrape_targets": {
+      "sourceHash": "8bed5217667947a9431138612105f3ab35d79e6b143cb3797620a4622535feb6",
+      "message": "采集目标编码失败"
+    },
+    "aggregator.failed_to_seal_the_token": {
+      "sourceHash": "819505ab0314af2e7b8af2e0a8c8be6a34166311252af1cea9b801ae796cffe1",
+      "message": "令牌封装失败",
+      "origin": "machine"
+    },
+    "aggregator.forget_host_disabled_no_auth_token_configured": {
+      "sourceHash": "63ea096545f78f553954b962bf2664a152f5035c118a8e1179b45d03ed321d2b",
+      "message": "forget-host已禁用（未配置身份验证令牌）",
+      "origin": "machine"
+    },
+    "aggregator.host_not_known_to_the_pool": {
+      "sourceHash": "6f2008f157332e0238ac985ed871b820efa79e9e826b0269cee1b5898e5e8c56",
+      "message": "池中无此宿主机记录",
+      "origin": "machine"
+    },
+    "aggregator.hostid_must_be_a_42_prefixed_32_hex_id": {
+      "sourceHash": "0d9d48a55ade9d3e9e4687b8b0f1f7f66ac254fbdea22c20443c483d80ef54e2",
+      "message": "hostID必须是以42开头的32位十六进制标识符",
+      "origin": "machine"
+    },
+    "aggregator.ingest_disabled": {
+      "sourceHash": "c5924a11bfa07a7f28a7d1eca5d9e4c93aad5b65cbc129c7e577998630168aa5",
+      "message": "数据摄取已禁用",
+      "origin": "machine"
+    },
+    "aggregator.invalid_hostid": {
+      "sourceHash": "2b84be374142ae8b2599ca05344c5ffec80736c15e735790989db40eb8efefb3",
+      "message": "hostID无效",
+      "origin": "machine"
+    },
+    "aggregator.invalid_hostid_or_area": {
+      "sourceHash": "6a515de63429c45bea2b37d432aefd5fc9db20f9c9dec5a9fa1bf8be8101a6cb",
+      "message": "hostID或area无效",
+      "origin": "machine"
+    },
+    "aggregator.invalid_hostserviceport": {
+      "sourceHash": "bbf7f7790995c1c36bb2081f6db4fb740e1a3b01c845c21b0c5c8e619ee30003",
+      "message": "hostServicePort无效",
+      "origin": "machine"
+    },
+    "aggregator.invalid_target_address_detail": {
+      "sourceHash": "cc521d016de61023b70de28e65d64889b11b421638e5efe1fa10463bbdde524e",
+      "message": "目标地址无效：{detail}"
+    },
+    "aggregator.invalid_target_url": {
+      "sourceHash": "41de49cd912e9f0e17034343df653087769ffe49b17ab6e259929528c0eb25d4",
+      "message": "目标URL无效",
+      "origin": "machine"
+    },
+    "aggregator.lab_token_exchange_disabled": {
+      "sourceHash": "e4e6336b8d8c45c0ed0f9d1d330b455cef7febc398202cddc02cb20323ab48d0",
+      "message": "实验室令牌交换已禁用",
+      "origin": "machine"
+    },
+    "aggregator.log_rehydrate_build_request_value1_11b6bf8a": {
+      "sourceHash": "035bb6b00ef77ea24e576fed96e92c4f24544fecb74eadc0f2ffbe7423836348",
+      "message": "rehydrate：构建请求：{value1}"
+    },
+    "aggregator.log_squid_log_value1_value2_792a142a": {
+      "sourceHash": "f0fa66a3343d5af18b16fa329c71bc56de133ac08869dc4fe4d9bc50a865b05a",
+      "message": "squid日志{value1}：{value2}"
+    },
+    "aggregator.log_value1_build_value2_cf7663df": {
+      "sourceHash": "26046b6e475c510ee0bbed5ff419d6c15f091725ebff5e3a78adac15a33780a0",
+      "message": "{value1}构建：{value2}"
+    },
+    "aggregator.log_value1_value2_efae3eb9": {
+      "sourceHash": "e110d24f7c754dcf8aca5b1d8f5525c523bae0f70a1a58669202b302c3b6db53",
+      "message": "{value1}：{value2}"
+    },
+    "aggregator.loki_query_failed": {
+      "sourceHash": "cf3d7cd70e00e7a00fbc5d6a70c85b9c29a39398c076b2f14f6630a9067f89ca",
+      "message": "loki查询失败"
+    },
+    "aggregator.malformed_announce": {
+      "sourceHash": "f9c95b97fadd20c2aaf4fecc3f5c8402a4666f39a0754f7f9ac31bfd05ba4e7c",
+      "message": "通告格式错误",
+      "origin": "machine"
+    },
+    "aggregator.malformed_request": {
+      "sourceHash": "7cd2b1e6df124d9849349e7eb49611d11d2d7d1e20c98038295c6397768a9eae",
+      "message": "请求格式错误",
+      "origin": "machine"
+    },
+    "aggregator.method_not_allowed": {
+      "sourceHash": "f58b8ca2217c398e0f822ab37c366706127a19f0df3d3aacd2875a36ebfa87a6",
+      "message": "不允许使用此方法",
+      "origin": "machine"
+    },
+    "aggregator.metrics_are_served_to_this_host_only": {
+      "sourceHash": "7d1fd0600fd167f018a8bf0efd7a34b90a41906fc5d47eb60b6d4625d047422c",
+      "message": "指标仅提供给此宿主机",
+      "origin": "machine"
+    },
+    "aggregator.missing_host": {
+      "sourceHash": "66c53bca2f17d21490c87b80d94cf963120e494dfcef80c324da8a44db94f5bb",
+      "message": "缺少宿主机",
+      "origin": "machine"
+    },
+    "aggregator.no_cycle_results_folder_for_that_host_at_that_time": {
+      "sourceHash": "c69a5657e2be687a52366ae8afd0c123b7e6edfba184b4ab49d23ec32e043066",
+      "message": "该宿主机在该时间没有周期结果文件夹",
+      "origin": "machine"
+    },
+    "aggregator.no_live_host_for_that_extension_area": {
+      "sourceHash": "295b9c766b82f63e410634920b7c3dad138c564bb21dc679a9dd9be8a2e98588",
+      "message": "该扩展区域没有在线宿主机",
+      "origin": "machine"
+    },
+    "aggregator.no_source_address": {
+      "sourceHash": "1ef2f42b13928f6d7eb0b33256a4f352b1e3a9431eee4df411eee8d8af7f547e",
+      "message": "无源地址",
+      "origin": "machine"
+    },
+    "aggregator.payload_too_large_or_unreadable": {
+      "sourceHash": "75de4d353cfec9ef54fcd93ccf350d52757e76bdf5e2deafc75a0c182733967f",
+      "message": "载荷过大或无法读取",
+      "origin": "machine"
+    },
+    "aggregator.sender_identity_could_not_be_bound_undiscovered_ip_hostid_not_own": {
+      "sourceHash": "6002a38370ac2eb878a4ebcefb426e5d74acb2b7e2ca464901a2abc3c4a3c48a",
+      "message": "无法绑定发送方身份（IP尚未发现、hostID不属于此IP或存在歧义）",
+      "origin": "machine"
+    },
+    "aggregator.stash_target_not_known_to_the_pool": {
+      "sourceHash": "89d8de3f408d6a0a7fe741ad435eae974e2e4fdb78085752fb696918356de01e",
+      "message": "池中无此存储服务目标记录",
+      "origin": "machine"
+    },
+    "aggregator.target_host_must_be_the_announcing_address": {
+      "sourceHash": "9a3c8bdd5033220858467f5275460d3854b19ce5ecca3f398313540b14f46768",
+      "message": "目标宿主机地址必须与发送通告的地址一致",
+      "origin": "machine"
+    },
+    "aggregator.the_pool_share_is_not_mounted_on_this_machine": {
+      "sourceHash": "010f1f9da61e0a703b885d8fbe0bd7b0676bebdf710d2d00f6a4a911d4be8489",
+      "message": "此计算机未挂载池共享",
+      "origin": "machine"
+    },
+    "aggregator.too_many_announced_extensions": {
+      "sourceHash": "fc723e51b7c4f8ac6974a9ec09da1724c3d16613df26b7c1ffa58a49f50920fd",
+      "message": "通告的扩展数量过多",
+      "origin": "machine"
+    },
+    "aggregator.too_many_failed_attempts_retry_later": {
+      "sourceHash": "e9e52c28b10f24a46eaa906d5b4199a99063bc20e21d595e0eda79d39196874a",
+      "message": "失败尝试次数过多；请稍后重试",
+      "origin": "machine"
+    },
+    "aggregator.too_many_lines": {
+      "sourceHash": "d10f439533a7cf4cccef05abac62988733abcfa60d55581706f54ad4cbc289dc",
+      "message": "行数过多",
+      "origin": "machine"
+    },
+    "aggregator.unauthorized": {
+      "sourceHash": "4436e86576215101023fd5b4fde33f3316fa063cf11eb90d0f83960afed32c70",
+      "message": "未经授权",
+      "origin": "machine"
+    },
+    "aggregator.unknown_or_expired_lab_token": {
+      "sourceHash": "718f5bf53b123da9e0aae19eee16320fd3512e731cdc7f425740d7afa487084f",
+      "message": "实验室令牌未知或已过期",
+      "origin": "machine"
+    },
+    "aggregator.unsupported_range_use_1h_24h_7d_or_30d": {
+      "sourceHash": "155a690b496cb644c5d2f2a1a4aff7939d73f3f08e688cbba2bc7f9028388987",
+      "message": "不支持此范围；请使用1h、24h、7d或30d"
+    },
+    "aggregator.unusable_cycle_results_folder_for_that_host_at_that_time": {
+      "sourceHash": "3d2aad179b00fb383afffebe4b6851fc368a285eeee4172d19e687a37dbec2ae",
+      "message": "该宿主机在该时间的周期结果文件夹不可用",
+      "origin": "machine"
+    },
+    "aggregator.help_address_to_listen_on_59add3f5": {
+      "sourceHash": "6e7a1807cc3dcc97660cbd1c6857931da37428d90935a6263505452774ce1be2",
+      "message": "监听地址"
+    },
+    "aggregator.help_allow_pseudo": {
+      "sourceHash": "822fc793f0cdba09d6ec641497b446502dd593063a5c55a9deea98f16ad9a139",
+      "message": "启用诊断用伪区域设置"
+    },
+    "aggregator.help_display_language": {
+      "sourceHash": "276a7679eaa09c945a2910ec76759d6ebcc9654717cc82f0f8c40bc7a0a6feb6",
+      "message": "显示语言：auto或受支持的区域设置"
+    },
+    "aggregator.help_distinct_hosts_that_must_fail_within_cross_host_window_5475f083": {
+      "sourceHash": "d741f44684560ee39d48edd2017c5571c969967cf319bed0be8110058243cf74",
+      "message": "在-cross-host-window内触发池级事件所需的不同故障宿主机数量"
+    },
+    "aggregator.help_loki_push_api_url_c89d9321": {
+      "sourceHash": "92e823b1cb3a1e9d184af7675097854471b30266653a2e4919113876ca728375",
+      "message": "Loki推送API URL"
+    },
+    "aggregator.help_on_startup_restore_cycle_counts_from_loki_over_this_tr_36b6bc4f": {
+      "sourceHash": "9cbb3468f71a6f49b7577b4ee834618d38653b4e3e22176bf814abd922b756aa",
+      "message": "启动时，从Loki恢复此回溯窗口内的周期计数（0表示禁用）"
+    },
+    "aggregator.help_open_an_incident_after_this_many_failed_cycles_within__fb192ccc": {
+      "sourceHash": "3e584e826f5bc268cda87c4ae08328d9e81b4e5fdaa8ea68f1549539645ba8a5",
+      "message": "在-incident-window内失败周期数达到此数量时，创建事件"
+    },
+    "aggregator.help_pool_name_label_31358a97": {
+      "sourceHash": "77765446baf56d27ccf6db00ca9ba4f998f1c8938c52c48918170f0a34f8caa2",
+      "message": "池名称标签"
+    },
+    "aggregator.help_port_the_machine_metrics_exporter_listens_on_for_each__0ae78ba6": {
+      "sourceHash": "899efff9e4cc1ee98e808f15afa5db794df3585df3dfc7c457bccab4dc80cef7",
+      "message": "每台Windows宿主机上的machine-metrics导出器监听的端口，发布在/api/v1/prometheus-targets抓取文档中"
+    },
+    "aggregator.help_reap_a_self_announced_extension_post_announce_not_refr_56b49fce": {
+      "sourceHash": "3cdb699dc98e8ce3884ca926b358dbbca3a651e15f9142d44c33dd03ac8d29e2",
+      "message": "清除在此窗口内未刷新的自行通告扩展（POST /announce）；0表示禁用通告路由"
+    },
+    "aggregator.help_rotate_the_dashboard_lab_connection_token_this_often_0_f9f6d959": {
+      "sourceHash": "4254ad22eca80dd27b8f1d6d443f0552006860d436cd58636191d99c3179943b",
+      "message": "按此间隔轮换仪表板的实验室令牌；0表示禁用实验室令牌磁贴和POST /api/v1/lab-token交换"
+    },
+    "aggregator.help_squid_access_log_to_discover_pool_client_ips_from_93473aba": {
+      "sourceHash": "0df78190253aa81681a39ec4ecf3624c6b4a521bb07ad291c5f5b8c9f2f32f07",
+      "message": "用于发现池客户端IP的squid访问日志"
+    },
+    "aggregator.help_host_service_port_to_probe_on_each_discovered_ip_e5073cc7": {
+      "sourceHash": "f3dc7d7159941ac10df2b5218a4d5cb9c0b87241e0d47b2b6df495bcc3ac556a",
+      "origin": "machine",
+      "message": "在每个已发现IP上探测的host-service端口"
+    },
+    "aggregator.help_tls_certificate_file_pem_when_both_tls_cert_and_tls_ke_643d7a8e": {
+      "sourceHash": "98565f85e4982467c0f48ebe37a48c3fb9e936c234c8127de302214109e85e2e",
+      "message": "TLS证书文件（PEM）；当-tls-cert和-tls-key均指定可读文件时，监听器使用HTTPS，否则使用明文HTTP"
+    },
+    "aggregator.help_tls_private_key_file_pem_see_tls_cert_28be9018": {
+      "sourceHash": "beea9eb52f3fa5bec149c0325881ca4924543a44b8216279f1791c0740e08c08",
+      "message": "TLS私钥文件（PEM）；请参阅-tls-cert"
+    },
+    "aggregator.help_trailing_window_for_the_n_failures_in_m_minutes_incide_60aa9aa2": {
+      "sourceHash": "2f3eb391835f0a5b713186ce495fcac5b41d722e8cf74fa9abba969ba6d837da",
+      "message": "“M分钟内发生N次失败”事件规则的回溯窗口"
+    },
+    "aggregator.help_window_for_cross_host_pool_wide_incident_correlation_b4663557": {
+      "sourceHash": "2700fe4d9c07085cd0494602005ccfb6e12613ed6adb1078705b9dc866a6e4fe",
+      "message": "跨宿主机（池级）事件关联窗口"
+    },
+    "aggregator.log_archive_route_enabled_at_archive_from_value1_7b032a09": {
+      "sourceHash": "ac02abc06fa2097e3b1f1bef43e31ed17c61e4925c4c7fd421e0b8fbb64e1a1d",
+      "message": "已在/archive/启用归档路由，来源为{value1}"
+    },
+    "aggregator.log_auth_token_file_value1_unreadable_value2_ingest_contro_d458a79c": {
+      "sourceHash": "cc1faa688742cade9eaf4231640ab81c4f9ec1c69e760c4719a3dc88fb66ccae",
+      "message": "auth-token-file {value1}不可读（{value2}）；已禁用/ingest、控制证明和lab-token交换"
+    },
+    "aggregator.log_extension_value1_refusing_value2_for_resolution_unansw_14b41da9": {
+      "sourceHash": "1d21002523a10b57d471ae53cd42df3454b00c4d7285869d7aaac7353d7056b6",
+      "message": "扩展{value1}：拒绝使用{value2}进行解析——已持续{value3}未响应（{value4}）；该条目将保持抑制状态，直到服务重新通告或通告TTL到期将其清除"
+    },
+    "aggregator.log_host_metrics_port_value1_is_not_a_valid_port_keeping_t_e686d724": {
+      "sourceHash": "fc9cc5e3124fca41c0603f89799d572a83049334660a190ed0b0c027fef18c39",
+      "message": "host-metrics-port {value1}不是有效端口；保留默认值{value2}"
+    },
+    "aggregator.log_host_ttl_value1_is_not_positive_keeping_the_default_va_7ade3d03": {
+      "sourceHash": "4d62302b339dd8ebf88840f748b4e9a83c941903b040c90a708d7675aa265a56",
+      "message": "host-ttl {value1}不是正值；保留默认值{value2}"
+    },
+    "aggregator.log_ingest_disabled_no_token_3a819fb4": {
+      "sourceHash": "cf8982d9050f22a98a00c45cbdcfcb500c2bc6938b3e5df137db1fb79c269bb4",
+      "message": "已禁用ingest（无令牌）"
+    },
+    "aggregator.log_ingest_enabled_bearer_89578b00": {
+      "sourceHash": "1d1078f7bd59be33d4d5b7b8288e30e178e7cc78170f15499994f890b602f370",
+      "message": "已启用ingest（持有者令牌）"
+    },
+    "aggregator.log_internal_auth_key_read_from_value1_rebuild_this_proxy__c326800d": {
+      "sourceHash": "9f92cdeeca00f94ffbe4f913d293f82d981183151930d96374333afd94963f3f",
+      "message": "已从{value1}读取内部身份验证密钥；请重新构建此代理，将密钥迁移到{value2}",
+      "origin": "machine"
+    },
+    "aggregator.log_lab_token_exchange_disabled_no_auth_token_configured_a47d49b1": {
+      "sourceHash": "ef66680b7aac27f47f8ac9e721cc7129ab9d14b6e3f663f90e982c201d3d032b",
+      "message": "已禁用lab-token交换：未配置身份验证令牌"
+    },
+    "aggregator.log_lab_token_exchange_off_4bdcc105": {
+      "sourceHash": "e4f6e6c053c2b100bd9cb95a623da85abdeb32c94b47a1f444d1196655f632ae",
+      "message": "，lab-token交换已关闭"
+    },
+    "aggregator.log_lab_token_exchange_on_rotate_duration_5ce442f0": {
+      "sourceHash": "60b8754b16f271b64d33d04a19b2d678bf411c9c0b63857559edaecadfaa4a52",
+      "message": "，lab-token交换已开启（轮换间隔{duration}）"
+    },
+    "aggregator.log_lab_token_exchange_sealing_failed_value1_8aceabc2": {
+      "sourceHash": "48f8a5e519c243f21f51e93c59966c221c1f25e69590c10ce810b06a5e198f2c",
+      "message": "lab-token交换：密封失败（{value1}）"
+    },
+    "aggregator.log_lab_token_exchange_value1_from_value2_3d2e9e4a": {
+      "sourceHash": "bdb3793b63d692987a8140dff4bd1a92cd0bc1944ded40d9e6e887171383db88",
+      "message": "lab-token交换{value1}，来源为{value2}"
+    },
+    "aggregator.log_lab_token_rotation_failed_value1_keeping_previous_code_e2670350": {
+      "sourceHash": "7eb336d9be78b6273e27ad7026533eb7edb4ad2cdc14c7ba2a323a1bfa1eb6d4",
+      "message": "lab-token轮换失败（{value1}）；保留先前的代码"
+    },
+    "aggregator.log_pool_aggregator_service_listening_on_value1_value2_poo_b30f8764": {
+      "sourceHash": "0ec159087ebab9fe63537c96c51af063ca7dbbf778f059f7f69ce5aa2f48c34b",
+      "message": "pool-aggregator-service正在监听{value1}（{value2}），pool={value3}，discover-from={value4}，status-port={value5}，loki={value6}，interval={value7}，{value8}"
+    },
+    "aggregator.log_rehydrate_announces_loki_query_value1_99a0159c": {
+      "sourceHash": "aaf4a3132ef15f86d2b7ae387bbef8dc55d9a22777f33d394b0ee639b98afafe",
+      "message": "恢复通告：Loki查询：{value1}"
+    },
+    "aggregator.log_rehydrate_incidents_loki_query_value1_62f316f1": {
+      "sourceHash": "4413be8ec571156b9a528b2d87bc9de7f9342e4b184766b34f4ec564a0c6cd7d",
+      "message": "恢复事件：Loki查询：{value1}"
+    },
+    "aggregator.log_rehydrate_incidents_parse_value1_6c2aee5f": {
+      "sourceHash": "be905d82eb33ffbfaf5d1b4d79d3ccad60da63b5ced4a759a11bc94e99df0ac7",
+      "message": "恢复事件：解析：{value1}"
+    },
+    "aggregator.log_rehydrate_loki_http_value1_value2_starting_with_empty__4f5aa860": {
+      "sourceHash": "95950323bdf5ffa80f9bd2582b373cc5da5bddba17a6f5d7dd93a71675559e1f",
+      "message": "恢复状态：Loki HTTP {value1}：{value2}（以空计数启动）"
+    },
+    "aggregator.log_rehydrate_loki_query_value1_starting_with_empty_counts_13e1deb7": {
+      "sourceHash": "42a754f6d761109a4341dc71e52f022ada796dd93673f57ba0374cfc04d48065",
+      "message": "恢复状态：Loki查询：{value1}（以空计数启动）"
+    },
+    "aggregator.log_rehydrate_parse_loki_response_value1_5d983c04": {
+      "sourceHash": "4a54d03badc4917aba5d9f290aa98baf546831cbebb9a2f43528fc3dc3a8ea47",
+      "message": "恢复状态：解析Loki响应：{value1}"
+    },
+    "aggregator.log_rehydrate_presence_loki_query_value1_5ba034a0": {
+      "sourceHash": "59ea6f1366109190a1104ca20493b3e09b1ba0e56eea03f386c777fbf6abf2f8",
+      "message": "恢复在线状态：Loki查询：{value1}"
+    },
+    "aggregator.log_rehydrate_re_seeded_value1_host_s_from_the_presence_fe_b6c9e59f": {
+      "sourceHash": "6f646c38018b58ffdfaee2100e017560d2de9283047738e24115102842b931e5",
+      "message": "恢复状态：已从在线状态数据流重新填充{value1}台宿主机"
+    },
+    "aggregator.log_rehydrate_re_seeded_value1_host_s_from_transition_base_4a5fd67e": {
+      "sourceHash": "1a55bd535b97cec7dfac993a60535cf03d332cc8055279ee494715eaaca429e4",
+      "message": "恢复状态：已从状态转换记录的baseUrls重新填充{value1}台宿主机（window={value2}）"
+    },
+    "aggregator.log_rehydrate_restored_value1_open_incident_s_from_loki_9bcd828c": {
+      "sourceHash": "e58ede9695ec1989b690f9385a8a750132e727a65ab3e66da6672293018f8693",
+      "message": "恢复状态：已从Loki恢复{value1}个未关闭事件"
+    },
+    "aggregator.log_rehydrate_restored_value1_self_announced_extension_s_f_e79d2b5f": {
+      "sourceHash": "9118dbf1cb30e51533b634a6f4f0cfbdbb5ab3ed10abb06b8103f6533c8ebe70",
+      "message": "恢复状态：已从Loki恢复{value1}个自行通告的扩展"
+    },
+    "aggregator.log_rehydrate_restored_value1_terminal_cycle_counts_from_l_de930fa3": {
+      "sourceHash": "35534870f287566332f674b0bc82d5d2852611917ba6d56f3d85fcb62f22a098",
+      "message": "恢复状态：已从Loki恢复{value1}个终态周期计数（window={value2}）"
+    },
+    "aggregator.log_rehydrate_warning_hit_the_5000_line_query_cap_counts_o_08375cc0": {
+      "sourceHash": "d8ec37f6f5a6233422d81c87fc0cb29cba285090fdfe456e96d06e0c72e51ce6",
+      "message": "恢复状态：警告，已达到5000行查询上限；早于最近5000次状态转换的计数可能偏低"
+    },
+    "aggregator.log_tls_cert_tls_key_set_but_not_both_readable_non_empty_s_f5dfa9e3": {
+      "sourceHash": "de20798762dc61283aee74a1a2787ede56cc92851456b81b519310f014ceec9c",
+      "message": "已设置tls-cert/tls-key，但两者未同时满足可读且非空的条件；正在通过明文HTTP提供服务",
+      "origin": "machine"
+    },
+    "aggregator.help_drop_a_host_from_the_pool_view_this_long_after_last_co_58ed8eb1": {
+      "sourceHash": "df1b7cc464965cef3bbcd6e81ad4fe1b6823ea48c79ea150b7bfc230c99d9e56",
+      "message": "最后一次联系后经过此时长，将宿主机从池视图中移除；其每周期去重状态额外保留一小时，以免再次出现的宿主机被重复计数，且仪表板深层链接始终至少在24h内可解析。累计通过/失败（pass/fail）计数不会因此过期，请使用POST /api/v1/forget-host"
+    },
+    "aggregator.help_file_holding_the_shared_bearer_token_that_gates_post_i_bd4b1952": {
+      "sourceHash": "330e559e4d58f2a1c164fa2d90ee46170f018a95866b6465012891e22c12029f",
+      "message": "保存共享 Bearer 令牌的文件；POST /ingest、POST /api/v1/forget-host、POST /api/v1/handover-host 和 GET /api/v1/host-history 均需要此令牌。未指定文件、文件不存在或文件为空时，这些操作不可用（不会开放未经身份验证的控制路由）"
+    },
+    "aggregator.help_poll_discover_interval_a9ec46cd": {
+      "sourceHash": "b675229c5c0ac85052c0c75b8f2b4402f8fee5df1f6ba472aac4607998ed11b3",
+      "message": "轮询/发现（poll/discover）间隔"
+    },
+    "aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e": {
+      "sourceHash": "cde29e25c90833cc7e75ff954879f7c2267c183962030e8c3efee9db2c496841",
+      "message": "池共享在本机上的hosts/目录（例如，e.g. /mnt/ypool-nas/hosts）；通过 /archive/<hostID>/cycles/... 提供已归档的周期结果，并允许 /go/cycle 解析这些结果。留空将禁用这两项功能，完全不注册该路由",
+      "origin": "machine"
+    },
+    "aggregator.labtoken_must_be_6_lowercase_letters_digits": {
+      "sourceHash": "7aae39a971b1dcc40e0d61e6671cc27f0ee7a359bd2e107e902465d92f5f817e",
+      "message": "labToken必须由6个小写字母或数字（letters/digits）组成",
+      "origin": "machine"
+    },
+    "aggregator.log_value1_http_value2_eb0cd24f": {
+      "sourceHash": "4dcd5ef68864cc6beaa49b9b89e5996665c8e5490a312686ede29f0ec89020e3",
+      "message": "诊断：{value1} HTTP {value2}"
+    },
+    "aggregator.backfill_bad_flag": {
+      "sourceHash": "f2b7418e94e530071a8b281ec75686af2b9f4b3669b49d61de870a4dae59fe6f",
+      "message": "历史回填：参数无效：{value1}"
+    },
+    "aggregator.backfill_cycle_unreadable": {
+      "sourceHash": "bdd346e250939d5d72306e2a3e9c6a06f388b6189b92962199bcd114cd31a7a0",
+      "message": "历史回填：宿主机{value1}：周期{value2}在多次失败后被跳过：{value3}"
+    },
+    "aggregator.backfill_host_failed": {
+      "sourceHash": "ebfedd1de595022d49d15715227442af025fb0134c700835fd7f62ac251e121e",
+      "message": "历史回填：宿主机{value1}：{value2}（下次扫描会重试）"
+    },
+    "aggregator.backfill_index_failed": {
+      "sourceHash": "574456f507f7ff2f119a95bad4aba16ba9108d8fdf7d5de01efd4e0c01372841",
+      "message": "历史回填：宿主机{value1}：无法写入其周期索引：{value2}"
+    },
+    "aggregator.backfill_pool_status_failed": {
+      "sourceHash": "19cc3013b5988fcd5a15c2772f078ca4e5107a27a87e0cc764389ca938431576",
+      "message": "历史回填：无法从收集器读取池状态：{value1}"
+    },
+    "aggregator.backfill_prometheus_failed": {
+      "sourceHash": "e502151cde76469773059a08e6c5b041ba6e9039bb9c10c223a638f345d173ab",
+      "message": "历史回填：宿主机{value1}：Prometheus拒绝了时间线样本：{value2}"
+    },
+    "aggregator.backfill_started": {
+      "sourceHash": "a0c8bfb097f2e9d845f3e50ef196fa6b19da9d64ae79d8bfeb8704168d1ef2ea",
+      "message": "历史回填：已启动；最多恢复过去{value1}内的周期，每{value2}扫描一次"
+    },
+    "aggregator.backfill_state_failed": {
+      "sourceHash": "ded1902fb9c06a9e77acda28dcfb6ed732106532adfb91d27e1d6352830b6e84",
+      "message": "历史回填：宿主机{value1}：无法保存其状态：{value2}"
+    },
+    "aggregator.backfill_sweep_done": {
+      "sourceHash": "ccfe7afb9980d106823b277ffa3b2c6a4337029f09ac4f1104575d40d0f6a038",
+      "message": "历史回填：已完成{value1}台宿主机的扫描：写入了{value2}个周期、{value3}个周期的事件、{value4}起故障事件和{value5}个时间线样本；{value6}个周期无法读取；{value7}台宿主机仍有历史记录待写入"
+    },
+    "aggregator.invalid_control_scope": {
+      "sourceHash": "f65e6c7801d177d18141d9bedd8c9ce4376bfe102a28662a588191a049f8b9c0",
+      "message": "控制范围无效",
+      "origin": "machine"
+    },
+    "aggregator.help_loki_outbox_dir": {
+      "sourceHash": "9727837707d850e37053aae197ff52028a2e91243c42503ad379d269ee638e60",
+      "message": "保存 Loki 日志行直到 Loki 接收它们的文件夹（留空则保存在内存中，最多 64 MiB，重启后丢失）"
+    },
+    "aggregator.log_loki_not_ready": {
+      "sourceHash": "cb1140b68c5c3d46a690c20ff9cd486914c4e3add9604609a6c7a621c221948d",
+      "message": "Loki 在 {duration} 后仍未就绪；仍然读取"
+    },
+    "aggregator.log_loki_outbox_memory_only": {
+      "sourceHash": "a53050ef7c1ce7311fde770b5f642a99064e914e0e514a51b859638cf3c1e78e",
+      "message": "Loki 发件队列：无法使用 {dir}（{reason}）；日志行在内存中等待，重启会丢失"
+    },
+    "aggregator.log_loki_outbox_full": {
+      "sourceHash": "6d43591028ea33271cb4cda3b4e3197708b5d5e01286583bcb53f9a9a9a287ae",
+      "message": "Loki 发件队列已满（{pushes} 个排队的推送；限制见 internal/loki/outbox.go 中的 DefaultMaxItems 和 DefaultMaxBytes）；在 Loki 接收部分行之前拒绝新行"
+    },
+    "aggregator.log_loki_outbox_refused": {
+      "sourceHash": "2bc8426e96bdc4a897a3fac74de692bd52305a71dba450f0249001377de9d536",
+      "message": "Loki 拒绝了一条排队的日志行（{reason}）；已丢弃"
+    },
+    "aggregator.log_loki_outbox_unreadable": {
+      "sourceHash": "0eaca975ac4e311cb64e5c897d18d7233f690551058b8d011146f3e3e5d34a33",
+      "message": "Loki 发件队列：无法读取 {name}（{reason}）；已丢弃"
+    },
+    "aggregator.log_loki_outbox_enqueue_failed": {
+      "sourceHash": "ae68710d048a9808745a2627004c614011629e1012d5734d2c872502b9324a33",
+      "message": "{what}：无法将该行排入 Loki 队列：{reason}"
+    },
+    "aggregator.ingest_queue_full": {
+      "sourceHash": "76a18ffa9c191a5b00b3248d10350007b4cbf2b8c27490ae9c1cbc4761b8f20f",
+      "message": "收集器现在无法保存这些日志行；请稍后重试",
+      "origin": "machine"
+    },
+    "aggregator.framework_ring_canary_invalid": {
+      "sourceHash": "1add9e1994e840e47d34d6b3fdcc021be0cbbce7968453365eb3a7233f87e703",
+      "message": "canary 必须列出以 42 开头的主机 ID（最多 64 个），以逗号分隔",
+      "origin": "machine"
+    },
+    "aggregator.framework_ring_passes_invalid": {
+      "sourceHash": "4e2bef25c2b8b6a6f9866c64b21da0b99d53a82de0de2873d34af9fc05bf252e",
+      "message": "passes 必须是 1 到 1000 之间的整数",
+      "origin": "machine"
+    },
+    "aggregator.help_framework_ring_state_file": {
+      "sourceHash": "789657ad489fd7fb65658b83f31a3e7900d53eaaf7279f4fd127784a80207d4e",
+      "message": "保存每个主机已完成周期所运行的框架修订版本的文件，使金丝雀环在重启后仍然保留（为空则仅保存在内存中）"
+    },
+    "aggregator.log_framework_ring_state_unreadable": {
+      "sourceHash": "4c9408189126e40cda7bbf448fd3aa382d6e8b314f97f72cc99e7ab8c238960f",
+      "message": "金丝雀环：无法读取 {path}（{reason}）；将从主机接下来报告的内容重新开始"
+    },
+    "aggregator.log_framework_ring_state_unwritten": {
+      "sourceHash": "fa2eb18e49cc247684a02320d89d65c7f35e0fbc7841b1a1a86063d0fa82a50f",
+      "message": "金丝雀环：无法写入 {path}（{reason}）；修订版本保留在内存中，直到写入成功"
+    },
+    "aggregator.ingest_not_recorded": {
+      "sourceHash": "07735be5d101eaa08272002289c8b944fc93b162ccdc71e321a5f05dd95b49ff",
+      "message": "收集器无法记录这些日志行；请重试",
+      "origin": "machine"
+    }
+  }
+}

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
-<SoftwareIdentity xmlns="http://standards.iso.org/iso/19770/-2/2015/schema.xsd" xmlns:sbom="urn:yuruna:sbom:1" name="yuruna-hosts" tagId="urn:uuid:723350d7-d3d2-5dfb-9f1f-f4e879145c97" version="2026.12.14" versionScheme="alphanumeric" tagVersion="0" corpus="true">
+<SoftwareIdentity xmlns="http://standards.iso.org/iso/19770/-2/2015/schema.xsd" xmlns:sbom="urn:yuruna:sbom:1" name="yuruna-hosts" tagId="urn:uuid:3fed937b-ad25-5262-887f-5aa84bf81c58" version="2026.12.18" versionScheme="alphanumeric" tagVersion="0" corpus="true">
   <Entity name="Alisson Sol et al." regid="yuruna.com" role="tagCreator" />
-  <Meta sbom:generator="tools/Sync-Sbom.py" sbom:scope="hosts" sbom:inventory-kind="declared-source" />
+  <Meta sbom:generator="framework/tools/Sync-Sbom.py" sbom:scope="hosts" sbom:inventory-kind="declared-source" />
   <Link rel="requires" href="swid/hosts-71d8a121f927884b22c4.swidtag" />
   <Link rel="requires" href="swid/hosts-a6e384e9893fef1dfd09.swidtag" />
   <Link rel="requires" href="swid/hosts-82ed5808078d7fc58ad3.swidtag" />

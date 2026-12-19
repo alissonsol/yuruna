@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../../test/schemas/extension-config.schema.yml
+# yaml-language-server: $schema=../../framework/runner/schemas/extension-config.schema.yml
 
 active:
   - default

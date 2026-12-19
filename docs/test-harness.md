@@ -4,8 +4,9 @@
 
 # Test harness architecture
 
-How `test/` is put together. See [Yuruna architecture](architecture.md) for project-wide
-architecture and [Yuruna Test ...](../test/README.md) for operator usage.
+The operator scripts are in `operate/`. The test harness is in `framework/runner/`.
+See [Yuruna architecture](architecture.md) for the framework design.
+See [Yuruna Test Runner](../operate/README.md) for the operator procedures.
 
 <a id="42d38664-0002"></a>
 
@@ -13,6 +14,7 @@ architecture and [Yuruna Test ...](../test/README.md) for operator usage.
 
 | Script | Purpose |
 |--------|---------|
+| `Start-RunnerConsole.ps1` | Starts the test runner in a separate process in this console. |
 | `Start-TestRunner.ps1`                             | Test loop |
 | `New-LocalTestUser.ps1`                            | Create a local OS user (Windows / macOS / Ubuntu), optionally with a password and machine-administrator rights, and register it in the default authentication `users.yml` |
 | `Remove-TestVM.ps1`                           | Purge test VMs and per-VM artifacts |
@@ -21,41 +23,45 @@ architecture and [Yuruna Test ...](../test/README.md) for operator usage.
 | `service/Start-HostService.ps1` / `service/Stop-HostService.ps1` | Detached HTTP status UI |
 | `Test-CachingProxy.ps1`                            | Preflight a local or remote cache |
 | `Test-RunnerConfig.ps1`                                  | Validate `test.config.yml` + optional notification send |
-| `Invoke-ProjectCycle.ps1`                                 | One-shot variant: run a single runner cycle, whose inner replaces `<RepoRoot>/project` with a fresh clone |
+| `Invoke-ProjectCycle.ps1` | Runs one cycle. The inner runner replaces `data/work/project/` with a new clone. |
 | `Debug-TestSequence.ps1`                                 | Dev helper: single sequence, any start/stop step |
 | `check/Invoke-TesseractOcrProbe.ps1`                      | OCR sanity check via Tesseract (open-source; independent of WinRT) |
 | `check/Invoke-WinRtOcrProbe.ps1`                          | OCR sanity check via WinRT -- also demonstrates the modern-pwsh "closed access" issue |
 
-`test/` itself holds the seven entry points an operator reaches for daily. The
-rest are grouped by what they act on: `test/lab/` (standing a lab up on this
-host -- the four host-neutral entry points, lab creation, local storage, token
-enrollment, host repair and its remote-repair credentials), `test/pool/` (the pool-admin CLI and the sample intent files),
-`test/service/` (service VM and local-service lifecycle, plus the
-caching proxy operations), `test/check/` (standalone sanity checks), `test/modules/` (harness
-internals, not invoked directly). The repo-wide encoding gate lives at
-`tools/Test-AsciiNoBom.ps1`.
+The paths in the table start in `operate/`. The seven scripts in this directory
+include `Start-RunnerConsole.ps1`. The subdirectories group related operations.
 
-**The shared prelude.** `Initialize-YurunaEntryPoint`
-(`test/modules/Test.Prelude.psm1`) returns the canonical path bundle
-(`$TestRoot`, `$RepoRoot`, `$ModulesDir`, `$SequencesDir`, `$StatusDir`,
-`$ConfigPath`) every entry-point script needs, so `Start-TestRunner`,
-`Invoke-InnerRunner`, `Debug-TestSequence`, and `Invoke-ProjectCycle`
-can never drift apart on it, and a future entry point does not have to
-copy-paste the `$PSScriptRoot`/`Split-Path`/`Join-Path` boilerplate to
-compute it. With no `-ConfigPath`, `$ConfigPath` is the path the entry point
-that started this one published in `YURUNA_CONFIG_PATH`, else
-`<RepoRoot>/config/current/test.config.yml`, so a child (the host service, a service-VM
-start, the pre-cycle configuration check) reads the file its parent was given.
-`Initialize-YurunaEntryPointModuleSet` refuses to start an entry point whose
-module set is incomplete (`runner.entry_point_module_missing`) and imports
-nothing in that case. **Exit-code contract:** `0` means success; preflight failures
-use `1`; `2` means a gate could not produce a verdict (VM admission that
-cannot tell whether other guests are running), and `Invoke-ProjectCycle`
-reports the exit code of the cycle it dispatched, or `2` when the cycle did not
-run (a drained or paused pool, a host operation, Ctrl+C).
-Distinct preflight failures surface through the `Stop-WithReason` banner
-text -- an operator or a CI parser reads "STOP (exit 1) at &lt;Step&gt;"
-and the reason to distinguish them.
+- `operate/lab/` contains the commands for lab setup, local storage and token enrollment.
+  It also contains the commands for host repair and remote repair credentials.
+- `operate/pool/` contains the administration commands and configuration examples for pools.
+- `operate/service/` contains the scripts for service VMs, local services and the caching proxy.
+- `operate/check/` contains standalone checks.
+
+The scripts use the internal modules in `framework/runner/modules/`.
+The script `framework/tools/Test-AsciiNoBom.ps1` tests the encoding of files in the repository.
+
+**Shared startup code.** `Initialize-YurunaEntryPoint` in
+`framework/runner/modules/Test.Prelude.psm1` returns `$TestRoot`, `$RepoRoot`,
+`$ModulesDir`, `$SequencesDir`, `$StatusDir` and `$ConfigPath`. Thus, `Start-TestRunner`,
+`Invoke-InnerRunner`, `Debug-TestSequence` and `Invoke-ProjectCycle` use the same paths.
+New entry points need no separate path calculations with `$PSScriptRoot`, `Split-Path` and
+`Join-Path`.
+
+Without `-ConfigPath`, the entry point uses the path that its parent sets in
+`YURUNA_CONFIG_PATH`. If the variable is empty, it uses
+`<RepoRoot>/config/current/test.config.yml`. Thus, the host service, service VM startup
+and configuration check before each cycle use the same file as the parent process. If a
+module is missing, `Initialize-YurunaEntryPointModuleSet` prevents startup, reports
+`runner.entry_point_module_missing` and imports nothing.
+
+**Exit codes.** Code `0` indicates success and `1` indicates a preflight failure. Code `2`
+indicates an inconclusive check. For example, VM admission cannot identify if other guests
+are active. The command `Invoke-ProjectCycle` returns the exit code from the cycle or `2`
+if the cycle did not run. A drained or paused pool, a host operation or Ctrl+C can prevent
+a cycle.
+
+For a preflight failure, `Stop-WithReason` shows "STOP (exit 1) at &lt;Step&gt;" and the
+reason. Operators and CI parsers can use this information to identify the failure.
 
 <a id="42d38664-0003"></a>
 
@@ -73,8 +79,9 @@ Each iteration of `Start-TestRunner.ps1`:
 3. For each guest in the cycle plan resolved from `test/test.runner.yml` in the
    project repository (`guestSequence` is the fallback, read only when that
    file resolves no plan):
-   - Verify `host/<short-host>/<guestKey>/` exists -- missing folder is a
-     per-guest failure; other guests still run unless `cycle.stopOnFailure`.
+   - Make sure that `framework/host/<short-host>/<guestKey>/` exists. If the folder is
+     missing, the test fails for that guest. Other guests still run unless
+     `cycle.stopOnFailure` is active.
    - Clean the previous test VM.
    - `New-GuestVM.ps1` -> `Start-YurunaVM` -> poll until running -> screenshot
      checkpoints -> YAML sequences dispatched via the cycle planner.
@@ -94,16 +101,16 @@ the lab's declared services and **holds** the cycle -- the same parked state the
 returns. A service this host has never reached never holds, so a host with no
 stash still fails fast rather than parking.
 
-Each cycle also starts with temp housekeeping, which never fails the cycle. It
-removes the entries a killed .NET process leaves in the temp folder
-(`clr-debug-pipe-*`, `dotnet-diagnostic-*` and `CoreFxPipe_PSHost.*`) once the
-process that created them is gone, and the harness's own temp names after they
-are 12 hours old. The names are an allowlist (`Get-YurunaStaleTempPattern` in
-`automation/Yuruna.Common.psm1`), such as `yuruna-browser-profile-*` and the
-seed folders, plus stale `tmp*.tmp` files that carry a PowerShell transcript
-header; nothing outside it is touched. On Linux and macOS both sweeps remove
-only entries owned by the account that runs the harness, and the runner logs
-how many each removed.
+The runner removes obsolete temporary files at the start of each cycle. A cleanup error
+does not cause the cycle to fail. After a .NET process ends, the runner can remove its
+remaining `clr-debug-pipe-*`, `dotnet-diagnostic-*` and `CoreFxPipe_PSHost.*` entries. It
+removes temporary entries of the harness after 12 hours.
+
+The function `Get-YurunaStaleTempPattern` in `framework/automation/Yuruna.Common.psm1`
+lists the permitted names. These include `yuruna-browser-profile-*`, seed folders and
+obsolete `tmp*.tmp` files with a PowerShell transcript header. The runner keeps all other
+entries. On Linux and macOS, the two cleanup operations remove only entries that belong to
+the harness account. The runner logs the number of entries that each operation removed.
 
 <a id="42d38664-0004"></a>
 
@@ -114,7 +121,7 @@ gui), selecting how the harness drives the guest:
 
 - `gui` -- keystroke injection (Hyper-V scancodes, UTM VNC/CGEvent).
 - `ssh` -- routes workloads over SSH using a per-host key under
-  `test/status/ssh/` that cloud-init injects into each guest.
+  `data/ssh/` that cloud-init injects into each guest.
 
 Sequences live flat under `sequences/<name>.yml`; an SSH variant is a
 distinct `<name>.ssh.yml` selected by its own name.
@@ -123,12 +130,12 @@ distinct `<name>.ssh.yml` selected by its own name.
 
 ## Module responsibilities
 
-Cross-host harness modules live in `test/modules/`. All host-specific
+Cross-host harness modules live in `framework/runner/modules/`. All host-specific
 code (VM lifecycle, image fetch, screenshots, port maps, host proxy)
 is delegated to a per-host driver module -- see [Yuruna.Host
 contract](#yurunahost-contract).
 
-Every module in `test/modules/` appears below, grouped by the question it
+Every module in `framework/runner/modules/` appears below, grouped by the question it
 answers, so a new function can be placed without grepping the tree. Where a
 family has one sibling per host or per platform, the siblings share a row: they
 hold no logic beyond wiring their platform into the family's registry, so they
@@ -204,7 +211,7 @@ source searches and status-UI click-throughs land on their exported entry point.
 | `Test.SingleFlightLock` | Cross-process exclusive lock backed by an OS file lock held open for a whole operation's lifetime, not just its metadata write: bounded waits, lock ranks (HostOperation, then ServiceKey, then one of Admission, CensusMerge or Gate), self-verified exclusion, and state, ownership and file system qualification checks |
 | `Test.HostRepair`     | Host-repair worker and its host-neutral pieces: the rung declaration (`Get-VirtualizationRepairRung`, available only where an executor exists and the platform is qualified), the 915-second budget and its phases, the verdict and exit-code table, the public `host-repair.state.json` projection and its heartbeat publisher, the capability summary, and the worker argument vector. Holds no driver import, so the host service can load it |
 | `Test.HostOperationJournal` | The host-operation request journal (a critical record under the private root): admission under its own lock, claim, retry and abandonment, recovery records and the obligations a repair must discharge, the start-cycle reservation, and the recorded automation-grant subjects |
-| `Test.HostOperationAuthorization` | Remote host-repair authorization: versioned proof mint and verify with an explicit clock and skew, per-host verifier-key storage and checks (owner-only, no links, host match), the listener's `Test-YurunaHostRepairAuthorization` layer, the remote-state summary and the provisioning primitives behind `test/lab/Set-HostRepairCredential.ps1`, including `ConvertTo-YurunaHostRepairHostKeyLine`, which formats a repair verification key as its one-line secret. Imports only `Yuruna.Globalization`; its suite pins the vectors shared with the Go verifier |
+| `Test.HostOperationAuthorization` | Authorizes remote host repair through `Test-YurunaHostRepairAuthorization` in the listener and supplies the remote state summary. It generates and verifies versioned proofs with an explicit clock and tolerance for clock differences. The module stores a verification key for each host and requires owner-only access, no links and a matching host. For `operate/lab/Set-HostRepairCredential.ps1`, it supplies functions including `ConvertTo-YurunaHostRepairHostKeyLine`, which formats the key as a single-line secret. It imports only `Yuruna.Globalization`. Its suite uses the same test vectors as the Go verifier. |
 | `Test.HostServiceFirewall`  | Per-OS allow rule that makes the host service port reachable from the LAN |
 | `Test.RootArtifact`    | Finds and clears the root-owned state a `sudo` run of an entry point leaves behind (Unix only) |
 
@@ -298,7 +305,7 @@ source searches and status-UI click-throughs land on their exported entry point.
 
 | Module | Purpose |
 |--------|---------|
-| `Test.Extension`       | Loader for the pluggable extension areas under `test/extension/<area>/`, plus `Get-ExtensionHostAddress` -- where a service area is reachable for this host -- see [Extensions API](extensions-api.md) |
+| `Test.Extension`       | Loader for the pluggable extension areas under `framework/runner/extension/<area>/`, plus `Get-ExtensionHostAddress` -- where a service area is reachable for this host -- see [Extensions API](extensions-api.md) |
 | `Test.ExtensionService`| The `service:` manifest an area declares about itself, and the service marker saying this host runs it |
 | `Test.DownloadAgent` | Host-side download agent lifecycle: the marker, the readiness probe, the published address |
 | `Test.CachingProxy` | Cross-cycle state for the cache VM (admin password + IP) -- see [Caching](caching.md) |
@@ -339,9 +346,9 @@ based on host platform:
 
 | Host platform | Driver |
 |-----------|--------|
-| `host.windows.hyper-v` | [`host/windows.hyper-v/modules/Yuruna.Host.psm1`](../host/windows.hyper-v/modules/Yuruna.Host.psm1) (real) |
-| `host.macos.utm`       | [`host/macos.utm/modules/Yuruna.Host.psm1`](../host/macos.utm/modules/Yuruna.Host.psm1) (real) |
-| `host.ubuntu.kvm`      | [`host/ubuntu.kvm/modules/Yuruna.Host.psm1`](../host/ubuntu.kvm/modules/Yuruna.Host.psm1) (real) |
+| `host.windows.hyper-v` | [`framework/host/windows.hyper-v/modules/Yuruna.Host.psm1`](../framework/host/windows.hyper-v/modules/Yuruna.Host.psm1) (real) |
+| `host.macos.utm`       | [`framework/host/macos.utm/modules/Yuruna.Host.psm1`](../framework/host/macos.utm/modules/Yuruna.Host.psm1) (real) |
+| `host.ubuntu.kvm`      | [`framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1`](../framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1) (real) |
 
 The driver exports a fixed set of contract functions covering VM
 lifecycle (`New-YurunaVM`, `Start-YurunaVM`, `Stop-YurunaVM`, `Stop-YurunaVMForce`, `Remove-YurunaVM`,
@@ -373,54 +380,83 @@ diverge in operationally significant ways (snapshot + rename, screen
 I/O):
 [Actions and host contracts](test-sequences.md#yurunahost-contract).
 
-Per-cycle dispatch is YAML-driven: each cycle reads
-`project/test/test.runner.yml` to get the top-level workload sequence
-names, follows each sequence's `guestPrerequisites` map by guest OS
-to derive a dependency chain, and dispatches each chain
-entry through [`modules/Test.SequenceEngine.psm1`](../test/modules/Test.SequenceEngine.psm1).
-Sequences whose name starts with `start.` run during the runner's
-Invoke-GuestOSSequence step; everything else runs during Invoke-GuestWorkloadSequence. The cycle
-planner collects them by walking each top-level dependency chain; no per-OS
-`.ps1` glue is required. Full architecture:
-[Test Modules](../test/modules/README.md).
+For each cycle, the planner reads the names of the workload sequences
+from `data/work/project/test/test.runner.yml` to make the cycle plan.
+For each guest OS, the planner gets the dependency chain from
+`guestPrerequisites` in the sequence. The runner rejects the previous
+token `resource` for this chain.
+[`Test.SequenceEngine.psm1`](../framework/runner/modules/Test.SequenceEngine.psm1)
+runs each entry in the chain.
+
+`Invoke-GuestOSSequence` runs sequences with names that start with `start.`.
+`Invoke-GuestWorkloadSequence` runs the other sequences.
+The planner reads each chain. All operating systems can use the same PowerShell code.
+See [Test Modules](../framework/runner/modules/README.md) for the architecture.
 
 <a id="42d38664-0008"></a>
 
 ## Runtime directories
 
+The runner reads the files in `framework/runner/` and writes runtime data under `data/`.
+The following example shows two of the nine [extension areas](extensions-api.md).
+
 ```
-test/
+framework/runner/
 +-- sequences/
-|   +-- actions.yml             Action catalog (YAML, machine-readable)
-|   +-- _snippets.yml           Shared snippets
-|   +-- _phrases.yml            Step sentence phrases
-|   +-- <name>[.ssh].yml        Flat sequence files (SSH variant = .ssh.yml suffix)
-+-- schemas/                    JSON Schema files (YAML-encoded) for extension/* configs + vault
-+-- extension/                  Pluggable extension areas (Test.Extension loader; committed code only)
-|   +-- authentication/         default.psm1, authentication.contract.yml
-|   +-- notification/           default.psm1, notification.contract.yml
-|   +-- ...                       9 areas total -- see [extensions-api.md](extensions-api.md)
-+-- screenshots/<guestKey>/     [Optional -- operator-populated; absent by default]
-|   +-- schedule.json           Capture checkpoints + thresholds (create if using screenshot validation)
-|   +-- reference/*.png         Trained reference screenshots (commit manually per checkpoint)
-+-- status/                     Status page + cycle runtime state
-    +-- index.html, diagnostics.html, config.html, yuruna.common.{css,js},
-    |                           status.json.template     (committed UI)
-    +-- runtime/                $env:YURUNA_RUNTIME_DIR -- pids,
-    |                           status.json, control flags, ipaddresses.txt,
-    |                           caching-proxy-service.txt, server.err, host.uuid,
-    |                           yuruna-caching-proxy-service.yml, .host-service.ps1
-    +-- log/                    $env:YURUNA_LOG_DIR -- HTML transcripts,
-    |                           OCR debug, failure screenshots
-    +-- perf/                   JSONL perf rows + content-addressed
-    |                           host/guest dumps
-    +-- extension/
-    |   +-- authentication/     events.log (credential audit events)
-    +-- captures/
-    |   +-- sequences/          takeScreenshot debug PNGs
-    |   +-- training/           per-cycle training captures, guest-prefixed
-    +-- ssh/                    yuruna_ed25519(.pub) -- generated per host
+|   +-- actions.yml
+|   +-- _snippets.yml
+|   +-- _phrases.yml
+|   +-- <name>[.ssh].yml
++-- schemas/
++-- extension/
+|   +-- authentication/
+|   |   +-- default.psm1
+|   |   +-- authentication.contract.yml
+|   +-- notification/
+|       +-- default.psm1
+|       +-- notification.contract.yml
++-- screenshots/<guestKey>/
+|   +-- schedule.json
+|   +-- reference/<checkpoint>.png
++-- status/
+    +-- index.html
+    +-- diagnostics.html
+    +-- config.html
+    +-- yuruna.common.css
+    +-- yuruna.common.js
+    +-- status.json.template
+
+data/
++-- runtime/
++-- log/
++-- perf/
++-- extension/authentication/events.log
++-- captures/
+|   +-- sequences/
+|   +-- training/<guestKey>__<checkpoint>.png
++-- ssh/
+    +-- yuruna_ed25519
+    +-- yuruna_ed25519.pub
 ```
+
+The `sequences/` directory contains the action catalog, shared snippets, step phrases and
+sequence files. The `.ssh.yml` suffix identifies the SSH variant.
+The `schemas/` directory contains JSON schemas in YAML for the extensions and vault.
+The `status/` directory contains the pages and template for the status service.
+
+The `screenshots/` directory is optional. For screenshot validation, add a schedule with
+checkpoints and thresholds for each guest. Commit a reference image for each checkpoint.
+The runner saves the images for comparison in `data/captures/training/`.
+The `takeScreenshot` action saves diagnostic images in `data/captures/sequences/`.
+
+The default for `$env:YURUNA_RUNTIME_DIR` is `data/runtime/`. This directory contains process
+IDs, control flags, `status.json`, `ipaddresses.txt`, `host.uuid`, `server.err` and `.host-service.ps1`.
+It also contains `caching-proxy-service.txt` and `yuruna-caching-proxy-service.yml`.
+
+The default for `$env:YURUNA_LOG_DIR` is `data/log/`. It contains HTML transcripts, OCR
+diagnostics and failure screenshots. The runner writes JSONL performance records and
+host and guest dumps to `data/perf/`. The authentication extension records credential
+events in `events.log`. Each host has its own key pair in `data/ssh/`.
 
 Per-action reference (verb-by-verb behavior and per-host contract
 notes) lives in [Test Sequences](test-sequences.md).
@@ -429,7 +465,7 @@ notes) lives in [Test Sequences](test-sequences.md).
 
 ### Extension areas
 
-Each area ships code and a contract under `test/extension/<area>/`.
+Each area ships code and a contract under `framework/runner/extension/<area>/`.
 `config/template/<area>.config.yml.template` supplies framework fields and
 the default `active:` list. To select a different provider on this host,
 put its `<name>.psm1` beside `default.psm1` and specify only `active:`
@@ -503,9 +539,9 @@ discovery/run boundary. Pester 5 and 4 are not supported runners.
 The suites are **not** part of a cycle. They run beside the harness:
 
 ```
-pwsh -NoProfile -File tools/Invoke-TestSuite.ps1            # everything
-pwsh -NoProfile -File tools/Invoke-TestSuite.ps1 -Filter 'Test.Pool*'
-pwsh -NoProfile -File tools/Invoke-TestSuite.ps1 -ListOnly  # discovery only
+pwsh -NoProfile -File framework/tools/Invoke-TestSuite.ps1            # everything
+pwsh -NoProfile -File framework/tools/Invoke-TestSuite.ps1 -Filter 'Test.Pool*'
+pwsh -NoProfile -File framework/tools/Invoke-TestSuite.ps1 -ListOnly  # discovery only
 ```
 
 One process per suite, so one suite's imports, global state or crash cannot
@@ -521,12 +557,12 @@ and every process the suite starts write there. The folder is kept until the run
 including after a timeout or a cancellation kill, and the run's master folder
 is removed then; a folder that resists removal is named in a warning. The runner
 also sets `DOTNET_EnableDiagnostics=0`, so a killed suite process leaves no .NET
-debugger pipes or diagnostic socket behind. `tools/Invoke-SingleTestSuite.ps1` does the
+debugger pipes or diagnostic socket behind. `framework/tools/Invoke-SingleTestSuite.ps1` does the
 same for itself when it runs directly. After the last suite, the runner applies
 the same temp housekeeping a cycle does.
 
 On macOS, the Linux guest and installer fixtures use GNU Bash, coreutils, and
-sed. The Python test programs in `tools/tests/` and `host/vmconfig/tests/`
+sed. The Python test programs in `framework/tools/tests/` and `framework/host/vmconfig/tests/`
 also use Python 3.11 or newer. Install Homebrew's `bash`, `coreutils`,
 `gnu-sed`, and `python`. The runner then puts `<prefix>/opt/bash/bin`,
 `<prefix>/opt/coreutils/libexec/gnubin`, `<prefix>/opt/gnu-sed/libexec/gnubin`
@@ -538,7 +574,7 @@ prefix through `HOMEBREW_PREFIX`, the `brew` command, or `/opt/homebrew` and
 
 ```sh
 brew install bash coreutils gnu-sed python
-pwsh -NoProfile -File tools/Invoke-TestSuite.ps1
+pwsh -NoProfile -File framework/tools/Invoke-TestSuite.ps1
 ```
 
 **Parallel PowerShell startup profiles are disabled in suite workers.** Before
@@ -572,11 +608,11 @@ A suite runs beside up to twenty-three others by default, so a timing bound insi
 a suite has to hold on a busy machine, and a test that needs a free port must not
 assume that a port it just released stays free.
 
-**Recorded passes.** On Linux with `strace` and `python3`, `-Record` traces each
-suite the run executes (`tools/suite_impact.py`) and keeps, for each suite that
-passes, every path its process tree read, probed, listed or changed, with a
-fingerprint of each and the suite's NUnit result. A later run without `-All`
-counts that pass instead of running the suite again while the record holds:
+**Recorded passes.** On Linux with `strace` and `python3`, `-Record` uses
+`framework/tools/suite_impact.py` to trace each suite that runs. For each successful
+suite, it saves the NUnit result. It also saves a fingerprint for each path that the
+process tree read, probed, listed or changed. A subsequent run without `-All` can use this
+result while the record stays valid.
 
 - Every recorded input is unchanged. Inside the workspace (this checkout and
   each Git checkout beside it), a file is compared by content and mode, a
@@ -605,18 +641,19 @@ paths, so its cap is four times the untraced one. Records live under the clone's
 Git directory (`.git/yuruna/test-impact`); removing that folder only means the
 next run reuses nothing.
 
-`tools/Start-TestWatcher.ps1` keeps the records current. It fingerprints the
-workspace every second and starts after two quiet seconds. Public and private
-suites run together with `-Background`, sharing one concurrency budget, at idle
-priority. They launch no further suite while a foreground run is active on the
-clone. A failed or interrupted round is reported and remains pending, so the
-watcher revisits it even if no file changes. An old report cannot substitute for
-one a child failed to publish. Start it from the same kind of shell that runs
-the gates, because the environment is part of every record's context. `-Once`
-records every suite that has no reusable pass, then exits with that round's
-result. Start the watcher while editing; an immediate foreground run validates
-and reuses only records whose inputs still match. Changed or unrecordable suites
-still execute, so a change cannot have a passing result before it is tested.
+`framework/tools/Start-TestWatcher.ps1` keeps the records current. It calculates a
+workspace fingerprint each second and starts after two seconds without changes. Public and
+private suites run together with `-Background` at idle priority and share one concurrency
+limit. While a foreground run is active on the clone, the watcher starts no other suite.
+It reports failed or interrupted runs. If no file changes, it still tries again.
+
+An old report cannot replace a missing report from a child process.
+
+The environment is part of each record. Start the watcher from the same type of shell that
+runs the checks. With `-Once`, it records each suite without a valid pass and exits with
+the result of that run. Start the watcher when you edit files. An immediate foreground run
+uses only records with matching inputs. It runs changed suites and suites that cannot
+supply a record.
 
 **The exit code of a single suite is not a pass/fail signal.** Pester's
 standalone path does not propagate a failing run through the call operator: a
@@ -646,18 +683,18 @@ An overrun names the first applicable cases. `-AllowSkipGrowth` reports it
 as a warning on a developer host that knowingly lacks a tool. The run records
 `skipGrowthAllowed`, and release evidence refuses such a run.
 
-Test programs written in other languages run only when a suite names them,
-because the runner discovers `*.Tests.ps1` files alone. `Test.ToolPrograms`
-runs the Python, PowerShell-contract and Node programs beside the tools, each
-with the number of tests it must still report, and its guard fails on any
-tracked or untracked test program (`test_*.py`, `*.test.js`, `*.test.cjs`,
-`*.test.mjs`, `*_contracts.*`, `test/shell/test-*.sh`)
-that no suite names. The private `Test-Ontology` runs the ontology's own
-tests with `YURUNA_ONTOLOGY_PYTHON`, else `dev-only/ontology/.venv`, else a
-`python3` that imports the required packages (see `dev-only/ontology/README.md`). The
-cross-repository gate runs yuruna-project's test programs (`project-tests`)
-and, when an amisad.dev checkout sits beside this one, its regression suite
-(`amisad-tests`).
+The runner finds only `*.Tests.ps1` files. A suite must name each test program in a
+different language. The suite `Test.ToolPrograms` runs the Python, PowerShell contract and
+Node programs beside the tools. It makes sure that each program has the minimum number of
+tests. The suite fails for each tracked or untracked test program that no suite names. The
+patterns are `test_*.py`, `*.test.js`, `*.test.cjs`, `*.test.mjs`, `*_contracts.*` and
+`framework/runner/shell/test-*.sh`.
+
+The private suite `Test-Ontology` uses `YURUNA_ONTOLOGY_PYTHON`, then
+`dev-only/ontology/.venv`, then a `python3` that can import the necessary packages. See
+`dev-only/ontology/README.md`. The workspace check runs the test programs from
+yuruna-project (`project-tests`). If the workspace contains an adjacent amisad.dev
+checkout, the check also runs its regression suite (`amisad-tests`).
 
 Time is reported, never adjudicated. A suite that ran longer than twice its
 recorded `seconds` and more than `-SlowdownAllowanceSeconds` (default 60) over
@@ -681,22 +718,21 @@ own account with no result file (a script error) is not re-run. The verdict is
 the first run's either way, and the alone run's result is kept beside it as
 `nunit-<suite>.alone.xml`.
 
-A process a suite left running after its own process exited is stopped, printed
-as a warning and listed under `leftovers` in `suite-results.json` (and on the
-suite's row); the suite's verdict is unchanged. Leftovers are found by the
-suite's own temp folder in their environment, on Linux and macOS. A worker that
-fails reports its suite as incomplete (rc 126) and the run finishes the other
-suites, instead of stopping them mid-run with their processes still running.
-The single-suite shim (`tools/Invoke-SingleTestSuite.ps1`) leaves a suite only its
-`$PesterPreference`; its own variables are private, so a mock that reads an
-unbound name finds the same nothing whether the shim runs alone or under the
-runner.
+If a process continues after its suite ends, the runner stops the process and shows a
+warning. It lists the process under `leftovers` in `suite-results.json` and on the row for
+the suite. The suite result does not change. On Linux and macOS, the runner identifies
+these processes by the temporary folder for the suite in their environment. If a worker
+fails, it reports an incomplete suite (rc 126). The runner completes the other suites.
+
+The script `framework/tools/Invoke-SingleTestSuite.ps1` exposes only `$PesterPreference`
+to the suite. All other script variables are private. Thus, a mock that reads an undefined
+name gets no value in a separate run or under the runner.
 
 The pre-commit hook runs the baseline gate with `-Staged`: it compares the
 suites and the baseline in the commit's index, so a suite or a baseline edit left
 unstaged neither fails nor passes the commit.
 
-`test/modules/suite-baseline.json` is that reference and is tracked. Re-record
+`framework/runner/modules/suite-baseline.json` is that reference and is tracked. Re-record
 all rows with `-UpdateBaseline` only from a passing full run, as a deliberate,
 reviewed change. The refresh rejects lost suites, lower test counts, and new
 skips; deliberate removals or skip allowances require a separate reviewed edit.
@@ -711,12 +747,12 @@ fewer. A platform with no entry is held to `total`, and a refresh on another
 platform never lowers such a row's `total`. `timeoutSeconds` gives one suite a
 cap of its own, for a suite that takes several times longer on a slow host than
 its recorded cost plus the 300 s allowance covers; it can only raise the cap.
-`tools/Test-SuiteBaseline.ps1` rejects a malformed value in either field.
+`framework/tools/Test-SuiteBaseline.ps1` rejects a malformed value in either field.
 
 To register newly added suites without refreshing historical rows, run:
 
 ```powershell
-pwsh -NoProfile -File tools/Invoke-TestSuite.ps1 -RegisterNewSuites
+pwsh -NoProfile -File framework/tools/Invoke-TestSuite.ps1 -RegisterNewSuites
 ```
 
 Registration runs **every** discovered suite absent from the baseline and
@@ -730,7 +766,7 @@ mode. Review and stage the resulting baseline with the new suites.
 Registration is not a full-run success claim: existing suites are not re-run,
 and their failures or lost tests still fail an ordinary full run.
 
-`tools/Invoke-GoTest.ps1` is the same idea for the extension services: `go
+`framework/tools/Invoke-GoTest.ps1` is the same idea for the extension services: `go
 build`, `go vet` and `go test` per module, discovered by walking for `go.mod`.
 
 <a id="42d38664-0026"></a>
@@ -761,7 +797,7 @@ The per-suite temp folders described above follow from these constraints:
 
 ## One assertion vocabulary
 
-Suites import [`Test.Assert.psm1`](../test/modules/Test.Assert.psm1) rather than
+Suites import [`Test.Assert.psm1`](../framework/runner/modules/Test.Assert.psm1) rather than
 declaring their own helpers -- `Assert-True/False/Equal/StringEqual/NotEqual/
 Null/NotNull/Match/Throw/NoFinding`, plus `Get-YurunaTestRepoRoot`,
 `New-YurunaTestTempDir` and the AST loaders. `Test.SuiteHelperAdoption.Tests.ps1`
@@ -810,23 +846,19 @@ folder with a GUID or random name, or opens a listener or accepts a connection
 itself; a suite whose listener is the subject of its tests is listed with the
 reason.
 
-Host driver source is read the same way. `Get-YurunaTestFileAst` and
-`Get-YurunaTestSourceText` read `host/<driver>/modules/Yuruna.Host.psm1` as the
-whole driver, each part file inlined where the root loads it, and
-[`Test.DriverSource.psm1`](../test/modules/Test.DriverSource.psm1) lists a
-driver's files, lifts one function from whichever file defines it and reads any
-path the same way. A suite never opens the root file alone, so code can move
-between the root and its parts without breaking the suites that read it.
+The functions `Get-YurunaTestFileAst` and `Get-YurunaTestSourceText` read
+`framework/host/<driver>/modules/Yuruna.Host.psm1` as a full driver. Each part replaces
+the statement that loads it. The module
+[`Test.DriverSource.psm1`](../framework/runner/modules/Test.DriverSource.psm1) lists the
+files, extracts a function from its source file and reads each path the same way. Tests
+read the full driver, so code can move between the root and its parts.
 
-An extension-service start is read the same way. `Start-StashVM.ps1`,
-`Start-PoolControlVM.ps1` and `Start-DownloadAgentVM.ps1` run the
-shared `test/service/Start-ExtensionService.ps1`, which runs the service's
-readiness part, `Invoke-*Service.ps1`, in place;
-[`Test.ServiceStartSource.psm1`](../test/modules/Test.ServiceStartSource.psm1)
-reads what one start runs as one text or syntax tree, the shared script with
-that service's part where the script loads it, so a suite that orders a
-start's calls or searches it for a banner keeps working when code moves
-between the shared script and a part.
+The scripts `Start-StashVM.ps1`, `Start-PoolControlVM.ps1` and `Start-DownloadAgentVM.ps1`
+run `operate/service/Start-ExtensionService.ps1`. This shared script runs the applicable
+readiness script, `Invoke-*Service.ps1`. The module
+[`Test.ServiceStartSource.psm1`](../framework/runner/modules/Test.ServiceStartSource.psm1)
+inserts the service code where the shared script loads it. Tests can then read one text or
+syntax tree. If code moves between files, tests for call order and banners still work.
 
 `Assert-Equal` compares **by value**; `Assert-StringEqual` compares string
 renderings. They are separate exports because they genuinely differ -- on leading
@@ -843,7 +875,7 @@ The harness exposes five registries that the operator, a project,
 or a future recovery loop can extend without forking the framework.
 Each is enumerated at startup by the [capability matrix](#42d38664-000f);
 four of the five share the
-[`New-YurunaRegistry`](../test/modules/Test.Registry.psm1) primitive
+[`New-YurunaRegistry`](../framework/runner/modules/Test.Registry.psm1) primitive
 and surface through `Get-YurunaRegistryDirectory`.
 `New-YurunaRegistry -Name '<DomainName>'` returns a closure-bundle
 hashtable (`Register` / `Get` / `Has` / `GetMatrix` / `Clear`
@@ -852,29 +884,30 @@ scriptblocks) closing over a shared backing store anchored under
 the calling module does not evict already-registered entries. Domain
 modules wrap the bundle with their own `Register-*`/`Get-*` names; the
 primitive itself stays generic so future per-cycle registries can
-reuse it. The exception is the
-component-login credential-provider registry, which uses the same
-eviction-safe global-anchor pattern but is hand-rolled in
-[`automation/Yuruna.CredentialProvider.psm1`](../automation/Yuruna.CredentialProvider.psm1)
-(so it stays out of `test/` and is not in `Get-YurunaRegistryDirectory`):
+reuse it.
+
+The registry for component login keeps its own global table, `$global:YurunaCredentialProviders`.
+The module [`framework/automation/Yuruna.CredentialProvider.psm1`](../framework/automation/Yuruna.CredentialProvider.psm1)
+implements this registry outside `framework/runner/`.
+Thus, `Get-YurunaRegistryDirectory` does not list it.
 
 - [OCR providers](ocr.md) -- `Register-OcrProvider`
 - [Host I/O registry](host-io.md) -- `Register-HostIOProvider`
 - Actions -- `Register-SequenceAction` (see
-  [`Test.Action.psm1`](../test/modules/Test.Action.psm1))
+  [`Test.Action.psm1`](../framework/runner/modules/Test.Action.psm1))
 - [Component registry login](authentication.md#component-registry-login) -- `Register-CredentialProvider`
 - [Host-condition registry](#host-condition-registry) -- `Register-HostConditionProvider`
 
 Plus the [remediation dispatcher](failure-schema.md#remediation-dispatcher) (`Register-RecoveryHandler`,
 failure-class to recommendation), and the file-based
 [Extensions API](extensions-api.md) under
-`test/extension/<area>/` for authentication, notification transports,
+`framework/runner/extension/<area>/` for authentication, notification transports,
 and caching proxy log parsing.
 
-Lab availability is its own extension point in practice, though it registers
-nothing: [`Test.LabHealth.psm1`](../test/modules/Test.LabHealth.psm1) derives what
-to probe from the `service:` manifests under `test/extension/<area>/`, so an area
-that declares a `healthPort` is gated with no framework edit at all.
+[`Test.LabHealth.psm1`](../framework/runner/modules/Test.LabHealth.psm1) uses the
+`service:` manifests in `framework/runner/extension/<area>/` to select probes for lab
+availability. Each area that specifies a `healthPort` gets an automatic check. No
+registration or framework change is necessary.
 
 The runner lifecycle is observable through the
 [runner state machine](runner-outer-loop.md#runner-state-machine) (`Set-RunnerState` at every
@@ -928,7 +961,7 @@ missing backend or command instead of failing late inside a step with
 "Unknown host: ..." or a command that cannot start.
 
 Implementation:
-[`test/modules/Test.Capability.psm1`](../test/modules/Test.Capability.psm1).
+[`framework/runner/modules/Test.Capability.psm1`](../framework/runner/modules/Test.Capability.psm1).
 Surfaces three underlying registries:
 [OCR providers](ocr.md),
 [host I/O providers](host-io.md), and
@@ -968,7 +1001,7 @@ After printing the banner the inner calls
 1. Walks every sequence in the cycle plan (including nested `retry`
    blocks) and collects the actions used and the steps that use them.
 2. For each verb, looks up its requirements via
-   [`Test.Action\Get-SequenceActionRequirementMap`](../test/modules/Test.Action.psm1) --
+   [`Test.Action\Get-SequenceActionRequirementMap`](../framework/runner/modules/Test.Action.psm1) --
    each verb declares which host I/O actions it needs, which host
    commands its handler runs, which OCR engines its handler calls by
    name, and whether OCR is required.
@@ -1043,7 +1076,7 @@ When a sequence references a verb not registered in
 `Test.Action`, the gate emits a `Write-Warning` listing the
 unknown verbs but does NOT abort the cycle. The engine's action
 switch in
-[`Test.SequenceEngine.psm1`](../test/modules/Test.SequenceEngine.psm1)
+[`Test.SequenceEngine.psm1`](../framework/runner/modules/Test.SequenceEngine.psm1)
 throws at runtime; the warning surfaces the typo / new-verb-in-progress
 before the slow path.
 
@@ -1052,8 +1085,8 @@ before the slow path.
 ### What's in the requirements table
 
 Today (see the `Register-SequenceAction` calls in
-[`Test.SequenceHandler.psm1`](../test/modules/Test.SequenceHandler.psm1) and
-[`Test.WebHandler.psm1`](../test/modules/Test.WebHandler.psm1)):
+[`Test.SequenceHandler.psm1`](../framework/runner/modules/Test.SequenceHandler.psm1) and
+[`Test.WebHandler.psm1`](../framework/runner/modules/Test.WebHandler.psm1)):
 
 | Verb                     | HostIO required           | Host commands       | OCR required |
 |--------------------------|---------------------------|---------------------|--------------|
@@ -1088,13 +1121,11 @@ declares its capabilities -- the gate picks it up on the next cycle.
 
 ### Guest coverage caveats
 
-One Apple-licensing exception breaks the harness's assumption that
-every guest can run on every host: **macOS 26** can only be
-virtualized on a macOS host. `host/windows.hyper-v/guest.macos.26/`
-and `host/ubuntu.kvm/guest.macos.26/` do not exist by design;
-`host/macos.utm/guest.macos.26/` is the only path. Cycle plans that
-target `guest.macos.26` on a non-macOS host fail at planner time,
-when the guest folder proves undiscoverable, not deep inside a step.
+Apple permits virtualization of **macOS 26** only on a macOS host. The only guest
+directory is `framework/host/macos.utm/guest.macos.26/`. The framework does not include
+`framework/host/windows.hyper-v/guest.macos.26/` and
+`framework/host/ubuntu.kvm/guest.macos.26/`. On other hosts, the planner cannot find the
+directory for `guest.macos.26` and rejects the plan before the first step.
 
 <a id="42d38664-0015"></a>
 
@@ -1103,8 +1134,8 @@ when the guest folder proves undiscoverable, not deep inside a step.
 The matrix is queryable programmatically:
 
 ```
-Import-Module test/modules/Test.Capability.psm1 -Global -Force
-Import-Module test/modules/Test.SequenceEngine.psm1 -Global -Force   # populates the registries
+Import-Module framework/runner/modules/Test.Capability.psm1 -Global -Force
+Import-Module framework/runner/modules/Test.SequenceEngine.psm1 -Global -Force   # populates the registries
 
 $matrix = Get-HostCapabilityMatrix -HostPlatform 'host.windows.hyper-v'
 $matrix.hostIO        # @('Send-VMKey','Send-VMText','Send-VMClick')
@@ -1132,17 +1163,16 @@ exposes the same three-method contract:
   ...) where the full Assert would be a false positive during
   interactive maintenance.
 
-The facade
-[`test/modules/Test.HostCondition.psm1`](../test/modules/Test.HostCondition.psm1)
-holds the registry; each platform sibling
-([`.Mac`](../test/modules/Test.HostCondition.Mac.psm1),
-[`.Windows`](../test/modules/Test.HostCondition.Windows.psm1),
-[`.Linux`](../test/modules/Test.HostCondition.Linux.psm1))
-is imported `-Global -Force` so the facade can re-export their
-function names, and exports the matched triplet plus a few
-platform-specific helpers (TCC grants on macOS, firewall rules on
-Windows, libvirt diagnostics on Linux). Pure detection / VM-name
-derivation lives in `Test.HostDetection.psm1`.
+The module
+[`framework/runner/modules/Test.HostCondition.psm1`](../framework/runner/modules/Test.HostCondition.psm1)
+contains the registry. It imports each platform module
+([`.Mac`](../framework/runner/modules/Test.HostCondition.Mac.psm1),
+[`.Windows`](../framework/runner/modules/Test.HostCondition.Windows.psm1),
+[`.Linux`](../framework/runner/modules/Test.HostCondition.Linux.psm1)) with
+`-Global -Force` to export the function names again. Each module exports the three
+applicable functions and helpers for its platform. The helpers handle TCC permissions on
+macOS, firewall rules on Windows and libvirt diagnostics on Linux. The module
+`Test.HostDetection.psm1` identifies hosts and determines VM names.
 
 The registry replaces parallel per-host dispatch chains: inline
 dispatch needs two edits in two files per new host; the registry needs
@@ -1165,8 +1195,8 @@ one `Register-HostConditionProvider` call. Callers keep
 | `Write-HostClockDriftWarning -HostPlatform` | Every platform's `Assert` -- measures once per process and warns |
 | `Reset-HostClockReport` | Tests only (re-arms the once-per-process latch) |
 | `Sync-HostClock -HostPlatform` | `Test-RunnerConfig` fix offer; `Enable-TestAutomation.ps1` -- never a running cycle |
-| `Test-ElevationRequired -HostPlatform` | Cleanup helpers ([`Test.HostDetection`](../test/modules/Test.HostDetection.psm1)) |
-| `Test-HostRequirement -HostPlatform [-Quiet]` | One-off operator helpers ([`Test.HostDetection`](../test/modules/Test.HostDetection.psm1)) |
+| `Test-ElevationRequired -HostPlatform` | Cleanup helpers ([`Test.HostDetection`](../framework/runner/modules/Test.HostDetection.psm1)) |
+| `Test-HostRequirement -HostPlatform [-Quiet]` | One-off operator helpers ([`Test.HostDetection`](../framework/runner/modules/Test.HostDetection.psm1)) |
 
 <a id="42d38664-0018"></a>
 
@@ -1256,7 +1286,7 @@ answers, so "unreachable network" can never be mistaken for
 
 The facade calls
 [`New-YurunaRegistry -Name 'HostCondition' -AnchorVar
-'YurunaHostConditionProviders'`](../test/modules/Test.Registry.psm1)
+'YurunaHostConditionProviders'`](../framework/runner/modules/Test.Registry.psm1)
 and exposes thin wrappers around `Register` / `Get` / `GetMatrix` /
 `Clear`. The provider entries survive `-Force` re-imports of the
 facade because the backing store is anchored under
@@ -1273,7 +1303,7 @@ use. `Assert-HostConditionSet`, `Test-ElevationRequired`, and
    - `Set-<Platform>HostConditionSet -HostPlatform <id>`
    - `Assert-<Platform>HostConditionSet -HostPlatform <id>`
    - `Test-<Platform>HostMinimum`
-2. Add a sibling module under `test/modules/Test.HostCondition.<Platform>.psm1`
+2. Add a sibling module under `framework/runner/modules/Test.HostCondition.<Platform>.psm1`
    and export the triplet.
 3. Add the sibling to the facade's `Import-Module` block; add the
    `Register-IfAvailable` line listing the new HostPlatform + function
@@ -1282,10 +1312,10 @@ use. `Assert-HostConditionSet`, `Test-ElevationRequired`, and
    -- without it the platform reports a drifted clock but offers the
    operator no way to fix it.
 4. Add the matching `HostPlatform` token to
-   [`Test.HostDetection`](../test/modules/Test.HostDetection.psm1)'s
+   [`Test.HostDetection`](../framework/runner/modules/Test.HostDetection.psm1)'s
    `Get-HostPlatform` discovery so the new platform is detectable.
 5. Provide a host driver under
-   `host/<short>/modules/Yuruna.Host.psm1`
+   `framework/host/<short>/modules/Yuruna.Host.psm1`
    matching the `Yuruna.Host` contract (`New-YurunaVM`, `Start-YurunaVM`,
    `Stop-YurunaVM`, `Remove-YurunaVM`, `Get-VMState`, ...).
 6. The startup capability matrix picks the new entry up
@@ -1303,7 +1333,7 @@ dives: [macOS host](host-macos.md), [Hyper-V host](host-hyperv.md).
 
 Every harness state sidecar (pidfile, JSON sidecar, service marker) goes
 through the atomic writer in
-[`modules/Test.StateFile.psm1`](../test/modules/Test.StateFile.psm1)
+[`modules/Test.StateFile.psm1`](../framework/runner/modules/Test.StateFile.psm1)
 (`Write-YurunaStateFile`, `Write-YurunaStateFileJson`). The contract:
 
 1. Write payload to `<Path>.<PID>-<GUID>.tmp` as UTF-8 (no BOM by
@@ -1462,7 +1492,7 @@ and retain the 5 MiB diagnostic / 4 MiB installer-log size limits. Completed
 uploads replace artifacts atomically; failed or stalled uploads preserve
 the existing artifact.
 
-`Resolve-PortOrphan` (in `test/modules/Test.PortOwner.psm1`) probes
+`Resolve-PortOrphan` (in `framework/runner/modules/Test.PortOwner.psm1`) probes
 with a throwaway `HttpListener`. If that succeeds the detached
 launch will too. If not, it resolves the real owner via OS tools
 (`netstat`/`Get-NetTcpConnection` on Windows HTTP.sys, `lsof` on
@@ -1484,25 +1514,25 @@ unless an allow rule exists -- so localhost answers while a LAN client
 this gap disappears from the Yuruna hosts dashboard and drops its extension-host
 deep-link. `Test.HostServiceFirewall.psm1` centralizes the per-OS allow-rule
 logic used by BOTH the one-time elevated host setup
-(`Set-WindowsHostConditionSet` / `host/ubuntu.kvm/Enable-TestAutomation.ps1`)
+(`Set-WindowsHostConditionSet` / `framework/host/ubuntu.kvm/Enable-TestAutomation.ps1`)
 and the best-effort self-heal at every host-service start. Managed:
 Windows Defender Firewall (`New-NetFirewallRule`) and Linux ufw.
 Reported but never touched: nftables/iptables without ufw, and the macOS
 application firewall (application-scoped, not port-scoped -- the port is
 not blocked by default).
 
-The configuration service port (`configurationService.port`, 8443 by default) goes
-through the same helper: service guests fetch their NAS credential from
-`test/service/Start-ConfigurationService.ps1` on it. On Ubuntu KVM,
-`host/ubuntu.kvm/Enable-TestAutomation.ps1` adds its ufw rule beside the
-status port's, with the port the runner starts the service on, and
-`host/ubuntu.kvm/Disable-TestAutomation.ps1` removes both when they carry
-the comment the helper adds them with; a rule added by hand, or by a version
-older than that comment, stays. The launcher
-also tries the rule at each launch, without a sudo prompt, and warns,
-naming the configuration service, whenever it cannot confirm the port is open:
-ufw absent, ufw unreadable, the allow refused, or an error inside the
-helper.
+The same helper controls the configuration service port (`configurationService.port`,
+default 8443). Service guests use this port to get the NAS credential from
+`operate/service/Start-ConfigurationService.ps1`. On Ubuntu KVM,
+`framework/host/ubuntu.kvm/Enable-TestAutomation.ps1` adds a ufw rule for the configured
+port beside the status port rule. The script
+`framework/host/ubuntu.kvm/Disable-TestAutomation.ps1` removes the two rules if they have
+the comment from the helper. It keeps manual rules and older rules without that comment.
+
+At each start, the launcher also tries to apply the rule without a sudo prompt. If it
+cannot confirm that the port is open, it gives a warning that identifies the configuration
+service. Possible causes include a missing or unreadable ufw installation, a refused rule
+or a helper error.
 
 <a id="42d38664-0022"></a>
 
@@ -1537,15 +1567,15 @@ hands the capture to the next rung, so the cap sits far above a real
 report: a guest running Kubernetes with a deployed project already
 produces about 600 KB.
 
-The console rung downloads only `automation/Get-SystemDiagnostic.ps1`
-into the guest's `/tmp`, so that script imports no module. It carries its
-own log-level cascade, message renderer and the en-US text of every
-message it prints, and inside a checkout it renders through the compiled
-catalogs in the configured language. After changing a message the script
-prints, compile the catalogs and run
-`pwsh -NoProfile -File tools/Update-SystemDiagnosticText.ps1`;
-`Test.SystemDiagnosticSelfContained.Tests.ps1` fails until the embedded
-copy matches the catalog.
+The console step downloads only `framework/automation/Get-SystemDiagnostic.ps1` to `/tmp`
+in the guest. Thus, the script imports no module. It sets its own log level, formats its
+messages and contains all message text in en-US. In a checkout, it uses the compiled
+catalogs in the configured language.
+
+After a message change, compile the catalogs. Run
+`pwsh -NoProfile -File framework/tools/Update-SystemDiagnosticText.ps1`. The test
+`Test.SystemDiagnosticSelfContained.Tests.ps1` fails until the embedded copy matches the
+catalog.
 
 The entire capture runs in `Invoke-GuestDiagnosticWorker.ps1`, supervised
 by a monotonic **300-second deadline**. This includes process startup,
@@ -1705,6 +1735,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

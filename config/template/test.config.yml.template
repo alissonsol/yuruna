@@ -96,7 +96,7 @@ cycle:
     repairAttemptLimit: 2
   # See https://yuruna.link/42d38664-0023
   automaticHostRepairStallThreshold: 0
-  cycleDelaySeconds: 300
+  cycleDelaySeconds: 30
   # Circuit breaker: skip a guest that keeps failing the same way, so it stops
   # burning a full provision+deploy every cycle. After failuresToQuarantine
   # consecutive failures of the SAME failureClass, the guest is skipped for up to
@@ -134,7 +134,7 @@ cycle:
   # covers at two step timeouts each gets that longer bound.
   # See https://yuruna.link/42f909ad-002a
   maxCycleSeconds: 21600
-  # Per-step performance log: one JSONL row per step in test/status/perf/cycles/,
+  # Per-step performance log: one JSONL row per step in data/perf/cycles/,
   # which is what the status page's Perf chart renders. Collection is automatic;
   # this knob only turns it off for a host. Deliberately host-level, not per
   # project, so one project's runner config cannot stop a machine from collecting.

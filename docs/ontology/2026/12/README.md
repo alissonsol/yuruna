@@ -31,12 +31,15 @@ the area it is about, so a DHCP lease check is `network:`, not `diagnostics:`.
 Every concept's local name is unique within the version, so a reader who knows a
 name can find it in any namespace.
 
-The ontology describes kinds, not inventory: it contains no deployed hosts,
-people, accounts, addresses, credentials, or incident occurrences. The security
-assessment views (Baseline, Configuration, Implementation, Telemetry) and the
-conditions compared between them (Authorized, Unavailability, Exposure,
-Shortfall, Patch, Drift, Finding, Unmonitored, Nonconformity) follow the
-definitions in [definition.md](../../../definition.md#42fa6f45-0041).
+The ontology gives the types of items. It contains no data about individual hosts,
+persons, accounts, addresses, credentials or incidents.
+
+The 4 views for an assessment are Baseline, Configuration, Implementation
+and Telemetry. A **Patch** is the part of a Shortfall that the Implementation
+does not include. The other conditions are Authorized, Unavailability, Exposure,
+Shortfall, Drift, Finding, Unmonitored and Nonconformity.
+See [the definitions](../../../definition.md#42fa6f45-0041) for the sets
+that you compare for each condition.
 
 <a id="42cc9789-0002"></a>
 
@@ -100,11 +103,18 @@ The annotation vocabulary stays in the base namespace across all areas.
 | `y:evidenceBasis` | Whether the concept is only source-defined or also found in the selected telemetry. |
 | `dcterms:source` | A source reference, such as a revision URL or a content hash (`urn:sha256:`). |
 
-Named subclass axioms express taxonomy, and object properties have explicit
-domains and ranges. `possibleCause`, `diagnosticCheck`, `suggestedRecovery`, and
-`relatedConcept` are annotations between classes: they are queryable but entail
-no diagnosis and authorize no action. The model is open-world, so an absent
-assertion means unknown, not false.
+A subclass axiom puts a class in the hierarchy.
+Each object property has a domain and a range.
+
+The relation `y:diagnosticCheck` identifies a type of check for a symptom.
+The class `diagnostics:DiagnosticCheck` identifies the test or observation
+that helps you identify the cause. The relation is an annotation between
+classes, as are `y:possibleCause`, `y:suggestedRecovery` and `y:relatedConcept`.
+You can use these annotations in a query.
+They give no diagnosis or authorization for an action.
+
+The ontology uses the open world assumption.
+If an assertion is missing, its truth value is unknown.
 
 ---
 
@@ -112,6 +122,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna ontology versions](../../README.md)

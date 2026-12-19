@@ -14,7 +14,7 @@ The goal is **facts, not classification**: each row records what
 happened. "Yellow tile" / regression detection is a *read-time*
 computation against a rolling baseline -- never baked into the log.
 
-Source: [`test/modules/Test.Performance.psm1`](../test/modules/Test.Performance.psm1).
+Source: [`framework/runner/modules/Test.Performance.psm1`](../framework/runner/modules/Test.Performance.psm1).
 
 ---
 
@@ -22,7 +22,7 @@ Source: [`test/modules/Test.Performance.psm1`](../test/modules/Test.Performance.
 
 ## File layout
 
-Everything lives under `test/status/perf/`:
+Everything lives under `data/perf/`:
 
 ```
 perf/
@@ -109,7 +109,7 @@ $r = [Guid]::NewGuid().ToString('N')
 ### Sequence frontmatter
 
 Every sequence YAML carries two top-level keys (declared in
-[`test/schemas/sequence.schema.yml`](../test/schemas/sequence.schema.yml)):
+[`framework/runner/schemas/sequence.schema.yml`](../framework/runner/schemas/sequence.schema.yml)):
 
 ```
 # Perf-log identity (see https://yuruna.link/42185285). Bump revision on step add/remove.
@@ -487,6 +487,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

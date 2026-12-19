@@ -38,7 +38,7 @@ From your own administrator session, in the checkout the installer
 made:
 
 ```
-pwsh test/New-LocalTestUser.ps1 -Admin
+pwsh operate/New-LocalTestUser.ps1 -Admin
 ```
 
 Keep `-Admin`: later steps elevate, and an account created without it
@@ -99,7 +99,7 @@ anywhere near it. Scope it as
 [definition.md](definition.md#defining-the-two-source-scheme-for-framework-and-project-urls)
 describes: a fine-grained token limited to the framework and project
 repositories, **Contents: Read-only**, with the exact settings in
-[CONTRIBUTING](../CONTRIBUTING.md#repositoriesgithubtoken--reading-a-private-frameworkproject-repo).
+[CONTRIBUTING](../.github/CONTRIBUTING.md#repositoriesgithubtoken--reading-a-private-frameworkproject-repo).
 
 When git needs it, Git Credential Manager opens a GitHub sign-in dialog.
 Choose **Token** and paste the value; the browser and device-code flows
@@ -135,21 +135,22 @@ clones the framework into this account's profile and seeds
 rights only for what belongs to this account: on Ubuntu its group
 membership and the bridge DHCP-identity grant, on macOS the host
 settings. It is also where a private
-repository prompts for the credential from step 3. On Windows it
-finishes by opening Hyper-V Manager (only when the run is elevated: a
-run whose machine-wide steps are all in place stays unelevated), a
-`pwsh` prompt in `test/`, and
-notepad on `test.config.yml` -- the last only while that file is still
-identical to the template. On a machine joining a lab you can close
-notepad without editing anything: the next step replaces the file with
-the lab's configuration.
+repository prompts for the credential from step 3.
+
+On Windows, the installer opens a `pwsh` prompt in `operate/`.
+Only an elevated installation opens Hyper-V Manager.
+If `config/current/test.config.yml` still matches the template, the installer opens the file in Notepad.
+To join a lab, close Notepad without changes. The next step copies the lab configuration.
+
+Run the remaining commands from the repository root.
+If you use the prompt in `operate/`, run `Set-Location ..` first.
 
 <a id="4218e2fb-0006"></a>
 
 ## 5. Sync the configuration from a machine already in the lab
 
 ```
-pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <ip-or-name>
+pwsh operate/lab/Sync-HostConfiguration.ps1 -ReferenceHost <ip-or-name>
 ```
 
 `<ip-or-name>` is any machine already cycling in this lab; converting
@@ -178,7 +179,7 @@ it; fix that at the source rather than accepting the drift
 ([B.7](lab-operator.md#b7-each-additional-machine)).
 
 **If this machine used to be a standalone Yuruna host**, run
-`pwsh test/pool/ConvertTo-PoolWorker.ps1 -ReferenceHost <ip-or-name>`
+`pwsh operate/pool/ConvertTo-PoolWorker.ps1 -ReferenceHost <ip-or-name>`
 instead. It does the same sync and then retires the local service VMs
 the lab now provides -- which otherwise keep winning the lookup and
 quietly serve this machine's cycles while everything still looks green
@@ -189,7 +190,7 @@ quietly serve this machine's cycles while everything still looks green
 ## 6. Enable test automation
 
 ```
-pwsh test/lab/Enable-TestAutomation.ps1
+pwsh operate/lab/Enable-TestAutomation.ps1
 ```
 
 Administrator on Windows; unelevated on macOS and Ubuntu, where `sudo`
@@ -206,7 +207,7 @@ OCR needs 100% scaling, and a session keeps the scaling it started with.
 ## 7. Enroll with the lab token, on the record
 
 ```
-pwsh test/lab/Register-LabHost.ps1 -LabToken <code> -RestartHostService
+pwsh operate/lab/Register-LabHost.ps1 -LabToken <code> -RestartHostService
 ```
 
 Read a fresh `<code>` off the dashboard tile -- the one used in step 5 is
@@ -224,7 +225,7 @@ state is fixed by reading the current code and running it again.
 ## 8. Validate, and recognize what a first run looks like
 
 ```
-pwsh test/Test-RunnerConfig.ps1
+pwsh operate/Test-RunnerConfig.ps1
 ```
 
 Fix every **FAIL** -- this takes seconds and the first cycle takes many
@@ -253,8 +254,8 @@ deserves a look.
 ## 9. One cycle, then the runner
 
 ```
-pwsh test/Invoke-ProjectCycle.ps1
-pwsh test/Start-TestRunner.ps1
+pwsh operate/Invoke-ProjectCycle.ps1
+pwsh operate/Start-TestRunner.ps1
 ```
 
 One cycle with no loop around it is the cheapest place to debug a new
@@ -276,6 +277,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

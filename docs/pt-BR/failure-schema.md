@@ -9,7 +9,7 @@
 Quando uma etapa de sequência falha (ou o mecanismo trava durante uma etapa), o executor
 grava `$YURUNA_LOG_DIR/last_failure.json` e emite uma linha NDJSON `step_failure`
 em `cycle.events.ndjson`. Ambos vêm de um único construtor --
-[`New-SequenceFailureRecord`](../../test/modules/Test.SequenceFailureState.psm1)
+[`New-SequenceFailureRecord`](../../framework/runner/modules/Test.SequenceFailureState.psm1)
 no módulo que mantém os slots --, portanto o registro e o fluxo de eventos não podem
 divergir na classificação ou nos campos. O
 [despachante de remediação](#remediation-dispatcher) encaminha por `failureClass`; o
@@ -64,7 +64,12 @@ uma execução anterior.
 
 ## `last_failure.json` (esquema v2)
 
-Campos de nível superior, em ordem:
+Em `YURUNA_RESULT`, o campo `failureClass` indica a classe da falha de
+automação. Por exemplo, se `Complete-YurunaRun` não receber um resultado,
+`failureClass` será `unknown`. O campo `canonicalFailureClass` indica a
+classe correspondente para o executor.
+
+A tabela mostra os campos de nível superior de `last_failure.json` na sequência do arquivo.
 
 | Campo | Tipo | Observações |
 |---|---|---|
@@ -75,12 +80,12 @@ Campos de nível superior, em ordem:
 | `description` | string | O `description:` da etapa. |
 | `vmName` / `guestKey` | string | Identidade do convidado que falhou. |
 | `timestamp` | string | UTC `yyyy-MM-dd HH:mm:ss`. |
-| `failureClass` | enum | Classe que permite encaminhamento por máquina. O conjunto canônico está em [`Test.FailureTaxonomy`](../../test/modules/Test.FailureTaxonomy.psm1) (fonte única para o `ValidateSet` dos verbos e o validador do esquema de eventos). As classes de convidado/sequência vêm do registro do verbo que falhou; `unknown` quando o verbo não é resolvido; `pattern_matched_failure` quando `Wait-ForText` interrompeu a espera ao encontrar um padrão de bloqueio definitivo; as classes de infraestrutura do hospedeiro `provisioning_failure` / `bootstrap_sync` / `plan_invalid` / `image_media_required` / `network_timeout` / `hypervisor_unresponsive` vêm das etapas de infraestrutura do executor (consulte [Registros de etapas de infraestrutura](#infra-stage-records)). |
+| `failureClass` | enum | Classe que permite encaminhamento por máquina. O conjunto canônico está em [`Test.FailureTaxonomy`](../../framework/runner/modules/Test.FailureTaxonomy.psm1) (fonte única para o `ValidateSet` dos verbos e o validador do esquema de eventos). As classes de convidado/sequência vêm do registro do verbo que falhou; `unknown` quando o verbo não é resolvido; `pattern_matched_failure` quando `Wait-ForText` interrompeu a espera ao encontrar um padrão de bloqueio definitivo; as classes de infraestrutura do hospedeiro `provisioning_failure` / `bootstrap_sync` / `plan_invalid` / `image_media_required` / `network_timeout` / `hypervisor_unresponsive` vêm das etapas de infraestrutura do executor (consulte [Registros de etapas de infraestrutura](#infra-stage-records)). |
 | `docUrl` | string | Onde o significado da classe e a primeira verificação estão documentados: o link do esquema de falhas com a âncora da classe, como em `https://yuruna.link/42820e91#failure-class-network_timeout`, a linha da [tabela de classes](#why-each-infra-failure-class-exists) para a qual o painel do pool também aponta; o próprio esquema para um valor fora da taxonomia. Espelhado no evento. |
-| `severity` | enum | `hard` / `soft` do verbo; `unknown` quando não resolvido. |
+| `severity` | enum | O verbo indica `hard` ou `soft`. Se o executor não conseguir determinar a gravidade, `severity` será `unknown`. |
 | `suggestedRecoveries` | string[] | `SuggestedRecoveries` do verbo (sempre um array JSON, nunca `null`). |
 | `actionVerb` | string | Nome do verbo que falhou (`script_error` para uma falha do mecanismo sem atribuição; o nome da etapa para um registro de infraestrutura). |
-| `reason` | enum | `step` (uma etapa falhou), `crash` (o mecanismo travou durante uma etapa), `infra` (uma etapa do hospedeiro falhou fora do mecanismo de sequências) ou `watchdog_kill` (o watchdog externo enviou SIGKILL a um processo interno travado; consulte [Registros sintéticos](#synthetic--infra-records)). |
+| `reason` | enum | `step` (falha de etapa), `crash` (falha do mecanismo durante uma etapa), `infra` (falha em uma etapa do hospedeiro) ou [`watchdog_kill`](#42820e91-000b) (o watchdog encerrou o executor interno). |
 | `classificationSource` | enum | Como `failureClass` foi derivada: `verb-registry`, `pattern-match` (um padrão OCR de bloqueio definitivo reclassificou a etapa), `unresolved-verb` (`unknown` apenas porque o verbo não tem registro -- registre-o, não escale), `handler-exception` (o handler da etapa lançou uma exceção: a etapa falhou como qualquer outra, então um `retry` em volta dela a executou de novo, e a classe é `unknown` porque a exceção nada diz sobre a classe do próprio verbo), `deploy-result` (um verbo ssh leu a linha `YURUNA_RESULT` do convidado: um ponto de entrada de implantação ou uma carga de exemplo nomeou a própria classe de falha, que substitui o `script_error` do verbo), `crash`, `infra-stage` (uma etapa de infraestrutura do executor) ou `synthetic` (um registro sintetizado pelo watchdog). Permite que um consumidor diferencie uma causa realmente nova da falta de metadados. |
 | `sequenceName` | string | Nome base da sequência que falhou (sem `.yml`) -- identidade de primeira classe para encaminhamento e reprodução (o caminho continua em `context.sequencePath`). |
 | `stepInvocationId` / `sequenceInvocationId` | string | Identidades da invocação externa que falhou, compartilhadas com os eventos dessa etapa. Uma tentativa que falhou mantém os IDs de seu wrapper. Vazias quando uma falha do mecanismo ou da infraestrutura ocorreu antes de existir uma invocação. |
@@ -101,8 +106,8 @@ Uma reprodução que um operador ou remediador autônomo pode executar sem recon
 
 | Campo | Observações |
 |---|---|
-| `command` | `pwsh test/Debug-TestSequence.ps1 -SequenceName <name> [-GuestKey <k>] [-VMName <vm>] -LogLevel Debug`. Executa novamente, de forma determinística, a sequência que falhou (e sua cadeia de recursos). Ele **omite** deliberadamente `-StartStep`: `stepNumber` / `resumeFromStep` são **locais ao arquivo** (começando em 1 dentro deste arquivo de sequência), mas `Debug-TestSequence -StartStep` é **global à cadeia**, portanto um `-StartStep` ingênuo apontaria para a etapa errada de uma sequência folha cujo baseline ainda não foi construído. |
-| `runnerScript` / `entrypoint` | `test/Debug-TestSequence.ps1` / `Debug-TestSequence`. |
+| `command` | `pwsh operate/Debug-TestSequence.ps1 -SequenceName <name> [-GuestKey <k>] [-VMName <vm>] -LogLevel Debug`. Executa novamente, de forma determinística, a sequência que falhou (e sua cadeia de recursos). Ele **omite** deliberadamente `-StartStep`: `stepNumber` / `resumeFromStep` são **locais ao arquivo** (começando em 1 dentro deste arquivo de sequência), mas `Debug-TestSequence -StartStep` é **global à cadeia**, portanto um `-StartStep` ingênuo apontaria para a etapa errada de uma sequência folha cujo baseline ainda não foi construído. |
+| `runnerScript` / `entrypoint` | `operate/Debug-TestSequence.ps1` / `Debug-TestSequence`. |
 | `sequenceName` | Igual ao campo de nível superior. |
 | `resumeFromStep` | A etapa que falhou, local ao arquivo. É seguro passá-la como `-StartStep` apenas quando a sequência não tem baseline ainda não construído (o caminho de retomada a quente / `requiresSnapshot`, ou uma sequência sem baseline). |
 
@@ -172,7 +177,7 @@ medições para avaliar o progresso do convidado.
 | `vmState` / `vmStateWaitedSeconds` / `vmStateRequestedAtUtc` | Definidos por `stopVM` e `startVM` quando o convidado nunca chegou ao estado parado: o estado que o hospedeiro informou quando a espera desistiu, quanto tempo ela esperou e quando o desligamento foi solicitado. A classe passa a ser `vm_not_stopped`, e o evento carrega `causeVmState` e `causeVmStateWaitedSeconds`. Uma etapa `startVM` com `installPowerOff` aguarda o desligamento feito pela própria instalação e não solicitou desligamento algum, então, quando esse desligamento não vem, ela mantém a classe `provisioning_failure` do verbo. `''` e `0` nos demais casos. |
 | `firstGuestSilenceUtc` / `firstGuestSilenceSource` | O primeiro momento na sequência atual em que o convidado parou de responder, e o mecanismo que percebeu isso: um transporte SSH interrompido no meio de um comando, uma entrada digitada que o console nunca reconheceu, um diagnóstico que nenhum degrau conseguiu alcançar ou uma solicitação de desligamento que o convidado ignorou. Definido uma vez por sequência pelo primeiro observador e nunca limpo por uma etapa posterior, para que o registro nomeie o primeiro sintoma e não a etapa que finalmente desistiu. `''` quando nada observou um silêncio. |
 | `launcherRejection` | Definido por `fetchAndExecute` quando o inicializador do convidado (`yfe --gui`) recusou o envelope compacto digitado, lido do registro que o inicializador deixa sob o digest do envelope: `{ code, attempt, receivedChars, expectedChars, receivedSha256, expectedSha256, payloadState }`. Toda recusa acontece antes de a carga útil executar, então a classe continua sendo o padrão de falha correspondido, enquanto este campo nomeia o que o teclado entregou: um caractere recebido a mais do que o digitado é uma tecla que se repetiu. Uma recusa `YFE_GUI_ENCODING` ou `YFE_GUI_DIGEST` com `payloadState` `NOT_PREPARED` é digitada mais uma vez dentro da etapa, e um evento `retry_attempt` com `stack` `gui-envelope` a registra; `attempt` nomeia a tentativa que esta recusa encerrou. `null` quando o inicializador não recusou nada ou é anterior ao registro. Espelhado no evento como `causeLauncherRejection` (o código, `''` quando não há). |
-| `retryExhausted` | A última nova tentativa do convidado que desistiu em qualquer ponto do log de execução da etapa com falha, lida quando o caminho de falha do executor encontra o próprio log da etapa (`executionLog.state` `current`): `{ label, outcome, url, httpStatus, rc, attempts, maxAttempts, windowSeconds, elapsedSeconds, atSeconds, logEndSeconds }`, a partir do registro de desfecho `YURUNA_RETRY` dessa nova tentativa ([telemetria de novas tentativas](#42820e91-0011)). `outcome` é `exhausted` quando as tentativas ou a janela da nova tentativa se esgotaram e `permanent` quando seu classificador a interrompeu, como em um `404`. `url` (esquema, hospedeiro e caminho) e `httpStatus` (o status da nova sondagem, `0` sem resposta) vêm apenas de `curl_retry` e `wget_try`; um campo que o registro não tem é `null`. A cauda OCR mostra a mesma URL e o mesmo status como a câmera os leu, o que uma busca pelo hospedeiro ou pelo status não encontra; este campo os nomeia como o convidado os imprimiu. A nova tentativa nomeada não necessariamente encerrou a etapa: um script pode seguir adiante depois de uma nova tentativa que desistiu e falhar mais tarde por outro motivo, como `guest/shared/ubuntu.k8s.sh`, que recorre ao apt quando o download da release do mkcert falha. `atSeconds` e `logEndSeconds` distinguem os dois casos: são os carimbos de tempo do wrapper, em segundos desde o seu início, no registro de desfecho e na última linha carimbada do log, e uma nova tentativa que encerrou a etapa desistiu poucos segundos antes do fim do log. Um log aninhado contém cada linha duas vezes, carimbada pelos dois wrappers, e `atSeconds` usa o carimbo mais tardio, o do wrapper externo, cujo relógio também carimba a última linha do log. Ambos são `null` em um log sem carimbos de tempo. As falhas que uma mesma indisponibilidade a montante encerrou são lidas como uma só quando um leitor mantém os registros cujo `atSeconds` fica a poucos segundos de `logEndSeconds`. Ausente quando nenhuma nova tentativa desistiu ou quando o log não é o da própria etapa. O evento `step_failure` já foi enviado antes de o log ser lido, então o evento `remediation_recommended` da falha o carrega como `causeRetryExhausted`. |
+| `retryExhausted` | A última nova tentativa do convidado que desistiu em qualquer ponto do log de execução da etapa com falha, lida quando o caminho de falha do executor encontra o próprio log da etapa (`executionLog.state` `current`): `{ label, outcome, url, httpStatus, rc, attempts, maxAttempts, windowSeconds, elapsedSeconds, atSeconds, logEndSeconds }`, a partir do registro de desfecho `YURUNA_RETRY` dessa nova tentativa ([telemetria de novas tentativas](#42820e91-0011)). `outcome` é `exhausted` quando as tentativas ou a janela da nova tentativa se esgotaram e `permanent` quando seu classificador a interrompeu, como em um `404`. `url` (esquema, hospedeiro e caminho) e `httpStatus` (o status da nova sondagem, `0` sem resposta) vêm apenas de `curl_retry` e `wget_try`; um campo que o registro não tem é `null`. A cauda OCR mostra a mesma URL e o mesmo status como a câmera os leu, o que uma busca pelo hospedeiro ou pelo status não encontra; este campo os nomeia como o convidado os imprimiu. O script pode continuar após uma nova tentativa sem êxito e falhar depois por outro motivo. Por exemplo, se o download do mkcert falhar, `framework/guest/shared/ubuntu.k8s.sh` usa o apt. `atSeconds` e `logEndSeconds` distinguem os dois casos: são os carimbos de tempo do wrapper, em segundos desde o seu início, no registro de desfecho e na última linha carimbada do log, e uma nova tentativa que encerrou a etapa desistiu poucos segundos antes do fim do log. Um log aninhado contém cada linha duas vezes, carimbada pelos dois wrappers, e `atSeconds` usa o carimbo mais tardio, o do wrapper externo, cujo relógio também carimba a última linha do log. Ambos são `null` em um log sem carimbos de tempo. As falhas que uma mesma indisponibilidade a montante encerrou são lidas como uma só quando um leitor mantém os registros cujo `atSeconds` fica a poucos segundos de `logEndSeconds`. Ausente quando nenhuma nova tentativa desistiu ou quando o log não é o da própria etapa. O evento `step_failure` já foi enviado antes de o log ser lido, então o evento `remediation_recommended` da falha o carrega como `causeRetryExhausted`. |
 | `aptIndexMismatch` | Definido por `sshFetchAndExecute` quando o apt relatou um índice que diverge do seu `InRelease` (`File has unexpected size` ou `Hash Sum mismatch`): `{ kind, url, receivedBytes, expectedBytes, server, releaseFileCreated, occurrences, proxyCopy, proxyPurgeStatus }`, a partir da última linha desse tipo, que é a tentativa em que a etapa falhou. `server` é o endereço e a porta que o apt indicou, que é o proxy de cache quando a busca passou por ele; `proxyCopy` e `proxyPurgeStatus` são o que `apt_retry` relatou sobre a cópia armazenada no proxy e sobre o `PURGE` que enviou (veja [Recuperar um índice do apt](../network.md#4220a755-005e)). A classe continua sendo `script_error`, porque o script de fato falhou; este campo diz que a correção está no cache ou na origem. `null` quando o apt não relatou nenhuma linha desse tipo. Espelhado no evento como `causeAptIndexMismatch` (a URL, `''` quando não há). |
 | `aptUpdateStall` | Definido por `fetchAndExecute` e `sshFetchAndExecute` quando o `apt-get update`, a única chamada que os scripts de atualização do convidado limitam (veja [Limitar o apt-get update](../network.md#4220a755-0006)), falhou depois que o limite por tentativa de `apt_retry` encerrou ao menos uma de suas tentativas: `{ stalledAttempts, maxAttempts, boundSeconds, rc, server, pendingSources, failedSources, summary }`. `stalledAttempts` lista as tentativas que o limite encerrou, e `rc` é a saída da última (`124`, ou `137` quando o KILL de reserva atuou). A partir da própria saída do convidado, `pendingSources` nomeia cada `InRelease` (hospedeiro, caminho e suíte) cuja última linha na última tentativa encerrada foi `Ign` -- ainda em busca quando o limite atuou -- e `failedSources`, cada um que terminou em `Err`; `server` é o endereço e a porta que o apt indicou para uma falha, que é o proxy de cache quando a busca passou por ele, de modo que este campo sozinho não distingue uma origem travada de um proxy travado. No console, o registro é montado primeiro a partir da tela, que fornece apenas as linhas de travamento: um nome de hospedeiro lido por OCR pode vir danificado, então as fontes e o servidor ficam vazios ali até que o próprio log do convidado da mesma invocação (`last-fetch-and-execute.log`, lido depois que o evento é enviado) substitua a leitura neste arquivo. `summary` diz `attempt 1,2 of 2 killed at 300s (rc=124) via <server>; pending <sources>; failed <sources>`. A classe continua sendo o padrão de falha que casou. `null` quando nenhuma tentativa foi encerrada ou quando uma tentativa posterior teve sucesso: `apt_retry` não imprime nada no sucesso, então um encerramento só conta quando atingiu a última tentativa da chamada ou quando a linha de encerramento de `apt_retry` para o update vem depois dele, e na tela, que não mostra essa linha nem os cabeçalhos das tentativas, só conta o encerramento da última tentativa. Espelhado no evento como `causeAptUpdateStall` (o resumo com que o registro foi montado, `''` quando não há). |
 | `installerFailure` | O que um instalador do Ubuntu que falhou durante a etapa relatou pelo [envio de logs por error-commands](vmconfig.md#429f3d06-002f) do seed, a partir do conjunto de arquivos mais recente gravado desde o início da etapa: `{ kind, summary, missingPackages, lines, artifacts }`. `kind` é `package-index-inconsistent` (o índice do apt exige pacotes que não contém, nomeados em `missingPackages`), `apt-unreachable` (o apt não conseguiu se conectar; `summary` nomeia o destino, que é o proxy de cache quando a instalação passou por ele), `apt-fetch-failed`, `apt-error` ou `unclassified` (o apt não declarou nada, como quando o armazenamento falhou antes). `lines` traz as palavras do próprio apt e `artifacts`, o caminho do conjunto de arquivos no serviço do hospedeiro. O evento leva `causeInstallerFailure`, inclusive no evento de infraestrutura `initialize-lab` que uma etapa de laboratório envia. `null` quando nenhum instalador relatou falha. |
@@ -256,17 +261,32 @@ lenta. `totals` lê somente discos inteiros, já que os dados de um volume chega
 de novo ao seu disco, e soma somente os intervalos cujas contagens de disco
 inteiro puderam ser comparadas; seu `ioFullStallSeconds` é nulo a menos que
 cada um desses intervalos tenha uma leitura de parada. Como a análise de
-relógio, é consultiva e nunca muda o resultado da etapa. A limpeza
-após uma falha emite um evento `failure_diagnostic` com os resultados independentes
+relógio, é consultiva e nunca muda o resultado da etapa.
+
+O evento `image_progress` registra o convidado, a imagem, a fase, o tempo
+decorrido e as contagens de bytes. A preparação pode incluir a fase do agente,
+o tempo na fila e o tempo de cálculo do hash. As transferências concluídas e
+as verificações bem-sucedidas no hospedeiro fornecem as taxas para o
+[dashboard de hospedeiros do Yuruna](../pool-dashboard.md#422226cb-0009)
+quando é possível medi-las.
+
+Quando um comando do convidado falha, `failure_diagnostic` pode incluir
+`command`, `errorMessage`, `attempt` e `maxAttempts`. O executor lê apenas o
+log da execução atual e seleciona nomes de comandos, códigos de erro e causas
+breves que reconhece, sem copiar argumentos. As contagens correspondem à última
+série de tentativas sem sucesso, que pode ter terminado antes do erro final.
+
+A limpeza após uma falha emite um evento `failure_diagnostic` com os resultados independentes
 dos snapshots do hospedeiro e do convidado, incluindo exceções na captura, além de
 `sshReadiness` (a causa, o alvo, as tentativas e a última linha do cliente que a
 espera de prontidão registrou quando nenhum degrau alcançou o convidado) e
 `networkCrossCheck` (o veredito da verificação de alcance feita pelo próprio
-hospedeiro, abaixo). O snapshot de relógio após o reinício primeiro espera até dez
-segundos por um login SSH (`Wait-SshReady`, que também comprova o endereço que
-as amostras usam; uma espera que desiste acrescenta no máximo cerca de 25
-segundos e deixa o evento `ssh_handshake_failed` habitual do auxiliar). Ele
-guarda o que essa espera viu como `sshReadiness`
+hospedeiro, abaixo). Após o reinício da CPU, a captura do relógio espera até
+dez segundos por um login SSH. Se a sondagem exceder o prazo, a negociação
+final tem até 15 segundos para comprovar o login com código de saída zero e
+a resposta do convidado na saída padrão. Um login tardio permite coletar as
+amostras. A captura registra esse tempo adicional em
+`sshReadiness.closingHandshakeSeconds` quando disponível. Também guarda
 `{ ready, cause, attempts, waitedSeconds }`, um registro menor que o de
 `failure_diagnostic`, sem alvo nem linha do cliente; `cause` é `wait-error`
 quando a própria espera falhou. Ele acrescenta `sshProbe`: um toque TCP
@@ -392,7 +412,8 @@ termina) e `hypervisor_unresponsive` (HypervisorControl, a sondagem pré-ciclo d
 canal de controle do hipervisor, ou uma ação do hospedeiro cujo início de VM
 relatou o canal travado -- `operator_intervention_required`). Uma etapa GetImage ou
 New-YurunaVM que sabe por que falhou informa isso antes de sair:
-`Write-YurunaProvisionResult` grava `{ kind, failureClass, message }` em
+`Write-YurunaProvisionResult` grava `{ kind, failureClass, message }` e o
+campo opcional `imagePhase` (`agent`, `transfer` ou `verify`) em
 `<log>/provision/<guestKey>.<stage>.json` (`GetImage` ou `NewVM`), o caminho que
 `Invoke-GuestImageScript` e `Invoke-GuestVMBuilder` nomeiam em `YURUNA_PROVISION_RESULT`
 para essa execução depois de apagar qualquer registro anterior. `kind` é fechado:
@@ -456,13 +477,16 @@ da verificação de configuração antes do ciclo (amarelo no painel de hospedei
 inicialização de VM durante um ciclo continua sendo uma falha de provisionamento,
 com suas evidências originais.
 
-Duas classes trazem campos de nível superior que seu manipulador de recuperação
+Três classes trazem campos de nível superior que seu manipulador de recuperação
 cita. Um registro gravado ou regravado como `host_network_degraded` traz
 `hostNetworkSwitch` (os comutadores virtuais External do hospedeiro, separados por
 vírgula) e `hostNetworkVerdict` (o veredito do classificador para cada um, na
 mesma ordem). Um registro `dhcp_identity_unbounded` traz `previousAddress` e
 `currentAddress`, os dois endereços do primeiro convidado que foi reconstruído
-com a própria identidade e recebeu outro endereço. Toda gravação de um registro
+com a própria identidade e recebeu outro endereço. Quando o executor não aceita
+um snapshot gerenciado, o registro `plan_invalid` tem `snapshotId`. O manipulador
+então dá instruções para o snapshot, não as instruções para o plano de ciclo.
+Toda gravação de um registro
 de falha, do seu histórico e da decisão de remediação relata uma gravação que
 não aconteceu como um aviso que nomeia o caminho, porque um registro ausente se
 lê igual a nenhuma falha para tudo o que vem depois.
@@ -473,13 +497,17 @@ lê igual a nenhuma falha para tudo o que vem depois.
 
 ### Registro sintético (encerramento pelo watchdog)
 
-Quando o watchdog externo envia SIGKILL a um processo interno travado, o caminho de falha do
-processo interno não pode ser executado, portanto o externo sintetiza um registro do esquema v2: `reason` =
-`watchdog_kill`, `classificationSource` = `synthetic`, `failureClass` =
-`wait_timeout` (para que a repetição automática limitada por falhas consecutivas possa encerrar a pausa antecipadamente).
-`stepNumber` (`0`) e `sequenceName` (`''`) são intencionalmente não resolvidos
--- o SIGKILL destruiu a única localização estruturada da etapa --, não omitidos,
-para que o contrato continue atendido e um remediador continue seguro diante de valores nulos.
+Se o watchdog encerrar o executor interno durante uma etapa, o executor externo
+grava `last_failure.json` somente se o arquivo não existir. O registro tem
+`reason` = `watchdog_kill`, `classificationSource` = `synthetic` e
+`failureClass` = `wait_timeout`.
+
+O watchdog lê `current-action.json` para identificar a etapa ativa.
+Os identificadores do ciclo e do processo devem coincidir com os do executor interno.
+O watchdog registra em `runner.watchdog-kill.json` a sequência, o número da etapa,
+o campo `action`, o convidado, o nome da VM e o horário.
+Ele não copia a descrição da etapa porque o texto pode conter senhas.
+Se os dados da etapa estiverem ausentes ou incorretos, `last_failure.json` terá `stepNumber` = `0` e `sequenceName` = `''`.
 
 O mesmo encerramento também chega a `status.json`. `Complete-Run` é o que normalmente
 acrescenta um ciclo a `history[]`, e um processo interno encerrado nunca chega lá, portanto o
@@ -592,6 +620,11 @@ evidências ao redor dela chegou ao disco.
 <a id="evento-guest_quarantined-disjuntor"></a>
 
 ## Evento de quarentena do convidado (`guest_quarantined`)
+
+A falta da mídia do Windows (`image_media_required`) e a degradação da rede
+do hospedeiro (`host_network_degraded`) não contam para a quarentena do
+convidado. Uma falha em `GetImage` ainda marca o convidado com falha em
+`status.json`. O próximo ciclo agendado verifica a disponibilidade da ISO.
 
 A política de quarentena de convidados (`Test.GuestQuarantine.psm1`) acompanha uma
 contagem de falhas consecutivas por convidado, identificada por `failureClass`, em
@@ -840,12 +873,13 @@ possa ser consultada em `cycle.events.ndjson`, em vez de ficar apenas escondida 
   da tentativa, `''` e `0` quando seu OCR não mostrou nenhuma etapa, para que a
   reinicialização de uma instalação que ainda avançava possa ser distinguida da
   reinicialização de uma travada.
-- **As bibliotecas de novas tentativas do convidado** não conseguem alcançar o fluxo
-  do hospedeiro. A biblioteca bash (`automation/yuruna-retry.sh`), e o `Yuruna.Retry`
-  em uma carga útil do convidado, imprimem em stderr linhas `YURUNA_RETRY {json}`:
-  registros de tentativa (`"event":"attempt"`) e um registro de desfecho
-  (`"event":"outcome"`, com `"outcome"` `exhausted`, `permanent` ou, apenas no pwsh,
-  `recovered`) quando a nova tentativa termina sem um sucesso simples. A biblioteca
+- **As bibliotecas de novas tentativas do convidado** não têm acesso ao fluxo do
+  hospedeiro. A biblioteca Bash (`framework/automation/yuruna-retry.sh`) e a cópia de
+  `Yuruna.Retry` do convidado gravam linhas `YURUNA_RETRY {json}` em stderr. Cada
+  registro de tentativa contém `"event":"attempt"`. A menos que a operação termine
+  com sucesso normal, um único registro final contém `"event":"outcome"`. O valor de
+  `"outcome"` é `exhausted`, `permanent` ou, apenas para pwsh, `recovered`. A
+  biblioteca
   bash imprime um registro de tentativa para cada tentativa com falha, inclusive a
   última. O `Yuruna.Retry` imprime um apenas antes de cada backoff, onde enviaria
   `retry_attempt`, portanto sua última tentativa com falha, uma parada permanente e
@@ -993,9 +1027,9 @@ autodescritiva. O próprio `schemaVersion` de `status.json` continua `1`; o camp
 ## Despachante de remediação
 
 O token `failureClass` no registro acima vem da enumeração em
-[`Test.Action`](../../test/modules/Test.Action.psm1). O
+[`Test.Action`](../../framework/runner/modules/Test.Action.psm1). O
 despachante de remediação em
-[`test/modules/Test.Remediation.psm1`](../../test/modules/Test.Remediation.psm1)
+[`framework/runner/modules/Test.Remediation.psm1`](../../framework/runner/modules/Test.Remediation.psm1)
 mapeia esse token para uma recomendação acionável. Sem ele, um operador
 (ou um futuro laço autônomo) precisaria procurar na mensagem de erro em
 texto livre e adivinhar; o despachante lê o registro de falha,
@@ -1014,7 +1048,7 @@ Os links de classe de falha do painel abrem a entrada correspondente abaixo. Uma
 classe descreve a operação que falhou ou a condição observada, não necessariamente
 sua causa raiz; leia o motivo registrado, `causeDetail` e os artefatos do ciclo
 antes de escolher uma recuperação. A lista canônica vem de
-[`Test.FailureTaxonomy`](../../test/modules/Test.FailureTaxonomy.psm1).
+[`Test.FailureTaxonomy`](../../framework/runner/modules/Test.FailureTaxonomy.psm1).
 
 | Classe de falha | Significado | Primeira verificação |
 |---|---|---|
@@ -1050,7 +1084,7 @@ antes de escolher uma recuperação. A lista canônica vem de
 | <a id="failure-class-guest_kernel_stalled"></a>`guest_kernel_stalled` | A espera da etapa terminou com o kernel do convidado travado: um relato de falha do kernel no console serial com um processador ou o convidado inteiro em silêncio, ou todos os processadores virtuais retidos no hipervisor. Não é um espelho lento nem uma falha do payload, e a mesma inicialização não se recupera. | Leia `causeDetail.guestKernelStallEnd`, `causeDetail.guestLivelock` e os relatos do kernel no `serial-console.log` da pasta do convidado; no hospedeiro ARM64 com Hyper-V, date o travamento com [travamentos do kernel do convidado](../host-hyperv.md#42dc5bb9-0014). |
 | <a id="failure-class-guest_display_stalled"></a>`guest_display_stalled` | A espera terminou com timeouts de page-flip do driver de vídeo registrados no console serial enquanto a tela permaneceu inalterada. O convidado pode continuar em execução; isso difere de um kernel travado ou de uma falha de captura OCR. | Leia `causeDetail.guestDisplayStallEnd`, a captura da tela e `serial-console.log`; restaure um snapshot limpo ou inicialize o convidado novamente antes de executar a sequência. |
 | <a id="failure-class-web_step_failed"></a>`web_step_failed` | Uma etapa de página terminou no que a página mostrou: o elemento não foi encontrado, mais de um correspondeu, ele não podia receber entrada, uma expectativa não se cumpriu, uma navegação falhou, ou a página abriu uma caixa de diálogo ou uma nova janela, travou ou foi fechada. Um túnel ou socket perdido é `network_timeout`; uma etapa que esse convidado não pode executar é `plan_invalid`. | Leia `causeDetail.web`: `kind`, `locator`, `candidates` e `effect`. Corrija a etapa ou o site e então reexecute com `Debug-TestSequence.ps1`. |
-| <a id="failure-class-unknown"></a>`unknown` | A falha não tem uma classificação utilizável. | Leia `classificationSource` e os artefatos; verifique se falta o registro do verbo antes de atribuir uma causa. |
+| <a id="failure-class-unknown"></a>`unknown` | Em `last_failure.json`, o campo `failureClass` contém `unknown` quando o executor não consegue identificar a classe da falha. | Leia `classificationSource` e os artefatos. Antes de atribuir uma causa, verifique se o verbo tem registro. |
 
 <a id="42820e91-0015"></a>
 
@@ -1195,11 +1229,12 @@ leem. Uma classe que a tabela não nomeia não é roteada para lugar nenhum.
   Separada de `wait_timeout`, como era registrada uma busca travada, e das
   classes de espera de tela, que nunca a repetiam sem operador: o kernel não
   consegue terminar a etapa e a mesma inicialização não se recupera, então o
-  reparo é uma nova inicialização. O executor a dá ao convidado dentro do ciclo:
-  quando `Invoke-GuestOSSequence` ou `Invoke-GuestWorkloadSequence` termina com esta classe, a
-  evidência da construção é salva e sua VM é removida como em qualquer falha,
-  nenhuma falha é registrada, e o convidado é construído de novo e executa
-  todas as etapas a partir de `New-YurunaVM`. Isso acontece uma vez por convidado
+  reparo é uma nova inicialização. Com um snapshot gerenciado, o executor só pode
+  restaurar o disco se o plano de repetição começar com `loadDiskSnapshot` na etapa 1.
+  Para um convidado sem snapshot gerenciado, o executor pode reconstruir a VM.
+  Se `Invoke-GuestOSSequence` ou `Invoke-GuestWorkloadSequence` retornar essa classe,
+  o executor salva os dados e remove a VM.
+  O executor recomeça a partir de `New-YurunaVM`. Isso acontece uma vez por convidado
   por ciclo, somente enquanto nenhuma outra falha do ciclo estiver registrada,
   nunca sob `stopOnFailure`, que mantém a VM como ela falhou, e somente com
   base no registro que a própria construção gravou: um registro que envolve a
@@ -1221,8 +1256,8 @@ leem. Uma classe que a tabela não nomeia não é roteada para lugar nenhum.
   do executor próprio (`RetryMinutesPerDay` 180), para que um hospedeiro cujos
   convidados travam repetidamente não gaste o orçamento com que os tempos
   limite reais das etapas são repetidos; esgotado o orçamento, a pausa de falha
-  usual cumpre toda a sua duração. Sem retomada a quente: retomar no lugar esperaria de novo pelo mesmo
-  kernel travado. Um veredito apenas de tela, que não tem leituras de
+  usual cumpre toda a sua duração. Se o kernel travar, o executor não poderá
+  continuar sem uma nova inicialização. Um veredito apenas de tela, que não tem leituras de
   processador, e um relógio do convidado que saltou, sozinho, não são
   registrados aqui. Ela tem precedência sobre `console_flooded`, porque os
   relatos repetidos de travamento de um kernel travado podem inundar o console,
@@ -1335,7 +1370,7 @@ pré-condição, uma ação limitada, uma sondagem de pós-condição e uma reve
 ### Formato do registro
 
 O registro usa a primitiva compartilhada
-[`New-YurunaRegistry`](../../test/modules/Test.Registry.psm1),
+[`New-YurunaRegistry`](../../framework/runner/modules/Test.Registry.psm1),
 portanto aparece em `Get-YurunaRegistryDirectory` junto com
 `SequenceAction`, `HostIO`, `OcrProvider` e
 [`HostCondition`](../test-harness.md#host-condition-registry) -- ferramentas
@@ -1354,7 +1389,7 @@ o objeto de recomendação. Quando o `causeDetail` do registro nomeia a última
 nova tentativa do convidado que desistiu durante a etapa, o evento a carrega como
 `causeRetryExhausted`: é o primeiro evento da falha enviado depois que o
 executor lê o log de execução da etapa. O esquema está em
-[`Test.EventSchema`](../../test/modules/Test.EventSchema.psm1) -- o mesmo
+[`Test.EventSchema`](../../framework/runner/modules/Test.EventSchema.psm1) -- o mesmo
 validador que controla o fluxo de eventos do ciclo.
 
 <a id="42820e91-001c"></a>
@@ -1364,9 +1399,9 @@ validador que controla o fluxo de eventos do ciclo.
 ### Adicionar uma nova classe de falha
 
 1. Acrescente o novo valor à lista canônica `FailureClass` em
-   [`Test.FailureTaxonomy`](../../test/modules/Test.FailureTaxonomy.psm1)
+   [`Test.FailureTaxonomy`](../../framework/runner/modules/Test.FailureTaxonomy.psm1)
    E ao `ValidateSet` literal em
-   [`Test.Action`](../../test/modules/Test.Action.psm1)
+   [`Test.Action`](../../framework/runner/modules/Test.Action.psm1)
    (um argumento de atributo `ValidateSet` precisa ser uma expressão constante, portanto
    não pode ler o array compartilhado; uma chamada a `Assert-FailureTaxonomyInSync`
    ao carregar o módulo avisa se os dois divergirem). O validador do
@@ -1374,7 +1409,7 @@ validador que controla o fluxo de eventos do ciclo.
    Classes de infraestrutura integradas já acrescentadas dessa forma: `provisioning_failure`,
    `bootstrap_sync`, `plan_invalid`, `image_media_required`, `hypervisor_unresponsive`.
 2. Registre um manipulador no bloco integrado de
-   [`Test.Remediation`](../../test/modules/Test.Remediation.psm1),
+   [`Test.Remediation`](../../framework/runner/modules/Test.Remediation.psm1),
    ou a partir de um módulo externo por meio de
    `Register-RecoveryHandler`.
 3. O manipulador é um scriptblock `param([hashtable]$c)` que lê
@@ -1413,10 +1448,10 @@ já existia mudou: cada código de saída, `status.json`, `last_failure.json`,
 `last_remediation.json` e os campos obrigatórios de `runner.cycle.outcome.json`
 continuam como antes. Os novos dados são acrescentados ao lado deles.
 
-O código está em [`Test.RecoveryContract`](../../test/modules/Test.RecoveryContract.psm1)
-(o resultado, as etapas compartilhadas), [`Test.RecoveryLedger`](../../test/modules/Test.RecoveryLedger.psm1)
+O código está em [`Test.RecoveryContract`](../../framework/runner/modules/Test.RecoveryContract.psm1)
+(o resultado, as etapas compartilhadas), [`Test.RecoveryLedger`](../../framework/runner/modules/Test.RecoveryLedger.psm1)
 (o livro de registros e o protocolo de reparo) e
-[`Test.RecoveryActions`](../../test/modules/Test.RecoveryActions.psm1) (os reparos).
+[`Test.RecoveryActions`](../../framework/runner/modules/Test.RecoveryActions.psm1) (os reparos).
 
 <a id="42820e91-0020"></a>
 
@@ -1597,7 +1632,7 @@ temporários e funções substitutas.
 | Reparo | Aplica-se a | Pré-condição | Ação | Pós-condição | Reversão |
 |---|---|---|---|---|---|
 | `clear_stale_git_lock` | uma falha `bootstrap_sync` na etapa `FrameworkPull` ou `ProjectClone` cujo motivo nomeia um arquivo `.lock` | um arquivo `*.lock` diretamente no `.git` de um repositório (ou em `.git/refs`, com três níveis de profundidade) tem mais de 10 minutos, e nenhum processo `git` está em execução na máquina (uma lista de processos que não pode ser lida conta como em execução, assim como um daemon residente de monitoramento do sistema de arquivos) | move cada bloqueio para `runtime/recovery.quarantine/<attemptId>/<framework or project>/<path inside the repository>` (nunca exclui; nada limpa a pasta depois) | `git --no-optional-locks status --porcelain` (somente leitura, portanto não pode recriar o bloqueio) termina com 0 em até 30 segundos em cada repositório afetado | move os bloqueios de volta, e nunca sobre um bloqueio que reapareceu |
-| `reclone_project` | uma falha `bootstrap_sync` na etapa `ProjectClone` | uma URL de projeto é resolvida (uma atribuição do grupo em `project.access.json` que não seja `denied`, senão `repositories.projectUrl`), e o `project/` atual ainda não está saudável | `Update-ProjectClone`: clona ao lado, verifica, troca; o checkout anterior é mantido quando falha | o checkout passa na verificação de saúde | restaura uma troca interrompida |
+| `reclone_project` | uma falha `bootstrap_sync` na etapa `ProjectClone` | uma URL de projeto é resolvida (uma atribuição do grupo em `project.access.json` que não seja `denied`, senão `repositories.projectUrl`), e o `data/work/project/` atual ainda não está saudável | `Update-ProjectClone`: clona ao lado, verifica, troca; o checkout anterior é mantido quando falha | o checkout passa na verificação de saúde | restaura uma troca interrompida |
 | `end_failure_pause_early` | uma classe de falha que o despachante mapeia para uma repetição claramente segura (`wait_timeout`, `network_timeout`, `ip_not_discovered`, `input_lost`, `instrumentation_failure`, `host_io_blocked`, `guest_kernel_stalled`) | a classe está nessa lista | nenhuma: o efeito é que a pausa termina | sempre | nenhuma |
 | `end_failure_pause_on_probe` | uma classe de falha com uma sonda de recuperação registrada (`hypervisor_unresponsive`, `host_network_degraded`, `pool_storage_full`) | a sonda, executada pela pausa em um processo de curta duração, informa que a condição foi resolvida | nenhuma: o efeito é que a pausa termina | sempre | nenhuma |
 
@@ -1638,6 +1673,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Voltar para [Yuruna](../../README.md)

@@ -18,13 +18,13 @@ e os modelos executáveis mantêm seus próprios comentários.
 
 Aplica-se a:
 
-- [host/macos.utm/modules/Yuruna.Host.psm1](../../host/macos.utm/modules/Yuruna.Host.psm1)
-- [host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../host/ubuntu.kvm/modules/Yuruna.Host.psm1)
-- [host/windows.hyper-v/modules/Yuruna.Host.psm1](../../host/windows.hyper-v/modules/Yuruna.Host.psm1)
+- [framework/host/macos.utm/modules/Yuruna.Host.psm1](../../framework/host/macos.utm/modules/Yuruna.Host.psm1)
+- [framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1)
+- [framework/host/windows.hyper-v/modules/Yuruna.Host.psm1](../../framework/host/windows.hyper-v/modules/Yuruna.Host.psm1)
 
-Os módulos de apoio em test/modules tornam-se acessíveis a partir dos corpos das
-nossas funções; Export-ModuleMember, abaixo, determina quais das NOSSAS funções
-ficam visíveis para a orquestração em test/. As exportações de Yuruna.Host.psm1
+As funções do hospedeiro podem chamar os módulos de `framework/runner/modules/`. O
+comando `Export-ModuleMember` define quais funções do hospedeiro o executor pode
+chamar. As exportações de Yuruna.Host.psm1
 se sobrepõem às exportações de mesmo nome produzidas pelos módulos de apoio.
 Esses módulos de dependência são importados com -Global: Yuruna.Host é reimportado
 com -Force no meio do ciclo, e uma importação simples com -Force aqui entra no
@@ -42,11 +42,11 @@ vazio, mantendo válidas a chamada retida e as outras leituras desse escopo.
 
 <a id="hostmacosutmmodulesyurunahostlifecyclehelpersps1-start-utmvm"></a>
 
-## host/macos.utm/modules/Import-LifecycleHelper.ps1: Start-UtmVM
+## framework/host/macos.utm/modules/Import-LifecycleHelper.ps1: Start-UtmVM
 
 Aplica-se a:
 
-- [host/macos.utm/modules/Import-LifecycleHelper.ps1](../../host/macos.utm/modules/Import-LifecycleHelper.ps1)
+- [framework/host/macos.utm/modules/Import-LifecycleHelper.ps1](../../framework/host/macos.utm/modules/Import-LifecycleHelper.ps1)
 
 Distinga as duas formas de ausência do pacote usando a consulta estruturada,
 em vez do invólucro booleano que lança uma exceção: ainda estar registrado
@@ -88,11 +88,11 @@ identifica esta VM nem este motivo.
 
 <a id="hostmacosutmmodulesyurunahostlifecyclehelpersps1-assert-noconcurrentutmvm"></a>
 
-## host/macos.utm/modules/Import-LifecycleHelper.ps1: Assert-NoConcurrentUtmVM
+## framework/host/macos.utm/modules/Import-LifecycleHelper.ps1: Assert-NoConcurrentUtmVM
 
 Aplica-se a:
 
-- [host/macos.utm/modules/Import-LifecycleHelper.ps1](../../host/macos.utm/modules/Import-LifecycleHelper.ps1)
+- [framework/host/macos.utm/modules/Import-LifecycleHelper.ps1](../../framework/host/macos.utm/modules/Import-LifecycleHelper.ps1)
 
 Distinga "ausência de VM concorrente confirmada" de "não foi possível
 verificar". Se UTM.app não responde (pressão de memória no hospedeiro -> tempo
@@ -108,11 +108,11 @@ a consulta de encerramento por convidado é a outra proteção de reserva.
 
 <a id="hostmacosutmmodulesyurunahostscreenshotps1-get-vncscreenshot"></a>
 
-## host/macos.utm/modules/Import-ScreenshotHelper.ps1: Get-VncScreenshot
+## framework/host/macos.utm/modules/Import-ScreenshotHelper.ps1: Get-VncScreenshot
 
 Aplica-se a:
 
-- [host/macos.utm/modules/Import-ScreenshotHelper.ps1](../../host/macos.utm/modules/Import-ScreenshotHelper.ps1)
+- [framework/host/macos.utm/modules/Import-ScreenshotHelper.ps1](../../framework/host/macos.utm/modules/Import-ScreenshotHelper.ps1)
 
 Retângulo de quadro completo (o caso comum para uma
 FramebufferUpdateRequest inicial após uma nova negociação): leia
@@ -124,11 +124,11 @@ scriptblock -- os bytes chegam em <50 ms; o laço é o gargalo.
 
 <a id="42e5cdfd-0006"></a>
 
-## host/macos.utm/modules/Yuruna.Host.psm1: Resume-YurunaServiceVM
+## framework/host/macos.utm/modules/Yuruna.Host.psm1: Resume-YurunaServiceVM
 
 Aplica-se a:
 
-- [host/macos.utm/modules/Yuruna.Host.psm1](../../host/macos.utm/modules/Yuruna.Host.psm1)
+- [framework/host/macos.utm/modules/Yuruna.Host.psm1](../../framework/host/macos.utm/modules/Yuruna.Host.psm1)
 
 O UTM carrega sua biblioteca de modo assíncrono depois de iniciar, e utmctl
 não consegue acessar uma VM até que isso termine -- uma inicialização
@@ -146,11 +146,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="hostmacosutmmodulesyurunahostpsm1-rename-vm"></a>
 
-## host/macos.utm/modules/Yuruna.Host.psm1: Rename-YurunaVM
+## framework/host/macos.utm/modules/Yuruna.Host.psm1: Rename-YurunaVM
 
 Aplica-se a:
 
-- [host/macos.utm/modules/Yuruna.Host.psm1](../../host/macos.utm/modules/Yuruna.Host.psm1)
+- [framework/host/macos.utm/modules/Yuruna.Host.psm1](../../framework/host/macos.utm/modules/Yuruna.Host.psm1)
 
 Derive novamente o display VNC para o NOVO nome aqui, enquanto o UTM está
 encerrado. O UTM só lê o argumento -vnc de um pacote ao carregar a VM, e
@@ -166,11 +166,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="42e5cdfd-0008"></a>
 
-## host/macos.utm/modules/Yuruna.Host.psm1: Restore-VMDiskSnapshot
+## framework/host/macos.utm/modules/Yuruna.Host.psm1: Restore-VMDiskSnapshot
 
 Aplica-se a:
 
-- [host/macos.utm/modules/Yuruna.Host.psm1](../../host/macos.utm/modules/Yuruna.Host.psm1)
+- [framework/host/macos.utm/modules/Yuruna.Host.psm1](../../framework/host/macos.utm/modules/Yuruna.Host.psm1)
 
 A aplicação abaixo não pode disputar acesso com um processo auxiliar do
 QEMU ainda ativo: ele mantém as tabelas L1/L2 do qcow2 na memória e grava
@@ -186,11 +186,11 @@ para 'stopped', mas esses estados ainda mantêm o bloqueio.
 
 <a id="hostmacosutmmodulesyurunahostpsm1-send-text"></a>
 
-## host/macos.utm/modules/Yuruna.Host.psm1: Send-VMText
+## framework/host/macos.utm/modules/Yuruna.Host.psm1: Send-VMText
 
 Aplica-se a:
 
-- [host/macos.utm/modules/Yuruna.Host.psm1](../../host/macos.utm/modules/Yuruna.Host.psm1)
+- [framework/host/macos.utm/modules/Yuruna.Host.psm1](../../framework/host/macos.utm/modules/Yuruna.Host.psm1)
 
 Importe uma vez e reutilize, como Send-VMKey abaixo. Reimportar com -Force em
 cada chamada remove o Invoke-Sequence global (e seus módulos aninhados +
@@ -203,11 +203,11 @@ o ato de digitar pode desabilitar as teclas seguintes.
 
 <a id="hostmacosutmmodulesyurunahostpsm1-send-key"></a>
 
-## host/macos.utm/modules/Yuruna.Host.psm1: Send-VMKey
+## framework/host/macos.utm/modules/Yuruna.Host.psm1: Send-VMKey
 
 Aplica-se a:
 
-- [host/macos.utm/modules/Yuruna.Host.psm1](../../host/macos.utm/modules/Yuruna.Host.psm1)
+- [framework/host/macos.utm/modules/Yuruna.Host.psm1](../../framework/host/macos.utm/modules/Yuruna.Host.psm1)
 
 Use o despachante de Invoke-Sequence que leva o hospedeiro em conta: ele
 resolve o nome da tecla pelo registro de códigos de teclas e escolhe o
@@ -223,27 +223,25 @@ nomeadas e combinações com modificadores precisam seguir o caminho de teclas.
 
 <a id="hostmacosutmenable-testautomationps1-initialize-host-setup"></a>
 
-## host/macos.utm/Enable-TestAutomation.ps1: Inicializar a configuração do hospedeiro
+## framework/host/macos.utm/Enable-TestAutomation.ps1: Inicializar a configuração do hospedeiro
 
 Aplica-se a:
 
-- [host/macos.utm/Enable-TestAutomation.ps1](../../host/macos.utm/Enable-TestAutomation.ps1)
+- [framework/host/macos.utm/Enable-TestAutomation.ps1](../../framework/host/macos.utm/Enable-TestAutomation.ps1)
 
-A inicialização compartilhada (importação de Test.HostContract + instalação
-de powershell-yaml e PSScriptAnalyzer) fica em
-automation/Yuruna.HostSetup.psm1. No macOS ela não prepara nenhuma
-solicitação de sudo: o script não passa -SudoCacheReason, e nada nessa etapa
-exige root. O root é solicitado depois, e somente onde algo precisa mudar. A
-entrada de elevação da atualização do hospedeiro pergunta quando sua regra
-ainda não está em vigor, e Set-MacHostConditionSet pergunta na primeira
-configuração que precisa gravar. Qualquer das duas caixas lista todas as
-gravações como root que a etapa de configurações pode fazer, e um processo
-pergunta no máximo uma vez, de modo que uma solicitação recusada não se
-repete. Quando chamado por install/macos.utm.sh (YURUNA_SUDO_PRIMED=1), o
-instalador já perguntou e nenhuma das duas pergunta de novo. Sem um operador,
-ninguém pode consentir e não há download a aguardar; portanto, esse modo não
-solicita nenhum dos dois: os módulos ausentes são informados, em vez de
-instalados, e nenhuma solicitação de sudo é preparada.
+O módulo de inicialização compartilhado `framework/automation/Yuruna.HostSetup.psm1`
+importa `Test.HostContract` e instala powershell-yaml e PSScriptAnalyzer. No macOS, o
+script omite `-SudoCacheReason` porque essa etapa dispensa acesso root.
+
+O script de atualização do hospedeiro só solicita acesso root quando falta a regra de
+elevação. A função `Set-MacHostConditionSet` solicita acesso na primeira gravação
+necessária. Cada solicitação lista todas as possíveis alterações que exigem acesso
+root. Cada processo pergunta apenas uma vez, mesmo que o operador recuse. Se
+`install/macos.utm.sh` já fez a solicitação (`YURUNA_SUDO_PRIMED=1`), nenhum dos dois
+pergunta novamente.
+
+No modo sem intervenção, o script informa quais módulos faltam, sem instalá-los. Ele
+não solicita credenciais do sudo.
 
 <a id="42e5cdfd-000c"></a>
 
@@ -251,11 +249,11 @@ instalados, e nenhuma solicitação de sudo é preparada.
 
 <a id="hostmacosutmremove-orphanedvmfilesps1-enumerar-vms-registradas"></a>
 
-## host/macos.utm/Remove-OrphanedVMArtifact.ps1: Enumerar VMs registradas
+## framework/host/macos.utm/Remove-OrphanedVMArtifact.ps1: Enumerar VMs registradas
 
 Aplica-se a:
 
-- [host/macos.utm/Remove-OrphanedVMArtifact.ps1](../../host/macos.utm/Remove-OrphanedVMArtifact.ps1)
+- [framework/host/macos.utm/Remove-OrphanedVMArtifact.ps1](../../framework/host/macos.utm/Remove-OrphanedVMArtifact.ps1)
 
 utmctl retorna 0 mesmo quando não conseguiu consultar nada no UTM -- Apple
 Events negados (comum em SSH, launchd ou qualquer processo do hospedeiro sem
@@ -276,11 +274,11 @@ OSStatus deve ser interpretado como "acreditar na lista vazia".
 
 <a id="hostmacosutmremove-orphanedvmfilesps1-por-que-utmctl-list-precisa-de-um-analisador-baseado-em-uuid"></a>
 
-## host/macos.utm/Remove-OrphanedVMArtifact.ps1: Por que utmctl list precisa de um analisador baseado em UUID?
+## framework/host/macos.utm/Remove-OrphanedVMArtifact.ps1: Por que utmctl list precisa de um analisador baseado em UUID?
 
 Aplica-se a:
 
-- [host/macos.utm/Remove-OrphanedVMArtifact.ps1](../../host/macos.utm/Remove-OrphanedVMArtifact.ps1)
+- [framework/host/macos.utm/Remove-OrphanedVMArtifact.ps1](../../framework/host/macos.utm/Remove-OrphanedVMArtifact.ps1)
 
 Leia o UUID da VM em config.plist do pacote. utmctl list pode retornar
 somente as VMs em execução; `utmctl status`, baseado em UUID, também funciona
@@ -301,11 +299,11 @@ pelo caminho de limpeza com -Force.
 
 <a id="hostmodulesyurunadownloadagentpsm1-module-setup"></a>
 
-## host/modules/Yuruna.DownloadAgent.psm1: Configuração do módulo
+## framework/host/modules/Yuruna.DownloadAgent.psm1: Configuração do módulo
 
 Aplica-se a:
 
-- [host/modules/Yuruna.DownloadAgent.psm1](../../host/modules/Yuruna.DownloadAgent.psm1)
+- [framework/host/modules/Yuruna.DownloadAgent.psm1](../../framework/host/modules/Yuruna.DownloadAgent.psm1)
 
 Cliente no hospedeiro para o agente de download: encontre um agente,
 consulte-o sobre uma imagem e obtenha os bytes que ele já mantém, em vez
@@ -331,11 +329,11 @@ Este arquivo segue duas regras estruturais, ambas essenciais:
 
 <a id="42e5cdfd-000f"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Invoke-Virsh
+## framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1: Invoke-Virsh
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../host/ubuntu.kvm/modules/Yuruna.Host.psm1)
+- [framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1)
 
 virsh passa sua saída por gettext -- estados dos domínios, rótulos dos
 campos e textos de erro --, e os chamadores abaixo leem essas palavras.
@@ -353,11 +351,11 @@ o exportasse receberia saída traduzida de qualquer modo.
 
 <a id="hostubuntukvmmodulesyurunahostpsm1-new-vm"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.psm1: New-YurunaVM
+## framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1: New-YurunaVM
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../host/ubuntu.kvm/modules/Yuruna.Host.psm1)
+- [framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1)
 
 Alguns construtores de cada convidado iniciam o domínio por conta própria
 -- um --import sem instrução em contrário e o par define+start usado pelos
@@ -380,11 +378,11 @@ resultado do diagnóstico como se fosse o da criação.
 
 <a id="hostubuntukvmmodulesyurunahostpsm1-start-vm"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Start-YurunaVM
+## framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1: Start-YurunaVM
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../host/ubuntu.kvm/modules/Yuruna.Host.psm1)
+- [framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1)
 
 Ative a janela de evidências de DHCP aqui, e somente aqui: o primeiro
 DISCOVER do convidado chega segundos depois do firmware, antes de qualquer
@@ -403,14 +401,14 @@ fosse o da inicialização.
 
 <a id="hostubuntukvmmodulesyurunahostpsm1-remove-vm"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Remove-YurunaVM
+## framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1: Remove-YurunaVM
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../host/ubuntu.kvm/modules/Yuruna.Host.psm1)
+- [framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1)
 
 Diretório de artefatos por VM (qcow2, seed.iso, autounattend.iso, nvram).
-New-GuestVM.ps1 coloca tudo em ~/git/yuruna/host-data/vms/<vmname>/. Esta operação é que
+New-GuestVM.ps1 coloca tudo em ~/git/yuruna/data/vms/<vmname>/. Esta operação é que
 exclui o disco de cada VM; o virsh undefine acima apenas remove a definição
 do domínio libvirt + o arquivo NVRAM rastreado.
 
@@ -425,11 +423,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="42e5cdfd-0013"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-KvmNeighborIP
+## framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-KvmNeighborIP
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../host/ubuntu.kvm/modules/Yuruna.Host.psm1)
+- [framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1)
 
 Um convidado que muda de endereço deixa o endereço ANTIGO nesta tabela sob
 o mesmo MAC, e o kernel não o remove -- ele passa para STALE e permanece
@@ -444,11 +442,11 @@ informação para escolher entre elas, e consultar custa pouco.
 
 <a id="42e5cdfd-0014"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Update-GuestNeighborCache
+## framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1: Update-GuestNeighborCache
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../host/ubuntu.kvm/modules/Yuruna.Host.psm1)
+- [framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1)
 
 Um hospedeiro entre concessões fica sem IPv4 da rota padrão por alguns
 segundos, e Get-HostIPv4Prefix não retorna nada. Essa janela não é motivo
@@ -462,11 +460,11 @@ varredura que responde.
 
 <a id="42e5cdfd-0015"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-VMIP
+## framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-VMIP
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../host/ubuntu.kvm/modules/Yuruna.Host.psm1)
+- [framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1)
 
 Somente os corpos dos níveis de tentativa. O executor compartilhado controla
 a ordem, a regra de usar a primeira resposta e a descrição de cada nível,
@@ -499,11 +497,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="42e5cdfd-0016"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-ExternalNetwork
+## framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1: Get-ExternalNetwork
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../host/ubuntu.kvm/modules/Yuruna.Host.psm1)
+- [framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1)
 
 Convenção do libvirt: a rede 'external' em bridge ($env:YURUNA_EXTERNAL_NETWORK
 ou 'yuruna-external', se definida) é preferida quando existe; em caso
@@ -523,11 +521,11 @@ mas inativo, é ignorado com uma indicação da correção necessária.
 
 <a id="hostubuntukvmmodulesyurunahostexternalnetworkps1-auxiliares-de-rede-externa"></a>
 
-## host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: Auxiliares de rede externa
+## framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: Auxiliares de rede externa
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Import-BridgeHelper.ps1](../../host/ubuntu.kvm/modules/Import-BridgeHelper.ps1)
+- [framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1](../../framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1)
 
 Interno. O motivo pelo qual $Iface não pode servir como porta de uplink de
 uma bridge, ou '' quando pode. Somente Ethernet cabeada simples funciona:
@@ -561,11 +559,11 @@ omitido, ele consulta `nmcli -t -f DEVICE,STATE device status` ao vivo.
 
 <a id="hostubuntukvmmodulesyurunahostexternalnetworkps1-clear-yurunaexternalbridgeresidue"></a>
 
-## host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: Clear-YurunaExternalBridgeResidue
+## framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: Clear-YurunaExternalBridgeResidue
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Import-BridgeHelper.ps1](../../host/ubuntu.kvm/modules/Import-BridgeHelper.ps1)
+- [framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1](../../framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1)
 
 Proteções de segurança, além dos comentários: nunca remova algo que possa
 estar sustentando a conectividade do hospedeiro.
@@ -597,11 +595,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="hostubuntukvmmodulesyurunahostexternalnetworkps1-new-yurunaexternalnetwork"></a>
 
-## host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: New-YurunaExternalNetwork
+## framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: New-YurunaExternalNetwork
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Import-BridgeHelper.ps1](../../host/ubuntu.kvm/modules/Import-BridgeHelper.ps1)
+- [framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1](../../framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1)
 
 Se o operador (ou uma execução anterior) já colocou a NIC WAN numa
 bridge, reutilize-a. Isso mantém em zero as alterações na rede do
@@ -618,11 +616,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="hostubuntukvmmodulesyurunahostexternalnetworkps1-etapa-4-criar-a-ponte"></a>
 
-## host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: Etapa 4: criar a ponte
+## framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: Etapa 4: criar a ponte
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Import-BridgeHelper.ps1](../../host/ubuntu.kvm/modules/Import-BridgeHelper.ps1)
+- [framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1](../../framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1)
 
 Escolha o backend da bridge conforme NetworkManager realmente GERENCIA
 a NIC -- além de verificar se o daemon NM está em execução. No Ubuntu
@@ -643,11 +641,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="hostubuntukvmmodulesyurunahostexternalnetworkps1-new-yurunabridgevianmcli"></a>
 
-## host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: New-YurunaBridgeViaNmcli
+## framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: New-YurunaBridgeViaNmcli
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Import-BridgeHelper.ps1](../../host/ubuntu.kvm/modules/Import-BridgeHelper.ps1)
+- [framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1](../../framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1)
 
 Registre qual perfil mantém $Nic atualmente -- isso é necessário duas
 vezes: o encerramento do caminho de sucesso desabilita sua conexão
@@ -687,11 +685,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="hostubuntukvmmodulesyurunahostexternalnetworkps1-new-yurunabridgevianetplan"></a>
 
-## host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: New-YurunaBridgeViaNetplan
+## framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1: New-YurunaBridgeViaNetplan
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Import-BridgeHelper.ps1](../../host/ubuntu.kvm/modules/Import-BridgeHelper.ps1)
+- [framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1](../../framework/host/ubuntu.kvm/modules/Import-BridgeHelper.ps1)
 
 Se NetworkManager gerencia a NIC atualmente (este caminho também serve
 como fallback após uma construção nmcli com falha num hospedeiro NM),
@@ -722,11 +720,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="42e5cdfd-001d"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Test-CacheVMOnExternalNetwork
+## framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1: Test-CacheVMOnExternalNetwork
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../host/ubuntu.kvm/modules/Yuruna.Host.psm1)
+- [framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1)
 
 Segue a semântica do contrato Hyper-V: a primeira NIC configurada da VM de
 cache deve usar uma bridge do hospedeiro antes que os chamadores removam os
@@ -739,11 +737,11 @@ evidências legíveis da conexão retorna false, preservando o encaminhamento.
 
 <a id="42e5cdfd-001e"></a>
 
-## host/ubuntu.kvm/modules/Yuruna.Host.psm1: Assert-Virtualization
+## framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1: Assert-Virtualization
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../host/ubuntu.kvm/modules/Yuruna.Host.psm1)
+- [framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1](../../framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1)
 
 Ter libvirtd ativo não significa que ESTE processo consiga acessá-lo.
 Um usuário adicionado a 'libvirt' por usermod -aG só recebe o grupo em
@@ -760,11 +758,11 @@ dentro de New-GuestVM.ps1 com a linha literal "Permission denied" de libvirt-soc
 
 <a id="hostubuntukvmmodulesyurunahostcaptureps1-captura-de-evidências-de-dhcp"></a>
 
-## host/ubuntu.kvm/modules/Import-CaptureHelper.ps1: Captura de evidências de DHCP
+## framework/host/ubuntu.kvm/modules/Import-CaptureHelper.ps1: Captura de evidências de DHCP
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/modules/Import-CaptureHelper.ps1](../../host/ubuntu.kvm/modules/Import-CaptureHelper.ps1)
+- [framework/host/ubuntu.kvm/modules/Import-CaptureHelper.ps1](../../framework/host/ubuntu.kvm/modules/Import-CaptureHelper.ps1)
 
 Informe por que a evidência de DHCP está ausente. A captura é ativada em
 cada inicialização de VM e copiada apenas no caminho de falha; portanto,
@@ -782,11 +780,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="hostubuntukvmenable-testautomationps1-libvirt-services-and-default-network"></a>
 
-## host/ubuntu.kvm/Enable-TestAutomation.ps1: Serviços libvirt + rede padrão
+## framework/host/ubuntu.kvm/Enable-TestAutomation.ps1: Serviços libvirt + rede padrão
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/Enable-TestAutomation.ps1](../../host/ubuntu.kvm/Enable-TestAutomation.ps1)
+- [framework/host/ubuntu.kvm/Enable-TestAutomation.ps1](../../framework/host/ubuntu.kvm/Enable-TestAutomation.ps1)
 
 A execução dessas etapas depende de root estar acessível AGORA, nunca
 de quem iniciou a execução. Somente install/ubuntu.kvm.sh executa esses
@@ -805,11 +803,11 @@ cuja saída está sendo capturada.
 
 <a id="hostubuntukvmenable-testautomationps1-host-service-lan-reachability"></a>
 
-## host/ubuntu.kvm/Enable-TestAutomation.ps1: Acesso de Host-service pela LAN (firewall do hospedeiro)
+## framework/host/ubuntu.kvm/Enable-TestAutomation.ps1: Acesso de Host-service pela LAN (firewall do hospedeiro)
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/Enable-TestAutomation.ps1](../../host/ubuntu.kvm/Enable-TestAutomation.ps1)
+- [framework/host/ubuntu.kvm/Enable-TestAutomation.ps1](../../framework/host/ubuntu.kvm/Enable-TestAutomation.ps1)
 
 Start-HostService escuta em http://*:<port>/ (todas as interfaces), mas
 um firewall do hospedeiro descarta silenciosamente TCP de entrada nas
@@ -826,11 +824,13 @@ configuração inicial é o que persiste. A porta vem de test.config.yml
 (8080 por padrão), a mesma fonte lida por Start-HostService. Sem efeito
 quando ufw está inativo ou ausente.
 
-A porta do serviço de configuração (`configurationService.port`, 8443 por padrão)
-é a segunda porta de entrada em que o hospedeiro responde: os convidados
-de serviço buscam sua credencial do NAS em `test/service/Start-ConfigurationService.ps1`
-por TLS mútuo, então uma porta fechada aparece depois como uma falha na
-montagem do NAS pelo convidado. A configuração do hospedeiro também abre
+O hospedeiro aceita conexões em uma segunda porta para o serviço de configuração
+(`configurationService.port`, padrão 8443). Os convidados de serviço usam TLS mútuo
+para obter a credencial do NAS de `operate/service/Start-ConfigurationService.ps1`.
+Se a porta estiver fechada, o convidado não conseguirá montar o compartilhamento do
+NAS.
+
+A configuração do hospedeiro também abre
 essa porta aqui, pelo mesmo auxiliar, na porta em que o executor inicia
 esse serviço (Resolve-ConfigServiceStart, que também fornece o padrão
 8443), e Disable-TestAutomation remove as duas regras quando trazem o
@@ -854,11 +854,11 @@ do auxiliar.
 
 <a id="hostubuntukvmenable-testautomationps1-host-clock"></a>
 
-## host/ubuntu.kvm/Enable-TestAutomation.ps1: Relógio do hospedeiro
+## framework/host/ubuntu.kvm/Enable-TestAutomation.ps1: Relógio do hospedeiro
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/Enable-TestAutomation.ps1](../../host/ubuntu.kvm/Enable-TestAutomation.ps1)
+- [framework/host/ubuntu.kvm/Enable-TestAutomation.ps1](../../framework/host/ubuntu.kvm/Enable-TestAutomation.ps1)
 
 libvirt inicializa o relógio de cada convidado a partir deste hospedeiro
 ao ligar; assim, um hospedeiro com horário incorreto inicia todas as VMs
@@ -874,11 +874,11 @@ este hospedeiro não tem um equivalente, então a mesma chamada fica aqui.
 
 <a id="hostubuntukvmenable-testautomationps1-pool-storage-mount-point"></a>
 
-## host/ubuntu.kvm/Enable-TestAutomation.ps1: Ponto de montagem SMB do armazenamento do pool em networkStorage (destino opcional de replicação para NAS)
+## framework/host/ubuntu.kvm/Enable-TestAutomation.ps1: Ponto de montagem SMB do armazenamento do pool em networkStorage (destino opcional de replicação para NAS)
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/Enable-TestAutomation.ps1](../../host/ubuntu.kvm/Enable-TestAutomation.ps1)
+- [framework/host/ubuntu.kvm/Enable-TestAutomation.ps1](../../framework/host/ubuntu.kvm/Enable-TestAutomation.ps1)
 
 O grupo networkStorage (test.config.yml) monta um compartilhamento SMB em
 localPath. O executor de testes funciona SEM PRIVILÉGIOS; quando localPath
@@ -898,11 +898,11 @@ presente e gravável. O auxiliar mount.cifs vem de cifs-utils
 
 <a id="hostubuntukvmremove-orphanedvmfilesps1-excluir-artefatos-órfãos-de-vm"></a>
 
-## host/ubuntu.kvm/Remove-OrphanedVMArtifact.ps1: Excluir artefatos órfãos de VM
+## framework/host/ubuntu.kvm/Remove-OrphanedVMArtifact.ps1: Excluir artefatos órfãos de VM
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/Remove-OrphanedVMArtifact.ps1](../../host/ubuntu.kvm/Remove-OrphanedVMArtifact.ps1)
+- [framework/host/ubuntu.kvm/Remove-OrphanedVMArtifact.ps1](../../framework/host/ubuntu.kvm/Remove-OrphanedVMArtifact.ps1)
 
 Uma precaução adicional: verificar se o libvirt não passou a gerenciar o domínio
 entre a varredura inicial e a exclusão efetiva.
@@ -917,11 +917,11 @@ LC_MESSAGES.
 
 <a id="hostubuntukvmsync-hostconfigurationps1-guest-address-discovery-readiness"></a>
 
-## host/ubuntu.kvm/Sync-HostConfiguration.ps1: Prontidão para a descoberta de endereços dos convidados
+## framework/host/ubuntu.kvm/Sync-HostConfiguration.ps1: Prontidão para a descoberta de endereços dos convidados
 
 Aplica-se a:
 
-- [host/ubuntu.kvm/Sync-HostConfiguration.ps1](../../host/ubuntu.kvm/Sync-HostConfiguration.ps1)
+- [framework/host/ubuntu.kvm/Sync-HostConfiguration.ps1](../../framework/host/ubuntu.kvm/Sync-HostConfiguration.ps1)
 
 Quais etapas de descoberta deste driver conseguem responder é determinado pela configuração
 do hospedeiro, não pela infraestrutura de testes: a etapa de concessões exige que o libvirt seja o servidor DHCP
@@ -938,11 +938,11 @@ malsucedidos em uma linha da saída de configuração.
 
 <a id="hostwindowshyper-vmodulesyurunahostpsm1-module-setup"></a>
 
-## host/windows.hyper-v/modules/Yuruna.Host.psm1: Configuração do módulo
+## framework/host/windows.hyper-v/modules/Yuruna.Host.psm1: Configuração do módulo
 
 Aplica-se a:
 
-- [host/windows.hyper-v/modules/Yuruna.Host.psm1](../../host/windows.hyper-v/modules/Yuruna.Host.psm1)
+- [framework/host/windows.hyper-v/modules/Yuruna.Host.psm1](../../framework/host/windows.hyper-v/modules/Yuruna.Host.psm1)
 
 Caminho das ADK Deployment Tools. O '10' é a versão principal do ADK, não a versão
 do Windows -- ajuste-o se outro ADK estiver instalado.
@@ -958,11 +958,11 @@ alternativas, para que até uma instalação parcial do ADK ofereça uma cópia 
 
 <a id="42e5cdfd-0027"></a>
 
-## host/windows.hyper-v/modules/Yuruna.Host.psm1: Resolve-OscdimgPath
+## framework/host/windows.hyper-v/modules/Yuruna.Host.psm1: Resolve-OscdimgPath
 
 Aplica-se a:
 
-- [host/windows.hyper-v/modules/Yuruna.Host.psm1](../../host/windows.hyper-v/modules/Yuruna.Host.psm1)
+- [framework/host/windows.hyper-v/modules/Yuruna.Host.psm1](../../framework/host/windows.hyper-v/modules/Yuruna.Host.psm1)
 
 A ferramenta fica sob uma raiz exclusiva do Windows. Fora do Windows, não há uma unidade C:
 na qual Join-Path possa construir um caminho candidato, portanto ele falha e fornece
@@ -980,11 +980,11 @@ plataforma para a qual esse caminho existe.
 
 <a id="hostwindowshyper-vmodulesyurunahostcachediscoveryps1-descoberta-do-ip-do-proxy-de-cache"></a>
 
-## host/windows.hyper-v/modules/Import-CacheVMHelper.ps1: Descoberta do IP do proxy de cache
+## framework/host/windows.hyper-v/modules/Import-CacheVMHelper.ps1: Descoberta do IP do proxy de cache
 
 Aplica-se a:
 
-- [host/windows.hyper-v/modules/Import-CacheVMHelper.ps1](../../host/windows.hyper-v/modules/Import-CacheVMHelper.ps1)
+- [framework/host/windows.hyper-v/modules/Import-CacheVMHelper.ps1](../../framework/host/windows.hyper-v/modules/Import-CacheVMHelper.ps1)
 
 O KVP pode emitir IPv4 e IPv6. O v4 roteável pela rede permanece primeiro porque
 os encaminhadores de portas usados adiante aqui são netsh portproxy v4tov4; as entradas
@@ -1005,11 +1005,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="hostwindowshyper-vmodulesimport-cachevmhelperps1-get-orcreateyurunaexternalswitch"></a>
 
-## host/windows.hyper-v/modules/Import-CacheVMHelper.ps1: Initialize-YurunaExternalSwitch
+## framework/host/windows.hyper-v/modules/Import-CacheVMHelper.ps1: Initialize-YurunaExternalSwitch
 
 Aplica-se a:
 
-- [host/windows.hyper-v/modules/Import-CacheVMHelper.ps1](../../host/windows.hyper-v/modules/Import-CacheVMHelper.ps1)
+- [framework/host/windows.hyper-v/modules/Import-CacheVMHelper.ps1](../../framework/host/windows.hyper-v/modules/Import-CacheVMHelper.ps1)
 
 2. QUALQUER vSwitch existente do tipo External: reutilize-o em vez de
 criar um segundo External redundante na mesma NIC. O Hyper-V
@@ -1028,11 +1028,11 @@ invariante explica por que um switch External cuja bridge está degradada
 
 <a id="hostwindowshyper-vmodulesimport-proxyhelperps1-start-windowscachingproxyserviceforwarder"></a>
 
-## host/windows.hyper-v/modules/Import-ProxyHelper.ps1: Start-WindowsCachingProxyForwarder
+## framework/host/windows.hyper-v/modules/Import-ProxyHelper.ps1: Start-WindowsCachingProxyForwarder
 
 Aplica-se a:
 
-- [host/windows.hyper-v/modules/Import-ProxyHelper.ps1](../../host/windows.hyper-v/modules/Import-ProxyHelper.ps1)
+- [framework/host/windows.hyper-v/modules/Import-ProxyHelper.ps1](../../framework/host/windows.hyper-v/modules/Import-ProxyHelper.ps1)
 
 Os novos processos mantêm seus arquivos de PID, logs e arquivo de entrada vazio
 em `~/.yuruna/image/caching-proxy-service`, o mesmo diretório usado pelo UTM.
@@ -1056,11 +1056,11 @@ sentinela vazio persistente no diretório de estado do encaminhador.
 
 <a id="hostwindowshyper-vmodulesyurunahostscreenshotps1-get-hypervscreenshot"></a>
 
-## host/windows.hyper-v/modules/Import-ScreenshotHelper.ps1: Get-HyperVScreenshot
+## framework/host/windows.hyper-v/modules/Import-ScreenshotHelper.ps1: Get-HyperVScreenshot
 
 Aplica-se a:
 
-- [host/windows.hyper-v/modules/Import-ScreenshotHelper.ps1](../../host/windows.hyper-v/modules/Import-ScreenshotHelper.ps1)
+- [framework/host/windows.hyper-v/modules/Import-ScreenshotHelper.ps1](../../framework/host/windows.hyper-v/modules/Import-ScreenshotHelper.ps1)
 
 Detecta o sintoma de um hospedeiro sem monitor: o WMI retorna uma
 miniatura válida, mas todos os pixels estão pretos porque o
@@ -1078,11 +1078,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="hostwindowshyper-vmodulesyurunahostpsm1-rename-vm"></a>
 
-## host/windows.hyper-v/modules/Yuruna.Host.psm1: Rename-YurunaVM
+## framework/host/windows.hyper-v/modules/Yuruna.Host.psm1: Rename-YurunaVM
 
 Aplica-se a:
 
-- [host/windows.hyper-v/modules/Yuruna.Host.psm1](../../host/windows.hyper-v/modules/Yuruna.Host.psm1)
+- [framework/host/windows.hyper-v/modules/Yuruna.Host.psm1](../../framework/host/windows.hyper-v/modules/Yuruna.Host.psm1)
 
 Uma NIC que ainda mantém o endereço derivado do nome ANTIGO está mantendo o
 endereço desse NOME, não o do convidado, e o nome está sendo liberado --
@@ -1100,11 +1100,11 @@ hexadecimal puro, sem separadores.
 
 <a id="hostwindowshyper-vmodulesyurunahostcaptureps1-captura-de-evidências-dhcp"></a>
 
-## host/windows.hyper-v/modules/Import-CaptureHelper.ps1: Captura de evidências DHCP
+## framework/host/windows.hyper-v/modules/Import-CaptureHelper.ps1: Captura de evidências DHCP
 
 Aplica-se a:
 
-- [host/windows.hyper-v/modules/Import-CaptureHelper.ps1](../../host/windows.hyper-v/modules/Import-CaptureHelper.ps1)
+- [framework/host/windows.hyper-v/modules/Import-CaptureHelper.ps1](../../framework/host/windows.hyper-v/modules/Import-CaptureHelper.ps1)
 
 O diagnóstico de rede do lado do convidado só consegue dizer "no lease". Se o
 DISCOVER chegou a sair do convidado, desapareceu ao atravessar o vSwitch ou o uplink, ou
@@ -1120,11 +1120,11 @@ a remove -- permanece limitada em vez de crescer com o tempo de atividade.
 
 <a id="42e5cdfd-002e"></a>
 
-## host/windows.hyper-v/modules/Yuruna.Host.psm1: Get-BestHostIP
+## framework/host/windows.hyper-v/modules/Yuruna.Host.psm1: Get-BestHostIP
 
 Aplica-se a:
 
-- [host/windows.hyper-v/modules/Yuruna.Host.psm1](../../host/windows.hyper-v/modules/Yuruna.Host.psm1)
+- [framework/host/windows.hyper-v/modules/Yuruna.Host.psm1](../../framework/host/windows.hyper-v/modules/Yuruna.Host.psm1)
 
 Vincular uma NIC a um comutador externo do Hyper-V move o próprio endereço LAN do hospedeiro dessa
 NIC para `vEthernet (<switch>)`, portanto, na topologia que esta
@@ -1149,11 +1149,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="hostwindowshyper-vremove-orphanedvmfilesps1-verificação-de-elevação"></a>
 
-## host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1: Verificação de elevação
+## framework/host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1: Verificação de elevação
 
 Aplica-se a:
 
-- [host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1](../../host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1)
+- [framework/host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1](../../framework/host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1)
 
 Todo caminho abaixo exige privilégios de Administrator (Get-VMHost, Get-VM, Get-VMHardDiskDrive),
 portanto a execução é recusada AQUI -- antes do aviso de operação destrutiva e da varredura
@@ -1168,11 +1168,11 @@ abortaria a desmontagem do pai em vez de retornar uma saída 1 controlada.
 
 <a id="hostyurunahostcontractpsm1-virtualization-repair"></a>
 
-## host/Yuruna.Host.Contract.psm1: Reparo da virtualização
+## framework/host/Yuruna.Host.Contract.psm1: Reparo da virtualização
 
 Aplica-se a:
 
-- [host/Yuruna.Host.Contract.psm1](../../host/Yuruna.Host.Contract.psm1)
+- [framework/host/Yuruna.Host.Contract.psm1](../../framework/host/Yuruna.Host.Contract.psm1)
 
 O primeiro verbo é uma sondagem limitada e somente de leitura que retorna um registro
 versionado (state/reason/started/timedOut/observedUtc/elapsedMs mais
@@ -1190,11 +1190,11 @@ do hospedeiro invoca ambos pelo mesmo nome em todas as plataformas.
 
 <a id="testservicestart-cachingproxyservicevmps1-verificação-prévia"></a>
 
-## test/service/Start-CacheVM.ps1: Verificação prévia
+## operate/service/Start-CacheVM.ps1: Verificação prévia
 
 Aplica-se a:
 
-- [test/service/Start-CacheVM.ps1](../../test/service/Start-CacheVM.ps1)
+- [operate/service/Start-CacheVM.ps1](../../operate/service/Start-CacheVM.ps1)
 
 A partir deste ponto, Start-CacheVM é executado SEM INTERVENÇÃO -- ele não deve parar
 para uma solicitação interativa. Tudo que exige conhecimento do operador é
@@ -1212,11 +1212,11 @@ apresentado e resolvido AQUI, no início:
 
 <a id="testservicestart-cachingproxyservicevmps1-plano-da-bridge----a-etapa-da-bridge-interfere-na-rede-do-hospedeiro"></a>
 
-## test/service/Start-CacheVM.ps1: Plano da bridge -- a etapa da bridge interfere na rede do hospedeiro?
+## operate/service/Start-CacheVM.ps1: Plano da bridge -- a etapa da bridge interfere na rede do hospedeiro?
 
 Aplica-se a:
 
-- [test/service/Start-CacheVM.ps1](../../test/service/Start-CacheVM.ps1)
+- [operate/service/Start-CacheVM.ps1](../../operate/service/Start-CacheVM.ps1)
 
 Prepare o sudo UMA VEZ, agora, com os motivos -- para que a limpeza do proxy do hospedeiro (Etapa 1)
 e, no Linux, as chamadas `sudo nmcli` da bridge (Etapa 1.5) nunca peçam autenticação
@@ -1236,11 +1236,11 @@ string a um array de um único elemento que não esteja envolvido.
 
 <a id="testservicestart-cachingproxyservicevmps1-remover-a-vm-existente"></a>
 
-## test/service/Start-CacheVM.ps1: Remover a VM existente
+## operate/service/Start-CacheVM.ps1: Remover a VM existente
 
 Aplica-se a:
 
-- [test/service/Start-CacheVM.ps1](../../test/service/Start-CacheVM.ps1)
+- [operate/service/Start-CacheVM.ps1](../../operate/service/Start-CacheVM.ps1)
 
 Encerre quaisquer encaminhadores TCP remanescentes do lado do hospedeiro, provenientes do caminho
 de NAT compartilhado descontinuado (subprocessos pwsh forwarder.<port>.pid sob
@@ -1259,11 +1259,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="testservicestart-cachingproxyservicevmps1-iniciar-o-serviço-syzygy"></a>
 
-## test/service/Start-CacheVM.ps1: Iniciar o serviço Syzygy
+## operate/service/Start-CacheVM.ps1: Iniciar o serviço Syzygy
 
 Aplica-se a:
 
-- [test/service/Start-CacheVM.ps1](../../test/service/Start-CacheVM.ps1)
+- [operate/service/Start-CacheVM.ps1](../../operate/service/Start-CacheVM.ps1)
 
 O bloco de criação cloud-init da VM de cache busca o código-fonte do agregador do grupo e do analisador
 na árvore de trabalho LOCAL do hospedeiro (http://<host>:<port>/yuruna-repo/) em vez
@@ -1284,11 +1284,11 @@ executor para o grupo.
 
 <a id="testservicestart-cachingproxyservicevmps1-iniciar-o-serviço-de-configuração-do-hospedeiro"></a>
 
-## test/service/Start-CacheVM.ps1: Iniciar o serviço de configuração do hospedeiro
+## operate/service/Start-CacheVM.ps1: Iniciar o serviço de configuração do hospedeiro
 
 Aplica-se a:
 
-- [test/service/Start-CacheVM.ps1](../../test/service/Start-CacheVM.ps1)
+- [operate/service/Start-CacheVM.ps1](../../operate/service/Start-CacheVM.ps1)
 
 A VM de cache busca neste serviço a credencial do compartilhamento do grupo por
 TLS mútuo na inicialização e a cada hora. Assim, a VM recebe a nova senha
@@ -1304,11 +1304,11 @@ registros dos serviços para preencher o painel Extension hosts.
 
 <a id="testservicestart-cachingproxyservicevmps1-iniciar-o-serviço-de-configuração-do-hospedeiro-1"></a>
 
-## test/service/Start-CacheVM.ps1: Iniciar o serviço de configuração do hospedeiro
+## operate/service/Start-CacheVM.ps1: Iniciar o serviço de configuração do hospedeiro
 
 Aplica-se a:
 
-- [test/service/Start-CacheVM.ps1](../../test/service/Start-CacheVM.ps1)
+- [operate/service/Start-CacheVM.ps1](../../operate/service/Start-CacheVM.ps1)
 
 Quando `configurationService.enabled` tem o valor true, verifique a negociação mTLS
 usada pelo convidado antes que a etapa 3 crie a VM de cache. `New-YurunaVM` usa
@@ -1327,11 +1327,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="testservicestart-cachingproxyservicevmps1-registrar-e-iniciar-a-vm-utm"></a>
 
-## test/service/Start-CacheVM.ps1: Registrar e iniciar a VM UTM
+## operate/service/Start-CacheVM.ps1: Registrar e iniciar a VM UTM
 
 Aplica-se a:
 
-- [test/service/Start-CacheVM.ps1](../../test/service/Start-CacheVM.ps1)
+- [operate/service/Start-CacheVM.ps1](../../operate/service/Start-CacheVM.ps1)
 
 Dispensa automaticamente o aviso modal do UTM "this VM uses custom QEMU arguments which is
 potentially dangerous". A VM de cache executa o backend QEMU com
@@ -1392,11 +1392,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="testservicestart-cachingproxyservicevmps1-resolver-o-endereço-da-vm"></a>
 
-## test/service/Start-CacheVM.ps1: Resolver o endereço da VM
+## operate/service/Start-CacheVM.ps1: Resolver o endereço da VM
 
 Aplica-se a:
 
-- [test/service/Start-CacheVM.ps1](../../test/service/Start-CacheVM.ps1)
+- [operate/service/Start-CacheVM.ps1](../../operate/service/Start-CacheVM.ps1)
 
 No modo Bridged, a NIC da VM de cache se conecta à interface LAN do hospedeiro,
 portanto o cache obtém seu endereço do servidor DHCP da LAN. Antes de aguardar,
@@ -1461,11 +1461,11 @@ remota); todo o restante continua sendo ativado.
 
 <a id="testservicestart-cachingproxyservicevmps1-remover-encaminhadores-antigos-do-hospedeiro"></a>
 
-## test/service/Start-CacheVM.ps1: Remover encaminhadores antigos do hospedeiro
+## operate/service/Start-CacheVM.ps1: Remover encaminhadores antigos do hospedeiro
 
 Aplica-se a:
 
-- [test/service/Start-CacheVM.ps1](../../test/service/Start-CacheVM.ps1)
+- [operate/service/Start-CacheVM.ps1](../../operate/service/Start-CacheVM.ps1)
 
 No Mac em modo ponte, remova os mapeamentos de portas antigos antes de
 salvar o endereço na LAN.
@@ -1486,21 +1486,21 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="testservicestart-cachingproxyservicevmps1-configurar-o-encaminhamento-de-portas"></a>
 
-## test/service/Start-CacheVM.ps1: Configurar o encaminhamento de portas
+## operate/service/Start-CacheVM.ps1: Configurar o encaminhamento de portas
 
 Aplica-se a:
 
-- [test/service/Start-CacheVM.ps1](../../test/service/Start-CacheVM.ps1)
+- [operate/service/Start-CacheVM.ps1](../../operate/service/Start-CacheVM.ps1)
 
 No KVM, quando o hospedeiro confirma que a rede usa uma ponte,
 a VM tem seu próprio IP LAN e os consumidores remotos a acessam
 diretamente em $cacheIp. Na rede NAT 'default', a VM é
 acessível somente pelo hospedeiro, portanto Add-PortForwarding instala encaminhadores
 ativados por socket do systemd (systemd-socket-proxyd), e os clientes LAN acessam o cache
-no IP LAN do HOSPEDEIRO. Veja Add-PortForwarding em host/ubuntu.kvm/modules/
-Yuruna.Host.psm1 para saber por que se usa encaminhamento por socket em vez de DNAT
-do nftables: a própria cadeia de encaminhamento do libvirt rejeita entrada com DNAT para seus
-convidados NAT, e contornar isso depende do backend do firewall.
+no IP LAN do HOSPEDEIRO. A cadeia de encaminhamento do libvirt rejeita tráfego DNAT
+de entrada para convidados NAT. O procedimento para substituir essa regra depende do
+backend do firewall. Por isso, `Add-PortForwarding` em
+`framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1` usa encaminhamento por socket.
 
 O painel de hospedeiros Yuruna não funciona neste caminho NAT, e o encaminhador
 não pode fazê-lo funcionar: systemd-socket-proxyd origina novamente cada
@@ -1519,11 +1519,11 @@ conectadas por bridge, e é por isso que seus painéis de grupo são preenchidos
 
 <a id="testservicestart-cachingproxyservicevmps1-windows----descobrir-a-vm-de-cache-e-expor-suas-portas-à-lan"></a>
 
-## test/service/Start-CacheVM.ps1: Windows -- descobrir a VM de cache e expor suas portas à LAN
+## operate/service/Start-CacheVM.ps1: Windows -- descobrir a VM de cache e expor suas portas à LAN
 
 Aplica-se a:
 
-- [test/service/Start-CacheVM.ps1](../../test/service/Start-CacheVM.ps1)
+- [operate/service/Start-CacheVM.ps1](../../operate/service/Start-CacheVM.ps1)
 
 Exponha as portas da VM de cache à LAN do hospedeiro para que clientes remotos possam
 acessar o squid (:3128 / :3129), o Apache (:80 servindo yuruna-squid-ca.crt)
@@ -1555,11 +1555,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="testservicestart-cachingproxyservicevmps1-relatar-o-estado-do-serviço"></a>
 
-## test/service/Start-CacheVM.ps1: Relatar o estado do serviço
+## operate/service/Start-CacheVM.ps1: Relatar o estado do serviço
 
 Aplica-se a:
 
-- [test/service/Start-CacheVM.ps1](../../test/service/Start-CacheVM.ps1)
+- [operate/service/Start-CacheVM.ps1](../../operate/service/Start-CacheVM.ps1)
 
 Wi-Fi/NAT compartilhado: o cache está em $cacheIP (192.168.64.x). No macOS 26
 UTM vmnet-shared, toda VM ingressa em uma única bridge (192.168.64.1), e os convidados
@@ -1577,11 +1577,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="testservicestart-hostserviceps1-module-setup"></a>
 
-## test/service/Start-HostService.ps1: Serialização da inicialização e resultado não destrutivo
+## operate/service/Start-HostService.ps1: Serialização da inicialização e resultado não destrutivo
 
 Aplica-se a:
 
-- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
+- [operate/service/Start-HostService.ps1](../../operate/service/Start-HostService.ps1)
 
 Duas inicializações do mesmo runtime não devem se intercalar: uma inicialização que encontre um servidor
 ainda sem responder o interpreta como inativo, e o caminho normal então o encerra. O
@@ -1605,18 +1605,20 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="testservicestart-hostserviceps1-startup-serialization-and-the-non-destructive-outcome"></a>
 
-## test/service/Start-HostService.ps1: Verificar se já existe um servidor
+## operate/service/Start-HostService.ps1: Verificar se já existe um servidor
 
 Aplica-se a:
 
-- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
+- [operate/service/Start-HostService.ps1](../../operate/service/Start-HostService.ps1)
 
 O servidor desacoplado carrega seu runtime, Start-HostServiceListener.ps1
 (e os módulos que importa na inicialização), em seu estado em memória ao
-iniciar. Os arquivos em test/status/
-são servidos do disco a cada solicitação, portanto alterações no frontend NÃO exigem
-reinicialização; apenas uma mudança no código da infraestrutura exige. Persistimos o
-SHA do HEAD da infraestrutura em server.sha na inicialização e o comparamos aqui, para que
+iniciar. O servidor lê os arquivos de `framework/runner/status/` do disco a cada
+solicitação. Por isso, as alterações nesses arquivos dispensam a reinicialização. As
+alterações no código do framework exigem reinicialização.
+
+Persistimos o SHA do HEAD da infraestrutura em server.sha na inicialização e o
+comparamos aqui, para que
 o ciclo sem mudanças do executor interno (o caso comum) não faça nada
 em vez de executar um encerramento de 1 s + uma reinicialização de vários segundos. A indisponibilidade no início do ciclo
 cai de "a cada ciclo" para "somente quando `git pull` realmente obtém
@@ -1641,11 +1643,11 @@ e inicia um novo sem as varreduras da inicialização completa.
 
 <a id="testservicestart-hostserviceps1-check-for-an-existing-server"></a>
 
-## test/service/Start-HostService.ps1: Verificar a existência de um servidor
+## operate/service/Start-HostService.ps1: Verificar a existência de um servidor
 
 Aplica-se a:
 
-- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
+- [operate/service/Start-HostService.ps1](../../operate/service/Start-HostService.ps1)
 
 Resolve conflitos de porta causados por servidores desacoplados órfãos não rastreados.
 Por que isso é necessário e o contrato de despacho de Test.PortOwner.psm1:
@@ -1678,23 +1680,24 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="testservicestart-hostserviceps1-ensure-repourl-is-set-in-statusjson"></a>
 
-## test/service/Start-HostService.ps1: Limpar resíduos de disposições anteriores
+## operate/service/Start-HostService.ps1: Limpar resíduos de disposições anteriores
 
 Aplica-se a:
 
-- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
+- [operate/service/Start-HostService.ps1](../../operate/service/Start-HostService.ps1)
 
-server.heartbeat: o servidor não lê mais isso; remova-o para que quem inspeciona
-não pense que ele ainda tem uma função essencial.
-Caminhos legados diretamente em test/status/ e no antigo
-test/status/track/ (agora test/status/runtime/): disposições mais antigas no disco
-colocam server.pid, runner.pid, status.json, server.err,
-current-action.json, control.*-pause, .host-service.ps1 nesses
-locais. Uma atualização da cópia de trabalho pode deixá-los não rastreados (não mais
-ignorados por .gitignore), enchendo `git status`. Remova-os em toda inicialização para que
-as execuções do operador terminem com um diretório de status limpo.
-A inicialização não destrutiva ignora essa varredura: ela remove o arquivo auxiliar de interrupção e
-o sinalizador de continuação, dos quais um executor pausado ainda precisa.
+O servidor não lê mais `server.heartbeat`. Na inicialização normal, o serviço do
+hospedeiro remove esse arquivo dos diretórios de status e de execução. Também remove
+arquivos obsoletos de `framework/runner/status/` e do subdiretório `track/`. Entre
+eles estão `server.pid`, `runner.pid`, `status.json`, `server.err`,
+`current-action.json`, os controles de pausa e `.host-service.ps1`. Em seguida, o
+serviço remove o subdiretório obsoleto. A limpeza evita que apareçam arquivos não
+rastreados no `git status`.
+
+A inicialização não destrutiva e a do serviço Syzygy ignoram essa limpeza. Um
+executor pausado ainda precisa do arquivo de interrupção e do sinalizador de
+continuação. O serviço sempre remove os arquivos de credenciais obsoletos de
+`data/runtime/`.
 
 As restrições adicionais de implementação estão nas [justificativas do código do hospedeiro, em inglês](https://yuruna.link/42f52e37-0017).
 
@@ -1702,11 +1705,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="testservicestart-hostserviceps1-clean-up-leftovers-from-older-layouts"></a>
 
-## test/service/Start-HostService.ps1: Enumerar os IPs do hospedeiro -> $env:YURUNA_RUNTIME_DIR/ipaddresses.txt
+## operate/service/Start-HostService.ps1: Enumerar os IPs do hospedeiro -> $env:YURUNA_RUNTIME_DIR/ipaddresses.txt
 
 Aplica-se a:
 
-- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
+- [operate/service/Start-HostService.ps1](../../operate/service/Start-HostService.ps1)
 
 O rodapé da interface lê isso para mostrar endereços acessíveis. Endereços de loopback
 (127.0.0.1, ::1) são excluídos -- não servem para clientes remotos.
@@ -1725,11 +1728,11 @@ entradas desatualizadas de um hospedeiro ou uma rede anterior não sejam preserv
 
 <a id="testservicestart-hostserviceps1-detect-host-type"></a>
 
-## test/service/Start-HostService.ps1: Anunciar o sudo da remoção dos encaminhadores
+## operate/service/Start-HostService.ps1: Anunciar o sudo da remoção dos encaminhadores
 
 Aplica-se a:
 
-- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
+- [operate/service/Start-HostService.ps1](../../operate/service/Start-HostService.ps1)
 
 macOS: as chamadas Remove-PortForwarding na região de mapeamento de portas abaixo encerram todo
 encaminhador do lado do hospedeiro que pertence ao cache -- e encerrar o encaminhador :80 de propriedade
@@ -1744,11 +1747,11 @@ Stop-CacheVM.ps1; autocontido (pidfile + /bin/ps), sem importação.
 
 <a id="testservicestart-hostserviceps1-announce-the-forwarder-teardowns-sudo"></a>
 
-## test/service/Start-HostService.ps1: Anunciar o sudo necessário para encerrar o encaminhador
+## operate/service/Start-HostService.ps1: Anunciar o sudo necessário para encerrar o encaminhador
 
 Aplica-se a:
 
-- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
+- [operate/service/Start-HostService.ps1](../../operate/service/Start-HostService.ps1)
 
 Este script é chamado NO MESMO PROCESSO por todas as quatro ativações de serviço
 (Start-YurunaHostServiceIfEnabled), e elas têm sua saída
@@ -1764,11 +1767,11 @@ máquinas menos capazes de responder.
 
 <a id="testservicestart-hostserviceps1-probe-proxy-cache---envyuruna_runtime_dircaching-proxy-servicetxt"></a>
 
-## test/service/Start-HostService.ps1: Sondar o cache do proxy -> $env:YURUNA_RUNTIME_DIR/caching-proxy-service.txt
+## operate/service/Start-HostService.ps1: Sondar o cache do proxy -> $env:YURUNA_RUNTIME_DIR/caching-proxy-service.txt
 
 Aplica-se a:
 
-- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
+- [operate/service/Start-HostService.ps1](../../operate/service/Start-HostService.ps1)
 
 -Quiet: esta sondagem DECORA o banner do painel com a URL do cache
 quando existe um cache. A ausência é um estado normal -- e é o estado
@@ -1917,13 +1920,13 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="testservicestart-hostserviceps1-detached-server-launch"></a>
 
-## test/service/Start-HostService.ps1: Início do servidor desacoplado
+## operate/service/Start-HostService.ps1: Início do servidor desacoplado
 
 Aplica-se a:
 
-- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
+- [operate/service/Start-HostService.ps1](../../operate/service/Start-HostService.ps1)
 
-O runtime fica em test/service/Start-HostServiceListener.ps1, um
+O runtime fica em operate/service/Start-HostServiceListener.ps1, um
 script com um bloco de parâmetros. A inicialização grava um lançador de uma linha,
 `.host-service.ps1` no diretório do runtime, que chama o runtime com a porta e
 os diretórios desta inicialização, e inicia o lançador com -File. O caminho do
@@ -1989,11 +1992,11 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="testservicestart-hostserviceps1-verify-server-started"></a>
 
-## test/service/Start-HostService.ps1: Beacon de endereço do hospedeiro
+## operate/service/Start-HostService.ps1: Beacon de endereço do hospedeiro
 
 Aplica-se a:
 
-- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
+- [operate/service/Start-HostService.ps1](../../operate/service/Start-HostService.ps1)
 
 Anunciador do endereço do hospedeiro. Os convidados resolvem um hospedeiro que mudou de endereço pelo diretório do grupo,
 e esse diretório só pode estar tão atualizado quanto os dados que chegam até ele: sua própria
@@ -2022,11 +2025,11 @@ em uma exceção registrada e capturada pelo arquivo de erros.
 
 <a id="testservicestart-hostserviceps1-host-address-beacon"></a>
 
-## test/service/Start-HostService.ps1: Anunciador do endereço do hospedeiro
+## operate/service/Start-HostService.ps1: Anunciador do endereço do hospedeiro
 
 Aplica-se a:
 
-- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
+- [operate/service/Start-HostService.ps1](../../operate/service/Start-HostService.ps1)
 
 Verifique se um anunciador já está em execução ANTES de criar outro, em vez
 de criá-lo e deixar seu próprio bloqueio rejeitar o processo
@@ -2047,11 +2050,11 @@ não deve impedir o próximo anunciador.
 
 <a id="testservicestart-hostserviceps1-display-connection-info"></a>
 
-## test/service/Start-HostService.ps1: Publicar onde este serviço pode ser acessado
+## operate/service/Start-HostService.ps1: Publicar onde este serviço pode ser acessado
 
 Aplica-se a:
 
-- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
+- [operate/service/Start-HostService.ps1](../../operate/service/Start-HostService.ps1)
 
 Um chamador que acabou de iniciar este serviço não deveria precisar adivinhar seu endereço.
 O serviço de controle do grupo publica um marcador que seus chamadores leem; sem algo
@@ -2069,11 +2072,11 @@ extensão. Reutilizar esse mecanismo significaria declará-lo como uma extensão
 
 <a id="testservicestart-hostserviceps1-autocorreção-do-acesso-pela-lan-todos-os-tipos-de-hospedeiro"></a>
 
-## test/service/Start-HostService.ps1: Autocorreção do acesso pela LAN (todas as plataformas de hospedeiro)
+## operate/service/Start-HostService.ps1: Autocorreção do acesso pela LAN (todas as plataformas de hospedeiro)
 
 Aplica-se a:
 
-- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
+- [operate/service/Start-HostService.ps1](../../operate/service/Start-HostService.ps1)
 
 O servidor se vincula a http://*:$Port para que o socket esteja em todas as interfaces, mas um
 firewall do hospedeiro DESCARTA silenciosamente o TCP de entrada em interfaces que não sejam loopback sem uma
@@ -2096,11 +2099,11 @@ do hospedeiro, e o listener que ela restaura era acessível antes.
 
 <a id="testservicestop-cachingproxyservicevmps1-limpar-um-bloqueio-abandonado-de-ativação-do-proxy-de-cache"></a>
 
-## test/service/Stop-CacheVM.ps1: Limpar um bloqueio abandonado de ativação do proxy de cache
+## operate/service/Stop-CacheVM.ps1: Limpar um bloqueio abandonado de ativação do proxy de cache
 
 Aplica-se a:
 
-- [test/service/Stop-CacheVM.ps1](../../test/service/Stop-CacheVM.ps1)
+- [operate/service/Stop-CacheVM.ps1](../../operate/service/Stop-CacheVM.ps1)
 
 Parar o serviço É a ação de reinicialização do estado feita pelo operador, portanto ela é responsável pela recuperação
 de um caching-proxy-service.lock que permaneça adquirido indevidamente. Isso não se corrige sozinho: um .ps1
@@ -2123,11 +2126,11 @@ um conjunto parcial de módulos retorne ao comportamento anterior (nenhuma açã
 
 <a id="testservicestop-cachingproxyservicevmps1-limpar-o-proxy-do-hospedeiro"></a>
 
-## test/service/Stop-CacheVM.ps1: Limpar o proxy do hospedeiro
+## operate/service/Stop-CacheVM.ps1: Limpar o proxy do hospedeiro
 
 Aplica-se a:
 
-- [test/service/Stop-CacheVM.ps1](../../test/service/Stop-CacheVM.ps1)
+- [operate/service/Stop-CacheVM.ps1](../../operate/service/Stop-CacheVM.ps1)
 
 Simétrico a Test-CachingProxy.ps1 -SetHostProxy. Executa INCONDICIONALMENTE
 e usa Remove-HostProxy (limpeza definitiva) em vez do antigo

@@ -1,0 +1,144 @@
+# yaml-language-server: $schema=../schemas/sequence.schema.yml
+
+# LICENSEURI https://yuruna.link/license
+# Copyright (c) 2019-2026 by Alisson Sol et al.
+
+sequenceGuid: 42e4cc6d-4f7d-467d-81e0-2a57db73d9dd
+sequenceRevision: 1
+
+description: "On UTM, the runner starts Ubuntu Server 26.04 after installation. Then it uses SSH to change the password and update the guest."
+keystrokeMechanism: ssh
+
+# --- REGION: guestPrerequisites
+guestPrerequisites:
+  ubuntu.server.26: []
+variables:
+  username: yuuser26
+  currentPassword: ${ext:authentication.GetPassword(${username})}
+  newPassword: ${ext:authentication.NewRandomPassword()}
+
+# --- REGION: component
+component:
+  # Close the GRUB menu before sshd starts. If the guest does not get a
+  # keystroke, the menu timeout starts the system.
+  # See https://yuruna.link/42e220c4-0007
+  - action: waitForSeconds
+    seconds: 5
+    description: "Let the GRUB boot menu render"
+
+  - action: pressKey
+    name: Enter
+    description: "Blind-dismiss the GRUB boot menu (first attempt)"
+
+  - action: waitForSeconds
+    seconds: 8
+    description: "Pause before retry"
+
+  - action: pressKey
+    name: Enter
+    description: "Blind-dismiss the GRUB boot menu (retry)"
+
+  # Subiquity waits for the input yes. Until then, SSH is not available.
+  - action: waitForSeconds
+    seconds: 137
+    description: "Let the live installer reach the autoinstall question"
+
+  - action: typeTextAndPressEnter
+    text: "yes"
+    description: "Blind-confirm autoinstall (first attempt)"
+
+  - action: waitForSeconds
+    seconds: 148
+    description: "Pause before the backstop confirmation"
+
+  # The install can stop the VM before this step. Then the step does nothing.
+  - action: typeTextAndPressEnter
+    text: "yes"
+    skipIfStopped: true
+    description: "Blind-confirm autoinstall (backstop for a slow boot)"
+
+  # The UTM seed ends the installation with a power-off, not a warm reset.
+  # After a warm reset, QEMU in UTM can stop during the first start.
+  # See https://yuruna.link/42885ada-0014
+  - action: startVM
+    timeoutSeconds: 2400
+    frameIntervalSeconds: 30
+    installPowerOff: true
+    # After an error, the installer waits at a shell and does not power off.
+    # These patterns stop the wait before the timeout.
+    failurePatterns:
+      - "install_fail.crash"
+      - "Press enter to start a shell"
+      - "An error occurred"
+    description: "Wait for the install to power off, then cold-start the installed system"
+
+  # See https://yuruna.link/42e220c4-0007
+  - action: waitForSeconds
+    seconds: 15
+    description: "Let the cold-started guest take the console"
+
+  # The seed sets the password of the account as expired (passwd --expire).
+  # Until the password changes, a login with a key cannot run commands.
+  # When the guest first shows this condition, the step changes the password
+  # through SSH. Then the step continues to wait.
+  - action: sshWaitReady
+    timeoutSeconds: 2400
+    # If the installer stops with an error, these patterns stop the wait
+    # before the SSH timeout.
+    installerFailurePatterns:
+      - "install_fail.crash"
+      - "Press enter to start a shell"
+      - "An error occurred"
+    currentPassword: "${currentPassword}"
+    newPassword: "${newPassword}"
+    description: "Wait for SSH after autoinstall, rotating the expired password (fast-fail on subiquity crash)"
+
+  - action: sshExec
+    command: "whoami && hostname"
+    description: "Smoke test: whoami/hostname"
+
+  # Save the new password only after a login with it gets a shell.
+  - action: callExtension
+    method: authentication.SetPassword
+    args:
+      Username: "${username}"
+      NewPassword: "${newPassword}"
+    description: "Commit confirmed new password to auth system"
+
+# --- REGION: workload
+workload:
+  # See https://yuruna.link/42e220c4-0007
+  - action: sshFetchAndExecute
+    command: "/usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/ubuntu.server.26/ubuntu.server.26.update.sh"
+    timeoutSeconds: 3600
+    description: "ubuntu.server.26.update.sh"
+
+  # Record the boot and CPU counters before the VM stops. This step only
+  # records data. It runs only for a Linux guest on an ARM64 Hyper-V host.
+  - action: saveGuestClockSnapshot
+    phase: before-cpu-restart
+    description: "Capture clocks and CPU accounting before the processor restart"
+
+  # If the guest does not stop in the time limit, the step stops the VM
+  # immediately. Then the next step can change the processor count.
+  # See https://yuruna.link/428e4df6-003b
+  - action: stopVM
+    timeoutSeconds: 120
+    forceOnTimeout: true
+    frameIntervalSeconds: 30
+    description: "Power off after provisioning"
+
+  # See https://yuruna.link/428e4df6-0039
+  - action: startVM
+    arm64HyperVProcessorCount: 2
+    timeoutSeconds: 180
+    description: "Restore workload processors and start the VM"
+
+  - action: sshWaitReady
+    timeoutSeconds: 600
+    description: "Wait for SSH after the provisioning power cycle"
+
+  # See https://yuruna.link/428e4df6-003a
+  - action: saveGuestClockSnapshot
+    phase: after-cpu-restart
+    description: "Capture clocks and CPU accounting after the processor restart"

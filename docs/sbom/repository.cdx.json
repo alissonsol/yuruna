@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:1aa924db-a6b3-5a46-a5db-9cf4d86f98f2",
+  "serialNumber": "urn:uuid:7ad9ffb1-4cda-533e-b6c7-8983dac7d849",
   "version": 1,
   "metadata": {
     "component": {
@@ -11,14 +11,14 @@
       "properties": [
         {
           "name": "yuruna:source-inputs-sha256",
-          "value": "0d8721dbbe13f32f095fa1b5d5f1d7b05a6581963d0c929ed862aefd2baf91a8"
+          "value": "15b92be462c3943accad1b822263611e95a7874eab6af95c1fc1fdcf8db91d61"
         },
         {
           "name": "yuruna:inventory-kind",
           "value": "declared-source"
         }
       ],
-      "version": "2026.12.14"
+      "version": "2026.12.18"
     }
   },
   "components": [
@@ -29,7 +29,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"git\", \"evidence\": [{\"detail\": \"Index snapshot and generated-file staging use the installed Git CLI\", \"line\": 39, \"path\": \"tools/Sync-Sbom.py\"}], \"notes\": [\"The repository does not pin the installed Git version.\"], \"scope\": \"build\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"git\", \"evidence\": [{\"detail\": \"Index snapshot and generated-file staging use the installed Git CLI\", \"line\": 42, \"path\": \"framework/tools/Sync-Sbom.py\"}], \"notes\": [\"The repository does not pin the installed Git version.\"], \"scope\": \"build\"}"
         }
       ]
     },
@@ -40,7 +40,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Go module declaration\", \"line\": 4, \"path\": \"test/extension/download-agent-service/server/go.mod\"}], \"notes\": [\"Go dependency graph was not resolved.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Go module declaration\", \"line\": 4, \"path\": \"framework/runner/extension/download-agent-service/server/go.mod\"}], \"notes\": [\"Go dependency graph was not resolved.\"], \"scope\": \"runtime\"}"
         }
       ],
       "purl": "pkg:golang/download-agent-service"
@@ -52,7 +52,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 1, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 1, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v1.1.1",
@@ -71,7 +71,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 19, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 3, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 19, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 3, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v1.1.0",
@@ -90,7 +90,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 5, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 5, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v0.6.0",
@@ -109,7 +109,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 11, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 7, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 11, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 7, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v1.0.0",
@@ -128,7 +128,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 9, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 9, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v0.0.0-20261016150608-1facf8f91b50",
@@ -147,7 +147,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 20, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 11, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 20, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 11, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v1.6.0",
@@ -166,7 +166,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 13, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 13, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v2.0.7",
@@ -185,7 +185,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 21, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 15, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 21, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 15, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v0.1.0",
@@ -204,7 +204,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 22, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 17, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 22, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 17, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v0.0.24",
@@ -223,7 +223,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 23, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 19, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 23, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 19, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v1.1.0",
@@ -242,7 +242,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 12, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 21, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 12, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 21, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v1.13.12",
@@ -261,7 +261,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 23, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 23, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v1.0.0",
@@ -280,7 +280,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 24, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 25, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 24, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 25, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v0.0.0-20230129092748-24d4a6f8daec",
@@ -299,7 +299,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 27, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 27, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v1.11.1",
@@ -318,7 +318,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 13, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 29, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 13, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 29, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v0.59.0",
@@ -337,7 +337,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 31, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 31, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v0.42.0",
@@ -356,7 +356,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 33, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 33, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v0.25.0",
@@ -375,7 +375,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 11, \"path\": \"test/extension/download-agent-service/server/go.mod\"}, {\"detail\": \"Declared dependency\", \"line\": 25, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 1, \"path\": \"test/extension/download-agent-service/server/go.sum\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 35, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 11, \"path\": \"framework/runner/extension/download-agent-service/server/go.mod\"}, {\"detail\": \"Declared dependency\", \"line\": 25, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 1, \"path\": \"framework/runner/extension/download-agent-service/server/go.sum\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 35, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v0.50.0",
@@ -394,7 +394,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 37, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 37, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v0.48.0",
@@ -413,7 +413,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 14, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 39, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 14, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 39, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v0.44.0",
@@ -432,7 +432,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 41, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 41, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v0.52.0",
@@ -451,7 +451,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 43, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 43, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v3.0.1",
@@ -470,7 +470,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 45, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 45, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v4.30.6-0.20261101114202-1b9d1a076f6b",
@@ -489,7 +489,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 47, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 47, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v4.38.1",
@@ -508,7 +508,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 49, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 49, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v1.4.0",
@@ -527,7 +527,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 51, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 51, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v2.6.5",
@@ -546,7 +546,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 53, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 53, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v3.2.0",
@@ -565,7 +565,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 55, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 55, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v0.2.0",
@@ -584,7 +584,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 26, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 57, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 26, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 57, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v1.80.1",
@@ -603,7 +603,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 27, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 59, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 27, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 59, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v1.7.1",
@@ -622,7 +622,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 28, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 61, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 28, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 61, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v1.12.1",
@@ -641,7 +641,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 63, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 63, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v0.2.0",
@@ -660,7 +660,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 65, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 65, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v1.2.1",
@@ -679,7 +679,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 15, \"path\": \"test/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 67, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Declared dependency\", \"line\": 15, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}, {\"detail\": \"Recorded Go module content checksum\", \"line\": 67, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"Transitive Go module selection was not resolved.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v1.63.0",
@@ -698,7 +698,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 69, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 69, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v1.2.1",
@@ -717,7 +717,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 71, \"path\": \"test/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Recorded Go module content checksum\", \"line\": 71, \"path\": \"framework/runner/extension/stash-service/server/go.sum\"}], \"notes\": [\"Go h1 is a canonical directory hash, not an archive checksum.\", \"go.sum records do not establish selected transitive versions or edges.\"], \"scope\": \"runtime\"}"
         }
       ],
       "version": "v1.1.0",
@@ -736,7 +736,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Go module declaration\", \"line\": 4, \"path\": \"test/extension/pool-control-service/server/go.mod\"}], \"notes\": [\"Go dependency graph was not resolved.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Go module declaration\", \"line\": 4, \"path\": \"framework/runner/extension/pool-control-service/server/go.mod\"}], \"notes\": [\"Go dependency graph was not resolved.\"], \"scope\": \"runtime\"}"
         }
       ],
       "purl": "pkg:golang/pool-control-service"
@@ -748,166 +748,166 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Go module declaration\", \"line\": 4, \"path\": \"test/extension/stash-service/server/go.mod\"}], \"notes\": [\"Go dependency graph was not resolved.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Go module declaration\", \"line\": 4, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}], \"notes\": [\"Go dependency graph was not resolved.\"], \"scope\": \"runtime\"}"
         }
       ],
       "purl": "pkg:golang/stash-service"
     },
     {
       "type": "application",
-      "bom-ref": "component-9756508f804a7e5f5603",
-      "name": "yuruna.com/test/extension/caching-proxy-parser-service",
+      "bom-ref": "component-82178271bde7a1a0ce14",
+      "name": "yuruna.com/framework/runner/extension/caching-proxy-parser-service",
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Go module declaration\", \"line\": 4, \"path\": \"test/extension/caching-proxy-parser-service/go.mod\"}], \"notes\": [\"Go dependency graph was not resolved.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Go module declaration\", \"line\": 4, \"path\": \"framework/runner/extension/caching-proxy-parser-service/go.mod\"}], \"notes\": [\"Go dependency graph was not resolved.\"], \"scope\": \"runtime\"}"
         }
       ],
-      "purl": "pkg:golang/yuruna.com/test/extension/caching-proxy-parser-service"
+      "purl": "pkg:golang/yuruna.com/framework/runner/extension/caching-proxy-parser-service"
     },
     {
       "type": "application",
-      "bom-ref": "component-882d4bb41cb57da0b374",
-      "name": "yuruna.com/test/extension/caching-proxy-service",
+      "bom-ref": "component-4b2662b0035e811313ff",
+      "name": "yuruna.com/framework/runner/extension/caching-proxy-service",
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Go module declaration\", \"line\": 4, \"path\": \"test/extension/caching-proxy-service/go.mod\"}], \"notes\": [\"Go dependency graph was not resolved.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Go module declaration\", \"line\": 4, \"path\": \"framework/runner/extension/caching-proxy-service/go.mod\"}], \"notes\": [\"Go dependency graph was not resolved.\"], \"scope\": \"runtime\"}"
         }
       ],
-      "purl": "pkg:golang/yuruna.com/test/extension/caching-proxy-service"
+      "purl": "pkg:golang/yuruna.com/framework/runner/extension/caching-proxy-service"
     },
     {
       "type": "application",
-      "bom-ref": "component-7909813fb9c6b99a751b",
-      "name": "yuruna.com/test/extension/extension-sdk",
+      "bom-ref": "component-189227105a680b27cdae",
+      "name": "yuruna.com/framework/runner/extension/extension-sdk",
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Go module declaration\", \"line\": 4, \"path\": \"test/extension/extension-sdk/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"test/extension/caching-proxy-parser-service/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"test/extension/caching-proxy-service/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"test/extension/pool-aggregator-service/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"test/extension/pool-control-service/server/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 12, \"path\": \"test/extension/download-agent-service/server/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 29, \"path\": \"test/extension/stash-service/server/go.mod\"}], \"notes\": [\"Go dependency graph was not resolved.\", \"Local replacement is not present at the declared repository path; deployment may stage it.\", \"Local replacement: ../extension-sdk (declared requirement yuruna.com/test/extension/extension-sdk@v0.0.0).\", \"Transitive Go module selection was not resolved.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Go module declaration\", \"line\": 4, \"path\": \"framework/runner/extension/extension-sdk/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"framework/runner/extension/caching-proxy-parser-service/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"framework/runner/extension/caching-proxy-service/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"framework/runner/extension/pool-aggregator-service/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 10, \"path\": \"framework/runner/extension/pool-control-service/server/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 12, \"path\": \"framework/runner/extension/download-agent-service/server/go.mod\"}, {\"detail\": \"Locally replaced Go module\", \"line\": 29, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}], \"notes\": [\"Go dependency graph was not resolved.\", \"Local replacement is not present at the declared repository path; deployment may stage it.\", \"Local replacement: ../extension-sdk (declared requirement yuruna.com/framework/runner/extension/extension-sdk@v0.0.0).\", \"Transitive Go module selection was not resolved.\"], \"scope\": \"runtime\"}"
         }
       ],
-      "purl": "pkg:golang/yuruna.com/test/extension/extension-sdk"
+      "purl": "pkg:golang/yuruna.com/framework/runner/extension/extension-sdk"
     },
     {
       "type": "application",
-      "bom-ref": "component-99fce750b9e0c923e887",
-      "name": "yuruna.com/test/extension/pool-aggregator-service",
+      "bom-ref": "component-27176771069fe90c8a4a",
+      "name": "yuruna.com/framework/runner/extension/pool-aggregator-service",
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Go module declaration\", \"line\": 4, \"path\": \"test/extension/pool-aggregator-service/go.mod\"}], \"notes\": [\"Go dependency graph was not resolved.\"], \"scope\": \"runtime\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"go\", \"evidence\": [{\"detail\": \"Go module declaration\", \"line\": 4, \"path\": \"framework/runner/extension/pool-aggregator-service/go.mod\"}], \"notes\": [\"Go dependency graph was not resolved.\"], \"scope\": \"runtime\"}"
         }
       ],
-      "purl": "pkg:golang/yuruna.com/test/extension/pool-aggregator-service"
+      "purl": "pkg:golang/yuruna.com/framework/runner/extension/pool-aggregator-service"
     },
     {
       "type": "application",
-      "bom-ref": "component-d554a81a5a8e7741aa3b",
-      "name": "global/resources/aws/eks-cluster",
+      "bom-ref": "component-09d5ca68ba191308e673",
+      "name": "framework/deployment/resources/aws/eks-cluster",
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 13, \"path\": \"global/resources/aws/eks-cluster/cluster.tf\"}, {\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 6, \"path\": \"global/resources/aws/eks-cluster/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 13, \"path\": \"framework/deployment/resources/aws/eks-cluster/cluster.tf\"}, {\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 6, \"path\": \"framework/deployment/resources/aws/eks-cluster/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
         }
       ]
     },
     {
       "type": "application",
-      "bom-ref": "component-a61f0e12e70e2e59d861",
-      "name": "global/resources/aws/registry",
+      "bom-ref": "component-63118a8e9dd8d56d5c62",
+      "name": "framework/deployment/resources/aws/registry",
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 8, \"path\": \"global/resources/aws/registry/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 8, \"path\": \"framework/deployment/resources/aws/registry/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
         }
       ]
     },
     {
       "type": "application",
-      "bom-ref": "component-ae191d8df8d3085693f6",
-      "name": "global/resources/azure/aks-cluster",
+      "bom-ref": "component-f2ae4ca88cf311223158",
+      "name": "framework/deployment/resources/azure/aks-cluster",
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 8, \"path\": \"global/resources/azure/aks-cluster/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 8, \"path\": \"framework/deployment/resources/azure/aks-cluster/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
         }
       ]
     },
     {
       "type": "application",
-      "bom-ref": "component-40a7db3a530a7e4c4531",
-      "name": "global/resources/azure/postgresql",
+      "bom-ref": "component-4f747a9c86d79f03b561",
+      "name": "framework/deployment/resources/azure/postgresql",
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 8, \"path\": \"global/resources/azure/postgresql/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 8, \"path\": \"framework/deployment/resources/azure/postgresql/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
         }
       ]
     },
     {
       "type": "application",
-      "bom-ref": "component-48d9ec1f813835e178d9",
-      "name": "global/resources/azure/registry",
+      "bom-ref": "component-214b47bf910b93cacd90",
+      "name": "framework/deployment/resources/azure/registry",
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 8, \"path\": \"global/resources/azure/registry/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 8, \"path\": \"framework/deployment/resources/azure/registry/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
         }
       ]
     },
     {
       "type": "application",
-      "bom-ref": "component-22cdaecada1415d26fa9",
-      "name": "global/resources/azure/resource-group",
+      "bom-ref": "component-e63afbe217bcfca09e85",
+      "name": "framework/deployment/resources/azure/resource-group",
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 8, \"path\": \"global/resources/azure/resource-group/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 8, \"path\": \"framework/deployment/resources/azure/resource-group/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
         }
       ]
     },
     {
       "type": "application",
-      "bom-ref": "component-a6726f896a788aa23d0c",
-      "name": "global/resources/azure/storage-share",
+      "bom-ref": "component-acc68307fc0c7f8ea68a",
+      "name": "framework/deployment/resources/azure/storage-share",
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 8, \"path\": \"global/resources/azure/storage-share/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 8, \"path\": \"framework/deployment/resources/azure/storage-share/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
         }
       ]
     },
     {
       "type": "application",
-      "bom-ref": "component-70532f4e1158659fd728",
-      "name": "global/resources/azure/vm-linux",
+      "bom-ref": "component-efceab1637b29cecb72c",
+      "name": "framework/deployment/resources/azure/vm-linux",
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 8, \"path\": \"global/resources/azure/vm-linux/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 8, \"path\": \"framework/deployment/resources/azure/vm-linux/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
         }
       ]
     },
     {
       "type": "application",
-      "bom-ref": "component-93ef0133b7121038f806",
-      "name": "global/resources/localhost/context-copy",
+      "bom-ref": "component-e2da45b1ba6823c35403",
+      "name": "framework/deployment/resources/localhost/context-copy",
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 10, \"path\": \"global/resources/localhost/context-copy/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 10, \"path\": \"framework/deployment/resources/localhost/context-copy/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
         }
       ]
     },
     {
       "type": "application",
-      "bom-ref": "component-5f3c88a73f01f726a9af",
-      "name": "global/resources/localhost/registry",
+      "bom-ref": "component-eddb00c228e993c0a638",
+      "name": "framework/deployment/resources/localhost/registry",
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 10, \"path\": \"global/resources/localhost/registry/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"opentofu-config\", \"evidence\": [{\"detail\": \"OpenTofu/Terraform configuration directory\", \"line\": 10, \"path\": \"framework/deployment/resources/localhost/registry/versions.tf\"}], \"notes\": [], \"scope\": \"build\"}"
         }
       ]
     },
@@ -918,7 +918,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"python\", \"evidence\": [{\"detail\": \"SBOM collector uses Python 3.11 tomllib and the standard library\", \"line\": 13, \"path\": \"tools/sbom_dependencies.py\"}], \"notes\": [\"No Python package installation is required.\"], \"scope\": \"build\", \"versionConstraint\": \">=3.11\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"python\", \"evidence\": [{\"detail\": \"SBOM collector uses Python 3.11 tomllib and the standard library\", \"line\": 13, \"path\": \"framework/tools/sbom_dependencies.py\"}], \"notes\": [\"No Python package installation is required.\"], \"scope\": \"build\", \"versionConstraint\": \">=3.11\"}"
         }
       ]
     },
@@ -929,7 +929,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-module\", \"evidence\": [{\"detail\": \"Module eks; declared source=terraform-aws-modules/eks/aws\", \"line\": 13, \"path\": \"global/resources/aws/eks-cluster/cluster.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 21.24\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-module\", \"evidence\": [{\"detail\": \"Module eks; declared source=terraform-aws-modules/eks/aws\", \"line\": 13, \"path\": \"framework/deployment/resources/aws/eks-cluster/cluster.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 21.24\"}"
         }
       ]
     },
@@ -940,7 +940,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-module\", \"evidence\": [{\"detail\": \"Module vpc; declared source=terraform-aws-modules/vpc/aws\", \"line\": 66, \"path\": \"global/resources/aws/eks-cluster/cluster.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 6.6\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-module\", \"evidence\": [{\"detail\": \"Module vpc; declared source=terraform-aws-modules/vpc/aws\", \"line\": 66, \"path\": \"framework/deployment/resources/aws/eks-cluster/cluster.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 6.6\"}"
         }
       ]
     },
@@ -951,7 +951,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-provider\", \"evidence\": [{\"detail\": \"Required provider aws; declared source=hashicorp/aws\", \"line\": 11, \"path\": \"global/resources/aws/registry/versions.tf\"}, {\"detail\": \"Required provider aws; declared source=hashicorp/aws\", \"line\": 9, \"path\": \"global/resources/aws/eks-cluster/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 6.54\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-provider\", \"evidence\": [{\"detail\": \"Required provider aws; declared source=hashicorp/aws\", \"line\": 11, \"path\": \"framework/deployment/resources/aws/registry/versions.tf\"}, {\"detail\": \"Required provider aws; declared source=hashicorp/aws\", \"line\": 9, \"path\": \"framework/deployment/resources/aws/eks-cluster/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 6.54\"}"
         }
       ]
     },
@@ -962,7 +962,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-provider\", \"evidence\": [{\"detail\": \"Required provider azurerm; declared source=hashicorp/azurerm\", \"line\": 11, \"path\": \"global/resources/azure/aks-cluster/versions.tf\"}, {\"detail\": \"Required provider azurerm; declared source=hashicorp/azurerm\", \"line\": 11, \"path\": \"global/resources/azure/postgresql/versions.tf\"}, {\"detail\": \"Required provider azurerm; declared source=hashicorp/azurerm\", \"line\": 11, \"path\": \"global/resources/azure/registry/versions.tf\"}, {\"detail\": \"Required provider azurerm; declared source=hashicorp/azurerm\", \"line\": 11, \"path\": \"global/resources/azure/resource-group/versions.tf\"}, {\"detail\": \"Required provider azurerm; declared source=hashicorp/azurerm\", \"line\": 11, \"path\": \"global/resources/azure/storage-share/versions.tf\"}, {\"detail\": \"Required provider azurerm; declared source=hashicorp/azurerm\", \"line\": 11, \"path\": \"global/resources/azure/vm-linux/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 4.80\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-provider\", \"evidence\": [{\"detail\": \"Required provider azurerm; declared source=hashicorp/azurerm\", \"line\": 11, \"path\": \"framework/deployment/resources/azure/aks-cluster/versions.tf\"}, {\"detail\": \"Required provider azurerm; declared source=hashicorp/azurerm\", \"line\": 11, \"path\": \"framework/deployment/resources/azure/postgresql/versions.tf\"}, {\"detail\": \"Required provider azurerm; declared source=hashicorp/azurerm\", \"line\": 11, \"path\": \"framework/deployment/resources/azure/registry/versions.tf\"}, {\"detail\": \"Required provider azurerm; declared source=hashicorp/azurerm\", \"line\": 11, \"path\": \"framework/deployment/resources/azure/resource-group/versions.tf\"}, {\"detail\": \"Required provider azurerm; declared source=hashicorp/azurerm\", \"line\": 11, \"path\": \"framework/deployment/resources/azure/storage-share/versions.tf\"}, {\"detail\": \"Required provider azurerm; declared source=hashicorp/azurerm\", \"line\": 11, \"path\": \"framework/deployment/resources/azure/vm-linux/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 4.80\"}"
         }
       ]
     },
@@ -973,7 +973,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-provider\", \"evidence\": [{\"detail\": \"Required provider external; declared source=hashicorp/external\", \"line\": 15, \"path\": \"global/resources/azure/aks-cluster/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 2.4\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-provider\", \"evidence\": [{\"detail\": \"Required provider external; declared source=hashicorp/external\", \"line\": 15, \"path\": \"framework/deployment/resources/azure/aks-cluster/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 2.4\"}"
         }
       ]
     },
@@ -984,7 +984,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-provider\", \"evidence\": [{\"detail\": \"Required provider kubernetes; declared source=hashicorp/kubernetes\", \"line\": 15, \"path\": \"global/resources/aws/registry/versions.tf\"}, {\"detail\": \"Required provider kubernetes; declared source=hashicorp/kubernetes\", \"line\": 15, \"path\": \"global/resources/azure/postgresql/versions.tf\"}, {\"detail\": \"Required provider kubernetes; declared source=hashicorp/kubernetes\", \"line\": 15, \"path\": \"global/resources/azure/registry/versions.tf\"}, {\"detail\": \"Required provider kubernetes; declared source=hashicorp/kubernetes\", \"line\": 15, \"path\": \"global/resources/azure/resource-group/versions.tf\"}, {\"detail\": \"Required provider kubernetes; declared source=hashicorp/kubernetes\", \"line\": 15, \"path\": \"global/resources/azure/storage-share/versions.tf\"}, {\"detail\": \"Required provider kubernetes; declared source=hashicorp/kubernetes\", \"line\": 15, \"path\": \"global/resources/azure/vm-linux/versions.tf\"}, {\"detail\": \"Required provider kubernetes; declared source=hashicorp/kubernetes\", \"line\": 19, \"path\": \"global/resources/azure/aks-cluster/versions.tf\"}, {\"detail\": \"Required provider kubernetes; declared source=hashicorp/kubernetes\", \"line\": 34, \"path\": \"global/resources/aws/eks-cluster/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 3.2\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-provider\", \"evidence\": [{\"detail\": \"Required provider kubernetes; declared source=hashicorp/kubernetes\", \"line\": 15, \"path\": \"framework/deployment/resources/aws/registry/versions.tf\"}, {\"detail\": \"Required provider kubernetes; declared source=hashicorp/kubernetes\", \"line\": 15, \"path\": \"framework/deployment/resources/azure/postgresql/versions.tf\"}, {\"detail\": \"Required provider kubernetes; declared source=hashicorp/kubernetes\", \"line\": 15, \"path\": \"framework/deployment/resources/azure/registry/versions.tf\"}, {\"detail\": \"Required provider kubernetes; declared source=hashicorp/kubernetes\", \"line\": 15, \"path\": \"framework/deployment/resources/azure/resource-group/versions.tf\"}, {\"detail\": \"Required provider kubernetes; declared source=hashicorp/kubernetes\", \"line\": 15, \"path\": \"framework/deployment/resources/azure/storage-share/versions.tf\"}, {\"detail\": \"Required provider kubernetes; declared source=hashicorp/kubernetes\", \"line\": 15, \"path\": \"framework/deployment/resources/azure/vm-linux/versions.tf\"}, {\"detail\": \"Required provider kubernetes; declared source=hashicorp/kubernetes\", \"line\": 19, \"path\": \"framework/deployment/resources/azure/aks-cluster/versions.tf\"}, {\"detail\": \"Required provider kubernetes; declared source=hashicorp/kubernetes\", \"line\": 34, \"path\": \"framework/deployment/resources/aws/eks-cluster/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 3.2\"}"
         }
       ]
     },
@@ -995,7 +995,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-provider\", \"evidence\": [{\"detail\": \"Required provider local; declared source=hashicorp/local\", \"line\": 19, \"path\": \"global/resources/aws/eks-cluster/versions.tf\"}, {\"detail\": \"Required provider local; declared source=hashicorp/local\", \"line\": 19, \"path\": \"global/resources/aws/registry/versions.tf\"}, {\"detail\": \"Required provider local; declared source=hashicorp/local\", \"line\": 19, \"path\": \"global/resources/azure/postgresql/versions.tf\"}, {\"detail\": \"Required provider local; declared source=hashicorp/local\", \"line\": 19, \"path\": \"global/resources/azure/registry/versions.tf\"}, {\"detail\": \"Required provider local; declared source=hashicorp/local\", \"line\": 19, \"path\": \"global/resources/azure/resource-group/versions.tf\"}, {\"detail\": \"Required provider local; declared source=hashicorp/local\", \"line\": 19, \"path\": \"global/resources/azure/storage-share/versions.tf\"}, {\"detail\": \"Required provider local; declared source=hashicorp/local\", \"line\": 19, \"path\": \"global/resources/azure/vm-linux/versions.tf\"}, {\"detail\": \"Required provider local; declared source=hashicorp/local\", \"line\": 23, \"path\": \"global/resources/azure/aks-cluster/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 2.9\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-provider\", \"evidence\": [{\"detail\": \"Required provider local; declared source=hashicorp/local\", \"line\": 19, \"path\": \"framework/deployment/resources/aws/eks-cluster/versions.tf\"}, {\"detail\": \"Required provider local; declared source=hashicorp/local\", \"line\": 19, \"path\": \"framework/deployment/resources/aws/registry/versions.tf\"}, {\"detail\": \"Required provider local; declared source=hashicorp/local\", \"line\": 19, \"path\": \"framework/deployment/resources/azure/postgresql/versions.tf\"}, {\"detail\": \"Required provider local; declared source=hashicorp/local\", \"line\": 19, \"path\": \"framework/deployment/resources/azure/registry/versions.tf\"}, {\"detail\": \"Required provider local; declared source=hashicorp/local\", \"line\": 19, \"path\": \"framework/deployment/resources/azure/resource-group/versions.tf\"}, {\"detail\": \"Required provider local; declared source=hashicorp/local\", \"line\": 19, \"path\": \"framework/deployment/resources/azure/storage-share/versions.tf\"}, {\"detail\": \"Required provider local; declared source=hashicorp/local\", \"line\": 19, \"path\": \"framework/deployment/resources/azure/vm-linux/versions.tf\"}, {\"detail\": \"Required provider local; declared source=hashicorp/local\", \"line\": 23, \"path\": \"framework/deployment/resources/azure/aks-cluster/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 2.9\"}"
         }
       ]
     },
@@ -1006,7 +1006,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-provider\", \"evidence\": [{\"detail\": \"Required provider null; declared source=hashicorp/null\", \"line\": 23, \"path\": \"global/resources/aws/registry/versions.tf\"}, {\"detail\": \"Required provider null; declared source=hashicorp/null\", \"line\": 23, \"path\": \"global/resources/azure/postgresql/versions.tf\"}, {\"detail\": \"Required provider null; declared source=hashicorp/null\", \"line\": 23, \"path\": \"global/resources/azure/registry/versions.tf\"}, {\"detail\": \"Required provider null; declared source=hashicorp/null\", \"line\": 23, \"path\": \"global/resources/azure/resource-group/versions.tf\"}, {\"detail\": \"Required provider null; declared source=hashicorp/null\", \"line\": 23, \"path\": \"global/resources/azure/storage-share/versions.tf\"}, {\"detail\": \"Required provider null; declared source=hashicorp/null\", \"line\": 23, \"path\": \"global/resources/azure/vm-linux/versions.tf\"}, {\"detail\": \"Required provider null; declared source=hashicorp/null\", \"line\": 24, \"path\": \"global/resources/aws/eks-cluster/versions.tf\"}, {\"detail\": \"Required provider null; declared source=hashicorp/null\", \"line\": 27, \"path\": \"global/resources/azure/aks-cluster/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 3.3\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-provider\", \"evidence\": [{\"detail\": \"Required provider null; declared source=hashicorp/null\", \"line\": 23, \"path\": \"framework/deployment/resources/aws/registry/versions.tf\"}, {\"detail\": \"Required provider null; declared source=hashicorp/null\", \"line\": 23, \"path\": \"framework/deployment/resources/azure/postgresql/versions.tf\"}, {\"detail\": \"Required provider null; declared source=hashicorp/null\", \"line\": 23, \"path\": \"framework/deployment/resources/azure/registry/versions.tf\"}, {\"detail\": \"Required provider null; declared source=hashicorp/null\", \"line\": 23, \"path\": \"framework/deployment/resources/azure/resource-group/versions.tf\"}, {\"detail\": \"Required provider null; declared source=hashicorp/null\", \"line\": 23, \"path\": \"framework/deployment/resources/azure/storage-share/versions.tf\"}, {\"detail\": \"Required provider null; declared source=hashicorp/null\", \"line\": 23, \"path\": \"framework/deployment/resources/azure/vm-linux/versions.tf\"}, {\"detail\": \"Required provider null; declared source=hashicorp/null\", \"line\": 24, \"path\": \"framework/deployment/resources/aws/eks-cluster/versions.tf\"}, {\"detail\": \"Required provider null; declared source=hashicorp/null\", \"line\": 27, \"path\": \"framework/deployment/resources/azure/aks-cluster/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 3.3\"}"
         }
       ]
     },
@@ -1017,7 +1017,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-provider\", \"evidence\": [{\"detail\": \"Required provider random; declared source=hashicorp/random\", \"line\": 14, \"path\": \"global/resources/aws/eks-cluster/versions.tf\"}, {\"detail\": \"Required provider random; declared source=hashicorp/random\", \"line\": 27, \"path\": \"global/resources/aws/registry/versions.tf\"}, {\"detail\": \"Required provider random; declared source=hashicorp/random\", \"line\": 27, \"path\": \"global/resources/azure/postgresql/versions.tf\"}, {\"detail\": \"Required provider random; declared source=hashicorp/random\", \"line\": 27, \"path\": \"global/resources/azure/registry/versions.tf\"}, {\"detail\": \"Required provider random; declared source=hashicorp/random\", \"line\": 27, \"path\": \"global/resources/azure/resource-group/versions.tf\"}, {\"detail\": \"Required provider random; declared source=hashicorp/random\", \"line\": 27, \"path\": \"global/resources/azure/storage-share/versions.tf\"}, {\"detail\": \"Required provider random; declared source=hashicorp/random\", \"line\": 27, \"path\": \"global/resources/azure/vm-linux/versions.tf\"}, {\"detail\": \"Required provider random; declared source=hashicorp/random\", \"line\": 31, \"path\": \"global/resources/azure/aks-cluster/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 3.9\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-provider\", \"evidence\": [{\"detail\": \"Required provider random; declared source=hashicorp/random\", \"line\": 14, \"path\": \"framework/deployment/resources/aws/eks-cluster/versions.tf\"}, {\"detail\": \"Required provider random; declared source=hashicorp/random\", \"line\": 27, \"path\": \"framework/deployment/resources/aws/registry/versions.tf\"}, {\"detail\": \"Required provider random; declared source=hashicorp/random\", \"line\": 27, \"path\": \"framework/deployment/resources/azure/postgresql/versions.tf\"}, {\"detail\": \"Required provider random; declared source=hashicorp/random\", \"line\": 27, \"path\": \"framework/deployment/resources/azure/registry/versions.tf\"}, {\"detail\": \"Required provider random; declared source=hashicorp/random\", \"line\": 27, \"path\": \"framework/deployment/resources/azure/resource-group/versions.tf\"}, {\"detail\": \"Required provider random; declared source=hashicorp/random\", \"line\": 27, \"path\": \"framework/deployment/resources/azure/storage-share/versions.tf\"}, {\"detail\": \"Required provider random; declared source=hashicorp/random\", \"line\": 27, \"path\": \"framework/deployment/resources/azure/vm-linux/versions.tf\"}, {\"detail\": \"Required provider random; declared source=hashicorp/random\", \"line\": 31, \"path\": \"framework/deployment/resources/azure/aks-cluster/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 3.9\"}"
         }
       ]
     },
@@ -1028,7 +1028,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-provider\", \"evidence\": [{\"detail\": \"Required provider tls; declared source=hashicorp/tls\", \"line\": 29, \"path\": \"global/resources/aws/eks-cluster/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 4.3\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"terraform-provider\", \"evidence\": [{\"detail\": \"Required provider tls; declared source=hashicorp/tls\", \"line\": 29, \"path\": \"framework/deployment/resources/aws/eks-cluster/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \"~> 4.3\"}"
         }
       ]
     },
@@ -1039,7 +1039,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"toolchain\", \"evidence\": [{\"detail\": \"Declared Go toolchain\", \"line\": 8, \"path\": \"test/extension/caching-proxy-parser-service/go.mod\"}, {\"detail\": \"Declared Go toolchain\", \"line\": 8, \"path\": \"test/extension/caching-proxy-service/go.mod\"}, {\"detail\": \"Declared Go toolchain\", \"line\": 8, \"path\": \"test/extension/download-agent-service/server/go.mod\"}, {\"detail\": \"Declared Go toolchain\", \"line\": 8, \"path\": \"test/extension/extension-sdk/go.mod\"}, {\"detail\": \"Declared Go toolchain\", \"line\": 8, \"path\": \"test/extension/pool-aggregator-service/go.mod\"}, {\"detail\": \"Declared Go toolchain\", \"line\": 8, \"path\": \"test/extension/pool-control-service/server/go.mod\"}, {\"detail\": \"Declared Go toolchain\", \"line\": 8, \"path\": \"test/extension/stash-service/server/go.mod\"}], \"notes\": [], \"scope\": \"build\"}"
+          "value": "{\"completeness\": \"declared\", \"ecosystem\": \"toolchain\", \"evidence\": [{\"detail\": \"Declared Go toolchain\", \"line\": 8, \"path\": \"framework/runner/extension/caching-proxy-parser-service/go.mod\"}, {\"detail\": \"Declared Go toolchain\", \"line\": 8, \"path\": \"framework/runner/extension/caching-proxy-service/go.mod\"}, {\"detail\": \"Declared Go toolchain\", \"line\": 8, \"path\": \"framework/runner/extension/download-agent-service/server/go.mod\"}, {\"detail\": \"Declared Go toolchain\", \"line\": 8, \"path\": \"framework/runner/extension/extension-sdk/go.mod\"}, {\"detail\": \"Declared Go toolchain\", \"line\": 8, \"path\": \"framework/runner/extension/pool-aggregator-service/go.mod\"}, {\"detail\": \"Declared Go toolchain\", \"line\": 8, \"path\": \"framework/runner/extension/pool-control-service/server/go.mod\"}, {\"detail\": \"Declared Go toolchain\", \"line\": 8, \"path\": \"framework/runner/extension/stash-service/server/go.mod\"}], \"notes\": [], \"scope\": \"build\"}"
         }
       ],
       "version": "1.27.4"
@@ -1051,7 +1051,7 @@
       "properties": [
         {
           "name": "yuruna:declaration",
-          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"toolchain\", \"evidence\": [{\"detail\": \"Compatible HCL engine requirement\", \"line\": 10, \"path\": \"global/resources/localhost/context-copy/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 10, \"path\": \"global/resources/localhost/registry/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 6, \"path\": \"global/resources/aws/eks-cluster/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 8, \"path\": \"global/resources/aws/registry/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 8, \"path\": \"global/resources/azure/aks-cluster/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 8, \"path\": \"global/resources/azure/postgresql/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 8, \"path\": \"global/resources/azure/registry/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 8, \"path\": \"global/resources/azure/resource-group/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 8, \"path\": \"global/resources/azure/storage-share/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 8, \"path\": \"global/resources/azure/vm-linux/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \">= 1.13.9\"}"
+          "value": "{\"completeness\": \"unresolved\", \"ecosystem\": \"toolchain\", \"evidence\": [{\"detail\": \"Compatible HCL engine requirement\", \"line\": 10, \"path\": \"framework/deployment/resources/localhost/context-copy/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 10, \"path\": \"framework/deployment/resources/localhost/registry/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 6, \"path\": \"framework/deployment/resources/aws/eks-cluster/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 8, \"path\": \"framework/deployment/resources/aws/registry/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 8, \"path\": \"framework/deployment/resources/azure/aks-cluster/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 8, \"path\": \"framework/deployment/resources/azure/postgresql/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 8, \"path\": \"framework/deployment/resources/azure/registry/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 8, \"path\": \"framework/deployment/resources/azure/resource-group/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 8, \"path\": \"framework/deployment/resources/azure/storage-share/versions.tf\"}, {\"detail\": \"Compatible HCL engine requirement\", \"line\": 8, \"path\": \"framework/deployment/resources/azure/vm-linux/versions.tf\"}], \"notes\": [\"Declared source only; no provider/module restore, lock selection, or transitive graph was resolved.\"], \"scope\": \"build\", \"versionConstraint\": \">= 1.13.9\"}"
         }
       ]
     }
@@ -1064,48 +1064,44 @@
         "component-005aa61133bce55cb8bf",
         "component-070ba5f14e1b7ce30bbc",
         "component-08a7725ec86fb430317b",
+        "component-09d5ca68ba191308e673",
         "component-15946024bda4ba341768",
         "component-17839e50745f4cc7970b",
-        "component-22cdaecada1415d26fa9",
+        "component-189227105a680b27cdae",
+        "component-214b47bf910b93cacd90",
+        "component-27176771069fe90c8a4a",
         "component-280432a44173be6af224",
         "component-332c942aae4f99c9df8b",
         "component-33c624824b422a1e743b",
         "component-34ce8531c1ad8f3a8b0f",
         "component-3b9f6319ee162930e05b",
-        "component-40a7db3a530a7e4c4531",
         "component-467244424de7eae1e3f9",
         "component-4782fea287e117704c70",
         "component-486898713a5776599183",
         "component-487136d8901acfa9844f",
-        "component-48d9ec1f813835e178d9",
+        "component-4b2662b0035e811313ff",
         "component-4d48944848c55a5f2b53",
         "component-4d77f6ff156b2106610f",
         "component-4e2be818662bfa108216",
+        "component-4f747a9c86d79f03b561",
         "component-54a84111d206a61715b9",
         "component-582446bc32876fcbf5fe",
         "component-58b9b93029c7495093c1",
         "component-58e59b2a4d9452e4451d",
         "component-5b86315870921f109bf2",
-        "component-5f3c88a73f01f726a9af",
+        "component-63118a8e9dd8d56d5c62",
         "component-669273910b4f0be62723",
-        "component-70532f4e1158659fd728",
-        "component-7909813fb9c6b99a751b",
+        "component-82178271bde7a1a0ce14",
         "component-8699244ea528baa8914d",
         "component-877085193e9afb3a3c38",
-        "component-882d4bb41cb57da0b374",
         "component-8907942691304a312548",
         "component-8a08acbe6e5b8e2c3e2c",
-        "component-93ef0133b7121038f806",
         "component-95c080d2dc52a85d7938",
-        "component-9756508f804a7e5f5603",
-        "component-99fce750b9e0c923e887",
         "component-9eb226995ec7055df6c9",
-        "component-a61f0e12e70e2e59d861",
-        "component-a6726f896a788aa23d0c",
         "component-a7c7de02884504f0628a",
         "component-a918c6f303ac3cfdd0e8",
+        "component-acc68307fc0c7f8ea68a",
         "component-acf55bb12a36b9aad4cf",
-        "component-ae191d8df8d3085693f6",
         "component-b53018f6fcafa440a222",
         "component-bee70e6aa0b7eb181c62",
         "component-bf1cbcfa8be0ec817927",
@@ -1114,12 +1110,16 @@
         "component-d177cf988c867818ae63",
         "component-d36496760373c18829bb",
         "component-d4da385fc11f7e9f7d15",
-        "component-d554a81a5a8e7741aa3b",
         "component-dbd34b0681ab6c5792e1",
         "component-e179ad6c61206e1ec441",
         "component-e1fcb9ec435a341b7c8a",
+        "component-e2da45b1ba6823c35403",
         "component-e5a7521992c856e1013d",
+        "component-e63afbe217bcfca09e85",
         "component-ec815c737a818436c6b5",
+        "component-eddb00c228e993c0a638",
+        "component-efceab1637b29cecb72c",
+        "component-f2ae4ca88cf311223158",
         "component-f388507da9a3f2c28f50",
         "component-f704f01136396457f74f",
         "component-f8c7ef3b051d1fe5aa1f",
@@ -1133,14 +1133,14 @@
       "ref": "component-d177cf988c867818ae63",
       "dependsOn": [
         "component-17839e50745f4cc7970b",
-        "component-7909813fb9c6b99a751b",
+        "component-189227105a680b27cdae",
         "component-ce52eb7443151acaa723"
       ]
     },
     {
       "ref": "component-070ba5f14e1b7ce30bbc",
       "dependsOn": [
-        "component-7909813fb9c6b99a751b",
+        "component-189227105a680b27cdae",
         "component-ce52eb7443151acaa723"
       ]
     },
@@ -1149,6 +1149,7 @@
       "dependsOn": [
         "component-000139009e3b0ea2cb06",
         "component-17839e50745f4cc7970b",
+        "component-189227105a680b27cdae",
         "component-280432a44173be6af224",
         "component-34ce8531c1ad8f3a8b0f",
         "component-4782fea287e117704c70",
@@ -1157,7 +1158,6 @@
         "component-582446bc32876fcbf5fe",
         "component-58b9b93029c7495093c1",
         "component-58e59b2a4d9452e4451d",
-        "component-7909813fb9c6b99a751b",
         "component-8699244ea528baa8914d",
         "component-ce52eb7443151acaa723",
         "component-d36496760373c18829bb",
@@ -1167,34 +1167,34 @@
       ]
     },
     {
-      "ref": "component-9756508f804a7e5f5603",
+      "ref": "component-82178271bde7a1a0ce14",
       "dependsOn": [
-        "component-7909813fb9c6b99a751b",
+        "component-189227105a680b27cdae",
         "component-ce52eb7443151acaa723"
       ]
     },
     {
-      "ref": "component-882d4bb41cb57da0b374",
+      "ref": "component-4b2662b0035e811313ff",
       "dependsOn": [
-        "component-7909813fb9c6b99a751b",
+        "component-189227105a680b27cdae",
         "component-ce52eb7443151acaa723"
       ]
     },
     {
-      "ref": "component-7909813fb9c6b99a751b",
+      "ref": "component-189227105a680b27cdae",
       "dependsOn": [
         "component-ce52eb7443151acaa723"
       ]
     },
     {
-      "ref": "component-99fce750b9e0c923e887",
+      "ref": "component-27176771069fe90c8a4a",
       "dependsOn": [
-        "component-7909813fb9c6b99a751b",
+        "component-189227105a680b27cdae",
         "component-ce52eb7443151acaa723"
       ]
     },
     {
-      "ref": "component-d554a81a5a8e7741aa3b",
+      "ref": "component-09d5ca68ba191308e673",
       "dependsOn": [
         "component-33c624824b422a1e743b",
         "component-54a84111d206a61715b9",
@@ -1208,7 +1208,7 @@
       ]
     },
     {
-      "ref": "component-a61f0e12e70e2e59d861",
+      "ref": "component-63118a8e9dd8d56d5c62",
       "dependsOn": [
         "component-33c624824b422a1e743b",
         "component-54a84111d206a61715b9",
@@ -1219,7 +1219,7 @@
       ]
     },
     {
-      "ref": "component-ae191d8df8d3085693f6",
+      "ref": "component-f2ae4ca88cf311223158",
       "dependsOn": [
         "component-33c624824b422a1e743b",
         "component-4d77f6ff156b2106610f",
@@ -1231,7 +1231,7 @@
       ]
     },
     {
-      "ref": "component-40a7db3a530a7e4c4531",
+      "ref": "component-4f747a9c86d79f03b561",
       "dependsOn": [
         "component-33c624824b422a1e743b",
         "component-4d77f6ff156b2106610f",
@@ -1242,7 +1242,7 @@
       ]
     },
     {
-      "ref": "component-48d9ec1f813835e178d9",
+      "ref": "component-214b47bf910b93cacd90",
       "dependsOn": [
         "component-33c624824b422a1e743b",
         "component-4d77f6ff156b2106610f",
@@ -1253,7 +1253,7 @@
       ]
     },
     {
-      "ref": "component-22cdaecada1415d26fa9",
+      "ref": "component-e63afbe217bcfca09e85",
       "dependsOn": [
         "component-33c624824b422a1e743b",
         "component-4d77f6ff156b2106610f",
@@ -1264,7 +1264,7 @@
       ]
     },
     {
-      "ref": "component-a6726f896a788aa23d0c",
+      "ref": "component-acc68307fc0c7f8ea68a",
       "dependsOn": [
         "component-33c624824b422a1e743b",
         "component-4d77f6ff156b2106610f",
@@ -1275,7 +1275,7 @@
       ]
     },
     {
-      "ref": "component-70532f4e1158659fd728",
+      "ref": "component-efceab1637b29cecb72c",
       "dependsOn": [
         "component-33c624824b422a1e743b",
         "component-4d77f6ff156b2106610f",
@@ -1286,13 +1286,13 @@
       ]
     },
     {
-      "ref": "component-93ef0133b7121038f806",
+      "ref": "component-e2da45b1ba6823c35403",
       "dependsOn": [
         "component-9eb226995ec7055df6c9"
       ]
     },
     {
-      "ref": "component-5f3c88a73f01f726a9af",
+      "ref": "component-eddb00c228e993c0a638",
       "dependsOn": [
         "component-9eb226995ec7055df6c9"
       ]

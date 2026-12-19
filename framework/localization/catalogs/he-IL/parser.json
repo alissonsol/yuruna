@@ -1,0 +1,65 @@
+{
+  "schema": "yuruna.catalog/v1",
+  "domain": "parser",
+  "locale": "he-IL",
+  "messages": {
+    "parser.client": {
+      "sourceHash": "0e7e7a09c8d656c9a664bea9a603d3d72727faeb9ad031cfcd571aa887f402df",
+      "message": "לקוח"
+    },
+    "parser.method": {
+      "sourceHash": "6813a2af45fc935196a18c208ecb8431066b40e7016b51a1c492dadbab82aba9",
+      "message": "שיטה"
+    },
+    "parser.pause_auto_refresh": {
+      "sourceHash": "57b911b5213cd39ebb778b19cf7d53ef0a5186a5ce939d7261ae436967dda946",
+      "message": "השהו רענון אוטומטי"
+    },
+    "parser.refresh_failed": {
+      "sourceHash": "fca3d47e20f411c1830de983d0f64968fb046e92d80f5e3684397faa2fe2e3ec",
+      "message": "(הרענון נכשל)"
+    },
+    "parser.refresh_failed_the_rows_below_are_from_the_last_successful_read": {
+      "sourceHash": "f945e272c4f01f2acbea0a1c2ee45222620ca4082399828963f324afad146c4c",
+      "message": "הרענון נכשל. השורות הבאות הן מהקריאה האחרונה שהצליחה."
+    },
+    "parser.refreshed_rows": {
+      "sourceHash": "84fcc9ad90a8be42493f6255cc8c16e62de1cfbfa05fa6e912477d5e9b263ca9",
+      "plural": {
+        "variants": {
+          "one": "(שורה {count}, רוענן {time})",
+          "two": "({count} שורות, רוענן {time})",
+          "other": "({count} שורות, רוענן {time})"
+        }
+      }
+    },
+    "parser.resume_auto_refresh": {
+      "sourceHash": "e44edcc7d92ea5f67d1b549eeb4d8067333ce639ea349b8e1839efdc731f32a9",
+      "message": "חדשו רענון אוטומטי"
+    },
+    "parser.squid_cache_recent_100_requests": {
+      "sourceHash": "c801be266bd1d33cd7c264e8985bbfd556f88a76ac42baa65a30953eb3828a0f",
+      "message": "מטמון Squid -- 100 הבקשות האחרונות"
+    },
+    "parser.status": {
+      "sourceHash": "35aa0671d7d5fca0f357097dd0b34d6f9bf215b0b34fc74893f9710eebe5d35e",
+      "message": "מצב"
+    },
+    "parser.time": {
+      "sourceHash": "2453c9fc56b2ac4593076577c577f5f7703a9035b13e66b4597f632630e2ba9a",
+      "message": "זמן"
+    },
+    "parser.url": {
+      "sourceHash": "5f512744ad8abc26ac8dd79276c6c367328d9d4611ea6429147ee25f40cca873",
+      "message": "כתובת אינטרנט"
+    },
+    "parser.bytes": {
+      "sourceHash": "f19cde42d0f720e4d8d5bd637bcaa48240878798349806229f0e0ec5058852df",
+      "message": "בתים"
+    },
+    "parser.user_agent": {
+      "sourceHash": "d7df97d6a388be0bf5e290ba1b83f4f2cf112adb78761c24f9f8a8f1d3e3667b",
+      "message": "סוכן משתמש (user-agent)"
+    }
+  }
+}

@@ -1,0 +1,719 @@
+{
+  "schema": "yuruna.catalog/v1",
+  "domain": "exceptions",
+  "locale": "zh-CN",
+  "messages": {
+    "exceptions.config_naming_blocked_path": {
+      "sourceHash": "ab64e15cddc20cee700f17dbd620f8e2d768d9dcc0cc39a1e9539260f42998c1",
+      "message": "无法将“{old}”迁移到“{replacement}”：标量阻挡了目标路径。文件未更改。",
+      "origin": "machine"
+    },
+    "exceptions.config_naming_conflict": {
+      "sourceHash": "7bb01e37688d46ae2f0f0d33d7d91062aa24db4edec12aa385626b6eb158adab",
+      "message": "配置命名冲突：“{old}”和“{replacement}”包含不同的非空值。请保留一个值后重试。文件未更改。",
+      "origin": "machine"
+    },
+    "exceptions.config_naming_duplicate_parked": {
+      "sourceHash": "4c83129fbf1aff8b061c0a43cf13fb7794a2aeaae4f8e003243f012afecf9369",
+      "message": "“{path}”存在冲突的已弃用配置条目。请保留一个值后重试。文件未更改。"
+    },
+    "exceptions.config_naming_invalid_duration": {
+      "sourceHash": "7312b88173b187168ecdb92f8ea559afa457374eaba29d619eb8246c80825c96",
+      "message": "无法迁移配置键“{old}”：需要数值时长。文件未更改。",
+      "origin": "machine"
+    },
+    "exceptions.config_naming_invalid_parked_scalar": {
+      "sourceHash": "e5283e6ca101e6aa39e40e10aea7cf69d5c5ebda16f3603a007a9a2d9cf431cb",
+      "message": "无法迁移已弃用的配置键“{old}”：需要有效的 YAML 标量。文件未更改。"
+    },
+    "exceptions.config_naming_save_failed": {
+      "sourceHash": "5f9bb7ea448a1baa32ae23d9721f101ea9ea46cb27ef9030b102f04d75b5feff",
+      "message": "无法将配置命名迁移保存到“{configPath}”；原始文件和备份仍然可用。"
+    },
+    "exceptions.host_1568d9e12a12e190": {
+      "sourceHash": "6f075f0be26a9a633b61e95566f75f21c2ff4ee23d269e24895d3ff8766431ae",
+      "message": "此脚本适用于 Ubuntu KVM。请在当前平台上运行 framework/host/<type>/Sync-HostConfiguration.ps1。"
+    },
+    "exceptions.host_1c714189825ec0e2": {
+      "sourceHash": "5ee43154dc80d686ad791c1b76676d6f9e0a57bacea7c8b19038858351427360",
+      "message": "对“{vmName}”执行Hyper-V\\Remove-VM失败：{message}\nHyper-V实时状态：\n{diag}"
+    },
+    "exceptions.host_29df6c21ee80406c": {
+      "sourceHash": "e75497fa15a51e7cc9411603e80d25351ffff31957c3c47ef1123c335b689198",
+      "message": "下载未向{tmp}写入任何文件"
+    },
+    "exceptions.host_29ec111859986081": {
+      "sourceHash": "6f4d34ea91e813bf46ac0133fbc2b7f3a3a09ec404798172ed019c6bcb247eb0",
+      "message": "写入“{leasePath}”失败（退出码{exitCode}）：{trim}"
+    },
+    "exceptions.host_3229f8d0887eda42": {
+      "sourceHash": "281ee7e3cd7a3fd69b3a2bd20182d3758322f521b2f90a5f6bc7030cbd9b3bad",
+      "message": "Fido未返回下载URL。"
+    },
+    "exceptions.host_34a5ef05cab6ab38": {
+      "sourceHash": "24af1e38e782629f55ca4834c4c75f1db38de6077b3e6a38a2f9aa012242b971",
+      "message": "找不到SourceDir：{sourceDir}"
+    },
+    "exceptions.host_35a1dbbdd2006dae": {
+      "sourceHash": "67169cfedde833644b80730dfd484b8c2873bb1a413e2ea11b4a88e82e783206",
+      "message": "sysadminctl -screenLock {target}失败：{output}"
+    },
+    "exceptions.host_37d35a4c65c7d70a": {
+      "sourceHash": "7f3baed66b34964e166ab90091f886aece1ded03749e55f2e706323f6b6c89ce",
+      "message": "写入自动注销设置失败：{output}"
+    },
+    "exceptions.host_3fa13d65fc1bcf6d": {
+      "sourceHash": "f9adc64e5d15c3b83ade71f1304b31b6606c494b18009609f3eb547641bce2b8",
+      "message": "{uri}返回HTTP {statusCode} {reasonPhrase}"
+    },
+    "exceptions.host_4e1b665678bb8be4": {
+      "sourceHash": "ac87acd03094c1717eecd74a3eba3797bd31bdd3ed25a841eddfc79cd68b5511",
+      "message": "defaults write {dLabel}失败（退出码{lastExitCode}）"
+    },
+    "exceptions.host_4ff2b596d293bb78": {
+      "sourceHash": "efbe1fe649c8c142fa3fdd64f3b9344e1246d09786b054ea135621cc171eae07",
+      "message": "systemsetup -setusingnetworktime {onOff}失败：{output}"
+    },
+    "exceptions.host_56dd0a83b1740c20": {
+      "sourceHash": "bd88e02471578d32cd458be4bfcd887ed696591ee1f488ee14660302ef706c36",
+      "message": "Disable-TestAutomation.ps1（framework/host/ubuntu.kvm）只能在Linux上运行。"
+    },
+    "exceptions.host_5fbd4e8bd8efc5cc": {
+      "sourceHash": "eb506410aa3c1c9da30836d0a1e42a30bccc83fce05d53da27a7f6aebb09048e",
+      "message": "extension-service基础映像不支持此架构：{osArch}。Hyper-V宿主机必须采用AMD64或ARM64架构。"
+    },
+    "exceptions.host_607d7ff275d56f40": {
+      "sourceHash": "2ad214f11492d4ed39915c410b421d4e18b6d2a6c1d07682e8cd8691ea3731f1",
+      "message": "guest.macos.26的Initialize-GuestImage.ps1只能在macOS上运行（需要Apple Virtualization）。"
+    },
+    "exceptions.host_634b857addaa8df5": {
+      "sourceHash": "4674d908b57a993fddd4cae07508ad6498553cb3249f54cfde7c94bdfe5eb07d",
+      "message": "Hyper-V\\Remove-VM对“{vmName}”返回成功，但Get-VM仍能找到它；已在重新创建前中止。"
+    },
+    "exceptions.host_674dd7c6c0448e92": {
+      "sourceHash": "75918f5d3de8e72e2bd30ce7e3e177a46af8e29749c0ecd363d08c237b399fc7",
+      "message": "sudo -v失败，无法为networksetup获取root权限。请检查sudo配置。"
+    },
+    "exceptions.host_6a438f8f59faef03": {
+      "sourceHash": "f4a384a9dee7f49c25e794946e7ab444703b13dbe3bbbc1d167bedfa4c008b89",
+      "message": "Hyper-V默认VHDX文件夹不存在：{dir}"
+    },
+    "exceptions.host_6ac6dfe19b3c2194": {
+      "sourceHash": "717ae0032ea8293dbf161558a6c45d68ad1e3257921179d15985f532b2150341",
+      "message": "-ExposeVirtualizationExtensions的值“{exposeVirtualizationExtensions}”无效：应为'true'或'false'。"
+    },
+    "exceptions.host_6ce33651bd210b55": {
+      "sourceHash": "d242902e014569e7deb0f8eb24ec4a3e8c2f425c85c9843695ecd9ca2c280b06",
+      "message": "Get-VMName：在PATH中找不到virsh；无法枚举libvirt域。"
+    },
+    "exceptions.host_74d716391a86a463": {
+      "sourceHash": "1e9f26b78e1ea7d752d2b81b46154590962269eb7b85c359a928c8f92280c2f3",
+      "message": "guest.macos.26的New-GuestVM.ps1只能在macOS上运行（需要Apple Virtualization）。"
+    },
+    "exceptions.host_75249e3feb95694e": {
+      "sourceHash": "da57fa3a02bd65483ec47a67a4fedff8a05c0e78bfcc1bab2e53b14b2fe8e13b",
+      "message": "此脚本适用于 macOS UTM。请在当前平台上运行 framework/host/<type>/Sync-HostConfiguration.ps1。"
+    },
+    "exceptions.host_76bccb579d55bc73": {
+      "sourceHash": "30d2b77d0f9fcde43190970908e9a1d917a9ad24fac09f7a8f530d539f7db379",
+      "message": "Get-VMName：utmctl未响应，UTM.app未响应Apple事件。请退出并重新启动UTM.app（或重新启动appleeventsd），然后重试；在其响应之前，无法枚举此处的任何项目。"
+    },
+    "exceptions.host_78d93fd740dd1ed5": {
+      "sourceHash": "604c405a829424764fd5c3e7e08cb98eef1c804c39bf4827668372d826c3a32b",
+      "message": "下载失败：{message}"
+    },
+    "exceptions.host_7c4b552da601ab61": {
+      "sourceHash": "c3629c0786da3cdc9a20f58282fe2f3087c4a83b52af6615e01b69d9829aec4a",
+      "message": "Get-VMName：utmctl无法连接到UTM。请先启动UTM.app并通过图形界面登录用户，再从已获准自动化控制pwsh的终端会话中运行。输出：\n{text}"
+    },
+    "exceptions.host_7e0c1c27f76157e5": {
+      "sourceHash": "112e022027633bbdb731e5a068188fe682ef66d53f7384f7d2a57599c96df2f6",
+      "message": "此脚本适用于 Windows Hyper-V。请在当前平台上运行 framework/host/<type>/Sync-HostConfiguration.ps1。"
+    },
+    "exceptions.host_81fb05f8b6924bce": {
+      "sourceHash": "457845600b51feb3910de5ea8d472acc80b012181cc3e57d9fe6abcd1b9db090",
+      "message": "Get-VMName：在PATH中找不到utmctl；无法枚举UTM虚拟机。"
+    },
+    "exceptions.host_870df3a8573355af": {
+      "sourceHash": "cebb889ed996e9779aa9a9e332c1e0d4bd2726d647b299a21f6b4816e59b271b",
+      "message": "下载失败：找不到文件。"
+    },
+    "exceptions.host_8829c3d9ffaef2dd": {
+      "sourceHash": "bae8cfa69884986ee3619aef50c5e6df102d05fc1203771705e070a912e2b0ec",
+      "message": "Enable-TestAutomation.ps1（framework/host/ubuntu.kvm）只能在Linux上运行。"
+    },
+    "exceptions.host_88d0b2dc03ee17c2": {
+      "sourceHash": "871bf971d150f7d3e8050f788d91a831c498002b7e8554c90c9366e2e17937d7",
+      "message": "virtio-win.iso下载在尝试{attempts}/{maxAttempts}次后失败[lastExit={lastExit}]：{detail}\n  最后一次尝试的输出：\n    {tail}\n  各次尝试的完整日志：{dlLog}"
+    },
+    "exceptions.host_88e5a12c10f16189": {
+      "sourceHash": "50e33460233714b831f19826feace1907a6326bb88ca618502928f55648ca294",
+      "message": "下载的文件异常小（< 1 GB）。它可能不是有效的ISO。"
+    },
+    "exceptions.host_8c0479442a041d98": {
+      "sourceHash": "6fb143800be93d23dd53b2dec0e0c74a225e811470f401812ebf02e9d5698792",
+      "message": "Disable-TestAutomation.ps1（framework/host/windows.hyper-v）只能在Windows上运行。"
+    },
+    "exceptions.host_ffd2efb19a40de43": {
+      "sourceHash": "b8d34c1b5d9629e75bdce1ec4eba4f81c46153b47295e77b80da7bedc649c9fa",
+      "message": "Enable-TestAutomation.ps1（framework/host/windows.hyper-v）只能在Windows上运行。"
+    },
+    "exceptions.host_8d770e16b147abe9": {
+      "sourceHash": "e0d37ac7c9c58ab66dc91e18ce96ca4a96e1f5f7f3abba812f6ff6f45189edab",
+      "message": "此宿主机上没有gsettings"
+    },
+    "exceptions.host_8fa181c2fe215cd1": {
+      "sourceHash": "43fc585228a7186322f40703a6c9772979fb03165d3ac90fb14d772769395bb7",
+      "message": "配置的语言“{languageRaw}”无效。"
+    },
+    "exceptions.host_9174df31c5ee6350": {
+      "sourceHash": "895ebf70389abfbaffca9aaddf974b5d48856949f747865d298895f41eab375b",
+      "message": "执行virsh destroy + undefine后，“{vmName}”仍有定义；已在重新创建前中止。\ndominfo：\n{dominfo}"
+    },
+    "exceptions.host_9a18fc9562c73b34": {
+      "sourceHash": "21fe9f8f3211ae1b9df2287525e7a136b5beeb0c5ecfbda0cd0440f270a5ff36",
+      "message": "无法自动检测当前使用的macOS网络服务。请传入-NetworkService 'Wi-Fi'（或当前使用的服务名称）。"
+    },
+    "exceptions.host_9a7684fc14fabdb7": {
+      "sourceHash": "485b36ef548eb585abad51898bba68aeb36d3e9d9d5e4feeea50551410459ca4",
+      "message": "pmset {flag} {key} {v}失败（退出码{exitCode}）：{output}"
+    },
+    "exceptions.host_9aec44ead873e6bc": {
+      "sourceHash": "4174e4a5ac607d65f0e5a22b14133647840da0de5f2675c2d526553b5e717d5e",
+      "message": "genisoimage（autounattend）失败（退出码{lastExitCode}）"
+    },
+    "exceptions.host_9bbc5dc302229fc3": {
+      "sourceHash": "520b4312b6332c432c7632fd4515d627e063aaa74835b694dff0c933da2a4c6c",
+      "message": "{isoFileName}的映像校验和验证失败（请参阅上方提示）：下载文件的校验和不匹配或无法验证。已删除下载文件并中止；请在能够获取发布者的校验和后重新运行。"
+    },
+    "exceptions.host_9e5168a03fb971f1": {
+      "sourceHash": "778f9debdf9535d83bd978aaf6666eb1d1cb830148400c820d200b704fab92eb",
+      "message": "pmset -a {key} {absentValue}失败（退出码{exitCode}）：{output}"
+    },
+    "exceptions.host_9e776665909b3868": {
+      "sourceHash": "8f51d38095fad65f68b1a152b7c1c7210cf2a2e8b4a942c178681e778bbd0d5b",
+      "message": "无法读取Hyper-V的VirtualHardDiskPath：Get-VMHost失败。可能未安装Hyper-V，或此会话未以管理员权限运行。"
+    },
+    "exceptions.host_a64eb0bfe41b92f6": {
+      "sourceHash": "2a3466df0bc18c56a09cc29bfe1e43fed5d502b01f870b6b9d18fa7c94494f0d",
+      "message": "此宿主机上没有Windows时间服务"
+    },
+    "exceptions.host_a6a18006853361cb": {
+      "sourceHash": "b74707ecc45a9d988ec5afc9a1d9323407f8e508d06426fb5f10a7cd39fdb8ec",
+      "message": "Get-VMName：virsh无法枚举域（请检查libvirtd是否正在运行，以及此shell是否具有libvirt组权限）：{join}"
+    },
+    "exceptions.host_a937232a82280ebc": {
+      "sourceHash": "8ea2fc8a62918e8c298885a17e84cbed65fe4eefed10db174ed3d23969a5a86f",
+      "message": "下载在{tmp}生成了空文件"
+    },
+    "exceptions.host_b0946878b754a138": {
+      "sourceHash": "1f76ce020578195086efe62c88e6aedd5851fc1bc263f2510c3502c48a7169b9",
+      "message": "{checksumUrl}的SHA256SUMS GPG签名无效"
+    },
+    "exceptions.host_b1cc462acbad03b8": {
+      "sourceHash": "f08e45533f2013590017afba6ac4e0c69e7ebaae867a6ea581dc6f6050e5fb36",
+      "message": "timedatectl set-ntp {onOff}失败：{output}"
+    },
+    "exceptions.host_b719fe2e9aee1899": {
+      "sourceHash": "450a86cbaff5156eb52ac6a0431858bc03b1d5d51326568e95905a5c60fbda09",
+      "message": "sysadminctl -screenLock {target}需要账户密码：{output}。请手动运行：{target2}"
+    },
+    "exceptions.host_ba52b7b4134e8e12": {
+      "sourceHash": "097884a54752f62f83184605545a6bb291dd86f8d10f4056272875cfbfaaabf4",
+      "message": "在以下路径找不到Oscdimg.exe：{oscdimgPath}。请安装Windows ADK的“部署工具”功能（winget install --id Microsoft.WindowsADK），然后重新运行。如果ADK安装在其他位置，请将host\\windows.hyper-v\\modules\\Yuruna.Host.psm1中的$script:OscdimgToolsRoot指向其'Deployment Tools'目录。"
+    },
+    "exceptions.host_bf69280290368131": {
+      "sourceHash": "6da95cbca880b1168ebd80a7d1cd093aa49ac18e58ba56967c839e7dbd913de9",
+      "message": "Disable-TestAutomation.ps1（framework/host/macos.utm）只能在macOS上运行。"
+    },
+    "exceptions.host_c3577106b0f799eb": {
+      "sourceHash": "3337280add05edeb2d7991c24b8f22498615434552b4cd976f5998bf5f70b8f9",
+      "message": "pmset -a {key} {v}失败（退出码{exitCode}）：{output}"
+    },
+    "exceptions.host_c499e6600386ccd3": {
+      "sourceHash": "58635425680ed0615867dbed9b778ee7ed24998e7785b5048aaad6eec6efe619",
+      "message": "捕获的状态“{text}”未指定要恢复的时间间隔"
+    },
+    "exceptions.host_d35eaa0aac5124a8": {
+      "sourceHash": "c39afc2d927839f91a0e44284f19deefa9255d4dfb647c640eb4f726126ef233",
+      "message": "下载的文件过小（{spiceSize}字节）。它可能不是有效的ISO。"
+    },
+    "exceptions.host_d43d0cab95add9be": {
+      "sourceHash": "0746456c4723a79f7e9ae4f2e10e5995ee068ec1e732e5b0f2602835e9a64293",
+      "message": "无法验证“{vmName}”是否已移除：virsh list失败：{join}"
+    },
+    "exceptions.host_dd6d74db4a58cc9d": {
+      "sourceHash": "1ed4c6e86d1832cb333cb47f9af1c1030e466d5ab764e500e0355fcb5d680a59",
+      "message": "Fido.ps1哈希值不匹配（固定版本v1.72）：预期为{fidoSha256}，实际为{fidoActual}"
+    },
+    "exceptions.host_de8cc2205b118bfb": {
+      "sourceHash": "982994705c1d2e0b8a953769e3b645800e805a1d0ca9d3265c091dafae07f80e",
+      "message": "Get-VMName：无法枚举Hyper-V虚拟机（请检查此会话是否以管理员权限运行，以及Hyper-V服务是否正在运行）：{message}"
+    },
+    "exceptions.host_df96b1b9a83640ad": {
+      "sourceHash": "9f9a3ae472dc408c17222b0b7bf7c9048f262cdecb3e90c963357e14b6c43f5b",
+      "message": "{destPath}的映像校验和不匹配（预期为{expected}，实际为{actual}）"
+    },
+    "exceptions.host_e9ae1d4da44d99f5": {
+      "sourceHash": "689dd94088e482dd9f43a0c5dc98d3a185942073951bc044f591f39528de87b1",
+      "message": "systemctl disable --now {unit}失败：{output}"
+    },
+    "exceptions.host_ede3d2a333ea0452": {
+      "sourceHash": "97f802c8d375e639beb4479a68dd438cf8ecf65b80de8efe735a266e2169b326",
+      "message": "Test-UtmVMRegistered：无法确定“{vmName}”的注册状态（客户端缺失、探测被拒绝、超时或响应无法识别）。请直接调用Get-UtmVMRegistrationState以显式处理'Unknown'，不要将其视为未注册。"
+    },
+    "exceptions.host_ee375a40b48f886b": {
+      "sourceHash": "1b939d39c7470b234599d204e7ff387bc80f6efc3afca8ba3c52db505185b7cb",
+      "message": "gsettings set {schema} {key} '{v}'失败（退出码{lastExitCode}）"
+    },
+    "exceptions.host_fec98f88ac3a6a73": {
+      "sourceHash": "9eb7e84cd4fd788fe6c64fff95f290cc0a6c833d1c390a198a19625b30361a00",
+      "message": "extension-service基础映像不支持此架构：{machine}"
+    },
+    "exceptions.host_repair_auth_authority_incomplete": {
+      "sourceHash": "c21dc10e0155380aeeab9462ff8985f57be28e5a9b28c422d4a79749ee2fb401",
+      "message": "已写入{path}，但未写入{pendingPath}（{detail}）；请运行-NewAuthority -Rotate以重新写入这两个文件。"
+    },
+    "exceptions.host_repair_auth_authority_missing": {
+      "sourceHash": "9df54aa2ac347f296f3ee5869bb73aadbc152f77908b7abc3c693c1165e49312",
+      "message": "在{path}下找不到修复签名机构；请先使用-NewAuthority创建。"
+    },
+    "exceptions.host_repair_auth_host_id_mismatch": {
+      "sourceHash": "ca1c0ada97c28209977e070861e456467f968f6f64bf9094750e9c937b9d8bf9",
+      "message": "修复验证密钥是为宿主机{keyHostId}签发的，但此宿主机为{hostID}；请改为导出适用于此宿主机的密钥。"
+    },
+    "exceptions.host_repair_auth_host_id_unavailable": {
+      "sourceHash": "92dbb3540d806246e357f54eecec5ddda65f7cc989b9cd42821e4708eb016999",
+      "message": "此宿主机尚无宿主机ID（缺少{path}）；请启动一次运行器以生成host.uuid，然后重试。",
+      "origin": "machine"
+    },
+    "exceptions.host_repair_auth_invalid_claim": {
+      "sourceHash": "b22f0bf51304cb423554fb3ff3b7857d5ad39aec2d89693e929b793d95d98e20",
+      "message": "修复证明字段{field}无效。"
+    },
+    "exceptions.host_repair_auth_key_malformed": {
+      "sourceHash": "7dce9a209aef5c281daf4be20d697818bff00f11ac8c3b0c1b3f75d8c96e9613",
+      "message": "{path}不是修复签名机构或修复验证密钥文件（应仅包含以{prefix}开头的一行）。"
+    },
+    "exceptions.host_repair_auth_key_permissions_open": {
+      "sourceHash": "b0babc09f32c69818ef068508acdb957377e596382c092d61f461bb10a4d4223",
+      "message": "其他用户可以读取{path}；请将其权限限制为仅所有者可访问（chmod 600），然后重试。"
+    },
+    "exceptions.host_repair_auth_key_unusable": {
+      "sourceHash": "4b28044de88a79a69fd94306a347920b4b994b2e2a5c2d02d32c9d4bc9f17183",
+      "message": "无法使用修复签名机构或修复验证密钥文件{path}（{reason}）。"
+    },
+    "exceptions.host_repair_auth_key_write_failed": {
+      "sourceHash": "3910a7901598eb6a42ac0ead7d498914000a704f07dacdb8d06dfa446b6d41aa",
+      "message": "无法以仅所有者可访问的权限写入{path}（{detail}）。"
+    },
+    "exceptions.host_repair_auth_private_root_unavailable": {
+      "sourceHash": "ed9e8324be114f245b6abda9885380d07e80e4bda10f7c189e9031e966d51a0c",
+      "message": "无法保护私有状态根目录（{reason}）；未写入修复密钥材料。"
+    },
+    "exceptions.host_update_auth_signing_key_unusable": {
+      "sourceHash": "a2f345c91d82b5270281b75035c867281a2eb59a9c19eb02fd63b0a553163a7f",
+      "origin": "machine",
+      "message": "无法使用宿主机更新签名密钥{path}（{reason}）；请使用-NewUpdateSigningKey创建一个。"
+    },
+    "exceptions.host_update_auth_url_invalid": {
+      "sourceHash": "44c3c927136c7d1a48851ed90d876d28a6a5ad8d9ee3f8d459ebddf6e5167f7d",
+      "origin": "machine",
+      "message": "{url}不是pool-control地址：请提供不超过256字节、不含用户名、查询或片段的绝对http或https URL。"
+    },
+    "exceptions.host_update_auth_public_key_invalid": {
+      "sourceHash": "960b472e034fbb9ca1a9e33fa749938b60aa95ed7dd7795ca24a62f439d26b44",
+      "origin": "machine",
+      "message": "pool-control公钥必须是-NewUpdateSigningKey输出的那一行yupk1，且包含至少3072位的RSA密钥。"
+    },
+    "exceptions.host_repair_relaunch_parameter_unsupported": {
+      "sourceHash": "378551488cb52726d2633d07e589a663f0ee7cb050ad93dd7b361826dfc02c07",
+      "message": "参数{name}的类型为{type}，无法在以libvirt组权限重新启动时传递。"
+    },
+    "exceptions.host_repair_worker_argument_invalid": {
+      "sourceHash": "34b4fe6fc4d7abe669ed7664fb1fe16e90d8fb1f3517820197d39d8be04ad51d",
+      "message": "宿主机修复工作进程的参数{name}与入口脚本的参数不匹配；拒绝启动入口点无法接受的工作进程。"
+    },
+    "exceptions.host_utm_sudo_requires_noninteractive": {
+      "sourceHash": "bfa82e3f73f5021a64cf82a08c0a1c02c990eddcedd8cb4897bc4c3b29b54f65",
+      "message": "Invoke-UtmHostTool：调用sudo时必须将-n作为第一个参数，以确保其绝不等待密码输入。"
+    },
+    "exceptions.host_utmctl_kill_requires_stop": {
+      "sourceHash": "bac52aa24b1f8ee1e8e45858a0826a60d2a1dab2e045f71490a07f04cca6c2e9",
+      "message": "Invoke-UtmctlLifecycle：-Kill仅适用于stop动词，不适用于“{verb}”。"
+    },
+    "exceptions.runner_037f5a478339db90": {
+      "sourceHash": "7cf8ec2ff6403928bf881f60da0f9c3bdcdce70bc11ebe96a2a9437a6770cec4",
+      "message": "运行器配置中没有'sequences'条目：{path}"
+    },
+    "exceptions.runner_054c6e454d434969": {
+      "sourceHash": "cd820edc4e83db89b32891cfeadc9c7c878eba57396e7c3c4e55268eb581c7fb",
+      "message": "快照源路径必须为相对于框架检出目录的非空路径。"
+    },
+    "exceptions.runner_073ccaf1b0a8e98d": {
+      "sourceHash": "0e6b3fa8b057d7136bd299996a8da55cd2a59a7c886dbd2df1272677756929ee",
+      "message": "Tesseract TSV模式失败，退出码为{exitCode}。\n{errMsg}"
+    },
+    "exceptions.runner_0ace35c12511a385": {
+      "sourceHash": "6866768388d849a9aa31615b370bc7623d1935bc5ff7bcab46e42aa0b91933fe",
+      "message": "New-YurunaConfigServerCertificate：-WhatIf未允许签发，且服务器叶证书尚不存在。"
+    },
+    "exceptions.runner_0c36e11e9915d052": {
+      "sourceHash": "4465887508264ebd85048f29fa64600572602401ca3f051ac0a362e943691568",
+      "message": "在macOS上，“{name}”的存储密码不能以'-'开头（sysadminctl会将其解析为选项）。请在实验室保管库中更改密码，然后重新运行。"
+    },
+    "exceptions.runner_0d9384b17d6408a3": {
+      "sourceHash": "32ccf389077fc2aa80b878287eda73d31dab9df67ef6b5e392cb1f5031338653",
+      "message": "Vision OCR失败：{errMsg}"
+    },
+    "exceptions.runner_0f52ca7e110a77a5": {
+      "sourceHash": "a111ce6ea3d61b98b2cbbc51a01dc704f9bc240487af59e248537b38bf06ec77",
+      "message": "无法保护SSH私钥“{sshKeyPath}”：chmod退出码为{lastExitCode}（{join}）"
+    },
+    "exceptions.runner_1365372513779503": {
+      "sourceHash": "84d8f75622e7fb4e49e2f26fb84c590b6ac8d24d82945711aa7da48e58b2ea1d",
+      "message": "Get-ConfigurationServiceCADirectory：无法解析运行时目录（请设置$env:{setting}或导入Test.YurunaDirectory）。",
+      "origin": "machine"
+    },
+    "exceptions.runner_140e410616042231": {
+      "sourceHash": "e674b3c77e4ac9d6708a2d3c67fd2fe6a35f285afacc1a81e5d89f35882e1dbf",
+      "message": "Write-YurunaStateFileJson对{currentActionFile}返回false"
+    },
+    "exceptions.runner_171dd62b87249d01": {
+      "sourceHash": "98d5adc92939916e2b04d40b4fa6ca37f404868900cbb94bcb0fcc676ab3e57e",
+      "message": "无法写入hosts文件别名“{n}”（sudo pwsh退出码为{exitCode}）：{output}\n如果该输出指出缺少.NET运行时，则此宿主机的PowerShell是Homebrew配方构建版本，无法在精简的环境中启动。请执行一次全局修复：\n  {command}\n然后重新运行此脚本；它具有幂等性，会收敛到目标状态。"
+    },
+    "exceptions.runner_187b34999bcb56f2": {
+      "sourceHash": "fab4abc5e6fd82438b6fa4eb9e316eda985813d403601ae259546f71e37b03eb",
+      "message": "在{innerScript}找不到Invoke-InnerRunner.ps1",
+      "origin": "machine"
+    },
+    "exceptions.runner_192d44cf22fa5b5c": {
+      "sourceHash": "c71b4fe405a6e9ddbb9a8515aaf52a9d4663aa790017d2fd9f67e6b128f55340",
+      "message": "配置根节点不是映射：{resolved}"
+    },
+    "exceptions.runner_21cd8bca74cb4370": {
+      "sourceHash": "abb5a6e57c45fbd8f319cb43f1b3253fb144c0c8a8f00a8dbf36657a7740add9",
+      "message": "{p}中的片段“{key}”不是步骤列表。"
+    },
+    "exceptions.runner_2316b2b4214772a1": {
+      "sourceHash": "722bbc03b07bb3e606752adbd53a28f7f025395ba8138ee495f1ab0da3b62c87",
+      "message": "Get-GuestRunWrapperCommand：在“{runSupervisorPath}”缺少运行监督程序。"
+    },
+    "exceptions.runner_23c851299b3a4f8f": {
+      "sourceHash": "a3ba260cc7d9f1812aef830e0fdcbbd88cb137a294a5cc771ff7e3e0f4098c86",
+      "message": "生成的ACL没有访问规则"
+    },
+    "exceptions.runner_249290e3cb220e63": {
+      "sourceHash": "d6650759b0bb84990a2874eda19dc947a9d997af6940dcc191a3370721301915",
+      "message": "生成的所有者SID为{ownerValue}，预期为{value}"
+    },
+    "exceptions.runner_2736bc206a47f22d": {
+      "sourceHash": "4b61a1be88a4ff427b65dd7c96917e77cda2de630ad7b86f61a775184eeb96e4",
+      "message": "git fetch在尝试{attempt}次、耗时{elapsed}s后失败（退出码{exitCode}，上限为{maxTotalSeconds}s）。"
+    },
+    "exceptions.runner_2751aa86523ed820": {
+      "sourceHash": "fbb92ca67dae9d70ce82cb97c99fca68c579bad5c6222ef2608713b474c1c5bf",
+      "message": "无法移除过期的托管基线。"
+    },
+    "exceptions.runner_28b94cd32cbaf4b1": {
+      "sourceHash": "556d525e819e8255a5de94ffcee35e94e2213c7626393bd3a49bac48959b9ac6",
+      "message": "找不到配置文件：{path}"
+    },
+    "exceptions.runner_2b1a4abe77bcd371": {
+      "sourceHash": "39feadfc6ec6d43efe80abdd1ebc0cf0b549deb8f4455a3a302c5f390fb551f5",
+      "message": "caching-proxy-service返回status={statusCode} length={rawContentLength}",
+      "origin": "machine"
+    },
+    "exceptions.runner_2e7c522081d7df58": {
+      "sourceHash": "98f49ab55eb89365ea0449199499dce4b96c38a1589aa0936646a839653c5edd",
+      "message": "宿主机I/O操作“{action}”在“{hostPlatform}”上不可用（可用操作：{known}）。"
+    },
+    "exceptions.runner_30370fb77a74bcc8": {
+      "sourceHash": "d57888a6620b26a4e9bece1807a151138089fee85f44fd3270471051b37f3b6e",
+      "message": "OCR提供程序“{name}”未注册。"
+    },
+    "exceptions.runner_3045e8dd4d3523e0": {
+      "sourceHash": "5f25c923254dba16e9c0bb7d2ab4cde8eb1b3ef5aceffa30973804740d627419",
+      "message": "找不到区域“{area}”中名为“{n}”的扩展模块：{path}"
+    },
+    "exceptions.runner_31cfbd18727596c9": {
+      "sourceHash": "9f6e9776723859b5bb043f8ef84e2b8372de23aa01537875ede9f83e59fcf843",
+      "message": "GUI命令验证行超出了可键入字符数的限制。"
+    },
+    "exceptions.runner_3f7582b4c254198f": {
+      "sourceHash": "0fcd24717cc5504edff32cbbba22f8b7ebc77e68d854d1065d94b2c1290f4818",
+      "message": "不支持此操作系统。New-LocalLabStorage支持Windows、macOS和Ubuntu。"
+    },
+    "exceptions.runner_3f7ce7bf346e3755": {
+      "sourceHash": "56b37c00f87d528883014ec7a27555c1a388c4d2b7d87da090dd187f163a2991",
+      "message": "未安装mount.cifs辅助程序，因此'mount -t cifs'无法在此宿主机上运行（会报错“未知的文件系统类型'cifs'”）。请安装：{command}",
+      "origin": "machine"
+    },
+    "exceptions.runner_44419ed3590574a4": {
+      "sourceHash": "3333bffee8b8e205f79638064940e14230af2a3ba6fd32569fd3a62af10ed530",
+      "message": "操作“{name}”未注册Handler脚本块。",
+      "origin": "machine"
+    },
+    "exceptions.runner_4600bf42e8f5c6cb": {
+      "sourceHash": "bf3f465dfe906c730db278ca5973c0b7a3c813f29f5bf6f0dfc80ce109ed0faf",
+      "message": "未加载区域“{area}”的扩展模块（已在Get-Module中查找{modPath}）。"
+    },
+    "exceptions.runner_486dd5400df4805b": {
+      "sourceHash": "74088c6feb89e70854094a504ee61fe4ff4a0b1c7bb9ddb67bd59c443d3f0b4f",
+      "message": "访问规则继承仍处于启用状态"
+    },
+    "exceptions.runner_4a5aa2a294fb3299": {
+      "sourceHash": "d660ab17f700de3ffcad9b0288c732f90b718d2f97e9918f22d233d530b74d73",
+      "message": "SID {value}存在非预期的访问规则"
+    },
+    "exceptions.runner_4ebab78c20241f2d": {
+      "sourceHash": "f523de37e58348992f8d43a6cd3df8682e97aef34a8bf3eabcdfc41b36ac7c5d",
+      "message": "读取序列文件需要powershell-yaml。请使用以下命令安装：{command}"
+    },
+    "exceptions.runner_4fc4598b71d43c23": {
+      "sourceHash": "14f68c21c38ccb58b0f2f167fcb6d719312d4d0b82d3654d00d63ae5da9e467c",
+      "message": "无法保护SSH私钥“{path}”：{message}"
+    },
+    "exceptions.runner_511c60ef5e84a2bf": {
+      "sourceHash": "f26269c5be346df6e62c5407fb51984036bff47ff85a728701f961dad04946d3",
+      "message": "Samba拒绝了生成的配置；共享未激活：{output}"
+    },
+    "exceptions.runner_58320111b08e6feb": {
+      "sourceHash": "27e35a2a4c62942150b09ab0b285392a8f0e92f2f9d21133ce67a7d20445c6bd",
+      "message": "Initialize-ConfigurationServiceCA：-WhatIf拒绝了生成操作，且CA尚不存在。"
+    },
+    "exceptions.runner_62eaa799b46f377c": {
+      "sourceHash": "be8648b9ef79ad4b133ab0dde80e5071aaa156fefd0646d42e9cfca4ff4e4f82",
+      "message": "未找到{hostPlatform}的Yuruna.Host.psm1（已检查{modulePath}）。无法调度宿主机操作。"
+    },
+    "exceptions.runner_6305b986d1a90039": {
+      "sourceHash": "fa0e51b7042803e93a72fa3e254309b87f6a95f1fae4d5775d72b6aa304530fa",
+      "message": "caching-proxy-service的CA不是有效的X509 PEM",
+      "origin": "machine"
+    },
+    "exceptions.runner_636858bd74711c9e": {
+      "sourceHash": "d5a5a417aaca9fbe7d198f0f5b2ab9065de95150a454fa38301406d2039cdfd2",
+      "message": "无法使用空口令加载新生成的密钥。ssh-keygen输出：{string}"
+    },
+    "exceptions.runner_6b875a73f815e66a": {
+      "sourceHash": "b5ad57903ac781c3a9d9d03091442dc534243deee9fb19686210f9dfa4e8e651",
+      "message": "当前Windows账户没有SID"
+    },
+    "exceptions.runner_6c293b52d562e7c0": {
+      "sourceHash": "8831ae5919f71e9f7f91e9c96e67ed4f351c0363d5f7f116ae0e2f5227aa977b",
+      "message": "未找到序列文件：{sequenceName}\n已搜索（无匹配项）：\n{list}"
+    },
+    "exceptions.runner_6f99aa1ba9ef5572": {
+      "sourceHash": "6d8490762b465edb0f5283444b163d148215beb9b7df47846f5d6eb67fe7cfee",
+      "message": "callExtension：“method”必须为“area.Method”（实际为“{methodFqn}”）。"
+    },
+    "exceptions.runner_7387b2930b7001c9": {
+      "sourceHash": "3594a3f57aecf4cac578833caaf80ab4889e363687cf3a20f2c59edc6f3f8c03",
+      "message": "对凭据文件执行chmod 600失败（rc={lastExitCode}）"
+    },
+    "exceptions.runner_7b768110a092cc93": {
+      "sourceHash": "8fea64ff2479e73f47157731be8403deddc91e70d3e951520d1da39ab4608fc6",
+      "message": "在扁平的test/文件夹下找到{count}个名为“{fileName}”的项目序列文件：\n{list}\n请仅保留一个，以便规划器解析到唯一的序列文件。"
+    },
+    "exceptions.runner_7f5f244997a1c718": {
+      "sourceHash": "bd5e33f79eca8cc1ec010fbdc7c8a9bca1a0f5d26b1ac63fbb64521d20dd502f",
+      "message": "Get-GuestRunWrapperCommand：标记“{token}”必须匹配^[A-Za-z0-9._-]+$，因为它会被插入到shell命令行中。"
+    },
+    "exceptions.runner_870490a8a4454890": {
+      "sourceHash": "660ceb8bd45956d53c1cf75db2aaf92ee0902b5fe72e4ddeef017136cb3175de",
+      "message": "在片段“{name}”处检测到循环引用（引用来源为{seqPath}）。"
+    },
+    "exceptions.runner_8ab33e8dd3c14ea8": {
+      "sourceHash": "ad7cbd4d1b14eaa0d3b097d4d8108c0777c0fedddda37e7330cdca7d72f2e0ca",
+      "message": "WinRT OCR未读取到文本，并报告：{errText}"
+    },
+    "exceptions.runner_92362a2623a29d74": {
+      "sourceHash": "d5cfe734d4d3229d6e244f7c371d697d17af83d8f61caf9aaa2cba223660f3bc",
+      "message": "在PATH中未找到ssh-keygen。请安装OpenSSH客户端。"
+    },
+    "exceptions.runner_956bc257626cca2e": {
+      "sourceHash": "513aeb0c2b672231511f2bbf7db9053b36ebc5e6fe5301b68a8f6388e1d067c7",
+      "message": "SID {value}的访问规则未授予FullControl权限"
+    },
+    "exceptions.runner_9b97bf35e35de969": {
+      "sourceHash": "e3cb73faaa3283d1a878450f5d580f30a56e1ae3f4e118a05e32b88d3ba40ebe",
+      "message": "快照的maxAgeHours必须为有限正数。"
+    },
+    "exceptions.runner_9d8762f2b5ff27c7": {
+      "sourceHash": "b0cc81b6ee473dc4aa35636a38768424faffde319f1bf30b8ddc998f2edd9314",
+      "message": "New-SmbMapping在{poolStorageMountTimeoutSeconds}s后超时"
+    },
+    "exceptions.runner_9d91512a828389cf": {
+      "sourceHash": "48f5026a935c571065ea08a4356f18612f765b223e62b8cf1a468d0688ca014a",
+      "message": "此宿主机上已存在名为“{shareName}”的SMB共享，它指向“{path}”，而非“{folderPath}”。请删除或重命名该共享，然后重新运行。"
+    },
+    "exceptions.runner_9fe3c4a46ba0668d": {
+      "sourceHash": "a4e1efb97b9e9226453f93d687a0fec3e47c636a2290aa0ed2454269633149f2",
+      "message": "git pull --ff-only失败（退出代码{exitCode}）：{output}"
+    },
+    "exceptions.runner_a01e6215c9b21e74": {
+      "sourceHash": "7878ab7b8555acdf18e7258a4dce9625294517991671b8259baf935970599579",
+      "message": "未找到{seqPath}引用的片段“{name}”。可用片段：{available}。"
+    },
+    "exceptions.runner_a038a1eea843a737": {
+      "sourceHash": "543f9b721212eb6a28a9ad93e4642325aab288072d71c766bc16fe91d282480b",
+      "message": "快照策略要求至少有一个源文件。"
+    },
+    "exceptions.runner_a36f9aee4f868c72": {
+      "sourceHash": "b96018cc2709f93eca23326d9fdec8d3530f0460c76a7289057bcfa31c78618c",
+      "message": "未找到扩展区域目录：{dir}"
+    },
+    "exceptions.runner_a4fb11bebe1b1114": {
+      "sourceHash": "ed2c8e559ce837128e2b57e9bdec235a60234dec4c9947f2a7c54ab0ba1c0665",
+      "origin": "machine",
+      "message": "向“{path}”推送初始数据失败（退出代码{lastExitCode}）。{detail}"
+    },
+    "exceptions.runner_a6e757fc71fd4874": {
+      "sourceHash": "995ea2f88641eb3c1ec3cf5a0ad6e8e4522baf38a4d5469e95ae2422929c1eb0",
+      "message": "Tesseract失败，退出代码为{exitCode}。\n{errMsg}"
+    },
+    "exceptions.runner_aebd04afebf25aaf": {
+      "sourceHash": "436e2b6390eae91443298cd8b0755e636c0f07f98cd146d26291d796ea51ca9a",
+      "message": "WinRT OCR失败（退出代码{exitCode}）：{detail}"
+    },
+    "exceptions.runner_b6abddc95da1d271": {
+      "sourceHash": "f7db9060d88738d769f7ae9e01d895d5de17084e96b826a527797019b6febd2c",
+      "message": "未找到运行器配置：{path}（请设置test.config.yml中的repositories.projectUrl，或将文件放在<repo>/data/work/project/test/下）"
+    },
+    "exceptions.runner_b8accd7ac3900ef3": {
+      "sourceHash": "add488814abaec1f69e0c01452630bd5367a161e42d1e764e1135be39ff2c21d",
+      "message": "无法启用macOS SMB服务器。请在系统设置 > 通用 > 共享中打开文件共享，然后重新运行。（launchctl enable：{output}；start：{output2}）"
+    },
+    "exceptions.runner_c8d3447d823adc70": {
+      "sourceHash": "6c508dbf05d7f9006e37fe8e22216df3225249a342fbb8934f9092799c8072a4",
+      "message": "{setting}的值“{envVal}”无效。仅允许“Or”和“And”。"
+    },
+    "exceptions.runner_c959d88998b87c80": {
+      "sourceHash": "843881f2fd1a258e14da618f6ed48610bf35a89303bed0b763e324f04a9fb174",
+      "message": "展开序列片段需要powershell-yaml。请使用以下命令安装：{command}"
+    },
+    "exceptions.runner_d0e5e81b3dcaf9c7": {
+      "sourceHash": "e039f96ec8566441ca74cd7e18ef1c0f8364cef673c70ecaae3e41088f7c2491",
+      "message": "ssh-keygen未能在{sshKeyPath}创建密钥"
+    },
+    "exceptions.runner_d3b174912efd30ac": {
+      "sourceHash": "fae890a20237bddb685f0996fbb32065305130254b5319702d8a6ae9f3469ae4",
+      "origin": "machine",
+      "message": "对“{path}”执行git init --bare失败（退出代码{lastExitCode}）。{detail}"
+    },
+    "exceptions.runner_d4288d81f5c5acb3": {
+      "sourceHash": "30fc7823f8cbdf1159d1d319e078d11885dc2fbeb0f7f873ed975119a8620be3",
+      "message": "序列动作“{name}”未注册。"
+    },
+    "exceptions.runner_d65c529aa94bc884": {
+      "sourceHash": "64d3c75e8da014ea0e967592b2846a6f653c4b6dd677a6cd8de48f6953a46bb0",
+      "message": "扩展“{extensionName}”（从{modPath}加载）未导出“{method}”（也已尝试“{hyphenated}”）。"
+    },
+    "exceptions.runner_d661d09f953abb27": {
+      "sourceHash": "ce83c0b5dbda7e4e1313bc41bf080faa66656f2968891cf7af7ac1999759a5eb",
+      "message": "{path}中存在YAML解析错误：{message}"
+    },
+    "exceptions.runner_d6c2daddc3ec9502": {
+      "sourceHash": "64001d9bb1fe9829a1a28411b658987c16ebfc7377637137fc183b092b9607cd",
+      "message": "{seqPath}中的片段展开深度超过25（存在循环或异常嵌套）。"
+    },
+    "exceptions.runner_d72dd7b3536de5e5": {
+      "sourceHash": "9d7395849596e8f4f449868f120406b24974d5b274227e8647c1dacf55ec4c2b",
+      "message": "缺少序列“{topName}”{sourceLabel}\n已搜索（无匹配项）：\n{list}"
+    },
+    "exceptions.runner_e5734bccf5e0076c": {
+      "sourceHash": "63ac0d90b0ee29a260e8e81f7944770bf34950d7d614ade07217fd4c3002034b",
+      "message": "sudo {join}已退出，退出代码为{exitCode}：{output}"
+    },
+    "exceptions.runner_e80a19e94ca9be85": {
+      "sourceHash": "0f0339e70c0d078b75e1eb36929d6ce778cd879596f2da09520626a2c32727f0",
+      "message": "组合生成的虚拟机名称“{vmName}”包含[A-Za-z0-9._-]以外的字符；请修正vmStart.testVMNamePrefix（“{prefix}”），虚拟机名称必须能安全用于shell。"
+    },
+    "exceptions.runner_ea88e75707522b67": {
+      "sourceHash": "8ba92914e6f89f0935eb76afc7ddfb5e3753dea8ab6dcdba0b22f2c5ecb8d0aa",
+      "message": "无法创建挂载点“{localPath}”（sudo -n mkdir rc={exitCode}；对于/mnt等归root所有的挂载点父目录，mkdir和mount均需要免密码sudo）{stdErr}"
+    },
+    "exceptions.runner_f1bde95b1f050137": {
+      "sourceHash": "e43b76baef680a5656ef910f8723346e02c36b553aa8d3e6fdb28523b958ed48",
+      "message": "未找到前置序列：{sequenceName}（由data/work/project/test/test.runner.yml中的条目引用）\n已搜索（无匹配项）：\n{list}"
+    },
+    "exceptions.runner_f3da34207d2a8685": {
+      "sourceHash": "98c4ef77d8a879d263ff046fda8b3824a0a936dd00d0ccdecf63d9b420813743",
+      "message": "快照源模式未匹配到任何文件：{pattern}"
+    },
+    "exceptions.runner_f4ad79f944023fe8": {
+      "sourceHash": "361082163a1753a748e289f8dbe5a97e84bf36bc3e183411ddd79c81de3fd335",
+      "message": "此宿主机上不存在Server（LanmanServer）服务；无法启用SMB共享。"
+    },
+    "exceptions.runner_f68eed0750b170ae": {
+      "sourceHash": "2bfe23b85f6f1db6c47ac7126a23168d15f93db1008609714dba4e90dc9e438e",
+      "message": "片段“{key}”在两个项目库中均有定义：\n    {file}\n    {p}\n请仅保留一个，使引用能够明确解析。"
+    },
+    "exceptions.runner_fc123b0e72bddd90": {
+      "sourceHash": "93ed5815309890373454de6c925a967dbb9b4b307a2e3cea64e44d6b23a4fe48",
+      "message": "{f}中的片段“{key}”不是步骤列表。"
+    },
+    "exceptions.runner_fc93013c47f0dff2": {
+      "sourceHash": "ea5d6354603edcbde44b35cfec83c060eea8d0e012df3c2de54d2bdd5510ee63",
+      "message": "{path}的第{line}行第{col}列存在YAML解析错误：{message}"
+    },
+    "exceptions.runner_libvirt_relaunch_parameter_name_invalid": {
+      "sourceHash": "79daa236399c1fc185becd9a25c908399897d3250fa296606207ecfd4e901761",
+      "message": "Invoke-LibvirtGroupReExecIfNeeded：“{name}”不是有效的参数名，因此无法在通过sg重新启动时转发。"
+    },
+    "exceptions.runner_libvirt_relaunch_parameter_unsupported": {
+      "sourceHash": "46ed7a71b0cf41034ea5836fd1634f209a1fdaf249e2be04617294a8883b82ec",
+      "message": "Invoke-LibvirtGroupReExecIfNeeded：参数“{name}”的值类型为“{valueType}”，无法在通过sg重新启动时转发；请仅传入字符串、数字、开关、布尔值和字符串数组。"
+    },
+    "exceptions.setup_service_vm_preserved": {
+      "sourceHash": "8b5afd206b605e4d7b201d96bd15c4d39c84b72fda2f1c4bd01d4099aab834da",
+      "message": "{service}：由于{reason}，已保持原状；未停止、删除或重建任何内容。请解决虚拟机监控程序问题后重新运行，或传入-Rebuild以替换它。"
+    },
+    "exceptions.setup_service_vm_preserved_retry": {
+      "sourceHash": "604da7694c14588affaeb7e32ff9a90e93ddc91c7e7573543102372ae4b2461a",
+      "message": "{service}：由于{reason}，已保持原状；未停止、删除或重建任何内容。请在该情况消除后重新运行，或传入-Rebuild以替换它。"
+    },
+    "exceptions.host_ce186b06237fbe4d": {
+      "sourceHash": "0c9605dae5f3718fe56b1a856a91c6f33f5f154e5226ac9bcff8c4c843945545",
+      "message": "networksetup需要root权限，本次运行无法提示输入密码。启动前，请在承载本次运行的终端中运行'sudo -v'，或为此账户配置/usr/sbin/networksetup的免密码执行规则，位置为/etc/sudoers.d."
+    },
+    "exceptions.runner_40552def8b1fec50": {
+      "sourceHash": "f2f100d050d5624ffc6de5a50edc747eb1c2a0e9acc96af99c73b10d12a0c3ef",
+      "message": "不再支持旧版'{field}:'，请将其重命名为'guestPrerequisites:'。请参阅docs/test-sequences.md（guestPrerequisites/component/workload）。",
+      "origin": "machine"
+    },
+    "exceptions.runner_86e81d4c81406275": {
+      "sourceHash": "8e136744031c9a848c201429b198edb0316bbb351f65c52006888f4bf86a31a4",
+      "message": "mount_smbfs返回码rc={exitCode}{stdErr}"
+    },
+    "exceptions.runner_88fa927a70dd9984": {
+      "sourceHash": "ec354ae3dff79d622ccaac97c22884145d3c561d658b496d8f8c81318767f0cc",
+      "message": "sudo mount -t cifs返回码rc={exitCode}{hint}{detail}"
+    },
+    "exceptions.runner_ae41cdc2535f423f": {
+      "sourceHash": "262b776ee1c75bd3c38ab308ee2ffa76040f11dc7e857fc775791f37ae4f5f89",
+      "message": "客户机序列不得使用顶层'steps:'，请将其操作拆分到'component:'和'workload:'中。请参阅docs/test-sequences.md."
+    },
+    "exceptions.runner_bcfafa04e60d24c8": {
+      "sourceHash": "1d733956f6ea08888c81665e3424819615210388077b812c75b4d9cbaca5a407",
+      "message": "区域“{area}”必须恰好有一个处于活动状态的扩展；{area}.config.yml列出了{count}个：{join}。"
+    },
+    "exceptions.pool_configuration_state_conflict": {
+      "sourceHash": "b0b6f24ce20fa5ec0e594c83667a0848d0962e051111d7a415371201890a3a74",
+      "message": "池 '{poolID}' 声明了相互冲突的 desiredState 和 configuredState 值；选择所需的 configuredState 后，请删除过时的字段。"
+    },
+    "exceptions.pool_configuration_legacy_state": {
+      "sourceHash": "4380288b7081e67b7015b2070133dd920ccf6fed56359ec996776b71cf8d99be",
+      "message": "池 '{poolID}' 在 schemaVersion 4 中使用 desiredState；请使用 configuredState。"
+    },
+    "exceptions.host_signature_could_not_be_checked": {
+      "sourceHash": "a5b4a5dd1a65f6c934554d2a90da3e5b8c3dc4b1f647121bccb85d96559d3957",
+      "message": "无法检查{checksumUrl}的SHA256SUMS GPG签名"
+    },
+    "exceptions.runner_ssh_key_read_only_invalid": {
+      "sourceHash": "1c6bfb74c3c9d4a2bed805fea8e6545b62ce0b02dbeede60898195aabe84fc08",
+      "message": "无法在不修复的情况下读取 '{path}' 处现有的 SSH 密钥对：{reason}"
+    }
+  }
+}

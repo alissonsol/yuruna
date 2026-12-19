@@ -18,13 +18,13 @@ aplica automaticamente as configurações do hospedeiro com `-SkipPoolStorage`;
 as permissões de privacidade e a configuração do armazenamento ainda exigem
 ação do operador. Execute [Invoke-YurunaSetup.ps1](../../../install/Invoke-YurunaSetup.ps1) após a instalação --
 veja **Configuração guiada** abaixo -- ou, apenas para as configurações do
-hospedeiro, `host/<platform>/Enable-TestAutomation.ps1`.
+hospedeiro, `framework/host/<platform>/Enable-TestAutomation.ps1`.
 
 | Hospedeiro | Instalador | Notas de configuração |
 |------|-----------|-------------|
-| macOS UTM | [macos.utm.sh](../../../install/macos.utm.sh) | [macOS UTM ...](../../../host/macos.utm/README.md) |
-| Windows Hyper-V | [Install-YurunaHyperVHost.ps1](../../../install/Install-YurunaHyperVHost.ps1) | [Windows Hyper-V ...](../../../host/windows.hyper-v/README.md) |
-| Ubuntu KVM/libvirt | [ubuntu.kvm.sh](../../../install/ubuntu.kvm.sh) | [Ubuntu KVM/libvirt ...](../../../host/ubuntu.kvm/README.md) |
+| macOS UTM | [macos.utm.sh](../../../install/macos.utm.sh) | [macOS UTM ...](../../../framework/host/macos.utm/README.md) |
+| Windows Hyper-V | [Install-YurunaHyperVHost.ps1](../../../install/Install-YurunaHyperVHost.ps1) | [Windows Hyper-V ...](../../../framework/host/windows.hyper-v/README.md) |
+| Ubuntu KVM/libvirt | [ubuntu.kvm.sh](../../../install/ubuntu.kvm.sh) | [Ubuntu KVM/libvirt ...](../../../framework/host/ubuntu.kvm/README.md) |
 
 <a id="420f54a5-0002"></a>
 
@@ -106,28 +106,30 @@ configuração existente. Sem `-AnswerFile`, entrada ou saída redirecionada ou
 capturada interrompe a execução quando uma pergunta não pode chegar a um
 operador, em vez de selecionar um padrão que ninguém viu.
 
-A configuração orquestra os scripts existentes do repositório. Em hospedeiros
-autônomos e laboratórios, ela configura o armazenamento **antes** das VMs de
-serviço, pois o serviço de stash sai com código 1 sem ele e o
-proxy de cache incorpora essa configuração na inicialização do
-convidado durante sua criação.
+A configuração usa os scripts do repositório.
+Nos hospedeiros autônomos e nos hospedeiros Syzygy, a configuração prepara
+o armazenamento **antes** de iniciar as VMs de serviço.
+Sem armazenamento, o serviço de stash termina com o código 1.
+O proxy de cache usa a configuração de armazenamento ao criar os dados
+de inicialização do convidado.
 
-Reexecutar é seguro: cada etapa detecta o que já está feito e a pula, então
-uma execução interrompida no meio é retomada bastando executá-la de novo.
-No Windows, toda a execução eleva privilégios uma única vez, logo no
-início. Uma execução guiada termina gravando o arquivo de respostas que
-usou, para que a próxima máquina possa ser configurada da mesma forma.
+Se a configuração parar antes da última etapa, execute o comando de novo.
+O script ignora as etapas já concluídas.
+No Windows, o script obtém privilégios de administrador uma vez no início.
+Ao final da execução guiada, o script salva as respostas em um arquivo.
+Você pode usar esse arquivo para configurar o próximo hospedeiro.
 
-Toda execução -- inclusive as prévias -- é registrada em
-`test/status/log/setup.<yyyy.MM.dd.HH.mm>.log`: cada pergunta, a resposta
-adotada e se alguém a escolheu, cada etapa e seu resultado, a linha de
-comando e o código de saída de cada script filho, e o relatório final. A
-configuração informa o nome do arquivo no início e no fim. A saída dos scripts
-filhos é capturada em logs individuais e incorporada ao log da execução; a
-entrada padrão dos filhos é fechada e o PowerShell é executado de forma não
-interativa. As perguntas e as solicitações de credenciais ocorrem, portanto,
-antes de esses scripts iniciarem. No Windows, a reexecução elevada continua no
-mesmo arquivo.
+A configuração registra cada execução, inclusive as prévias, em
+`data/log/setup.<yyyy.MM.dd.HH.mm>.log`. Ela mostra o nome do arquivo no início e no fim.
+O log registra cada pergunta, a resposta e se alguém a escolheu. Inclui cada etapa e seu
+resultado, a linha de comando e o código de saída de cada script filho e o relatório
+final.
+
+A configuração salva a saída de cada script filho em um log separado e a inclui no log
+principal. Os scripts filhos têm a entrada padrão fechada e o PowerShell é executado em
+modo não interativo. Por isso, todas as perguntas e solicitações de credenciais ocorrem
+antes da execução dos scripts. No Windows, o processo com permissões de administrador
+continua a usar o mesmo log.
 
 O log recebe tudo isso independentemente do que diga `-LogLevel` -- o nível
 decide quanto disso também chega ao terminal e quanto os scripts filhos
@@ -145,14 +147,14 @@ Para saber o que é um laboratório e como os hospedeiros entram em um, veja
 
 ### Devolvendo uma máquina ao estado original
 
-O [test/lab/Disable-TestAutomation.ps1](../../../test/lab/Disable-TestAutomation.ps1)
+O [operate/lab/Disable-TestAutomation.ps1](../../../operate/lab/Disable-TestAutomation.ps1)
 restaura as configurações do hospedeiro que o `Enable-TestAutomation` alterou, a
 partir da captura que o Enable gravou antes de alterar qualquer coisa:
 
 ```
-pwsh test/lab/Disable-TestAutomation.ps1 -WhatIf        # show what would be restored
-pwsh test/lab/Disable-TestAutomation.ps1
-pwsh test/lab/Disable-TestAutomation.ps1 -StopServices  # also stop the service VMs
+pwsh operate/lab/Disable-TestAutomation.ps1 -WhatIf        # show what would be restored
+pwsh operate/lab/Disable-TestAutomation.ps1
+pwsh operate/lab/Disable-TestAutomation.ps1 -StopServices  # also stop the service VMs
 ```
 
 Ele reverte apenas configurações. Pacotes, módulos do PSGallery, concessões
@@ -374,7 +376,7 @@ bloco é uma única instrução, então uma verificação que falha o interrompe
 quando o console executa as linhas coladas uma de cada vez:
 
 ```
-& { $ErrorActionPreference='Stop'; $base='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.14'; $t=Join-Path $env:TEMP ('yuruna-install-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $t|Out-Null
+& { $ErrorActionPreference='Stop'; $base='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.18'; $t=Join-Path $env:TEMP ('yuruna-install-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $t|Out-Null
 'install/Install-YurunaHyperVHost.ps1','install/install.sha256','install/install.sha256.sig','install/keys/yuruna-release-signing.pub.xml'|%{ irm "$base/$_" -OutFile (Join-Path $t (Split-Path $_ -Leaf)) }
 $k=New-Object System.Security.Cryptography.RSACryptoServiceProvider; $k.FromXmlString((Get-Content "$t\yuruna-release-signing.pub.xml" -Raw))
 if(-not $k.VerifyData([IO.File]::ReadAllBytes("$t\install.sha256"),'SHA256',[IO.File]::ReadAllBytes("$t\install.sha256.sig"))){throw 'SIGNATURE INVALID -- do not run'}
@@ -386,7 +388,7 @@ $ErrorActionPreference='Continue'; & "$t\Install-YurunaHyperVHost.ps1" }
 defina `S=install/ubuntu.kvm.sh` na primeira linha:
 
 ```
-BASE='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.14'; S=install/macos.utm.sh
+BASE='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.18'; S=install/macos.utm.sh
 t=$(mktemp -d); for f in "$S" install/install.sha256 install/install.sha256.sig install/keys/yuruna-release-signing.pub.pem; do curl -fsSL "$BASE/$f" -o "$t/$(basename "$f")" || { echo "DOWNLOAD FAILED: $f -- do not run"; exit 1; }; done
 openssl dgst -sha256 -verify "$t/yuruna-release-signing.pub.pem" -signature "$t/install.sha256.sig" "$t/install.sha256" || { echo 'SIGNATURE INVALID -- do not run'; exit 1; }
 got=$(openssl dgst -sha256 -r "$t/$(basename "$S")" | cut -d' ' -f1); want=$(awk -v p="$S" 'NF == 2 && $2 == p { print $1; n++ } END { if (n != 1) exit 1 }' "$t/install.sha256") || want=''
@@ -395,7 +397,7 @@ bash "$t/$(basename "$S")"
 ```
 
 A assinatura destacada é produzida no momento do release pelo
-`tools/Update-YurunaReleaseManifest.ps1`.
+`framework/tools/Update-YurunaReleaseManifest.ps1`.
 
 Cada link na tabela acima leva ao README específico do hospedeiro, com as etapas
 pós-instalação (participação em grupos, configurações de protetor de tela,
@@ -405,13 +407,11 @@ concessões TCC, etc.).
 
 ## Reparo de um hospedeiro macOS instalado
 
-`macos.utm.sh --repair` não instala nada. Ele repassa a execução ao script de
-entrada de reparo do checkout que já está na máquina,
-`test/lab/Invoke-HostRepair.ps1`, que sonda o hipervisor e repara o que
-conseguir dentro de um limite de tempo. Verificar a assinatura do instalador
-autentica apenas este despachante, não o checkout e os módulos que ele executa
-em seguida; portanto, esta não é uma forma de reparar um checkout em que você
-não confia -- para isso, reinstale.
+`macos.utm.sh --repair` não instala software. Ele executa
+`operate/lab/Invoke-HostRepair.ps1` a partir do checkout local. Esse script testa o
+hipervisor e tenta fazer reparos dentro de um limite de tempo. A assinatura do instalador
+autentica apenas o script que inicia o reparo. Ela não autentica o checkout nem seus
+módulos. Se não confiar no checkout, reinstale o Yuruna.
 
 Os dois sinais são obrigatórios: o argumento `--repair` e `YURUNA_REPAIR=1`.
 Qualquer um deles sozinho é recusado e nada é alterado, de modo que uma
@@ -426,7 +426,7 @@ ocupa a posição de `$0` que o `bash -c` dá ao texto do script, para que
 `--repair` chegue como argumento:
 
 ```
-YURUNA_REPAIR=1 /bin/bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.14/install/macos.utm.sh')" _ --repair
+YURUNA_REPAIR=1 /bin/bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.18/install/macos.utm.sh')" _ --repair
 ```
 
 Forma verificada: execute o bloco **macOS UTM / Ubuntu KVM** de **Instalação
@@ -452,7 +452,7 @@ iniciar o `pwsh`, por exemplo, termina com o código do próprio shell, como
 sem alterar nada, execute o script de entrada a partir da raiz do checkout:
 
 ```
-pwsh -NoProfile -File test/lab/Invoke-HostRepair.ps1 -WhatIf
+pwsh -NoProfile -File operate/lab/Invoke-HostRepair.ps1 -WhatIf
 ```
 
 O despachante existe apenas no macOS; nos outros hospedeiros, execute o script
@@ -481,6 +481,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.14
+Última revisão: 2026.12.18
 
 Voltar para [Yuruna](../../../README.md)

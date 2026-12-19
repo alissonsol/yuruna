@@ -1,293 +1,357 @@
 # Agent rules
 
-These rules apply to every agent, tool, automation, provider, backend model and
-model version, including delegated agents. Read them before changing files.
+These rules are for all agents, tools, automation, providers,
+backend models and model versions. They are also for agents that do work for other agents.
+Before you change files, read these rules.
 
-`AGENTS.md` is the single source of agent guidance in this repository. Keep the
-complete policy here. Other agent instruction files, including `CLAUDE.md`,
-must only direct the agent to read this repository's `AGENTS.md`, using a local
-reference or a supported import. Do not duplicate the policy in those files.
+Keep the full policy only in `AGENTS.md` in this repository.
+Other instruction files for agents, for example `CLAUDE.md`, must only
+tell the agent to read this local file. Use a local reference or an
+import that the tool can read. Do not copy the policy into those files.
 
-Keep the canonical policy consistent across workspace repositories and use
-repository-neutral language without hard-coded checkout names. Each repository
-must contain its own complete `AGENTS.md`; do not depend on another checkout,
-a machine-specific path or a private agent memory. Preserve `AGENTS.md` in
-every distributed copy, including when publication excludes tool-specific files.
+The policy in each repository must agree with the policy in the other workspace repositories.
+Use text that is applicable to all repositories. Do not use fixed checkout names as requirements.
+Each repository must have a full `AGENTS.md` file.
+The rules must work without other checkouts, machine-specific paths or private agent memory.
+Keep `AGENTS.md` in each copy that you supply, also in copies without the files for a tool.
 
 ## Synchronize the entire workspace before changes
 
-Before the first edit, file creation, staging operation or code-generating
-command for a task, synchronize **every repository in the workspace**, even if
-the task changes only one repository. Discover the repositories from the active
-workspace instead of assuming a fixed list or directory layout. Do not start
-changes anywhere until synchronization has succeeded everywhere.
+Find the repositories in the active workspace. Do not use a fixed list
+of repositories or a fixed directory structure. Synchronize **all repositories
+in the workspace**, also for a task that changes only one repository.
+Complete synchronization in all repositories before you edit, make or stage files or run a command that generates code.
 
-A nested checkout at `project/` inside a workspace-root repository is excluded
-from this preflight unless the task explicitly targets it. Leave an excluded
-checkout untouched; its branch, upstream, or working-tree state does not block
-changes elsewhere, and no operator confirmation is required for this exclusion.
-This exception does not apply to a repository that is itself a workspace root.
+If a repository at a workspace root contains a nested checkout at
+`data/work/project/`, do not change that checkout. Include it only if the task
+names that checkout as a target or the checkout is a workspace root.
+For this exception, operator confirmation is not necessary.
+Its branch, upstream and working tree do not prevent work in other repositories.
 
-1. Inspect each checkout's branch, upstream and `git status --short --branch`.
-   Stay on its current branch. If any checkout has uncommitted work, an
-   unfinished merge/rebase, no upstream or a detached HEAD, stop and ask the
-   operator how to proceed. Never stash, reset or discard someone else's work.
-2. In **each** checkout run `git -c rebase.autoStash=false pull --rebase`.
-   This fetches upstream changes and rebases unpublished local commits when
-   needed. Fetching alone or checking only the repository being edited does
-   not satisfy this requirement. Never rewrite commits already published to
-   a remote, force-push or select a blanket conflict winner.
-3. If any pull fails or a rebase conflicts, stop before editing task files.
-   Report the repository, error and conflicted files, and ask the operator
-   for a decision. Preserve the in-progress state; do not silently abort,
-   skip commits or continue with stale repositories.
-4. Confirm every checkout has no commits behind its upstream and record its
-   base commit with `git rev-parse --short HEAD`. Report any unpushed commits.
+1. For each checkout, examine its branch, upstream and
+   `git status --short --branch`. Stay on the current branch.
+   If a checkout has uncommitted work, a merge or rebase in progress,
+   no upstream or a detached HEAD, stop.
+   Get instructions from the operator before you continue. Do not stash, reset or discard
+   the work of other persons or agents.
+2. In **each** checkout, run `git -c rebase.autoStash=false pull --rebase`.
+   This command gets upstream changes. If necessary, it rebases unpublished local commits. A fetch is not sufficient.
+   Do not rewrite published commits. Do not force-push.
+   Do not select one side for all conflicts.
+3. If a pull does not complete or a rebase has conflicts, stop before you edit task files.
+   Give the repository, the error and the files with conflicts in the report.
+   Get a decision from the operator. Keep the state of the operation.
+   Do not cancel the operation without instructions. Do not skip commits.
+   Do not continue with repositories that are not up to date.
+4. Make sure that each checkout includes all commits from its upstream.
+   Record the base commit with `git rev-parse --short HEAD`.
+   Include all local commits that are not on the upstream branch in the report.
 
-Complete this preflight before delegating edits. Revisions and verification
-fixes within the same task continue from its completed preflight; do not pull
-through in-progress edits just to repeat it. Start a new task or independent
-batch with a new preflight.
+Complete these steps before you give other agents instructions to edit files.
+For revisions and corrections in the same task, use the results of these steps.
+Do not pull through changes in progress to do these steps again.
+For a new task or a group of changes that you do independently, do these steps again.
 
 ## Preserve operator control of Git
 
-Never commit or push automatically. Leave changes in the working tree for
-review unless the operator explicitly and unambiguously authorizes the action
-for the work at hand. Authorization for one change does not authorize later,
-unrelated changes.
+Do not commit or push automatically. Keep the changes in the working tree
+for review. Commit or push only with clear, explicit approval from the operator for that work.
+This approval is only for that work.
 
-Work on the current branch, including when it is the default branch. Do not
-create or switch branches, or move the work to another branch, unless the
-operator explicitly requests it. Synchronization does not authorize commits,
-pushes or branch changes.
+Stay on the current branch, also if it is the default branch.
+Only explicit instructions from the operator let you make a branch, change branches or move work to a different branch.
+Synchronization gives no approval for commits, pushes or branch changes.
 
-Stage only files belonging to the authorized change. Preserve unrelated work.
-Never bypass required checks to make a commit or push succeed.
+Stage only files for the approved change. Do not change other work.
+Do not bypass necessary checks for a commit or push.
 
 ## Keep commit messages free of tool comments and attribution
 
-Commit messages must describe the actual change and necessary technical
-rationale. No tool may add its own comments, credits, signatures, promotional
-text or execution/session notes to a commit message.
+In the commit message, give the change and the technical problem or requirement for that change.
+Tools must not add their own comments, credits, signatures, advertisements,
+execution notes or session notes.
 
-- Never add a `Co-Authored-By:` trailer, regardless of capitalization, agent,
-  backend model, model version, vendor or email address.
-- Never add "Generated by", "Assisted by", "Committed by" or equivalent tool
-  attribution, including agent names, model names, bot identities, and
-  `noreply` / `no-reply` email credits.
-- Use the operator's configured Git identity; do not substitute a tool identity
-  or invent an author/email.
-- Before committing, inspect the complete proposed message and any template,
-  hook or tool option that could append attribution. Before pushing, inspect
-  **every outgoing commit message** for these rules.
-- Do not create or push a noncompliant commit. Correct only work whose history
-  you are authorized to edit; otherwise ask the operator. Never rewrite
-  published history to remove old attribution.
+- Do not add a `Co-Authored-By:` trailer. This rule is for all letter
+  cases, agents, backend models, model versions, suppliers and email addresses.
+- Do not add "Generated by", "Assisted by", "Committed by" or equivalent
+  credits for tools. This includes agent names, model names, bot identities
+  and `noreply` or `no-reply` email credits.
+- Use the Git identity in the configuration for the operator.
+  Do not use a tool identity or make up an author or email address.
+- Before a commit, examine the full message that you plan to use.
+  Examine each template, hook or tool option that can add credits.
+  Before a push, make sure that **each outgoing commit message** obeys these rules.
+- Do not make or push a commit that breaks these rules.
+  Correct history only if you have approval to change it.
+  If you do not have approval, get a decision from the operator. Do not rewrite published history to remove previous credits.
 
-These rules apply equally to direct Git commands, generated messages, IDEs,
-CLI tools, delegated agents and automated commit/push workflows.
+These rules are for Git commands, generated messages, IDEs,
+CLI tools, delegated agents and automatic procedures for commits and pushes.
 
 ## Re-sign the installer manifest
 
-A repository that publishes a signed installer manifest
-(`install/install.sha256` with its signature `install/install.sha256.sig`)
-regenerates the manifest and signs it again in the same change whenever an
-installer under `install/` changes, including a release version sweep. Never
-commit installers that fail their signed-hash check.
+These rules are for repositories that publish `install/install.sha256`
+with its signature `install/install.sha256.sig`.
+If an installer in `install/` changes, generate the manifest again in the same change.
+Sign the new manifest. This includes changes to release versions.
+If the signed hashes do not pass the check, do not commit the installers.
 
-- When the location of the release signing key on the machine is known,
-  because the operator stated it or the agent's own records on that machine
-  name it, re-sign without asking: run `tools/Update-YurunaReleaseManifest.ps1`
-  with `-PrivateKeyPath` (add `-SkipPins` when the release pins must not move)
-  and confirm it reports the signature as self-verified.
-- When the key's location is not known, regenerate the manifest with
-  `-SkipSign` and ask the operator for the key before committing.
-- Never copy, print or commit the key, and never write its location into a
-  repository.
+- If the operator gave the location of the release signing key, use that
+  location without a question. Do the same if the agent has that location
+  in its records on this machine.
+  Run `framework/tools/Update-YurunaReleaseManifest.ps1` with `-PrivateKeyPath`.
+  If the release pins must stay the same, add `-SkipPins`.
+  Make sure that the tool shows "Signed + self-verified" for the signature.
+- If the location is unknown, generate the manifest again with `-SkipSign`.
+  Before a commit, get the location of the key from the operator.
+- Do not copy, print or commit the key.
+  Do not write its location in a repository.
 
 ## Read and plan before editing
 
-Read the files you will change and the relevant callers, tests and local
-documentation. Follow the existing style, architecture, interfaces and
-dependencies. Understand the whole relevant behavior before editing.
+Before you edit files, read them and the applicable callers, tests and local documents.
+Make sure that you understand all applicable operations.
+Follow the existing style, architecture, interfaces and dependencies.
 
-Define the success criteria before implementation. State material assumptions
-and tradeoffs, and give a brief plan for multi-step work. Ask for a human
-decision when requirements, scope or architectural intent are unclear rather
-than inventing an answer.
+Before you make changes, give the conditions for a satisfactory result.
+Give the important assumptions and the effects of each selection.
+For work with more than one step, give a short plan.
+If the requirements, scope or intended architecture are not clear, get a decision from a person.
 
 ## Do not invent requirements
 
-Implement what the operator asked for. Do not add a new mandatory step,
-precondition, prepared artifact, qualification, approval or gate to an existing
-workflow (building, testing, releasing, publishing, installing or provisioning)
-unless the operator explicitly requested it. A design document, plan or review
-finding that describes such a requirement does not approve enforcing it, and
-work the operator deferred must not become a blocker. When a change seems to
-need a new requirement, propose it with its reason and wait for clear approval
-before implementing it.
+Do the work in the instructions from the operator.
+Only explicit instructions from the operator can make a new requirement mandatory in an existing procedure.
+This rule includes mandatory steps, prerequisites, prepared artifacts, qualifications, approvals and gates.
+Use it for builds, tests, releases, publication, installation and provisioning.
+
+Do not make a requirement mandatory only because a design document, plan or review result includes it.
+If the operator moves work to a different time, do not let that work prevent other work.
+If you think a new requirement is necessary, give the operator the requirement and the problem it corrects.
+Before you add the requirement, get clear approval from the operator.
 
 ## Keep changes simple and focused
 
-Write the smallest clear change that solves the requested problem. Preserve
-unrelated behavior. Avoid speculative abstractions, unnecessary configuration,
-unreachable error handling, dead code and unrelated refactors or formatting.
-Every changed line should serve the task.
+Make the smallest clear change that corrects the problem.
+Do not change other operations. Each changed line must help with the task.
+Add abstractions or configuration only if necessary.
+Change the structure or format only if necessary.
+Do not add dead code or error handling that cannot run.
 
-Reuse established patterns and existing dependencies. Prefer the language's
-standard library when it suffices. Add a dependency only when necessary and
-explain why. Do not generalize a single use case without a concrete need.
+Use the same patterns and dependencies when possible.
+When possible, use the standard library of the language.
+Add a dependency only if necessary. Tell the operator which requirement makes this dependency necessary.
+If the code is for one operation, make it more general only when necessary.
 
-Watch for scope expansion, premature abstraction, missing failure paths and
-refactors that spread into unrelated files. When these appear, reassess the
-approach instead of continuing to broaden the change.
+Look for increases in scope, abstractions without a requirement and missing error paths.
+Also look for changes to files that are not part of the task.
+If you find these problems, examine your method again before you continue.
 
 ## Preserve operator configuration
 
-A tool that rewrites a configuration file the operator owns, such as a test
-configuration refreshed from its template or a setting an installer fills in,
-keeps every value the operator set. A built-in default fills only an absent or
-blank key and never replaces a value already present. Only a value the
-operator supplied for that run replaces an existing one.
+When a tool writes an operator configuration file again, keep each value that the operator set.
+This includes updates from a test template and settings that an installer writes.
+Use a built-in default only if the key is missing or its value is blank.
+Only a value from the operator for that run can replace a value in the file.
 
-- Report every replaced value as `key: previous -> new`, never as the new
-  value alone, and before the file is written. A line that names only the new
-  value reads as confirmation to the operator whose value was just lost, and
-  later runs then exercise the wrong target while every check stays green,
-  because telemetry agrees with the configuration it was handed.
-- Keep the previous value recoverable, through a backup or the reported line,
-  and say where it is.
-- Printing the resolved configuration at run start does not satisfy this rule;
-  the comparison the operator needs is against the previous file.
-- Every code path that writes such a file has a regression test that seeds a
-  non-default operator value (for example a `file:///` project URL), re-runs
-  the path with the built-in default and proves the value survived unchanged
-  on disk. A path that may replace a value also proves the `previous -> new`
-  report.
+- Before you write the file, show each replacement as `key: previous -> new`.
+  If you show only the new value, the operator can think that the previous value is correct.
+  The tests can then use an incorrect target.
+  All checks can pass because the telemetry agrees with the incorrect configuration.
+- Keep the previous value in a backup or the report.
+  Give its location.
+- Compare the values with the previous file.
+  It is not sufficient to show the configuration at the start of the run.
+- For each code path that writes the file, add a regression test.
+  Set a value other than the default, for example a `file:///` project URL.
+  Run the code path again with the built-in default.
+  Make sure that the value on disk stays the same.
+  If the path can replace a value, also test the `previous -> new` report.
 
 ## Ask yes/no questions by number
 
-Every yes/no question a tool presents to the operator offers numbered answers:
-`1` for Yes and `2` for No. Take the Yes and No labels from the localization
-catalogs, so they read in the operator's language while the numbers stay the
-same in every locale. Do not ask for a letter such as `y`/`n`, or for a typed
-word, as the answer to a yes/no question: letters change with the language,
-and numbers read the same to every team.
+For each yes/no question to the operator, give a number for each answer.
+Use `1` for Yes and `2` for No.
+Get the labels from the message catalogs in the language of the operator.
+Do not tell the operator to type a letter or a word for Yes or No.
+This includes `y` and `n`.
+The numbers stay the same in all languages.
 
-A question whose Yes deletes, stops or otherwise destroys something defaults
-to No, and a Yes counts only after the operator also types the confirmation
-word `CONFIRM`, or its translation in the operator's locale. Any other answer
-declines the action.
+If Yes starts a destructive operation, use No as the default.
+This includes instructions to delete or stop something.
+For these destructive actions, accept Yes only if the operator also types `CONFIRM` or its translation.
+Use the language of the operator. All other answers prevent the destructive action.
+
+## Use a new line for password input
+
+Show the account and the operation above the input field.
+Put only `Password:` and the input field on the last line.
+For other languages, use the translation of `Password:`.
+Do not show the password during input.
+Use the same format for password confirmation.
 
 ## Keep host runtime files in the Yuruna roots
 
-Put framework-owned files on pool hosts and Syzygy hosts under the Yuruna
-checkout (normally `~/git/yuruna`) or `~/.yuruna`. Use those roots for new
-runtime data, logs, caches, VM artifacts and local SMB share backing directories.
-Windows may use the storage paths required by Hyper-V for VM files.
+On pool hosts and Syzygy hosts, keep framework files in the Yuruna checkout or in `~/.yuruna`.
+The usual checkout is `~/git/yuruna`.
+Use these locations for new runtime data, logs, caches, VM artifacts and local directories for SMB shares.
+On Windows, you can use the paths that are necessary for Hyper-V VM files.
 
-Use the operating system's facilities for mount points and system configuration.
-NAS share data follows its configured network location. Keep host-specific
-private state inaccessible to VM and SMB service accounts. Inside a VM, the
-guest or the project being tested defines its own file layout.
+Use the operating system for mount points and system configuration.
+Use the configured network location for data on a NAS share.
+Do not give VM or SMB service accounts access to private host data.
+In a VM, the guest or the project in the test sets the file structure.
 
 ## Preserve standalone execution contracts
 
-When a script is designed to run as a single downloaded or copied file, keep
-it self-contained. Do not extract its required functions into companion files,
-add hard module dependencies (including `Import-Module`, `using module` or
-`#requires -Modules`), dot-source companion files, or require adjacent catalogs
-or a checkout. Preserve its existing behavior when it is the only project file
-present.
+These rules are for scripts that must run as one file after a download or copy.
+Make sure that these scripts can run independently.
+Keep the same operation when the script is the only project file.
 
-Intentional duplication that supports standalone execution is a design
-constraint, not a refactoring or review finding. Where shared modules are the
-source of truth, update the embedded copies when the source changes and keep
-the equivalence and standalone-execution tests working.
+Do not move necessary functions to other files.
+Do not add mandatory modules with `Import-Module`, `using module`,
+`#requires -Modules` or other methods.
+Do not dot-source companion files.
+The script must run without a checkout or catalogs in the same directory.
 
-An optional call into a module that the caller already loaded is acceptable
-only when the script detects availability and retains a complete local
-fallback. Refresh embedded message text using the repository's documented
-catalog and generation process when messages change.
+Copies that let a script run independently are part of the design.
+Do not include these copies as defects in the report.
+Keep these copies when you change the structure of the code.
+If a shared module supplies the source, update the embedded copies when the source changes.
+Make sure that the tests for equivalent behavior and standalone operation continue to work.
+
+If the caller loaded a module, the script can call it only after a check for availability.
+The script must also have a full local alternative.
+If messages change, use the documented procedure for the message catalog to generate the embedded messages again.
+
+## Use Simplified Technical English for new and changed text
+
+Use ASD-STE100 Issue 9 (STE) for each new or changed English sentence.
+Include documents, comments, help, labels, messages, and other text.
+Examine the full sentence and its paragraph. Do not change other text.
+Keep code, paths, placeholders, and external names accurate.
+
+- Use the full Issue 9 dictionary. Examine the part of speech, meaning,
+  and form of each word. Use other words only as technical nouns
+  (rule 1.5) or technical verbs (rule 1.12) in the applicable category.
+  Use the same term for the same item.
+- Use a maximum of 3 words in a noun group. For a long technical name,
+  give the full name first. Then give a short form.
+- Use the active voice and simple tenses. In descriptions, use the passive
+  voice only when the person or system that did the work is unknown.
+  Do not use contractions or semicolons.
+- Use a maximum of 20 words in each procedure or safety sentence.
+  Put a necessary condition first. Give one command in each sentence
+  unless the steps occur at the same time. Give the risk after a safety
+  command.
+- Use a maximum of 25 words in each sentence in descriptions and notes.
+  Give one topic in each paragraph with a maximum of 6 sentences.
+  Do not put instructions in notes.
+
+In copies with `dev-only`, do these steps.
+
+1. Before you write, read `dev-only/docs/GUIDANCE.md`. Obey its rules.
+   Use `dev-only/docs/ASD-STE100_ISSUE9.pdf` for the dictionary and rules.
+2. Before you complete the task, run `python3 dev-only/tools/Test-Writing.py`
+   from the repository root. Use `--stdin` for text that the tool cannot read.
+3. Correct each error. Examine each word that the tool identifies for review.
+   After a change, do the check again.
+4. Always do the manual review in the guide, also when the exit code is `0`.
+
+In copies without `dev-only`, obey the rules in this section manually.
+Include the results, new technical terms, and checks that you cannot do
+in the report. Do not give a satisfactory result for a missing check.
 
 ## Write durable comments and documentation
 
-Comments explain why the code has its shape: constraints, invariants,
-surprising behavior, external workarounds and documented regression classes.
-They must not depend on the conversation or process that produced the change.
+In comments, give the requirements that make the structure of the code necessary.
+Include limits, conditions that must stay correct, unexpected results,
+solutions to external problems and known types of regression.
+Make the comments clear to readers who do not know the conversation or procedure for the change.
 
-- Do not put audit/review/task IDs, refactor phases, cycle numbers or
-  process-specific dates into code comments or other explanatory source text.
-  Keep tracking history in task records, design records or appropriate commit
-  descriptions.
-- Avoid phrases such as "per the audit", "this commit", "before this fix" or
-  "after the refactor". State the enduring technical requirement directly.
-- Apply the same rule to configuration descriptions, manifest text and
-  documentation embedded beside code.
-- References to public standards, external bugs and named regression classes
-  are useful when they explain behavior. An operational audit trail is a
-  runtime feature and is not prohibited by this rule.
-- Capture durable lessons in repository-local documentation. Do not require
-  another checkout or machine-local private memory to understand a comment.
-- When removing a procedural reference, retain the technical rationale. Delete
-  the comment if nothing useful remains.
+- Do not include audit, review or task IDs in comments or explanations in the source.
+  Do not include phases of code changes, cycle numbers or dates of a procedure.
+  Keep this history in task records, design records or applicable commit descriptions.
+- When possible, do not use phrases such as "per the audit", "this commit", "before this fix"
+  or "after the refactor". Give the technical requirement directly.
+- Use these rules also for configuration descriptions, manifest text
+  and documents in the code.
+- References to public standards, external defects and known types of regression
+  can show how the code operates. An audit trail for operations at runtime is permitted.
+- Keep information for subsequent work in the documents in this repository.
+  Make each comment clear without other checkouts or private memory on a machine.
+- If you remove a reference to a procedure, keep the technical explanation for the code.
+  If the comment gives no other information that helps the reader, delete it.
 
-Use American English consistently in prose, code comments and documentation,
-and in names: variables, functions, types, test names, file and directory
-names, database tables and columns, JSON and YAML keys, enum and status values,
-and log event, metric and label names. Avoid churn between regional spelling
-conventions. A rename to American spelling updates every producer and consumer
-of the name in the same change. A name that an external standard or protocol
-fixes, such as the Model Context Protocol method `notifications/cancelled`,
-keeps its external spelling and is recorded as an exception beside the
-spelling check.
+Use American English in all prose, comments, documents and names.
+This includes names of variables, functions, types, tests, files, directories,
+database tables and columns. It also includes JSON and YAML keys, enum values,
+status values and names for log events, metrics and labels.
+
+Change between regional spellings only if necessary.
+For a change to American spelling, update all sources and users of the name together.
+Keep spellings that are mandatory in an external standard or protocol.
+An example is the Model Context Protocol method `notifications/cancelled`.
+Record each exception with the spelling check.
 
 ## Verify behavior and keep all Pester tests working
 
-Investigate failures before changing code: read the full error and stack trace,
-reproduce the problem and identify its cause. Change one relevant thing at a
-time. Do not mask a defect with a workaround that only hides its symptoms.
+Before you change code for a failure, read the full error and stack trace.
+Do the operation again to reproduce the problem. Find the cause.
+Change one applicable item at a time.
+Correct the cause of the problem. A change to the symptoms only is not sufficient.
 
-For a bug fix, add a meaningful regression test, confirm it fails for the
-original behavior, then confirm the fix passes. Test observable behavior and
-failure paths rather than merely reproducing implementation details.
-Difficulty testing is a reason to examine the design, not to skip validation.
+For a defect, add a regression test that shows the problem.
+Make sure that the test fails with the initial behavior.
+After the correction, make sure that the test passes.
 
-Run the repository's documented lint and validation commands. For PowerShell
-changes, run PSScriptAnalyzer with the repository's settings and fix findings
-after each code change. Keep the code clean and all existing Pester tests
-working.
+Test the results that a user or system can see and the failure paths.
+A test of only the implementation details is not sufficient.
+If a test is not easy, examine the design. Do not skip validation.
 
-For code changes, run relevant checks during development and the complete
-existing Pester suites required by the affected repositories before declaring
-the work ready, committing or pushing. Include workspace suites that exercise
-changed shared behavior. Use the documented runners and required Pester
-versions; a focused test run alone is not evidence that all tests pass. A
-complete run may count a suite's recorded pass instead of running it again only
-when the documented runner proves that the suite's inputs, toolchain and
-environment are unchanged since that pass; report how many suites it reused. A
-release runs every suite again and reuses no recorded pass.
+Run the lint and validation commands in the instructions for the repository.
+After each PowerShell change, run PSScriptAnalyzer with the settings of the repository.
+Correct the problems that it finds. Keep the code clean. Make sure that all Pester tests continue to work.
 
-Keep every discovered fixture in the results and report all skips. Apply the
-skip limit for the host running the suite only to fixtures that host supports.
-Exclude a skip from the limit only when an explicit platform guard or host
-declaration shows that the fixture runs exclusively on other host types. A
-missing tool, unavailable service, insufficient privileges or an unexplained
-skip on a supported host counts against that host's limit. A baseline refresh
-must never turn exclusions for other hosts into spare allowance for this one.
+For code changes, run the applicable checks during development.
+For code changes, run all mandatory Pester suites before you give a satisfactory result, commit or push.
+Include all suites in the test requirements of the applicable repositories.
+Include workspace suites that test changes to shared behavior.
+Use the runners and Pester versions in the instructions for the repository.
+If you run only selected tests, you cannot show that all tests pass.
 
-Never delete or weaken assertions, lower coverage baselines, disable gates or
-add skips just to obtain a passing result. Preserve documented platform skips.
-Report unexpected skips, missing discovery/results and unavailable prerequisites.
-If tests still fail (including pre-existing failures), cannot run, or clean code
-requires a decision beyond the task's scope, report the evidence and ask the
-operator for a human decision before declaring the work complete or proceeding
-with a commit/push. Never describe unrun or failing tests as passing.
+A full run can use a previous pass for a suite only if the runner in those instructions gives proof.
+The inputs, tools and environment for that suite must stay the same since that pass.
+Give the number of suites that used previous results.
+For a release, run all suites again. Do not use previous results.
+
+Keep all fixtures that the runner finds in the results. Include all skips in the report.
+Use the skip limit for the test host only for fixtures that can run on that host type.
+An explicit platform condition or host declaration is necessary to remove a skip from the count for the limit.
+It must show that the fixture runs only on other host types.
+
+If the fixture can run on this host type, count skips for missing tools against the limit.
+Also count skips for services that are not available.
+Count skips for permissions that are not sufficient.
+Count skips without an explanation.
+When you update the baseline, do not increase the allowance with exclusions for other hosts.
+
+Do not delete or weaken assertions, decrease coverage baselines, disable gates or add skips to get a pass.
+Keep the platform skips in the test instructions.
+Include unexpected skips, missing tests or results and prerequisites that are not available in the report.
+
+If tests do not pass or cannot run, give the evidence to the operator.
+Include failures that started before the change.
+If a decision about clean code is necessary but is not part of the task, give the operator the evidence.
+In these conditions, get a decision from the operator.
+Do this before you commit, push or tell the operator that you completed the work.
+Give a satisfactory result only for a test that ran and passed.
 
 ## Communicate results clearly
 
-Report what changed, why it changed and how it was verified. Include the
-commands or evidence that support the result, and distinguish completed checks
-from checks that could not run. State material limitations and uncertainty
-precisely. When a human decision is needed, explain the blocker and the decision
-required without claiming the work is complete.
+Give each change, the problem or requirement for the change and the results of the checks.
+Include the commands or other evidence for each result.
+Identify the checks that you completed and those that you could not do.
+Give the important limits and uncertainties accurately.
+If a person must make a decision, give the problem and the necessary decision.
+If a decision from a person is necessary, do not tell the operator that you completed the work.

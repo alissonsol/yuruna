@@ -3,10 +3,10 @@
 # Pool aggregator implementation notes
 
 These notes hold the longer rationale behind the pool aggregator
-(`test/extension/pool-aggregator-service/`). The Go source keeps each
+(`framework/runner/extension/pool-aggregator-service/`). The Go source keeps each
 function's contract in its doc comment and points here for the why. The
 service's behavior, flags and endpoints are in its
-[README](../test/extension/pool-aggregator-service/README.md).
+[README](../framework/runner/extension/pool-aggregator-service/README.md).
 
 <a id="42c29d04-0002"></a>
 
@@ -1050,11 +1050,10 @@ because "no token" is not "not valid".
 Applies to: `HandleLabToken`, `NewLabCode`, `RotateLabToken`, `sealInternalAuthenticationKey`
 and the lab constants in `internal/routes/labtoken.go`
 
-Enrolling a host means giving it the pool's internal authentication key. The
-lab token turns that into "read the 6-character code off the Yuruna
-hosts dashboard and run `test/lab/Register-LabHost.ps1`" instead of opening an SSH
-session into the proxy for the secret: `POST /api/v1/lab-token` exchanges a
-current code for the key.
+A host needs the internal authentication key to join the pool. Read the 6-character lab
+code on the Yuruna hosts dashboard. Run `operate/lab/Register-LabHost.ps1`. The script
+exchanges the current code for the key with `POST /api/v1/lab-token`. This procedure does
+not need an SSH session on the proxy.
 
 The route is open, because the code is the credential: whoever can view the
 dashboard may enroll a host. The rest of its posture follows from that. A code

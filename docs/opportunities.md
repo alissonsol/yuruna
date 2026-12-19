@@ -7,7 +7,7 @@
 Prioritized work the project would welcome help on, ranked by **return on
 investment** (value delivered vs. effort to build). New contributors: pick
 a level that matches the time you have, and read
-[Contributing](../CONTRIBUTING.md) for the workflow. Architecture context
+[Contributing](../.github/CONTRIBUTING.md) for the workflow. Architecture context
 is in [Yuruna architecture](architecture.md).
 
 This page consolidates the former `opportunities-hostpool.md`,
@@ -175,7 +175,7 @@ Solid value, moderate effort -- the bulk of the everyday backlog.
 - **Decide whether to copy all code during component setup**
   (`Yuruna.Component.psm1`) -- affects setup cost and component isolation.
 - **Document the Hyper-V Amazon Linux nested-virtualization setup**
-  (`host/windows.hyper-v/guest.amazon.linux.2023/read.more.md`).
+  (`framework/host/windows.hyper-v/guest.amazon.linux.2023/read.more.md`).
 
 <a id="42ffbeba-0008"></a>
 
@@ -250,7 +250,7 @@ docs / code):
   `Test.Action` / `Test.SequenceHandler` registry;
   `Invoke-Sequence` is now purely the executor.
 - **Cross-driver host-driver shared helpers** -- platform-independent
-  download/VM/guest-IP/proxy-probe logic factored into `host/modules/`,
+  download/VM/guest-IP/proxy-probe logic factored into `framework/host/modules/`,
   injecting the one varying platform detail per call. (Backend VM/proxy
   paths stay per-platform by design; the KVM IPv6-bracketing proxy probe is
   intentionally not folded in.)
@@ -281,6 +281,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

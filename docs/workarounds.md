@@ -63,14 +63,16 @@ one machine can be picked up on another. Import the cluster context and
 via `$PSVersionTable`. Setup: <https://aka.ms/powershell>. Versions used in
 testing: [Host prerequisites](operator.md#42ad660e-0014).
 
-**PowerShell installed for one user only** -- a per-user install (a per-user
-MSI, or the Microsoft Store package, both under `%LOCALAPPDATA%`) can only be
-executed by the account that installed it. Every other account on the host,
-the Yuruna test user included, gets `Access is denied` -- so
-`test/New-LocalTestUser.ps1` cannot set that account's PowerShell 7 execution
-policy, and a scheduled task pointed at the same `pwsh.exe` fails the same
-way. Check with `(Get-Command pwsh).Source`; anything under `C:\Users\` is
-per-user. Fix it from an elevated prompt:
+**PowerShell installed for one user only.** A per-user MSI or the Microsoft Store package
+installs PowerShell under `%LOCALAPPDATA%`. Only the account that installed PowerShell can
+run this copy. All other accounts on the host, including the Yuruna test user, get
+`Access is denied`. Thus, `operate/New-LocalTestUser.ps1` cannot set the execution policy
+for PowerShell 7 for that account. A scheduled task that uses the same `pwsh.exe` also
+fails.
+
+Run `(Get-Command pwsh).Source` to see the installation path. A path under `C:\Users\`
+indicates a per-user installation. To install PowerShell for all users, run these commands
+at an elevated prompt.
 
 ```powershell
 winget uninstall --id Microsoft.PowerShell
@@ -134,31 +136,30 @@ resources/components/workloads.
 configMaps, pods, etc.); once it has the intended behavior, encode it as
 `kubectl patch` statements.
 
-**Debugging localhost** -- resetting Docker's Kubernetes cluster and
-re-connecting contexts often helps. `automation/Copy-KubernetesContext.ps1
--SourceContext <src> -DestinationContext <dst>`; context names live in
-`resources.output.yml`. See
-[docker/for-mac#4903](https://github.com/docker/for-mac/issues/4903).
+**Debugging localhost.** A reset of the Kubernetes cluster in Docker and a new connection
+to the contexts can correct this problem. Use the context names from
+`resources.output.yml`. Run
+`framework/automation/Copy-KubernetesContext.ps1 -SourceContext <src> -DestinationContext <dst>`.
+See [docker/for-mac#4903](https://github.com/docker/for-mac/issues/4903).
 
 **PodSecurityPolicy** -- `kubectl get psp -A` /
 `kubectl delete psp <name>`.
 
-**Ubuntu latest-point-release picker sorts on the parsed version, not
-the filename string** -- `Resolve-UbuntuServerStableImage` in
-[`host/modules/Yuruna.UbuntuImage.psm1`](../host/modules/Yuruna.UbuntuImage.psm1)
-(consumed by every per-guest `Initialize-GuestImage.ps1` across Hyper-V, UTM and
-KVM -- noble + resolute) resolves the "latest stable" ISO by
-regex-matching `ubuntu-[\d.]+-live-server-<arch>\.iso` on the release
-directory listing, then sorting matches on the `[version]` parsed from
-each filename, descending, and taking the first.
-The `[version]` key is load-bearing: a plain
-`Sort-Object Value -Descending` is lexicographic, so once Ubuntu ships
-a `.10`+ point release `ubuntu-24.04.10-...` sorts BEFORE
-`ubuntu-24.04.2-...` (because `'1' < '2'`) and the picker would pin
-`24.04.9` while releases.ubuntu.com already serves `.10` -- symptom:
-`Selected stable ISO: ubuntu-<NN>.04.9-live-server-<arch>.iso`.
-Keep the version-keyed sort (and its unparseable-value fallback) in any
-rewrite; one edit in the shared module affects every per-guest caller.
+**Selection of the latest stable Ubuntu ISO.** Each `Initialize-GuestImage.ps1` for noble
+and resolute on Hyper-V, UTM and KVM calls `Resolve-UbuntuServerStableImage` in
+[`framework/host/modules/Yuruna.UbuntuImage.psm1`](../framework/host/modules/Yuruna.UbuntuImage.psm1).
+The function finds the names that match `ubuntu-[\d.]+-live-server-<arch>\.iso` in the
+release directory. It converts the version in each name to `[version]`. It sorts the
+results in descending order by version and selects the first ISO.
+
+A sort by text (`Sort-Object Value -Descending`) compares individual characters. Because
+`'1' < '2'`, this sort gives `ubuntu-24.04.2-...` priority over `ubuntu-24.04.10-...`.
+Thus, it can select `24.04.9` when releases.ubuntu.com supplies `.10`. The message then
+shows `Selected stable ISO: ubuntu-<NN>.04.9-live-server-<arch>.iso`.
+
+If you change the module, keep the sort by version. Keep the alternative for values that
+the function cannot convert. A change to the module affects all guest scripts that call
+it.
 
 <a id="42aaf735-0005"></a>
 
@@ -167,7 +168,7 @@ rewrite; one edit in the shared module affects every per-guest caller.
 Spawning a child pwsh with any std stream redirected (including
 `& pwsh ... *> $null`)
 turns handle inheritance ON for that child. `Restart-HostService` in
-[`test/modules/Test.HostConfigSync.psm1`](../test/modules/Test.HostConfigSync.psm1)
+[`framework/runner/modules/Test.HostConfigSync.psm1`](../framework/runner/modules/Test.HostConfigSync.psm1)
 runs `Start-HostService.ps1 -Restart` in a child pwsh, and the host
 service it starts is a grandchild that outlives the bounce by design. With
 inheritance on, that service inherits the write end of the caller's stdout
@@ -206,9 +207,9 @@ view of the exported functions disappears. The next call fails with
 The trap fires in both directions:
 
 - **Caller loses its view.** `Initialize-YurunaHost` (from
-  `test/modules/Test.HostContract.psm1`) cascades into
-  `host/<host platform>/modules/Yuruna.Host.psm1`, which nested-imports
-  `test/modules/Test.CachingProxy.psm1` **without** `-Global`. Any script
+  `framework/runner/modules/Test.HostContract.psm1`) cascades into
+  `framework/host/<host platform>/modules/Yuruna.Host.psm1`, which nested-imports
+  `framework/runner/modules/Test.CachingProxy.psm1` **without** `-Global`. Any script
   that imported `Test.CachingProxy` for itself loses
   `Read-CachingProxyState`, `Save-CachingProxyState`,
   `Invoke-CachingProxyServiceProbe`, and `Get-CachingProxyStatePath` the moment
@@ -225,10 +226,10 @@ The trap fires in both directions:
 always pass `-Global` when a script that may be invoked from a module
 context imports a shared module.
 
-Sites that depend on this ordering: `test/service/Start-CacheVM.ps1`,
-`test/service/Stop-CacheVM.ps1`, `test/service/Repair-CachingProxyForwarder.ps1`,
-`test/Test-CachingProxy.ps1`, `test/service/Start-HostService.ps1`,
-`test/Remove-TestVM.ps1`, `test/lab/Register-LabHost.ps1`.
+Sites that depend on this ordering: `operate/service/Start-CacheVM.ps1`,
+`operate/service/Stop-CacheVM.ps1`, `operate/service/Repair-CachingProxyForwarder.ps1`,
+`operate/Test-CachingProxy.ps1`, `operate/service/Start-HostService.ps1`,
+`operate/Remove-TestVM.ps1`, `operate/lab/Register-LabHost.ps1`.
 
 Symptoms when the re-import is missing are silent, because the
 surrounding `try` usually swallows the resolution error:
@@ -281,7 +282,7 @@ terminal; switch to that window to log in.
 Shared troubleshooting for the Ubuntu Server guests (24.04, 26.04, ...).
 Substitute your release (`24`, `26`, ...) for `<release>` in the paths
 below -- e.g. the 24.04 fetch-and-execute paths use
-`guest/ubuntu.server.24/...` (`ubuntu.server.24.update.sh`).
+`framework/guest/ubuntu.server.24/...` (`ubuntu.server.24.update.sh`).
 
 **Autoinstall never starts; console is a wall of
 `subiquity/Network/_send_update: CHANGE eth0`** -- the installer is not stuck,
@@ -307,14 +308,17 @@ to switch to a TTY, then check `/var/log/installer` or
 `/var/log/cloud-init.log` for `Error` or `Failed to load` -- these usually
 point at the offending config line.
 
-**Console login not accepting the password** -- `Ctrl+Alt+F3` for an
-alternate TTY, then run
-`E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.<release>/ubuntu.server.<release>.update.sh`
-two or three times until no updates or cleanup remain, and
-`sudo reboot now`. The fetcher requires the script's expected SHA-256, hashed
-from your checkout; when none can be obtained, `EXEC_ALLOW_UNVERIFIED=1` in its
-place runs the script unchecked under a warning banner. See
-[Supplying the digest by hand](../guest/README.md#supplying-the-digest-by-hand).
+**The console rejects the password.** Press `Ctrl+Alt+F3` to select a different TTY.
+Calculate the SHA-256 of the update script in your checkout. The fetcher needs this value.
+See
+[Supplying the digest by hand](../framework/guest/README.md#supplying-the-digest-by-hand).
+
+Run
+`E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/ubuntu.server.<release>/ubuntu.server.<release>.update.sh`
+two or three times until no updates or cleanup remain. If you cannot get a digest,
+`EXEC_ALLOW_UNVERIFIED=1` in place of `E_SHA=<sha256>` runs the script without
+verification. The fetcher then shows a warning. After the last update, run
+`sudo reboot now`.
 
 **Time zone incorrect** -- auto-detected at install via IP geolocation
 (cloud-init). To set manually:
@@ -342,12 +346,11 @@ Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller
 Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
 ```
 
-Accounts created by `test/New-LocalTestUser.ps1` already carry this: the
-policy is set at creation, from a one-shot logon as the new account, or
-at its first sign-in by the `YurunaExecutionPolicy-<account>` scheduled
-task when the account has no password the creating run can log on with
-(`-NoPassword`, `-ForcePasswordChange`). The command above is for
-accounts created any other way.
+The script `operate/New-LocalTestUser.ps1` sets the policy for each account that it
+creates. It signs in once with the new account to set the policy. If the script cannot use
+a password (`-NoPassword`, `-ForcePasswordChange`), the scheduled task
+`YurunaExecutionPolicy-<account>` sets the policy at first sign-in. Use the command above
+for accounts that you created by other methods.
 
 **Docker Desktop requires restart** -- if `docker` commands fail after
 install: restart the computer, launch Docker Desktop, wait for the
@@ -368,7 +371,7 @@ slmgr /ipk XXXXX-XXXXX-XXXXX-XXXXX-XXXXX
 slmgr /ato
 ```
 
-Product keys: [Windows 11 ...](../host/windows.hyper-v/guest.windows.11/vmconfig/README.md).
+Product keys: [Windows 11 ...](../framework/host/windows.hyper-v/guest.windows.11/vmconfig/README.md).
 
 ---
 
@@ -376,6 +379,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

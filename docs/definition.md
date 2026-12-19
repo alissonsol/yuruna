@@ -35,7 +35,7 @@ Adding a new entry:
 1. Pick the source comment block (must be a true inline comment, not a
    `.SYNOPSIS` docstring).
 2. Add a `### Defining <topic>` heading here with the migrated content.
-3. Run `tools/Sync-DocumentAnchor.ps1 -Update -Path docs/definition.md` to assign
+3. Run `framework/tools/Sync-DocumentAnchor.ps1 -Update -Path docs/definition.md` to assign
    the heading's permanent anchor.
 4. Replace the source comment with a single `# --- REGION:` line using that
    heading ID (or
@@ -76,11 +76,11 @@ in the private fetch context alongside `E_SHA` (see below), or
 baked into `host.env` at New-YurunaVM time. The per-step pair wins: it names the
 commit the host is serving *now*, not whenever this VM was provisioned.
 
-Project payloads have a separate owner: `project/...` is served unchanged by
-the host, but its GitHub fallback uses `E_PROJECT_REPO` / `E_PROJECT_REF`
-from the GitHub remote and HEAD of the separate `project` checkout. Only
-that leading `project/` is removed from the GitHub path. Framework helpers,
-including `automation/yuruna-retry.sh`, continue to use the framework pair.
+The host supplies project files from `data/work/project/...` without changes. For the
+GitHub fallback, the separate project checkout supplies the GitHub remote
+(`E_PROJECT_REPO`) and HEAD commit (`E_PROJECT_REF`). Only
+that leading `data/work/project/` is removed from the GitHub path. Framework helpers,
+including `framework/automation/yuruna-retry.sh`, continue to use the framework pair.
 A plain project directory, missing HEAD, or non-GitHub project remote
 provides no project fallback; it never inherits the framework repository.
 
@@ -127,7 +127,7 @@ digest path. GitHub fallback uses only its commit pin and API `ref` query.
 any inherited `http_proxy`, which cannot route to the host's NAT IP --
 details under "host environment variables" below.
 
-Source: [`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh).
+Source: [`framework/automation/fetch-and-execute.sh`](../framework/automation/fetch-and-execute.sh).
 
 <a id="42fa6f45-0004"></a>
 
@@ -158,7 +158,7 @@ HEAD safely today, but the probe stays GET-based so a future
 HEAD-RST regression in any handler can't silently push every guest
 back to GitHub.
 
-Source: [`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh).
+Source: [`framework/automation/fetch-and-execute.sh`](../framework/automation/fetch-and-execute.sh).
 
 <a id="42fa6f45-0005"></a>
 
@@ -192,11 +192,12 @@ executing downloaded bytes. No token or command body is stored in the
 context. Missing, changed, or oversized context data fails before the
 payload runs.
 
-An update script (`guest/*.update.sh`) also receives the commit and SHA-256 of
-the framework archive the host serves, and of the project archive when the
-host holds a project checkout of its own: `E_ARCHIVE_COMMIT` and
-`E_ARCHIVE_SHA`, `E_PROJECT_ARCHIVE_COMMIT` and `E_PROJECT_ARCHIVE_SHA`. The
-digest is of the archive `Export-YurunaGitArchive` builds for that commit,
+An update script (`framework/guest/*.update.sh`) receives the commit and SHA-256 of
+the framework archive in `E_ARCHIVE_COMMIT` and `E_ARCHIVE_SHA`. If the host has a
+project checkout, the script also receives `E_PROJECT_ARCHIVE_COMMIT` and
+`E_PROJECT_ARCHIVE_SHA` for that archive.
+
+The digest is of the archive `Export-YurunaGitArchive` builds for that commit,
 which is what the host service sends for `?commit=`. The script asks for
 each archive by its commit and unpacks it only when the bytes match; a mismatch
 is reported, and the script falls back as it does when the host serves
@@ -206,16 +207,21 @@ The Windows updater, which does not run under this envelope, verifies the
 archive with the guest-channel key when available; without a key it remains
 unverified.
 
-Console input can arrive damaged: a key whose release reaches the guest late
-repeats, and one extra character makes the compact envelope's base64 invalid.
-`yfe --gui` then prints `NONZERO SCRIPT EXIT: YFE_<code>` and, keyed by the
-envelope digest typed outside the envelope, records the code and the length
-and SHA-256 of the text it received under
-`~/.local/state/yuruna/gui-rejection/`. Every refusal precedes the payload.
-The host reads and removes that record over SSH and types the envelope once
-more only for `YFE_GUI_ENCODING` or `YFE_GUI_DIGEST`, and only when the guest
-holds no prepared context and runs no fetch. The step's failure record carries
-the refusal as `causeDetail.launcherRejection`.
+If the guest gets a key release too slowly, the same character can occur again.
+One extra character can make the base64 text in the compact envelope invalid.
+Then `yfe --gui` shows the nonzero script exit marker with a code
+(`NONZERO SCRIPT EXIT: YFE_<code>`). The exit marker can show a
+rejection before the payload starts.
+
+The launcher saves the code, text length and SHA-256 of the input in
+`~/.local/state/yuruna/gui-rejection/`. The host types a digest before the envelope.
+The digest identifies the record.
+The host reads the record and removes it through SSH.
+
+Only `YFE_GUI_ENCODING` and `YFE_GUI_DIGEST` let the host type the envelope
+one more time. The guest must have no prepared context or active fetch.
+The failure record for the step gives the rejection in
+`causeDetail.launcherRejection`.
 
 Guests are rebuilt from current seeds; this contract has no warm-image or
 mixed-version fallback. A missing `yfe` is a provisioning failure.
@@ -229,9 +235,9 @@ Failure-log and profile capture require the expected script, step ID, and
 sequence ID to match that complete header. Stale or incomplete logs produce
 an explicit attribution verdict instead of a tail from another execution.
 
-Sources: [`automation/yuruna-fetch-context.sh`](../automation/yuruna-fetch-context.sh),
-[`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh),
-[`test/modules/Test.SequenceHandler.psm1`](../test/modules/Test.SequenceHandler.psm1).
+Sources: [`framework/automation/yuruna-fetch-context.sh`](../framework/automation/yuruna-fetch-context.sh),
+[`framework/automation/fetch-and-execute.sh`](../framework/automation/fetch-and-execute.sh),
+[`framework/runner/modules/Test.SequenceHandler.psm1`](../framework/runner/modules/Test.SequenceHandler.psm1).
 
 <a id="42fa6f45-0006"></a>
 
@@ -287,8 +293,8 @@ key, under a separate scope for each question, proves the host's answers about
 its archives (`/archive-digest`) and its clone URLs ([the two-source
 scheme](#defining-the-two-source-scheme-for-framework-and-project-urls)).
 
-Source: [`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh),
-[`automation/yuruna-host-locate.sh`](../automation/yuruna-host-locate.sh).
+Source: [`framework/automation/fetch-and-execute.sh`](../framework/automation/fetch-and-execute.sh),
+[`framework/automation/yuruna-host-locate.sh`](../framework/automation/yuruna-host-locate.sh).
 
 <a id="42fa6f45-0007"></a>
 
@@ -339,13 +345,12 @@ keying on the route would divert guests that could still have fetched
 from the host. The check is skipped when `ip` is absent, leaving such a
 guest on the probe path.
 
-Both banners are read by OCR off the guest console, so their text is
-constrained: no line may contain the words "fetch" or "execute" (they
-fuzzy-match the echoed command line and would close the wait on a
-healthy run), and neither banner may grow enough to push the
-`NONZERO SCRIPT EXIT:` sentinel off the last captured frame.
+The host uses optical character recognition (OCR) to read the 2 banners
+on the guest console. Keep "fetch" and "execute" out of the 2 banners.
+A partial match with the command on the screen can stop the wait before the script gives a result.
+Keep the exit marker (`NONZERO SCRIPT EXIT:`) in the last image that the host gets.
 
-Source: [`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh).
+Source: [`framework/automation/fetch-and-execute.sh`](../framework/automation/fetch-and-execute.sh).
 
 <a id="42fa6f45-0008"></a>
 
@@ -384,63 +389,47 @@ dropped the connection. The retry library's classifier cannot answer
 this -- it is installed and sourced only after a payload has landed,
 and it reports retry-worthiness rather than a cause.
 
-On fetch failure, the script prints the distinct
-`NONZERO SCRIPT EXIT:` marker so the GUI harness's
-`FailurePattern` detection fires. This marker closes the OCR wait at
-the same cadence as success while surfacing the real failure
-category (couldn't fetch the script); a success marker here would lie
-to the harness about completion.
+If the script cannot get the file, the script shows the exit marker (`NONZERO SCRIPT EXIT:`).
+The GUI uses `FailurePattern` to find the exit marker at each OCR interval.
+The host can then stop the wait and show the fetch error.
 
-**Inner-script failure.** Under `set -euo pipefail`, the first
-non-zero command aborts the script; the failing command's output is
-printed above the failure block. The end-tag block (see "end tags"
-below) emits the same `NONZERO SCRIPT EXIT:` marker on this path
-too -- so the harness can't confuse an inner-script failure with a
-pass.
+**Failure in the script.** With `set -euo pipefail`, a command that returns
+a nonzero status can stop the script. The output of the command is above
+the failure message. The end tag includes the same exit marker.
+Thus, the host can identify a failure after the guest gets the file.
 
-Source: [`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh).
+Source: [`framework/automation/fetch-and-execute.sh`](../framework/automation/fetch-and-execute.sh).
 
 <a id="42fa6f45-0009"></a>
 
 ### Defining fetch-and-execute end tags
 
-`fetch-and-execute.sh` emits two markers that bound the visible
-output the host-side OCR harness reads.
+`fetch-and-execute.sh` uses `clear` before the fetch.
+This command removes the previous prompt from the screen.
+Thus, the host cannot read that prompt as a result of the new command.
 
-**Pre-fetch `clear`.** Resets the visible screen so the harness's
-"wait for prompt" can't match a stale prompt left from the previous
-command; the next prompt it sees belongs to this script's output.
+After the script runs, the script uses `$rc` to select the end tag.
 
-**Post-execute end tag.** Distinct on success vs failure so the GUI
-keystroke harness can tell them apart via OCR:
+- For success, the script shows `FETCHED AND EXECUTED:`.
+- For failure, the script shows the exit marker `NONZERO SCRIPT EXIT:`.
 
-- On success: `FETCHED AND EXECUTED:`
-- On failure: `NONZERO SCRIPT EXIT:`
+If the 2 results have the same end tag, the host can show success
+after a failure. For example, the next step can try to connect to
+a website that the script did not install.
 
-The markers must differ by `$rc`: a single `FETCHED AND EXECUTED:`
-marker printed regardless of exit code lets the harness's wait-for-text
-match on completion and report PASS even when the inner script exits
-non-zero -- the failure only surfaces one or two steps later, usually
-as a confusing downstream symptom (e.g. `test-localhost.sh` can't
-reach a website that was never deployed).
+Existing sequences use `waitPattern: "FETCHED AND EXECUTED:"`.
+The `fetchAndExecute` action supplies `"NONZERO SCRIPT EXIT:"` to
+`Wait-ForText` as the `FailurePattern`. The host looks for the 2 results
+at the same OCR interval. For SSH, the host uses the exit code.
 
-The success marker keeps its exact shape so existing
-`waitPattern: "FETCHED AND EXECUTED:"` sequences still match. The
-engine's `fetchAndExecute` action passes
-`"NONZERO SCRIPT EXIT:"` as a `FailurePattern` to
-`Wait-ForText`, so failure is detected at the same OCR-poll cadence
-as success. The SSH harness uses the exit code instead.
+`Test-OcrMatch` can find a partial match with the command on the screen
+before the script gives output. Thus, the exit marker contains
+`NONZERO`. It does not contain "fetch" or "execute". The usual output of
+`dnf`, Git and PowerShell does not contain `NONZERO`.
+Use the same exit marker in `framework/automation/fetch-and-execute.sh` and in
+the `FailurePattern` in `Test.SequenceHandler.psm1`.
 
-The failure marker deliberately avoids the words "fetch" and "execute".
-`Test-OcrMatch` is fuzzy, so a failure marker containing those words
-fuzzy-matches the echoed `fetch-and-execute.sh ...` command line on the
-first OCR poll -- aborting a healthy run in seconds, before any script
-output appears. The rare token `NONZERO` cannot collide with a command
-or with normal `dnf`/`git`/PowerShell output. Keep the wrapper marker
-(`automation/fetch-and-execute.sh`) and the handler's auto-derived
-`FailurePattern` (`Test.SequenceHandler.psm1`) in sync.
-
-Source: [`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh).
+Source: [`framework/automation/fetch-and-execute.sh`](../framework/automation/fetch-and-execute.sh).
 
 <a id="42fa6f45-000a"></a>
 
@@ -498,9 +487,9 @@ sub-segment per phase -- the slice before the first checkpoint is the
 fetch/preamble `(setup)`, and the slice after the last checkpoint runs to
 the step's end. Steps without checkpoints render unchanged.
 
-Source: [`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh),
-[`test/service/Start-HostService.ps1`](../test/service/Start-HostService.ps1),
-[`test/status/yuruna.common.js`](../test/status/yuruna.common.js).
+Source: [`framework/automation/fetch-and-execute.sh`](../framework/automation/fetch-and-execute.sh),
+[`operate/service/Start-HostService.ps1`](../operate/service/Start-HostService.ps1),
+[`framework/runner/status/yuruna.common.js`](../framework/runner/status/yuruna.common.js).
 
 <a id="42fa6f45-000b"></a>
 
@@ -524,7 +513,7 @@ them would be its own kind of slow. The origin is read from `EPOCHREALTIME`
 (bash >= 5); where the shell does not provide it, the sink degrades to a plain
 `tee` and the log carries no stamps.
 
-Source: [`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh).
+Source: [`framework/automation/fetch-and-execute.sh`](../framework/automation/fetch-and-execute.sh).
 
 <a id="42fa6f45-000c"></a>
 
@@ -564,15 +553,13 @@ scheme so framework + project URLs are NOT duplicated across them:
 4. **Framework**: prefer the host's `/yuruna-archive.tar.gz` (committed
    working tree, no `.git/`), fall back to `git clone $FRAMEWORK_URL`
    with retries.
-5. **Project**: prefer the host's `/yuruna-project-archive.tar.gz` --
-   the symmetric counterpart to step 4, serving `<repoRoot>/project/`,
-   which `Update-ProjectClone` refreshes from
-   `repositories.projectUrl` each cycle -- then fall back to
-   `git clone $PROJECT_URL` into `$REAL_HOME/yuruna/project`. The route
-   answers **404** when the host has no `project/` git repo, and the
-   guest bootstrap reads that 404 as "clone instead": it is the
-   in-tree stop-gap path, not an error. Skipped silently when
-   `repositories.projectUrl` is empty.
+5. **Project** -- If `repositories.projectUrl` is empty, the guest skips this step
+   without a message. If the URL is set, the guest first requests
+   `/yuruna-project-archive.tar.gz` from the host, as in step 4. The route supplies
+   `<repoRoot>/data/work/project/`. Each cycle, `Update-ProjectClone` updates this
+   checkout from `repositories.projectUrl`. If the host has no Git repository at that
+   path, the route returns **404**. The guest then uses the normal fallback, `git
+   clone $PROJECT_URL` into `$REAL_HOME/yuruna/project`.
 
 **Private repositories: `repositories.gitHubToken`.** git does **not** read
 `GH_TOKEN` -- that name is a `gh(1)` convention, not a git one. A bare
@@ -608,7 +595,7 @@ Read-only** -- which covers both the `git clone` and the Contents API fetch
 above. A classic PAT's smallest useful scope (`repo`) is read-write across
 every repository the account can see -- a far larger blast radius than this
 job needs. See
-[CONTRIBUTING](../CONTRIBUTING.md#repositoriesgithubtoken--reading-a-private-frameworkproject-repo)
+[CONTRIBUTING](../.github/CONTRIBUTING.md#repositoriesgithubtoken--reading-a-private-frameworkproject-repo)
 for the exact settings; one fine-grained token can only cover repositories
 under a single owner.
 
@@ -619,10 +606,10 @@ route to.
 Sources (every guest script that needs framework/project repositories
 reimplements the scheme):
 
-- [`guest/ubuntu.server.24/ubuntu.server.24.update.sh`](../guest/ubuntu.server.24/ubuntu.server.24.update.sh)
-- [`guest/amazon.linux.2023/amazon.linux.2023.update.sh`](../guest/amazon.linux.2023/amazon.linux.2023.update.sh)
+- [`framework/guest/ubuntu.server.24/ubuntu.server.24.update.sh`](../framework/guest/ubuntu.server.24/ubuntu.server.24.update.sh)
+- [`framework/guest/amazon.linux.2023/amazon.linux.2023.update.sh`](../framework/guest/amazon.linux.2023/amazon.linux.2023.update.sh)
 - Per-workload guest scripts in the yuruna-project tree (e.g.
-  `project/example/website/...`) repeat the same shape.
+  `data/work/project/example/website/...`) repeat the same shape.
 
 ---
 
@@ -662,13 +649,13 @@ across a missing backup file doesn't capture our own value as if it
 were the user's original.
 
 Source:
-[`host/windows.hyper-v/modules/Yuruna.Host.psm1`](../host/windows.hyper-v/modules/Yuruna.Host.psm1).
+[`framework/host/windows.hyper-v/modules/Yuruna.Host.psm1`](../framework/host/windows.hyper-v/modules/Yuruna.Host.psm1).
 
 <a id="42fa6f45-000f"></a>
 
 ### Defining the tofu external hook shell choice
 
-The tofu resources under `global/resources/localhost/` run their
+The tofu resources under `framework/deployment/resources/localhost/` run their
 host-side checks through `data "external"` blocks whose `program` is
 `["bash", "<hook>.sh"]` -- POSIX bash plus the tool each check needs
 (`kubectl`, `docker inspect`, `python3` + PyYAML). A
@@ -678,36 +665,42 @@ recurring failure point under pwsh 7.6.x / .NET 10 (observed on
 7.6.1) -- the child pwsh crashes at process startup with a
 `FileLoadException` on `System.Collections.Specialized` carrying a
 truncated `PublicKeyToken`, before any script line runs. The
-`global/resources/azure/aks-cluster` hooks share the same rationale.
+`framework/deployment/resources/azure/aks-cluster` hooks share the same rationale.
 
 **Plan-time execution.** `Deploy-Resource`'s planfile-pinned apply means
 a `data "external"` program runs at plan time only: its result is
 captured once into the plan, and the apply pass never re-invokes it.
 
-**Stdin query protocol.** tofu serializes the block's `query` map as
-a single JSON object on the program's stdin -- and it sends a JSON
-object even when `query` is unset, so a hook that takes no arguments
-must still drain stdin. The program answers with exactly one JSON
-object of string values on stdout; diagnostics go to stderr, and a
-non-zero exit fails the plan with them.
+**Standard input.** OpenTofu sends the `query` map as one JSON object
+on standard input (`stdin`). If the block has no `query`, OpenTofu
+also sends a JSON object. Thus, a hook without arguments must read
+all the input before it sends a response. This operation is a stream drain.
+
+The program writes one JSON object with string values to standard output
+(`stdout`). It writes diagnostic messages to standard error (`stderr`).
+If the exit code is nonzero, OpenTofu stops the plan and shows these messages.
 
 The localhost hooks:
 
-- [`context-copy.sh`](../global/resources/localhost/context-copy/context-copy.sh)
+- [`context-copy.sh`](../framework/deployment/resources/localhost/context-copy/context-copy.sh)
   (wired by
-  [`context-copy.tf`](../global/resources/localhost/context-copy/context-copy.tf))
+  [`context-copy.tf`](../framework/deployment/resources/localhost/context-copy/context-copy.tf))
   copies a kube context bundle -- cluster + user + context -- from the
   query's `sourceContext` under `destinationContext` inside
   `~/.kube/config`, renaming the entries with python3/PyYAML.
-- [`localhost-registry-check.sh`](../global/resources/localhost/registry/localhost-registry-check.sh)
+- [`localhost-registry-check.sh`](../framework/deployment/resources/localhost/registry/localhost-registry-check.sh)
   (wired by
-  [`localhost-registry.tf`](../global/resources/localhost/registry/localhost-registry.tf))
-  only **verifies** the local docker `registry` container is up
-  (`docker inspect -f '{{.State.Running}}'`) and bubbles a meaningful
-  error otherwise. Starting the container -- with retry and rate-limit
-  diagnostics -- is the job of the workload bash script (e.g.
-  `ubuntu.server.24.workload.k8s.website.sh`), which runs BEFORE
-  `Deploy-Resource`.
+  [`localhost-registry.tf`](../framework/deployment/resources/localhost/registry/localhost-registry.tf))
+  uses `docker inspect -f '{{.State.Running}}'` to make sure that the
+  local Docker container for `registry` is in operation.
+  A container runs an application in an isolated environment.
+  A container image supplies the files for the container.
+  If the container is not in operation, the hook gives an error.
+
+Before `Deploy-Resource` runs, the workload script starts the container.
+For example, `ubuntu.server.24.workload.k8s.website.sh` can try again
+and show a problem with the rate limit.
+
 
 ---
 
@@ -788,7 +781,7 @@ that hangs at `Init:0/2` with `/etc/cni/net.d` empty and the node
 [ctd12101]: https://github.com/containerd/containerd/issues/12101
 
 Source:
-[`guest/ubuntu.server.24/ubuntu.server.24.k8s.sh`](../guest/ubuntu.server.24/ubuntu.server.24.k8s.sh).
+[`framework/guest/ubuntu.server.24/ubuntu.server.24.k8s.sh`](../framework/guest/ubuntu.server.24/ubuntu.server.24.k8s.sh).
 
 ---
 
@@ -800,7 +793,7 @@ Source:
 
 ### Defining Get-SystemDiagnostic
 
-`automation/Get-SystemDiagnostic.ps1` produces a read-only diagnostics
+`framework/automation/Get-SystemDiagnostic.ps1` produces a read-only diagnostics
 dump grouped into 17 sections (11b and 11c print on Linux only). The script's SYNOPSIS lists each
 section and what it reports; this entry covers HOW each section is
 implemented and the contracts of its helpers. Incident-driven design
@@ -1052,7 +1045,7 @@ hours later:
   [Yuruna memory](memory.md#why-the-diagnostic-shows-recent-yuruna-file-mtime-as-cycle-footprint)
   for the design rationale.
 
-Path is resolved from `$PSScriptRoot` (the `automation/` folder) so
+Path is resolved from `$PSScriptRoot` (the `framework/automation/` folder) so
 the section works regardless of where the operator launched pwsh.
 
 **14. SUMMARY** -- list of problems detected. Intentionally OUTSIDE
@@ -1063,7 +1056,7 @@ the section works regardless of where the operator launched pwsh.
 not drown the dump in red text).
 
 Source:
-[`automation/Get-SystemDiagnostic.ps1`](../automation/Get-SystemDiagnostic.ps1).
+[`framework/automation/Get-SystemDiagnostic.ps1`](../framework/automation/Get-SystemDiagnostic.ps1).
 
 ---
 
@@ -1134,11 +1127,10 @@ Ubuntu 24 at two and provisions Ubuntu 26 with one; the Ubuntu 26 sequence
 raises that to two offline before kubeadm. These caps also constrain
 explicit core requests.
 
-**Related runner guard.** On hosts with <= 4 threads the test runner
-also stops the cycle's other test guests before provisioning the next
-one (constrained-host guest serialization in
-`test/modules/Test.InnerRunner.psm1`), so an OS install never
-shares a small host with a busy sibling guest.
+**Related runner guard.** On hosts with four threads or fewer, the runner stops the
+other test guests in the cycle before it prepares the next guest. This rule in
+`framework/runner/modules/Test.InnerRunner.psm1` prevents another test guest from
+using the host during OS installation.
 
 **Explicit overrides.** The macOS 26 guest's `-CpuCount` parameter
 exists because the IPSW restorer's minimum varies by macOS version.
@@ -1149,9 +1141,9 @@ provisioning caps above.
 
 Source files (the guest wrappers apply the policy directly or through shared builders):
 
-- `host/macos.utm/guest.<amazon.linux.2023|ubuntu.server.24|ubuntu.server.26|windows.11|caching-proxy-service|stash-service|download-agent-service|pool-control-service|macos.26>/New-GuestVM.ps1`
-- `host/windows.hyper-v/guest.<amazon.linux.2023|ubuntu.server.24|ubuntu.server.26|windows.11|caching-proxy-service|stash-service|download-agent-service|pool-control-service>/New-GuestVM.ps1`
-- `host/ubuntu.kvm/guest.<amazon.linux.2023|ubuntu.server.24|ubuntu.server.26|windows.11|caching-proxy-service|stash-service|download-agent-service|pool-control-service>/New-GuestVM.ps1`
+- `framework/host/macos.utm/guest.<amazon.linux.2023|ubuntu.server.24|ubuntu.server.26|windows.11|caching-proxy-service|stash-service|download-agent-service|pool-control-service|macos.26>/New-GuestVM.ps1`
+- `framework/host/windows.hyper-v/guest.<amazon.linux.2023|ubuntu.server.24|ubuntu.server.26|windows.11|caching-proxy-service|stash-service|download-agent-service|pool-control-service>/New-GuestVM.ps1`
+- `framework/host/ubuntu.kvm/guest.<amazon.linux.2023|ubuntu.server.24|ubuntu.server.26|windows.11|caching-proxy-service|stash-service|download-agent-service|pool-control-service>/New-GuestVM.ps1`
 
 <a id="42fa6f45-0016"></a>
 
@@ -1229,9 +1221,9 @@ differently per host -- Hyper-V takes `-MemoryStartupBytes` /
 `-MemoryMinimumBytes` / `-MemoryMaximumBytes`, which must move **together**
 (a Startup above Maximum is rejected); macOS UTM substitutes
 `__MEMORY_SIZE__` (MiB) into the `config.plist` template; KVM passes
-`--memory` (MiB) to `virt-install`. A change affects **newly created** VMs
-only -- an existing guest keeps its allocation until it is recreated, or is
-resized in place per [host/read.more.md](../host/read.more.md).
+`--memory` (MiB) to `virt-install`. The setting applies only to **new VMs**.
+To change the memory of an existing VM, create it again or follow the
+[host instructions](../framework/host/read.more.md).
 
 Host sizing assumes this: the 32 GB host minimum in
 [install.md](install.md) is what lets a cycle hold a guest plus the cache
@@ -1247,11 +1239,11 @@ VM without the host itself swapping.
 
 ### Defining the status-page browser baseline
 
-This baseline governs **every Yuruna web UI**: the status pages
-(`test/status/index.html`, `test/status/config.html`, and any future
-page mounted under `test/status/`) AND the browser UI of every
-extension service under `test/extension/*/server/internal/httpsrv/web/`
--- pool control service, stash, download agent, and any service added later.
+This requirement applies to **all Yuruna web interfaces**. It includes
+`framework/runner/status/index.html`, `framework/runner/status/config.html` and all
+future pages in `framework/runner/status/`. It also applies to all extension
+services in `framework/runner/extension/*/server/internal/httpsrv/web/`. These
+include the pool control service, stash, download agent and future services.
 All of them are written so they render correctly on **Safari 16 /
 Safari iOS 16** -- the macOS Ventura contemporaries -- and on Chrome
 and Firefox 105 or later.
@@ -1289,10 +1281,10 @@ Each is bounded by the ONE engine that shipped it last, and those
 versions move: check current support data before adding to this list
 or dropping a guard from it.
 
-The extension service UIs load one shared browser runtime,
-[`test/extension/extension-sdk/webui/assets/yuruna.core.js`](../test/extension/extension-sdk/webui/assets/yuruna.core.js),
-before their own scripts -- the page chrome, the JSON client and the
-table furniture, written once rather than once per service. It
+Each extension service loads
+[`framework/runner/extension/extension-sdk/webui/assets/yuruna.core.js`](../framework/runner/extension/extension-sdk/webui/assets/yuruna.core.js)
+before its own scripts. This shared browser runtime supplies the page controls, JSON
+client and table components. It
 exposes `Y.key(ev)`, a thin normalizer that returns `''` when there is
 no event or no key on it, so the six keyboard handlers that call it
 compare against a string instead of each guarding the call.
@@ -1318,11 +1310,11 @@ limits:
 
 ### Defining the status-page mobile and dark-mode hardening
 
-Every status page reads its color tokens from CSS custom properties
-declared in `:root` of [`test/status/yuruna.common.css`](../test/status/yuruna.common.css);
-a `@media (prefers-color-scheme: dark)` block flips the palette so the
-same rules work on both themes (operators triaging incidents at 03:00
-get a low-glare surface without a per-page rewrite).
+All status pages read color tokens from CSS properties in `:root` of
+[`framework/runner/status/yuruna.common.css`](../framework/runner/status/yuruna.common.css).
+A `@media (prefers-color-scheme: dark)` block changes the palette. The same rules
+apply to the two themes, so operators can reduce glare at night without changes to
+individual pages.
 
 Touch targets reach the iOS HIG / Material Design floor: every
 `.meta-btn` and bare `<button>` inherits `min-height: 2.75rem` and
@@ -1342,13 +1334,12 @@ identity) truncates rather than pushing the menu off the screen.
 ### Defining the status-page visibility-aware polling
 
 Status pages that refresh on a `setInterval` / countdown would burn
-cellular battery when a phone tab is left in the background. The
-`Yuruna.startVisibilityAwarePolling` helper exported by
-[`test/status/yuruna.common.js`](../test/status/yuruna.common.js)
-returns a controller; the page calls `.tick()` from its 1-second
-loop, the controller checks `document.hidden` first, and while the
-tab is invisible the fetch is suppressed and the countdown freezes
-(rendered as `...`). On `visibilitychange` back to visible the
+cellular battery when a phone tab is left in the background.
+[`framework/runner/status/yuruna.common.js`](../framework/runner/status/yuruna.common.js)
+exports `Yuruna.startVisibilityAwarePolling`, which returns a controller. Each second
+the page calls `.tick()`. The controller first reads `document.hidden`. If the tab is
+hidden, it prevents the fetch and stops the countdown at `...`. On `visibilitychange`
+back to visible the
 countdown resets to 0 so the operator sees a fresh reload at once.
 
 <a id="42fa6f45-001b"></a>
@@ -1381,7 +1372,7 @@ bytes carry an ETag and a one-year immutable cache policy.
 ### Defining the status-page HostInfo aggregator
 
 `Yuruna.getHostInfo()` (in
-[`test/status/yuruna.common.js`](../test/status/yuruna.common.js))
+[`framework/runner/status/yuruna.common.js`](../framework/runner/status/yuruna.common.js))
 returns a Promise that resolves to a single object aggregating the
 host-level data the status pages need. Three sources are
 fetched in parallel; the result is cached for the lifetime of the
@@ -1449,17 +1440,16 @@ against every other Yuruna UI, with no rule anywhere saying so.
 
 ### Defining the status-page hostinfo dump
 
-Clicking the hostname in any status page's header navigates to
-[`diagnostics.html`](../test/status/diagnostics.html), which renders a
-fresh run of
-[`automation/Get-SystemDiagnostic.ps1`](../automation/Get-SystemDiagnostic.ps1)
-for the host the page is being served from (not any guest).
+Select the host name in the header of any status page to open
+[`diagnostics.html`](../framework/runner/status/diagnostics.html). The page shows results from
+[`framework/automation/Get-SystemDiagnostic.ps1`](../framework/automation/Get-SystemDiagnostic.ps1).
+The script runs on the host that supplies the page. It does not run on a guest.
 
 Round trip:
 
 1. The page's bootstrap fires a `GET /control/host-diagnostic`.
 2. The host service launches the detached worker
-   [`test/modules/Invoke-HostDiagnosticWorker.ps1`](../test/modules/Invoke-HostDiagnosticWorker.ps1)
+   [`framework/runner/modules/Invoke-HostDiagnosticWorker.ps1`](../framework/runner/modules/Invoke-HostDiagnosticWorker.ps1)
    and answers `202` with `{action: "pending", runID, retryAfterSeconds: 3}`.
    The worker runs the script in a child `pwsh` (`pwsh -NoLogo -NoProfile
    -NonInteractive -ExecutionPolicy Bypass -WorkingDirectory <repoRoot>
@@ -1615,7 +1605,7 @@ display-only.
 
 ### Defining the status-page dashboard
 
-[`test/status/index.html`](../test/status/index.html). The operator's
+[`framework/runner/status/index.html`](../framework/runner/status/index.html). The operator's
 landing page; one yuruna.link reference at the top of the file points
 here. Subsystems covered separately:
 [banner state](#defining-the-status-page-banner),
@@ -1738,17 +1728,17 @@ builds). Each node's `parentId` points at the id of the tile it nests
 under: a top-level `sequences[]` name, a guest key, or another nested
 node's id. The dashboard renders the nodes recursively as indented
 sub-tiles, so the owner's top-level tiles stay stable while a stage
-expands to show its children, to any depth. The authoring side is the
-"Nested-cycle support" region of
-[`test/modules/Test.Status.psm1`](../test/modules/Test.Status.psm1);
-the rendering side lives in
-[`test/status/yuruna.common.js`](../test/status/yuruna.common.js).
+expands to show its children, to any depth. The "Nested-cycle support" section of
+[`framework/runner/modules/Test.Status.psm1`](../framework/runner/modules/Test.Status.psm1)
+writes the data.
+[`framework/runner/status/yuruna.common.js`](../framework/runner/status/yuruna.common.js)
+displays it.
 
 <a id="42fa6f45-0023"></a>
 
 ### Defining the status-page config editor
 
-[`test/status/config.html`](../test/status/config.html).
+[`framework/runner/status/config.html`](../framework/runner/status/config.html).
 Live edit of `config/current/test.config.yml`. GET `/control/test-config` parses
 the YAML on disk and returns JSON; the page renders it as an
 expandable tree. Save POSTs the in-memory JSON back; server converts
@@ -1822,7 +1812,7 @@ Page-specific behavior:
 
 ### Defining the status-page perf chart
 
-[`test/status/performance.html`](../test/status/performance.html). Per-sequence
+[`framework/runner/status/performance.html`](../framework/runner/status/performance.html). Per-sequence
 **icicle / flame graph**: one horizontal icicle per cycle (latest 10,
 newest first), time on the x-axis (shared scale across the shown
 cycles, so a slower cycle's bar reads as wider) and step-hierarchy
@@ -1835,7 +1825,7 @@ depth on the y-axis. Subsystems covered:
 Page-specific behavior:
 
 - **Aggregation.** Server endpoint `/control/perf-aggregates` (GET =
-  cached, POST = recompute) scans `test/status/perf/cycles/*.jsonl`.
+  cached, POST = recompute) scans `data/perf/cycles/*.jsonl`.
   Each cycle bucket holds the full step list -- `{ordinal, occurrence,
   name, kind, durationMs, outcome, parentOrdinal, parentAction,
   startedMs, endedMs}` -- plus the per-cycle totals (`durationMs`,
@@ -1922,7 +1912,7 @@ guess which one it was handed.
 distinct term precisely so that a sentence, a prompt, or a comment naming one
 cannot be read as the other.
 
-The redemption path is `test/lab/Register-LabHost.ps1 -LabToken <code>`: it exchanges
+The redemption path is `operate/lab/Register-LabHost.ps1 -LabToken <code>`: it exchanges
 the code at the aggregator's `POST /api/v1/lab-token` and stores the key in this
 host's vault. An operator who reaches a prompt asking for the key and has only
 the tile in front of them can type the code there too -- the sync redeems it in
@@ -1937,29 +1927,30 @@ fallbacks and retired the next time the key is written.
 
 ## Canonical yuruna concepts
 
-The following terms are defined canonically inside PowerShell
-comment-based help (`.SYNOPSIS` / `.DESCRIPTION`) because `Get-Help`
-relies on them. Pointers, not duplicates:
+The PowerShell help for each command gives the applicable definition.
+`Get-Help` reads the `.SYNOPSIS` and `.DESCRIPTION` sections of the scripts.
 
-- **Resource** -- see
-  [`automation/Deploy-Resource.ps1`](../automation/Deploy-Resource.ps1) help
-  block. Resources are deployed with OpenTofu and produce
-  `resources.output.yml` consumed by components.
-- **Component** -- see
-  [`automation/Publish-Component.ps1`](../automation/Publish-Component.ps1).
-  Container images that are built and pushed to a registry.
-- **Workload** -- see
-  [`automation/Deploy-Workload.ps1`](../automation/Deploy-Workload.ps1).
-  Helm-driven deployments of one or more components.
-- **The three operations (`resources`, `components`, `workloads`)** --
-  see [`automation/Invoke-Yuruna.ps1`](../automation/Invoke-Yuruna.ps1). Sequenced
-  by the umbrella CLI.
-- **Forwarder** (host-side Squid TCP forwarder) -- see
-  [`host/macos.utm/Start-ProxyForwarderWorker.ps1`](../host/macos.utm/Start-ProxyForwarderWorker.ps1).
+- **Resource.** A deployment resource is infrastructure that a project
+  includes in its configuration. For example, Yuruna uses
+  [`Deploy-Resource.ps1`](../framework/automation/Deploy-Resource.ps1) with OpenTofu.
+  Components read the results from `resources.output.yml`.
+- **Component.** A component is part of an application.
+  [`Publish-Component.ps1`](../framework/automation/Publish-Component.ps1) builds a
+  container image for the component and sends the image to a registry.
+- **Workload.** An application workload is a deployment of one or more
+  components with a workload configuration. For example, Yuruna uses
+  [`Deploy-Workload.ps1`](../framework/automation/Deploy-Workload.ps1) with Helm.
+- **Operations.** [`Invoke-Yuruna.ps1`](../framework/automation/Invoke-Yuruna.ps1)
+  runs the `resources`, `components` and `workloads` operations in that sequence.
+- **Forwarder.** On the host,
+  [`Start-ProxyForwarderWorker.ps1`](../framework/host/macos.utm/Start-ProxyForwarderWorker.ps1)
+  sends TCP traffic to Squid for the caching proxy.
+- **Stash entry.** One upload to the stash service can contain one item
+  or a group of items. A stash entry includes these items and the
+  metadata for the upload.
 
-For deeper architectural context see
-[Yuruna architecture](architecture.md) and
-[Test harness architecture](test-harness.md).
+For more information, see [Yuruna architecture](architecture.md)
+and [Test harness architecture](test-harness.md).
 
 <a id="42fa6f45-0028"></a>
 
@@ -1968,10 +1959,9 @@ For deeper architectural context see
 Each cycle leaves a small set of well-known sidecar files alongside the
 captured artifacts. Their lifecycle is documented here so an autonomous
 remediator can reason about cycle state without re-deriving the layout
-by walking directories. All paths are relative to the cycle folder
-(`<repo>/test/status/log/<cycleBaseName>/`) unless otherwise noted;
-runtime-only files live under `<runtimeDir>/` (typically
-`<repo>/test/status/runtime/`).
+by walking directories. Unless specified, paths start at the cycle directory
+(`<repo>/data/log/<cycleBaseName>/`). Runtime files are in `<runtimeDir>/` (usually
+`<repo>/data/runtime/`).
 
 <a id="42fa6f45-0029"></a>
 
@@ -1979,34 +1969,34 @@ runtime-only files live under `<runtimeDir>/` (typically
 
 | Sidecar | Path | Producer | Removed | Purpose |
 | --- | --- | --- | --- | --- |
-| `.incomplete` | cycle folder | `Start-LogFile` in [Test.Log.psm1](../test/modules/Test.Log.psm1) | `Stop-LogFile` after manifest write | Marker file (JSON: cycleStartTimeUtc, cycleNumber, cycleFolder, pid, startedAtUtc, hostname) that lets a boot-time recovery sweep detect crashed cycles in O(1). Paired with the folder-name `.incomplete` suffix: marker FILE carries forensic detail; folder NAME signals state at a glance. Presence means "this cycle did not reach a clean end." |
-| `manifest.json` | cycle folder | `Write-CycleManifest` in [Test.Log.psm1](../test/modules/Test.Log.psm1) at cycle close | overwritten on next cycle close (same folder is single-use) | Enumerates every artifact in the cycle folder with kind + sha256 + size + mtime so downstream consumers (CI, remediator, dashboard) don't have to walk the directory. |
-| `cycle.events.ndjson` | cycle folder | `Write-CycleNdjsonEvent` in [Test.Log.psm1](../test/modules/Test.Log.psm1) -- every emit site routes through the `Send-CycleEventSafely` wrapper | append-only for the life of the cycle | JSON-Lines event stream stamped with `cycleStartTimeUtc` + `cycleFolder` so multi-host pool consumers can join events without parsing folder names. |
+| `.incomplete` | cycle folder | `Start-LogFile` in [Test.Log.psm1](../framework/runner/modules/Test.Log.psm1) | `Stop-LogFile` after manifest write | Marker file (JSON: cycleStartTimeUtc, cycleNumber, cycleFolder, pid, startedAtUtc, hostname) that lets a boot-time recovery sweep detect crashed cycles in O(1). Paired with the folder-name `.incomplete` suffix: marker FILE carries forensic detail; folder NAME signals state at a glance. Presence means "this cycle did not reach a clean end." |
+| `manifest.json` | cycle folder | `Write-CycleManifest` in [Test.Log.psm1](../framework/runner/modules/Test.Log.psm1) at cycle close | overwritten on next cycle close (same folder is single-use) | Enumerates every artifact in the cycle folder with kind + sha256 + size + mtime so downstream consumers (CI, remediator, dashboard) don't have to walk the directory. |
+| `cycle.events.ndjson` | cycle folder | `Write-CycleNdjsonEvent` in [Test.Log.psm1](../framework/runner/modules/Test.Log.psm1) -- every emit site routes through the `Send-CycleEventSafely` wrapper | append-only for the life of the cycle | JSON-Lines event stream stamped with `cycleStartTimeUtc` + `cycleFolder` so multi-host pool consumers can join events without parsing folder names. |
 | `cycle.events.gaps` | cycle folder | `Write-CycleNdjsonEvent` failure sentinel | append-only | One line per failed NDJSON append (open-handle race, disk full). Surfaces stream gaps to a remediator that would otherwise consume truncated truth. |
-| `leftover-vms.json` | cycle folder | `Save-CycleLeftoverVMRecord` in [Test.InnerRunner.psm1](../test/modules/Test.InnerRunner.psm1), just before the cycle-start VM sweep deletes anything | persists with the cycle | Written only when its own inventory read finds VMs to delete (the sweep reads the inventory again): `{schema, recordedUtc, prefixes, vms[]}`, each VM as the `leftover_vms_found` event records it. The sweep deletes the only other evidence of what became of an aborted cycle's VMs while no runner watched them. An orchestration cycle has no folder yet at the sweep: it gets no file, and its event waits in `cycle-events.pending.json` and is written into the stream of the cycle that opens next, normally the orchestration's own, ahead of `cycle_start`. |
-| `last_failure.json` | `$YURUNA_LOG_DIR`, mirrored in cycle and per-guest folders | the failure-emit blocks in [Test.SequenceEngine.psm1](../test/modules/Test.SequenceEngine.psm1) | root copy cleared at each sequence start and before ordinary cycle spawns by [Start-TestRunner.ps1](../test/Start-TestRunner.ps1); mirrors are removed on pass and retained on non-pass; a guest rebuild (`guest_kernel_stalled`) removes the root copy and that build's cycle and guest mirrors | Schema-v2 record (failureClass, severity, suggestedRecoveries, action, vmName, guestKey, hostPlatform) that an out-of-process remediator consumes to choose a recovery handler. |
-| `cycle_failures.json` | `$YURUNA_LOG_DIR`; archived into the cycle folder as `failures.json` | `Add-CycleFailureIndexRow` in [Test.Log.psm1](../test/modules/Test.Log.psm1), from every `Copy-CycleFailureRecord` | belongs to one cycle generation and starts over when another cycle writes to it; a sequence start does not clear it; a guest rebuild (`guest_kernel_stalled`) removes it | One row per failing guest or stage, in the order the failures happened. `Get-LastFailureFact` reads its first row -- the cycle's first failure -- before the root `last_failure.json`, which by the end of a cycle that ran on past a failure is gone or names a later guest. |
-| `current-action.json` | `<runtimeDir>` | retry-with-backoff write loop in [Test.SequenceEngine.psm1](../test/modules/Test.SequenceEngine.psm1) | every action transition rewrites it; cleared at cycle end | In-flight action breadcrumb the dashboard reads to display "running step N of M: `<verb>` `<description>`". |
-| `break-active.json` | `<runtimeDir>` | retry-with-backoff write loop in [Test.SequenceHandler.psm1](../test/modules/Test.SequenceHandler.psm1) `breakpoint` handler | breakpoint handler removes on resume; pre-wiped by [Start-TestRunner.ps1](../test/Start-TestRunner.ps1) before each spawn | Marks a breakpoint as parked so the status UI can render a Resume button. |
-| `runner.pid` + `runner.start` | `<runtimeDir>` | `Write-RunnerPidFile` in [Test.SingleInstance.psm1](../test/modules/Test.SingleInstance.psm1) | rewritten by every outer launch; an atomic temp->rename keeps the pair consistent | Outer's pidfile + StartTime sidecar so a re-launched outer can classify the prior occupant as Self / Stale / OtherRunner without misreading via cmdline regex. |
-| `inner.pid` | `<runtimeDir>` | atomic write at top of [Invoke-InnerRunner.ps1](../test/modules/Invoke-InnerRunner.ps1) | pre-wiped by outer before each spawn | Inner's PID -- read by the outer's watchdog. Temp-file + Move-Item makes the write atomic so a crash mid-write can't leave a truncated digit. |
-| `runner.heartbeat` | `<runtimeDir>` | C# `Yuruna.HeartbeatWriter` timer in [Test.RunnerHeartbeat.psm1](../test/modules/Test.RunnerHeartbeat.psm1), started by [Invoke-InnerRunner.ps1](../test/modules/Invoke-InnerRunner.ps1) | overwritten every 30 s | Process-level proof of life. Stays fresh even when the runspace is wedged inside a long SSH/OCR call. |
+| `leftover-vms.json` | cycle folder | `Save-CycleLeftoverVMRecord` in [Test.InnerRunner.psm1](../framework/runner/modules/Test.InnerRunner.psm1), just before the cycle-start VM sweep deletes anything | persists with the cycle | Written only when its own inventory read finds VMs to delete (the sweep reads the inventory again): `{schema, recordedUtc, prefixes, vms[]}`, each VM as the `leftover_vms_found` event records it. The sweep deletes the only other evidence of what became of an aborted cycle's VMs while no runner watched them. An orchestration cycle has no folder yet at the sweep: it gets no file, and its event waits in `cycle-events.pending.json` and is written into the stream of the cycle that opens next, normally the orchestration's own, ahead of `cycle_start`. |
+| `last_failure.json` | `$YURUNA_LOG_DIR`, mirrored in cycle and per-guest folders | the failure-emit blocks in [Test.SequenceEngine.psm1](../framework/runner/modules/Test.SequenceEngine.psm1) | root copy cleared at each sequence start and before ordinary cycle spawns by [Start-TestRunner.ps1](../operate/Start-TestRunner.ps1); mirrors are removed on pass and retained on non-pass; a guest rebuild (`guest_kernel_stalled`) removes the root copy and that build's cycle and guest mirrors | Schema-v2 record (failureClass, severity, suggestedRecoveries, action, vmName, guestKey, hostPlatform) that an out-of-process remediator consumes to choose a recovery handler. |
+| `cycle_failures.json` | `$YURUNA_LOG_DIR`; archived into the cycle folder as `failures.json` | `Add-CycleFailureIndexRow` in [Test.Log.psm1](../framework/runner/modules/Test.Log.psm1), from every `Copy-CycleFailureRecord` | belongs to one cycle generation and starts over when another cycle writes to it; a sequence start does not clear it; a guest rebuild (`guest_kernel_stalled`) removes it | One row per failing guest or stage, in the order the failures happened. `Get-LastFailureFact` reads its first row -- the cycle's first failure -- before the root `last_failure.json`, which by the end of a cycle that ran on past a failure is gone or names a later guest. |
+| `current-action.json` | `<runtimeDir>` | retry-with-backoff write loop in [Test.SequenceEngine.psm1](../framework/runner/modules/Test.SequenceEngine.psm1) | every action transition rewrites it; cleared at cycle end | In-flight action breadcrumb the dashboard reads to display "running step N of M: `<verb>` `<description>`". |
+| `break-active.json` | `<runtimeDir>` | retry-with-backoff write loop in [Test.SequenceHandler.psm1](../framework/runner/modules/Test.SequenceHandler.psm1) `breakpoint` handler | breakpoint handler removes on resume; pre-wiped by [Start-TestRunner.ps1](../operate/Start-TestRunner.ps1) before each spawn | Marks a breakpoint as parked so the status UI can render a Resume button. |
+| `runner.pid` + `runner.start` | `<runtimeDir>` | `Write-RunnerPidFile` in [Test.SingleInstance.psm1](../framework/runner/modules/Test.SingleInstance.psm1) | rewritten by every outer launch; an atomic temp->rename keeps the pair consistent | Outer's pidfile + StartTime sidecar so a re-launched outer can classify the prior occupant as Self / Stale / OtherRunner without misreading via cmdline regex. |
+| `inner.pid` | `<runtimeDir>` | atomic write at top of [Invoke-InnerRunner.ps1](../framework/runner/modules/Invoke-InnerRunner.ps1) | pre-wiped by outer before each spawn | Inner's PID -- read by the outer's watchdog. Temp-file + Move-Item makes the write atomic so a crash mid-write can't leave a truncated digit. |
+| `runner.heartbeat` | `<runtimeDir>` | C# `Yuruna.HeartbeatWriter` timer in [Test.RunnerHeartbeat.psm1](../framework/runner/modules/Test.RunnerHeartbeat.psm1), started by [Invoke-InnerRunner.ps1](../framework/runner/modules/Invoke-InnerRunner.ps1) | overwritten every 30 s | Process-level proof of life. Stays fresh even when the runspace is wedged inside a long SSH/OCR call. |
 | `runner.stepHeartbeat` | `<runtimeDir>` | runspace-side touch at step boundaries and after completed pause polls or lab-health probes; outer pre-wipes + force-touches before each spawn | overwritten on completed progress | Runspace-level proof of life. Deliberate holds remain live; blocked calls still age beyond `cycle.stepTimeoutSeconds` and trigger the watchdog. |
-| `runner.configGate.json` + `runner-attempts/<attempt>/config-gate.{json,log}` | `<runtimeDir>` | [Test.ConfigPreflight.psm1](../test/modules/Test.ConfigPreflight.psm1) after a gate verdict | latest pointer replaced; the folders of the latest 20 attempts retained, plus up to 30 older failed attempts that a later attempt passed after (`olderFailures` in `runner-attempts/index.json`) | Structured configuration findings and transcript with attempt generation, timestamps and framework commit. Separate from completed cycle artifacts. |
-| `runner-attempts/<attempt>/runner-fault.queued` | `<runtimeDir>` | `Start-LogFile` in [Test.Log.psm1](../test/modules/Test.Log.psm1), once a `runner_fault` for the failed attempt is queued, found queued by the runner or found in an earlier cycle's stream | removed with its attempt folder | `{ attemptGeneration, queuedAtUtc }`: the attempt's fault reached the pending queue or a cycle stream, so no later cycle queues it again. Not served. |
-| `cycle-events.pending.json` | `<runtimeDir>` | `Add-PendingCycleEvent` in [Test.Log.psm1](../test/modules/Test.Log.psm1), for events raised while no cycle is open (startup recovery, runner faults, an orchestration cycle's leftover-VM record) | emptied by `Send-PendingCycleEvent` once the next cycle's stream holds the events | Events waiting for a cycle stream, oldest first, each with its own `timestamp` and an `eventId`; at most 200 events and 512 KiB, the oldest dropped and counted past either bound; an event larger than 512 KiB on its own is the only one dropped. Changed only under the held-open `cycle-events.pending.json.lock`. Not served. |
-| `recovery.health.json` | `<runtimeDir>` | `Set-RecoveryLedgerHealth` in [Test.RecoveryLedger.psm1](../test/modules/Test.RecoveryLedger.psm1) when the recovery ledger cannot be read or written | removed once a ledger line is written again | Why automatic recovery is disabled (`ledger-unreadable` or `ledger-unwritable`); `/control/runner-status` reports it as `recoveryDisabled`, the status page shows it, and the pool notifier queues one `pool.alert` notice per episode. |
-| `server.lease.json` | `<runtimeDir>` | the host service's listener loop (`Update-HostServiceLease` in [Test.HostControlRoute.psm1](../test/modules/Test.HostControlRoute.psm1)), renewed while idle and stamped with each request | replaced by the next listener; a lease naming another process is ignored | The listener's liveness: `idle` or `busy`, the route being served and since when. A start whose probe times out leaves a listener the lease shows serving, and the host address beacon replaces one whose lease reads wedged (`Get-HostServiceLeaseVerdict`). Not served. |
+| `runner.configGate.json` + `runner-attempts/<attempt>/config-gate.{json,log}` | `<runtimeDir>` | [Test.ConfigPreflight.psm1](../framework/runner/modules/Test.ConfigPreflight.psm1) after a gate verdict | latest pointer replaced; the folders of the latest 20 attempts retained, plus up to 30 older failed attempts that a later attempt passed after (`olderFailures` in `runner-attempts/index.json`) | Structured configuration findings and transcript with attempt generation, timestamps and framework commit. Separate from completed cycle artifacts. |
+| `runner-attempts/<attempt>/runner-fault.queued` | `<runtimeDir>` | `Start-LogFile` in [Test.Log.psm1](../framework/runner/modules/Test.Log.psm1), once a `runner_fault` for the failed attempt is queued, found queued by the runner or found in an earlier cycle's stream | removed with its attempt folder | `{ attemptGeneration, queuedAtUtc }`: the attempt's fault reached the pending queue or a cycle stream, so no later cycle queues it again. Not served. |
+| `cycle-events.pending.json` | `<runtimeDir>` | `Add-PendingCycleEvent` in [Test.Log.psm1](../framework/runner/modules/Test.Log.psm1), for events raised while no cycle is open (startup recovery, runner faults, an orchestration cycle's leftover-VM record) | emptied by `Send-PendingCycleEvent` once the next cycle's stream holds the events | Events waiting for a cycle stream, oldest first, each with its own `timestamp` and an `eventId`; at most 200 events and 512 KiB, the oldest dropped and counted past either bound; an event larger than 512 KiB on its own is the only one dropped. Changed only under the held-open `cycle-events.pending.json.lock`. Not served. |
+| `recovery.health.json` | `<runtimeDir>` | `Set-RecoveryLedgerHealth` in [Test.RecoveryLedger.psm1](../framework/runner/modules/Test.RecoveryLedger.psm1) when the recovery ledger cannot be read or written | removed once a ledger line is written again | Why automatic recovery is disabled (`ledger-unreadable` or `ledger-unwritable`); `/control/runner-status` reports it as `recoveryDisabled`, the status page shows it, and the pool notifier queues one `pool.alert` notice per episode. |
+| `server.lease.json` | `<runtimeDir>` | the host service's listener loop (`Update-HostServiceLease` in [Test.HostControlRoute.psm1](../framework/runner/modules/Test.HostControlRoute.psm1)), renewed while idle and stamped with each request | replaced by the next listener; a lease naming another process is ignored | The listener's liveness: `idle` or `busy`, the route being served and since when. A start whose probe times out leaves a listener the lease shows serving, and the host address beacon replaces one whose lease reads wedged (`Get-HostServiceLeaseVerdict`). Not served. |
 | `status-replace.out`, `status-replace.err` | `<runtimeDir>` | the host address beacon, from the `Start-HostService.ps1 -NonDestructive -ReplaceWedged` run that replaced a wedged listener | replaced by the next replacement | That start's console output, for the operator who wants to know why a listener was replaced. Not served. |
-| `runner.watchdog-kill.json` | `<runtimeDir>` | [Test.RunnerWatchdog.psm1](../test/modules/Test.RunnerWatchdog.psm1) before terminating a matching stale inner; `Write-OuterStopRecord` in [Test.OuterRunner.psm1](../test/modules/Test.OuterRunner.psm1), in the same shape, for a cycle the resident stopped | cleared before the next spawn | Attempt-bound evidence that termination was initiated by the watchdog; a non-zero gate exit alone is not a stall. |
-| `.caching-proxy-service.env.json` | `<runtimeDir>` | no longer written | removed by [test/service/Start-CacheVM.ps1](../test/service/Start-CacheVM.ps1) | Older versions kept the cleared `*_proxy` values here for a restore that was never built. A proxy URL can carry credentials, so the cleared names are logged and the values are not kept. |
-| `yuruna-caching-proxy-service.yml` | `<runtimeDir>` | `Save-CachingProxyState` in [Test.CachingProxy.psm1](../test/modules/Test.CachingProxy.psm1) (temp-file + Move-Item + `.backup` rotation) | merged on next save | Cache-VM password + IP. Has a `.backup` sibling rotated on each successful write; `Read-CachingProxyState` falls back to the backup when the main is corrupt and rotates the bad copy to `.corrupt.<UTC>` for forensics. |
+| `runner.watchdog-kill.json` | `<runtimeDir>` | [Test.RunnerWatchdog.psm1](../framework/runner/modules/Test.RunnerWatchdog.psm1) before terminating a matching stale inner; `Write-OuterStopRecord` in [Test.OuterRunner.psm1](../framework/runner/modules/Test.OuterRunner.psm1), in the same shape, for a cycle the resident stopped | cleared before the next spawn | Attempt-bound evidence that termination was initiated by the watchdog; a non-zero gate exit alone is not a stall. |
+| `.caching-proxy-service.env.json` | `<runtimeDir>` | no longer written | removed by [operate/service/Start-CacheVM.ps1](../operate/service/Start-CacheVM.ps1) | Older versions kept the cleared `*_proxy` values here for a restore that was never built. A proxy URL can carry credentials, so the cleared names are logged and the values are not kept. |
+| `yuruna-caching-proxy-service.yml` | `<runtimeDir>` | `Save-CachingProxyState` in [Test.CachingProxy.psm1](../framework/runner/modules/Test.CachingProxy.psm1) (temp-file + Move-Item + `.backup` rotation) | merged on next save | Cache-VM password + IP. Has a `.backup` sibling rotated on each successful write; `Read-CachingProxyState` falls back to the backup when the main is corrupt and rotates the bad copy to `.corrupt.<UTC>` for forensics. |
 
 Conventions:
 
 - Every JSON sidecar is UTF-8 without BOM; YAML follows the same.
 - Atomic writes go through `Write-YurunaStateFile` / `Write-YurunaStateFileJson`
-  in [Test.StateFile.psm1](../test/modules/Test.StateFile.psm1) -- the
+  in [Test.StateFile.psm1](../framework/runner/modules/Test.StateFile.psm1) -- the
   shared temp-file + rename primitive. New sidecar writers should use
   it rather than re-implementing the pattern. The canonical example
   is `Save-CachingProxyState` (which predates the helper and adds
@@ -2017,7 +2007,7 @@ Conventions:
   Sidecars in the cycle folder are CYCLE-SCOPED and persist with the cycle
   artifacts.
 - A startup recovery runs ONCE per outer startup via
-  `Invoke-RunnerRecovery` in [Test.Recovery.psm1](../test/modules/Test.Recovery.psm1).
+  `Invoke-RunnerRecovery` in [Test.Recovery.psm1](../framework/runner/modules/Test.Recovery.psm1).
   It archives orphan `.incomplete` markers (renamed to
   `.aborted.<UTC>.json` so a future sweep is a no-op), deletes stale
   pidfiles whose process is provably dead, and renames a stale
@@ -2069,7 +2059,7 @@ above. Consumers that need to FIND on-disk artifacts try the bare
 `<base>/` first, then `<base>.incomplete/`, then any
 `<base>.aborted.<UTC>/` archive.
 
-`Get-CycleFolderIdentity` in [Test.Log.psm1](../test/modules/Test.Log.psm1)
+`Get-CycleFolderIdentity` in [Test.Log.psm1](../framework/runner/modules/Test.Log.psm1)
 is the one-liner that strips any of the three suffixes from a path
 or leaf and returns the identity.
 
@@ -2123,7 +2113,7 @@ so a second startup recovery on the same host is an idempotent no-op.
 `cycle.events.ndjson` is the cycle-scoped append-only event stream
 that drives every off-host consumer: the status page, the
 remediation dispatcher, multi-host pool joins. Each line is a JSON
-object validated at the emit site by [Test.EventSchema.psm1](../test/modules/Test.EventSchema.psm1)
+object validated at the emit site by [Test.EventSchema.psm1](../framework/runner/modules/Test.EventSchema.psm1)
 before it reaches disk.
 
 <a id="42fa6f45-002f"></a>
@@ -2165,7 +2155,7 @@ never has to guess: `cycleStartTimeUtc` is a timestamp,
 `stepNumber`, `totalSteps`, `cycleNumber`, `pid` are `int`. `ok` is
 `bool`. `durationMs` is `int-or-null`. `suggestedRecoveries` is an
 array. `failureClass` and `severity` are matched against the canonical
-enums of [Test.FailureTaxonomy.psm1](../test/modules/Test.FailureTaxonomy.psm1) (`Get-FailureClassEnum`, `Get-SeverityEnum`):
+enums of [Test.FailureTaxonomy.psm1](../framework/runner/modules/Test.FailureTaxonomy.psm1) (`Get-FailureClassEnum`, `Get-SeverityEnum`):
 
 * **failureClass**: ocr_timeout, console_flooded, network_timeout,
   credential_expired, host_io_blocked, pattern_matched_failure, retry_exhausted,
@@ -2182,7 +2172,7 @@ enums of [Test.FailureTaxonomy.psm1](../test/modules/Test.FailureTaxonomy.psm1) 
 `guestKey`, `hostPlatform`, `error`, `reason`, `hostname`, `handler`,
 `snapshotId`, `eventId` are typed as strings. On `runner_fault`,
 `failureClass` may also be one of the runner fault classes
-(`RunnerFaultClassEnum` in [Test.RecoveryContract.psm1](../test/modules/Test.RecoveryContract.psm1)),
+(`RunnerFaultClassEnum` in [Test.RecoveryContract.psm1](../framework/runner/modules/Test.RecoveryContract.psm1)),
 which `status.json` publishes in `runnerFault`.
 
 <a id="42fa6f45-0030"></a>
@@ -2197,38 +2187,40 @@ typed fields.
 
 | Event name | Producer | Trigger |
 | --- | --- | --- |
-| `cycle_start` | [Start-LogFile](../test/modules/Test.Log.psm1) | New cycle begins; carries `cycleStartTimeUtc`, `cycleNumber`, `cycleFolder`, `hostname`, and `runnerPowerShellVersion` (the runner's `$PSVersionTable.PSVersion`). |
-| `cycle_end` | [Stop-LogFile](../test/modules/Test.Log.psm1) | The cycle closes with `outcome` (pass/fail/aborted/unknown), `reason`, `quarantinedGuestCount` and `degraded`. A degraded pass skipped at least one quarantined guest. |
-| `step_end` | [Test.SequenceEngine](../test/modules/Test.SequenceEngine.psm1) | Each step finishes; carries `stepNumber`, `actionVerb`, `ok`, `durationMs`, `failureClass`/`severity`/`suggestedRecoveries` from the verb's static registration. |
-| `step_failure` | [Test.SequenceEngine](../test/modules/Test.SequenceEngine.psm1) | Normal-path or engine-crash failure; mirrors `step_end` plus `lastSucceededStepNumber`, `innerActionVerb`, `failureScreenshotPath`, `failureOcrPath`. |
-| `runner_state_transition` | [Test.RunnerState](../test/modules/Test.RunnerState.psm1) | Every state transition + synthetic startup recovery fault pair; carries `fromState`, `toState`, optional `reason` / `synthetic`. |
-| `remediation_recommended` | [Test.Remediation](../test/modules/Test.Remediation.psm1) | `Invoke-Remediation` dispatched a handler; carries `recommendation` enum, `handledBy`, `autoApply`. |
-| `boot_recovery_completed` | [Test.Recovery](../test/modules/Test.Recovery.psm1) | Startup recovery found at least one stale class to clean; carries `archivedCycleCount`, `clearedPidFileCount`, `archivedBreakActive`, `clearedPauseFlagCount`, `clearedPauseFlags` (one `{name, recordedAtUtc, fileWrittenAtUtc}` per pause or lab-hold flag cleared: the time the flag records, when it holds one, and its file time), `warningCount`, and `previousRunner` (the previous runner's session and exit records, as runner-status's `lastExit`) when it left them, else `previousRunnerAbsent`: `no-session-record`, `unreadable`, or `same-process` for records with the sweeping process's own pid and start time, which it wrote itself. Silent on clean boot. Queued, and delivered by the next cycle (see below). |
-| `host_restart` | [Test.Recovery](../test/modules/Test.Recovery.psm1) | Startup recovery archived a cycle whose host booted after the cycle's last file write; carries `abortedCycleFolder`, `abortedCycleStartTimeUtc`, `abortedCycleNumber`, `lastWriteUtc`, `bootUtc`, `downSeconds` (seconds from the cycle's last write to the boot, not downtime), `evidenceFiles[]`, `deepDiagnosticsBundles`. When the previous runner's recorded signal fell in the cycle, also `endedBy` (`signal` when the boot came more than 15 minutes after it, else `host-restart`), `signal`, `signalAtUtc` and, with `endedBy` `signal`, `silentSeconds` (signal to boot); on Windows `osBuildBefore` and `osBuildAfter` (CurrentBuild.UBR) when known. Queued. |
-| `runner_ended_by_signal` | [Test.Recovery](../test/modules/Test.Recovery.psm1) | Startup recovery archived a cycle whose runner the previous runner's recorded signal ended and whose host has not rebooted since; carries `abortedCycleFolder`, `abortedCycleStartTimeUtc`, `abortedCycleNumber`, `lastWriteUtc`, `signal`, `signalAtUtc`, `silentSeconds` (signal to sweep), `terminalProgram`, `sshSession`, `evidenceFiles[]` (`runner-signal.json`, `runner-signal.txt`, and `runner-state-at-loss.json` when saved). No `endedBy`: a reboot after the signal reports the cycle as `host_restart` instead. Queued. |
-| `runner_fault` | [Update-RunnerFaultStatus](../test/modules/Test.OuterRunner.psm1), [Start-LogFile](../test/modules/Test.Log.psm1) | The runner published a new `runnerFault` in `status.json`, once per attempt generation, and each time for a fault published without one (an escape from the outer runner, a diagnostic hold); carries the same fields (`failureClass`, `stage`, `severity`, `stepName`, `errorMessage`, `attemptGeneration`, `attemptStartedAtUtc`, `attemptElapsedSeconds`, `frameworkCommitSha`, `recordPath`, `transcriptPath`, `recordedAt`). A cycle that opens also queues one for each failed attempt in the `attempts` list of `runtime/runner-attempts/index.json` that finished after the newest passing attempt and that no `runner_fault` carried, from the fields the history keeps (no `severity` or `stepName`), dated when the attempt failed and placed ahead of any queued event dated after it, with an `eventId` derived from `attemptGeneration`. Queued. |
-| `pending_cycle_events_dropped` | [Send-PendingCycleEvent](../test/modules/Test.Log.psm1) | The pending queue dropped events at a bound, its oldest or one too large to queue; carries `droppedCount` and `lastDroppedEvent`, dated by the newest event dropped but never after the first event that survived, which it precedes. |
-| `cycle_log_rotated` | [Invoke-CycleLogRotation](../test/modules/Test.Log.psm1) | Cycle-folder count reached `CYCLE_HISTORY_TRIGGER`; carries `historyFolder`, `moved`, `kept`. |
-| `leftover_vms_found` | [Save-CycleLeftoverVMRecord](../test/modules/Test.InnerRunner.psm1) | The cycle-start VM sweep found VMs a killed or restarted cycle left behind, before it deletes them; carries `leftoverVmCount` and `leftoverVms[]`, one `{name, state, uptimeSeconds, createdUtc, stoppedByAdmission}` per VM, with `reason` when `state` is `unknown`. `state` is the hypervisor's own word from before the cycle-start VM admission stopped anything (Hyper-V `Running`/`Saved`/`Off`, UTM `started`/`suspended`/`stopped`/`paused`, libvirt `running`/`paused`/`shut off`): admission force-stops every running guest first and reads each one just before (`stoppedVms` in `vm-admission.json`), so a VM it stopped has `stoppedByAdmission` true and the state read at the sweep as `stateAtSweep`. Uptime and creation time come from Hyper-V only and are `null` elsewhere. A VM whose state admission cannot classify (any state `Get-VMState` reads as `unknown`: Hyper-V `Paused` and other transitional states, UTM `starting`/`stopping`/`pausing`/`resuming`) keeps the cycle from starting (exit 2, `state-unverified` in `vm-admission.json`), so it is never swept or recorded. Silent when nothing is left over; when the record's own inventory read fails, carries `leftoverVmCount` 0 and that failure as `reason`, because the sweep reads the inventory again and may still delete. Queued when no cycle is open at the sweep (an orchestration cycle). |
-| `snapshot_missing` | [loadDiskSnapshot / recoverFromSnapshot](../test/modules/Test.SequenceHandler.psm1) | `Test-VMDiskSnapshot` returned $false; carries `vmName`, `snapshotId`, `handler`. |
+| `cycle_start` | [Start-LogFile](../framework/runner/modules/Test.Log.psm1) | New cycle begins; carries `cycleStartTimeUtc`, `cycleNumber`, `cycleFolder`, `hostname`, and `runnerPowerShellVersion` (the runner's `$PSVersionTable.PSVersion`). |
+| `cycle_end` | [Stop-LogFile](../framework/runner/modules/Test.Log.psm1) | The cycle closes with `outcome` (pass/fail/aborted/unknown), `reason`, `quarantinedGuestCount` and `degraded`. A degraded pass skipped at least one quarantined guest. |
+| `image_progress` | [Test.RunnerHeartbeat](../framework/runner/modules/Test.RunnerHeartbeat.psm1) | Image preparation, transfer or verification for a guest. The [Yuruna hosts dashboard](pool-dashboard.md#422226cb-0009) uses the measured durations, byte counts and rates. |
+| `step_end` | [Test.SequenceEngine](../framework/runner/modules/Test.SequenceEngine.psm1) | Each step finishes; carries `stepNumber`, `actionVerb`, `ok`, `durationMs`, `failureClass`/`severity`/`suggestedRecoveries` from the verb's static registration. |
+| `step_failure` | [Test.SequenceEngine](../framework/runner/modules/Test.SequenceEngine.psm1) | Normal-path or engine-crash failure; mirrors `step_end` plus `lastSucceededStepNumber`, `innerActionVerb`, `failureScreenshotPath`, `failureOcrPath`. |
+| `failure_diagnostic` | [Test.InnerRunner](../framework/runner/modules/Test.InnerRunner.psm1) | Failure cleanup records diagnostic outcomes. A matching failed guest invocation can add `command`, `errorMessage`, `attempt` and `maxAttempts`. Count the original `step_failure` once. |
+| `runner_state_transition` | [Test.RunnerState](../framework/runner/modules/Test.RunnerState.psm1) | Every state transition + synthetic startup recovery fault pair; carries `fromState`, `toState`, optional `reason` / `synthetic`. |
+| `remediation_recommended` | [Test.Remediation](../framework/runner/modules/Test.Remediation.psm1) | `Invoke-Remediation` dispatched a handler; carries `recommendation` enum, `handledBy`, `autoApply`. |
+| `boot_recovery_completed` | [Test.Recovery](../framework/runner/modules/Test.Recovery.psm1) | Startup recovery found at least one stale class to clean; carries `archivedCycleCount`, `clearedPidFileCount`, `archivedBreakActive`, `clearedPauseFlagCount`, `clearedPauseFlags` (one `{name, recordedAtUtc, fileWrittenAtUtc}` per pause or lab-hold flag cleared: the time the flag records, when it holds one, and its file time), `warningCount`, and `previousRunner` (the previous runner's session and exit records, as runner-status's `lastExit`) when it left them, else `previousRunnerAbsent`: `no-session-record`, `unreadable`, or `same-process` for records with the sweeping process's own pid and start time, which it wrote itself. Silent on clean boot. Queued, and delivered by the next cycle (see below). |
+| `host_restart` | [Test.Recovery](../framework/runner/modules/Test.Recovery.psm1) | Startup recovery archived a cycle whose host booted after the cycle's last file write; carries `abortedCycleFolder`, `abortedCycleStartTimeUtc`, `abortedCycleNumber`, `lastWriteUtc`, `bootUtc`, `downSeconds` (seconds from the cycle's last write to the boot, not downtime), `evidenceFiles[]`, `deepDiagnosticsBundles`. When the previous runner's recorded signal fell in the cycle, also `endedBy` (`signal` when the boot came more than 15 minutes after it, else `host-restart`), `signal`, `signalAtUtc` and, with `endedBy` `signal`, `silentSeconds` (signal to boot); on Windows `osBuildBefore` and `osBuildAfter` (CurrentBuild.UBR) when known. Queued. |
+| `runner_ended_by_signal` | [Test.Recovery](../framework/runner/modules/Test.Recovery.psm1) | Startup recovery archived a cycle whose runner the previous runner's recorded signal ended and whose host has not rebooted since; carries `abortedCycleFolder`, `abortedCycleStartTimeUtc`, `abortedCycleNumber`, `lastWriteUtc`, `signal`, `signalAtUtc`, `silentSeconds` (signal to sweep), `terminalProgram`, `sshSession`, `evidenceFiles[]` (`runner-signal.json`, `runner-signal.txt`, and `runner-state-at-loss.json` when saved). No `endedBy`: a reboot after the signal reports the cycle as `host_restart` instead. Queued. |
+| `runner_fault` | [Update-RunnerFaultStatus](../framework/runner/modules/Test.OuterRunner.psm1), [Start-LogFile](../framework/runner/modules/Test.Log.psm1) | The runner published a new `runnerFault` in `status.json`, once per attempt generation, and each time for a fault published without one (an escape from the outer runner, a diagnostic hold); carries the same fields (`failureClass`, `stage`, `severity`, `stepName`, `errorMessage`, `attemptGeneration`, `attemptStartedAtUtc`, `attemptElapsedSeconds`, `frameworkCommitSha`, `recordPath`, `transcriptPath`, `recordedAt`). A cycle that opens also queues one for each failed attempt in the `attempts` list of `runtime/runner-attempts/index.json` that finished after the newest passing attempt and that no `runner_fault` carried, from the fields the history keeps (no `severity` or `stepName`), dated when the attempt failed and placed ahead of any queued event dated after it, with an `eventId` derived from `attemptGeneration`. Queued. |
+| `pending_cycle_events_dropped` | [Send-PendingCycleEvent](../framework/runner/modules/Test.Log.psm1) | The pending queue dropped events at a bound, its oldest or one too large to queue; carries `droppedCount` and `lastDroppedEvent`, dated by the newest event dropped but never after the first event that survived, which it precedes. |
+| `cycle_log_rotated` | [Invoke-CycleLogRotation](../framework/runner/modules/Test.Log.psm1) | Cycle-folder count reached `CYCLE_HISTORY_TRIGGER`; carries `historyFolder`, `moved`, `kept`. |
+| `leftover_vms_found` | [Save-CycleLeftoverVMRecord](../framework/runner/modules/Test.InnerRunner.psm1) | The cycle-start VM sweep found VMs a killed or restarted cycle left behind, before it deletes them; carries `leftoverVmCount` and `leftoverVms[]`, one `{name, state, uptimeSeconds, createdUtc, stoppedByAdmission}` per VM, with `reason` when `state` is `unknown`. `state` is the hypervisor's own word from before the cycle-start VM admission stopped anything (Hyper-V `Running`/`Saved`/`Off`, UTM `started`/`suspended`/`stopped`/`paused`, libvirt `running`/`paused`/`shut off`): admission force-stops every running guest first and reads each one just before (`stoppedVms` in `vm-admission.json`), so a VM it stopped has `stoppedByAdmission` true and the state read at the sweep as `stateAtSweep`. Uptime and creation time come from Hyper-V only and are `null` elsewhere. A VM whose state admission cannot classify (any state `Get-VMState` reads as `unknown`: Hyper-V `Paused` and other transitional states, UTM `starting`/`stopping`/`pausing`/`resuming`) keeps the cycle from starting (exit 2, `state-unverified` in `vm-admission.json`), so it is never swept or recorded. Silent when nothing is left over; when the record's own inventory read fails, carries `leftoverVmCount` 0 and that failure as `reason`, because the sweep reads the inventory again and may still delete. Queued when no cycle is open at the sweep (an orchestration cycle). |
+| `snapshot_missing` | [loadDiskSnapshot / recoverFromSnapshot](../framework/runner/modules/Test.SequenceHandler.psm1) | `Test-VMDiskSnapshot` returned $false; carries `vmName`, `snapshotId`, `handler`. |
 | `snapshot_manifest_missing` | snapshot handlers | Manifest sidecar absent -- legacy snapshot; warn-only. |
 | `snapshot_manifest_mismatch` | snapshot handlers | Manifest present but `vmName`/`snapshotId`/`hostPlatform` disagree -- hard refuse. Carries `violations[]`. |
-| `ssh_handshake_failed` | [Test.Ssh.Wait-SshReady](../test/modules/Test.Ssh.psm1) | All probes exhausted; carries `target`, `user`, `privateKey`, `attempts`, `lastError`. |
-| `ssh_password_rotation` | [Test.Ssh.Invoke-GuestSshPasswordRotation](../test/modules/Test.Ssh.psm1) | An `sshWaitReady` step changed, or failed to change, an expired guest password over SSH; carries `vmName`, `guestKey`, `user`, `target`, `ok`, `code`, `answered` (prompts answered, 0 to 3), `durationMs` and `detail` (the guest's text with both passwords removed), and `failureClass` `credential_expired` with `severity` `hard` when `ok` is false. |
-| `ssh_password_set` | [Test.Ssh.Set-GuestSshPassword](../test/modules/Test.Ssh.psm1) | An `sshWaitReady` step with `newPassword` reached a shell without an expired password and set the password over SSH with `sudo -n chpasswd`, or failed to; carries `vmName`, `guestKey`, `user`, `target`, `ok`, `code`, `exitCode`, `durationMs` and `detail` (the guest's text with the password removed), and `failureClass` `provisioning_failure` with `severity` `hard` when `ok` is false. |
-| `web_session_opened` | [Test.WebSession.Open-GuestWebSession](../test/modules/Test.WebSession.psm1) | A web session opened: the browser started in the guest and its tunnel answered; carries `vmName`, `guestKey`, `generation`, `browser` (the product and version the browser reports, such as `Chrome/157.0.8103.78`), `localPort`, `remotePort`, `durationMs`. |
-| `web_session_closed` | [Test.WebSession.Close-GuestWebSession](../test/modules/Test.WebSession.psm1) | A web session ended; carries `vmName`, `guestKey`, `generation`, `reason`, `forced`, `durationMs`. |
-| `ocr_provider_unavailable` | [Test.OcrEngine](../test/modules/Test.OcrEngine.psm1) | A requested OCR provider isn't available on this platform; carries `provider`. |
-| `ocr_provider_failed` | [Test.OcrEngine](../test/modules/Test.OcrEngine.psm1) | Provider call threw mid-OCR; carries `provider`, `imagePath`, `error`. |
-| `vnc_reconnect_failed` | [Test.VncProvider.Repair-VncConnection](../test/modules/Test.VncProvider.psm1) | VNC re-handshake threw; carries `vmName`, `hostPlatform`, `error`. |
-| `perf_context_unavailable` | [Test.SequenceEngine](../test/modules/Test.SequenceEngine.psm1) | perf-context setup failed; carries `reason` (`sequence_read_failed`/`setup_failed`), `path`. |
-| `last_failure_write_failed` | [Test.SequenceEngine](../test/modules/Test.SequenceEngine.psm1) | last_failure.json write failed; carries `path`, `error`. |
-| `sidecar_write_failed` | [Test.SequenceEngine](../test/modules/Test.SequenceEngine.psm1), [Test.SequenceHandler](../test/modules/Test.SequenceHandler.psm1) | An action's sidecar write (current-action.json / break-active.json) exhausted retries; carries `file`, `path`, `attempts`, `error`. |
-| `status_doc_corrupt` | [Test.Status](../test/modules/Test.Status.psm1) | status.json parse failed at cycle start; original moved to `.corrupt.<UTC>.json`. |
-| `guest_diagnostic` | [Test.SequenceHandler.saveSystemDiagnostic](../test/modules/Test.SequenceHandler.psm1) | Capture-outcome breadcrumb; carries `success`, `mechanism`, `attempted[]`, `exitCode`, `bytes`, `skipped`. |
-| `guest_clock_accounting` | [Test.SequenceHandler.saveGuestClockSnapshot](../test/modules/Test.SequenceHandler.psm1) | Advisory ARM64 Hyper-V clock sample around the processor restart; carries `phase`, `diagnosticOutcome`, `analysis`, `outPath`, `reason` when the capture is not complete (`ssh-timeout`, `ssh-not-ready`, `ssh-failed`, `samples-incomplete`, `clock-evidence-capture-error`), and, after the restart, `sshReadiness` (`ready`, `cause`, `attempts`, `waitedSeconds`) from the bounded login wait before the sample. |
-| `schema_violation` | [Send-CycleEventSafely](../test/modules/Test.Log.psm1) | An emit-site record failed the schema check; carries `badEvent` + `violations[]`. The bad event is preserved on the line that follows. |
-| `ndjson_write_gap` | [Write-CycleNdjsonEvent](../test/modules/Test.Log.psm1) | The NDJSON append itself failed; gap-sentinel written to `cycle.events.gaps` carrying `droppedEvent`, `droppedAction`, `writeError`. |
+| `ssh_handshake_failed` | [Test.Ssh.Wait-SshReady](../framework/runner/modules/Test.Ssh.psm1) | The runner could not make an SSH connection. The event includes `target`, `user`, `privateKey`, `attempts`, `lastError` and `elapsedMs`. On Hyper-V, `addressDiscovery` includes the results of adapter, KVP and neighbor checks. |
+| `ssh_password_rotation` | [Test.Ssh.Invoke-GuestSshPasswordRotation](../framework/runner/modules/Test.Ssh.psm1) | An `sshWaitReady` step changed, or failed to change, an expired guest password over SSH; carries `vmName`, `guestKey`, `user`, `target`, `ok`, `code`, `answered` (prompts answered, 0 to 3), `durationMs` and `detail` (the guest's text with both passwords removed), and `failureClass` `credential_expired` with `severity` `hard` when `ok` is false. |
+| `ssh_password_set` | [Test.Ssh.Set-GuestSshPassword](../framework/runner/modules/Test.Ssh.psm1) | An `sshWaitReady` step with `newPassword` reached a shell without an expired password and set the password over SSH with `sudo -n chpasswd`, or failed to; carries `vmName`, `guestKey`, `user`, `target`, `ok`, `code`, `exitCode`, `durationMs` and `detail` (the guest's text with the password removed), and `failureClass` `provisioning_failure` with `severity` `hard` when `ok` is false. |
+| `web_session_opened` | [Test.WebSession.Open-GuestWebSession](../framework/runner/modules/Test.WebSession.psm1) | A web session opened: the browser started in the guest and its tunnel answered; carries `vmName`, `guestKey`, `generation`, `browser` (the product and version the browser reports, such as `Chrome/157.0.8103.78`), `localPort`, `remotePort`, `durationMs`. |
+| `web_session_closed` | [Test.WebSession.Close-GuestWebSession](../framework/runner/modules/Test.WebSession.psm1) | A web session ended; carries `vmName`, `guestKey`, `generation`, `reason`, `forced`, `durationMs`. |
+| `ocr_provider_unavailable` | [Test.OcrEngine](../framework/runner/modules/Test.OcrEngine.psm1) | A requested OCR provider isn't available on this platform; carries `provider`. |
+| `ocr_provider_failed` | [Test.OcrEngine](../framework/runner/modules/Test.OcrEngine.psm1) | Provider call threw mid-OCR; carries `provider`, `imagePath`, `error`. |
+| `vnc_reconnect_failed` | [Test.VncProvider.Repair-VncConnection](../framework/runner/modules/Test.VncProvider.psm1) | VNC re-handshake threw; carries `vmName`, `hostPlatform`, `error`. |
+| `perf_context_unavailable` | [Test.SequenceEngine](../framework/runner/modules/Test.SequenceEngine.psm1) | perf-context setup failed; carries `reason` (`sequence_read_failed`/`setup_failed`), `path`. |
+| `last_failure_write_failed` | [Test.SequenceEngine](../framework/runner/modules/Test.SequenceEngine.psm1) | last_failure.json write failed; carries `path`, `error`. |
+| `sidecar_write_failed` | [Test.SequenceEngine](../framework/runner/modules/Test.SequenceEngine.psm1), [Test.SequenceHandler](../framework/runner/modules/Test.SequenceHandler.psm1) | An action's sidecar write (current-action.json / break-active.json) exhausted retries; carries `file`, `path`, `attempts`, `error`. |
+| `status_doc_corrupt` | [Test.Status](../framework/runner/modules/Test.Status.psm1) | status.json parse failed at cycle start; original moved to `.corrupt.<UTC>.json`. |
+| `guest_diagnostic` | [Test.SequenceHandler.saveSystemDiagnostic](../framework/runner/modules/Test.SequenceHandler.psm1) | The event includes `success`, `mechanism`, `attempted[]`, `exitCode`, `bytes` and `skipped`. If the time is available, `elapsedSeconds` gives the number of full seconds and `elapsedMs` gives the total time in milliseconds. For each SSH failure, `rungEvidence[]` includes `elapsedMs` and `timeoutSeconds`. If the guest sent a progress marker, `lastOperation` and `operationStartMs` identify the last operation and its start time in the report. |
+| `guest_clock_accounting` | [Test.SequenceHandler.saveGuestClockSnapshot](../framework/runner/modules/Test.SequenceHandler.psm1) | Advisory ARM64 Hyper-V clock sample around the processor restart. Carries `phase`, `diagnosticOutcome`, `analysis`, `outPath` and, for an incomplete capture, `reason` (`ssh-timeout`, `ssh-not-ready`, `ssh-failed`, `samples-incomplete`, `clock-evidence-capture-error`). After the restart, `sshReadiness` reports `ready`, `cause`, `attempts` and total `waitedSeconds`. When the [closing handshake](test-sequences.md#428e4df6-003a) counts as a login attempt, its duration is included as `closingHandshakeSeconds`. |
+| `schema_violation` | [Send-CycleEventSafely](../framework/runner/modules/Test.Log.psm1) | An emit-site record failed the schema check; carries `badEvent` + `violations[]`. The bad event is preserved on the line that follows. |
+| `ndjson_write_gap` | [Write-CycleNdjsonEvent](../framework/runner/modules/Test.Log.psm1) | The NDJSON append itself failed; gap-sentinel written to `cycle.events.gaps` carrying `droppedEvent`, `droppedAction`, `writeError`. |
 
 New events MUST be added here in the same commit that introduces them,
 so a streaming consumer never discovers a new
@@ -2290,7 +2282,7 @@ typed contract without re-deriving it.
 
 ## Snapshot manifest sidecars
 
-[Test.SnapshotManifest.psm1](../test/modules/Test.SnapshotManifest.psm1)
+[Test.SnapshotManifest.psm1](../framework/runner/modules/Test.SnapshotManifest.psm1)
 co-locates Yuruna-owned metadata next to every hypervisor-level
 snapshot so a restore can refuse a snapshot it doesn't recognize.
 
@@ -2339,7 +2331,7 @@ routes the operator straight to the snapshot subsystem.
 
 ## Image-integrity gateway
 
-[Yuruna.Image.psm1](../host/modules/Yuruna.Image.psm1) generalizes
+[Yuruna.Image.psm1](../framework/host/modules/Yuruna.Image.psm1) generalizes
 the warn-only SHA-256 verification policy first established for the
 Ubuntu live-server ISOs.
 
@@ -2398,7 +2390,7 @@ release directory lists no sidecar. Tighten per call site, not by
 flipping the default.
 
 `Test-UbuntuServerImageChecksum` in
-[Yuruna.UbuntuImage.psm1](../host/modules/Yuruna.UbuntuImage.psm1)
+[Yuruna.UbuntuImage.psm1](../framework/host/modules/Yuruna.UbuntuImage.psm1)
 keeps the codename resolver on top of this gateway and classifies
 the same three outcomes.
 
@@ -2406,7 +2398,7 @@ the same three outcomes.
 
 ## Log rotation
 
-[Test.LogRotation.psm1](../test/modules/Test.LogRotation.psm1) is
+[Test.LogRotation.psm1](../framework/runner/modules/Test.LogRotation.psm1) is
 the general-purpose byte-bounded rotation primitive for the
 `Add-Content`-style append-only files outside the per-cycle log
 folder (which has its own rotation via
@@ -2459,7 +2451,7 @@ trimming infrequently enough that the sort cost is negligible.
 
 ## Runner state machine
 
-[Test.RunnerState.psm1](../test/modules/Test.RunnerState.psm1) gives
+[Test.RunnerState.psm1](../framework/runner/modules/Test.RunnerState.psm1) gives
 the outer runner's lifecycle an explicit observable shape so a
 watchdog / dashboard / autonomous loop doesn't have to reconstruct
 "what is the runner doing right now" from heartbeat mtimes, pidfile
@@ -2549,7 +2541,7 @@ history is the cycle.events.ndjson stream.
 
 ## Cycle remediation dispatcher
 
-[Test.Remediation.psm1](../test/modules/Test.Remediation.psm1) routes a
+[Test.Remediation.psm1](../framework/runner/modules/Test.Remediation.psm1) routes a
 recorded failure to a recovery handler based on its `failureClass`.
 The FailureClass enum has been the routing key on the wire since
 schema v2 of `last_failure.json`; the dispatcher gives that key
@@ -2633,22 +2625,23 @@ These are not names for the security views above.
 
 ### Defining access conditions and differences
 
-The article models access outcomes as sets: **B** is the Baseline's permitted
-outcomes, **N** is its required outcomes (a subset of B), **C** is Configuration,
-**I** is Implementation, and **T** is Telemetry. Comparisons require the same
-scope, outcome representation, and observation period.
+The article uses sets to compare the results of access requests.
+**B** contains the permitted results in the Baseline.
+**N** contains the necessary results in the Baseline and is a subset of B.
+**C** is Configuration, **I** is Implementation and **T** is Telemetry.
+Use the same scope, format for results and period of observation for each set.
 
 | Term | Meaning in the article |
 | --- | --- |
-| **Authorized** | Access permitted by the Baseline; distinct from a tool's authorization decision. |
-| **Shortfall** | Configuration permits outcomes outside the Baseline: C minus B. |
-| **Patch** | A configured Shortfall absent from the Implementation: (C minus B) minus I. It may be beneficial but still needs reconciliation with Configuration. |
-| **Drift** | Implementation outside Configuration, together with Patch: (I minus C) union Patch. Drift includes beneficial differences. |
-| **Finding** | Observed outcomes outside Configuration: T minus C. |
-| **Unmonitored** | Implemented outcomes not represented in Telemetry: I minus T. Missing observations alone do not establish which outcomes are implemented. |
-| **Nonconformity** | Observed outcomes outside the Baseline: T minus B. |
-| **Exposure** | Implemented outcomes outside the Baseline: I minus B. |
-| **Unavailability** | Required outcomes absent from Implementation: N minus I. This is more specific than a generic outage. |
+| **Authorized** | Access that the Baseline identifies as permitted. The authorization decision of a tool and the type of incident have different meanings. |
+| **Shortfall** | Results in the Configuration that are not permitted in the Baseline (C minus B). Each set must have the same scope, format for results and period of observation. |
+| **Patch** | The part of a Shortfall that the Implementation does not include ((C minus B) minus I). This difference can be good. The Configuration and the Implementation must agree. Use "software update" for a change to software. |
+| **Drift** | Results in the Implementation that the Configuration does not include, together with Patch ((I minus C) union Patch). Drift can include good changes. Drift does not always show an incident. |
+| **Finding** | Results in the Telemetry that the Configuration does not include (T minus C). A missing namespace declaration does not always show a Finding. |
+| **Unmonitored** | Results in the Implementation that the Telemetry does not show (I minus T). If observations are missing, they cannot show which results occur in the Implementation. |
+| **Nonconformity** | Results in the Telemetry that are not permitted in the Baseline (T minus B). This condition does not automatically identify the type of incident. |
+| **Exposure** | Results in the Implementation that are not permitted in the Baseline (I minus B). This condition does not automatically identify the type of incident. |
+| **Unavailability** | Necessary results that the Implementation does not include (N minus I). N is the set of necessary results in the Baseline. A service interruption does not always show this condition. |
 
 These terms are assessment conditions and differences, not automatic incident
 classifications. A failed test, absent namespace, stale configuration revision,
@@ -2669,6 +2662,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

@@ -27,7 +27,7 @@ Adding a new entry:
 
 1. Pick the source comment block.
 2. Add a `### Why <topic>?` heading here with the migrated content.
-3. Run `tools/Sync-DocumentAnchor.ps1 -Update -Path docs/memory.md` to assign the
+3. Run `framework/tools/Sync-DocumentAnchor.ps1 -Update -Path docs/memory.md` to assign the
    heading's permanent anchor.
 4. Replace the source comment with a single `# --- REGION:` line using that
    semi-GUID (or `// --- REGION: ...` for Go, etc.).
@@ -100,7 +100,7 @@ console attach); they're omitted from the `--print-xml` call because
 some virt-install versions warn about the combination.
 
 Source:
-[`host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1`](../host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1).
+[`framework/host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1`](../framework/host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1).
 
 <a id="42d69dfa-0004"></a>
 
@@ -147,7 +147,7 @@ virt-install format change surfaces as a noisy failure rather than a
 silent regression back into the `virsh screenshot failed` reboot loop.
 
 Source:
-[`host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1`](../host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1).
+[`framework/host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1`](../framework/host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1).
 
 <a id="42d69dfa-0005"></a>
 
@@ -223,7 +223,7 @@ consumes in `update_link -> _send_update`. Pinning `primary` +
 disabling `geoip` makes the mirror election succeed on the first try.
 
 Source:
-[`host/macos.utm/guest.ubuntu.server.24/New-GuestVM.ps1`](../host/macos.utm/guest.ubuntu.server.24/New-GuestVM.ps1).
+[`framework/host/macos.utm/guest.ubuntu.server.24/New-GuestVM.ps1`](../framework/host/macos.utm/guest.ubuntu.server.24/New-GuestVM.ps1).
 
 <a id="42d69dfa-0007"></a>
 
@@ -256,7 +256,7 @@ it is the only one of the two that exists during the install itself,
 before any guest script has run.
 
 Source:
-[`automation/Yuruna.GuestSeed.psm1`](../automation/Yuruna.GuestSeed.psm1).
+[`framework/automation/Yuruna.GuestSeed.psm1`](../framework/automation/Yuruna.GuestSeed.psm1).
 
 <a id="42d69dfa-0008"></a>
 
@@ -276,7 +276,7 @@ token, trailing comma removed) before equality-checking, otherwise the
 lookup never matches even when the variant is present.
 
 Source:
-[`host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1`](../host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1).
+[`framework/host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1`](../framework/host/ubuntu.kvm/guest.ubuntu.server.24/New-GuestVM.ps1).
 
 <a id="42d69dfa-0009"></a>
 
@@ -302,7 +302,7 @@ cmdline -- root-cause those rather than re-disabling boot entirely.
 aarch64 has no BIOS option in QEMU, so UEFI is mandatory there.
 
 Source:
-[`host/ubuntu.kvm/guest.amazon.linux.2023/New-GuestVM.ps1`](../host/ubuntu.kvm/guest.amazon.linux.2023/New-GuestVM.ps1).
+[`framework/host/ubuntu.kvm/guest.amazon.linux.2023/New-GuestVM.ps1`](../framework/host/ubuntu.kvm/guest.amazon.linux.2023/New-GuestVM.ps1).
 
 <a id="42d69dfa-000a"></a>
 
@@ -316,7 +316,7 @@ run on a different host (Hyper-V on Windows ships nested virt for Linux
 guests).
 
 Source:
-[`host/macos.utm/guest.ubuntu.server.24/New-GuestVM.ps1`](../host/macos.utm/guest.ubuntu.server.24/New-GuestVM.ps1).
+[`framework/host/macos.utm/guest.ubuntu.server.24/New-GuestVM.ps1`](../framework/host/macos.utm/guest.ubuntu.server.24/New-GuestVM.ps1).
 
 <a id="42d69dfa-000b"></a>
 
@@ -326,18 +326,17 @@ The Hyper-V caching-proxy-service VM's VHDX is grown to 512 GB for cache
 storage (384 GB `squid cache_dir` + ~128 GB OS/logs/headroom). VHDX is
 dynamic, so 512 GB is the APPARENT size only -- actual disk consumption
 stays low until Squid starts caching (or unattended-upgrades pulls a
-kernel). The `cache_dir` budget was raised from 128 GB so Squid can
-hold the macOS install image (~18 GB) plus other multi-GB objects with
-breathing room -- see
-`host/vmconfig/caching-proxy-service.base.user-data` and the
-`maximum_object_size 65 GB` directive.
+kernel). The previous limit for `cache_dir` was 128 GB. The larger cache lets Squid keep
+the macOS installation image (approximately 18 GB) and other large objects. See
+`maximum_object_size 65 GB` in
+`framework/host/vmconfig/caching-proxy-service.base.user-data`.
 
 Prefer Hyper-V's native `Resize-VHD`: `qemu-img` reports
 "This image does not support resize" for VHDX files it creates, even
 with `subformat=dynamic`. `Resize-VHD` handles VHDX correctly.
 
 Source:
-[`host/modules/Yuruna.Image.psm1`](../host/modules/Yuruna.Image.psm1).
+[`framework/host/modules/Yuruna.Image.psm1`](../framework/host/modules/Yuruna.Image.psm1).
 
 ---
 
@@ -387,7 +386,7 @@ only `YURUNA_RUNNER_RELAUNCH` is intentionally outer-internal (set
 per-spawn, not snapshotted).
 
 Source:
-[`test/Start-TestRunner.ps1`](../test/Start-TestRunner.ps1).
+[`operate/Start-TestRunner.ps1`](../operate/Start-TestRunner.ps1).
 
 <a id="42d69dfa-000e"></a>
 
@@ -409,8 +408,8 @@ avoids that descendant-lifetime wait; service launchers must also keep
 long-lived descendants from holding callers' redirected streams open.
 
 Sources:
-[`test/modules/Test.OuterRunner.psm1`](../test/modules/Test.OuterRunner.psm1),
-[`test/Invoke-ProjectCycle.ps1`](../test/Invoke-ProjectCycle.ps1), and
+[`framework/runner/modules/Test.OuterRunner.psm1`](../framework/runner/modules/Test.OuterRunner.psm1),
+[`operate/Invoke-ProjectCycle.ps1`](../operate/Invoke-ProjectCycle.ps1), and
 [host service launch constraints](https://yuruna.link/42aaf735-0005).
 
 <a id="42d69dfa-000f"></a>
@@ -432,7 +431,7 @@ is, and the last few files hint at which stage was reached:
   workload phase never started.
 
 Source:
-[`automation/Get-SystemDiagnostic.ps1`](../automation/Get-SystemDiagnostic.ps1).
+[`framework/automation/Get-SystemDiagnostic.ps1`](../framework/automation/Get-SystemDiagnostic.ps1).
 
 <a id="42d69dfa-0010"></a>
 
@@ -478,7 +477,7 @@ the neutral `log-output` class rather than dropping the record -- the
 tag is additive and never gates whether a line is written.
 
 Source:
-[`automation/Yuruna.Log.psm1`](../automation/Yuruna.Log.psm1).
+[`framework/automation/Yuruna.Log.psm1`](../framework/automation/Yuruna.Log.psm1).
 
 <a id="42d69dfa-0012"></a>
 
@@ -533,7 +532,7 @@ the cycle instead of running blind with no host service.
 best-effort identity helpers those classifications report with.
 
 Source:
-[`test/modules/Test.PortOwner.psm1`](../test/modules/Test.PortOwner.psm1).
+[`framework/runner/modules/Test.PortOwner.psm1`](../framework/runner/modules/Test.PortOwner.psm1).
 
 <a id="42d69dfa-0013"></a>
 
@@ -577,7 +576,7 @@ call time (`Get-Command`-guarded); this module only builds the event
 record.
 
 Source:
-[`test/modules/Test.WarmResume.psm1`](../test/modules/Test.WarmResume.psm1).
+[`framework/runner/modules/Test.WarmResume.psm1`](../framework/runner/modules/Test.WarmResume.psm1).
 
 <a id="42d69dfa-0014"></a>
 
@@ -623,7 +622,7 @@ the step count so it still gets a boundary from the steps that do exist rather
 than no answer at all.
 
 Source:
-[`test/modules/Test.WarmResume.psm1`](../test/modules/Test.WarmResume.psm1).
+[`framework/runner/modules/Test.WarmResume.psm1`](../framework/runner/modules/Test.WarmResume.psm1).
 
 <a id="42d69dfa-0015"></a>
 
@@ -642,7 +641,7 @@ It resolves under `pwsh -File <suite>` and binds as empty under
 cause as `Cannot bind argument ... because it is an empty string`. A
 suite written that way therefore reports green one way and red the
 other, which is how three suites stayed broken while the set looked
-healthy. `test/modules/Test.SuiteHelperAdoption.Tests.ps1` now fails any
+healthy. `framework/runner/modules/Test.SuiteHelperAdoption.Tests.ps1` now fails any
 suite that declares no `BeforeAll`.
 
 Two placements that ARE correct and are easy to mistake for the
@@ -656,9 +655,9 @@ Fixtures are values, not side effects. The file body runs twice
 processes stay inside `BeforeAll` / `It` bodies, where they run once.
 
 Source:
-[`test/modules/Test.Notify.Tests.ps1`](../test/modules/Test.Notify.Tests.ps1),
-[`test/modules/Test.SingleInstance.Tests.ps1`](../test/modules/Test.SingleInstance.Tests.ps1),
-[`test/modules/Test.SuiteHelperAdoption.Tests.ps1`](../test/modules/Test.SuiteHelperAdoption.Tests.ps1).
+[`framework/runner/modules/Test.Notify.Tests.ps1`](../framework/runner/modules/Test.Notify.Tests.ps1),
+[`framework/runner/modules/Test.SingleInstance.Tests.ps1`](../framework/runner/modules/Test.SingleInstance.Tests.ps1),
+[`framework/runner/modules/Test.SuiteHelperAdoption.Tests.ps1`](../framework/runner/modules/Test.SuiteHelperAdoption.Tests.ps1).
 
 <a id="42d69dfa-0016"></a>
 
@@ -668,7 +667,7 @@ Source:
 
 The table is anchored in the GLOBAL scope because `Save-GuestDiagnostic` and several host drivers `-Force` re-import `Test.Ssh` defensively. A module-scoped `$script:GuestSshUserOverrides = @{}` would be re-initialized on every re-import, wiping the cascade value registered at plan-resolution time and falling SSH auth back to the per-guest default (e.g. `yauser1`) -- breaking exactly the workloads `variables.username:` was meant to serve. This is the same eviction-safe pattern `Test.Output` and the `Test.Registry`-based registries already use. `Set-Variable` / `Get-Variable -Scope Global` is used instead of `$global:` so PSSA's `PSAvoidGlobalVars` stays quiet for the rest of that large module.
 
-Source: [`test/modules/Test.Ssh.psm1`](../test/modules/Test.Ssh.psm1).
+Source: [`framework/runner/modules/Test.Ssh.psm1`](../framework/runner/modules/Test.Ssh.psm1).
 
 <a id="42d69dfa-0017"></a>
 
@@ -684,8 +683,8 @@ libraries. Its cache uses the absolute path, `LastWriteTimeUtc`, and the
 SHA-256 of the first 64 KB. Both readers accept `-NoCache` to force a fresh
 parse. The runner uses it when re-reading cycle timeouts.
 
-See [`automation/Yuruna.Configuration.psm1`](../automation/Yuruna.Configuration.psm1)
-and [`test/modules/Test.Config.psm1`](../test/modules/Test.Config.psm1).
+See [`framework/automation/Yuruna.Configuration.psm1`](../framework/automation/Yuruna.Configuration.psm1)
+and [`framework/runner/modules/Test.Config.psm1`](../framework/runner/modules/Test.Config.psm1).
 
 <a id="42d69dfa-0018"></a>
 
@@ -722,7 +721,7 @@ edit -- a stale `$LASTEXITCODE` of 0 turns a FAILING gate into
 `passed = $true`, which is worse than the hang.
 
 Source:
-[`test/modules/Test.ConfigPreflight.psm1`](../test/modules/Test.ConfigPreflight.psm1).
+[`framework/runner/modules/Test.ConfigPreflight.psm1`](../framework/runner/modules/Test.ConfigPreflight.psm1).
 
 <a id="42d69dfa-0019"></a>
 
@@ -747,7 +746,7 @@ closes the OS-level `ssh` a `Start-Job` implementation leaks, since
 shorten in-flight detection of a half-dead session to ~6 s, so most
 probes complete well under the cap on a healthy guest.
 
-Source: [`test/modules/Test.Ssh.psm1`](../test/modules/Test.Ssh.psm1).
+Source: [`framework/runner/modules/Test.Ssh.psm1`](../framework/runner/modules/Test.Ssh.psm1).
 
 <a id="42d69dfa-001a"></a>
 
@@ -773,7 +772,7 @@ The write surface is scoped narrowly:
 The path is normalized and range-checked against `$logDir` so nothing
 escapes the log mount.
 
-Source: [`test/service/Start-HostService.ps1`](../test/service/Start-HostService.ps1).
+Source: [`operate/service/Start-HostService.ps1`](../operate/service/Start-HostService.ps1).
 
 ---
 
@@ -796,7 +795,7 @@ VM-data subtree is `Virtual Machines\`; that stays in scope along with
 all of `VirtualHardDiskPath`.
 
 Source:
-[`host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1`](../host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1).
+[`framework/host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1`](../framework/host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1).
 
 <a id="42d69dfa-001d"></a>
 
@@ -815,7 +814,7 @@ human-readable "registered VMs" listing is blank). A UUID-anchored
 regex avoids the spacing trap entirely.
 
 Source:
-[`host/macos.utm/Remove-OrphanedVMArtifact.ps1`](../host/macos.utm/Remove-OrphanedVMArtifact.ps1).
+[`framework/host/macos.utm/Remove-OrphanedVMArtifact.ps1`](../framework/host/macos.utm/Remove-OrphanedVMArtifact.ps1).
 
 <a id="42d69dfa-001e"></a>
 
@@ -825,25 +824,25 @@ Source:
 
 `libvirt` walks every `<disk>` entry in the domain XML and deletes
 the file at each path. For KVM guests in this repo that includes
-ATTACHED INSTALL ISOs that live in the SHARED `~/git/yuruna/host-data/image/<guest>/`
+ATTACHED INSTALL ISOs that live in the SHARED `~/git/yuruna/data/image/<guest>/`
 tree:
 
 - **Windows 11:** `--cdrom $winIso`
-  (`~/git/yuruna/host-data/image/windows.11/host.ubuntu.kvm.guest.windows.11.iso`)
+  (`~/git/yuruna/data/image/windows.11/host.ubuntu.kvm.guest.windows.11.iso`)
   plus `virtio-win.iso` (same dir).
 - **Ubuntu Server 24.04:** `--cdrom $baseImageFile`
-  (`~/git/yuruna/host-data/image/ubuntu.env/...iso`).
+  (`~/git/yuruna/data/image/ubuntu.env/...iso`).
 
 So `--remove-all-storage` silently deletes the shared install image on each
 cycle. For Windows 11, `Save-YurunaVMImage` can adopt an existing local ISO or restore
 it from the download agent. If neither supplies the ISO, download it from
 Microsoft and place it in the image directory. The per-VM `Remove-Item` call
-cleans up everything we created under `~/git/yuruna/host-data/vms/<vmname>/`, so
+cleans up everything we created under `~/git/yuruna/data/vms/<vmname>/`, so
 `undefine --nvram` plus `--managed-save`, `--snapshots-metadata` and
 `--checkpoints-metadata` is sufficient and safe.
 
 Source:
-[`host/ubuntu.kvm/modules/Yuruna.Host.psm1`](../host/ubuntu.kvm/modules/Yuruna.Host.psm1).
+[`framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1`](../framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1).
 
 <a id="42d69dfa-001f"></a>
 
@@ -870,7 +869,7 @@ the caller (`New-YurunaExternalNetwork`) prefers to return the network
 name and let the operator see the downstream timeout in full context.
 
 Source:
-[`host/ubuntu.kvm/modules/Yuruna.Host.psm1`](../host/ubuntu.kvm/modules/Yuruna.Host.psm1).
+[`framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1`](../framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1).
 
 <a id="42d69dfa-0020"></a>
 
@@ -895,7 +894,7 @@ way:
   "no compatible device" nmcli failure.
 
 Source:
-[`host/ubuntu.kvm/modules/Yuruna.Host.psm1`](../host/ubuntu.kvm/modules/Yuruna.Host.psm1).
+[`framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1`](../framework/host/ubuntu.kvm/modules/Yuruna.Host.psm1).
 
 <a id="42d69dfa-0021"></a>
 
@@ -916,7 +915,7 @@ Public `Remove-HostProxy` in `Yuruna.Host` owns `ShouldProcess`; the
 private helper suppresses to avoid a double-prompt.
 
 Source:
-[`host/macos.utm/modules/Yuruna.Host.psm1`](../host/macos.utm/modules/Yuruna.Host.psm1).
+[`framework/host/macos.utm/modules/Yuruna.Host.psm1`](../framework/host/macos.utm/modules/Yuruna.Host.psm1).
 
 <a id="42d69dfa-0022"></a>
 
@@ -934,7 +933,7 @@ group. `getent` answers the question we actually mean ("is the user a
 member?") without depending on the shell's snapshot.
 
 Source:
-[`host/ubuntu.kvm/Enable-TestAutomation.ps1`](../host/ubuntu.kvm/Enable-TestAutomation.ps1).
+[`framework/host/ubuntu.kvm/Enable-TestAutomation.ps1`](../framework/host/ubuntu.kvm/Enable-TestAutomation.ps1).
 
 <a id="42d69dfa-0023"></a>
 
@@ -957,7 +956,7 @@ pipeline shape avoids three traps:
    strings directly.
 
 Source:
-[`host/windows.hyper-v/modules/Yuruna.Host.psm1`](../host/windows.hyper-v/modules/Yuruna.Host.psm1).
+[`framework/host/windows.hyper-v/modules/Yuruna.Host.psm1`](../framework/host/windows.hyper-v/modules/Yuruna.Host.psm1).
 
 <a id="42d69dfa-0024"></a>
 
@@ -988,7 +987,7 @@ script's whole purpose was achieved. A host that could not open its
 runtime dir must still be told its daemon never started.
 
 Source:
-[`test/service/Invoke-StashService.ps1`](../test/service/Invoke-StashService.ps1),
+[`operate/service/Invoke-StashService.ps1`](../operate/service/Invoke-StashService.ps1),
 the stash part of the shared start that `Start-StashVM.ps1` runs.
 
 <a id="42d69dfa-0025"></a>
@@ -1035,9 +1034,9 @@ apt line for this purpose. All three installers tolerate a
 depend on it.
 
 Source:
-[`guest/ubuntu.server.26/ubuntu.server.26.stash-service.sh`](../guest/ubuntu.server.26/ubuntu.server.26.stash-service.sh),
-[`guest/ubuntu.server.26/ubuntu.server.26.pool-control-service.sh`](../guest/ubuntu.server.26/ubuntu.server.26.pool-control-service.sh),
-[`guest/ubuntu.server.26/ubuntu.server.26.download-agent-service.sh`](../guest/ubuntu.server.26/ubuntu.server.26.download-agent-service.sh).
+[`framework/guest/ubuntu.server.26/ubuntu.server.26.stash-service.sh`](../framework/guest/ubuntu.server.26/ubuntu.server.26.stash-service.sh),
+[`framework/guest/ubuntu.server.26/ubuntu.server.26.pool-control-service.sh`](../framework/guest/ubuntu.server.26/ubuntu.server.26.pool-control-service.sh),
+[`framework/guest/ubuntu.server.26/ubuntu.server.26.download-agent-service.sh`](../framework/guest/ubuntu.server.26/ubuntu.server.26.download-agent-service.sh).
 
 <a id="42d69dfa-0026"></a>
 
@@ -1079,7 +1078,7 @@ assume it can `ssh` into a stash guest. A mask is reversible with
 service first.
 
 Source:
-[`guest/ubuntu.server.26/ubuntu.server.26.stash-service.sh`](../guest/ubuntu.server.26/ubuntu.server.26.stash-service.sh).
+[`framework/guest/ubuntu.server.26/ubuntu.server.26.stash-service.sh`](../framework/guest/ubuntu.server.26/ubuntu.server.26.stash-service.sh).
 
 <a id="42d69dfa-0027"></a>
 
@@ -1100,7 +1099,7 @@ passes a real null for the (declined) backup argument; a bare `$null`
 would bind as an empty path and fault.
 
 Source:
-[`automation/Set-HostAlias.ps1`](../automation/Set-HostAlias.ps1).
+[`framework/automation/Set-HostAlias.ps1`](../framework/automation/Set-HostAlias.ps1).
 
 <a id="42d69dfa-0028"></a>
 
@@ -1113,7 +1112,7 @@ Source:
 
 Requires the authentication extension; degrades to warnings when it cannot be loaded.
 
-Source: [`test/modules/Test.HostConfigSync.psm1`](../test/modules/Test.HostConfigSync.psm1).
+Source: [`framework/runner/modules/Test.HostConfigSync.psm1`](../framework/runner/modules/Test.HostConfigSync.psm1).
 
 ---
 
@@ -1138,7 +1137,7 @@ emits the inner exception's `PositionMessage` (file:line:col) so the
 operator can jump straight to the failing line.
 
 Source:
-[`automation/Get-SystemDiagnostic.ps1`](../automation/Get-SystemDiagnostic.ps1).
+[`framework/automation/Get-SystemDiagnostic.ps1`](../framework/automation/Get-SystemDiagnostic.ps1).
 
 <a id="42d69dfa-002b"></a>
 
@@ -1160,7 +1159,7 @@ pipeline returns `$null` instead of an empty array, which would
 break the downstream `.Count` comparison.
 
 Source:
-[`automation/Get-SystemDiagnostic.ps1`](../automation/Get-SystemDiagnostic.ps1).
+[`framework/automation/Get-SystemDiagnostic.ps1`](../framework/automation/Get-SystemDiagnostic.ps1).
 
 <a id="42d69dfa-002c"></a>
 
@@ -1181,7 +1180,7 @@ upgrade). Anything else -- `failed`, `pending-*`, `uninstalling`,
 `unknown` -- is worth flagging.
 
 Source:
-[`automation/Get-SystemDiagnostic.ps1`](../automation/Get-SystemDiagnostic.ps1).
+[`framework/automation/Get-SystemDiagnostic.ps1`](../framework/automation/Get-SystemDiagnostic.ps1).
 
 <a id="42d69dfa-002d"></a>
 
@@ -1200,7 +1199,7 @@ namespace that exists with zero Pods AND zero Deployments is the
 smoking gun for "helm install never landed".
 
 Source:
-[`automation/Get-SystemDiagnostic.ps1`](../automation/Get-SystemDiagnostic.ps1).
+[`framework/automation/Get-SystemDiagnostic.ps1`](../framework/automation/Get-SystemDiagnostic.ps1).
 
 <a id="42d69dfa-002e"></a>
 
@@ -1217,7 +1216,7 @@ end-of-script sentinel needed -- and drops the indented continuation
 lines carrying the source.
 
 Source:
-[`automation/Get-SystemDiagnostic.ps1`](../automation/Get-SystemDiagnostic.ps1).
+[`framework/automation/Get-SystemDiagnostic.ps1`](../framework/automation/Get-SystemDiagnostic.ps1).
 
 <a id="42d69dfa-002f"></a>
 
@@ -1248,7 +1247,7 @@ The `linesFiltered` counter appears in the tail summary, so an
 unexpectedly quiet section still shows the denylist did its job.
 
 Source:
-[`automation/Get-SystemDiagnostic.ps1`](../automation/Get-SystemDiagnostic.ps1).
+[`framework/automation/Get-SystemDiagnostic.ps1`](../framework/automation/Get-SystemDiagnostic.ps1).
 
 <a id="42d69dfa-0030"></a>
 
@@ -1260,7 +1259,7 @@ there is no later section to fall through to, and the safety net
 would swallow the most important section to surface.
 
 Source:
-[`automation/Get-SystemDiagnostic.ps1`](../automation/Get-SystemDiagnostic.ps1).
+[`framework/automation/Get-SystemDiagnostic.ps1`](../framework/automation/Get-SystemDiagnostic.ps1).
 
 ---
 
@@ -1288,7 +1287,7 @@ of `tofu.stderr.log`, so the operator lands on the provisioner script,
 not on a confused kubelet event.
 
 Source:
-[`automation/Yuruna.Resource.psm1`](../automation/Yuruna.Resource.psm1).
+[`framework/automation/Yuruna.Resource.psm1`](../framework/automation/Yuruna.Resource.psm1).
 
 <a id="42d69dfa-0033"></a>
 
@@ -1319,7 +1318,7 @@ retry sits **inside** the per-resource helper so the captured
 `tofu.stderr.log` records each attempt's exit code separately.
 
 Source:
-[`automation/Yuruna.Resource.psm1`](../automation/Yuruna.Resource.psm1).
+[`framework/automation/Yuruna.Resource.psm1`](../framework/automation/Yuruna.Resource.psm1).
 
 <a id="42d69dfa-0034"></a>
 
@@ -1347,7 +1346,7 @@ the helper logs a verbose note and falls back to a refreshing apply
 rather than hard-failing.
 
 Source:
-[`automation/Yuruna.Resource.psm1`](../automation/Yuruna.Resource.psm1).
+[`framework/automation/Yuruna.Resource.psm1`](../framework/automation/Yuruna.Resource.psm1).
 
 <a id="42d69dfa-0035"></a>
 
@@ -1369,7 +1368,7 @@ an empty string, so throws that fire before the first
 `Add-Content -LiteralPath $tofuLogFile` still surface cleanly.
 
 Source:
-[`automation/Yuruna.Resource.psm1`](../automation/Yuruna.Resource.psm1).
+[`framework/automation/Yuruna.Resource.psm1`](../framework/automation/Yuruna.Resource.psm1).
 
 ---
 
@@ -1377,12 +1376,11 @@ Source:
 
 ### Why ubuntu guest update scripts install PowerShell first?
 
-[`guest/ubuntu.server.24/ubuntu.server.24.update.sh`](../guest/ubuntu.server.24/ubuntu.server.24.update.sh)
-and its `ubuntu.server.26` sibling install `pwsh` as early as possible
-so that if a later step aborts under `set -euo pipefail`, the
-host-side failure diagnostic (which shells back into the guest as
-`pwsh -NoProfile -File $HOME/yuruna/automation/Get-SystemDiagnostic.ps1`)
-still has `pwsh` to gather state.
+[`framework/guest/ubuntu.server.24/ubuntu.server.24.update.sh`](../framework/guest/ubuntu.server.24/ubuntu.server.24.update.sh)
+and the related `ubuntu.server.26` script install `pwsh` before other work where possible.
+A subsequent failure can stop the script because of `set -euo pipefail`. The host can then
+collect diagnostic data in the guest with
+`pwsh -NoProfile -File $HOME/yuruna/framework/automation/Get-SystemDiagnostic.ps1`.
 
 The version is discovered at install time by resolving the GitHub
 `/releases/latest` redirect, so this stays current without code edits
@@ -1394,9 +1392,9 @@ installs the same GitHub release tarball the ubuntu `code.sh` script
 uses, which works on both x86_64 and aarch64.
 
 Source:
-[`guest/ubuntu.server.24/ubuntu.server.24.update.sh`](../guest/ubuntu.server.24/ubuntu.server.24.update.sh),
-[`guest/ubuntu.server.26/ubuntu.server.26.update.sh`](../guest/ubuntu.server.26/ubuntu.server.26.update.sh),
-[`guest/amazon.linux.2023/amazon.linux.2023.update.sh`](../guest/amazon.linux.2023/amazon.linux.2023.update.sh).
+[`framework/guest/ubuntu.server.24/ubuntu.server.24.update.sh`](../framework/guest/ubuntu.server.24/ubuntu.server.24.update.sh),
+[`framework/guest/ubuntu.server.26/ubuntu.server.26.update.sh`](../framework/guest/ubuntu.server.26/ubuntu.server.26.update.sh),
+[`framework/guest/amazon.linux.2023/amazon.linux.2023.update.sh`](../framework/guest/amazon.linux.2023/amazon.linux.2023.update.sh).
 
 ---
 
@@ -1435,10 +1433,10 @@ The same rationale applies to the other supported guests:
   absent the early-extract block soft-fails into a no-op.
 
 Source:
-[`guest/ubuntu.server.24/ubuntu.server.24.update.sh`](../guest/ubuntu.server.24/ubuntu.server.24.update.sh),
-[`guest/ubuntu.server.26/ubuntu.server.26.update.sh`](../guest/ubuntu.server.26/ubuntu.server.26.update.sh),
-[`guest/amazon.linux.2023/amazon.linux.2023.update.sh`](../guest/amazon.linux.2023/amazon.linux.2023.update.sh),
-[`guest/windows.11/Update-WindowsGuest.ps1`](../guest/windows.11/Update-WindowsGuest.ps1).
+[`framework/guest/ubuntu.server.24/ubuntu.server.24.update.sh`](../framework/guest/ubuntu.server.24/ubuntu.server.24.update.sh),
+[`framework/guest/ubuntu.server.26/ubuntu.server.26.update.sh`](../framework/guest/ubuntu.server.26/ubuntu.server.26.update.sh),
+[`framework/guest/amazon.linux.2023/amazon.linux.2023.update.sh`](../framework/guest/amazon.linux.2023/amazon.linux.2023.update.sh),
+[`framework/guest/windows.11/Update-WindowsGuest.ps1`](../framework/guest/windows.11/Update-WindowsGuest.ps1).
 
 ---
 
@@ -1493,9 +1491,9 @@ exhaustion string) as a problem. The operator gets the full
 per-attempt timeline without re-shelling into the guest.
 
 Source:
-[`guest/ubuntu.server.24/ubuntu.server.24.update.sh`](../guest/ubuntu.server.24/ubuntu.server.24.update.sh),
-[`guest/ubuntu.server.26/ubuntu.server.26.update.sh`](../guest/ubuntu.server.26/ubuntu.server.26.update.sh),
-[`guest/amazon.linux.2023/amazon.linux.2023.update.sh`](../guest/amazon.linux.2023/amazon.linux.2023.update.sh).
+[`framework/guest/ubuntu.server.24/ubuntu.server.24.update.sh`](../framework/guest/ubuntu.server.24/ubuntu.server.24.update.sh),
+[`framework/guest/ubuntu.server.26/ubuntu.server.26.update.sh`](../framework/guest/ubuntu.server.26/ubuntu.server.26.update.sh),
+[`framework/guest/amazon.linux.2023/amazon.linux.2023.update.sh`](../framework/guest/amazon.linux.2023/amazon.linux.2023.update.sh).
 
 ---
 
@@ -1503,7 +1501,7 @@ Source:
 
 ### Why fetch-and-execute tees into a well-known per-run log?
 
-[`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh)
+[`framework/automation/fetch-and-execute.sh`](../framework/automation/fetch-and-execute.sh)
 tees the inner script's combined stdout/stderr into
 `/tmp/yuruna-last-fetch-and-execute.log` so the harness can `scp` it
 back on failure (`Copy-FailureArtifactsToStatusLog` copies it into the
@@ -1524,7 +1522,7 @@ so the inner script still sees a "regular" stdout/stderr (some tools
 behave differently under a pipe -- e.g. `docker build`'s progress UI).
 
 Source:
-[`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh).
+[`framework/automation/fetch-and-execute.sh`](../framework/automation/fetch-and-execute.sh).
 
 ---
 
@@ -1532,7 +1530,7 @@ Source:
 
 ### Why fetch-and-execute self-heals the yuruna_retry library?
 
-[`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh)
+[`framework/automation/fetch-and-execute.sh`](../framework/automation/fetch-and-execute.sh)
 sources `/usr/local/lib/yuruna/yuruna-retry.sh` at startup so the
 inner script (spawned via `bash -c "$script_content"`) inherits
 `apt_retry` / `dnf_retry` / `curl_retry` via `export -f`.
@@ -1548,7 +1546,7 @@ is still non-fatal (`[ -r ... ] && . ...`); the inner script runs
 without the retry helpers in scope.
 
 Source:
-[`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh).
+[`framework/automation/fetch-and-execute.sh`](../framework/automation/fetch-and-execute.sh).
 
 ---
 
@@ -1557,7 +1555,7 @@ Source:
 ### Why the Yuruna result-manifest is shaped this way?
 
 `New-YurunaResultManifest` (in
-[`automation/Yuruna.Result.psm1`](../automation/Yuruna.Result.psm1)) is
+[`framework/automation/Yuruna.Result.psm1`](../framework/automation/Yuruna.Result.psm1)) is
 the project-wide contract for what publish-step functions return.
 
 Every key is always present so callers can branch on values without
@@ -1574,15 +1572,14 @@ Every key is always present so callers can branch on values without
 | `artifacts`    | `[hashtable[]]` | Zero or more artifact descriptors (`path`, `kind`, `sizeBytes`) for things written to disk. |
 
 `Save-GuestDiagnostic` in
-[`test/modules/Test.Diagnostic.psm1`](../test/modules/Test.Diagnostic.psm1)
+[`framework/runner/modules/Test.Diagnostic.psm1`](../framework/runner/modules/Test.Diagnostic.psm1)
 returns a manifest of the same shape family
-(`success`/`exitCode`/`skipped`/...). `Yuruna.Result.psm1` is the
-reusable builder; new manifest-returning functions in `automation/`
-should call `New-YurunaResultManifest` rather than hand-roll the
-literal hashtable.
+(`success`/`exitCode`/`skipped`/...). For new functions in `framework/automation/` that
+return a manifest, use `New-YurunaResultManifest` from `Yuruna.Result.psm1`. This function
+makes the hashtable.
 
 Source:
-[`automation/Yuruna.Result.psm1`](../automation/Yuruna.Result.psm1).
+[`framework/automation/Yuruna.Result.psm1`](../framework/automation/Yuruna.Result.psm1).
 
 <a id="42d69dfa-003c"></a>
 
@@ -1608,7 +1605,7 @@ because every resource is its own working dir with its own
 `.terraform.lock.hcl`.
 
 Source:
-[`automation/Yuruna.Resource.psm1`](../automation/Yuruna.Resource.psm1).
+[`framework/automation/Yuruna.Resource.psm1`](../framework/automation/Yuruna.Resource.psm1).
 
 <a id="42d69dfa-003d"></a>
 
@@ -1628,7 +1625,7 @@ State is held in a hashtable so the `ForEach-Object` child scope can
 mutate it; a plain `$manifest = $_` would only write the child scope.
 
 Source:
-[`automation/Yuruna.Component.psm1`](../automation/Yuruna.Component.psm1).
+[`framework/automation/Yuruna.Component.psm1`](../framework/automation/Yuruna.Component.psm1).
 
 <a id="42d69dfa-003e"></a>
 
@@ -1649,7 +1646,7 @@ with "requires at least 1 argument", which reads as a rejected chart
 and fails the cycle before install.
 
 Source:
-[`automation/Yuruna.Workload.psm1`](../automation/Yuruna.Workload.psm1).
+[`framework/automation/Yuruna.Workload.psm1`](../framework/automation/Yuruna.Workload.psm1).
 
 <a id="42d69dfa-003f"></a>
 
@@ -1670,7 +1667,7 @@ then falls through to `helm uninstall --no-hooks` so the next
 `upgrade --install` can land a fresh release.
 
 Source:
-[`automation/Yuruna.Workload.psm1`](../automation/Yuruna.Workload.psm1).
+[`framework/automation/Yuruna.Workload.psm1`](../framework/automation/Yuruna.Workload.psm1).
 
 <a id="42d69dfa-0040"></a>
 
@@ -1705,7 +1702,7 @@ points run at `-LogLevel Error` by default, which drops the lines they print,
 and the `YURUNA_RESULT` line is what reaches the host.
 
 Source:
-[`automation/Yuruna.Workload.psm1`](../automation/Yuruna.Workload.psm1).
+[`framework/automation/Yuruna.Workload.psm1`](../framework/automation/Yuruna.Workload.psm1).
 
 ---
 
@@ -1741,7 +1738,7 @@ install the newest Docker release, so a daemon default that changes
 upstream reaches each guest at its next build.
 
 Source:
-[`guest/ubuntu.server.24/ubuntu.server.24.k8s.sh`](../guest/ubuntu.server.24/ubuntu.server.24.k8s.sh)
+[`framework/guest/ubuntu.server.24/ubuntu.server.24.k8s.sh`](../framework/guest/ubuntu.server.24/ubuntu.server.24.k8s.sh)
 (and its `ubuntu.server.26` sibling).
 
 ---
@@ -1768,7 +1765,7 @@ publishes no checksum for the in-tree file, so the digest is computed from it
 at the tag when the pin is bumped.
 
 Source:
-[`guest/ubuntu.server.24/ubuntu.server.24.k8s.sh`](../guest/ubuntu.server.24/ubuntu.server.24.k8s.sh)
+[`framework/guest/ubuntu.server.24/ubuntu.server.24.k8s.sh`](../framework/guest/ubuntu.server.24/ubuntu.server.24.k8s.sh)
 (and its `ubuntu.server.26` sibling).
 
 ---
@@ -1797,7 +1794,7 @@ not runnable, because every downstream `Deploy-Resource` step needs `tofu`; a
 missing binary otherwise surfaces far away as an HTTP 503 at the ingress.
 
 Source:
-[`guest/shared/ubuntu.k8s.sh`](../guest/shared/ubuntu.k8s.sh).
+[`framework/guest/shared/ubuntu.k8s.sh`](../framework/guest/shared/ubuntu.k8s.sh).
 
 ---
 
@@ -1805,6 +1802,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

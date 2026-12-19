@@ -12,7 +12,7 @@ corresponding blocks.
 
 <a id="automationcompare-softwaredependencyversionps1-host-tool-floors-from-yurunarequirementyml"></a>
 
-## automation/Compare-DependencyVersion.ps1: Host-tool floors from Yuruna.Requirement.yml
+## framework/automation/Compare-DependencyVersion.ps1: Host-tool floors from Yuruna.Requirement.yml
 
 Host-tool floors from Yuruna.Requirement.yml. These are the versions a host is
 probed against, not versions anything installs, so upstream moving ahead is
@@ -26,7 +26,7 @@ drift on a correctly provisioned machine every time.
 
 <a id="4213a0b3-0003"></a>
 
-## automation/Set-HostAlias.ps1: 3. Resolver-cache invalidation
+## framework/automation/Set-HostAlias.ps1: 3. Resolver-cache invalidation
 
 Writing the file is not the end of the change. The OS
 resolves names out of an in-memory cache that goes on answering with the
@@ -52,7 +52,7 @@ succeeded by the time this runs, so nothing here may fail it.
 
 <a id="automationwindows-guest-bootstrapps1-git-does-not-read-gh_token----that-name-is-a-gh1-convention----so-the-token"></a>
 
-## automation/Initialize-WindowsGuest.ps1: git does NOT read GH_TOKEN -- that name is a gh(1) convention -- so the token
+## framework/automation/Initialize-WindowsGuest.ps1: git does NOT read GH_TOKEN -- that name is a gh(1) convention -- so the token
 
 git does NOT read GH_TOKEN -- that name is a gh(1) convention -- so the token
 alone leaves a private-repo `git clone` prompting for a username, which hangs
@@ -76,7 +76,7 @@ SSH command reads no profile.
 
 <a id="automationresolve-guestreachablehostaddressps1-how-hard-to-press-the-directory-once-the-baked-coordinate-is-dead"></a>
 
-## automation/Resolve-YurunaHostAddress.ps1: How hard to press the directory once the baked coordinate is dead
+## framework/automation/Resolve-YurunaHostAddress.ps1: How hard to press the directory once the baked coordinate is dead
 
 How hard to press the directory once the baked coordinate is dead. The
 directory learns the host's new address from the host itself, so a guest
@@ -93,7 +93,7 @@ rather than raised, because nothing in this file may throw at its caller.
 
 <a id="automationresolve-guestreachablehostaddressps1-invoke-yurunahostlocate"></a>
 
-## automation/Resolve-YurunaHostAddress.ps1: Invoke-YurunaHostLocate
+## framework/automation/Resolve-YurunaHostAddress.ps1: Invoke-YurunaHostLocate
 
 The directory learns a new address from the host, so asking the instant
 the host renumbers returns the address that just died -- the guest and
@@ -106,7 +106,7 @@ are the ones already out of other options.
 
 <a id="4213a0b3-0007"></a>
 
-## automation/Yuruna.Clear.psm1: Clear-Configuration
+## framework/automation/Yuruna.Clear.psm1: Clear-Configuration
 
 Teardown reads resources.output.yml (the deployed-state manifest, gated by
 Test-Path below) and destroys from the deployed .yuruna work folders -- NOT
@@ -119,7 +119,7 @@ gate below is the real precondition.
 
 <a id="4213a0b3-0008"></a>
 
-## automation/Yuruna.Clear.psm1: Clear-Configuration
+## framework/automation/Yuruna.Clear.psm1: Clear-Configuration
 
 The deployed resource names are the top-level keys of resources.output.yml
 other than globalVariables: Deploy-Resource writes that map plus one
@@ -135,7 +135,7 @@ so they must not be expanded a second time.
 
 <a id="4213a0b3-0009"></a>
 
-## automation/Yuruna.CloudInitTemplate.psm1: New-CloudInitUserData
+## framework/automation/Yuruna.CloudInitTemplate.psm1: New-CloudInitUserData
 
 The two identities that let a guest repair a host address that has gone
 stale. Defaulted here rather than per-caller for the same reason the
@@ -153,7 +153,7 @@ before this indirection existed.
 
 <a id="4213a0b3-000a"></a>
 
-## automation/Yuruna.Common.psm1: Get-ServiceVMMemoryVerdict
+## framework/automation/Yuruna.Common.psm1: Get-ServiceVMMemoryVerdict
 
 What this operator can actually change, taken from the plan itself. A lever
 that does not apply to the run in front of them costs the whole sentence its
@@ -166,7 +166,7 @@ operator can decline.
 
 <a id="4213a0b3-000b"></a>
 
-## automation/Yuruna.Common.psm1: Invoke-BoundedNativeCommand
+## framework/automation/Yuruna.Common.psm1: Invoke-BoundedNativeCommand
 
 Both streams and the exit signal are pumped from this one thread via
 WaitAny, never a background thread: PowerShell scriptblocks are
@@ -180,26 +180,25 @@ descendant holds the pipe.
 
 <a id="4213a0b3-000c"></a>
 
-## automation/Yuruna.HostRedirect.psm1: Runs a host-specific script from a host-neutral entry point: detect the host,
+## framework/automation/Yuruna.HostRedirect.psm1: Runs a host-specific script from a host-neutral entry point: detect the host,
 
-Runs a host-specific script from a host-neutral entry point: detect the host,
-resolve host/<short>/<name>.ps1, and run it in a child pwsh whose working
-directory IS that host folder -- the same shell an operator gets by cd'ing
-there and calling ./<name>.ps1 by hand. The caller's own location is restored
-on the way out.
+The common entry point identifies the host and locates
+`framework/host/<short>/<name>.ps1`. It starts the script in a child pwsh process
+with that host directory as the working directory. This gives the same environment as
+a manual start of `./<name>.ps1` from that directory. After the script exits, the
+caller returns to its original location.
 
-Host detection is NOT reimplemented here. Get-HostPlatform / Get-HostDriverPath
-(test/modules/Test.HostDetection.psm1) are the one definition the whole
-harness resolves against; this module imports them on demand and never keeps
-a second copy, because a second copy is a second answer the day a new host
-platform is added.
+All callers use `Get-HostPlatform` and `Get-HostDriverPath` from
+`framework/runner/modules/Test.HostDetection.psm1`. The module imports these
+functions when necessary. One implementation keeps the results consistent when a new
+host platform becomes available.
 
 Nothing here is specific to the four scripts that use it today: -ScriptName
 takes any script that exists in all (or some) of the host folders.
 
 <a id="4213a0b3-000d"></a>
 
-## automation/Yuruna.Log.psm1: The one definition of what a step rule looks like.
+## framework/automation/Yuruna.Log.psm1: The one definition of what a step rule looks like.
 
 The one definition of what a step rule looks like.
 
@@ -217,7 +216,7 @@ transcript, where a consumer never has to read prose at all.
 
 <a id="4213a0b3-000e"></a>
 
-## automation/Yuruna.Log.psm1: Write-Error
+## framework/automation/Yuruna.Log.psm1: Write-Error
 
 Splat the caller's own bound parameters straight through. This proxy's
 parameter sets mirror Write-Error's (NoException = Message,
@@ -231,7 +230,7 @@ Write-Output proxy.) Supply the effective ErrorAction when omitted.
 
 <a id="4213a0b3-000f"></a>
 
-## automation/Yuruna.Resource.psm1: Publish-ResourceListHelper
+## framework/automation/Yuruna.Resource.psm1: Publish-ResourceListHelper
 
 Retry on a transient signal only; a real plan or null_resource
 provisioner error does not match the shared classifier and fails
@@ -244,7 +243,7 @@ by name -- so capture its CommandInfo here and invoke it via &.
 
 <a id="4213a0b3-0010"></a>
 
-## automation/Yuruna.Retry.psm1: Shared transient-failure classifier: the single source of truth for "is
+## framework/automation/Yuruna.Retry.psm1: Shared transient-failure classifier: the single source of truth for "is
 
 Shared transient-failure classifier: the single source of truth for "is
 this failure worth retrying?" across every network-touching phase.
@@ -273,7 +272,7 @@ answers on a later attempt.
 
 <a id="4213a0b3-0011"></a>
 
-## automation/Yuruna.Validation.psm1: Confirm-WorkloadList
+## framework/automation/Yuruna.Validation.psm1: Confirm-WorkloadList
 
 Two workloads sharing a kube context collide: Publish-WorkloadList wipes
 .yuruna/<subfolder>/workloads/<context> at the start of EACH workload, so
@@ -292,7 +291,7 @@ values that resolve to the same string), mirroring the resources.yml dedup.
 
 <a id="testmodulesinvoke-poolstoragedrainps1-manual-pool-storage-replication"></a>
 
-## test/modules/Invoke-PoolReplicationWorker.ps1: Manual pool storage replication
+## framework/runner/modules/Invoke-PoolReplicationWorker.ps1: Manual pool storage replication
 
 Manual pool storage replication copies the backlog of
 not-yet-archived cycle folders to the optional SMB share (ypool-nas): fail-fast on
@@ -311,7 +310,7 @@ it ends unless a cycle or the host service still uses it.
 
 <a id="testmodulesinvoke-testcyclerunnerps1-run-one-cycle"></a>
 
-## test/modules/Invoke-CycleWorker.ps1: Run one cycle
+## framework/runner/modules/Invoke-CycleWorker.ps1: Run one cycle
 
 Invoked without capturing the success stream; the typed outcome is read through
 `Get-LastOuterCycleResult`, leaving the cycle's output on the operator's console.
@@ -331,7 +330,7 @@ wait does not depend on pipe EOF.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-resolve-paths"></a>
 
-## test/modules/Invoke-InnerRunner.ps1: Resolve paths
+## framework/runner/modules/Invoke-InnerRunner.ps1: Resolve paths
 
 The Inner-kind module set includes Test.SingleInstance, Test.YurunaDirectory,
 Test.Extension, Test.HostContract, Test.Status, Test.Notify, Test.Provenance,
@@ -348,7 +347,7 @@ inner runner, so source changes propagate without a mid-cycle refresh loop.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-single-instance-check"></a>
 
-## test/modules/Invoke-InnerRunner.ps1: Single-instance check
+## framework/runner/modules/Invoke-InnerRunner.ps1: Single-instance check
 
 Defensive: if another Start-TestRunner.ps1 (the outer) is running,
 stop it and wipe stranded test VMs. The normal call path is the
@@ -367,7 +366,7 @@ by the Inner kind at file top.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-inner-pid--heartbeat"></a>
 
-## test/modules/Invoke-InnerRunner.ps1: Inner PID + heartbeat
+## framework/runner/modules/Invoke-InnerRunner.ps1: Inner PID + heartbeat
 
 A timer in the thread pool updates runner.heartbeat. This file
 shows that the process is alive, but it stays
@@ -383,7 +382,7 @@ the first sequence step runs.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-inner-pid--heartbeat-1"></a>
 
-## test/modules/Invoke-InnerRunner.ps1: Inner PID + heartbeat
+## framework/runner/modules/Invoke-InnerRunner.ps1: Inner PID + heartbeat
 
 inner.pid: atomic temp-file + rename via the shared state-file
 helper so a crash mid-write can't leave a truncated PID for the
@@ -405,7 +404,7 @@ checks before it may reclaim this inner.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-unattended-contract"></a>
 
-## test/modules/Invoke-InnerRunner.ps1: Unattended contract
+## framework/runner/modules/Invoke-InnerRunner.ps1: Unattended contract
 
 The cycle worker spawns this inner with `Process.Start` and no standard-stream
 redirection, so the inner inherits the launch terminal. Any prompt it raises therefore blocks the entire host until
@@ -427,7 +426,7 @@ the same contract rather than a different one that can hang.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-the-inner-kind-import-set-covers-testhostcontract-teststatus-testnotify"></a>
 
-## test/modules/Invoke-InnerRunner.ps1: The Inner kind import set covers Test.HostContract, Test.Status, Test.Notify,
+## framework/runner/modules/Invoke-InnerRunner.ps1: The Inner kind import set covers Test.HostContract, Test.Status, Test.Notify,
 
 The Inner kind import set covers Test.HostContract, Test.Status, Test.Notify,
 Test.Provenance, Test.GuestStartup, Test.GuestWorkload, Test.Log,
@@ -444,7 +443,7 @@ up source changes without an in-process refresh loop.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-pre-cycle-configuration-check"></a>
 
-## test/modules/Invoke-InnerRunner.ps1: Pre-cycle configuration check
+## framework/runner/modules/Invoke-InnerRunner.ps1: Pre-cycle configuration check
 
 One gate, at the front of the cycle, before any host work: the outer runner
 gates once at startup, but it then runs cycles for days, so a startup-only
@@ -466,7 +465,7 @@ the same chain seconds earlier, and the first ordinary cycle gates again.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-concurrent-vm-admission"></a>
 
-## test/modules/Invoke-InnerRunner.ps1: Concurrent-VM admission
+## framework/runner/modules/Invoke-InnerRunner.ps1: Concurrent-VM admission
 
 Two cycles on one VM set corrupt each other, so a cycle starts only on a host
 it has positively found free of other guests. On some macOS versions
@@ -486,7 +485,7 @@ the reason in vm-admission.json for the outer runner to name.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-cycle-start-host-guest-network-gate"></a>
 
-## test/modules/Invoke-InnerRunner.ps1: Cycle-start host guest-network gate
+## framework/runner/modules/Invoke-InnerRunner.ps1: Cycle-start host guest-network gate
 
 A virtual-switch object outlives its uplink binding across a host reboot, so
 the object's survival is not evidence that the bridge still carries traffic:
@@ -516,7 +515,7 @@ watchdog kills it.
 
 <a id="testmodulestestrunnerinnerlooppsm1-degraded-host-pair---runtimehost-networktxt--host-networkjson"></a>
 
-## test/modules/Test.InnerRunner.psm1: Degraded-host pair -> runtime/host-network.txt + host-network.json
+## framework/runner/modules/Test.InnerRunner.psm1: Degraded-host pair -> runtime/host-network.txt + host-network.json
 
 host-network.txt is ready-to-embed HTML the status page appends verbatim;
 host-network.json is the machine-readable twin Write-HostRegistrationRecord
@@ -533,7 +532,7 @@ consumer that only tests for existence.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-stale-cycle-restart-flag-sweep"></a>
 
-## test/modules/Invoke-InnerRunner.ps1: Stale cycle-restart flag sweep
+## framework/runner/modules/Invoke-InnerRunner.ps1: Stale cycle-restart flag sweep
 
 control.cycle-restart is written by the worker behind the host service's
 /control/start-cycle endpoint. The inter-cycle delay loop consumes it on its next tick;
@@ -554,7 +553,7 @@ the inner never re-sweeps that class.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-stale-cycle-restart-flag-sweep-1"></a>
 
-## test/modules/Invoke-InnerRunner.ps1: Stale cycle-restart flag sweep
+## framework/runner/modules/Invoke-InnerRunner.ps1: Stale cycle-restart flag sweep
 
 Re-import Test.CachingProxy with -Global -Force AFTER Initialize-YurunaHost.
 Yuruna.Host.psm1 force-imports Test.CachingProxy during its
@@ -569,7 +568,7 @@ after its own Initialize-YurunaHost.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-cycle-start-service-vm-restore"></a>
 
-## test/modules/Invoke-InnerRunner.ps1: Cycle-start service-VM restore
+## framework/runner/modules/Invoke-InnerRunner.ps1: Cycle-start service-VM restore
 
 A host reboot leaves every service VM registered with the hypervisor and
 powered OFF, and nothing else in the cycle turns them back on. The two
@@ -590,7 +589,7 @@ and discards a warm squid cache; a start is seconds and keeps it.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-cycle-start-external-vswitch-repair-hyper-v-only"></a>
 
-## test/modules/Invoke-InnerRunner.ps1: Cycle-start Hyper-V external switch repair (Hyper-V only)
+## framework/runner/modules/Invoke-InnerRunner.ps1: Cycle-start Hyper-V external switch repair (Hyper-V only)
 
 HERE, and nowhere else in the cycle. A rebind takes carrier from every guest
 on the switch and drops host networking on the target NIC for a moment -- both
@@ -610,7 +609,7 @@ been doing; the repair only tries to win back the bridged path.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-cycleexternalswitchrepair"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-CycleExternalSwitchRepair
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-CycleExternalSwitchRepair
 
 The gate above wrote the degraded pair from a probe taken BEFORE this
 repair ran, so a switch fixed here would keep advertising a fault it no
@@ -629,7 +628,7 @@ not pay for a second probe every cycle.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-cycle-start-caching-proxy-gate"></a>
 
-## test/modules/Invoke-InnerRunner.ps1: Cycle-start caching proxy gate
+## framework/runner/modules/Invoke-InnerRunner.ps1: Cycle-start caching proxy gate
 
 Probe the two operator sources in priority order (persistent
 vmStart.cachingProxyIPAddress config key, then the session env var) --
@@ -649,7 +648,7 @@ Naming the phase puts 'caching-proxy-gate' in the watchdog's kill line.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-cyclecachingproxygate"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-CycleCachingProxyGate
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-CycleCachingProxyGate
 
 Port-map dispatch (external / Yuruna-External fast path /
 Default-Switch fallback) and the Windows-vs-macOS port-list shape:
@@ -666,7 +665,7 @@ degrades to the unlocked behavior instead of erroring.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-cyclecachingproxygate-1"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-CycleCachingProxyGate
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-CycleCachingProxyGate
 
 There is deliberately NO sudo prime here any more. Elevation for an
 unattended host is a launch-time concern (Assert-RunnerElevation, run once by
@@ -685,7 +684,7 @@ never happens.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-cyclecachingproxygate-2"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-CycleCachingProxyGate
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-CycleCachingProxyGate
 
 External handling below removes this host's forwarders,
 so it may only run when the endpoint is POSITIVELY not this
@@ -701,7 +700,7 @@ re-asserts a port map -- so unknown must land on the local side.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-cyclecachingproxygate-3"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-CycleCachingProxyGate
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-CycleCachingProxyGate
 
 Get-CachingProxyServiceExposedPort supplies the shared set, including
 9302 for the parser live tail and 9400 for the pool aggregator. On Windows,
@@ -714,7 +713,7 @@ HTTP and HTTPS proxy ports to 3138 and 3139 with PROXY protocol.
 
 <a id="testmodulestestcachingproxyservicepsm1-invoke-cachingproxyserviceprobe"></a>
 
-## test/modules/Test.CachingProxy.psm1: Invoke-CachingProxyServiceProbe
+## framework/runner/modules/Test.CachingProxy.psm1: Invoke-CachingProxyServiceProbe
 
 Connect policy for the shared probe. 3 attempts because a single deadline
 spuriously FAILs a cache that is actually up: on Wi-Fi a cold radio plus an
@@ -729,7 +728,7 @@ returns the instant the port accepts.
 
 <a id="testmodulestestcachingproxyservicepsm1-get-poolaggregatorserviceseedurl"></a>
 
-## test/modules/Test.CachingProxy.psm1: Get-PoolAggregatorSeedUrl
+## framework/runner/modules/Test.CachingProxy.psm1: Get-PoolAggregatorSeedUrl
 
 Repair a stored address that lost to a live one, so the next call pays
 no probe to disprove it again. Only an address this host already
@@ -747,7 +746,7 @@ hand, and this gate is what gives that pass an effect.
 
 <a id="testmodulestestcachingproxyservicelockpsm1-caching-proxy-serialization-lock--adopt-if-healthy-decision"></a>
 
-## test/modules/Test.CachingProxyLock.psm1: Caching proxy serialization lock + adopt-if-healthy decision.
+## framework/runner/modules/Test.CachingProxyLock.psm1: Caching proxy serialization lock + adopt-if-healthy decision.
 
 Caching proxy serialization lock + adopt-if-healthy decision.
 
@@ -762,16 +761,17 @@ decision shape: docs/caching.md#rebuild-adopt-if-healthy-and-the-bring-up-lock
 
 <a id="testmodulestestcachingproxyservicelockpsm1-age-past-which-a-recorded-lock-is-abandoned-rather-than-slow-so-it-is-drained"></a>
 
-## test/modules/Test.CachingProxyLock.psm1: Age past which a recorded lock is ABANDONED rather than slow, so it is drained
+## framework/runner/modules/Test.CachingProxyLock.psm1: Age past which a recorded lock is ABANDONED rather than slow, so it is drained
 
 Age past which a recorded lock is ABANDONED rather than slow, so it is drained
 on acquire (and by Clear-CachingProxyLock). Draining takes the lock away
 from whoever recorded it, so the ceiling is set from the rebuild's real worst
 case and then multiplied out:
-  * BOUNDED phases total ~36 min -- host/ubuntu.kvm/guest.caching-proxy-service/
-    New-GuestVM.ps1 waits up to 20 min for the VM's IP and 15 min for squid on :3128;
-    the macOS UTM path in Start-CacheVM.ps1 waits 15 min for
-    MAC/ARP discovery plus ~1 min of register + start retries.
+  * The phases with time limits take approximately 36 min in total.
+    `framework/host/ubuntu.kvm/guest.caching-proxy-service/New-GuestVM.ps1` waits up
+    to 20 min for the VM address and 15 min for Squid on `:3128`. On macOS UTM,
+    `Start-CacheVM.ps1` allows 15 min for MAC/ARP discovery and approximately 1 min
+    for registration and startup retries.
   * The Step 2 base-image fetch is the only UNBOUNDED phase (~600 MB, and
     nothing in Yuruna.Image sets a download timeout). 6 h leaves >5 h for it --
     600 MB at ~250 kbit/s -- which is slower than any link a lab host has.
@@ -783,7 +783,7 @@ Stop-CacheVM.ps1 clears an abandoned lock on demand.
 
 <a id="testmodulestestcachingproxyservicelockpsm1-enter-cachingproxyservicelock"></a>
 
-## test/modules/Test.CachingProxyLock.psm1: Enter-CachingProxyLock
+## framework/runner/modules/Test.CachingProxyLock.psm1: Enter-CachingProxyLock
 
 OUR OWN leftover from an earlier invocation in THIS process -- not a
 live peer. A .ps1 runs inside the caller's pwsh, so a bring-up that
@@ -800,7 +800,7 @@ in this shell died, which the operator should know about.
 
 <a id="4213a0b3-002d"></a>
 
-## test/modules/Test.Capability.psm1: Write-HostRegistrationRecord
+## framework/runner/modules/Test.Capability.psm1: Write-HostRegistrationRecord
 
 poolID: this host's pool, DERIVED by the outer runner's pool-sync from
 pools.yml members[] (the single source of truth) and persisted to
@@ -819,7 +819,7 @@ label host_info with it. null when unpooled.
 
 <a id="4213a0b3-002e"></a>
 
-## test/modules/Test.Capability.psm1: Write-HostRegistrationRecord
+## framework/runner/modules/Test.Capability.psm1: Write-HostRegistrationRecord
 
 activeExtensions: the extension areas this host is ACTIVELY running right
 now (distinct from capabilities.extensions, which is what it COULD run --
@@ -840,7 +840,7 @@ extension service that wants to be visible to the pool.
 
 <a id="4213a0b3-002f"></a>
 
-## test/modules/Test.Capability.psm1: Write-HostRegistrationRecord
+## framework/runner/modules/Test.Capability.psm1: Write-HostRegistrationRecord
 
 projectUrl / projectCommit: the project this host's last cycle cloned,
 published as host facts next to its identity, so a registration reader
@@ -859,7 +859,7 @@ first registration still names the old project.
 
 <a id="4213a0b3-0030"></a>
 
-## test/modules/Test.Capability.psm1: Write-HostRegistrationRecord
+## framework/runner/modules/Test.Capability.psm1: Write-HostRegistrationRecord
 
 network: this host's guest-network topology when it is NOT the healthy
 one. A Hyper-V vSwitch object outlives its uplink binding across a host
@@ -872,7 +872,7 @@ unaffected. Read as a file, matching this function's resolution policy.
 
 <a id="4213a0b3-0031"></a>
 
-## test/modules/Test.Catalog.psm1: Render a message from the compiled catalog, in the locale a run resolved.
+## framework/runner/modules/Test.Catalog.psm1: Render a message from the compiled catalog, in the locale a run resolved.
 
 Render a message from the compiled catalog, in the locale a run resolved.
 
@@ -897,7 +897,7 @@ caller sees it in the one place a wrong key can be noticed.
 
 <a id="4213a0b3-0032"></a>
 
-## test/modules/Test.Catalog.psm1: Format-CatalogArgument
+## framework/runner/modules/Test.Catalog.psm1: Format-CatalogArgument
 
 In a right-to-left locale every argument is isolated, so the bidi
 algorithm cannot reorder a number or an external string into the
@@ -911,7 +911,7 @@ its close; a second pair would only nest.
 
 <a id="4213a0b3-0034"></a>
 
-## test/modules/Test.ConfigNaming.psm1: Structural migration (parsed config, not raw text)
+## framework/runner/modules/Test.ConfigNaming.psm1: Structural migration (parsed config, not raw text)
 
 Test-RetiredConfigKeyLine answers "does this FILE still say it the old way",
 which is what a local reconcile needs. A config fetched from another host
@@ -931,7 +931,7 @@ therefore erased the section it was supposed to supply.
 
 <a id="testmodulestestconfigpreflightpsm1-pre-cycle-configuration-check-spawn-test-configps1-in-a-fresh-pwsh-so-an"></a>
 
-## test/modules/Test.ConfigPreflight.psm1: Pre-cycle configuration check: spawn Test-RunnerConfig.ps1 in a fresh pwsh so an
+## framework/runner/modules/Test.ConfigPreflight.psm1: Pre-cycle configuration check: spawn Test-RunnerConfig.ps1 in a fresh pwsh so an
 
 Pre-cycle configuration check: spawn Test-RunnerConfig.ps1 in a fresh pwsh so an
 Out-Of-Order ::Stop / early exit inside Test-RunnerConfig can't unwind the
@@ -949,7 +949,7 @@ drifting between near-identical copy-pastes.
 
 <a id="testmodulestestconfigpreflightpsm1-invoke-configgate"></a>
 
-## test/modules/Test.ConfigPreflight.psm1: Invoke-PreCycleConfigCheck
+## framework/runner/modules/Test.ConfigPreflight.psm1: Invoke-PreCycleConfigCheck
 
 Hidden-mode invocation: Test-RunnerConfig's ~80-line transcript is captured
 silently and reaches the CONSOLE only when the gate fails (the failures
@@ -971,7 +971,7 @@ Get-PwshExePath with different semantics.
 
 <a id="testmodulestestconfigpreflightpsm1-invoke-configgate-1"></a>
 
-## test/modules/Test.ConfigPreflight.psm1: Invoke-PreCycleConfigCheck
+## framework/runner/modules/Test.ConfigPreflight.psm1: Invoke-PreCycleConfigCheck
 
 Pull the FAILURES block (the section between the "FAILURES (N) --"
 header and the matching "END OF FAILURES (N)" footer, including
@@ -988,7 +988,7 @@ console showed cannot drift apart.
 
 <a id="testmodulestestconfigservicecapsm1-per-host-config-ca-backing-the-configuration-service-mtls-one-server-leaf"></a>
 
-## test/modules/Test.ConfigurationServiceCA.psm1: Per-host configuration service CA backing the configuration service (mTLS): one SERVER leaf
+## framework/runner/modules/Test.ConfigurationServiceCA.psm1: Per-host configuration service CA backing the configuration service (mTLS): one SERVER leaf
 
 Per-host configuration service CA backing the configuration service (mTLS): one SERVER leaf
 for the service, one CLIENT leaf per VM (baked into its cloud-init seed) --
@@ -1007,7 +1007,7 @@ staleness the host service fetch already has).
 
 <a id="testmodulestestconfigservicecapsm1-x509-key-storage-flags-for-loading-the-ca-signing-material-capfx"></a>
 
-## test/modules/Test.ConfigurationServiceCA.psm1: X509 key-storage flags for loading the CA signing material (ca.pfx)
+## framework/runner/modules/Test.ConfigurationServiceCA.psm1: X509 key-storage flags for loading the CA signing material (ca.pfx)
 
 X509 key-storage flags for loading the CA signing material (ca.pfx). On Windows
 and Linux, EphemeralKeySet keeps the private key purely in memory, so the
@@ -1022,7 +1022,7 @@ SHA-256 crypto posture is unchanged on every platform.
 
 <a id="testmodulestestconfigservicecapsm1-get-yurunaconfigcapubliccertificate"></a>
 
-## test/modules/Test.ConfigurationServiceCA.psm1: Get-ConfigurationServiceCAPublicCertificate
+## framework/runner/modules/Test.ConfigurationServiceCA.psm1: Get-ConfigurationServiceCAPublicCertificate
 
 Load from the DER bytes parsed out of the PEM, NOT the X509Certificate2 file
 constructor: that constructor auto-detects the file format via the platform
@@ -1038,7 +1038,7 @@ strip-headers -> base64 -> DER reconstruction.)
 
 <a id="testmodulestestconfigservicesyncpsm1-shared-token-credential-envelope-client--server-sides"></a>
 
-## test/modules/Test.HostConfigSync.psm1: Shared-token credential envelope (client + server sides)
+## framework/runner/modules/Test.HostConfigSync.psm1: Shared-token credential envelope (client + server sides)
 
 Both ends hold the internal authentication key; nothing else is shared.
 The request carries an HMAC proof-of-knowledge (the token itself never
@@ -1053,7 +1053,7 @@ confidential in transit without a TLS dependency.
 
 <a id="testmodulestestconfigservicesyncpsm1-get-configsynchmac"></a>
 
-## test/modules/Test.HostConfigSync.psm1: Get-ConfigSyncHmac
+## framework/runner/modules/Test.HostConfigSync.psm1: Get-ConfigSyncHmac
 
 The unary comma is load-bearing. A bare `return $bytes` writes the array to
 the pipeline ELEMENT BY ELEMENT, and the caller collects the pieces back
@@ -1068,7 +1068,7 @@ so the comparison throws instead of returning a verdict.
 
 <a id="testmodulestestconfigservicesyncpsm1-invoke-configsynchostalias"></a>
 
-## test/modules/Test.HostConfigSync.psm1: Invoke-ConfigSyncHostAlias
+## framework/runner/modules/Test.HostConfigSync.psm1: Invoke-ConfigSyncHostAlias
 
 -n (never block on a password prompt) and, on macOS, -E: a Homebrew
 PowerShell cannot start under sudo's stripped environment and exits
@@ -1085,7 +1085,7 @@ say so.
 
 <a id="testmodulestestconfigservicesyncpsm1-side-channel-reconciliation-hosts-file--vault"></a>
 
-## test/modules/Test.HostConfigSync.psm1: Side-channel reconciliation (hosts file + vault)
+## framework/runner/modules/Test.HostConfigSync.psm1: Side-channel reconciliation (hosts file + vault)
 
 Converges every networkStorage server name in the converted config onto the
 address the REFERENCE host resolves it to: the reference is the source of
@@ -1101,7 +1101,7 @@ writes nothing when they already agree. Operator prompt remains the last resort.
 
 <a id="testmodulestestconfigservicesyncpsm1-sync-configsynchostalias"></a>
 
-## test/modules/Test.HostConfigSync.psm1: Sync-ConfigSyncHostAlias
+## framework/runner/modules/Test.HostConfigSync.psm1: Sync-ConfigSyncHostAlias
 
 Latched on the first elevation this loop cannot get, so the operator is
 asked at most once. sudo caches a successful authentication for a few
@@ -1117,7 +1117,7 @@ DIFFERENT password must be wanted.
 
 <a id="testmodulestestconfigservicesyncpsm1-sync-configsyncvaultcredential"></a>
 
-## test/modules/Test.HostConfigSync.psm1: Sync-StorageCredential
+## framework/runner/modules/Test.HostConfigSync.psm1: Sync-StorageCredential
 
 No internal authentication key to fetch a possibly-rotated value with, and a working
 entry is already here: keep it, with no network round trip and no prompt.
@@ -1135,7 +1135,7 @@ here, for a share this host used to serve itself.
 
 <a id="testmodulestestconfigservicesyncpsm1-retired-key-spellings-on-the-reference"></a>
 
-## test/modules/Test.HostConfigSync.psm1: Retired key spellings on the reference
+## framework/runner/modules/Test.HostConfigSync.psm1: Retired key spellings on the reference
 
 Rewrite them onto the current paths BEFORE anything reads the config.
 Every consumer downstream looks up current names only, so a value parked
@@ -1156,7 +1156,7 @@ everyone else until it is reconciled.
 
 <a id="testmodulestestconfigservicesyncpsm1-sync-hostconfiguration"></a>
 
-## test/modules/Test.HostConfigSync.psm1: Sync-HostConfiguration
+## framework/runner/modules/Test.HostConfigSync.psm1: Sync-HostConfiguration
 
 On Linux the poolStorage mount runs `sudo -n mount/mkdir/umount`, which
 fails without an /etc/sudoers.d drop-in granting those exact command lines
@@ -1172,7 +1172,7 @@ Windows via SMB mappings need no sudo), and gated on a configured mount.
 
 <a id="testmodulestestconfigservicesyncpsm1-reference-freshness-gate"></a>
 
-## test/modules/Test.HostConfigSync.psm1: Reference freshness gate
+## framework/runner/modules/Test.HostConfigSync.psm1: Reference freshness gate
 
 Run Start-HostService.ps1 -Restart in a child pwsh, streaming its output back
 as it lands, WITHOUT handing that child -- or the host service it detaches --
@@ -1190,7 +1190,7 @@ docs/workarounds.md#a-detached-grandchild-pins-the-callers-pipe-on-windows
 
 <a id="testmodulestestconfigsyncpsm1-test-configuration-reconciliation"></a>
 
-## test/modules/Test.TemplateReconciliation.psm1: Test configuration reconciliation
+## framework/runner/modules/Test.TemplateReconciliation.psm1: Test configuration reconciliation
 
 Notification configuration, including credentials, lives in
 `config/current/transports.yml`. The tracked template is
@@ -1206,7 +1206,7 @@ are handled by the operator.
 
 <a id="testmodulesinvoke-testrunnerinnerloopps1-reconciliation-with-populated-removed-settings"></a>
 
-## test/modules/Invoke-InnerRunner.ps1: Reconciliation with populated removed settings
+## framework/runner/modules/Invoke-InnerRunner.ps1: Reconciliation with populated removed settings
 
 The runner fills missing defaults and preserves every value that still
 maps to the current template. A write archives the preceding bytes. If a
@@ -1220,7 +1220,7 @@ changes can proceed unattended.
 
 <a id="testmodulestestconfigsyncpsm1-rendering-from-the-template"></a>
 
-## test/modules/Test.TemplateReconciliation.psm1: Rendering from the template
+## framework/runner/modules/Test.TemplateReconciliation.psm1: Rendering from the template
 
 The template supplies the comments, blank lines, and mapping order for the
 reconciled YAML. The renderer substitutes operator values at their template
@@ -1230,7 +1230,7 @@ file.
 
 <a id="4213a0b3-0047"></a>
 
-## test/modules/Test.ConfigValidator.psm1: Reusable validation primitives -- schema validation, emptiness check,
+## framework/runner/modules/Test.ConfigValidator.psm1: Reusable validation primitives -- schema validation, emptiness check,
 
 Reusable validation primitives -- schema validation, emptiness check,
 git-tree freshness -- that any check script (Test-RunnerConfig.ps1 included)
@@ -1244,7 +1244,7 @@ and Test-RepoFreshness call regardless of import order.
 
 <a id="4213a0b3-0048"></a>
 
-## test/modules/Test.CredentialProvider.psm1: Clear-CredentialProvider
+## framework/runner/modules/Test.CredentialProvider.psm1: Clear-CredentialProvider
 
 Mutate the shared dictionary; do NOT rebind the names to a fresh one.
 Yuruna.CredentialProvider aliases this same object into its own
@@ -1259,7 +1259,7 @@ Repair-Credential would invoke a real `az acr login`.
 
 <a id="4213a0b3-0049"></a>
 
-## test/modules/Test.CriticalRecord.psm1: Checksummed, generation-numbered private records with a retained previous
+## framework/runner/modules/Test.CriticalRecord.psm1: Checksummed, generation-numbered private records with a retained previous
 
 Checksummed, generation-numbered private records with a retained previous
 generation, for state that authorizes a mutation: a request journal, a
@@ -1294,7 +1294,7 @@ call cannot be canceled); the per-step caps keep that count small.
 
 <a id="4213a0b3-004a"></a>
 
-## test/modules/Test.Diagnostic.psm1: OCR is used only to verify the echo of the console one-liner before it is
+## framework/runner/modules/Test.Diagnostic.psm1: OCR is used only to verify the echo of the console one-liner before it is
 
 OCR is used only to verify the echo of the console one-liner before it is
 submitted. It is strictly an accuracy aid on a best-effort debugging path,
@@ -1310,7 +1310,7 @@ recognized".
 
 <a id="4213a0b3-004b"></a>
 
-## test/modules/Test.Diagnostic.psm1: Longest tolerated run of consecutive normalized characters, counted only
+## framework/runner/modules/Test.Diagnostic.psm1: Longest tolerated run of consecutive normalized characters, counted only
 
 Longest tolerated run of consecutive normalized characters, counted only
 once the command's own echo has been recognized (see AnchorMinRun below),
@@ -1323,7 +1323,7 @@ magnitude below observed corruption.
 
 <a id="4213a0b3-004c"></a>
 
-## test/modules/Test.Diagnostic.psm1: How many consecutive explained positions mark where the command's echo
+## framework/runner/modules/Test.Diagnostic.psm1: How many consecutive explained positions mark where the command's echo
 
 How many consecutive explained positions mark where the command's echo
 genuinely begins on screen. Until that many have been seen in a row, an
@@ -1338,7 +1338,7 @@ and far shorter than the command's own contiguous echo.
 
 <a id="4213a0b3-004d"></a>
 
-## test/modules/Test.Diagnostic.psm1: Invoke-RemoteDiagnosticsConsole
+## framework/runner/modules/Test.Diagnostic.psm1: Invoke-RemoteDiagnosticsConsole
 
 Pre-type: discard anything already sitting in the tty's line
 buffer. Without this, residue concatenates with the first
@@ -1352,7 +1352,7 @@ two-element array, whose .success then reads $null.
 
 <a id="4213a0b3-004e"></a>
 
-## test/modules/Test.Diagnostic.psm1: Invoke-RemoteDiagnosticsConsole
+## framework/runner/modules/Test.Diagnostic.psm1: Invoke-RemoteDiagnosticsConsole
 
 Neither chord nor text reached the guest, so the console
 still holds exactly the characters the first verdict
@@ -1367,7 +1367,7 @@ console when the keystroke path is what is broken.
 
 <a id="4213a0b3-004f"></a>
 
-## test/modules/Test.Diagnostic.psm1: Invoke-RemoteDiagnosticsConsole
+## framework/runner/modules/Test.Diagnostic.psm1: Invoke-RemoteDiagnosticsConsole
 
 TimeoutSeconds is the caller's budget for the whole rung, not just
 for the upload wait. Echo verification and a possible retype run
@@ -1385,7 +1385,7 @@ timeout on a line that was successfully repaired.
 
 <a id="testmodulestestdiagnosticpsm1-select-moreinformativediagresult"></a>
 
-## test/modules/Test.Diagnostic.psm1: Select-LongestDiagnosticOutput
+## framework/runner/modules/Test.Diagnostic.psm1: Select-LongestDiagnosticOutput
 
 Fallback picker for the all-rungs-failed manifest: keep whichever failed
 rung produced the longer captured error text. In practice this ranks only
@@ -1404,7 +1404,7 @@ real one.
 
 <a id="4213a0b3-0051"></a>
 
-## test/modules/Test.Diagnostic.psm1: Invoke-GuestDiagnosticCapture
+## framework/runner/modules/Test.Diagnostic.psm1: Invoke-GuestDiagnosticCapture
 
 Preflight: ask the driver to warm the host's neighbor cache before any
 address lookup. Wherever the host is not the DHCP server for the guest
@@ -1421,7 +1421,7 @@ is not duplicated by an unbounded one from out here.
 
 <a id="4213a0b3-0052"></a>
 
-## test/modules/Test.Diagnostic.psm1: Invoke-GuestDiagnosticCapture
+## framework/runner/modules/Test.Diagnostic.psm1: Invoke-GuestDiagnosticCapture
 
 Resolve the host service URL once and feed it to BOTH SSH
 rungs as their curl-bootstrap fallback -- a console-rung-only
@@ -1437,7 +1437,7 @@ command and the console rung is still the final fallback.
 
 <a id="testmodulestestdownloadagentservicepsm1-a-first-boot-installs-the-go-toolchain-builds-the-daemon-and-mounts-the-pool"></a>
 
-## test/modules/Test.DownloadAgent.psm1: A first boot installs the Go toolchain, builds the daemon, and mounts the pool
+## framework/runner/modules/Test.DownloadAgent.psm1: A first boot installs the Go toolchain, builds the daemon, and mounts the pool
 
 A first boot installs the Go toolchain, builds the daemon, and mounts the pool
 share before anything binds :80. Minutes, not seconds -- and slower still when
@@ -1455,7 +1455,7 @@ reports it is still working, so this is the floor rather than the whole story.
 
 <a id="testmodulestesteventschemapsm1-test-cycleeventschema"></a>
 
-## test/modules/Test.EventSchema.psm1: Get-CycleEventSchemaViolation
+## framework/runner/modules/Test.EventSchema.psm1: Get-CycleEventSchemaViolation
 
 $null is accepted as a valid empty array because PowerShell's
 if-pipeline flattens both single-element AND empty arrays out
@@ -1469,7 +1469,7 @@ hashtable) is still caught by the required-field loop above.
 
 <a id="4213a0b3-0055"></a>
 
-## test/modules/Test.Extension.psm1: Import-Extension
+## framework/runner/modules/Test.Extension.psm1: Import-Extension
 
 Skip re-import if the same .psm1 path is already loaded. -Force
 on Import-Module evicts any module sharing the basename
@@ -1483,20 +1483,20 @@ Remove-Module + re-Import-Extension still works).
 
 <a id="4213a0b3-0056"></a>
 
-## test/modules/Test.ExtensionService.psm1: The host side of the extension interface: what an area DECLARES about itself,
+## framework/runner/modules/Test.ExtensionService.psm1: The host side of the extension interface: what an area DECLARES about itself,
 
 The host side of the extension interface: what an area DECLARES about itself,
 and the service marker that says this host is running it.
 
-The declaration -- which VM, which health port, which start script, which
-label -- belongs in the area's own <area>.config.yml `service:` block
-(schema: test/schemas/extension-config.schema.yml), and every marker is
-written through one function, which always emits the uniform base-URL key
-whatever else an area declares. Neither may be spread across per-service
-Start scripts, a hard-coded host roster, or a per-service block in the
-registration writer: that shape makes the services unenumerable and puts a
-framework edit in the path of every new one. A new extension service is
-discovered by existing.
+The `service:` block in `<area>.config.yml` specifies the VM, health port, startup
+script and label for each area. The schema is
+`framework/runner/schemas/extension-config.schema.yml`. One function writes all
+markers with the same key for the base URL, regardless of other settings.
+
+Keep this information out of individual Start scripts, fixed host lists and special
+cases in the registration code. Otherwise, the framework cannot list all services
+without a code change for each new service. A new extension service with the standard
+declaration needs no such change.
 
 Every read here is best-effort and file-only: a malformed manifest or an
 unreadable marker reports nothing rather than throwing, because a discovery
@@ -1505,7 +1505,7 @@ write.
 
 <a id="4213a0b3-0057"></a>
 
-## test/modules/Test.FailureTaxonomy.psm1: Canonical FailureClass + Severity taxonomy: the single source of truth for
+## framework/runner/modules/Test.FailureTaxonomy.psm1: Canonical FailureClass + Severity taxonomy: the single source of truth for
 
 Canonical FailureClass + Severity taxonomy: the single source of truth for
 the Register-SequenceAction ValidateSet (Test.Action.psm1) and the
@@ -1518,7 +1518,7 @@ safe to load first in any module set.
 
 <a id="4213a0b3-0058"></a>
 
-## test/modules/Test.FrameworkSource.psm1: Which framework snapshot an extension service VM is built from.
+## framework/runner/modules/Test.FrameworkSource.psm1: Which framework snapshot an extension service VM is built from.
 
 Which framework snapshot an extension service VM is built from.
 
@@ -1556,7 +1556,7 @@ is running current code.
 
 <a id="4213a0b3-0059"></a>
 
-## test/modules/Test.GuestQuarantine.psm1: Failure classes whose cause lives on the HOST, not in any one guest
+## framework/runner/modules/Test.GuestQuarantine.psm1: Failure classes whose cause lives on the HOST, not in any one guest
 
 Failure classes whose cause lives on the HOST, not in any one guest. The
 guest quarantine policy counts a per-guest same-class streak, so a host-scoped fault
@@ -1569,7 +1569,7 @@ suppressible nor attributable to the guest that reported it.
 
 <a id="4213a0b3-005a"></a>
 
-## test/modules/Test.HostAddressBeacon.psm1: Two pieces of state, not one, because they answer different questions and a
+## framework/runner/modules/Test.HostAddressBeacon.psm1: Two pieces of state, not one, because they answer different questions and a
 
 Two pieces of state, not one, because they answer different questions and a
 single field conflates them destructively. LastRecorded is "what the local
@@ -1585,7 +1585,7 @@ that keeps moving from a host that cannot reach the pool.
 
 <a id="4213a0b3-005b"></a>
 
-## test/modules/Test.HostAddressBeacon.psm1: Renumbering-rate warning
+## framework/runner/modules/Test.HostAddressBeacon.psm1: Renumbering-rate warning
 
 Renumbering-rate warning. The beacon is the only thing that sees every
 address change, so it is the only place that can tell "the host moved once"
@@ -1601,7 +1601,7 @@ a warning nobody reads.
 
 <a id="4213a0b3-005c"></a>
 
-## test/modules/Test.HostAddressBeacon.psm1: Get-HostAddressChangeCount
+## framework/runner/modules/Test.HostAddressBeacon.psm1: Get-HostAddressChangeCount
 
 -1, never 0, when there is nothing to read. A cycle that met no address
 change and a cycle whose record was never written are different facts, and
@@ -1617,7 +1617,7 @@ they could not be measured.
 
 <a id="4213a0b3-005d"></a>
 
-## test/modules/Test.HostAddressBeacon.psm1: Get-HostAddressStabilityReport
+## framework/runner/modules/Test.HostAddressBeacon.psm1: Get-HostAddressStabilityReport
 
 Reports the rate and stops there. Turning "N addresses a day" into
 a drain -- let alone into exhaustion -- needs the lease period and
@@ -1630,7 +1630,7 @@ State the observation; name the two numbers that would settle it.
 
 <a id="4213a0b3-005e"></a>
 
-## test/modules/Test.HostAddressBeacon.psm1: Get-HostAddressStabilityReport
+## framework/runner/modules/Test.HostAddressBeacon.psm1: Get-HostAddressStabilityReport
 
 "Changed address N times" is only sayable when more than one
 address was actually seen. A window whose changes all report the
@@ -1643,7 +1643,7 @@ dropping this host's address and handing the same one back.
 
 <a id="4213a0b3-005f"></a>
 
-## test/modules/Test.HostAddressBeacon.psm1: Get-HostAddressStabilityReport
+## framework/runner/modules/Test.HostAddressBeacon.psm1: Get-HostAddressStabilityReport
 
 No address history. Which of two situations that is depends on
 whether the host service was ever started here: starting it
@@ -1662,7 +1662,7 @@ renumbering hides.
 
 <a id="4213a0b3-0060"></a>
 
-## test/modules/Test.HostAutomationState.psm1: The version of the capture FORMAT, and equally of what its readers mean
+## framework/runner/modules/Test.HostAutomationState.psm1: The version of the capture FORMAT, and equally of what its readers mean
 
 The version of the capture FORMAT, and equally of what its readers mean. Bump
 it whenever a reader starts being able to see something it could not see
@@ -1675,7 +1675,7 @@ unreadable knob lands in, and a removal cannot be undone.
 
 <a id="4213a0b3-0061"></a>
 
-## test/modules/Test.HostAutomationState.psm1: Get-MacPreAutomationState
+## framework/runner/modules/Test.HostAutomationState.psm1: Get-MacPreAutomationState
 
 The host selector belongs AHEAD of the verb; emitted verb-first,
 `defaults` binds '-currentHost' as the domain and reports every ByHost
@@ -1691,7 +1691,7 @@ setup continue, not abort the setup for the sake of recording it.
 
 <a id="4213a0b3-0062"></a>
 
-## test/modules/Test.HostAutomationState.psm1: Get-WindowsPreAutomationState
+## framework/runner/modules/Test.HostAutomationState.psm1: Get-WindowsPreAutomationState
 
 Two performance decisions, both worth a minute of an operator's day:
 
@@ -1708,7 +1708,7 @@ Two performance decisions, both worth a minute of an operator's day:
 
 <a id="4213a0b3-0063"></a>
 
-## test/modules/Test.HostBootstrap.psm1: Import the three sibling modules so a caller that only imports
+## framework/runner/modules/Test.HostBootstrap.psm1: Import the three sibling modules so a caller that only imports
 
 Import the three sibling modules so a caller that only imports
 Test.HostBootstrap (or Test.HostContract -- the facade re-imports
@@ -1721,7 +1721,7 @@ state) out from under those callers -- import only when absent.
 
 <a id="4213a0b3-0064"></a>
 
-## test/modules/Test.HostCondition.Mac.psm1: Get-MacPmsetGuardList
+## framework/runner/modules/Test.HostCondition.Mac.psm1: Get-MacPmsetGuardList
 
 AlwaysApply: macOS does not list disablesleep in `pmset -g custom`
 until it has been written at least once, so on a Mac that never had
@@ -1735,7 +1735,7 @@ is what returns the host to where it was, not a guess at a default.
 
 <a id="4213a0b3-0065"></a>
 
-## test/modules/Test.HostCondition.Mac.psm1: Get-MacScreenLockIssue
+## framework/runner/modules/Test.HostCondition.Mac.psm1: Get-MacScreenLockIssue
 
 7. System sleep + disk sleep -> Never. Display sleep alone (the "Display sleep -> Never" region) isn't
    enough: a system/disk-sleep wake re-locks the screen on Ventura+
@@ -1753,7 +1753,7 @@ is what returns the host to where it was, not a guess at a default.
 
 <a id="4213a0b3-0066"></a>
 
-## test/modules/Test.HostCondition.Mac.psm1: Initialize-SudoCache
+## framework/runner/modules/Test.HostCondition.Mac.psm1: Initialize-SudoCache
 
 A caller already took this run's ONE authorization and said so
 (install/<host>.sh, install/Invoke-YurunaSetup.ps1). The timestamp is cold anyway --
@@ -1767,7 +1767,7 @@ password box with no context.
 
 <a id="4213a0b3-0067"></a>
 
-## test/modules/Test.HostCondition.Mac.psm1: Initialize-SudoCache
+## framework/runner/modules/Test.HostCondition.Mac.psm1: Initialize-SudoCache
 
 Unattended: nobody is at the console to type a password. The test runner
 launches its inner with native stdout attached to the console, so the inner
@@ -1781,22 +1781,24 @@ Elevation for an unattended host is a LAUNCH-time concern (or an
 
 <a id="4213a0b3-0068"></a>
 
-## test/modules/Test.HostCondition.Mac.psm1: Initialize-SudoCache
+## framework/runner/modules/Test.HostCondition.Mac.psm1: Initialize-SudoCache
 
 Cache cold AND no wrapper context: print the friendly notice, then prompt.
 
 Write-Host, not Write-Output: every caller wraps this function as
 `[void](Initialize-SudoCache ...)`, and that cast discards the whole
 success stream -- a Write-Output notice would be swallowed, leaving the
-operator with a bare "[sudo] password for ..." and no explanation. It also
-keeps the [OutputType([bool])] contract honest: box lines on the success
-stream make the return an ARRAY, and a nonempty array is always truthy,
-so `if (-not (Initialize-SudoCache ...))` in test/Test-RunnerConfig.ps1 would
-never fire on the cold path.
+operator with a bare "[sudo] password for ..." and no explanation.
+
+The function must also return a Boolean value (`[OutputType([bool])]`). If the
+success stream includes lines from the message box, the function returns a nonempty
+array. PowerShell treats this array as true. Thus, `if (-not (Initialize-SudoCache
+...))` in `operate/Test-RunnerConfig.ps1` cannot detect a failure when the cache is
+empty.
 
 <a id="4213a0b3-0069"></a>
 
-## test/modules/Test.HostCondition.Mac.psm1: utmctl on PATH
+## framework/runner/modules/Test.HostCondition.Mac.psm1: utmctl on PATH
 
 UTM ships its command-line interface INSIDE the app bundle, and no installer
 -- neither the cask nor the .dmg -- puts that directory on anyone's PATH.
@@ -1809,7 +1811,7 @@ listed in the stock /etc/paths, which means a login shell, a LaunchAgent and an
 
 <a id="4213a0b3-006a"></a>
 
-## test/modules/Test.HostCondition.Mac.psm1: Elevation check
+## framework/runner/modules/Test.HostCondition.Mac.psm1: Elevation check
 
 Every privileged block below probes `sudo -n true` immediately before it
 writes, and every write goes out with -n. The two facts an environment
@@ -1836,7 +1838,7 @@ already cover a host where root is not reachable.
 
 <a id="4213a0b3-006b"></a>
 
-## test/modules/Test.HostCondition.Mac.psm1: System sleep + disk sleep -> Never (requires sudo)
+## framework/runner/modules/Test.HostCondition.Mac.psm1: System sleep + disk sleep -> Never (requires sudo)
 
 Display-sleep alone isn't enough: system sleep -> display locks on
 wake regardless of screensaver settings. Disk sleep is the same story --
@@ -1852,7 +1854,7 @@ reach the setting the gate is stopping on.
 
 <a id="4213a0b3-006c"></a>
 
-## test/modules/Test.HostCondition.Mac.psm1: Set-MacHostConditionSet
+## framework/runner/modules/Test.HostCondition.Mac.psm1: Set-MacHostConditionSet
 
 ONLY the pending keys. `pmset` has no delete, so a key this host never
 carried can never be taken back off it: the pre-automation capture
@@ -1868,7 +1870,7 @@ from what is actually written.
 
 <a id="4213a0b3-006d"></a>
 
-## test/modules/Test.HostCondition.Mac.psm1: Set-MacHostConditionSet
+## framework/runner/modules/Test.HostCondition.Mac.psm1: Set-MacHostConditionSet
 
 UTM's default is to terminate once its last window closes, and its
 termination path SAVES THE STATE of every VM still running rather
@@ -1883,7 +1885,7 @@ running keeps its old behavior until it is next started.
 
 <a id="4213a0b3-006e"></a>
 
-## test/modules/Test.HostCondition.Mac.psm1: sysadminctl unified screen lock (Ventura+)
+## framework/runner/modules/Test.HostCondition.Mac.psm1: sysadminctl unified screen lock (Ventura+)
 
 `sysadminctl -screenLock` is the modern (macOS 13+) unified control
 that System Settings > Lock Screen > "Require password after screen
@@ -1903,7 +1905,7 @@ apply and assert paths agree on what counts as disabled.
 
 <a id="4213a0b3-006f"></a>
 
-## test/modules/Test.HostCondition.Mac.psm1: Set-MacHostConditionSet
+## framework/runner/modules/Test.HostCondition.Mac.psm1: Set-MacHostConditionSet
 
 This block needs two different things and only one of them is root.
 `-password -` reads the ACCOUNT password from stdin, so a run that
@@ -1916,7 +1918,7 @@ a prompt in the session's terminal.
 
 <a id="4213a0b3-0070"></a>
 
-## test/modules/Test.HostCondition.Mac.psm1: Auto-logout after inactivity (Security -> Advanced)
+## framework/runner/modules/Test.HostCondition.Mac.psm1: Auto-logout after inactivity (Security -> Advanced)
 
 `com.apple.autologout.AutoLogOutDelay` (system-level) is the
 "Log out after N minutes of inactivity" toggle in Lock Screen /
@@ -1930,7 +1932,7 @@ see, and on a host that cannot elevate it would hide the state entirely.
 
 <a id="4213a0b3-0071"></a>
 
-## test/modules/Test.HostCondition.Mac.psm1: Spaces "switch to a Space with open windows" toggle
+## framework/runner/modules/Test.HostCondition.Mac.psm1: Spaces "switch to a Space with open windows" toggle
 
 When the harness calls `tell application "UTM" to activate` (the
 AVF-guest keystroke fallback in Send-KeyUtm / Send-TextUtm), macOS
@@ -1944,7 +1946,7 @@ the change to take effect.
 
 <a id="4213a0b3-0072"></a>
 
-## test/modules/Test.HostCondition.Mac.psm1: Operator grants (macOS privacy permissions)
+## framework/runner/modules/Test.HostCondition.Mac.psm1: Operator grants (macOS privacy permissions)
 
 Permissions the harness cannot run without and that NO amount of root can
 supply. macOS keeps them in the TCC databases, System Integrity Protection
@@ -1966,7 +1968,7 @@ other has no way to tell which of the two is the stale one.
 
 <a id="4213a0b3-0073"></a>
 
-## test/modules/Test.HostCondition.psm1: Register-HostConditionProvider
+## framework/runner/modules/Test.HostCondition.psm1: Register-HostConditionProvider
 
 Optional per-cycle convergence for this host's metrics exporter:
 install one where there is none, then give it the collectors, port
@@ -1988,7 +1990,7 @@ the elevation gate rather than before it.
 
 <a id="4213a0b3-0074"></a>
 
-## test/modules/Test.HostCondition.Windows.psm1: Windows sibling of Test.HostCondition.psm1: applies AND asserts the
+## framework/runner/modules/Test.HostCondition.Windows.psm1: Windows sibling of Test.HostCondition.psm1: applies AND asserts the
 
 Windows sibling of Test.HostCondition.psm1: applies AND asserts the
 per-host preconditions for unattended VM testing on host.windows.hyper-v
@@ -2003,7 +2005,7 @@ Test.HostCondition.psm1 for the per-platform split rationale.
 
 <a id="4213a0b3-0075"></a>
 
-## test/modules/Test.HostCondition.Windows.psm1: Install-YurunaVirtualDisplay
+## framework/runner/modules/Test.HostCondition.Windows.psm1: Install-YurunaVirtualDisplay
 
 Opt-in gate: the virtual display (usbmmidd attach + clone / resolution /
 scale enforcement) runs only when YURUNA_VIRTUAL_DISPLAY is truthy.
@@ -2016,7 +2018,7 @@ See docs/host-hyperv.md.
 
 <a id="4213a0b3-0076"></a>
 
-## test/modules/Test.HostCondition.Windows.psm1: Mirror the main monitor, pin the virtual as primary, enforce
+## framework/runner/modules/Test.HostCondition.Windows.psm1: Mirror the main monitor, pin the virtual as primary, enforce
 
 the OCR resolution floor.
 The virtual display must DUPLICATE (not extend) the physical one and be the
@@ -2031,7 +2033,7 @@ monitor status.
 
 <a id="4213a0b3-0077"></a>
 
-## test/modules/Test.HostCondition.Windows.psm1: Physical + virtual attached -> DUPLICATE (clone), always
+## framework/runner/modules/Test.HostCondition.Windows.psm1: Physical + virtual attached -> DUPLICATE (clone), always
 
 The VIRTUAL display is made the primary so the surface the runner
 captures is anchored to the always-present display; unplugging the
@@ -2048,7 +2050,7 @@ the physical monitor while it is attached.
 
 <a id="4213a0b3-0078"></a>
 
-## test/modules/Test.HostCondition.Windows.psm1: Remove-YurunaVirtualDisplay
+## framework/runner/modules/Test.HostCondition.Windows.psm1: Remove-YurunaVirtualDisplay
 
 Tear down in escalating strength, stopping as soon as no usbmmidd monitor
 remains. `enableidd 0` disables the monitor surface but leaves the device
@@ -2062,7 +2064,7 @@ removed it).
 
 <a id="4213a0b3-0079"></a>
 
-## test/modules/Test.HostCondition.Windows.psm1: Host metrics exporter
+## framework/runner/modules/Test.HostCondition.Windows.psm1: Host metrics exporter
 
 A refused VM memory allocation is decided by the host's commit charge
 against its commit limit at that instant. An Information-level Windows event
@@ -2079,7 +2081,7 @@ then on the scrape target going down is the standing signal.
 
 <a id="4213a0b3-007a"></a>
 
-## test/modules/Test.HostCondition.Windows.psm1: Test-WindowsGuestNetworkHealth
+## framework/runner/modules/Test.HostCondition.Windows.psm1: Test-WindowsGuestNetworkHealth
 
 The uplink classifier is private to the Hyper-V driver module,
 which the operator-facing callers of this module (Test-RunnerConfig,
@@ -2092,7 +2094,7 @@ address records nobody supplied.
 
 <a id="4213a0b3-007b"></a>
 
-## test/modules/Test.HostContract.psm1: Thin facade for the Test.Host* family
+## framework/runner/modules/Test.HostContract.psm1: Thin facade for the Test.Host* family
 
 Thin facade for the Test.Host* family. The Test.Host* surface is
 split into four siblings along feature boundaries (detection,
@@ -2101,12 +2103,12 @@ file imports all four siblings with -Global so callers that only
 know the facade -- the runner, Debug-TestSequence.ps1, sequence
 extensions -- get every export reachable. New code should import
 the matching sibling directly.
-Aligned with host/Yuruna.Host.Contract.psm1: the test-harness side
+Aligned with framework/host/Yuruna.Host.Contract.psm1: the test-harness side
 of the host-contract boundary.
 
 <a id="4213a0b3-007c"></a>
 
-## test/modules/Test.HostContract.psm1: Test.HostDetection carries the Test.VMUtility -Global self-heal at its
+## framework/runner/modules/Test.HostContract.psm1: Test.HostDetection carries the Test.VMUtility -Global self-heal at its
 
 Test.HostDetection carries the Test.VMUtility -Global self-heal at its
 own module scope, so importing it (first in the list below) re-lands
@@ -2121,7 +2123,7 @@ when the caller reached this facade without loading a driver.
 
 <a id="4213a0b3-007d"></a>
 
-## test/modules/Test.HostDetection.psm1: Host detection + per-host preflight: identifies the platform
+## framework/runner/modules/Test.HostDetection.psm1: Host detection + per-host preflight: identifies the platform
 
 Host detection + per-host preflight: identifies the platform
 (host.macos.utm / host.windows.hyper-v / host.ubuntu.kvm),
@@ -2135,7 +2137,7 @@ lives in Test.HostCondition.psm1) or that imports host drivers
 
 <a id="4213a0b3-007e"></a>
 
-## test/modules/Test.HostDetection.psm1: Module-level self-healing: re-import Test.VMUtility.psm1 with -Global
+## framework/runner/modules/Test.HostDetection.psm1: Module-level self-healing: re-import Test.VMUtility.psm1 with -Global
 
 Module-level self-healing: re-import Test.VMUtility.psm1 with -Global
 every time this module is loaded. The inner imports Test.HostContract in a
@@ -2154,7 +2156,7 @@ Initialize-YurunaHost still fails loudly later if truly broken.
 
 <a id="4213a0b3-007f"></a>
 
-## test/modules/Test.HostDetection.psm1: Get-TestVMName
+## framework/runner/modules/Test.HostDetection.psm1: Get-TestVMName
 
 Shell-safety guard at the composition ingest point. The VM name flows
 into interpolated commands downstream -- a KVM `bash -c` virt-viewer
@@ -2167,7 +2169,7 @@ host platform ends up running it.
 
 <a id="4213a0b3-0080"></a>
 
-## test/modules/Test.HostDetection.psm1: Test-HostRequirement
+## framework/runner/modules/Test.HostDetection.psm1: Test-HostRequirement
 
 Quiet mode: suppress the trailing "There may be more host-health
 recommendations available..." pointer. Existing failure
@@ -2181,7 +2183,7 @@ SilentlyContinue, which is why an explicit switch is needed.
 
 <a id="4213a0b3-0081"></a>
 
-## test/modules/Test.HostGit.psm1: Invoke-GitPull
+## framework/runner/modules/Test.HostGit.psm1: Invoke-GitPull
 
 Fetch without modifying working tree. Linear-backoff retry on
 failure: on macOS the Application Firewall stalls outbound TCP
@@ -2194,7 +2196,7 @@ masking a genuine outage.
 
 <a id="4213a0b3-0082"></a>
 
-## test/modules/Test.HostIdentity.psm1: Host identity for the pool: a reimageable host loses its local runtime/ (and
+## framework/runner/modules/Test.HostIdentity.psm1: Host identity for the pool: a reimageable host loses its local runtime/ (and
 
 Host identity for the pool: a reimageable host loses its local runtime/ (and
 with it host.uuid), so without a way to re-recognize the same physical box its
@@ -2211,7 +2213,7 @@ primed there) and cached to runtime/host.hwid.json; the replication process read
 
 <a id="4213a0b3-0083"></a>
 
-## test/modules/Test.HostIdentity.psm1: Already configured -- ask nothing
+## framework/runner/modules/Test.HostIdentity.psm1: Already configured -- ask nothing
 
 A config sync from a reference host writes all three pool values and
 stores the matching vault credential. Asking for them again after that is
@@ -2227,7 +2229,7 @@ configure one that is not.
 
 <a id="4213a0b3-0084"></a>
 
-## test/modules/Test.HostIO.psm1: Host I/O provider registry
+## framework/runner/modules/Test.HostIO.psm1: Host I/O provider registry
 
 Host I/O provider registry. The model mirrors Test.OcrEngine.psm1: each
 (HostPlatform, Action) pair is a registered script block; the dispatcher
@@ -2246,7 +2248,7 @@ visibility of what each host can actually do -- see docs/host-io.md.
 
 <a id="testmodulestesthostiopsm1-two-level-table--hosttype----action---script-block--"></a>
 
-## test/modules/Test.HostIO.psm1: Two-level table: { HostPlatform -> { Action -> script block } }
+## framework/runner/modules/Test.HostIO.psm1: Two-level table: { HostPlatform -> { Action -> script block } }
 
 Two-level table: { HostPlatform -> { Action -> script block } }. Ordered so
 Get-HostIOProviderMatrix returns hosts and actions in the registration
@@ -2260,7 +2262,7 @@ the registry directly. Inner per-host hashtables remain plain
 
 <a id="4213a0b3-0086"></a>
 
-## test/modules/Test.HostMetricsExporter.psm1: The collectors this host must publish, and why each one is on the list:
+## framework/runner/modules/Test.HostMetricsExporter.psm1: The collectors this host must publish, and why each one is on the list:
 
 The collectors this host must publish, and why each one is on the list:
   memory       -- committed bytes and the commit limit, the pair that
@@ -2283,7 +2285,7 @@ than inherited.
 
 <a id="4213a0b3-0087"></a>
 
-## test/modules/Test.HostMetricsExporter.psm1: How long one unattended install attempt may run before it is stopped, and the
+## framework/runner/modules/Test.HostMetricsExporter.psm1: How long one unattended install attempt may run before it is stopped, and the
 
 How long one unattended install attempt may run before it is stopped, and the
 only place that number is written. The work behind it is a package download of
@@ -2296,7 +2298,7 @@ bound is how a bound stops being enforced without anybody noticing.
 
 <a id="4213a0b3-0088"></a>
 
-## test/modules/Test.HostMetricsExporter.psm1: Get-YurunaHostMetricsInstallAttempt
+## framework/runner/modules/Test.HostMetricsExporter.psm1: Get-YurunaHostMetricsInstallAttempt
 
 ConvertFrom-Json recognizes a round trip timestamp and hands back a
 [datetime], already carrying the right instant and Kind. Formatting
@@ -2310,7 +2312,7 @@ and only a value that really is text is parsed as text.
 
 <a id="4213a0b3-0089"></a>
 
-## test/modules/Test.HostMetricsExporter.psm1: Invoke-YurunaWingetInstall
+## framework/runner/modules/Test.HostMetricsExporter.psm1: Invoke-YurunaWingetInstall
 
 The install call itself, kept as its own seam so every caller above can be
 exercised without a package manager. The argument list it runs -- and the
@@ -2334,7 +2336,7 @@ minute after the deadline is found by the next cycle's presence check.
 
 <a id="4213a0b3-008a"></a>
 
-## test/modules/Test.HostRepair.psm1: Host repair: the repair-ladder declaration, the local repair worker and
+## framework/runner/modules/Test.HostRepair.psm1: Host repair: the repair-ladder declaration, the local repair worker and
 
 Host repair: the repair-ladder declaration, the local repair worker and
 everything a caller needs around it (budget, verdict and exit code, public
@@ -2352,7 +2354,7 @@ missing one is a structured refusal or a skipped rung, never a crash.
 
 <a id="testmodulestesthostrepairauthpsm1-write-hostrepairsecretfile"></a>
 
-## test/modules/Test.HostOperationAuthorization.psm1: Write-HostRepairSecretFile
+## framework/runner/modules/Test.HostOperationAuthorization.psm1: Write-HostRepairSecretFile
 
 Writes one or more secret lines owner-only from the first byte. Each
 temporary file is created beside its destination with mode 0600 (Unix)
@@ -2366,7 +2368,7 @@ each temporary file not yet renamed.
 
 <a id="4213a0b3-008c"></a>
 
-## test/modules/Test.HostOperationJournal.psm1: The private request journal for host repair: who asked for a repair, with
+## framework/runner/modules/Test.HostOperationJournal.psm1: The private request journal for host repair: who asked for a repair, with
 
 The private request journal for host repair: who asked for a repair, with
 which immutable policy, what each attempt did, what it disrupted and still
@@ -2392,7 +2394,7 @@ owes, and which request ids are closed for good.
 
 <a id="testmodulestesthostrepairtriggerpsm1-the-automatic-host-repair-policy-when-the-resident-runner-may-start-a"></a>
 
-## test/modules/Test.HostRepairTrigger.psm1: The automatic host-repair policy: when the outer runner may start a
+## framework/runner/modules/Test.HostRepairTrigger.psm1: The automatic host-repair policy: when the outer runner may start a
 
 The automatic host-repair policy: when the outer runner may start a
 hypervisor repair on its own, and how it proves the repair ran.
@@ -2425,7 +2427,7 @@ a loop that must keep running.
 
 <a id="4213a0b3-008e"></a>
 
-## test/modules/Test.InnerSpawn.psm1: Two launch shapes for a fresh child pwsh live here.
+## framework/runner/modules/Test.InnerSpawn.psm1: Two launch shapes for a fresh child pwsh live here.
 
 Two launch shapes for a fresh child pwsh live here.
 
@@ -2462,7 +2464,7 @@ wait from ever returning.
 
 <a id="4213a0b3-008f"></a>
 
-## test/modules/Test.KeyCodeRegistry.psm1: Modifier chords
+## framework/runner/modules/Test.KeyCodeRegistry.psm1: Modifier chords
 
 Control chords need their own map family: the *-Named maps hold a SCALAR
 code per name and every backend dereferences them as a scalar, so an array
@@ -2484,7 +2486,7 @@ Ctrl+U is VKILL (discard the current input line) and Ctrl+C is VINTR
 
 <a id="testmodulestestlabpsm1-lab-level-knowledge-shared-by-the-lab-entry-points-what-a-lab-vault-records"></a>
 
-## test/modules/Test.Lab.psm1: Lab settings and credentials
+## framework/runner/modules/Test.Lab.psm1: Lab settings and credentials
 
 This module reads the version-3 settings at `config/current/lab.<name>.yml`
 and share credentials at `vault/current/lab.<name>.vault.yml`. The lab vault
@@ -2495,7 +2497,7 @@ The lab module leaves credential creation and rotation to its callers.
 
 <a id="4213a0b3-0091"></a>
 
-## test/modules/Test.LabHealth.psm1: The lab-health gate: before a chain entry and before each sequence step, check
+## framework/runner/modules/Test.LabHealth.psm1: The lab-health gate: before a chain entry and before each sequence step, check
 
 The lab-health gate: before a chain entry and before each sequence step, check
 the services this lab declares, and hold the cycle while one that WAS
@@ -2523,16 +2525,15 @@ throwing inside a step gate.
 
 <a id="4213a0b3-0092"></a>
 
-## test/modules/Test.Locale.psm1: Which language a reader gets, decided once and then carried.
+## framework/runner/modules/Test.Locale.psm1: Which language a reader gets, decided once and then carried.
 
 Which language a reader gets, decided once and then carried.
 
 Every runtime that renders text has to answer the same question, and they
 have to answer it the SAME way: a page in one language beside a transcript
-in another is worse than either language alone. So the answer is defined by
-a fixture corpus (globalization/fixtures/locale-matching.json) that this
-module, the browser and Go each run, rather than by three implementations
-that were written from the same paragraph of prose.
+in another is worse than either language alone. This module, the browser and Go run
+the same cases in `framework/localization/fixtures/locale-matching.json`. These cases
+specify the expected result for all three implementations.
 
 The rules that are easy to get wrong, and why they are what they are:
 
@@ -2559,7 +2560,7 @@ a service answering two readers at once must not have one.
 
 <a id="4213a0b3-0093"></a>
 
-## test/modules/Test.LocalLabStorage.psm1: Local lab storage: turn ONE machine into its own pool/stash SMB server and
+## framework/runner/modules/Test.LocalLabStorage.psm1: Local lab storage: turn ONE machine into its own pool/stash SMB server and
 
 Local lab storage: turn ONE machine into its own pool/stash SMB server and
 then consume those shares over the network stack, exactly as it would consume
@@ -2579,7 +2580,7 @@ platform -- the OS calls are integration-verified, since they mutate the host.
 
 <a id="4213a0b3-0094"></a>
 
-## test/modules/Test.LocalLabStorage.psm1: Runs a native command, returning its merged stdout+stderr and throwing on a
+## framework/runner/modules/Test.LocalLabStorage.psm1: Runs a native command, returning its merged stdout+stderr and throwing on a
 
 Runs a native command, returning its merged stdout+stderr and throwing on a
 non-zero exit with that output attached. The output is the whole diagnostic
@@ -2599,7 +2600,7 @@ configuration gets built and then reported as the tiers it did create.
 
 <a id="4213a0b3-0095"></a>
 
-## test/modules/Test.LocalLabStorage.psm1: Set-MacSmbCredential
+## framework/runner/modules/Test.LocalLabStorage.psm1: Set-MacSmbCredential
 
 `dscl -passwd`, NOT `sysadminctl -resetPasswordFor`. Both set the password
 and both leave OpenDirectory accepting it -- `dscl -authonly` passes either
@@ -2612,7 +2613,7 @@ the rejection as "No such file or directory".
 
 <a id="4213a0b3-0096"></a>
 
-## test/modules/Test.LocalLabStorage.psm1: Set-LocalLabStorageAccount
+## framework/runner/modules/Test.LocalLabStorage.psm1: Set-LocalLabStorageAccount
 
 sysadminctl takes the password on its argument vector, briefly exposing
 it to `ps`. There is no stdin-capable equivalent on macOS; the same
@@ -2628,7 +2629,7 @@ New-LocalTestUser.
 
 <a id="4213a0b3-0097"></a>
 
-## test/modules/Test.LocalLabStorage.psm1: Set-YurunaHostAlias
+## framework/runner/modules/Test.LocalLabStorage.psm1: Set-YurunaHostAlias
 
 Re-launched under sudo because the hosts file is root-owned and
 Set-HostAlias refuses to run as an unprivileged user. The argument
@@ -2642,7 +2643,7 @@ been generating and storing lab credentials, so an unnamed
 
 <a id="4213a0b3-0098"></a>
 
-## test/modules/Test.LocalLabStorage.psm1: Standing local storage back down
+## framework/runner/modules/Test.LocalLabStorage.psm1: Standing local storage back down
 
 A machine that served its own shares and now consumes a lab's has to stop
 being a storage server, and every step above needs an inverse for that. They
@@ -2658,10 +2659,10 @@ teardown safe to run before the operator has decided anything about the bytes.
 
 <a id="4213a0b3-0099"></a>
 
-## test/modules/Test.Log.psm1: One of THREE Yuruna logger modules with disjoint responsibilities --
+## framework/runner/modules/Test.Log.psm1: One of THREE Yuruna logger modules with disjoint responsibilities --
 
 One of THREE Yuruna logger modules with disjoint responsibilities --
-see test/modules/README.md "Three loggers, three jobs" before adding
+see framework/runner/modules/README.md "Three loggers, three jobs" before adding
 helpers here. This module owns ONLY the cycle-filesystem layout:
 Start-LogFile, Stop-LogFile, Get-CycleGuestDataFolder, Get-CycleScreenDir,
 Write-CycleNdjsonEvent, Write-CycleManifest. Sibling modules: Yuruna.Log
@@ -2669,14 +2670,14 @@ Write-CycleNdjsonEvent, Write-CycleManifest. Sibling modules: Yuruna.Log
 Don't add Write-* cmdlet wrappers or PASS-counting helpers here -- they
 belong in the other two.
 
-Two cross-module channels are intentionally process-wide: __YurunaLogFile
-(set here, read by the Yuruna.Log proxy) and __YurunaCycleFolder (the
-cycle's folder under test/status/log/, read by failure / diagnostics
-helpers so the path doesn't have to thread through every call site).
+Two variables are available to all modules in this process. This module sets
+`__YurunaLogFile` for the `Yuruna.Log` proxy. The failure and diagnostic functions
+read the cycle directory in `data/log/` from `__YurunaCycleFolder`. Thus, callers
+need no separate path argument.
 
 <a id="4213a0b3-009a"></a>
 
-## test/modules/Test.Log.psm1: Start-LogFile
+## framework/runner/modules/Test.Log.psm1: Start-LogFile
 
 Allocate the cycle folder with a `.incomplete` suffix so a
 crashed cycle is visible at the folder-name level (in addition to
@@ -2690,7 +2691,7 @@ without seeing the suffix flip mid-cycle.
 
 <a id="4213a0b3-009b"></a>
 
-## test/modules/Test.Log.psm1: Start-LogFile
+## framework/runner/modules/Test.Log.psm1: Start-LogFile
 
 The OWNING cycle's identity, held separately from the folder
 events are written into. A nested run repoints __YurunaCycleFolder
@@ -2703,7 +2704,7 @@ from, and a nested run inherits rather than replaces it.
 
 <a id="4213a0b3-009c"></a>
 
-## test/modules/Test.Log.psm1: Start-LogFile
+## framework/runner/modules/Test.Log.psm1: Start-LogFile
 
 Stable run-correlator stamped on every NDJSON record by Write-
 CycleNdjsonEvent. cycleFolder alone IS unique on a single host,
@@ -2716,7 +2717,7 @@ that start at the same instant on different hosts.
 
 <a id="4213a0b3-009d"></a>
 
-## test/modules/Test.Log.psm1: Start-LogFile
+## framework/runner/modules/Test.Log.psm1: Start-LogFile
 
 Which code produced this cycle, carried on the event itself: a
 consumer reading the stream off-host has only these lines, and the
@@ -2729,7 +2730,7 @@ like a cycle that ran no code.
 
 <a id="4213a0b3-009e"></a>
 
-## test/modules/Test.Log.psm1: Write-CycleManifest
+## framework/runner/modules/Test.Log.psm1: Write-CycleManifest
 
 Save-StepFailureEvidence copies the ring-buffer frames and the
 failure pair into <VM>/failed_<label>/, so they arrive carrying
@@ -2743,7 +2744,7 @@ nothing the frame itself does not.
 
 <a id="4213a0b3-009f"></a>
 
-## test/modules/Test.Log.psm1: Stop-LogFile
+## framework/runner/modules/Test.Log.psm1: Stop-LogFile
 
 cycle_end emitted BEFORE the manifest so the manifest's
 artifact scan picks up the now-completed
@@ -2766,7 +2767,7 @@ cycle as zero is worse than reporting nothing: it reads as evidence.
 
 <a id="4213a0b3-00a0"></a>
 
-## test/modules/Test.Log.psm1: Stop-LogFile
+## framework/runner/modules/Test.Log.psm1: Stop-LogFile
 
 The count above says what this ONE cycle met. The verdict says
 whether the host is bounded at all, which is the question a
@@ -2779,7 +2780,7 @@ bridge cannot be interrogated.
 
 <a id="4213a0b3-00a1"></a>
 
-## test/modules/Test.Log.psm1: Stop-LogFile
+## framework/runner/modules/Test.Log.psm1: Stop-LogFile
 
 Mirror the cycle's last_failure.json into the cycle folder BEFORE
 the manifest sweep, so the full schema-v2 record -- matched
@@ -2807,7 +2808,7 @@ stream.
 
 <a id="4213a0b3-00a2"></a>
 
-## test/modules/Test.Log.psm1: Stop-LogFile
+## framework/runner/modules/Test.Log.psm1: Stop-LogFile
 
 The remediation dispatcher's decision (Invoke-Remediation) rides
 the same archive path as the failure it routed on, so the cycle
@@ -2828,7 +2829,7 @@ likewise not ours.
 
 <a id="4213a0b3-00a3"></a>
 
-## test/modules/Test.Log.psm1: Event delivery ledger
+## framework/runner/modules/Test.Log.psm1: Event delivery ledger
 
 Telemetry is best-effort by design: a cycle never fails because an event could
 not be written. That policy hides one thing every consumer needs -- whether the
@@ -2844,7 +2845,7 @@ the ledger only says how much of the evidence around it made it to disk.
 
 <a id="4213a0b3-00a4"></a>
 
-## test/modules/Test.Log.psm1: Write-CycleNdjsonEvent
+## framework/runner/modules/Test.Log.psm1: Write-CycleNdjsonEvent
 
 Stamp cycleFolder + cycleStartTimeUtc on every record so off-host consumers
 can join events back to their cycle without reparsing the file
@@ -2862,21 +2863,20 @@ strips any of the three suffixes.
 
 <a id="4213a0b3-00a5"></a>
 
-## test/modules/Test.LogLevel.psm1: Canonical log-level cascade
+## framework/runner/modules/Test.LogLevel.psm1: Canonical log-level cascade
 
-Canonical log-level cascade. Why this lives in its own module: it is
-the single source for the rank table + preference-cascade logic shared
-by Invoke-InnerRunner.ps1, Debug-TestSequence.ps1, Test.SequenceEngine.psm1,
-and every host/<platform>/guest.<x>/{Save-YurunaVMImage,New-YurunaVM}.ps1 (28+
-consumers). A new level (or a tweak to ProgressPreference) is a single
-edit here instead of a hand edit in every copy.
+This module supplies the log level table and the order of preferences for at least 28
+callers. These include `Invoke-InnerRunner.ps1`, `Debug-TestSequence.ps1`,
+`Test.SequenceEngine.psm1` and guest scripts in
+`framework/host/<platform>/guest.<x>/`. A new level or a change to
+`ProgressPreference` needs only one edit.
 
 See docs/loglevels.md for the cascade semantics and why env-var
 propagation is the only way to reach child pwsh processes.
 
 <a id="4213a0b3-00a6"></a>
 
-## test/modules/Test.LogLevel.psm1: The two values below are deliberately NOT in module scope
+## framework/runner/modules/Test.LogLevel.psm1: The two values below are deliberately NOT in module scope
 
 The two values below are deliberately NOT in module scope. `Import-Module
 -Force` builds a fresh module instance with fresh session state, so a guard
@@ -2893,7 +2893,7 @@ exists to make readable.
 
 <a id="4213a0b3-00a7"></a>
 
-## test/modules/Test.LogLevel.psm1: Path this process is transcribing to, or $null when it is not, paired with
+## framework/runner/modules/Test.LogLevel.psm1: Path this process is transcribing to, or $null when it is not, paired with
 
 Path this process is transcribing to, or $null when it is not, paired with
 the pid that opened it -- the same key the filename is built from, so a
@@ -2906,10 +2906,10 @@ of following them, and the file ends with one start block and N end blocks.
 
 <a id="4213a0b3-00a8"></a>
 
-## test/modules/Test.Notify.psm1: Send-YurunaNotification is a thin dispatcher to the active extensions
+## framework/runner/modules/Test.Notify.psm1: Send-YurunaNotification is a thin dispatcher to the active extensions
 
 Send-YurunaNotification is a thin dispatcher to the active extensions
-under test/extension/notification/. Each extension exports the contract verb
+under framework/runner/extension/notification/. Each extension exports the contract verb
   Send-Notification -EventCode <string> -EventMessage <string> -EventNote <string>
 and the dispatcher invokes it.
 
@@ -2927,7 +2927,7 @@ body from structured fields without re-implementing the format.
 
 <a id="4213a0b3-00a9"></a>
 
-## test/modules/Test.Notify.psm1: Send-YurunaNotification
+## framework/runner/modules/Test.Notify.psm1: Send-YurunaNotification
 
 Fire-and-forget; the cycle's failure path returns immediately.
 The thread job inherits the runspace's module table so $cmd
@@ -2942,7 +2942,7 @@ like the operator was notified when no one was.
 
 <a id="4213a0b3-00aa"></a>
 
-## test/modules/Test.Notify.psm1: Get-FailureEventData
+## framework/runner/modules/Test.Notify.psm1: Get-FailureEventData
 
 Where the record IS depends on when we are asked. While a cycle runs, the
 engine and the infra stages write last_failure.json to the log ROOT
@@ -2968,7 +2968,7 @@ everyone.
 
 <a id="4213a0b3-00ab"></a>
 
-## test/modules/Test.Notify.psm1: Get-FailureEventData
+## framework/runner/modules/Test.Notify.psm1: Get-FailureEventData
 
 Cycle folder URL: the cycle log's basename appended to the host
 service's mount. Consumers can deep-link from the notification
@@ -2988,7 +2988,7 @@ Base URL precedence:
 
 <a id="4213a0b3-00ac"></a>
 
-## test/modules/Test.OcrEngine.psm1: Get-EnabledOcrProvider
+## framework/runner/modules/Test.OcrEngine.psm1: Get-EnabledOcrProvider
 
 host.macos.utm -- Apple Vision is the native engine, fastest path
 to a match. Invoke-MacVisionOcr's x-axis crop handles the
@@ -3004,7 +3004,7 @@ lines about a provider that can't run.
 
 <a id="4213a0b3-00ad"></a>
 
-## test/modules/Test.OcrEngine.psm1: Built-in provider: Tesseract
+## framework/runner/modules/Test.OcrEngine.psm1: Built-in provider: Tesseract
 
 -Global is mandatory: a bare -Force re-import of an already-global
 Test.Tesseract yanks it out of the global session into this module's
@@ -3018,7 +3018,7 @@ stay resolvable. Keep -Global so Tesseract stays globally visible.
 
 <a id="4213a0b3-00ae"></a>
 
-## test/modules/Test.OcrEngine.psm1: Built-in provider: WinRT (Windows only, via powershell.exe 5.1)
+## framework/runner/modules/Test.OcrEngine.psm1: Built-in provider: WinRT (Windows only, via powershell.exe 5.1)
 
 Read deadline for the persistent worker. StandardOutput.ReadLine() has no
 timeout, so a worker that spawned fine but then wedges (WinRT/COM stall,
@@ -3032,7 +3032,7 @@ YURUNA_OCR_WORKER_TIMEOUT_SECONDS.
 
 <a id="4213a0b3-00af"></a>
 
-## test/modules/Test.OcrEngine.psm1: Invoke-WinRtOcr
+## framework/runner/modules/Test.OcrEngine.psm1: Invoke-WinRtOcr
 
 powershell.exe -File exits 0 even when the script it ran threw, so the
 exit code alone cannot separate a blank screen from a helper that never
@@ -3045,7 +3045,7 @@ console to change waits out its whole budget against a dead reader.
 
 <a id="4213a0b3-00b0"></a>
 
-## test/modules/Test.OcrEngine.psm1: Built-in provider: WinRT (Windows only, via powershell.exe 5.1)
+## framework/runner/modules/Test.OcrEngine.psm1: Built-in provider: WinRT (Windows only, via powershell.exe 5.1)
 
 Lazy-compile cache for the Vision OCR Swift source. `swift script.swift`
 re-runs the Swift frontend on every invocation -- empirically 1-2s per
@@ -3062,7 +3062,7 @@ code path so behavior is preserved (just slower) on those hosts.
 
 <a id="4213a0b3-00b1"></a>
 
-## test/modules/Test.OcrMatch.psm1: OCR-tolerant matching
+## framework/runner/modules/Test.OcrMatch.psm1: OCR-tolerant matching
 
 Characters that are stripped entirely during normalization.
 OCR engines frequently insert em/en dashes, smart quotes, or other
@@ -3078,7 +3078,7 @@ OCR text that reads '@' as '@' OR as '0' -- both canonicalize the same.
 
 <a id="4213a0b3-00b2"></a>
 
-## test/modules/Test.OcrMatch.psm1: Test-OcrMatch
+## framework/runner/modules/Test.OcrMatch.psm1: Test-OcrMatch
 
 Matched chars must fall inside the pattern's own length plus the same
 error budget the threshold grants: a pattern that forgives N dropped
@@ -3091,7 +3091,7 @@ secret into a terminal that has not switched off echo yet.
 
 <a id="4213a0b3-00b3"></a>
 
-## test/modules/Test.OcrMatch.psm1: Strategy 3: Segment match (handles OCR word reordering)
+## framework/runner/modules/Test.OcrMatch.psm1: Strategy 3: Segment match (handles OCR word reordering)
 
 OCR may reorder parts of a line (e.g. "[ec2-user@test-amazon-linux01 ~]$"
 becomes "test-amazon-I inux01 login: ecZ-user").  Split the original pattern
@@ -3106,7 +3106,7 @@ a coincidence must not send input early or fail a healthy guest.
 
 <a id="4213a0b3-00b4"></a>
 
-## test/modules/Test.OcrPath.psm1: Windows passes a path of 260 characters or more to a process only when that
+## framework/runner/modules/Test.OcrPath.psm1: Windows passes a path of 260 characters or more to a process only when that
 
 Windows passes a path of 260 characters or more to a process only when that
 process is manifested long-path aware. The OCR engines are native and are not:
@@ -3126,7 +3126,7 @@ copy paths that are demonstrably readable -- on every poll, for every frame.
 
 <a id="4213a0b3-00b5"></a>
 
-## test/modules/Test.Orchestrator.psm1: Orchestration-sequence execution for Debug-TestSequence.ps1: runs every
+## framework/runner/modules/Test.Orchestrator.psm1: Orchestration-sequence execution for Debug-TestSequence.ps1: runs every
 
 Orchestration-sequence execution for Debug-TestSequence.ps1: runs every
 `InvokeTestSequence` inner sequence IN-PROCESS under ONE status.json
@@ -3142,7 +3142,7 @@ run to re-verify both.
 
 <a id="4213a0b3-00b6"></a>
 
-## test/modules/Test.Orchestrator.psm1: Invoke-OrchestratorHostAction
+## framework/runner/modules/Test.Orchestrator.psm1: Invoke-OrchestratorHostAction
 
 Pipe to Write-OrchestratorLine, not the success stream: this
 function returns the exit code, so un-piped stdout would be swallowed
@@ -3156,7 +3156,7 @@ itself.
 
 <a id="4213a0b3-00b7"></a>
 
-## test/modules/Test.Orchestrator.psm1: Invoke-OrchestrationSequence
+## framework/runner/modules/Test.Orchestrator.psm1: Invoke-OrchestrationSequence
 
 Nested-cycle awareness. An orchestration is normally the cycle OWNER, but
 it can itself run nested inside another cycle (an orchestration referenced
@@ -3170,7 +3170,7 @@ attaches as a nested node under the right parent. See Test.Status.psm1
 
 <a id="4213a0b3-00b8"></a>
 
-## test/modules/Test.Orchestrator.psm1: Invoke-OrchestrationSequence
+## framework/runner/modules/Test.Orchestrator.psm1: Invoke-OrchestrationSequence
 
 The registry leg is charged to the cycle preamble on purpose. The
 cache's container registry comes up after squid on a rebuild, and a
@@ -3186,7 +3186,7 @@ something that is never coming.
 
 <a id="4213a0b3-00b9"></a>
 
-## test/modules/Test.Orchestrator.psm1: Invoke-OrchestrationSequence
+## framework/runner/modules/Test.Orchestrator.psm1: Invoke-OrchestrationSequence
 
 Put a failure record on disk for the failing entry. A GUEST
 entry's sequence engine writes its own, far richer record and
@@ -3201,7 +3201,7 @@ lazily because a passing orchestration never needs it.
 
 <a id="4213a0b3-00ba"></a>
 
-## test/modules/Test.Orchestrator.psm1: Invoke-OrchestrationSequence
+## framework/runner/modules/Test.Orchestrator.psm1: Invoke-OrchestrationSequence
 
 Adopt the class the nested run already established, rather
 than announcing 'unknown' over the top of it. A host action
@@ -3218,7 +3218,7 @@ more specific to say, and guessing would be worse.
 
 <a id="4213a0b3-00bb"></a>
 
-## test/modules/Test.Output.psm1: Reusable PASS / FAIL / WARN reporter for check-style scripts
+## framework/runner/modules/Test.Output.psm1: Reusable PASS / FAIL / WARN reporter for check-style scripts
 
 Reusable PASS / FAIL / WARN reporter for check-style scripts. Lets
 check scripts (Test-RunnerConfig, Test-CachingProxy, future health-checks)
@@ -3226,7 +3226,7 @@ share the same operator-facing format without copy-pasting the
 counters and Write-Summary banner.
 
 One of THREE Yuruna logger modules with disjoint responsibilities. See
-../../docs/loglevels.md and test/modules/README.md "Three loggers, three
+../../docs/loglevels.md and framework/runner/modules/README.md "Three loggers, three
 jobs" before adding helpers here -- this module owns ONLY the per-script
 PASS/FAIL tally + Write-Summary banner + Exit-WithSummary helper.
 
@@ -3237,7 +3237,7 @@ regardless of -Force re-imports.
 
 <a id="4213a0b3-00bc"></a>
 
-## test/modules/Test.PoolAdmin.psm1: One admin command at a time may work in a given admin clone
+## framework/runner/modules/Test.PoolAdmin.psm1: One admin command at a time may work in a given admin clone
 
 One admin command at a time may work in a given admin clone. Every admin CLI is its own process
 and they all share <runtime>/pool-configuration-admin, so without this the clone is opened by several
@@ -3251,21 +3251,31 @@ at the remote, where Publish-YurunaPoolConfiguration rebases a lost push race.
 
 <a id="4213a0b3-00bd"></a>
 
-## test/modules/Test.PoolAdmin.psm1: Open-YurunaPoolConfiguration
+## framework/runner/modules/Test.PoolAdmin.psm1: Open-YurunaPoolConfiguration
 
-Refuse to reset --hard unless the remote provably contains our HEAD: a
-local commit the remote lacks is committed-but-unpushed pool configuration (a
-prior Publish reached the commit but not the push), and a silent reset
-would erase it with no trace. merge-base --is-ancestor: rc==0 means HEAD
-IS contained in FETCH_HEAD (a safe fast-forward -- reset only adds
-commits); rc==128 is an unborn HEAD / missing ref where reset IS the
-recovery. Any other rc -- 1 (local-ahead / diverged), 124 (timeout), -1
-(git unrunnable) -- cannot prove containment, so refuse rather than
-green-light a destructive reset.
+`git merge-base --is-ancestor HEAD FETCH_HEAD` tests if the history of
+`FETCH_HEAD` contains the local commit. With exit code `0`, the function can do a fast-forward.
+With exit code `1`, the function does not run `git reset --hard`.
+The store can have a new Git history at the same path.
+A local commit can also be missing from the store.
+
+Automatic replacement applies only to the default admin clone of a local store.
+The store can be on a NAS share.
+If the operator sets `-ConfigurationDir`, the function does not replace the clone.
+An active rebase or a different origin also prevents replacement.
+The function keeps a shallow clone because a common ancestor can be missing from its history.
+
+The next test uses `git merge-base HEAD FETCH_HEAD`.
+Only exit code `1` shows that the histories have no common ancestor.
+With a different result, the function stops and keeps the local commit.
+
+The function holds the lock while it makes a new clone.
+It makes sure that the new clone contains `pools.yml` and that its `HEAD` agrees with `FETCH_HEAD` in the previous clone.
+It keeps the previous clone as `pool-configuration-admin.previous-<guid>` in the same parent directory.
 
 <a id="4213a0b3-00be"></a>
 
-## test/modules/Test.PoolNotifier.psm1: Invoke-PoolNotifierDelivery
+## framework/runner/modules/Test.PoolNotifier.psm1: Invoke-PoolNotifierDelivery
 
 Reclaim orphaned claims: a drain that died (e.g. a watchdog SIGKILL) between the
 claim-rename and the terminal move strands a message in sending/ -- otherwise lost
@@ -3283,7 +3293,7 @@ file mtime in UTC -- coarser, but still bounded.
 
 <a id="4213a0b3-00bf"></a>
 
-## test/modules/Test.PoolPlanner.psm1: Pool planner: Read-YurunaPoolManifest reads runtime/pool.manifest.json (the
+## framework/runner/modules/Test.PoolPlanner.psm1: Pool planner: Read-YurunaPoolManifest reads runtime/pool.manifest.json (the
 
 Pool planner: Read-YurunaPoolManifest reads runtime/pool.manifest.json (the
 pool's framework and project repositories) for the inner runner. The
@@ -3296,7 +3306,7 @@ for the decentralized, best-effort model. -- Test.PoolPlanner.psm1
 
 <a id="4213a0b3-00c0"></a>
 
-## test/modules/Test.PoolPush.psm1: Invoke-PoolEventPush
+## framework/runner/modules/Test.PoolPush.psm1: Invoke-PoolEventPush
 
 A cycle that ran host-action stages keeps its child runs' events in
 nested/<node>/cycle.events.ndjson, written there so each sub-run's
@@ -3309,7 +3319,7 @@ truncated one.
 
 <a id="4213a0b3-00c1"></a>
 
-## test/modules/Test.PoolStorage.psm1: Move-mode policy
+## framework/runner/modules/Test.PoolStorage.psm1: Move-mode policy
 
 Move-mode policy. Code constants by design -- the same call as
 CycleHistoryLimit and FailurePauseMaxSeconds: an operator greps and tunes them
@@ -3328,7 +3338,7 @@ that runs to completion and then cannot be archived.
 
 <a id="4213a0b3-00c2"></a>
 
-## test/modules/Test.PoolStorage.psm1: Invoke-PoolStorageProcessResult runs a native command bounded by a wall-clock cap
+## framework/runner/modules/Test.PoolStorage.psm1: Invoke-PoolStorageProcessResult runs a native command bounded by a wall-clock cap
 
 Invoke-PoolStorageProcessResult runs a native command bounded by a wall-clock cap
 and kills the whole process tree on timeout, so a hung mount/copy can never block
@@ -3348,7 +3358,7 @@ denied", "Host is down"), each of which needs a completely different fix.
 
 <a id="testmodulestestpoolstoragepsm1-invoke-poolstorageboundedscript-runs-a-scriptblock-under-a-wall-clock-cap-via-a"></a>
 
-## test/modules/Test.PoolStorage.psm1: Invoke-PoolStorageBoundedScript runs a script block under a wall-clock cap via a
+## framework/runner/modules/Test.PoolStorage.psm1: Invoke-PoolStorageBoundedScript runs a script block under a wall-clock cap via a
 
 Invoke-PoolStorageBoundedScript runs a script block under a wall-clock cap via a
 thread job, so a slow cmdlet (the Windows SMB redirector has no -TimeoutSec and
@@ -3361,7 +3371,7 @@ tighter cap).
 
 <a id="4213a0b3-00c4"></a>
 
-## test/modules/Test.PoolStorage.psm1: Who is actually serving a mount
+## framework/runner/modules/Test.PoolStorage.psm1: Who is actually serving a mount
 
 Resolve-YurunaConfigDoc loads test.config.yml for the no-Config path of the
 storage config readers: resolve $env:YURUNA_CONFIG_PATH, require it to exist AND
@@ -3377,7 +3387,7 @@ log line stays self-identifying.
 
 <a id="4213a0b3-00c5"></a>
 
-## test/modules/Test.PoolStorage.psm1: Connect-YurunaPoolStorage
+## framework/runner/modules/Test.PoolStorage.psm1: Connect-YurunaPoolStorage
 
 Reaching here with an entry STILL in the mount table means the entry exists
 but the mount does not answer -- a dead SMB session whose server went away,
@@ -3391,7 +3401,7 @@ platforms on one path.
 
 <a id="4213a0b3-00c6"></a>
 
-## test/modules/Test.PoolStorage.psm1: Connect-YurunaPoolStorage
+## framework/runner/modules/Test.PoolStorage.psm1: Connect-YurunaPoolStorage
 
 Create the mount point. Try unprivileged first -- it succeeds when
 the parent is user-writable (e.g. a localPath under $HOME). A
@@ -3405,7 +3415,7 @@ handled by the fallback, so an error record there would be noise.
 
 <a id="4213a0b3-00c7"></a>
 
-## test/modules/Test.PoolStorage.psm1: Connect-YurunaPoolStorage
+## framework/runner/modules/Test.PoolStorage.psm1: Connect-YurunaPoolStorage
 
 A refusal means mount never ran, so the NAS never saw the
 credential -- say so, because the callers that only get a
@@ -3419,7 +3429,7 @@ this moment and the question cannot be answered afterwards.
 
 <a id="4213a0b3-00c8"></a>
 
-## test/modules/Test.PoolStorage.psm1: Who is actually serving a mount
+## framework/runner/modules/Test.PoolStorage.psm1: Who is actually serving a mount
 
 Join-PoolStoragePath combines a localPath base with a relative subpath. A
 Windows drive-qualified base ('y:' or 'y:\...') is composed by pure string via
@@ -3438,7 +3448,7 @@ normalize any embedded separators before passing it in.
 
 <a id="4213a0b3-00c9"></a>
 
-## test/modules/Test.PoolStorage.psm1: Merge-PoolStorageLedger
+## framework/runner/modules/Test.PoolStorage.psm1: Merge-PoolStorageLedger
 
 Carry forward the prior scalar fields before overlaying $Status: a failure
 run supplies a $Status that omits lastCopied (only a successful copy sets
@@ -3453,7 +3463,7 @@ key that must NOT persist across runs would need an explicit exclusion here.
 
 <a id="testmodulestestpoolstoragepsm1-replicator-async-fail-fast-atomic-backlog-draining"></a>
 
-## test/modules/Test.PoolStorage.psm1: Asynchronous pool storage replication
+## framework/runner/modules/Test.PoolStorage.psm1: Asynchronous pool storage replication
 
 Copy-PoolStorageCycle copies one cycle folder to
 <localPath>/hosts/<HostID>/cycles/<CycleName>/ and commits it with a
@@ -3474,7 +3484,7 @@ archive -- and leaves the source untouched for the next run.
 
 <a id="testmodulestestpoolstoragepsm1-get-poolstoragedrainorder"></a>
 
-## test/modules/Test.PoolStorage.psm1: Get-PoolStorageReplicationOrder
+## framework/runner/modules/Test.PoolStorage.psm1: Get-PoolStorageReplicationOrder
 
 Accumulate into a typed List, NOT `$x = if (...) { @(...) }` slices: a single-
 element `@(...)` emitted from an if-statement unwraps to a scalar (and an
@@ -3487,7 +3497,7 @@ the run. The oldest remainder follows and backfills across subsequent replicatio
 
 <a id="4213a0b3-00cc"></a>
 
-## test/modules/Test.PoolSync.psm1: Invoke-PoolSyncGitCapture (and its exit-code wrapper Invoke-PoolSyncGit)
+## framework/runner/modules/Test.PoolSync.psm1: Invoke-PoolSyncGitCapture (and its exit-code wrapper Invoke-PoolSyncGit)
 
 Invoke-PoolSyncGitCapture (and its exit-code wrapper Invoke-PoolSyncGit)
 runs a git command bounded by a wall-clock cap and kills the
@@ -3501,7 +3511,7 @@ on Test.PoolStorage.
 
 <a id="4213a0b3-00cd"></a>
 
-## test/modules/Test.PoolWorker.psm1: Get-LocalLabStorageSharePath: whether this machine still PUBLISHES a share can
+## framework/runner/modules/Test.PoolWorker.psm1: Get-LocalLabStorageSharePath: whether this machine still PUBLISHES a share can
 
 Get-LocalLabStorageSharePath: whether this machine still PUBLISHES a share can
 only be answered by the OS share table -- the configuration of a machine backed
@@ -3516,7 +3526,7 @@ cmdlet". Re-importing globally keeps one instance that both scopes see.
 
 <a id="4213a0b3-00ce"></a>
 
-## test/modules/Test.PortOwner.psm1: Get-PortListenerPid
+## framework/runner/modules/Test.PortOwner.psm1: Get-PortListenerPid
 
 Windows: HTTP.sys hides the real owner from Get-NetTcpConnection
 (OwningProcess reports 4, the System kernel account), so netsh is
@@ -3530,7 +3540,7 @@ host-binding form.
 
 <a id="4213a0b3-00cf"></a>
 
-## test/modules/Test.PortOwner.psm1: Get-PortHolderServiceInfo
+## framework/runner/modules/Test.PortOwner.psm1: Get-PortHolderServiceInfo
 
 Require the field COMBINATION a Yuruna status.json always emits, not
 any single common key: schemaVersion + overallStatus together are a
@@ -3544,7 +3554,7 @@ from the conflict banner for a peer that has just launched.
 
 <a id="4213a0b3-00d0"></a>
 
-## test/modules/Test.PortOwner.psm1: Internal: a live sudo authorization for the takeover, or $false.
+## framework/runner/modules/Test.PortOwner.psm1: Internal: a live sudo authorization for the takeover, or $false.
 
 Internal: a live sudo authorization for the takeover, or $false.
 
@@ -3558,7 +3568,7 @@ ANSWER it. Everywhere else this returns $false and the caller reports instead.
 
 <a id="4213a0b3-00d1"></a>
 
-## test/modules/Test.Prelude.psm1: Canonical exit codes
+## framework/runner/modules/Test.Prelude.psm1: Canonical exit codes
 
 Canonical exit codes. Stop-WithReason / Write-Summary surface the "why"
 in stdout; the numeric code stays coarse so a consumer does not need a
@@ -3573,7 +3583,7 @@ naming that choice.
 
 <a id="4213a0b3-00d2"></a>
 
-## test/modules/Test.Prelude.psm1: Initialize-YurunaEntryPointModuleSet
+## framework/runner/modules/Test.Prelude.psm1: Initialize-YurunaEntryPointModuleSet
 
 Boot-time recovery sweep + atomic state-file helper + runner
 state machine. Order matters: Test.EventSchema before
@@ -3586,7 +3596,7 @@ synthetic transitions reach a fully-loaded emit path.
 
 <a id="4213a0b3-00d3"></a>
 
-## test/modules/Test.Prelude.psm1: Initialize-YurunaEntryPointModuleSet
+## framework/runner/modules/Test.Prelude.psm1: Initialize-YurunaEntryPointModuleSet
 
 The Inner core set loads early-bootstrap modules and per-cycle
 workhorses through one Initialize-YurunaEntryPointModuleSet -For Inner
@@ -3598,7 +3608,7 @@ load on the next cycle. Import order preserves dependency edges
 
 <a id="4213a0b3-00d4"></a>
 
-## test/modules/Test.Prelude.psm1: Initialize-YurunaEntryPointModuleSet
+## framework/runner/modules/Test.Prelude.psm1: Initialize-YurunaEntryPointModuleSet
 
 Test.Recovery is loaded so Invoke-ProjectCycle can archive any stale
 break-active.json left over from a prior Debug-TestSequence /
@@ -3612,7 +3622,7 @@ remains best-effort either way.
 
 <a id="4213a0b3-00d5"></a>
 
-## test/modules/Test.Prelude.psm1: Initialize-YurunaEntryPointModuleSet
+## framework/runner/modules/Test.Prelude.psm1: Initialize-YurunaEntryPointModuleSet
 
 Modules the parent (non-detached-server) host-service
 code needs: Test.YurunaDirectory for Initialize-YurunaRuntimeDir /
@@ -3627,28 +3637,28 @@ affected by this set.
 
 <a id="4213a0b3-00d6"></a>
 
-## test/modules/Test.Prelude.psm1: Initialize-YurunaEntryPointModuleSet
+## framework/runner/modules/Test.Prelude.psm1: Initialize-YurunaEntryPointModuleSet
 
-Union of the inline imports in the five caching proxy entry
-scripts under test/ -- Start-CacheVM.ps1,
-Stop-CacheVM.ps1, Move-SquidCache.ps1,
-Test-CachingProxy.ps1 and
-Repair-CachingProxyForwarder.ps1. This set must stay a
-superset of all five: Test.HostContract (for Initialize-YurunaHost, Get-HostPlatform,
-Invoke-LibvirtGroupReExecIfNeeded, Add-PortForwarding / Remove-PortForwarding,
-Test-CacheVMOnExternalNetwork, Remove-HostProxy / Set-HostProxy,
-Initialize-SudoCache), Test.CachingProxy (Get-CachingProxyServiceState-
-Path, Save-/Read-CachingProxyState, Resolve-CachingProxyUrl,
-Invoke-CachingProxyServiceProbe, Get-CacheVMIP), Test.VMUtility
-(Test-IPAddress, Get-CachingProxyServicePort, Format-IPUrlHost) for
-the env-var / -CacheIP branches that bypass Test-CachingProxy-
-Available's transitive imports. Per-host Yuruna.Host.psm1 lives
-under host/<short>/modules/ and is loaded by Initialize-Yuruna-
-Host via the contract layer -- not part of this set.
+Four scripts use the `CachingProxyService` module set. The test script is
+`operate/Test-CachingProxy.ps1`. The other scripts are `Start-CacheVM.ps1`,
+`Stop-CacheVM.ps1` and `Repair-CachingProxyForwarder.ps1` in `operate/service/`.
+The separate script `operate/service/Move-SquidCache.ps1` uses SSH directly.
+
+The set must include all modules that these four scripts need.
+`Test.HostContract` supplies host initialization, platform detection, forwarding and proxy operations.
+`Initialize-YurunaHost` loads `framework/host/<short>/modules/Yuruna.Host.psm1` separately.
+`Test.CachingProxy` supplies `Get-CachingProxyStatePath`, `Save-CachingProxyState`,
+`Read-CachingProxyState`, `Resolve-CachingProxyEndpoint` and `Invoke-CachingProxyServiceProbe`.
+`Test.CachingProxyLock` supplies the lock for proxy operations.
+
+`Test.VMUtility` imports `framework/automation/Yuruna.Common.psm1` globally.
+This gives the scripts `Test-IPAddress`, `Get-CachingProxyServicePort` and `Format-IPUrlHost`.
+A configured address, `YURUNA_CACHING_PROXY_SERVICE_IP` or `-CacheIP` can bypass local discovery.
+Thus, the scripts need these functions before they load a host driver.
 
 <a id="4213a0b3-00d7"></a>
 
-## test/modules/Test.Recovery.psm1: Cycle-folder name patterns
+## framework/runner/modules/Test.Recovery.psm1: Cycle-folder name patterns
 
 Cycle-folder name patterns. Two shapes:
 
@@ -3657,13 +3667,12 @@ Cycle-folder name patterns. Two shapes:
   With suffix:    NNNNNN.YYYY-MM-DD.HH-mm-ss.HOSTID.incomplete
                   (in progress, OR crashed before Stop-LogFile's rename)
 
-Anything else under status/log/ is left alone (operator-created
-folders, history.YYYY-MM-DD buckets, prior .aborted.<UTC> archives,
-etc.).
+Recovery keeps all other entries in the log directory (default `data/log/`).
+These include operator folders, `history.YYYY-MM-DD` folders and `.aborted.<UTC>` archives.
 
 <a id="4213a0b3-00d8"></a>
 
-## test/modules/Test.Recovery.psm1: Clear-StalePidFile
+## framework/runner/modules/Test.Recovery.psm1: Clear-StalePidFile
 
 The PID is live, but the OS may have recycled a dead prior
 occupant's PID onto an unrelated process. Trust the pidfile as
@@ -3678,7 +3687,7 @@ conservative and treat it as live.
 
 <a id="4213a0b3-00d9"></a>
 
-## test/modules/Test.Registry.psm1: New-YurunaRegistry
+## framework/runner/modules/Test.Registry.psm1: New-YurunaRegistry
 
 When a global anchor already exists (a -Force re-import, or a second caller
 sharing an AnchorVar) the store built here is discarded and the live one reused.
@@ -3694,7 +3703,7 @@ branch never fires for them.
 
 <a id="testmodulestestremediationpsm1-auto-remediation-policy"></a>
 
-## test/modules/Test.Remediation.psm1: Automatic repair policy
+## framework/runner/modules/Test.Remediation.psm1: Automatic repair policy
 
 WHICH failures the runner may retry without an operator, and HOW MANY times.
 The list lives here, beside the registry that classifies failures, because
@@ -3716,7 +3725,7 @@ a credential nobody has fixed yet.
 
 <a id="4213a0b3-00db"></a>
 
-## test/modules/Test.Remediation.psm1: Invoke-Remediation
+## framework/runner/modules/Test.Remediation.psm1: Invoke-Remediation
 
 Inner-cause routing. An exhausted `retry` reports the outer class
 'retry_exhausted', which masks the deepest verb's actionable cause the
@@ -3729,7 +3738,7 @@ the audit trail still shows the masking.
 
 <a id="4213a0b3-00dc"></a>
 
-## test/modules/Test.Remediation.psm1: Register-BuiltinRecoveryHandler
+## framework/runner/modules/Test.Remediation.psm1: Register-BuiltinRecoveryHandler
 
 Deliberately NOT restart_from_snapshot, which is what ocr_timeout above
 recommends. The two look alike in the record -- a wait that ended without
@@ -3742,7 +3751,7 @@ to read it, so this class stops rather than spending another full timeout.
 
 <a id="4213a0b3-00dd"></a>
 
-## test/modules/Test.Remediation.psm1: Register-BuiltinRecoveryHandler
+## framework/runner/modules/Test.Remediation.psm1: Register-BuiltinRecoveryHandler
 
 Two screens reach this class. One is still moving: a line repeating
 faster than the pattern can be read off it, where the answer is to fix
@@ -3755,7 +3764,7 @@ cause is described.
 
 <a id="4213a0b3-00de"></a>
 
-## test/modules/Test.RootArtifact.psm1: Get-YurunaRootHomeArtifact
+## framework/runner/modules/Test.RootArtifact.psm1: Get-YurunaRootHomeArtifact
 
 Unprivileged first: on a host where root's home is traversable this answers
 without involving sudo at all.
@@ -3770,7 +3779,7 @@ shortcut for hosts where the answer is free.
 
 <a id="4213a0b3-00df"></a>
 
-## test/modules/Test.RunnerElevation.psm1: Per-host-type command manifest for the PER-CYCLE path
+## framework/runner/modules/Test.RunnerElevation.psm1: Per-host-type command manifest for the PER-CYCLE path
 
 Per-host-type command manifest for the PER-CYCLE path. A host driver may take
 ownership by exporting Get-HostElevationCommand (resolved first, below); until
@@ -3783,7 +3792,7 @@ reloads systemd. That is the whole per-cycle elevation surface on KVM.
 
 <a id="4213a0b3-00e0"></a>
 
-## test/modules/Test.RunnerHeartbeat.psm1: Clear-RunnerPhase
+## framework/runner/modules/Test.RunnerHeartbeat.psm1: Clear-RunnerPhase
 
 The delete goes FIRST, and it is verified and retried. Two reasons, and
 this is the one place in the module where a best-effort file operation
@@ -3808,7 +3817,7 @@ cycle and false-kill the weekly base-image download at ~10 minutes.
 
 <a id="testmodulestestrunnerinnerlooppsm1-cycle-start-guard-warn-on-working-tree-drift-vs-head"></a>
 
-## test/modules/Test.InnerRunner.psm1: Cycle-start guard: warn on working-tree drift vs HEAD
+## framework/runner/modules/Test.InnerRunner.psm1: Cycle-start guard: warn on working-tree drift vs HEAD
 
 /yuruna-archive.tar.gz and /yuruna-project-archive.tar.gz are built via
 `git archive HEAD`, so guests only ever see COMMITTED content. If the host
@@ -3825,7 +3834,7 @@ so this surfaces regardless of test.config.yml's logLevel setting.
 
 <a id="testmodulestestrunnerinnerlooppsm1-helper-pre-step-caching-proxy-reachability-check"></a>
 
-## test/modules/Test.InnerRunner.psm1: Helper: pre-step caching proxy reachability check
+## framework/runner/modules/Test.InnerRunner.psm1: Helper: pre-step caching proxy reachability check
 
 Background: a real-world failure mode is the host's Wi-Fi roaming to a
 different SSID/subnet mid-cycle. The cache VM is on the host's
@@ -3848,7 +3857,7 @@ through this one function so the transition log stays coherent.
 
 <a id="testmodulestestrunnerinnerlooppsm1-per-cycle-config-reload"></a>
 
-## test/modules/Test.InnerRunner.psm1: Per-cycle config reload
+## framework/runner/modules/Test.InnerRunner.psm1: Per-cycle config reload
 
 Per-step config-reload hook for the inner runner: re-read test.config.yml into
 $State (Sync-RunnerCycleConfig) and refresh the per-step log level
@@ -3863,7 +3872,7 @@ loudly, instead of degrading silently.
 
 <a id="testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog"></a>
 
-## test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
+## framework/runner/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
 
 Optional GuestKey: when supplied, the URL of the per-guest
 data folder produced is recorded on the live status doc via
@@ -3878,7 +3887,7 @@ populates it with failure-specific files.
 
 <a id="testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog-1"></a>
 
-## test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
+## framework/runner/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
 
 Three artifact sources, written by different code paths:
   * screens_<VM>/raw_*.png         -- Wait-ForText ring buffer (GUI mode)
@@ -3902,7 +3911,7 @@ because Start-LogFile ran upstream).
 
 <a id="testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog-2"></a>
 
-## test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
+## framework/runner/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
 
 Last fetch-and-execute log capture. The guest's fetch-and-execute.sh
 tees every inner-script run to /tmp/yuruna-last-fetch-and-execute.log
@@ -3919,22 +3928,20 @@ we can call Invoke-GuestSsh without redoing the readiness handshake.
 
 <a id="testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog-3"></a>
 
-## test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
+## framework/runner/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
 
-Host system-diagnostics capture. Separate from the guest snapshot
-above (Save-GuestDiagnostic SSHs into the guest); this one runs
-automation/Get-SystemDiagnostic.ps1 against the test-runner host
-itself so the operator can correlate host-side state (docker,
-kubectl, disk pressure, listening sockets, recent kernel events)
-with the failure. Forked into a child pwsh so the script's
-Start-Transcript and global $script:Problems list don't leak
-into the runner. Soft-failing in line with the guest path.
+`Save-GuestDiagnostic` uses SSH to get a guest snapshot. For host diagnostics, the
+runner starts `framework/automation/Get-SystemDiagnostic.ps1` in a child pwsh process
+on the host. The operator can compare the failure with Docker and kubectl status,
+disk usage, listening sockets and recent kernel events. The child process keeps
+`Start-Transcript` and the global `$script:Problems` list separate from the runner. A
+diagnostic failure does not stop the run.
 
 <a id="4213a0b3-00e8"></a>
 
 <a id="testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog-4"></a>
 
-## test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
+## framework/runner/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
 
 Hypervisor-app crash reports (macOS). When UTM (or its per-VM QEMU
 launcher) dies mid-cycle, everything above records only symptoms --
@@ -3949,7 +3956,7 @@ out on the host. Soft-failing like its neighbors.
 
 <a id="testmodulestestrunnerinnerlooppsm1-copy-failureartifactstostatuslog-5"></a>
 
-## test/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
+## framework/runner/modules/Test.InnerRunner.psm1: Copy-FailureArtifactsToStatusLog
 
 DHCP wire capture (drivers that arm one at Start-YurunaVM). The guest-side
 network diagnostic can only say "no lease"; whether the DISCOVER
@@ -3964,7 +3971,7 @@ failed collection.
 
 <a id="testmodulestestrunnerinnerlooppsm1-update-cyclemoduleimport"></a>
 
-## test/modules/Test.InnerRunner.psm1: Update-CycleModuleImport
+## framework/runner/modules/Test.InnerRunner.psm1: Update-CycleModuleImport
 
 Re-call Initialize-YurunaHost so the host driver (Yuruna.Host.psm1)
 is re-imported with -Global -Force on every cycle. The cross-host helpers
@@ -3981,7 +3988,7 @@ long-running in-process runner will eventually crash with
 
 <a id="testmodulestestrunnerinnerlooppsm1-complete-cyclerun"></a>
 
-## test/modules/Test.InnerRunner.psm1: Complete-CycleRun
+## framework/runner/modules/Test.InnerRunner.psm1: Complete-CycleRun
 
 A guest that was rebuilt under its own identity and came back on a
 different address has broken the one property that makes a long lease
@@ -3998,7 +4005,7 @@ will not clobber it in any case. This only ever turns a pass into a fail.
 
 <a id="testmodulestestrunnerinnerlooppsm1-get-cycleguestandsequencelist"></a>
 
-## test/modules/Test.InnerRunner.psm1: Get-CycleGuestAndSequenceList
+## framework/runner/modules/Test.InnerRunner.psm1: Get-CycleGuestAndSequenceList
 
 Write-Information, not Write-Output: this function's return value is
 assigned by its caller, and PowerShell hands the assignment EVERY
@@ -4015,7 +4022,7 @@ written beside the config echo further into the cycle.
 
 <a id="testmodulestestrunnerinnerlooppsm1-save-cyclehostdiagnostic"></a>
 
-## test/modules/Test.InnerRunner.psm1: Save-CycleHostDiagnostic
+## framework/runner/modules/Test.InnerRunner.psm1: Save-CycleHostDiagnostic
 
 The child also drops a machine-readable sibling next to the prose
 dump (<OutFile>.json, schema yuruna.diagnostic.problems/v1) whose
@@ -4041,7 +4048,7 @@ pause or recovery decision.
 
 <a id="testmodulestestrunnerinnerlooppsm1-wait-cyclepauseflag"></a>
 
-## test/modules/Test.InnerRunner.psm1: Wait-CyclePauseFlag
+## framework/runner/modules/Test.InnerRunner.psm1: Wait-CyclePauseFlag
 
 Refresh runner.stepHeartbeat each iteration: the step watchdog
 reads only this file's mtime and kills the inner after
@@ -4056,7 +4063,7 @@ its failure backoff, and leave /control/cycle-resume and
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 Ordering invariant for last_failure.json: Write-CycleInfraFailure never
 overwrites an existing record, and that rule exists to protect the
@@ -4072,7 +4079,7 @@ moving this any later inverts the rule and destroys live evidence.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-1"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 Converge this host's metrics exporter -- a MUTATION, not a check, and
 placed here rather than inside the gate above for two reasons.
@@ -4109,7 +4116,7 @@ information streams instead.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-2"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 Bootstrap-stage failure -- no cycle folder yet, so the helper
 builds a minimal payload from these scalars. The infra record above
@@ -4125,7 +4132,7 @@ before the notification so its EventData picks up the real class.
 
 <a id="testmodulestestrunnerinnerlooppsm1-pooled-repos-override"></a>
 
-## test/modules/Test.InnerRunner.psm1: Pooled repos override
+## framework/runner/modules/Test.InnerRunner.psm1: Pooled repos override
 
 When this host is in a pool that carries repositories
 (runtime/pool.manifest.json, written by the outer runner's
@@ -4145,7 +4152,7 @@ possibly fail on) an assignment that no longer applies.
 
 <a id="testmodulestestrunnerinnerlooppsm1-assigned-project-access-probe"></a>
 
-## test/modules/Test.InnerRunner.psm1: Assigned-project access probe
+## framework/runner/modules/Test.InnerRunner.psm1: Assigned-project access probe
 
 A pool can hand this host a projectUrl its credential cannot read. Without
 this probe that surfaces only when the clone below fails, mid-cycle, as a
@@ -4161,7 +4168,7 @@ double every unpooled host's cycle-start network cost for nothing.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-3"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 The -Force re-import above replaces Test.Status's module instance, which
 discards the in-memory status document built at cycle start (status.json on
@@ -4178,9 +4185,9 @@ cycle-start call, reading back what it just wrote.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-4"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
-Build per-cycle execution plan from project/test/test.runner.yml.
+Build per-cycle execution plan from data/work/project/test/test.runner.yml.
 Each plan entry is a (top-level workload, guest, sequence chain) tuple;
 multiple top-levels can share a guest, so we dedupe to GuestList for
 the parts of the cycle that operate per unique VM (folder check,
@@ -4193,7 +4200,7 @@ for operators who haven't migrated yet.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-5"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 PlannerFatal (currently: duplicate project sequence files with the
 same name under different test/ folders) means the plan is
@@ -4208,7 +4215,7 @@ fires notifications on the same threshold as any other failure.
 
 <a id="testmodulestestrunnerinnerlooppsm1-orchestration-top-level-invoketestsequence-playbook"></a>
 
-## test/modules/Test.InnerRunner.psm1: Orchestration top-level (InvokeTestSequence playbook)
+## framework/runner/modules/Test.InnerRunner.psm1: Orchestration top-level (InvokeTestSequence playbook)
 
 A test.runner.yml entry can be an orchestration sequence (no guestPrerequisites:/
 baseline; steps are InvokeTestSequence). It contributes no per-guest plan
@@ -4223,7 +4230,7 @@ legacy guestSequence does NOT bring up a phantom guest.
 
 <a id="testmodulestestrunnerinnerlooppsm1-initialize-status-for-this-cycle"></a>
 
-## test/modules/Test.InnerRunner.psm1: Initialize status for this cycle
+## framework/runner/modules/Test.InnerRunner.psm1: Initialize status for this cycle
 
 Assign the helper's result DIRECTLY -- do NOT wrap the call in @(). The unary
 comma inside New-CycleGitCommitList already emits the whole list as one
@@ -4243,7 +4250,7 @@ orchestrator then clobbers. $CycleStartTimeUtc/$LogFile stay empty; the guest lo
 
 <a id="testmodulestestrunnerinnerlooppsm1-start-log-file-transcript-captures-all-console-output"></a>
 
-## test/modules/Test.InnerRunner.psm1: Start log file (transcript captures all console output)
+## framework/runner/modules/Test.InnerRunner.psm1: Start log file (transcript captures all console output)
 
 CycleNumber is read AFTER Initialize-StatusDocument so it sees the
 incremented value (1, 2, 3, ...). Drives the 6-digit prefix in the
@@ -4258,7 +4265,7 @@ folder -- so only LogFile is captured here.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-6"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 Re-assert the host driver into the GLOBAL session before the guest loop.
 The &-invoked child scripts run just above (host-service restart, the
@@ -4275,7 +4282,7 @@ global contract for the sequence engine.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-7"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 EventData: in-cycle alert -- the cycle folder is
 established, so Get-FailureEventData reads schema-v2
@@ -4291,7 +4298,7 @@ route on it, legacy ones still see it in the body.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-8"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 Close the self-heal observability loop: route the failure
 through the remediation dispatcher so it computes a recovery
@@ -4317,7 +4324,7 @@ alert ships that payload without deciding again.
 
 <a id="testmodulestestrunnerinnerlooppsm1-cycle-restart-abort-expected"></a>
 
-## test/modules/Test.InnerRunner.psm1: Cycle-restart abort (expected)
+## framework/runner/modules/Test.InnerRunner.psm1: Cycle-restart abort (expected)
 
 Invoke-Sequence's per-step gate throws "YurunaCycleRestart: ..." when
 /control/start-cycle requests an abort mid-cycle. This is the
@@ -4340,14 +4347,14 @@ NORMAL cycle ending, not an UNHANDLED ERROR:
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-9"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 yuruna_retry-style auto-retry backoff: capped exponential with jitter.
 Applied on top of the existing inter-cycle delay so a transient failure
 (subiquity restore_apt_config exit 100, github.com 5xx during tofu init,
 ...) cools the retry off long enough for the upstream blip to pass
 without saturating MaxConsecutiveCrashes. Same policy as
-automation/yuruna-retry.sh: base doubles each consecutive crash,
+framework/automation/yuruna-retry.sh: base doubles each consecutive crash,
 capped at MaxDelaySeconds. Skipped when Get-YurunaRetryBackoffSeconds is
 unavailable (early-bootstrap path before Yuruna.Retry imports).
 
@@ -4355,7 +4362,7 @@ unavailable (early-bootstrap path before Yuruna.Retry imports).
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-10"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 Inter-cycle delay LIVES IN THE INNER (not the outer) so the operator
 sees the countdown in the same console as the cycle's own output.
@@ -4388,7 +4395,7 @@ the wait.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-runnerinnercycle-11"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-RunnerInnerCycle
 
 Cycle-pause counterpart to the "Cycle-pause back-channel" gate above: a
 pause armed via the status UI DURING the cycleDelaySeconds wait is honored
@@ -4404,7 +4411,7 @@ refresh / resume / shutdown handling in sync.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-guestprovisioniteration"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration
 
 One guest's full lifecycle: cleanup -> New-YurunaVM -> Start-YurunaVM -> Invoke-GuestOSSequence ->
 New-YurunaVM.Resource -> screenshots -> workload -> stop. Lifted out of the cycle's
@@ -4426,7 +4433,7 @@ helper is invoked as a statement, not captured).
 
 <a id="testmodulestestrunnerinnerlooppsm1-clean-up-stale-per-vm-failure-artifacts-from-prior-cycles"></a>
 
-## test/modules/Test.InnerRunner.psm1: Clean up stale per-VM failure artifacts from prior cycles
+## framework/runner/modules/Test.InnerRunner.psm1: Clean up stale per-VM failure artifacts from prior cycles
 
 failure_screenshot_<VM>.png and failure_ocr_<VM>.txt still live
 at the YURUNA_LOG_DIR root (shared across cycles, keyed only by
@@ -4444,7 +4451,7 @@ needed for it here.
 
 <a id="testmodulestestrunnerinnerlooppsm1-constrained-host-guest-serialization"></a>
 
-## test/modules/Test.InnerRunner.psm1: Constrained-host guest serialization
+## framework/runner/modules/Test.InnerRunner.psm1: Constrained-host guest serialization
 
 On hosts with only a few hardware threads, guests still running
 from earlier sequences compete with this guest's OS install: vCPU
@@ -4465,7 +4472,7 @@ for $IterState.Control signaling, so the skip logic nests instead.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-guestprovisioniteration-1"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration
 
 Forward the cache URL detected at runner startup so every guest
 uses the same address. Without this, each guest's New-GuestVM.ps1
@@ -4482,7 +4489,7 @@ their probe: one detection event, one outcome.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-guestprovisioniteration-2"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration
 
 Planner-cascaded username: a workload that overrides
 `variables.username` propagates that value back to the start
@@ -4504,7 +4511,7 @@ does not have to be threaded down from here.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-guestprovisioniteration-3"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration
 
 Resolve the guest's host-side IP so the operator can ssh /
 VMConnect / VNC straight from the cycle log. Polls briefly --
@@ -4526,7 +4533,7 @@ whether a sweep is the right move and bounds its own cost.
 
 <a id="testmodulestestrunnerinnerlooppsm1-invoke-guestprovisioniteration-4"></a>
 
-## test/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration
+## framework/runner/modules/Test.InnerRunner.psm1: Invoke-GuestProvisionIteration
 
 Serialization guard: guests run one at a time, so confirm this VM is
 actually gone before the next guest cold-starts -- otherwise a teardown
@@ -4541,7 +4548,7 @@ stopped / can't-tell) proceeds.
 
 <a id="testmodulestestrunnerouterlooppsm1-main-loop"></a>
 
-## test/modules/Test.OuterRunner.psm1: Main loop
+## framework/runner/modules/Test.OuterRunner.psm1: Main loop
 
 Every Invoke-RunnerOuterCycle return also updates the module's last-result slot,
 so Invoke-CycleWorker.ps1 can read the typed outcome without capturing the
@@ -4560,7 +4567,7 @@ wait avoids that EOF dependency.
 
 <a id="testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle"></a>
 
-## test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
+## framework/runner/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
 
 1b. Pool configuration sync (best-effort, IN-PROCESS, DEFAULT-OFF). Pull the
     pool configuration over the LAN and reconcile configuredState BEFORE spawning
@@ -4579,22 +4586,22 @@ Start-OuterRunner, in the parent, and cannot read it.
 
 <a id="testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle-1"></a>
 
-## test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
+## framework/runner/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
 
 No clock repair here. Guests take their clock from the host's
 virtual RTC at power-on, so a drifted host is worth knowing about
 -- but every platform's fix is a privileged call (Administrator,
 or a sudo credential nobody is present to type), and an unattended
-loop that stops to ask is a hang. Assert-HostConditionSet inside
-the inner measures the skew once per cycle and warns; the repair
-is offered where a console can answer for it (test/Test-RunnerConfig.ps1,
-host/*/Enable-TestAutomation.ps1).
+loop that stops to ask is a hang. The inner runner calls `Assert-HostConditionSet`
+once per cycle to measure clock skew and report a warning. Only
+`operate/Test-RunnerConfig.ps1` and `framework/host/*/Enable-TestAutomation.ps1`
+offer a repair because the operator can answer at a console.
 
 <a id="4213a0b3-010b"></a>
 
 <a id="testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle-2"></a>
 
-## test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
+## framework/runner/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
 
 2. Spawn the inner. YURUNA_RUNNER_RELAUNCH=1 (set just before the
    spawn, cleared in the finally that follows it) tells the inner
@@ -4612,7 +4619,7 @@ host/*/Enable-TestAutomation.ps1).
 
 <a id="testmodulestestrunnerouterlooppsm1-pre-spawn-pool-storage-space-check-move-mode-only"></a>
 
-## test/modules/Test.OuterRunner.psm1: Pre-spawn pool-storage space check (move mode only)
+## framework/runner/modules/Test.OuterRunner.psm1: Pre-spawn pool-storage space check (move mode only)
 
 Deliberately AFTER the last_failure.json wipe. The failure pause classifies
 from that file, so a check placed before the wipe would leave the PREVIOUS
@@ -4628,7 +4635,7 @@ from what recent cycles actually cost.
 
 <a id="testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle-3"></a>
 
-## test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
+## framework/runner/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
 
 break-active.json: written by the `breakpoint` action
 when a breakpoint parks the cycle, removed on
@@ -4645,7 +4652,7 @@ inner's marker itself and leaves a surviving inner's alone.
 
 <a id="testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle-4"></a>
 
-## test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
+## framework/runner/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
 
 Same lifetime, different contract: YURUNA_NONINTERACTIVE tells the
 child there is nobody at the console to answer a prompt. The spawn
@@ -4662,7 +4669,7 @@ later INTERACTIVE run in this shell silently refuse to prompt.
 
 <a id="testmodulestestrunnerouterlooppsm1-pool-storage-archiving-copy-mode-synchronous-time-bounded"></a>
 
-## test/modules/Test.OuterRunner.psm1: Pool-storage archiving, COPY mode (SYNCHRONOUS, time-bounded)
+## framework/runner/modules/Test.OuterRunner.psm1: Pool-storage archiving, COPY mode (SYNCHRONOUS, time-bounded)
 
 Copy the backlog inside the cycle, while the cycle still holds the pool share
 mounted, so the release at the cycle's end finds nothing of this host still
@@ -4679,7 +4686,7 @@ verdict can fail the cycle, and it has no time budget.
 
 <a id="testmodulestestrunnerouterlooppsm1-move-mode-let-the-forwarder-finish-reading-before-anything-is-deleted"></a>
 
-## test/modules/Test.OuterRunner.psm1: Move mode: let the forwarder finish reading before anything is deleted
+## framework/runner/modules/Test.OuterRunner.psm1: Move mode: let the forwarder finish reading before anything is deleted
 
 Wait on the forwarder PROCESS, not on its lock file. The lock is created
 well into the child's own startup -- after module imports, the vault token,
@@ -4698,7 +4705,7 @@ host's mount fallback.
 
 <a id="testmodulestestrunnerouterlooppsm1-pool-alert-notifier-best-effort-bounded-cycle-end-hook"></a>
 
-## test/modules/Test.OuterRunner.psm1: Pool alert notifier (best-effort, BOUNDED cycle-end hook)
+## framework/runner/modules/Test.OuterRunner.psm1: Pool alert notifier (best-effort, BOUNDED cycle-end hook)
 
 On the ONE host the operator configured the pool.alert transport, deliver the
 aggregator's ADVISORY pool-degraded alerts: read the latched yuruna_pool_alert_
@@ -4732,7 +4739,7 @@ marker is removed, so a later episode is queued again.
 
 <a id="testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle-5"></a>
 
-## test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
+## framework/runner/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
 
 Watchdog-kill detection: when the inner exits non-zero AND
 the last step heartbeat is older than the threshold, the
@@ -4747,7 +4754,7 @@ happened.
 
 <a id="testmodulestestrunnerouterlooppsm1-invoke-runneroutercycle-6"></a>
 
-## test/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
+## framework/runner/modules/Test.OuterRunner.psm1: Invoke-RunnerOuterCycle
 
 A SIGKILL leaves no last_failure.json (the inner's application
 failure path cannot run), so the automatic repair pause-skip
@@ -4764,7 +4771,7 @@ attempt count.
 
 <a id="testmodulestestrunnerouterlooppsm1-invoke-outercycledispatch"></a>
 
-## test/modules/Test.OuterRunner.psm1: Invoke-OuterCycleDispatch
+## framework/runner/modules/Test.OuterRunner.psm1: Invoke-OuterCycleDispatch
 
 Wrap the script path in literal double quotes before it reaches
 -ArgumentList. Start-Process joins the array elements with spaces WITHOUT
@@ -4779,7 +4786,7 @@ drain / push spawns above and Start-HostService.ps1.
 
 <a id="testmodulestestrunnerouterlooppsm1-invoke-outercycledispatch-1"></a>
 
-## test/modules/Test.OuterRunner.psm1: Invoke-OuterCycleDispatch
+## framework/runner/modules/Test.OuterRunner.psm1: Invoke-OuterCycleDispatch
 
 -NonInteractive: this child shares the operator's terminal (-NoNewWindow),
 and a pwsh that loses its script context there falls into the console input
@@ -4800,7 +4807,7 @@ binding $null/0/empty explicitly.
 
 <a id="testmodulestestrunnerouterlooppsm1-invoke-outercycledispatch-2"></a>
 
-## test/modules/Test.OuterRunner.psm1: Invoke-OuterCycleDispatch
+## framework/runner/modules/Test.OuterRunner.psm1: Invoke-OuterCycleDispatch
 
 A child that died young, non-zero, without ever reporting an outcome did not
 run a cycle -- it aborted on the way in. Scoring that as a cycle FAIL is a
@@ -4819,7 +4826,7 @@ their own thing rather than folded into either verdict.
 
 <a id="testmodulestestrunnerouterlooppsm1-invoke-runnerouterloop"></a>
 
-## test/modules/Test.OuterRunner.psm1: Start-OuterRunner
+## framework/runner/modules/Test.OuterRunner.psm1: Start-OuterRunner
 
 Transient, non-fault outcomes: hold, then re-enter. The hold is sliced so
 a Ctrl+C during it is seen within a few seconds instead of at the end.
@@ -4838,7 +4845,7 @@ on a config edit or a new commit: the two things that plausibly change it.
 
 <a id="testmodulestestrunnerouterlooppsm1-invoke-runnerouterloop-1"></a>
 
-## test/modules/Test.OuterRunner.psm1: Start-OuterRunner
+## framework/runner/modules/Test.OuterRunner.psm1: Start-OuterRunner
 
 3b. Failure -- pause until either a new upstream commit
     lands on the framework repo OR a new commit lands on
@@ -4853,7 +4860,7 @@ on a config edit or a new commit: the two things that plausibly change it.
 
 <a id="testmodulestestrunnerouterlooppsm1-invoke-runnerouterloop-2"></a>
 
-## test/modules/Test.OuterRunner.psm1: Start-OuterRunner
+## framework/runner/modules/Test.OuterRunner.psm1: Start-OuterRunner
 
 Trigger 4: host-service /control/start-cycle from
 the UI. The endpoint sees this outer's runner.pid as
@@ -4869,7 +4876,7 @@ the window for stale-flag re-entry).
 
 <a id="testmodulestestrunnerouterlooppsm1-invoke-runnerouterloop-3"></a>
 
-## test/modules/Test.OuterRunner.psm1: Start-OuterRunner
+## framework/runner/modules/Test.OuterRunner.psm1: Start-OuterRunner
 
 Trigger 5: gated automatic repair (default off). For a failure class the
 remediation dispatcher maps to a clearly-safe retry there is no point
@@ -4888,7 +4895,7 @@ needs the outcome file, not a variable.
 
 <a id="4213a0b3-011b"></a>
 
-## test/modules/Test.RunnerState.psm1: Adjacency map of valid transitions
+## framework/runner/modules/Test.RunnerState.psm1: Adjacency map of valid transitions
 
 Adjacency map of valid transitions. Last writer in the same
 transition stays; a fault-from-anywhere fallback comes from the
@@ -4903,7 +4910,7 @@ warnings, flooding the outer log for the duration of the hold.
 
 <a id="4213a0b3-011c"></a>
 
-## test/modules/Test.RunnerWatchdog.psm1: Start-Watchdog
+## framework/runner/modules/Test.RunnerWatchdog.psm1: Start-Watchdog
 
 Wait for the inner to publish inner.pid + the first heartbeat.
 180 s upper bound: a loaded host can take well past a minute to
@@ -4917,7 +4924,7 @@ cycle can't short-circuit this wait.
 
 <a id="4213a0b3-011d"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Wire the host driver
+## framework/runner/modules/Test.SequenceEngine.psm1: Wire the host driver
 
 Invoke-Sequence's body and Wait-ForText / Invoke-TapOn call
 contract functions (Get-VMScreenshot, Restart-VMConsole) that live in
@@ -4929,7 +4936,7 @@ the shared Test.VMUtility import when that helper module is already loaded.
 
 <a id="4213a0b3-011e"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Load global defaults from test.config.yml
+## framework/runner/modules/Test.SequenceEngine.psm1: Load global defaults from test.config.yml
 
 Ring-buffer depth for raw pre-OCR screen captures kept per VM (Wait-ForText).
 On guest success the buffer dir is deleted; on failure the whole sequence is
@@ -4955,7 +4962,7 @@ fail.
 
 <a id="4213a0b3-011f"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Progress wrapper
+## framework/runner/modules/Test.SequenceEngine.psm1: Progress wrapper
 
 Under `vmCommunication` with its siblings, not at the file root: the
 template overlay is the schema and it DROPS every key the template does
@@ -4968,7 +4975,7 @@ it as "unset".
 
 <a id="4213a0b3-0120"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Action: tapOn -- OCR-located mouse click
+## framework/runner/modules/Test.SequenceEngine.psm1: Action: tapOn -- OCR-located mouse click
 
 Button-focus navigation via Tab keystrokes is brittle: initial focus depends
 on splash animation state, async-loaded widgets, and installer redesigns,
@@ -4985,7 +4992,7 @@ scales it to the QEMU monitor's axis from the size of that capture.
 
 <a id="4213a0b3-0121"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-TapOn
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-TapOn
 
 -Global: a nested -Force without -Global evicts Test.YurunaDirectory from
 the parent script's session state, breaking later top-level calls.
@@ -5000,7 +5007,7 @@ reload also resets $script: registrations/caches, a side effect gating would dro
 
 <a id="4213a0b3-0122"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Action: tapOn -- OCR-located mouse click
+## framework/runner/modules/Test.SequenceEngine.psm1: Action: tapOn -- OCR-located mouse click
 
 Persist this frame's OCR output as raw_${stamp}.txt next to the
 raw_${stamp}.png it was extracted from. The text file is what the
@@ -5024,7 +5031,7 @@ check; AllowEmptyCollection lifts the whole-list one.
 
 <a id="4213a0b3-0123"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Wait-ForText
+## framework/runner/modules/Test.SequenceEngine.psm1: Wait-ForText
 
 Match the positive pattern only against console lines the guest
 printed after this step began, ignoring everything the previous step
@@ -5048,7 +5055,7 @@ starts -- so they keep reading the whole frame.
 
 <a id="4213a0b3-0124"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Wait-ForText
+## framework/runner/modules/Test.SequenceEngine.psm1: Wait-ForText
 
 Anti-patterns: if ANY of these fuzzy-matches on screen OCR,
 abort the wait immediately and return $false. Canonical use
@@ -5066,7 +5073,7 @@ instead of the opaque timeout message.
 
 <a id="4213a0b3-0125"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Wait-ForText
+## framework/runner/modules/Test.SequenceEngine.psm1: Wait-ForText
 
 Anti-patterns that are only meaningful for the first
 $EarlyFailureSeconds of the wait, then stop being evaluated.
@@ -5087,7 +5094,7 @@ whole wait.
 
 <a id="4213a0b3-0126"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Wait-ForText
+## framework/runner/modules/Test.SequenceEngine.psm1: Wait-ForText
 
 Which of the two match paths below this wait will take, because only one of
 them measures the console's shape. A tail-confined (freshMatch) wait reads
@@ -5101,7 +5108,7 @@ returns so it is scoped to this wait exactly like the slots it qualifies.
 
 <a id="4213a0b3-0127"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Wait-ForText
+## framework/runner/modules/Test.SequenceEngine.psm1: Wait-ForText
 
 Wall-clock deadline -- NOT an iteration counter. Adding $PollSeconds per
 loop pass would assume every iteration finishes in $PollSeconds of
@@ -5116,11 +5123,11 @@ seconds in total so a recovering feed has time to deliver a fresh frame.
 
 <a id="4213a0b3-0128"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Wait-ForText
+## framework/runner/modules/Test.SequenceEngine.psm1: Wait-ForText
 
 Import required modules. Screenshot capture is via the Yuruna.Host
 contract (Get-VMScreenshot) -- assumed already loaded by the caller's
-Initialize-YurunaHost. OcrEngine stays in test/modules/ as a
+Initialize-YurunaHost. OcrEngine stays in framework/runner/modules/ as a
 cross-host helper. -Global is load-bearing: the poll loop below calls
 Test-CombinedOcrMatch (Test.OcrMatch module), which resolves
 Get-EnabledOcrProvider / Invoke-OcrProvider through the global session
@@ -5131,7 +5138,7 @@ recognized".
 
 <a id="4213a0b3-0129"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Wait-ForText
+## framework/runner/modules/Test.SequenceEngine.psm1: Wait-ForText
 
 Per-VM ring buffer of raw pre-OCR captures. Persists across multiple
 Wait-ForText calls within a guest run so the failure path can surface
@@ -5153,7 +5160,7 @@ reload also resets $script: registrations/caches, a side effect gating would dro
 
 <a id="4213a0b3-012a"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Wait-ForText
+## framework/runner/modules/Test.SequenceEngine.psm1: Wait-ForText
 
 Per-line signatures of the console as it stood on this wait's first
 readable frame, plus the window applied on top of them. $FreshMatch
@@ -5167,7 +5174,7 @@ re-taken on the next poll.
 
 <a id="4213a0b3-012b"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Wait-ForText
+## framework/runner/modules/Test.SequenceEngine.psm1: Wait-ForText
 
 Degradation-trend early action: the two self-heals above are reactive at a fixed
 threshold. Once the feed has proven flaky (a console restart fired), drop
@@ -5180,7 +5187,7 @@ event so a degraded-but-passing wait is queryable, not silent.
 
 <a id="4213a0b3-012c"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Wait-ForText
+## framework/runner/modules/Test.SequenceEngine.psm1: Wait-ForText
 
 OCR is fed the raw capture as-is -- no preprocessing. Do not
 reintroduce a vertical-line / grayscale / invert / contrast-
@@ -5193,7 +5200,7 @@ fine.
 
 <a id="4213a0b3-012d"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Wait-ForText
+## framework/runner/modules/Test.SequenceEngine.psm1: Wait-ForText
 
 Flooded-console detection, and a THIRD case distinct from
 both branches around it. The no-text branch below sees a
@@ -5215,7 +5222,7 @@ wrong one. What changes is that the failure names itself.
 
 <a id="4213a0b3-012e"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Wait-ForText
+## framework/runner/modules/Test.SequenceEngine.psm1: Wait-ForText
 
 Anti-pattern (early-fail) check. Runs AFTER the positive-match
 check so a positive match wins ties when both appear in one
@@ -5229,7 +5236,7 @@ never what happens once it fires.
 
 <a id="4213a0b3-012f"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Wait-ForText
+## framework/runner/modules/Test.SequenceEngine.psm1: Wait-ForText
 
 The early set is matched without Test-OcrMatch's segment strategy.
 Its members are short, ordinary phrases, and that strategy asks
@@ -5242,7 +5249,7 @@ in the fleet, so they are held to evidence that sits on one line.
 
 <a id="4213a0b3-0130"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Wait-ForText
+## framework/runner/modules/Test.SequenceEngine.psm1: Wait-ForText
 
 How long the console content sat unchanged, at its longest. Separates a
 guest that was working the whole time from one parked on an unreadable
@@ -5257,7 +5264,7 @@ is an observation only when that flag is true.
 
 <a id="4213a0b3-0131"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Wait-ForText
+## framework/runner/modules/Test.SequenceEngine.psm1: Wait-ForText
 
 An empty near-miss list covers three unrelated screens: no window was
 in force, the window covered the whole frame, or the text was nowhere
@@ -5270,7 +5277,7 @@ answer, and pays for it once, here, not in the poll loop.
 
 <a id="4213a0b3-0132"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-SequenceByName
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-SequenceByName
 
 Planner-cascaded variable overrides. When present, each key in
 this map REPLACES the same-named entry under the sequence
@@ -5289,7 +5296,7 @@ resolve and the literal string ends up as a vault key.
 
 <a id="4213a0b3-0133"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-SequenceByName
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-SequenceByName
 
 Informational lines go through Write-Information, NOT Write-Output.
 Write-Output emits to the pipeline, and combined with `return (...)`
@@ -5302,7 +5309,7 @@ return is strictly [bool].
 
 <a id="4213a0b3-0134"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Planner-cascaded variable overrides; see Invoke-SequenceByName.
 Null/empty = use the sequence file's own `variables:` block
@@ -5317,7 +5324,7 @@ resolve and the literal string ends up as a vault key.
 
 <a id="4213a0b3-0135"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Initialize logDir early so the catch block can write
 diagnostics; the runtime dir behind the pause-flag paths resolves below. Invoke-Sequence
@@ -5330,7 +5337,7 @@ breaks subsequent top-level calls (see Get-CycleScreenDir crash).
 
 <a id="4213a0b3-0136"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Pure eviction recovery: Test.YurunaDirectory is stateless (Initialize-YurunaLogDir is
 env-backed; $env:YURUNA_LOG_DIR survives re-imports), so re-parse the psm1 only
@@ -5343,7 +5350,7 @@ reload also resets $script: registrations/caches, a side effect gating would dro
 
 <a id="4213a0b3-0137"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Build variables table: built-ins first, then YAML-defined entries
 evaluated EAGERLY in file order (full contract:
@@ -5357,7 +5364,7 @@ cascade when declared.
 
 <a id="4213a0b3-0138"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Auto-derive ${hostLabel}: the hostname a guest's own console prints,
 which is not ${hostname}. ${hostname} defaults to the VM name, and a VM
@@ -5376,7 +5383,7 @@ still name it outright.
 
 <a id="4213a0b3-0139"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Cycle-restart back-channel: the host service's /control/start-cycle
 endpoint sets this flag while it kills in-progress VMs. The inter-
@@ -5390,7 +5397,7 @@ recognized by the inner's cycle-catch by the message prefix.
 
 <a id="4213a0b3-013a"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Shared pause-wait block. Used both at sequence start (Label='[sequence
 start]') and at the top of each step (Label='[stepNum/Count]').
@@ -5409,7 +5416,7 @@ that never printed; see docs/control-routes.md, "Pause and resume".
 
 <a id="4213a0b3-013b"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Cycle-restart gate. Throws a control-flow marker so the inner
 runner's cycle-catch (see Invoke-RunnerInnerCycle) can short-
@@ -5430,7 +5437,7 @@ reader still matching on the message routes this abort correctly.
 
 <a id="4213a0b3-013c"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Lab-health gate: hold here while a lab service this host HAD been
 reaching has stopped answering, and resume when it returns. A service
@@ -5444,7 +5451,7 @@ is a better failure mode than a step that cannot start.
 
 <a id="4213a0b3-013d"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Gate #1: sequence-level pause + cycle-restart check, before any per-
 sequence work. Pause is checked first so an operator-initiated pause
@@ -5460,21 +5467,21 @@ a step about to read a screen that moved on without the runner.
 
 <a id="4213a0b3-013e"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
-takeScreenshot debug PNGs land under test/status/captures/sequences/
-(gitignored runtime data, lives with the rest of the harness state
-so cleaning a host is one rm -rf status/* away). Sequence name is
-prefixed onto each filename in Save-DebugScreenshot, so a single
-flat folder keeps captures organized without a per-sequence subdir.
-Anchor on $PSScriptRoot (this module lives at <TestRoot>/modules/);
-$SequencePath is unreliable as a harness-state anchor because project-tree
-sequences live under <RepoRoot>/project/.../test/. The chain runner uses
+The `takeScreenshot` action saves diagnostic PNG files in `data/captures/sequences/`.
+Git ignores this runtime directory. The function `Save-DebugScreenshot` puts the
+sequence name at the start of each file name. All sequences use the same directory.
+
+Use `$PSScriptRoot` to locate this module in `<TestRoot>/modules/`. The value of
+`$SequencePath` can refer to a project sequence in
+`<RepoRoot>/data/work/project/.../test/`. Thus, it cannot reliably locate the runner
+state. The chain runner uses
 each entry's real path with a local StartStep/StopStep window.
 
 <a id="4213a0b3-013f"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Recursive step executor
+## framework/runner/modules/Test.SequenceEngine.psm1: Recursive step executor
 
 Wrapped as a script block so the `retry` action case (below) can call
 it on its inner `steps:` array, reusing the full per-step
@@ -5494,7 +5501,7 @@ never pollutes last_failure.json -- only an exhausted-retry failure
 
 <a id="4213a0b3-0140"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Refresh runner.stepHeartbeat from the runspace so the outer
 watchdog can detect a single step that exceeds cycle.stepTimeoutSeconds.
@@ -5507,7 +5514,7 @@ block) hangs longer than the configured budget.
 
 <a id="4213a0b3-0141"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Current-step visibility is intentionally driven by Write-Progress
 (via Write-ProgressTick below), NOT by a Write-Information here.
@@ -5521,7 +5528,7 @@ per step (the completion).
 
 <a id="4213a0b3-0142"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Per-step registry dispatch. Test.Action lets a verb
 register a Handler script block; the Context hashtable is the
@@ -5534,7 +5541,7 @@ surfaces here as a hard fail so it never silently passes.
 
 <a id="4213a0b3-0143"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 A verb's registration states how it classifies ITS OWN failure, so it
 belongs only on a row that actually failed. Stamped on a passing row
@@ -5556,7 +5563,7 @@ measurement against a constant and call them the same field.
 
 <a id="4213a0b3-0144"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Avoid the dual unwrap trap: PowerShell flattens single-element
 arrays AND empty arrays out of an if-statement's pipeline
@@ -5569,7 +5576,7 @@ validator's typed-array check.
 
 <a id="4213a0b3-0145"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Emit one structured row per step execution. stepName is the
 RAW (pre-expansion) YAML `description:` -- variables like
@@ -5583,7 +5590,7 @@ when summing work and final failures.
 
 <a id="4213a0b3-0146"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Build a human-readable failed-step label (e.g. 'waitForText: "login prompt"').
 Canonical builder: Test.Action\Get-SequenceActionFailureLabel.
@@ -5597,7 +5604,7 @@ behind.
 
 <a id="4213a0b3-0147"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 If a wait-signal verb short-circuited on a failurePattern,
 annotate the step label so the runner's ERROR banner and the
@@ -5611,7 +5618,7 @@ the label is unchanged.
 
 <a id="4213a0b3-0148"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Inner-verb capture for retry-exhausted failures. The per-step failure
 branch in $invokeStepBlock overwrites $script:Fail.LastFailedAction with
@@ -5626,7 +5633,7 @@ than an SSH down).
 
 <a id="4213a0b3-0149"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Built after the capture above, not before it: the record names the
 screen artifacts this failure left behind and only claims one that is
@@ -5639,7 +5646,7 @@ docs/failure-schema.md.
 
 <a id="4213a0b3-014a"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 YurunaCycleRestart is a control-flow marker from the cycle-restart
 gate ($checkCycleRestart), not an actual sequence failure. The gate
@@ -5654,7 +5661,7 @@ older throw path still re-throws instead of being counted as a crash.
 
 <a id="4213a0b3-014b"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
+## framework/runner/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
 Preserve diagnostics for the crash, in the SAME schema-v2 shape
 the normal failure path emits above. Without this, a
@@ -5675,7 +5682,7 @@ pause-and-inspect.
 
 <a id="4213a0b3-014c"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Host I/O provider registrations
+## framework/runner/modules/Test.SequenceEngine.psm1: Host I/O provider registrations
 
 Registered in per-host singular-noun modules:
   Test.HostIO.HyperV.psm1   host.windows.hyper-v
@@ -5693,7 +5700,7 @@ wired on the current host before the cycle starts. See docs/host-io.md.
 
 <a id="testmodulestestsequenceenginepsm1-sequence-action-metadata-registrations"></a>
 
-## test/modules/Test.SequenceEngine.psm1: Action metadata registrations
+## framework/runner/modules/Test.SequenceEngine.psm1: Action metadata registrations
 
 Failure-label script block convention: $Context carries Step (parsed YAML
 step), Vars (variable scope), and ExpandVariable (live reference to
@@ -5708,7 +5715,7 @@ failure-state store. -- Test.SequenceEngine.psm1
 
 <a id="4213a0b3-014e"></a>
 
-## test/modules/Test.SequenceFailureState.psm1: Initialize-SequenceFailureStateStore
+## framework/runner/modules/Test.SequenceFailureState.psm1: Initialize-SequenceFailureStateStore
 
 Populated at any wait that timed out having read some text: per engine and
 per sought pattern, the line on the final frame that came closest and how
@@ -5724,7 +5731,7 @@ the screen, so the third must not arrive wearing the second's shape.
 
 <a id="4213a0b3-014f"></a>
 
-## test/modules/Test.SequenceFailureState.psm1: New-SequenceFailureRecord
+## framework/runner/modules/Test.SequenceFailureState.psm1: New-SequenceFailureRecord
 
 Both console fields describe a screen something looked at. When the wait
 confined its match to the console tail, nothing did: the flood check and the
@@ -5737,7 +5744,7 @@ record built from one keeps the shape it already had.
 
 <a id="4213a0b3-0150"></a>
 
-## test/modules/Test.SequenceFailureState.psm1: New-SequenceFailureRecord
+## framework/runner/modules/Test.SequenceFailureState.psm1: New-SequenceFailureRecord
 
 Wait-ForText short-circuit on a hard-block pattern reclassifies the step.
 The recoveries move with the class: the verb registry's hint describes
@@ -5748,7 +5755,7 @@ command already known to fail. Leaving the registry's retry hint in
 place here would advertise a retry for exactly the failure that cannot
 benefit from one.
 
-**`test/modules/Test.SequenceFailureState.psm1`.**
+**`framework/runner/modules/Test.SequenceFailureState.psm1`.**
 
 A wait that ended with the console overwriting itself did not fail the
 way ocr_timeout describes. ocr_timeout's recoveries assume the pattern
@@ -5763,7 +5770,7 @@ frozen staged input is the specific cause that flood would otherwise hide.
 
 <a id="4213a0b3-0151"></a>
 
-## test/modules/Test.SequenceFailureState.psm1: New-SequenceFailureRecord
+## framework/runner/modules/Test.SequenceFailureState.psm1: New-SequenceFailureRecord
 
 The session dropped while the command was running, so the registry's
 script_error is describing a script whose outcome nobody observed.
@@ -5777,7 +5784,7 @@ the ssh driver returns before dialing when it has no address.
 
 <a id="4213a0b3-0152"></a>
 
-## test/modules/Test.SequenceFailureState.psm1: New-SequenceFailureRecord
+## framework/runner/modules/Test.SequenceFailureState.psm1: New-SequenceFailureRecord
 
 Ordered last of the guest-side corrections, and that ordering is what
 makes it safe: this signal is read out of output the guest sent, so
@@ -5790,7 +5797,7 @@ script_error names a thing that does not exist.
 
 <a id="4213a0b3-0153"></a>
 
-## test/modules/Test.SequenceFailureState.psm1: New-SequenceFailureRecord
+## framework/runner/modules/Test.SequenceFailureState.psm1: New-SequenceFailureRecord
 
 repro: a copy-paste command that re-runs the failing sequence (and its
 dependency chain) to reproduce the failure deterministically. The command
@@ -5809,7 +5816,7 @@ names; the data fields (sequenceName, vmName, guestKey) keep the real value.
 
 <a id="4213a0b3-0154"></a>
 
-## test/modules/Test.SequenceFailureState.psm1: New-SequenceFailureRecord
+## framework/runner/modules/Test.SequenceFailureState.psm1: New-SequenceFailureRecord
 
 Cycle-dir-relative, naming where the artifacts actually land. The flat
 root-level form these carried was keyed only by VM name, so every cycle
@@ -5834,7 +5841,7 @@ evidence of staleness.
 
 <a id="4213a0b3-0155"></a>
 
-## test/modules/Test.SequenceFailureState.psm1: New-InfraFailureRecord
+## framework/runner/modules/Test.SequenceFailureState.psm1: New-InfraFailureRecord
 
 What the host itself held at the moment it refused. A provisioning
 failure is a statement about the machine rather than about the guest, and
@@ -5847,7 +5854,7 @@ event carries it flat, like every other nested value on this stream.
 
 <a id="4213a0b3-0156"></a>
 
-## test/modules/Test.SequenceHandler.psm1: The wrapper prints the sentinel for two different events, and only it can tell
+## framework/runner/modules/Test.SequenceHandler.psm1: The wrapper prints the sentinel for two different events, and only it can tell
 
 The wrapper prints the sentinel for two different events, and only it can tell
 them apart: a script that RAN and exited non-zero, and a payload that was never
@@ -5862,12 +5869,12 @@ absent. "(exit N)" is the script's own non-zero status -- it ran, and
 script_error is correct. "(integrity mismatch -- refusing to run)" also never
 ran, but it is a refusal, not a shortage: the fetched bytes did not match the
 host's digest, and a retry is the one response that must not be advertised for
-it. The strings are mirrored from automation/fetch-and-execute.sh and pinned
+it. The strings are mirrored from framework/automation/fetch-and-execute.sh and pinned
 against it by a drift guard, the same coupling the sentinel itself uses.
 
 <a id="4213a0b3-0157"></a>
 
-## test/modules/Test.SequenceHandler.psm1: The shell's own refusal of the command line it was just handed
+## framework/runner/modules/Test.SequenceHandler.psm1: The shell's own refusal of the command line it was just handed
 
 The shell's own refusal of the command line it was just handed. Unlike the
 sentinel above -- which the wrapper prints, and which therefore proves the
@@ -5891,7 +5898,7 @@ do not establish command-delivery failure outside that window.
 
 <a id="4213a0b3-0158"></a>
 
-## test/modules/Test.SequenceHandler.psm1: Resolve-WaitForTextStepParam
+## framework/runner/modules/Test.SequenceHandler.psm1: Resolve-WaitForTextStepParam
 
 Confine the positive match to lines that were NOT already on screen
 when the wait began. A prompt whose wording is a subsequence of text
@@ -5906,7 +5913,7 @@ whenever it is visible, including when it was visible on arrival.
 
 <a id="4213a0b3-0159"></a>
 
-## test/modules/Test.SequenceHandler.psm1: Verb registrations
+## framework/runner/modules/Test.SequenceHandler.psm1: Verb registrations
 
 Shared tail of the type-then-Enter input verbs (typeTextAndPressEnter, waitForAndEnter,
 passwdPrompt, fetchAndExecute): send the already-expanded $Text; on a Send-VMText
@@ -5923,7 +5930,7 @@ emit nothing to the output stream, so the single [bool] return is uncontaminated
 
 <a id="4213a0b3-015a"></a>
 
-## test/modules/Test.SequenceHandler.psm1: Invoke-BlindAnswer
+## framework/runner/modules/Test.SequenceHandler.psm1: Invoke-BlindAnswer
 
 A screen this step names is one the answer must never be typed at. Both
 halves of the blind contract are satisfied by an interactive menu just as
@@ -5938,7 +5945,7 @@ across an unrelated screen.
 
 <a id="4213a0b3-015b"></a>
 
-## test/modules/Test.SequenceHandler.psm1: Verb registrations
+## framework/runner/modules/Test.SequenceHandler.psm1: Verb registrations
 
 Wall-clock bound so an UNATTENDED cycle does not wedge here
 forever: step.timeoutSeconds, else a global YURUNA_BREAK_MAX_SECONDS,
@@ -5956,7 +5963,7 @@ intended here. An unparseable or nonpositive timeout uses the watchdog bound.
 
 <a id="4213a0b3-015c"></a>
 
-## test/modules/Test.SequenceHandler.psm1: Verb registrations
+## framework/runner/modules/Test.SequenceHandler.psm1: Verb registrations
 
 The registered class is the DEFAULT -- what this verb failed as when no
 failPattern matched. That is the completion marker never arriving, i.e. a
@@ -5972,10 +5979,10 @@ its own label and its no-retry routing.
 
 <a id="4213a0b3-015d"></a>
 
-## test/modules/Test.SequenceHandler.psm1: Verb registrations
+## framework/runner/modules/Test.SequenceHandler.psm1: Verb registrations
 
 This IS the fetchAndExecute action, so its fetch-and-execute
-contract (automation/fetch-and-execute.sh) always applies: the
+contract (framework/automation/fetch-and-execute.sh) always applies: the
 wrapper prints "NONZERO SCRIPT EXIT:" on a non-zero child exit.
 Derive the fast-fail from the ACTION, never from the literal
 waitPattern text -- keying it off the waitPattern (e.g. matching
@@ -5990,7 +5997,7 @@ normal script output. A step can still override via failurePatterns.
 
 <a id="4213a0b3-015e"></a>
 
-## test/modules/Test.SequenceHandler.psm1: Verb registrations
+## framework/runner/modules/Test.SequenceHandler.psm1: Verb registrations
 
 The window is the ONLY thing keeping a marker printed by an EARLIER
 fetchAndExecute from satisfying this one: freshMatch here is a tail
@@ -6012,7 +6019,7 @@ report at the wait's timeout names that knob and the value to use.
 
 <a id="4213a0b3-015f"></a>
 
-## test/modules/Test.SequenceHandler.psm1: Verb registrations
+## framework/runner/modules/Test.SequenceHandler.psm1: Verb registrations
 
 Optional OCR-based fast-fail: when `installerFailurePatterns` is
 set, periodically screen-OCR the guest while waiting for SSH and
@@ -6026,7 +6033,7 @@ a transient installer flake is recovered on the next cycle.
 
 <a id="4213a0b3-0160"></a>
 
-## test/modules/Test.SequenceHandler.psm1: Verb registrations
+## framework/runner/modules/Test.SequenceHandler.psm1: Verb registrations
 
 Test.OcrEngine + Test.YurunaDirectory + Test.Log live alongside this
 module; Import-Module -Force is cheap once warm. -Global on all
@@ -6038,7 +6045,7 @@ crashes the OCR scan (the module-eviction regression class).
 
 <a id="4213a0b3-0161"></a>
 
-## test/modules/Test.SequenceHandler.psm1: Verb registrations
+## framework/runner/modules/Test.SequenceHandler.psm1: Verb registrations
 
 Detached by default. The payload runs under a supervisor on the guest
 and outlives the session, so a renumber costs a re-attach instead of
@@ -6053,7 +6060,7 @@ attaches to the work already in flight rather than starting it again.
 
 <a id="4213a0b3-0162"></a>
 
-## test/modules/Test.SequenceHandler.psm1: retry / recoverFromSnapshot
+## framework/runner/modules/Test.SequenceHandler.psm1: retry / recoverFromSnapshot
 
 Preserve what the failed attempt had on screen, before the next
 attempt's waits recycle the frame ring and overwrite the
@@ -6067,7 +6074,7 @@ bury the real captures under routine ones.
 
 <a id="4213a0b3-0163"></a>
 
-## test/modules/Test.SequenceHandler.psm1: retry / recoverFromSnapshot
+## framework/runner/modules/Test.SequenceHandler.psm1: retry / recoverFromSnapshot
 
 ARM64 Hyper-V can wedge while booting either the live installer
 or the installed guest, with vCPUs spending almost
@@ -6078,7 +6085,7 @@ separately confirmed stall before installer confirmation.
 In particular, never restart on an installer failurePattern,
 a console flood, or a password-prompt failure.
 
-**`test/modules/Test.SequenceHandler.psm1`.**
+**`framework/runner/modules/Test.SequenceHandler.psm1`.**
 
 The hypervisor's verdict stands in for both screen
 proofs below. A boot can wedge before the console
@@ -6093,7 +6100,7 @@ the later login wait owns that guest.
 
 <a id="4213a0b3-0164"></a>
 
-## test/modules/Test.SequenceHandler.psm1: retry / recoverFromSnapshot
+## framework/runner/modules/Test.SequenceHandler.psm1: retry / recoverFromSnapshot
 
 Back off before the next attempt. Re-running instantly
 burns all attempts in milliseconds and gives a transient
@@ -6106,7 +6113,7 @@ above).
 
 <a id="4213a0b3-0165"></a>
 
-## test/modules/Test.SequencePlanner.psm1: Pull in Resolve-SequencePath and Read-SequenceFile from the engine module
+## framework/runner/modules/Test.SequencePlanner.psm1: Pull in Resolve-SequencePath and Read-SequenceFile from the engine module
 
 Pull in Resolve-SequencePath and Read-SequenceFile from the engine module
 so prereqs resolve the same way Invoke-Sequence does.
@@ -6119,14 +6126,14 @@ visibility.
 
 <a id="4213a0b3-0166"></a>
 
-## test/modules/Test.SequenceResolve.psm1: Step-snippet library
+## framework/runner/modules/Test.SequenceResolve.psm1: Step-snippet library
 
 A snippet is a named, reusable list of steps spliced into a sequence wherever
 a `{ snippet: <name> }` step appears (including inside retry.steps), so common
 preambles like the cold-agetty login prime live in one place instead of being
 copied across every workload sequence. Libraries are `_snippets.yml` files (a
 map of name -> step-array) living beside the sequences: framework
-`test/sequences/_snippets.yml` and project `project/<...>/test/_snippets.yml`.
+`framework/runner/sequences/_snippets.yml` and project `data/work/project/<...>/test/_snippets.yml`.
 Project entries override framework ones of the same name (mirrors
 Resolve-SequencePath's project-wins layering);
 two PROJECT libraries defining the same name is a fatal ambiguity. Expansion
@@ -6135,7 +6142,7 @@ windows) sees the already-spliced steps with no per-call-site wiring.
 
 <a id="4213a0b3-0167"></a>
 
-## test/modules/Test.SequenceRunner.psm1: requiresSnapshot warm-path probe
+## framework/runner/modules/Test.SequenceRunner.psm1: requiresSnapshot warm-path probe
 
 When the top-level sequence declares `requiresSnapshot: { id: <X> }`,
 the chain ends in a saveDiskSnapshot that renames `test-<guestKey>`
@@ -6153,7 +6160,7 @@ the chain ends in a saveDiskSnapshot that renames `test-<guestKey>`
 
 <a id="4213a0b3-0168"></a>
 
-## test/modules/Test.SequenceVariable.psm1: Variable substitution for sequence step text: ${var} placeholders and
+## framework/runner/modules/Test.SequenceVariable.psm1: Variable substitution for sequence step text: ${var} placeholders and
 
 Variable substitution for sequence step text: ${var} placeholders and
 ${ext:area.Method(args)} extension expressions. See
@@ -6168,7 +6175,7 @@ something a user actually typed.
 
 <a id="4213a0b3-0169"></a>
 
-## test/modules/Test.SequenceVariable.psm1: ${ext:area.Method(arg1, arg2, ...)} -- inline expression form
+## framework/runner/modules/Test.SequenceVariable.psm1: ${ext:area.Method(arg1, arg2, ...)} -- inline expression form
 
 ${ext:area.Method(arg1, arg2, ...)} -- inline expression form. ArgList
 may include nested ${var} placeholders, which are expanded BEFORE the
@@ -6181,7 +6188,7 @@ ArgList (not Args) because $Args is a PowerShell automatic variable.
 
 <a id="4213a0b3-016a"></a>
 
-## test/modules/Test.ServiceCensus.psm1: The service census: what this host last knew about each managed service,
+## framework/runner/modules/Test.ServiceCensus.psm1: The service census: what this host last knew about each managed service,
 
 The service census: what this host last knew about each managed service,
 which lifecycle operation an operator last asked for, and who may start or
@@ -6217,7 +6224,7 @@ DateTime values, and a comparison of those drifts with the host's time zone.
 
 <a id="4213a0b3-016b"></a>
 
-## test/modules/Test.SingleFlightLock.psm1: A held-open, never-unlinked, cross-process exclusive lock
+## framework/runner/modules/Test.SingleFlightLock.psm1: A held-open, never-unlinked, cross-process exclusive lock
 
 A held-open, never-unlinked, cross-process exclusive lock. The handle IS
 the mutex: a second Enter for the same path fails for as long as this
@@ -6253,7 +6260,7 @@ other waits for.
 
 <a id="4213a0b3-016c"></a>
 
-## test/modules/Test.SingleInstance.psm1: Stop-StaleRunner
+## framework/runner/modules/Test.SingleInstance.psm1: Stop-StaleRunner
 
 The TREE, not the PID. A runner spawns its cycle worker, that spawns the
 inner, and every one of them inherits the terminal (they are started
@@ -6273,7 +6280,7 @@ way it found it; the KILL sweep afterwards is for whatever ignored TERM.
 
 <a id="4213a0b3-016d"></a>
 
-## test/modules/Test.SingleInstance.psm1: Write-RunnerPidFile
+## framework/runner/modules/Test.SingleInstance.psm1: Write-RunnerPidFile
 
 Atomic-write contract for the pidfile + StartTime sidecar pair:
 the reader must never see a pidfile without its sidecar, or it
@@ -6295,7 +6302,7 @@ The only remaining unprotected window is between (2) and (3) --
 
 <a id="4213a0b3-016e"></a>
 
-## test/modules/Test.Ssh.psm1: Addresses that ssh has actually authenticated to, per VM
+## framework/runner/modules/Test.Ssh.psm1: Addresses that ssh has actually authenticated to, per VM
 
 Addresses that ssh has actually authenticated to, per VM. Global-anchored for
 the same reason as the user overrides: the harness -Force re-imports this
@@ -6312,7 +6319,7 @@ VM name and fails inside getaddrinfo.
 
 <a id="4213a0b3-016f"></a>
 
-## test/modules/Test.Ssh.psm1: Get-GuestAddress
+## framework/runner/modules/Test.Ssh.psm1: Get-GuestAddress
 
 Fallback path for standalone Test.Ssh use (no Yuruna.Host loaded),
 so SSH-client users (Wait-SshReady / Invoke-GuestSsh) work even when
@@ -6329,7 +6336,7 @@ and ssh's own resolution is the last route left.
 
 <a id="4213a0b3-0170"></a>
 
-## test/modules/Test.Ssh.psm1: Get-SshReadinessFailureCause
+## framework/runner/modules/Test.Ssh.psm1: Get-SshReadinessFailureCause
 
 An address that never answered ANYTHING is a different fault from a live
 address whose path broke, and the two send a reader to different machines.
@@ -6343,7 +6350,7 @@ before the network is.
 
 <a id="4213a0b3-0171"></a>
 
-## test/modules/Test.Ssh.psm1: Wait-SshReady
+## framework/runner/modules/Test.Ssh.psm1: Wait-SshReady
 
 Failure path. Classify WHY before dumping diagnostics, so the dumps and
 the operator guidance target the actual cause.
@@ -6358,7 +6365,7 @@ deadline, and it then carries no verdict about the target at all.
 
 <a id="4213a0b3-0172"></a>
 
-## test/modules/Test.Ssh.psm1: Wait-SshReady
+## framework/runner/modules/Test.Ssh.psm1: Wait-SshReady
 
 Surface the failure as a structured NDJSON event so an autonomous
 remediator routes on `event=ssh_handshake_failed` without having to
@@ -6377,7 +6384,7 @@ the caller falls back to the console rung, so those stay soft.
 
 <a id="4213a0b3-0173"></a>
 
-## test/modules/Test.Ssh.psm1: Invoke-GuestSsh
+## framework/runner/modules/Test.Ssh.psm1: Invoke-GuestSsh
 
 Get-GuestAddress answers with the VM name when nothing discovered an
 address. That sentinel is truthy and shaped like a hostname, so on its own
@@ -6393,7 +6400,7 @@ is what keeps that case out of the wait.
 
 <a id="4213a0b3-0174"></a>
 
-## test/modules/Test.Ssh.psm1: Invoke-GuestSsh
+## framework/runner/modules/Test.Ssh.psm1: Invoke-GuestSsh
 
 Detached mode changes what an attempt costs. A re-run gets the full
 TimeoutSeconds because it starts the work over; an attach does not, because
@@ -6407,7 +6414,7 @@ would run out first.
 
 <a id="4213a0b3-0175"></a>
 
-## test/modules/Test.Ssh.psm1: Invoke-GuestSsh
+## framework/runner/modules/Test.Ssh.psm1: Invoke-GuestSsh
 
 Let the guest reap what the dead session left behind before
 dialing again. sshd only tears the old session down when its own
@@ -6415,14 +6422,14 @@ keepalive gives up, and until it does, the command from the
 previous attempt is still running -- re-running now would put two
 copies against the same apt/dpkg locks and turn a recoverable
 blip into a new failure. The wait matches the guest-side
-ClientAlive bound seeded in host/vmconfig/ubuntu.server.base.user-data,
+ClientAlive bound seeded in framework/host/vmconfig/ubuntu.server.base.user-data,
 plus margin. A guest from an image predating that seed reaps on
 the kernel's TCP timeout instead, far outside any wait worth
 spending here, which is the case -TransportRetryCount 0 exists for.
 
 <a id="4213a0b3-0176"></a>
 
-## test/modules/Test.Ssh.psm1: Invoke-GuestSsh
+## framework/runner/modules/Test.Ssh.psm1: Invoke-GuestSsh
 
 Process exit does not imply pipe EOF, and process-tree cleanup can
 block inside the runtime. The shared helper bounds both independently.
@@ -6438,7 +6445,7 @@ as the second, kernel-level path to the same verdict.
 
 <a id="4213a0b3-0177"></a>
 
-## test/modules/Test.Ssh.psm1: Invoke-GuestSsh
+## framework/runner/modules/Test.Ssh.psm1: Invoke-GuestSsh
 
 No exit marker. The supervisor announces itself before it streams
 anything, so a start or attach line with no exit line means the session
@@ -6457,7 +6464,7 @@ catches a silent 255 can then never fire at all.
 
 <a id="4213a0b3-0178"></a>
 
-## test/modules/Test.Ssh.psm1: Resolve-GuestDiagnosticAddress
+## framework/runner/modules/Test.Ssh.psm1: Resolve-GuestDiagnosticAddress
 
 The portable rung, and the one that works on every host: ask the driver to
 warm the host's neighbor cache, then re-run the ordinary lookup. Every
@@ -6471,7 +6478,7 @@ second-chance probe built on top of this could never recover anything.
 
 <a id="4213a0b3-0179"></a>
 
-## test/modules/Test.Ssh.psm1: Wait-YurunaServiceVMDaemon
+## framework/runner/modules/Test.Ssh.psm1: Wait-YurunaServiceVMDaemon
 
 An empty answer is not a discovery that the guest has no address. The
 wait keeps probing the last address it held -- including the one the
@@ -6487,12 +6494,12 @@ the one in hand.
 
 <a id="testmodulesteststart-guestospsm1-start-guestos-dispatcher"></a>
 
-## test/modules/Test.GuestStartup.psm1: Invoke-GuestOSSequence dispatcher
+## framework/runner/modules/Test.GuestStartup.psm1: Invoke-GuestOSSequence dispatcher
 
 Generic dispatcher that runs a caller-supplied list of sequence names
 via Invoke-SequenceByName -- one entry point regardless of the guest
 OS, in place of per-OS Test-Start.guest.*.ps1 extension scripts. The
-cycle planner derives the list from project/test/test.runner.yml
+cycle planner derives the list from data/work/project/test/test.runner.yml
 and the guest prerequisites of each sequence.
 
 Naming convention (by design):
@@ -6510,7 +6517,7 @@ filename = "Test.<cmdlet>".
 
 <a id="testmodulesteststart-guestospsm1-start-guestos"></a>
 
-## test/modules/Test.GuestStartup.psm1: Invoke-GuestOSSequence
+## framework/runner/modules/Test.GuestStartup.psm1: Invoke-GuestOSSequence
 
 Planner-cascaded variable overrides (Test.SequencePlanner ->
 Invoke-Sequence). Forwarded to each Invoke-SequenceByName call
@@ -6524,7 +6531,7 @@ downstream Invoke-Sequence expansion loop.
 
 <a id="4213a0b3-017c"></a>
 
-## test/modules/Test.Status.psm1: Reset-StatusDocumentForCycleStart
+## framework/runner/modules/Test.Status.psm1: Reset-StatusDocumentForCycleStart
 
 Prior status.json is unparseable -- preserve the corrupt
 copy under a timestamped name so an operator (or remediator)
@@ -6538,7 +6545,7 @@ history entry.
 
 <a id="4213a0b3-017d"></a>
 
-## test/modules/Test.Status.psm1: New-CycleHistoryEntry
+## framework/runner/modules/Test.Status.psm1: New-CycleHistoryEntry
 
 Per-sequence rollup, parallel to guestSummary. The dashboard's Recent
 cycles table renders one button per sequence (the test.runner.yml
@@ -6553,7 +6560,7 @@ links to the cycle folder so every guest subfolder stays reachable.
 
 <a id="4213a0b3-017e"></a>
 
-## test/modules/Test.Status.psm1: New-CycleHistoryEntry
+## framework/runner/modules/Test.Status.psm1: New-CycleHistoryEntry
 
 History entries carry their OWN gitCommits snapshot so a row
 written months ago still links to the right framework + project
@@ -6570,7 +6577,7 @@ ISO timestamps.
 
 <a id="4213a0b3-017f"></a>
 
-## test/modules/Test.Status.psm1: Write-StatusJson
+## framework/runner/modules/Test.Status.psm1: Write-StatusJson
 
 Per-writer unique temp name: the runner and the host service
 process both flush status.json, so a shared fixed "$File.tmp"
@@ -6586,7 +6593,7 @@ shape; -Depth 10 matches the document nesting.
 
 <a id="4213a0b3-0180"></a>
 
-## test/modules/Test.Status.psm1: Nested-cycle support
+## framework/runner/modules/Test.Status.psm1: Nested-cycle support
 
 A Debug-TestSequence run either OWNS status.json (standalone, or the outermost
 orchestration) or runs NESTED inside another run's process tree -- a
@@ -6615,7 +6622,7 @@ fields.
 
 <a id="4213a0b3-0181"></a>
 
-## test/modules/Test.Status.psm1: Get-CycleContext
+## framework/runner/modules/Test.Status.psm1: Get-CycleContext
 
 cycleStartTimeUtc is published as text and comes back as a [DateTime]:
 the JSON reader promotes anything ISO-8601-shaped. Casting that
@@ -6628,7 +6635,7 @@ coercion happens, so callers keep receiving the string they published.
 
 <a id="4213a0b3-0182"></a>
 
-## test/modules/Test.Tesseract.psm1: Invoke-TesseractOcr
+## framework/runner/modules/Test.Tesseract.psm1: Invoke-TesseractOcr
 
 --psm 6 is load-bearing: every neighboring page-segmentation mode
 silently drops text on terminal screenshots. Full mode-by-mode
@@ -6649,7 +6656,7 @@ it under EAP=Stop).
 
 <a id="4213a0b3-0183"></a>
 
-## test/modules/Test.Transport.psm1: Send-TextVnc
+## framework/runner/modules/Test.Transport.psm1: Send-TextVnc
 
 Empirically, UTM's QEMU VNC does NOT auto-shift from the keysym
 alone (e.g. `asterisk` arrives as `8`, `bar` arrives as `\`), so we
@@ -6662,7 +6669,7 @@ Hoisted out of the try so the finally can always name $shiftSym.
 
 <a id="4213a0b3-0184"></a>
 
-## test/modules/Test.Transport.psm1: Send-TextVnc
+## framework/runner/modules/Test.Transport.psm1: Send-TextVnc
 
 Let go of whatever was still down. Reached when the loop is torn
 down between a key's press and its release -- a mid-send transport
@@ -6675,7 +6682,7 @@ already reported above -- as the one the caller sees.
 
 <a id="4213a0b3-0185"></a>
 
-## test/modules/Test.Transport.psm1: libvirt KVM keystroke transport: virsh send-key
+## framework/runner/modules/Test.Transport.psm1: libvirt KVM keystroke transport: virsh send-key
 
 VNC (Connect-Vnc + Send-TextVnc, the path UTM uses) does not work here.
 Empirically, libvirt-managed QEMU on Ubuntu 24.04 accepts our TCP connect
@@ -6697,7 +6704,7 @@ paths use KVM-Char / KVM-Named. These maps live in Test.KeyCodeRegistry.
 
 <a id="4213a0b3-0186"></a>
 
-## test/modules/Test.Transport.psm1: Send-KeyKvm
+## framework/runner/modules/Test.Transport.psm1: Send-KeyKvm
 
 Chord map first (KVM-Chord), then the named map (KVM-Named). Anything in
 neither passes through verbatim so a sequence can write KEY_LEFTMETA,
@@ -6710,7 +6717,7 @@ into one unrecognized argument.
 
 <a id="4213a0b3-0187"></a>
 
-## test/modules/Test.Transport.psm1: Send-TextHyperV
+## framework/runner/modules/Test.Transport.psm1: Send-TextHyperV
 
 Post-batch settle: linear in char count up to a ceiling. The
 PS/2 controller drains asynchronously, so without a wait the
@@ -6724,7 +6731,7 @@ buffer is faster).
 
 <a id="4213a0b3-0188"></a>
 
-## test/modules/Test.Transport.psm1: Send-TextUtm
+## framework/runner/modules/Test.Transport.psm1: Send-TextUtm
 
 Opt-in shell-side decoding. When set AND Text contains chars
 that need Shift after the keypad remap (uppercase letters and
@@ -6739,7 +6746,7 @@ NOT pass this switch.
 
 <a id="testmodulestestvmutilitypsm1-testyurunadirpsm1-owns-envyuruna_runtime_dir--initialize-yurunaruntimedir"></a>
 
-## test/modules/Test.VMUtility.psm1: Test.YurunaDirectory.psm1 owns $env:YURUNA_RUNTIME_DIR + Initialize-YurunaRuntimeDir;
+## framework/runner/modules/Test.VMUtility.psm1: Runtime directory and module scope
 
 Test.YurunaDirectory.psm1 owns $env:YURUNA_RUNTIME_DIR + Initialize-YurunaRuntimeDir;
 import here so Get-PortMapStatePath can resolve the state file even when
@@ -6752,7 +6759,7 @@ YurunaRuntimeDir is not recognized".
 
 <a id="4213a0b3-018a"></a>
 
-## test/modules/Test.VMUtility.psm1: Releasing a lease is an optimization and can always miss; the BOUND is what
+## framework/runner/modules/Test.VMUtility.psm1: Lease release and address limits
 
 Releasing a lease is an optimization and can always miss; the BOUND is what
 decides whether a long lease is survivable. The bound says a guest asks for a
@@ -6766,7 +6773,7 @@ faked by a correct-looking setting.
 
 <a id="4213a0b3-018b"></a>
 
-## test/modules/Test.VMUtility.psm1: Remove-GuestVMQuietly
+## framework/runner/modules/Test.VMUtility.psm1: Remove-GuestVMQuietly
 
 Read the address BEFORE the release: a guest that has just handed its
 lease back no longer has one to report, so asking afterwards would
@@ -6784,7 +6791,7 @@ that DO know the lifelong identity should pass it as -Identity.
 
 <a id="4213a0b3-018c"></a>
 
-## test/modules/Test.VMUtility.psm1: Update-StashServiceMarkerAddress
+## framework/runner/modules/Test.VMUtility.psm1: Update-StashServiceMarkerAddress
 
 A candidate address has to be PROVEN before it is advertised. For the
 first seconds of a freshly built VM's life the guest has not completed
@@ -6803,7 +6810,7 @@ up within seconds of its lease being issued.
 
 <a id="4213a0b3-018d"></a>
 
-## test/modules/Test.VMUtility.psm1: Update-StashServiceMarkerAddress
+## framework/runner/modules/Test.VMUtility.psm1: Update-StashServiceMarkerAddress
 
 Only 'offsegment' refuses. 'unknown' (no route resolved, no mask
 available) proves nothing and must not withdraw a working service, and
@@ -6817,7 +6824,7 @@ withholding it two lines later, describes an outcome that never happens.
 
 <a id="4213a0b3-018e"></a>
 
-## test/modules/Test.VMUtility.psm1: Update-StashServiceMarkerAddress
+## framework/runner/modules/Test.VMUtility.psm1: Update-StashServiceMarkerAddress
 
 Said once per time the host ENTERS this state, not once per refresh.
 A stash on a hypervisor-private network is in this branch on every
@@ -6833,7 +6840,7 @@ steady state after it is not.
 
 <a id="4213a0b3-018f"></a>
 
-## test/modules/Test.VMUtility.psm1: Update-StashServiceMarkerAddress
+## framework/runner/modules/Test.VMUtility.psm1: Update-StashServiceMarkerAddress
 
 Said HERE, where the address really is about to be published, and only
 about a publication that really happens -- the off-segment branch above
@@ -6848,7 +6855,7 @@ this was said when it was first published and nothing has changed since.
 
 <a id="4213a0b3-0190"></a>
 
-## test/modules/Test.VMUtility.psm1: Wait-YurunaServiceVMEndpoint
+## framework/runner/modules/Test.VMUtility.psm1: Wait-YurunaServiceVMEndpoint
 
 Not bound yet. Extend ONLY on evidence the guest is still
 working: cloud-init `running` or `not started` permits an extension,
@@ -6865,7 +6872,7 @@ its port in the seconds after cloud-init finishes.
 
 <a id="4213a0b3-0191"></a>
 
-## test/modules/Test.WarmResume.psm1: A checkpoint names the step that FAILED, and resuming there replays it against
+## framework/runner/modules/Test.WarmResume.psm1: A checkpoint names the step that FAILED, and resuming there replays it against
 
 A checkpoint names the step that FAILED, and resuming there replays it against
 a guest that step may already have half-changed: an install that unpacked
@@ -6887,7 +6894,7 @@ check declines warm resume instead of replaying onto the failed attempt's residu
 
 <a id="4213a0b3-0192"></a>
 
-## test/modules/Test.WarmResume.psm1: Replay safety
+## framework/runner/modules/Test.WarmResume.psm1: Replay safety
 
 Replaying the failed step in place puts a second run on top of whatever the
 first one left: a fetched script installed packages and initialized tool
@@ -6908,7 +6915,7 @@ unsafe: for a guard, "I could not tell" falls on the same side as "unsafe".
 
 <a id="testmodulestestyurunadirpsm1-get-yurunahostid"></a>
 
-## test/modules/Test.YurunaDirectory.psm1: Get-YurunaHostID
+## framework/runner/modules/Test.YurunaDirectory.psm1: Get-YurunaHostID
 
 Atomic first-write, shared with Get-PerformanceHostID on this same host.uuid: two
 processes hitting first-use at once would each generate a DIFFERENT id, so a
@@ -6925,7 +6932,7 @@ re-generate as a different one.
 
 <a id="4213a0b3-0194"></a>
 
-## guest/amazon.linux.2023: n8n and OpenClaw need no command-exposure step
+## framework/guest/amazon.linux.2023: n8n and OpenClaw need no command-exposure step
 
 The Ubuntu n8n and OpenClaw bodies end with an `Expose installed commands`
 step. Ubuntu installs Node.js through nvm, which keeps every version under
@@ -6946,7 +6953,7 @@ it would sit points here.
 
 <a id="4213a0b3-0195"></a>
 
-## automation/Get-SystemDiagnostic.ps1: Project-tree walks behind a deadline
+## framework/automation/Get-SystemDiagnostic.ps1: Project-tree walks behind a deadline
 
 Recursive project-tree walks can wedge for minutes on a huge or network-mounted
 checkout. Run each behind Invoke-WithDeadline so a slow walk degrades to a
@@ -6965,7 +6972,7 @@ stdout/transcript.
 
 <a id="4213a0b3-0196"></a>
 
-## automation/Get-SystemDiagnostic.ps1: Matching a Hyper-V management vNIC by MAC
+## framework/automation/Get-SystemDiagnostic.ps1: Matching a Hyper-V management vNIC by MAC
 
 The address is resolved by MAC because the vNIC's alias is not a
 reliable key. The alias lookup stays as a fallback for the case where
@@ -6986,17 +6993,16 @@ narrowings the code applies exist one per consequence:
 
 <a id="4213a0b3-0197"></a>
 
-## automation/Get-SystemDiagnostic.ps1: PATH alone under-reports tesseract and qemu-img
+## framework/automation/Get-SystemDiagnostic.ps1: PATH alone under-reports tesseract and qemu-img
 
 PATH alone under-reports tesseract. The OCR engine resolves tesseract by
 falling back to the platform's standard install directories when it is
 missing from PATH, so a PATH-only probe prints "(not installed)" for a
 host whose OCR is running fine -- and this report is read while triaging
 OCR failures, exactly where that disagreement sends the reader after a
-missing binary that is not missing. The directories the probe checks mirror
-`Find-Tesseract` in `test/modules/Test.Tesseract.psm1` literal for literal;
-they have to stay the same set, or the report resumes disagreeing with
-the resolver it is describing.
+missing binary that is not missing. The probe must use exactly the same directories
+as `Find-Tesseract` in `framework/runner/modules/Test.Tesseract.psm1`. Otherwise, the
+report can disagree with the resolver.
 
 PATH alone under-reports qemu-img on Windows, the same way it does for
 tesseract: the QEMU installer does not register itself on PATH, so a host
@@ -7005,19 +7011,21 @@ this report is read while triaging image preparation, exactly where that
 disagreement sends the reader after a binary that is not missing. PATH
 order alone also picks the wrong copy there: another package's qemu-img on
 PATH (typically the Cloudbase 2.3.0 port) would be reported, and run,
-ahead of the current one in Program Files. The probe ranks the same
-candidates `Resolve-QemuImgCommand` in `host/modules/Yuruna.Image.psm1`
-ranks -- the installer's directories literal for literal, then every copy
-on PATH, newest version wins -- and prints the chosen path beside its
-version, plus the copy the bare name resolves to when that is a different
-one. They have to stay the same set and the same rule, or the report
+ahead of the current one in Program Files.
+
+The probe uses the same selection rule as `Resolve-QemuImgCommand` in
+`framework/host/modules/Yuruna.Image.psm1`. It examines the installer directories
+first and then each copy on PATH. It shows the path and version of the newest copy.
+If the command name alone selects a different copy, the probe also shows that path.
+
+They have to stay the same set and the same rule, or the report
 resumes disagreeing with the resolver it is describing. There are no
 non-Windows candidates beyond what the name resolves to, because the
 resolver has none either.
 
 <a id="4213a0b3-0198"></a>
 
-## automation/Get-SystemDiagnostic.ps1: A blocked package manager is found by its file descriptor
+## framework/automation/Get-SystemDiagnostic.ps1: A blocked package manager is found by its file descriptor
 
 A package manager blocked at end-of-transaction looks healthy in
 every aggregate view in the report (top-N shows it idle, ss shows no
@@ -7038,7 +7046,7 @@ is why they are reached by descent rather than by name.
 
 <a id="4213a0b3-0199"></a>
 
-## automation/Get-SystemDiagnostic.ps1: Neighbor state and forwarding database beside the lease table
+## framework/automation/Get-SystemDiagnostic.ps1: Neighbor state and forwarding database beside the lease table
 
 An address a caller dialed can be one the guest has already left: the
 kernel keeps the old entry under the same MAC until it ages out, so a
@@ -7053,7 +7061,7 @@ beside the lease table a reader correlates them against.
 
 <a id="4213a0b3-019a"></a>
 
-## automation/Get-SystemDiagnostic.ps1: Listing pod images through kubectl jsonpath
+## framework/automation/Get-SystemDiagnostic.ps1: Listing pod images through kubectl jsonpath
 
 The invocation and the transformation are separate statements
 on purpose. Written as one backtick-continued pipeline, the
@@ -7132,7 +7140,7 @@ builders those start in turn.
 ## install/Invoke-YurunaSetup.ps1: Run log
 
 Every question asked, every answer taken and every message printed also lands
-in `test/status/log/setup.<yyyy.MM.dd.HH.mm>.log`. A setup run is long, mostly
+in `data/log/setup.<yyyy.MM.dd.HH.mm>.log`. A setup run is long, mostly
 unattended in the middle, and the interesting part is usually gone from the
 scrollback by the time anyone looks -- so the record outlives the console.
 
@@ -7515,39 +7523,42 @@ dropping when the proxy came up and the storage it was built against stands.
 
 ## install/ubuntu.kvm.sh: PowerShell floor repair
 
-The interpreter every later step runs on, moved to the newest release its own
-source offers and then checked against the floor in
-automation/Yuruna.Requirement.yml. The install region only fires when `pwsh`
-is ABSENT, and presence is not the question a floor asks: a pwsh installed
-once would otherwise answer the name for the life of the machine at whatever
-version it was. So a Microsoft repository package joins the apt list (unless
-the operator holds it or apt cannot install the candidate a source offers),
-and when apt leaves it older than GitHub's latest release it moves through apt
-from the release's .deb or Microsoft's 24.04 suite; a snap is refreshed
-through snapd, and a tarball copy older than GitHub's latest release is
-replaced, never downgraded. GitHub's latest is followed with no version-line
-bound, a new minor line included. An apt pin does not stop the release's
-.deb; only apt-mark hold does. A package whose files under
-/opt/microsoft/powershell/7 dpkg -V finds changed or missing goes through apt
-from a release .deb -- the newest release's when the package is behind it,
-otherwise the one for the version pwsh answers -- so dpkg and the files agree
-again; a held one becomes an issue naming `sudo apt-mark unhold powershell`.
-Only that tree counts: dpkg -V also lists as missing a file dpkg's own
-path-exclude setting kept out, such as the manual page on a minimized Ubuntu
-install, and a reinstall leaves it out again, so counting it would reinstall
-the package and report it on every run. The floor
-repair then runs as the fallback for a copy still below the floor, including
-one from a source this installer does not manage -- a package left by another
-tool, a hand-unpacked tarball elsewhere -- which the closing report names.
-PowerShell is the one floor-checked tool here whose sources lead the Ubuntu
-archive, so it is the one the installer can actually raise past it.
+All subsequent steps use PowerShell. The installation step runs only if `pwsh` is
+missing. An installed version can be too old. Thus, the installer updates PowerShell
+from its source and compares the version with the minimum in
+`framework/automation/Yuruna.Requirement.yml`.
+
+The installer adds the Microsoft package to the apt list unless the operator holds it
+or apt cannot install the candidate. If apt leaves an older version, it uses the
+release `.deb` from GitHub or the Microsoft 24.04 suite. A version pin in apt permits
+the release `.deb`. Only `apt-mark hold` prevents this replacement.
+
+For a snap, the installer requests an update through snapd. It replaces a tarball
+only if the GitHub release is newer. The installer follows the latest GitHub release
+even if the minor version changes.
+
+The installer uses `dpkg -V` to find missing or changed files in
+`/opt/microsoft/powershell/7`. If a file differs, apt reinstalls the package from a
+release `.deb`. For an older package, apt uses the latest release. For other packages,
+it uses the version that `pwsh` reports. For a held package, the report gives the
+command `sudo apt-mark unhold powershell`.
+
+The installer ignores other directories because `dpkg -V` can report files that
+`path-exclude` intentionally omits. For example, a minimal Ubuntu installation can
+omit the manual page. A reinstall also omits this page. A test for this file would
+cause a reinstall on each run.
+
+If the version is still below the minimum, the installer attempts a repair. This also
+applies to copies from other tools and manually extracted archives. The report
+identifies these sources. Of the tools with a minimum version, only PowerShell has
+sources newer than the Ubuntu archive.
 
 Placed after the checkout rather than beside the install: the floor lives in
 the repo, which does not exist yet where pwsh is installed.
 
 <a id="4213a0b3-01b2"></a>
 
-## automation/Get-SystemDiagnostic.ps1: One df snapshot, and the one-element array that must stay an array
+## framework/automation/Get-SystemDiagnostic.ps1: One df snapshot, and the one-element array that must stay an array
 
 One df snapshot serves both the rendered table and the >=90%-full
 parse: invoking df twice would compare a figure the reader never sees
@@ -7562,7 +7573,7 @@ to an array so both branches splat as arguments.
 
 <a id="4213a0b3-01b3"></a>
 
-## automation/Get-SystemDiagnostic.ps1: DHCP wire capture readiness
+## framework/automation/Get-SystemDiagnostic.ps1: DHCP wire capture readiness
 
 tcpdump opens a bridge only while it holds CAP_NET_RAW, and that grant is
 a property of the binary rather than of the account: a package upgrade

@@ -1,9 +1,9 @@
 #!/bin/bash
-# Version: 2026.12.14
+# Version: 2026.12.18
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42f9c4ac-c6ad-4def-81e6-8822c5a6abdb
-# Yuruna macOS UTM bootstrap installer.
+# Install Yuruna on a macOS host with UTM.
 # See https://yuruna.link/429fb30b
 # One-liner: /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/macos.utm.sh)"
 
@@ -24,14 +24,18 @@ done
 YURUNA_DIR="${YURUNA_DIR:-$HOME/git/yuruna}"
 
 # --- REGION: Unattended mode
-# --unattended is the host update's install phase on a host that already runs
-# the framework: no prompt, no standard input, no git command, nothing stopped
-# or quit (UTM included), no status folder or recovery capsule touched, no
-# baseline reset, no host configuration, and elevation that must already be
-# there. The step that runs it reads the marker below before it starts this
-# file, because an older copy ignores the switch and would run an attended
-# install. --request-id and --attempt go into the installation result, which the step
-# matches to its own attempt.
+# For an update of a macOS host, the controller uses --unattended.
+# The host must have a Yuruna checkout, PowerShell, Homebrew, UTM, the
+# Command Line Tools and permission to use sudo without a password.
+# If a runner is active, the installer stops.
+# The installer reads no standard input and shows no prompts.
+# It runs no Git commands and stops no services, VMs or UTM.
+# It keeps the status directory, recovery capsule, baseline and host settings.
+#
+# Before the controller starts the installer, it reads the protocol marker.
+# A previous installer can ignore --unattended and show prompts.
+# The installer records --request-id and --attempt in the result.
+# The controller uses these values to identify the installation attempt.
 # shellcheck disable=SC2034 # read from this file's text by the install step
 YURUNA_UNATTENDED_PROTOCOL_VERSION=1
 YURUNA_UNATTENDED=0
@@ -53,11 +57,15 @@ done
 if (( YURUNA_UNATTENDED )); then exec </dev/null; fi
 
 # --- REGION: All-users mode
-# --all-users (or YURUNA_ALL_USERS=1) writes every machine-wide link, as an
-# administrator preparing a Mac for every account wants. Without it a link is
-# written only where no login shell would find the tool otherwise.
-# `bash -c "$(curl ...)" --all-users` hands the switch over as $0, so $0 is
-# read too. An unattended run ignores the switch: the host update runs every step.
+# For an attended installation, the installer uses sudo for the host
+# settings. With --all-users or YURUNA_ALL_USERS=1, it makes the links
+# for all accounts. Without this option, it makes the link for utmctl
+# only if a new login shell cannot find the same tool on its path.
+#
+# With `bash -c "$(curl ...)" --all-users`, the option is in $0.
+# The installer also reads $0 to find this option.
+# With --unattended, the installer ignores --all-users and makes the links
+# for all accounts.
 [[ "${YURUNA_ALL_USERS:-0}" == 1 ]] && YURUNA_ALL_USERS=1 || YURUNA_ALL_USERS=0
 [[ "${0:-}" == --all-users ]] && YURUNA_ALL_USERS=1
 for _yuruna_arg in "$@"; do
@@ -115,9 +123,9 @@ sudo_notice() {
   printf '  | %-61s |\n' 'If prompted, enter your login password on this machine.'
   printf '%s\033[0m\n\n' "$border"
 }
-yuruna_sudo_prompt() { printf '\033[33m[sudo] Administrator rights are needed to %s. Login password for %%u on this machine: \033[0m' "$1"; }
+yuruna_sudo_prompt() { printf '\033[33m[sudo] Administrator rights are necessary to %s. Enter the login password for %%u on this machine.\nPassword: \033[0m' "$1"; }
 # sudo uses this prompt when its caller does not supply -p.
-SUDO_PROMPT="$(yuruna_sudo_prompt 'run the step in progress')"
+SUDO_PROMPT="$(yuruna_sudo_prompt 'run this step')"
 export SUDO_PROMPT
 
 # A failure whose cause the installation result names with a token of its own.
@@ -196,8 +204,8 @@ yuruna_repair_dispatch() {
   [[ "$(uname -s)" == "Darwin" ]] || die "Repair only supports macOS."
   [[ $EUID -ne 0 ]] || die "Do not run repair as root. It calls sudo itself when an operation needs elevation."
 
-  local entry="$YURUNA_DIR/test/lab/Invoke-HostRepair.ps1"
-  local version_file="$YURUNA_DIR/test/host-repair.protocol-version"
+  local entry="$YURUNA_DIR/operate/lab/Invoke-HostRepair.ps1"
+  local version_file="$YURUNA_DIR/framework/runner/host-repair.protocol-version"
   [[ -d "$YURUNA_DIR" ]] || die "Repair target not found: $YURUNA_DIR is not an existing Yuruna checkout. Run the installer without --repair first."
   [[ -f "$version_file" ]] || die "Repair protocol declaration not found: $version_file. This checkout predates host repair; run the installer without --repair to update it first."
   local installed_version
@@ -501,7 +509,7 @@ pid_file_owner_ok() {
 # A runner of this checkout is alive: its pid file names a live owner, or a
 # PowerShell process runs one of its scripts.
 yuruna_runner_alive() {
-  local runtime_dir="${YURUNA_RUNTIME_DIR:-$YURUNA_DIR/test/status/runtime}" pidname raw pat p pcomm
+  local runtime_dir="${YURUNA_RUNTIME_DIR:-$YURUNA_DIR/data/runtime}" pidname raw pat p pcomm
   local -a patterns=("Start-TestRunner.ps1" "Invoke-InnerRunner.ps1" "Debug-TestSequence.ps1")
   for pidname in runner.pid inner.pid; do
     [[ -f "$runtime_dir/$pidname" ]] || continue
@@ -537,7 +545,7 @@ yuruna_brew_candidates() {
 # check, and the installer stops nothing.
 if (( YURUNA_UNATTENDED )); then
   log "  mode   : unattended (request ${YURUNA_REQUEST_ID:-<none>}, attempt ${YURUNA_REQUEST_ATTEMPT:-<none>})"
-  if [[ ! -d "$YURUNA_DIR/.git" || ! -f "$YURUNA_DIR/test/Start-TestRunner.ps1" ]] || ! yuruna_resolve_pwsh >/dev/null; then
+  if [[ ! -d "$YURUNA_DIR/.git" || ! -f "$YURUNA_DIR/operate/Start-TestRunner.ps1" ]] || ! yuruna_resolve_pwsh >/dev/null; then
     refuse not_provisioned "No framework checkout with PowerShell at $YURUNA_DIR; an unattended run only updates a host that already runs the framework."
   fi
   if ! xcode-select -p >/dev/null 2>&1; then
@@ -648,7 +656,7 @@ utmctl_on_login_path() {
 # and it needs root for the settings a cycle cannot start without.
 collect_required_steps() {
   local prefix owner
-  yuruna_require_step "host settings: display sleep, screen lock, power management and network time (host/macos.utm/Enable-TestAutomation.ps1)"
+  yuruna_require_step "host settings: display sleep, screen lock, power management and network time (framework/host/macos.utm/Enable-TestAutomation.ps1)"
   if [[ ! -x /opt/homebrew/bin/brew && ! -x /usr/local/bin/brew ]]; then
     yuruna_require_step "Homebrew: install it into /opt/homebrew"
   else
@@ -675,7 +683,7 @@ else
     yuruna_require_step "All users (--all-users): write every machine-wide link"
   fi
   sudo_notice "${YURUNA_REQUIRED_STEPS[@]}"
-  sudo -v -p "$(yuruna_sudo_prompt 'make the changes listed above')" || die "sudo did not authorize this run; the steps listed above need root."
+  sudo -v -p "$(yuruna_sudo_prompt 'make the changes shown above')" || die "sudo did not authorize this run; the steps listed above need root."
   YURUNA_SUDO_HELD=1
   export YURUNA_SUDO_PRIMED=1
   ( while true; do sudo -n true 2>/dev/null || true; sleep 30; kill -0 "$$" 2>/dev/null || exit; done ) </dev/null >/dev/null 2>&1 &
@@ -876,7 +884,7 @@ function Invoke-YurunaInstallerState {
     $comparison = if ($IsLinux) { [StringComparison]::Ordinal } else { [StringComparison]::OrdinalIgnoreCase }
     $repo = [IO.Path]::GetFullPath($RepoRoot).TrimEnd('/', '\')
     $defaultConfig = Join-Path $repo 'config/current/test.config.yml'
-    $legacyConfig = Join-Path $repo 'test/test.config.yml'
+    $legacyConfig = Join-Path $repo 'operate/test.config.yml'
     $canonicalPath = {
         param([string]$Path)
         try {
@@ -921,7 +929,7 @@ function Invoke-YurunaInstallerState {
         }
     }
     $runtimeExplicit = -not [string]::IsNullOrEmpty($RuntimeDir) -or -not [string]::IsNullOrEmpty($env:YURUNA_RUNTIME_DIR)
-    if (-not $RuntimeDir) { $RuntimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR } else { Join-Path $repo 'test/status/runtime' } }
+    if (-not $RuntimeDir) { $RuntimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR } else { Join-Path $repo 'data/runtime' } }
     $runtime = [IO.Path]::GetFullPath($RuntimeDir).TrimEnd('/', '\')
     $snapshot = [IO.Path]::GetFullPath($SnapshotPath)
     foreach ($served in @($repo, $runtime)) {
@@ -946,7 +954,7 @@ function Invoke-YurunaInstallerState {
         if ($Launch -isnot [Collections.IDictionary] -or $Launch.schemaVersion -ne 1 -or $Launch.runnerProtocolVersion -ne 1) {
             throw 'Installer launch record has an unsupported schema or runner protocol.'
         }
-        $scriptPath = Join-Path $repo 'test/Start-TestRunner.ps1'
+        $scriptPath = Join-Path $repo 'operate/Start-TestRunner.ps1'
         if (-not [string]::Equals([IO.Path]::GetFullPath([string]$Launch.scriptPath), $scriptPath, $comparison) -or
             -not [string]::Equals([IO.Path]::GetFullPath([string]$Launch.repoRoot).TrimEnd('/', '\'), $repo, $comparison)) {
             throw 'Installer launch record belongs to another checkout.'
@@ -1195,7 +1203,7 @@ canonical_installer_config_path() {
 }
 
 installer_test_config_path() {
-  local legacy="$YURUNA_DIR/test/test.config.yml" config="$YURUNA_DIR/config/current/test.config.yml"
+  local legacy="$YURUNA_DIR/operate/test.config.yml" config="$YURUNA_DIR/config/current/test.config.yml"
   local override="${YURUNA_CONFIG_PATH:-}" candidate canonical_legacy
   if [[ -z "$override" ]]; then printf '%s\n' "$config"; return 0; fi
   if candidate="$(canonical_installer_config_path "$override")" &&
@@ -1221,7 +1229,7 @@ capture_installer_state() {
     invoke_yuruna_installer_state Capture || die "Cannot capture existing runner/configuration; installer stopped before stopping processes. Recovery directory: $YURUNA_INSTALLER_STATE_DIR"
   else
     # Without PowerShell, preserve the default only when no launch evidence exists.
-    if [[ -f "${YURUNA_RUNTIME_DIR:-$YURUNA_DIR/test/status/runtime}/runner.pid" ]] || \
+    if [[ -f "${YURUNA_RUNTIME_DIR:-$YURUNA_DIR/data/runtime}/runner.pid" ]] || \
        compgen -G "$HOME/.yuruna/host-repair/runner-launch.*.record*" >/dev/null || \
        compgen -G "$HOME/.yuruna/host-refresh/runner-launch.*.record*" >/dev/null; then
       die "PowerShell is required to validate the existing runner launch record before upgrade."
@@ -1253,14 +1261,14 @@ restore_installer_state() {
     fi
   elif [[ -f "$YURUNA_INSTALLER_STATE_DIR/state.json" ]]; then
     invoke_yuruna_installer_state Restore || die "Cannot verify restored configuration and launch options; setup stopped. Recovery snapshot: $YURUNA_INSTALLER_STATE_DIR/state.json"
-    log "Recorded runner options retained. To explicitly start this runner after setup, run: pwsh '$YURUNA_DIR/test/lab/Start-CapturedRunner.ps1' -SnapshotPath '$YURUNA_INSTALLER_STATE_DIR/state.json'"
+    log "Recorded runner options retained. To explicitly start this runner after setup, run: pwsh '$YURUNA_DIR/operate/lab/Start-CapturedRunner.ps1' -SnapshotPath '$YURUNA_INSTALLER_STATE_DIR/state.json'"
   fi
 }
 
 # --- REGION: https://yuruna.link/429fb30b-000a
 # Stop Yuruna processes before renaming the checkout. UTM and the cache VM are handled separately.
 stop_yuruna_processes() {
-  local runtime_dir="${YURUNA_RUNTIME_DIR:-$YURUNA_DIR/test/status/runtime}"
+  local runtime_dir="${YURUNA_RUNTIME_DIR:-$YURUNA_DIR/data/runtime}"
   local -a target_pids=()
   local pid
 
@@ -1415,7 +1423,7 @@ yuruna_utmctl_status() {
 }
 
 is_service_vm_running() {
-  local state_file="$YURUNA_DIR/test/status/runtime/yuruna-caching-proxy-service.yml"
+  local state_file="$YURUNA_DIR/data/runtime/yuruna-caching-proxy-service.yml"
   if [[ -f "$state_file" ]] && command -v nc >/dev/null 2>&1; then
     local cache_ip
     cache_ip=$(grep -E '^ipAddress:' "$state_file" 2>/dev/null | head -1 \
@@ -1498,7 +1506,7 @@ elif is_service_vm_running; then
   warn "  every running service VM -- guests that consume the caching proxy, the stash"
   warn "  service or the pool control service then fail -- and it would also let the orphaned-bundle"
   warn "  sweep delete the cache VM's multi-GB squid spool. To upgrade UTM later: stop"
-  warn "  the services (pwsh test/service/Stop-CacheVM.ps1, test/service/Stop-StashVM.ps1)"
+  warn "  the services (pwsh operate/service/Stop-CacheVM.ps1, operate/service/Stop-StashVM.ps1)"
   warn "  or quit UTM manually, then re-run this installer."
   PRESERVE_SERVICE_VM=1
 fi
@@ -1746,11 +1754,12 @@ command -v utmctl >/dev/null 2>&1 || die "$UTMCTL_LINK exists, but 'utmctl' stil
    PATH seen by this run: $PATH"
 
 # --- REGION: PowerShell modules
-# The pinned version and the SHA-512 the gallery publishes for its package
-# (PackageHash, base64): the bytes are checked before anything is unpacked.
-# The same pin lives in test/modules/Test.HostGit.psm1, which installs it on a
-# host set up without this script, and in the other host installers;
-# Test.HostGitInstall keeps every copy equal.
+# Before the installer installs the pinned gallery package, it makes sure that
+# the SHA-512 of the package agrees with the pin. The gallery gives this value
+# as PackageHash in base64.
+# The other host installers and framework/runner/modules/Test.HostGit.psm1 use
+# the same pin. The module can install the package without this script.
+# Test.HostGitInstall compares all copies of the pin.
 # See https://yuruna.link/429fb30b-0016
 POWERSHELL_YAML_VERSION="0.4.12"
 POWERSHELL_YAML_SHA512="Vc5DLyw7hLsCL6yFlSvzsdUUWmgfqoM35XmRavtKOz37GHBg3p+vWxaO/9wS8MbptzWspdUBcVRGSqAdlJmtUg=="
@@ -1803,7 +1812,7 @@ YURUNA_MODULE_VERSION="$POWERSHELL_YAML_VERSION" YURUNA_MODULE_SHA512="$POWERSHE
 
 # --- REGION: Preserve checkout state
 # See https://yuruna.link/429fb30b-0012
-TEST_STATUS_SUBDIRS=(runtime perf log extension captures ssh)
+TEST_STATUS_SUBDIRS=(runtime perf log extension captures ssh image vms lab-storage work)
 CONFIG_STORE_SUBDIRS=(config/current config/previous vault/current vault/previous)
 
 # --- REGION: Tolerate a v / no-v tag mismatch
@@ -1856,10 +1865,10 @@ unique_backup_path() {
 # See https://yuruna.link/429fb30b-0012
 carry_test_status() {
   local from="$1" dst="$YURUNA_DIR" sub destination
-  local -a state_paths=(host-data)
-  if [[ -d "$from/test/status" ]]; then
-    log "Moving test/status runtime state from $1"
-    for sub in "${TEST_STATUS_SUBDIRS[@]}"; do state_paths+=("test/status/$sub"); done
+  local -a state_paths=()
+  if [[ -d "$from/data" ]]; then
+    log "Moving data runtime state from $1"
+    for sub in "${TEST_STATUS_SUBDIRS[@]}"; do state_paths+=("data/$sub"); done
   fi
   for sub in "${CONFIG_STORE_SUBDIRS[@]}"; do state_paths+=("$sub"); done
   for sub in "${state_paths[@]}"; do
@@ -1888,7 +1897,7 @@ reclone_checkout() {
     note_issue "Re-cloning from $remote ('$YURUNA_BRANCH') failed, so the previous checkout was put back at $YURUNA_DIR and used as-is. Re-run the installer once the remote and the ref are reachable."
     return 0
   fi
-  die "Re-cloning from $remote failed and the previous checkout could not be put back. It is at $backup, with its test/status runtime state inside."
+  die "Re-cloning from $remote failed and the previous checkout could not be put back. It is at $backup, with its data runtime state inside."
 }
 
 # A failed rebuild can leave an empty index. Restore it from HEAD and tell the
@@ -2007,7 +2016,7 @@ fi
 restore_installer_state
 
 # --- REGION: Seed test.config.yml from template
-TEST_DIR="$YURUNA_DIR/test"
+TEST_DIR="$YURUNA_DIR/operate"
 ( umask 077
   for directory in "${CONFIG_STORE_SUBDIRS[@]}"; do mkdir -p "$YURUNA_DIR/$directory"; done
   config="$YURUNA_DIR/config/current/test.config.yml"
@@ -2023,7 +2032,7 @@ yuruna_require_install_mode
 # Unattended, skipped: a cycle that ended has removed its VMs, a VM kept for
 # diagnosis must stay, and the VMs of a cycle the update ended are the next
 # cycle's to remove.
-REMOVE_TEST_VMS="$YURUNA_DIR/test/Remove-TestVM.ps1"
+REMOVE_TEST_VMS="$YURUNA_DIR/operate/Remove-TestVM.ps1"
 if (( YURUNA_UNATTENDED )); then
   log "Leaving test-* VMs to the next cycle (unattended)"
 elif [[ -f "$REMOVE_TEST_VMS" ]]; then
@@ -2035,14 +2044,14 @@ else
 fi
 
 # --- REGION: Test modules
-# Pester 6 and PSScriptAnalyzer. The version policy lives in tools/Install-TestModule.ps1,
+# Pester 6 and PSScriptAnalyzer. The version policy lives in framework/tools/Install-TestModule.ps1,
 # shared by the installer of every host platform, so it runs once the checkout exists.
 # Each MODULE-ISSUE line it prints reaches the closing summary; a missing test module
 # does not stop the install.
 install_test_modules() {
-  local script="$YURUNA_DIR/tools/Install-TestModule.ps1" out rc=0 line
+  local script="$YURUNA_DIR/framework/tools/Install-TestModule.ps1" out rc=0 line
   if [[ ! -f "$script" ]]; then
-    warn "tools/Install-TestModule.ps1 not found under $YURUNA_DIR -- skipping the test modules."
+    warn "framework/tools/Install-TestModule.ps1 not found under $YURUNA_DIR -- skipping the test modules."
     return 0
   fi
   log "Installing the PowerShell modules the tests need (Pester 6, PSScriptAnalyzer)"
@@ -2054,7 +2063,7 @@ install_test_modules() {
     esac
   done <<< "$out"
   if (( rc != 0 )); then
-    note_issue "tools/Install-TestModule.ps1 could not run (exit $rc), so Pester 6 and PSScriptAnalyzer may be missing -- see the output above."
+    note_issue "framework/tools/Install-TestModule.ps1 could not run (exit $rc), so Pester 6 and PSScriptAnalyzer may be missing -- see the output above."
   fi
 }
 install_test_modules
@@ -2269,7 +2278,7 @@ run_requirement_repair() {
 # free of escape codes, since it is printed for the operator when that happens.
 requirement_issue_check() {
   floor_rc=0
-  floor_out="$(NO_COLOR=1 pwsh -NoProfile -File "$YURUNA_DIR/automation/Test-Requirement.ps1" \
+  floor_out="$(NO_COLOR=1 pwsh -NoProfile -File "$YURUNA_DIR/framework/automation/Test-Requirement.ps1" \
        -Tool "$FLOOR_TOOL_LIST" -WarnOnly 2>&1)" || floor_rc=$?
 }
 
@@ -2290,7 +2299,7 @@ bring_tools_to_required_versions() {
     if (( floor_rc != 0 )); then
       # Printed whole: a last line cut from pwsh's wrapped error names nothing.
       printf '%s\n' "$floor_out" >&2
-      note_issue "The minimum versions could not be checked: automation/Test-Requirement.ps1 exited $floor_rc, with its output printed above. A missing powershell-yaml module is the usual cause; install it with: pwsh -Command 'Install-Module powershell-yaml -RequiredVersion $POWERSHELL_YAML_VERSION -Scope CurrentUser', then re-run this installer."
+      note_issue "The minimum versions could not be checked: framework/automation/Test-Requirement.ps1 exited $floor_rc, with its output printed above. A missing powershell-yaml module is the usual cause; install it with: pwsh -Command 'Install-Module powershell-yaml -RequiredVersion $POWERSHELL_YAML_VERSION -Scope CurrentUser', then re-run this installer."
       return 0
     fi
     while IFS= read -r floor_line; do
@@ -2346,7 +2355,7 @@ fi
 # Check the service PATH link even when this shell already finds the newer keg.
 prefer_newest_binary tesseract tesseract || true
 
-if command -v pwsh >/dev/null 2>&1 && [[ -f "$YURUNA_DIR/automation/Test-Requirement.ps1" ]]; then
+if command -v pwsh >/dev/null 2>&1 && [[ -f "$YURUNA_DIR/framework/automation/Test-Requirement.ps1" ]]; then
   bring_tools_to_required_versions
 fi
 
@@ -2413,8 +2422,9 @@ github_latest_pwsh() {
 }
 
 # "name<TAB>installed<TAB>pinned" for each module installed older than its pin.
-# powershell-yaml's pin is this script's; PSScriptAnalyzer's lives in the
-# checkout's tools/Install-TestModule.ps1.
+# This script specifies the version of powershell-yaml. The file
+# framework/tools/Install-TestModule.ps1 in the checkout specifies the version of
+# PSScriptAnalyzer.
 module_rows_below_pin() {
   local script=""
   read -r -d '' script <<'YURUNA_MODULE_PIN_PS' || true
@@ -2431,7 +2441,7 @@ module_rows_below_pin() {
   }
 YURUNA_MODULE_PIN_PS
   YURUNA_YAML_PIN="$POWERSHELL_YAML_VERSION" \
-  YURUNA_TEST_MODULE_SCRIPT="$YURUNA_DIR/tools/Install-TestModule.ps1" \
+  YURUNA_TEST_MODULE_SCRIPT="$YURUNA_DIR/framework/tools/Install-TestModule.ps1" \
     pwsh -NoProfile -NonInteractive -Command "$script"
 }
 
@@ -2513,7 +2523,7 @@ fi
 # Unattended, not run: the attended form raises consent dialogs and restarts the
 # Dock, and the host update applies the settings in a phase of its own with
 # -NoOperatorPrompt.
-HOST_SETUP="$YURUNA_DIR/host/macos.utm/Enable-TestAutomation.ps1"
+HOST_SETUP="$YURUNA_DIR/framework/host/macos.utm/Enable-TestAutomation.ps1"
 log ""
 if (( YURUNA_UNATTENDED )); then
   log "Leaving the host settings to the host update's own phase (unattended)"
@@ -2579,7 +2589,7 @@ Next steps (in order):
      requested -- but a grant you clicked afterwards is only picked up on the
      next run. Run it again after every macOS major upgrade, which rebuilds
      app preferences and re-asks the grants:
-       pwsh $YURUNA_DIR/host/macos.utm/Enable-TestAutomation.ps1
+       pwsh $YURUNA_DIR/framework/host/macos.utm/Enable-TestAutomation.ps1
 
   6. Confirm the host is ready. This is the same gate Start-TestRunner runs
      before every cycle, and it names each thing that is missing plus the

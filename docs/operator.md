@@ -99,7 +99,7 @@ command below from that folder.
 Elevated ([B.4](#b4-create-the-yuruna-test-user)):
 
 ```
-pwsh test/New-LocalTestUser.ps1 -Admin
+pwsh operate/New-LocalTestUser.ps1 -Admin
 ```
 
 Keep `-Admin`: without it the account cannot elevate, and the
@@ -125,7 +125,7 @@ Elevated on Windows; without `sudo` on macOS and Ubuntu
 ([B.5](#b5-enable-test-automation)):
 
 ```
-pwsh test/lab/Enable-TestAutomation.ps1
+pwsh operate/lab/Enable-TestAutomation.ps1
 ```
 
 On Windows, sign out and back in if it reports display-scaling
@@ -143,7 +143,7 @@ Edit `config/current/test.config.yml` -- at minimum `repositories.projectUrl`
 ([B.6](#b6-configure-and-validate)):
 
 ```
-pwsh test/Test-RunnerConfig.ps1
+pwsh operate/Test-RunnerConfig.ps1
 ```
 
 Fix every FAIL before moving on.
@@ -162,14 +162,14 @@ accounts, shares, mounts, and config
 ([B.7](#b7-local-shares-for-pool-and-stash-storage)):
 
 ```
-pwsh test/lab/New-LocalLabStorage.ps1
+pwsh operate/lab/New-LocalLabStorage.ps1
 ```
 
-It asks where to store the shares and suggests `host-data/lab-storage` in
+It asks where to store the shares and suggests `data/lab-storage` in
 the checkout. It calls `New-Lab` and writes the settings and vault entries for
 pool, stash, and images. Add `-MoveLogs` to archive finished cycles to the
 pool share. A later lab on the same machine needs only
-`pwsh test/lab/New-Lab.ps1 -Name <lab-name>` -- it reuses the folders and
+`pwsh operate/lab/New-Lab.ps1 -Name <lab-name>` -- it reuses the folders and
 accounts already here.
 
 *[A.0](#a0-shortcut-the-standalone-setup-script) runs this when you
@@ -181,7 +181,7 @@ create accounts there. Create the folders and the lab vault here, then
 grant the share permissions on the device itself:
 
 ```
-pwsh test/lab/New-Lab.ps1 -Name <lab-name> -Root <storage-root>
+pwsh operate/lab/New-Lab.ps1 -Name <lab-name> -Root <storage-root>
 ```
 
 `<lab-name>` is lowercase (letters, digits, hyphens); `<storage-root>`
@@ -191,8 +191,14 @@ generated into the lab vault:
 
 ```powershell
 # Elevated, Windows example
-New-LocalUser yuruna-pool  -Password (Read-Host -AsSecureString 'yuruna-pool password')
-New-LocalUser yuruna-stash -Password (Read-Host -AsSecureString 'yuruna-stash password')
+$passwordLabel = switch -Wildcard ($PSUICulture) {
+    'pt*' { 'Senha' }
+    'zh*' { '密码' }
+    'he*' { 'סיסמה' }
+    default { 'Password' }
+}
+New-LocalUser yuruna-pool  -Password (Read-Host -AsSecureString "yuruna-pool`n$passwordLabel")
+New-LocalUser yuruna-stash -Password (Read-Host -AsSecureString "yuruna-stash`n$passwordLabel")
 New-SmbShare -Name yuruna.pool  -Path D:\work\yuruna.pool  -FullAccess yuruna-pool
 New-SmbShare -Name yuruna.stash -Path D:\work\yuruna.stash -FullAccess yuruna-stash
 icacls D:\work\yuruna.pool  /grant 'yuruna-pool:(OI)(CI)M'
@@ -213,11 +219,11 @@ Elevated on Windows, unelevated on macOS
 ([B.8](#42ad660e-001d)):
 
 ```
-pwsh test/service/Start-CacheVM.ps1
+pwsh operate/service/Start-CacheVM.ps1
 ```
 
 Set `vmStart.cachingProxyIPAddress` in `test.config.yml` to the cache VM's
-IP, then re-run `pwsh test/Test-RunnerConfig.ps1`.
+IP, then re-run `pwsh operate/Test-RunnerConfig.ps1`.
 
 *[A.0](#a0-shortcut-the-standalone-setup-script) does all of that,
 including writing the IP.*
@@ -229,7 +235,7 @@ including writing the IP.*
 Elevated on Windows ([B.9](#b9-start-the-stash-service)):
 
 ```
-pwsh test/service/Start-StashVM.ps1
+pwsh operate/service/Start-StashVM.ps1
 ```
 
 *Run for you by [A.0](#a0-shortcut-the-standalone-setup-script),
@@ -244,7 +250,7 @@ unless storage was skipped.*
 Debug here until green ([B.10](#42ad660e-001f)):
 
 ```
-pwsh test/Invoke-ProjectCycle.ps1
+pwsh operate/Invoke-ProjectCycle.ps1
 ```
 
 <a id="42ad660e-000c"></a>
@@ -254,7 +260,7 @@ pwsh test/Invoke-ProjectCycle.ps1
 ([B.11](#b11-run-continuous-cycles)):
 
 ```
-pwsh test/Start-TestRunner.ps1
+pwsh operate/Start-TestRunner.ps1
 ```
 
 Watch progress on the status page it starts at
@@ -294,7 +300,7 @@ place. It needs pwsh 7; its preflight fails the run if
 | [A.6](#42ad660e-0009) caching proxy | Yes -- adopts a healthy VM; otherwise replaces it, waits up to 15 minutes for the pool aggregator, then fills `vmStart.cachingProxyIPAddress` if blank. `-Rebuild` forces replacement |
 | [A.7](#a7-start-the-stash-service) stash service | Yes -- adopts a healthy VM or replaces an unhealthy one, unless storage was skipped. `-Rebuild` forces replacement |
 | [A.8](#42ad660e-000b) one cycle | No |
-| [A.9](#a9-run-continuous-cycles) continuous cycles | No -- the closing message points you at `pwsh test/Start-TestRunner.ps1` |
+| [A.9](#a9-run-continuous-cycles) continuous cycles | No -- the closing message points you at `pwsh operate/Start-TestRunner.ps1` |
 
 It also creates the image, VM, log and runtime folders. In `test.config.yml`,
 `Invoke-YurunaSetup.ps1` writes `projectUrl` when supplied. It fills a blank
@@ -393,7 +399,7 @@ An unattended `storage.kind: local` run must include
 its stdin closed, so a question it asks reaches nobody -- the run stops
 in its first second and names the key rather than guessing a path and
 creating OS accounts and shares there. An interactive run uses
-`host-data/lab-storage` in the checkout and records that path
+`data/lab-storage` in the checkout and records that path
 in the run log. Set the key to choose a different storage location.
 
 The whole answer set is checked before anything on the machine
@@ -412,7 +418,7 @@ setup:
                          # omit the key for the script's built-in default
 storage:
   kind: local            # local | nas | none ('none' is standalone-only)
-  localRoot: '/home/operator/git/yuruna/host-data/lab-storage' # required when unattended
+  localRoot: '/home/operator/git/yuruna/data/lab-storage' # required when unattended
   networkPath: '//ypool-nas/work/yuruna.pool'   # kind: nas only; required
   networkUser: 'yuruna-pool'                    # kind: nas only
   onFailure: stop        # stop | local -- if a NAS mount fails
@@ -474,14 +480,14 @@ these in place; install them by hand when running without it, or to
 repair a partial install. Run
 `Test-Requirement.ps1` to compare present tools against the versions
 used in testing
-([`automation/Yuruna.Requirement.yml`](../automation/Yuruna.Requirement.yml)).
+([`framework/automation/Yuruna.Requirement.yml`](../framework/automation/Yuruna.Requirement.yml)).
 
-- Install [PowerShell Core](https://github.com/powershell/powershell) 7.7.1+ -- the floor in [`Yuruna.Requirement.yml`](../automation/Yuruna.Requirement.yml); anything older fails `Test-Requirement.ps1`.
+- Install [PowerShell Core](https://github.com/powershell/powershell) 7.7.1+ -- the floor in [`Yuruna.Requirement.yml`](../framework/automation/Yuruna.Requirement.yml); anything older fails `Test-Requirement.ps1`.
   On Windows, from an Administrator PowerShell:
   - Install it for all users: `winget install --id Microsoft.PowerShell --scope machine`. A per-user copy sits under `%LOCALAPPDATA%`, where no other account can execute it, so the test user from [B.4](#b4-create-the-yuruna-test-user) cannot run `pwsh` at all.
   - `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned` (see [execution policies](https://go.microsoft.com/fwlink/?LinkID=135170))
   - `Install-Module -Name powershell-yaml`
-- Install Pester 6.x and PSScriptAnalyzer: `pwsh -NoProfile -File tools/Install-TestModule.ps1`
+- Install Pester 6.x and PSScriptAnalyzer: `pwsh -NoProfile -File framework/tools/Install-TestModule.ps1`
   (the installer runs this; see [Pester install](install.md#pester-install)).
 - Install [Git](https://git-scm.com/downloads)
   - `git config --global user.name "Your Name"`
@@ -553,36 +559,39 @@ release pinning: [install/README.md](../install/README.md).
 ### B.4 Create the Yuruna test user
 
 ```
-pwsh test/New-LocalTestUser.ps1 -Admin
+pwsh operate/New-LocalTestUser.ps1 -Admin
 ```
 
-Elevated (Administrator / sudo). Creates a dedicated local OS account
-(default `yurunatest`) that owns test operation, so the harness never
-runs under your personal profile. `-Admin` makes it a local
-administrator -- required, because later steps elevate. Created
-without it, the account cannot elevate and the installer refuses. Two
-ways back: grant the rights from an administrator account -- `sudo
-dseditgroup -o edit -a yurunatest -t user admin` (macOS), `sudo
-usermod -aG sudo yurunatest` (Ubuntu), or `Add-LocalGroupMember` on
-the S-1-5-32-544 group (Windows) -- then sign that account out and
-back in, because a session keeps the group list it started with; or
-re-run with `-Admin`, which offers to delete the account and its home
-directory and create it again once you confirm; `-Force` answers that
-confirmation in advance, so an unattended run recreates the account
-in one call. That is the destructive path -- preview what it removes
-with `-Force -WhatIf` first, and note it refuses to delete the account
-you are running as, a system account, or an account with an open
-login session. The password is asked interactively (twice) and
-is immediately usable, unless the host vault already holds
-one for the account: that one is reused, so a re-created account still
-matches the credential Yuruna hands out (`-PromptForPassword` opts
-out). Add `-ForcePasswordChange` for a one-shot initial credential
-instead. The account is also registered under the default Yuruna
-authentication extension -- in the gitignored runtime `users.yml`,
-seeded from the committed template when the host has none yet; an
-entry that already declares the name is reused as-is, never
-overwritten. Cross-platform; details in `test/New-LocalTestUser.ps1`
-comment-based help.
+Run the script as Administrator or with sudo. It makes a separate local account for tests
+(default `yurunatest`). The harness uses this account to keep tests separate from your
+personal profile. Use `-Admin` to give the account local administrator permissions.
+Subsequent steps need these permissions. Without them, the installer refuses to continue.
+
+To add permissions to an existing account, use an administrator account. On macOS, run
+`sudo dseditgroup -o edit -a yurunatest -t user admin`. On Ubuntu, run
+`sudo usermod -aG sudo yurunatest`. On Windows, use `Add-LocalGroupMember` for group
+S-1-5-32-544. Sign out of the test account. Sign in again to use the new group list.
+
+As an alternative, run the script again with `-Admin`. It asks for confirmation before it
+deletes the account and its home directory and makes the account again. The script refuses
+to delete the current account, a system account or an account with an open login session.
+
+> **CAUTION**
+>
+> Before you use `-Force`, use `-Force -WhatIf` to see what the script will delete.
+> The `-Force` option supplies the confirmation.
+> An unattended run can delete the account and its home directory in one operation.
+
+If the host vault contains a password for this account, the script uses that password
+again. Thus, a replacement account still uses the credential that Yuruna supplies. To
+specify a new password, use `-PromptForPassword`. At the prompt, enter the password twice.
+You can use it immediately. For an initial password that the user must change, add
+`-ForcePasswordChange`.
+
+The default Yuruna authentication extension registers the account in the local `users.yml`
+file. Git ignores this file. If the file is missing, the script makes it from the
+repository template. It keeps existing entries for the account. For all supported
+platforms, see the help in `operate/New-LocalTestUser.ps1`.
 
 Sign in as this user for everything that follows, so the config,
 vault, and runtime state belong to the test account. The clone is
@@ -597,7 +606,7 @@ what belongs to this account.
 ### B.5 Enable test automation
 
 ```
-pwsh test/lab/Enable-TestAutomation.ps1
+pwsh operate/lab/Enable-TestAutomation.ps1
 ```
 
 Explicit opt-in that turns this machine into a test host: display
@@ -606,21 +615,21 @@ grants (macOS). Administrator on Windows; unelevated on macOS and
 Ubuntu -- the script requests `sudo` when needed. Idempotent; supports
 `-WhatIf`. On Windows, sign out and back in if it reports display-scaling
 changes -- OCR needs 100% scaling. Details:
-`host/<platform>/Enable-TestAutomation.ps1`. To undo it, see
+`framework/host/<platform>/Enable-TestAutomation.ps1`. To undo it, see
 [Putting the machine back](#putting-the-machine-back).
 
 <a id="42ad660e-001b"></a>
 
 ### B.6 Configure and validate
 
-Run `pwsh test/Test-RunnerConfig.ps1` to create `config/current/test.config.yml`
+Run `pwsh operate/Test-RunnerConfig.ps1` to create `config/current/test.config.yml`
 if the installer has yet to create it. Edit the current file. For the
 first run, set `repositories.projectUrl` and `guestSequence`, and set
 `GH_TOKEN` if the project is private. See [test configuration](test-config.md)
 for the full reference. Then validate:
 
 ```
-pwsh test/Test-RunnerConfig.ps1
+pwsh operate/Test-RunnerConfig.ps1
 ```
 
 This checks the host configuration and effective extension settings,
@@ -634,10 +643,10 @@ and the next step takes many minutes.
 
 The local provisioner creates three SMB3 shares for pool, stash, and images
 ([pool-storage.md](pool-storage.md), [stash-guide.md](stash-guide.md)).
-**`test/lab/New-LocalLabStorage.ps1` sets up all three in one idempotent command
+**`operate/lab/New-LocalLabStorage.ps1` sets up all three in one idempotent command
 with `-WhatIf` support.** See [A.5](#a5-create-pool-and-stash-storage).
 The command suggests
-`host-data/lab-storage` in the checkout on each host.
+`data/lab-storage` in the checkout on each host.
 It calls `New-Lab` for the folders, the lab vault, and the configuration
 repository, then does what `New-Lab` deliberately leaves alone:
 
@@ -690,17 +699,16 @@ Linux). That lets `New-Lab` create the next lab's configuration repository in
 the pool folder, and avoids git's "dubious ownership" refusal that
 chowning to the share account would trigger.
 
-**It is for local storage only.** A NAS or separate file server owns
-its own accounts -- create them **on that device**. Use
-`test/lab/New-Lab.ps1` for the folders and lab vault, share them there,
-then fill `networkStorage.*` and store the share passwords in the host
-vault
+**This procedure is for local storage only.** For a NAS or a separate file server, set up
+the accounts **on that device**. Use `operate/lab/New-Lab.ps1` to make the folders and lab
+vault. Share the folders on the device. Set `networkStorage.*`. Save the share passwords
+in the host vault
 ([Setting the SMB passwords in the vault](test-config.md#setting-the-smb-passwords-in-the-vault)).
-The lab vault holds the generated values for copying between machines;
-the host vault is what the harness reads. Set
-the three `networkStorage.poolStorage*` paths to archive cycles to the share (add
-`moveLogsToPoolStorage: true` to have each cycle's local folder deleted once its
-copy is verified).
+
+The lab vault holds the generated values for transfer between machines. The harness reads
+the host vault. To archive cycles on the share, set the three
+`networkStorage.poolStorage*` paths. To delete each local cycle folder after verification
+of the copy, add `moveLogsToPoolStorage: true`.
 
 <a id="42ad660e-001d"></a>
 
@@ -709,7 +717,7 @@ copy is verified).
 ### B.8 Start the caching proxy + dashboards
 
 ```
-pwsh test/service/Start-CacheVM.ps1
+pwsh operate/service/Start-CacheVM.ps1
 ```
 
 Builds the `yuruna-caching-proxy-service` VM and exposes ports 80 (CA cert),
@@ -723,7 +731,7 @@ survives framework reinstalls. Details: [caching.md](caching.md#42f6b05f-003c).
 ### B.9 Start the stash service
 
 ```
-pwsh test/service/Start-StashVM.ps1
+pwsh operate/service/Start-StashVM.ps1
 ```
 
 Brings up the `yuruna-stash-service` VM -- the shared drop box for files
@@ -750,23 +758,23 @@ to bake empty is reported as a degraded bring-up instead of a clean one.
 ### B.10 Run one cycle
 
 ```
-pwsh test/Invoke-ProjectCycle.ps1
+pwsh operate/Invoke-ProjectCycle.ps1
 ```
 
-One-shot cycle: replaces `project/` with a fresh clone of
-`repositories.projectUrl`, runs a single cycle exactly as the runner would, and
-exits. The clone is built beside the old checkout and swapped in only once it
-is complete, so a failed or interrupted clone keeps the last good `project/`
-(a refresh that died mid-swap is recovered by the next one). Debug here
-until green -- one cycle with no loop around it is the cheapest place
-to debug.
+The command clones `repositories.projectUrl` beside the current checkout. Only a full
+clone replaces `data/work/project/`. If the clone fails or stops before completion, the
+last good copy stays available. If the exchange stops partway through, the next update
+restores the checkout.
+
+The command runs one cycle as the runner does and then exits. Use this single cycle for
+debugging until the test passes.
 
 <a id="42ad660e-0020"></a>
 
 ### B.11 Run continuous cycles
 
 ```
-pwsh test/Start-TestRunner.ps1
+pwsh operate/Start-TestRunner.ps1
 ```
 
 The resilient outer runner: pulls the framework, runs a cycle in a fresh
@@ -823,11 +831,11 @@ than rebuilding it.
 ## Putting the machine back
 
 ```
-pwsh test/lab/Disable-TestAutomation.ps1
+pwsh operate/lab/Disable-TestAutomation.ps1
 ```
 
 The reverse of [B.5](#b5-enable-test-automation). It forwards whatever
-you pass to `host/<platform>/Disable-TestAutomation.ps1`, which takes
+you pass to `framework/host/<platform>/Disable-TestAutomation.ps1`, which takes
 `-StopServices` and `-WhatIf`. On Windows it requires an
 already-elevated PowerShell (it does **not** self-elevate); macOS and
 Ubuntu prime `sudo` once.
@@ -846,23 +854,25 @@ Its closing report distinguishes three things:
   restore** -- an uncaptured knob is listed under "Left as it is"
   instead. The capture file is kept so the command can be re-run;
   delete it yourself when done.
-- **Removed outright.** What the framework adds: on Windows, by name,
-  the status-port firewall rule and the rule
-  `Yuruna: Allow ICMPv4 Echo Request`; on Ubuntu the `ufw` allow rules
-  it added for the status port and the configuration service port
-  (`configurationService.port`, 8443 by default), which carry the comment
-  `Yuruna test automation` -- a rule with that comment is removed
-  whatever its port, and a rule for either port without it stays,
-  including one an older version added before the framework began
-  marking its rules; a plain allow rule among them is also listed with
-  the command that removes it -- plus `libvirt` / `kvm` / `systemd-journal` group membership
-  and `libvirt-qemu` search ACLs on storage ancestors, when the
-  capture proves `Enable-TestAutomation` added them. macOS
-  removes nothing. On Windows the configuration service rule is not in this
-  list: `test/service/Start-ConfigurationService.ps1` opens it itself when it
-  launches, so remove the `Yuruna config service` rules yourself if you
-  no longer want them; a launch adds a rule for its port beside any
-  same-named rule that does not admit that port.
+- **Automatic removal.** On Windows, the script removes two firewall rules by name. It
+  removes the status port rule and `Yuruna: Allow ICMPv4 Echo Request`. On macOS, it
+  removes nothing.
+
+  On Ubuntu, the script removes `ufw` allow rules with the comment
+  `Yuruna test automation`, on all ports. The framework adds these rules for the status
+  port and the configuration service port (`configurationService.port`, default 8443). It
+  keeps rules without this comment, including those from older versions. For a simple
+  allow rule on either port, the output also gives the removal command.
+
+  The script can remove membership in `libvirt`, `kvm` and `systemd-journal` and the
+  search ACLs for `libvirt-qemu` on parent storage directories. It does so only if the
+  saved state shows that `Enable-TestAutomation` added these permissions.
+
+  On Windows, the configuration service opens its own port when
+  `operate/service/Start-ConfigurationService.ps1` starts. Its firewall rules stay in
+  place. If you no longer need the `Yuruna config service` rules, remove them manually. If
+  a rule with that name does not permit the port, the next start adds a separate rule for
+  it.
 - **Only reported.** The closing `NOT reversed (deliberately)` list
   names what it will not touch, most with the command to do it
   yourself: packages and PSGallery modules, the credential vault
@@ -904,7 +914,7 @@ lives under its own vault key:
 
 (`yuruna-pool-control-service` appears when a lab builds that VM --
 [lab-operator.md](lab-operator.md).) `Start-Syzygy.ps1` names the same VMs
-`yuruna-<role>-N` ([test/lab/README.md](../test/lab/README.md)) with the same
+`yuruna-<role>-N` ([operate/lab/README.md](../operate/lab/README.md)) with the same
 administrators. One shared account would mean one
 vault entry: building any VM would overwrite the password the others
 were provisioned with, and their console logins would silently stop
@@ -938,6 +948,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

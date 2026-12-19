@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.14
+.VERSION 2026.12.18
 .GUID 425b1941-f370-4155-9842-47cbe6837b47
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,11 +16,12 @@
 
 <#
 .SYNOPSIS
-    Yuruna Windows + Hyper-V bootstrap installer.
+    Install Yuruna on a Windows host with Hyper-V.
 .DESCRIPTION
-    This file MUST stay 7-bit ASCII, no BOM -- PowerShell 5.1's
-    `irm | iex` parses byte-for-byte and any non-ASCII char or UTF-8
-    BOM aborts at line 1 before the param block is reached.
+    Keep this file in 7-bit ASCII without a byte order mark (BOM).
+    In PowerShell 5.1, `irm | iex` reads each byte.
+    A BOM or a non-ASCII character can stop the script at line 1
+    before PowerShell reads the parameters.
 #>
 
 # See https://yuruna.link/429fb30b
@@ -32,19 +33,27 @@ param(
     # --- REGION: https://yuruna.link/429fb30b-0006
     [switch]$PinVersion,
     [switch]$SkipPreflight,
-    # Install everything machine-wide now, as an administrator preparing the
-    # host for every account wants. Without it the test runner installs the
-    # windows_exporter service itself, when a cycle first needs it. An
-    # unattended run ignores it: the host update runs every step.
+    # Use administrator permissions to install Git and the GitHub CLI
+    # for all accounts. The installer also installs windows_exporter.
+    # For an attended installation without -AllUsers, the installer can
+    # run without administrator permissions if no step must have them.
+    # In this mode, if windows_exporter is missing, the runner installs
+    # it at the start of its initial cycle.
+    # With -Unattended, the installer ignores -AllUsers.
     [switch]$AllUsers,
-    # On-disk transcript for this run. Generated once at first launch and
-    # forwarded verbatim through every relaunch so all stages append to one
-    # file. Operators do not normally pass this.
+    # The installer makes one log for the installation.
+    # Each time the installer starts again, it uses the same file.
+    # Usually, you do not have to set this parameter.
     [string]$LogPath,
-    # The host update's install phase: see the Unattended mode region.
+    # The host controller uses this option for the installation step
+    # of a host update. For this step, the installer must start in
+    # PowerShell 7 with administrator permissions. The host must have
+    # a Yuruna checkout.
+    # If a runner is active, the installer stops before it makes changes.
+    # The installer shows no prompts and opens no windows.
     [switch]$Unattended,
-    # With -Unattended, only upgrade PowerShell 7 and exit; the host
-    # controller's shim runs this under Windows PowerShell.
+    # With -Unattended and -UpgradePowerShell, the installer only upgrades
+    # PowerShell 7. The host controller starts this step in Windows PowerShell.
     [switch]$UpgradePowerShell,
     [ValidatePattern('^$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')][string]$RequestID = '',
     [ValidateRange(0, 9999)][int]$Attempt = 0,
@@ -97,17 +106,18 @@ try {
 }
 
 # --- REGION: Unattended mode
-# -Unattended is the host update's install phase on a host that already runs the
-# framework: no prompt, no git command, nothing stopped, no status folder or
-# recovery capsule touched, no baseline reset, no window, editor, -NoExit shell
-# or hold, and no deferred PowerShell upgrade (the installation result records pwshUpgrade and
-# the host controller runs it). The step that runs it reads the marker below
-# before it starts this file, because an older copy fails on the parameter.
+# Before the controller starts the installer, it reads the protocol marker.
+# A previous installer can stop because it does not accept -Unattended.
+#
+# An unattended installation runs no Git commands and stops no services
+# or VMs. It keeps the status directory, recovery capsule and baseline.
+# It starts no editor or -NoExit shell and does not wait for input.
+# If a PowerShell upgrade is necessary, the installer records pwshUpgrade
+# in the result. The controller does the upgrade in a different step.
 $script:YurunaUnattendedProtocolVersion = 1
-# Every relaunch passes -Unattended, -RequestID and -Attempt on, so a relaunched
-# stage is still the same unattended run and records the same request.
-# An unattended run ignores -AllUsers, as the macOS and Ubuntu installers do: it
-# is cleared before any relaunch or step reads it.
+# Each new process gets -Unattended, -RequestID and -Attempt.
+# These values identify the same request and attempt in the result.
+# Clear -AllUsers before the installer can start a new process or do a step.
 if ($Unattended) { $AllUsers = $false }
 $script:InstallStep = ''
 $script:InstallReason = ''
@@ -510,7 +520,7 @@ function Test-DisplayScaling {
     Write-Warning '  DPI is above 100%. The install will proceed; AFTER install,'
     Write-Warning '  run Enable-TestAutomation.ps1 to reset display scale to 100%'
     Write-Warning '  (then sign out / back in for it to take effect):'
-    Write-Warning "    pwsh `"$YurunaDir\host\windows.hyper-v\Enable-TestAutomation.ps1`""
+    Write-Warning "    pwsh `"$YurunaDir\framework\host\windows.hyper-v\Enable-TestAutomation.ps1`""
     Write-Warning '========'
     Write-Warning ''
 }
@@ -637,7 +647,7 @@ function Test-YurunaRunnerAlive {
     foreach ($commandLine in $commandLines.Values) {
         foreach ($pat in $patterns) { if ($commandLine -like "*$pat*") { return $true } }
     }
-    $runtimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR } else { Join-Path $YurunaDir 'test\status\runtime' }
+    $runtimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR } else { Join-Path $YurunaDir 'data\runtime' }
     foreach ($pidName in 'runner.pid', 'inner.pid') {
         $pidFile = Join-Path $runtimeDir $pidName
         if (-not (Test-Path -LiteralPath $pidFile)) { continue }
@@ -660,7 +670,7 @@ function Test-YurunaRunnerAlive {
 if ($Unattended) {
     if (-not $isAdmin) { Stop-InstallRefused -Reason 'not_elevated' -Message 'An unattended run starts elevated; it never asks for consent.' }
     if ($PSVersionTable.PSVersion.Major -lt 7 -or -not (Test-Path -LiteralPath (Join-Path $YurunaDir '.git')) -or
-        -not (Test-Path -LiteralPath (Join-Path $YurunaDir 'test\Start-TestRunner.ps1'))) {
+        -not (Test-Path -LiteralPath (Join-Path $YurunaDir 'operate\Start-TestRunner.ps1'))) {
         Stop-InstallRefused -Reason 'not_provisioned' -Message "No framework checkout at $YurunaDir run under PowerShell 7; an unattended run only updates a host that already runs the framework."
     }
     if (Test-YurunaRunnerAlive -YurunaDir $YurunaDir) { Stop-InstallRefused -Reason 'runner_present' -Message 'A Yuruna runner is still running; an unattended run stops nothing.' }
@@ -718,7 +728,7 @@ function Get-YurunaMachineStepNeed {
     $deployed = [bool](Get-Service -Name vmms -ErrorAction SilentlyContinue) -and
         (Test-Path -LiteralPath (Join-Path $WindowsDir 'System32\virtmgmt.msc'))
     if (-not $deployed) { $need += 'the Hyper-V feature' }
-    $statusRoot = Join-Path $YurunaDir 'test\status'
+    $statusRoot = Join-Path $YurunaDir 'data'
     $runnerState = @('runtime', 'perf', 'log', 'extension', 'captures', 'ssh' | Where-Object { Test-Path -LiteralPath (Join-Path $statusRoot $_) }) +
         @('host-repair', 'host-refresh' | Where-Object { Test-Path -LiteralPath (Join-Path (Join-Path $HomeDir '.yuruna') $_) })
     if ($runnerState.Count -gt 0) { $need += 'the state a test runner left' }
@@ -930,7 +940,7 @@ Microsoft Store (or update Windows) and re-run this script.
         # --scope machine, not the default: a per-user install lands under the
         # installing account's profile, where no other account on the host can
         # execute it. The Yuruna test account is a different account, and it
-        # has to run pwsh as itself -- see test/New-LocalTestUser.ps1.
+        # has to run pwsh as itself -- see operate/New-LocalTestUser.ps1.
         winget install --id 'Microsoft.PowerShell' --exact --silent --source winget `
             --scope machine `
             --accept-package-agreements --accept-source-agreements `
@@ -1015,7 +1025,7 @@ function Invoke-YurunaInstallerState {
     $comparison = if ($IsLinux) { [StringComparison]::Ordinal } else { [StringComparison]::OrdinalIgnoreCase }
     $repo = [IO.Path]::GetFullPath($RepoRoot).TrimEnd('/', '\')
     $defaultConfig = Join-Path $repo 'config/current/test.config.yml'
-    $legacyConfig = Join-Path $repo 'test/test.config.yml'
+    $legacyConfig = Join-Path $repo 'operate/test.config.yml'
     $canonicalPath = {
         param([string]$Path)
         try {
@@ -1060,7 +1070,7 @@ function Invoke-YurunaInstallerState {
         }
     }
     $runtimeExplicit = -not [string]::IsNullOrEmpty($RuntimeDir) -or -not [string]::IsNullOrEmpty($env:YURUNA_RUNTIME_DIR)
-    if (-not $RuntimeDir) { $RuntimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR } else { Join-Path $repo 'test/status/runtime' } }
+    if (-not $RuntimeDir) { $RuntimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR } else { Join-Path $repo 'data/runtime' } }
     $runtime = [IO.Path]::GetFullPath($RuntimeDir).TrimEnd('/', '\')
     $snapshot = [IO.Path]::GetFullPath($SnapshotPath)
     foreach ($served in @($repo, $runtime)) {
@@ -1085,7 +1095,7 @@ function Invoke-YurunaInstallerState {
         if ($Launch -isnot [Collections.IDictionary] -or $Launch.schemaVersion -ne 1 -or $Launch.runnerProtocolVersion -ne 1) {
             throw 'Installer launch record has an unsupported schema or runner protocol.'
         }
-        $scriptPath = Join-Path $repo 'test/Start-TestRunner.ps1'
+        $scriptPath = Join-Path $repo 'operate/Start-TestRunner.ps1'
         if (-not [string]::Equals([IO.Path]::GetFullPath([string]$Launch.scriptPath), $scriptPath, $comparison) -or
             -not [string]::Equals([IO.Path]::GetFullPath([string]$Launch.repoRoot).TrimEnd('/', '\'), $repo, $comparison)) {
             throw 'Installer launch record belongs to another checkout.'
@@ -1316,7 +1326,7 @@ function Get-YurunaInstallerConfigPath {
 
     $current = Join-Path $RepoRoot 'config/current/test.config.yml'
     if (-not $env:YURUNA_CONFIG_PATH) { return $current }
-    $legacy = Join-Path $RepoRoot 'test/test.config.yml'
+    $legacy = Join-Path $RepoRoot 'operate/test.config.yml'
     $canonicalPath = {
         param([string]$Path)
         $MaxLinks = 40
@@ -1433,7 +1443,7 @@ function Stop-YurunaProcess {
     # (1) PID files under the runtime dir (env override wins, else the
     #     <testRoot>/status/runtime default the runner uses).
     $runtimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR }
-                  elseif ($YurunaDir) { Join-Path $YurunaDir 'test\status\runtime' }
+                  elseif ($YurunaDir) { Join-Path $YurunaDir 'data\runtime' }
                   else { $null }
     if ($runtimeDir -and (Test-Path -LiteralPath $runtimeDir)) {
         foreach ($pidName in 'runner.pid','inner.pid','server.pid') {
@@ -2232,16 +2242,19 @@ if ($pwshResolved -and $pwshResolved.Source -and $env:USERPROFILE) {
 }
 
 # --- REGION: PowerShell modules
-# Verify the pinned Gallery package's SHA-512 before unpacking it. Standalone
-# installers and the host helper retain the same pin and verification behavior.
+# Before the installer installs the pinned gallery package, it makes sure that
+# the SHA-512 of the package agrees with the pin. The gallery gives this value
+# as PackageHash in base64.
+# The other host installers and framework/runner/modules/Test.HostGit.psm1 use
+# the same pin. The module can install the package without this script.
+# Test.HostGitInstall compares all copies of the pin.
 # See https://yuruna.link/429fb30b-0016
 $script:YurunaGalleryModulePin = @{
     'powershell-yaml' = @{ Version = '0.4.12'; Sha512 = 'Vc5DLyw7hLsCL6yFlSvzsdUUWmgfqoM35XmRavtKOz37GHBg3p+vWxaO/9wS8MbptzWspdUBcVRGSqAdlJmtUg==' }
 }
 
-# This function also lives in tools/Install-TestModule.ps1, which installs the
-# test modules the same way once the checkout exists; the standalone installer
-# keeps its own copy because it runs before any checkout.
+# The standalone installer runs before the checkout exists. It needs its own copy
+# of the function in framework/tools/Install-TestModule.ps1.
 function Install-YurunaPinnedGalleryModule {
     <#
     .SYNOPSIS
@@ -2410,7 +2423,7 @@ reached here only because preflight was skipped or the edition was unrecognized.
 
 # --- REGION: Preserve checkout state
 # See https://yuruna.link/429fb30b-0012
-$TestStatusSubdirs = @('runtime', 'perf', 'log', 'extension', 'captures', 'ssh')
+$TestStatusSubdirs = @('runtime', 'perf', 'log', 'extension', 'captures', 'ssh', 'image', 'vms', 'lab-storage', 'work')
 $ConfigStoreSubdirs = @('config/current', 'config/previous', 'vault/current', 'vault/previous')
 # --- REGION: Move-YurunaStatusFromCheckout
 # See https://yuruna.link/429fb30b-0012
@@ -2420,8 +2433,8 @@ function Move-YurunaStatusFromCheckout {
         [Parameter(Mandatory)][string]$From,
         [Parameter(Mandatory)][string]$To
     )
-    $paths = @('host-data') + @($TestStatusSubdirs | ForEach-Object { "test/status/$_" }) + $ConfigStoreSubdirs
-    if ([IO.Directory]::Exists((Join-Path $From 'test/status'))) { Write-Step "Moving test/status runtime state from $From" }
+    $paths = @($TestStatusSubdirs | ForEach-Object { "data/$_" }) + $ConfigStoreSubdirs
+    if ([IO.Directory]::Exists((Join-Path $From 'data'))) { Write-Step "Moving data runtime state from $From" }
     foreach ($sub in $paths) {
         $bsub = Join-Path $From $sub
         if (-not (Test-Path -LiteralPath $bsub -PathType Container)) { continue }
@@ -2634,7 +2647,7 @@ if (Test-Path (Join-Path $YurunaDir '.git')) {
             $cloneExit = $LASTEXITCODE
             if ($cloneExit -ne 0) {
                 if (-not (Restore-YurunaCheckoutAfterFailedClone -Path $YurunaDir -Backup $YurunaBackupDir -Remote $recloneRemote -Branch $YurunaBranch -ExitCode $cloneExit -Confirm:$false)) {
-                    Write-InstallerError "Re-cloning from $recloneRemote ('$YurunaBranch') failed (exit $cloneExit) and the previous checkout could not be put back. It is at $YurunaBackupDir, with its test/status runtime state inside."
+                    Write-InstallerError "Re-cloning from $recloneRemote ('$YurunaBranch') failed (exit $cloneExit) and the previous checkout could not be put back. It is at $YurunaBackupDir, with its data runtime state inside."
                 }
                 $script:YurunaBackupCreated = $null
             } else {
@@ -2696,7 +2709,7 @@ if ($PinVersion -and -not $script:YurunaBranchExplicit -and (Test-Path (Join-Pat
 if (Test-Path -LiteralPath $script:InstallerSnapshotPath) {
     Initialize-YurunaInstallerConfigStorage -RepoRoot $YurunaDir -Confirm:$false
     $null = Invoke-YurunaInstallerState -Action Restore -RepoRoot $YurunaDir -SnapshotPath $script:InstallerSnapshotPath
-    Write-Step "Recorded runner options retained. After setup, explicitly start with: pwsh '$YurunaDir/test/lab/Start-CapturedRunner.ps1' -SnapshotPath '$script:InstallerSnapshotPath'"
+    Write-Step "Recorded runner options retained. After setup, explicitly start with: pwsh '$YurunaDir/operate/lab/Start-CapturedRunner.ps1' -SnapshotPath '$script:InstallerSnapshotPath'"
 }
 }
 
@@ -2713,18 +2726,18 @@ if (-not (Test-Path -LiteralPath $cfg) -and (Test-Path -LiteralPath $tpl)) {
 # Unattended, skipped: a cycle that ended has removed its VMs, a VM kept for
 # diagnosis must stay, and the VMs of a cycle the update ended are the next
 # cycle's to remove.
-$removeTestVMs = Join-Path $YurunaDir 'test\Remove-TestVM.ps1'
+$removeTestVMs = Join-Path $YurunaDir 'operate\Remove-TestVM.ps1'
 if ($Unattended) {
     Write-Step 'Leaving test-* VMs to the next cycle (unattended)'
 } elseif ($script:RestartNeeded) {
-    Write-InstallerWarning 'Skipping test\Remove-TestVM.ps1 until after the pending Hyper-V restart.'
+    Write-InstallerWarning 'Skipping operate\Remove-TestVM.ps1 until after the pending Hyper-V restart.'
 } elseif ($script:RunUnelevated) {
     Write-Step "Leaving test-* VMs: removing them needs an elevated shell (pwsh -File `"$removeTestVMs`")"
 } elseif (Test-Path $removeTestVMs) {
     $pwshCmd3 = Get-Command pwsh -ErrorAction SilentlyContinue
     $pwshExe3 = if ($pwshCmd3) { $pwshCmd3.Source } else { $null }
     if (-not $pwshExe3) {
-        Write-InstallerWarning 'pwsh not on PATH yet -- skipping test\Remove-TestVM.ps1. Open a new terminal and run it manually.'
+        Write-InstallerWarning 'pwsh not on PATH yet -- skipping operate\Remove-TestVM.ps1. Open a new terminal and run it manually.'
     } else {
         Write-Step 'Removing test-* VMs left over from previous cycles (cache VM preserved)'
         & $pwshExe3 -NoLogo -NoProfile -File $removeTestVMs
@@ -2733,20 +2746,20 @@ if ($Unattended) {
         }
     }
 } else {
-    Write-InstallerWarning "test\Remove-TestVM.ps1 not found under $YurunaDir -- skipping test-VM cleanup."
+    Write-InstallerWarning "operate\Remove-TestVM.ps1 not found under $YurunaDir -- skipping test-VM cleanup."
 }
 
 # --- REGION: Test modules
-# Pester 6 and PSScriptAnalyzer. The version policy lives in tools\Install-TestModule.ps1,
+# Pester 6 and PSScriptAnalyzer. The version policy lives in framework\tools\Install-TestModule.ps1,
 # shared by the installer of every host platform, so it runs once the checkout exists.
 # Each MODULE-ISSUE line it prints reaches the closing summary; a missing test module
 # does not stop the install. A child pwsh keeps the gallery calls' preference changes
 # and loaded PowerShellGet out of this session.
 function Install-YurunaTestModule {
     param([Parameter(Mandatory)][string]$Root)
-    $moduleScript = Join-Path $Root 'tools/Install-TestModule.ps1'
+    $moduleScript = Join-Path $Root 'framework/tools/Install-TestModule.ps1'
     if (-not (Test-Path -LiteralPath $moduleScript)) {
-        Write-InstallerWarning "tools\Install-TestModule.ps1 not found under $Root -- skipping the test modules."
+        Write-InstallerWarning "framework\tools\Install-TestModule.ps1 not found under $Root -- skipping the test modules."
         return
     }
     $pwshCmd = Get-Command pwsh -ErrorAction SilentlyContinue
@@ -2782,7 +2795,7 @@ function Install-YurunaTestModule {
         }
     }
     if ($code -ne 0) {
-        Add-InstallIssue "tools\Install-TestModule.ps1 could not run (exit $code), so Pester 6 and PSScriptAnalyzer may be missing -- see the output above."
+        Add-InstallIssue "framework\tools\Install-TestModule.ps1 could not run (exit $code), so Pester 6 and PSScriptAnalyzer may be missing -- see the output above."
     }
 }
 Install-YurunaTestModule -Root $YurunaDir
@@ -2790,7 +2803,7 @@ Install-YurunaTestModule -Root $YurunaDir
 # --- REGION: Host configuration
 # See https://yuruna.link/429fb30b-0015
 # Windows leaves host settings to the operator, so this names the command to run.
-$setHost = Join-Path $YurunaDir 'host\windows.hyper-v\Enable-TestAutomation.ps1'
+$setHost = Join-Path $YurunaDir 'framework\host\windows.hyper-v\Enable-TestAutomation.ps1'
 Write-Step ''
 Write-Step 'Host configuration (test-host setup) is NOT auto-applied.'
 Write-Step 'To enable this machine as a test host (disables display timeout'
@@ -2853,7 +2866,7 @@ $script:InstallSucceeded = $true
         Write-Warning '  After the reboot, re-run this installer -- it will finish'
         Write-Warning '  the remaining steps, open notepad for test.config.yml if'
         Write-Warning '  needed (and Hyper-V Manager when the run is elevated), and'
-        Write-Warning '  drop you at a pwsh prompt in the test directory.'
+        Write-Warning '  drop you at a pwsh prompt in the operate directory.'
         if ($script:YurunaBackupCreated) {
             Write-Warning ''
             Write-Warning '========'
@@ -2892,7 +2905,7 @@ $script:InstallSucceeded = $true
         }
 
         $notepadOpened = $false
-        $testDirFinal = Join-Path $YurunaDir 'test'
+        $testDirFinal = Join-Path $YurunaDir 'operate'
         $cfgFinal     = Join-Path $YurunaDir 'config/current/test.config.yml'
         $tplFinal     = Join-Path $YurunaDir 'config/template/test.config.yml.template'
         if ((Test-Path -LiteralPath $cfgFinal) -and (Test-Path -LiteralPath $tplFinal)) {
@@ -2933,7 +2946,7 @@ $script:InstallSucceeded = $true
         if ($script:RunUnelevated) {
             $null = $lines.Add("Write-Host '    from an elevated pwsh window (Run as administrator), in this folder:' -ForegroundColor Cyan")
         }
-        $null = $lines.Add("Write-Host '      pwsh ..\host\windows.hyper-v\Enable-TestAutomation.ps1' -ForegroundColor Cyan")
+        $null = $lines.Add("Write-Host '      pwsh ..\framework\host\windows.hyper-v\Enable-TestAutomation.ps1' -ForegroundColor Cyan")
         if ($script:RunUnelevated) {
             $null = $lines.Add("Write-Host '  * Run the test harness from an elevated pwsh window' -ForegroundColor Cyan")
             $null = $lines.Add("Write-Host '    (Run as administrator), in this folder:' -ForegroundColor Cyan")
@@ -3005,7 +3018,7 @@ $script:InstallSucceeded = $true
             Write-Output '   * (Optional) Enable this machine as a test host (display timeout'
             Write-Output '     and screen lock off so Hyper-V screen captures stay readable):'
             if ($script:RunUnelevated) { Write-Output '     from an elevated pwsh window (Run as administrator):' }
-            Write-Output ("       pwsh `"" + (Join-Path $YurunaDir 'host\windows.hyper-v\Enable-TestAutomation.ps1') + "`"")
+            Write-Output ("       pwsh `"" + (Join-Path $YurunaDir 'framework\host\windows.hyper-v\Enable-TestAutomation.ps1') + "`"")
             Write-Output $(if ($script:RunUnelevated) { '   * Open a new elevated pwsh window (Run as administrator), then run:' } else { '   * Open a new pwsh window, then run:' })
             Write-Output ("       cd `"$testDirFinal`"")
             Write-Output  '       pwsh .\Start-TestRunner.ps1'
@@ -3072,11 +3085,11 @@ function Get-QemuImgPrecedenceNote {
     return $note
 }
 
-if (Test-Path -LiteralPath (Join-Path $YurunaDir 'host/modules/Yuruna.Image.psm1')) {
+if (Test-Path -LiteralPath (Join-Path $YurunaDir 'framework/host/modules/Yuruna.Image.psm1')) {
     # The resolver lives in the checkout; a child pwsh keeps its module out of
     # this session, and the path travels in the environment so no quoting of
     # it can break the command line.
-    $env:YURUNA_IMAGE_MODULE = Join-Path $YurunaDir 'host/modules/Yuruna.Image.psm1'
+    $env:YURUNA_IMAGE_MODULE = Join-Path $YurunaDir 'framework/host/modules/Yuruna.Image.psm1'
     try {
         $resolutionJson = & pwsh -NoProfile -NonInteractive -Command @'
 Import-Module $env:YURUNA_IMAGE_MODULE -DisableNameChecking -ErrorAction Stop
@@ -3099,7 +3112,7 @@ $r = Resolve-QemuImgCommand -Detailed
 # See https://yuruna.link/429fb30b-0002
 # Check managed tools only; Windows Update owns the in-box curl.
 # Report shortfalls without upgrading the running PowerShell process.
-$requirementScript = Join-Path $YurunaDir 'automation/Test-Requirement.ps1'
+$requirementScript = Join-Path $YurunaDir 'framework/automation/Test-Requirement.ps1'
 if (Test-Path -LiteralPath $requirementScript) {
     Write-Step 'Checking installed versions against the required floors'
     try {
@@ -3138,7 +3151,7 @@ function Format-NewerVersionReport {
     return $lines.ToArray()
 }
 
-# The pinned version a pin table in another script names (tools\Install-TestModule.ps1
+# The pinned version a pin table in another script names (framework\tools\Install-TestModule.ps1
 # keeps the test modules' pins), read from its source without running it.
 function Get-YurunaModulePinVersion {
     [CmdletBinding()]
@@ -3213,7 +3226,7 @@ if ($script:InstallSucceeded) {
     }
     $modulePins = @(
         @{ Name = 'powershell-yaml'; Pin = $script:YurunaGalleryModulePin['powershell-yaml'].Version }
-        @{ Name = 'PSScriptAnalyzer'; Pin = (Get-YurunaModulePinVersion -Path (Join-Path $YurunaDir 'tools/Install-TestModule.ps1') -Name 'PSScriptAnalyzer') }
+        @{ Name = 'PSScriptAnalyzer'; Pin = (Get-YurunaModulePinVersion -Path (Join-Path $YurunaDir 'framework/tools/Install-TestModule.ps1') -Name 'PSScriptAnalyzer') }
     )
     foreach ($module in $modulePins) {
         if (-not $module.Pin) {
@@ -3302,7 +3315,7 @@ if (-not $Unattended -and ($script:RestartNeeded -or -not $script:InstallSucceed
         Write-Output ''
         Write-Output '   Restart Windows, then run this installer again. The second run'
         Write-Output '   finishes host configuration and leaves you at a pwsh prompt in'
-        Write-Output '   the test directory. Nothing here starts VMs until then.'
+        Write-Output '   the operate directory. Nothing here starts VMs until then.'
     } else {
         Write-Output '   INSTALL DID NOT COMPLETE -- review the messages above, then'
         Write-Output '   run this installer again. Completed steps are skipped.'

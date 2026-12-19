@@ -48,16 +48,16 @@ Execute os comandos a partir da pasta `yuruna`. A única
 exceção no Windows é `install/Invoke-YurunaSetup.ps1`: inicie-o em qualquer
 PowerShell e ele se relança elevado uma vez, logo no começo.
 
-**No macOS e no Ubuntu, não coloque `sudo` na frente destes scripts.**
-Eles rodam sem elevação e pedem `sudo` para as operações que precisam.
-Rodar um deles como root deixa os arquivos com dono root. No macOS,
-o root também não tem sessão gráfica, então o registro no UTM, o
-`utmctl` e o watchdog de diálogos falham; o UTM, rodando como você,
-não consegue abrir os arquivos do root. Restaure a propriedade dos artefatos
-afetados e execute de novo sem elevação. Os diretórios de imagens e bundles
-do UTM são `~/.yuruna/image` e `~/.yuruna/guest.nosync`. No Ubuntu, os
-diretórios de imagens e VMs do KVM ficam em `host-data`
-dentro do checkout.
+**No macOS e no Ubuntu, não execute estes scripts com `sudo`.** Os scripts solicitam
+`sudo` apenas nas operações que o exigem. Se você executar um script como root, os
+arquivos dele pertencerão ao root. No macOS, o root não tem sessão gráfica. Assim, o
+registro no UTM, o `utmctl` e o watchdog de diálogos falham. O UTM não consegue abrir
+esses arquivos com a sua conta.
+
+Se os arquivos pertencerem ao root, devolva a propriedade à sua conta. Execute o
+script novamente sem elevação. Os diretórios de imagens e bundles do UTM são
+`~/.yuruna/image` e `~/.yuruna/guest.nosync`. No Ubuntu, as imagens e VMs do KVM
+ficam em `data` dentro do checkout.
 
 <a id="42383647-0003"></a>
 
@@ -67,7 +67,7 @@ Em cada máquina do laboratório: elevado no Windows; sem `sudo` no macOS e no U
 ([B.1](#b1-habilitar-a-automação-de-testes-todas-as-máquinas)):
 
 ```
-pwsh test/lab/Enable-TestAutomation.ps1
+pwsh operate/lab/Enable-TestAutomation.ps1
 ```
 
 No Windows, saia e entre novamente na sessão se ele relatar mudanças de
@@ -90,14 +90,14 @@ do NAS, ou na máquina de serviços compartilhados se não houver NAS
 Windows; no macOS e no Ubuntu execute-o **sem** `sudo`:
 
 ```
-pwsh test/lab/New-LocalLabStorage.ps1
+pwsh operate/lab/New-LocalLabStorage.ps1
 ```
 
 Ele pergunta apenas onde o armazenamento deve ficar (sugerindo um padrão
 por sistema operacional), chama `New-Lab` e grava `networkStorage.*` e
 as entradas do cofre -- depois pule para o último parágrafo desta etapa.
 Um laboratório posterior na mesma máquina precisa apenas de
-`pwsh test/lab/New-Lab.ps1 -Name <lab-name>` -- ele reaproveita as pastas
+`pwsh operate/lab/New-Lab.ps1 -Name <lab-name>` -- ele reaproveita as pastas
 e as contas que já estão aqui.
 
 **Armazenamento em um NAS ou em um servidor de arquivos separado** --
@@ -105,7 +105,7 @@ crie as pastas e o cofre do laboratório aqui, depois crie as contas e
 conceda as permissões de compartilhamento **naquele dispositivo**:
 
 ```
-pwsh test/lab/New-Lab.ps1 -Name <lab-name> -Root <storage-root>
+pwsh operate/lab/New-Lab.ps1 -Name <lab-name> -Root <storage-root>
 ```
 
 `<lab-name>` é minúsculo (letras, dígitos, hifens); `<storage-root>` é,
@@ -115,8 +115,14 @@ criou -- uma conta dedicada por compartilhamento, usando as senhas que o
 
 ```powershell
 # On the machine hosting the shares (elevated, Windows example)
-New-LocalUser yuruna-pool  -Password (Read-Host -AsSecureString 'yuruna-pool password')
-New-LocalUser yuruna-stash -Password (Read-Host -AsSecureString 'yuruna-stash password')
+$passwordLabel = switch -Wildcard ($PSUICulture) {
+    'pt*' { 'Senha' }
+    'zh*' { '密码' }
+    'he*' { 'סיסמה' }
+    default { 'Password' }
+}
+New-LocalUser yuruna-pool  -Password (Read-Host -AsSecureString "yuruna-pool`n$passwordLabel")
+New-LocalUser yuruna-stash -Password (Read-Host -AsSecureString "yuruna-stash`n$passwordLabel")
 New-SmbShare -Name yuruna.pool  -Path D:\work\yuruna.pool  -FullAccess yuruna-pool
 New-SmbShare -Name yuruna.stash -Path D:\work\yuruna.stash -FullAccess yuruna-stash
 icacls D:\work\yuruna.pool  /grant 'yuruna-pool:(OI)(CI)M'
@@ -152,7 +158,7 @@ Na máquina de serviços compartilhados; elevado no Windows, sem elevação
 no macOS ([B.3](#42383647-000e)):
 
 ```
-pwsh test/service/Start-CacheVM.ps1
+pwsh operate/service/Start-CacheVM.ps1
 ```
 
 Anote o IP da VM de cache que o script imprime -- o
@@ -179,7 +185,7 @@ Elevado no Windows, sem elevação no macOS; precisa da configuração de
 A.2 nesta máquina ([B.4](#42383647-000f)):
 
 ```
-pwsh test/service/Start-StashVM.ps1
+pwsh operate/service/Start-StashVM.ps1
 ```
 
 **Caminho guiado** -- `install/Invoke-YurunaSetup.ps1` o inicia assim que o
@@ -196,8 +202,8 @@ Elevado no Windows, sem elevação no macOS
 ([B.5](#42383647-0010)):
 
 ```
-pwsh test/service/Start-PoolControlVM.ps1
-pwsh test/lab/Register-LabHost.ps1 -LabToken <code>
+pwsh operate/service/Start-PoolControlVM.ps1
+pwsh operate/lab/Register-LabHost.ps1 -LabToken <code>
 ```
 
 `<code>` é o valor atual do bloco "Lab token"
@@ -226,10 +232,10 @@ inscreva, valide e execute
 ([B.6](#b6-configurar-a-primeira-máquina)):
 
 ```
-pwsh test/lab/Register-LabHost.ps1 -LabToken <code>
-pwsh test/Test-RunnerConfig.ps1
-pwsh test/Invoke-ProjectCycle.ps1
-pwsh test/Start-TestRunner.ps1
+pwsh operate/lab/Register-LabHost.ps1 -LabToken <code>
+pwsh operate/Test-RunnerConfig.ps1
+pwsh operate/Invoke-ProjectCycle.ps1
+pwsh operate/Start-TestRunner.ps1
 ```
 
 Pule o `Register-LabHost.ps1` se esta for a máquina de serviços
@@ -260,16 +266,16 @@ Ele não executa ciclos -- `Invoke-ProjectCycle.ps1` e
 Em cada máquina restante ([B.7](#b7-cada-máquina-adicional)):
 
 ```
-pwsh test/lab/Register-LabHost.ps1 -LabToken <code>
-pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <ip-or-name>
-pwsh test/Invoke-ProjectCycle.ps1
+pwsh operate/lab/Register-LabHost.ps1 -LabToken <code>
+pwsh operate/lab/Sync-HostConfiguration.ps1 -ReferenceHost <ip-or-name>
+pwsh operate/Invoke-ProjectCycle.ps1
 ```
 
 A sincronização copia a configuração do hospedeiro de referência convertida
 para este hospedeiro e termina executando o `Test-RunnerConfig.ps1`.
 
 Se a máquina antes era um **hospedeiro autônomo**, execute
-`pwsh test/pool/ConvertTo-PoolWorker.ps1 -ReferenceHost <ip-or-name>` no
+`pwsh operate/pool/ConvertTo-PoolWorker.ps1 -ReferenceHost <ip-or-name>` no
 lugar da sincronização. Ele faz a mesma sincronização e depois aposenta
 os serviços locais que o laboratório agora fornece -- que, do
 contrário, continuam vencendo a busca e servindo silenciosamente os
@@ -282,7 +288,7 @@ página `/hosts`, defina a URL do framework e a URL do projeto desse grupo
 na página `/pools` e então:
 
 ```
-pwsh test/Start-TestRunner.ps1
+pwsh operate/Start-TestRunner.ps1
 ```
 
 **Caminho guiado** -- execute `pwsh install/Invoke-YurunaSetup.ps1` na máquina que vai
@@ -293,11 +299,13 @@ grupo e o adiciona ao grupo Syzygy do laboratório se ele ainda não pertencer a
 um grupo, ou a `default` em um laboratório configurado antes dos grupos Syzygy.
 Sem nenhum dos dois, o hospedeiro fica sem grupo e o script emite um aviso. O
 script pede confirmação antes de aposentar VMs de serviço ou desativar
-compartilhamentos locais. Após a inscrição, o script oferece a opção de
-ativar a automação de testes e depois executa `Test-RunnerConfig.ps1`.
-Se a automação tiver sido ativada e o processo terminar sem falhas nem
-pendências, o script deixa o prompt em `test/` e exibe
-`pwsh -NoProfile -File ./Start-RunnerConsole.ps1`.
+compartilhamentos locais.
+
+Após a inscrição, o script oferece a opção de ativar a automação de testes.
+Em seguida, executa `operate/Test-RunnerConfig.ps1`.
+Se você ativar a automação, o script interativo mostra o comando de início após uma execução bem-sucedida sem avisos.
+Primeiro, ele muda o diretório atual para `operate/`.
+Para iniciar o executor nesse diretório, execute `pwsh -NoProfile -File ./Start-RunnerConsole.ps1`.
 
 ---
 
@@ -339,17 +347,17 @@ não saudável, parcialmente removida ou ausente. `-Rebuild` substitui
 todas as VMs de serviço da execução; reserve cerca de 15 minutos para o
 proxy.
 
-Uma execução interativa grava as respostas que ela *resolveu* em
-`config/current/setup.answers.lab.yml`; devolva esse arquivo com `-AnswerFile`
-para montar o próximo hospedeiro Syzygy do mesmo jeito. A única chave de
-laboratório é `lab.name`, acima do conjunto autônomo. O grupo do Syzygy
-não é uma escolha. Ele se chama `syzygy-<host platform>-N`, como em
-`syzygy-macos-159`, em que `N` é o sufixo dos nomes das VMs de serviço. Toda
-execução o cria no armazenamento de configuração quando ele não existe e
-deixa intacto um existente. Um grupo `default` de um laboratório mais antigo
-permanece ao lado dele. `test/lab/Start-Syzygy.ps1` cria o mesmo grupo. O
-serviço de controle do grupo informa aos novos hospedeiros em qual grupo
-devem entrar.
+Uma execução interativa grava as respostas finais em
+`config/current/setup.answers.lab.yml`. Para usar as mesmas configurações no próximo
+hospedeiro Syzygy, especifique esse arquivo com `-AnswerFile`. O laboratório
+acrescenta apenas `lab.name` às chaves de um hospedeiro autônomo.
+
+O instalador seleciona automaticamente o nome de grupo `syzygy-<host platform>-N`.
+Por exemplo, em `syzygy-macos-159`, `159` é o sufixo dos nomes das VMs de serviço. O
+instalador e `operate/lab/Start-Syzygy.ps1` criam esse grupo no armazenamento de
+configuração somente se ele ainda não existir. Mantêm os grupos existentes, inclusive
+um grupo `default`. O serviço de controle do grupo informa aos hospedeiros em qual
+grupo entrar.
 
 Uma execução não assistida com `storage.kind: local` também precisa de
 `storage.localRoot`, e é recusada no primeiro segundo sem ele -- o
@@ -364,7 +372,7 @@ Parâmetros, semântica de reexecução e o que faz uma execução falhar são
 compartilhados com o caminho autônomo:
 [operator.md B.0](../operator.md#b0-the-guided-setup-script). Para
 devolver uma máquina ao estado anterior, veja
-[test/lab/Disable-TestAutomation.ps1](../../test/lab/Disable-TestAutomation.ps1)
+[operate/lab/Disable-TestAutomation.ps1](../../operate/lab/Disable-TestAutomation.ps1)
 ([B.1](#b1-habilitar-a-automação-de-testes-todas-as-máquinas)).
 
 <a id="42383647-000c"></a>
@@ -372,7 +380,7 @@ devolver uma máquina ao estado anterior, veja
 ### B.1 Habilitar a automação de testes (todas as máquinas)
 
 ```
-pwsh test/lab/Enable-TestAutomation.ps1
+pwsh operate/lab/Enable-TestAutomation.ps1
 ```
 
 Execute em cada máquina do laboratório. Adesão explícita que a
@@ -383,24 +391,20 @@ sob `sudo`, seus módulos do PowerShell vão parar no perfil do root.
 Idempotente; suporta `-WhatIf`. No Windows, saia e entre novamente na
 sessão se ele relatar mudanças de escala de exibição -- o OCR precisa
 de escala de 100%. Detalhes:
-`host/<platform>/Enable-TestAutomation.ps1`.
+`framework/host/<platform>/Enable-TestAutomation.ps1`.
 
-**Devolver uma máquina ao estado anterior** --
-`pwsh test/lab/Disable-TestAutomation.ps1` é o inverso; detalhamento
-completo: [operator.md](../operator.md#putting-the-machine-back). Em uma
-máquina de laboratório, `-StopServices` também para as VMs
-de cache, de stash e de controle do grupo -- na máquina de serviços
-compartilhados isso derruba o laboratório inteiro, e é por isso que ele
-vem desligado por padrão.
+**Restaure a máquina.** Primeiro, pare o executor de testes. Enquanto o executor
+controlar o diretório de execução, o script não poderá iniciar. Execute `pwsh
+operate/lab/Disable-TestAutomation.ps1`. Veja
+[operator.md](../operator.md#putting-the-machine-back).
 
-Duas observações específicas do laboratório: ele **se recusa a rodar
-enquanto um executor de testes é dono do diretório de runtime** -- o
-estado normal de um hospedeiro de laboratório em ciclo, então pare o executor
-primeiro -- e ele nada sabe sobre **inscrição**: as chaves `pool.*` e a
-chave de autenticação interna ficam onde estão. Para sair de um grupo,
-use os comandos de administração de grupo
-([pool-admin.md](../pool-admin.md)); para tirar um hospedeiro do painel, use
-`test/pool/Remove-PoolHost.ps1`.
+A opção `-StopServices` também para as VMs de cache, de stash e de controle do grupo.
+No hospedeiro Syzygy, isso interrompe o laboratório inteiro. A operação padrão mantém
+esses serviços ativos.
+
+O script mantém a inscrição, as chaves `pool.*` e a chave de autenticação interna.
+Para sair de um grupo, use os comandos de [pool-admin.md](../pool-admin.md). Para
+remover um hospedeiro do painel, execute `operate/pool/Remove-PoolHost.ps1`.
 
 <a id="42383647-000d"></a>
 
@@ -411,7 +415,7 @@ use os comandos de administração de grupo
 O armazenamento do grupo e do stash ([pool-storage.md](../pool-storage.md),
 [stash-guide.md](../stash-guide.md)) usa compartilhamentos SMB3 separados,
 `yuruna.pool` e `yuruna.stash`, em um NAS ou na máquina que hospeda os
-serviços compartilhados. O `test/lab/New-Lab.ps1` cria as pastas, as
+serviços compartilhados. O `operate/lab/New-Lab.ps1` cria as pastas, as
 configurações e o cofre do laboratório e inicializa o repositório de
 configuração do grupo em uma etapa idempotente. Veja os comandos em
 [A.2](#a2-criar-o-armazenamento-do-laboratório).
@@ -423,17 +427,16 @@ configuração do grupo. O arquivo correspondente
 as credenciais dos compartilhamentos. Os dois documentos YAML usam a
 versão 3 do esquema.
 
-Ao definir o armazenamento, `Start-Syzygy.ps1` pede um `LabFolder` relativo
-e a pasta pai separadamente. Os padrões são `syzygy/macos`,
-`syzygy/windows` e `syzygy/ubuntu`. Com `//ypool-nas/work` como pasta pai
-no NAS, o padrão do macOS coloca o pool em `//ypool-nas/work/syzygy/macos/yuruna.pool`.
-O stash usa `yuruna.stash` no mesmo `LabFolder`, sob a pasta pai escolhida
-para ele. No armazenamento local, `yuruna.images` é um terceiro
-compartilhamento SMB ao lado de `yuruna.pool` e `yuruna.stash`, dentro de
-`LabFolder`. Ele usa a conta separada `yuruna-images` e segue as mesmas regras
-de propriedade e confirmação de exclusão.
-O diretório local padrão desses compartilhamentos é
-`host-data/lab-storage` dentro do checkout.
+Para o armazenamento, `Start-Syzygy.ps1` solicita um `LabFolder` relativo e uma pasta
+pai separada. Os padrões são `syzygy/macos`, `syzygy/windows` e `syzygy/ubuntu`. Com
+a pasta pai `//ypool-nas/work` no NAS, o caminho padrão do grupo no macOS é
+`//ypool-nas/work/syzygy/macos/yuruna.pool`. O stash usa `yuruna.stash` no mesmo
+`LabFolder`, sob a pasta pai escolhida para ele.
+
+No armazenamento local, os compartilhamentos SMB em `LabFolder` são `yuruna.pool`,
+`yuruna.stash` e `yuruna.images`. O terceiro compartilhamento usa uma conta separada,
+`yuruna-images`. Aplicam-se as mesmas regras de propriedade e confirmação de remoção.
+O diretório padrão desses compartilhamentos é `data/lab-storage` dentro do checkout.
 
 Ao definir o armazenamento em NAS, o Start-Syzygy coleta os dados dos compartilhamentos
 do pool, do stash e de imagens, nessa ordem, antes de montar qualquer um deles.
@@ -469,27 +472,26 @@ ela capture um conjunto consistente de arquivos. A cópia preserva os dados
 de origem. O Syzygy recria as VMs de serviço para usar o armazenamento
 escolhido.
 
-Ele gera uma credencial por conta de compartilhamento no cofre do
-laboratório -- YAML puro protegido por permissões de sistema de
-arquivos, de modo que ele continua **copiável para as outras máquinas
-do laboratório** (arquivos presos ao DPAPI não seriam
-descriptografados em outro lugar; veja
-`test/schemas/lab.vault.schema.yml`). Compartilhar as pastas é tarefa
-sua -- uma conta dedicada por compartilhamento, como no exemplo de A.2;
-qualquer servidor Samba/SMB com os mesmos nomes de compartilhamento e
-contas funciona. Depois, em cada máquina, preencha `networkStorage.*`,
-ponha as senhas de compartilhamento no cofre e defina
-`networkStorage.moveLogsToPoolStorage:
-true` nos hospedeiros que devem arquivar ciclos
-([test-config.md](../test-config.md)).
+O Syzygy gera uma credencial para cada conta de compartilhamento no cofre do
+laboratório. As permissões do sistema de arquivos protegem o arquivo YAML em texto
+simples. Você pode copiar esse arquivo para outras máquinas do laboratório. Outras
+máquinas não conseguem descriptografar arquivos que usam chaves locais da DPAPI. Veja
+`framework/runner/schemas/lab.vault.schema.yml`.
 
-**Quando o armazenamento fica na máquina em que você está, o
-`test/lab/New-LocalLabStorage.ps1` faz a etapa inteira no lugar** -- as
-contas, o servidor SMB, os compartilhamentos, as entradas do cofre, as
-montagens e as seis chaves `networkStorage.*`, além da chamada a
-`New-Lab`. Idempotente, aceita `-WhatIf`, e `-MoveLogs` para
-`networkStorage.moveLogsToPoolStorage`. Detalhes:
-[operator.md B.7](../operator.md#b7-local-shares-for-pool-and-stash-storage).
+Compartilhe as pastas com uma conta por compartilhamento, como em A.2. Você pode usar
+qualquer servidor Samba ou SMB com os mesmos nomes de compartilhamento e contas. Em
+cada máquina, defina `networkStorage.*`. Coloque as senhas de compartilhamento no
+cofre. Nos hospedeiros que arquivam ciclos, defina
+`networkStorage.moveLogsToPoolStorage: true`. Veja
+[test-config.md](../test-config.md).
+
+**Para armazenamento local, execute `operate/lab/New-LocalLabStorage.ps1`.** Esse
+script chama `New-Lab` e configura as contas, o servidor SMB, os compartilhamentos,
+as entradas do cofre, as montagens e as seis chaves `networkStorage.*`. Você pode
+executar o script novamente com o mesmo resultado. Use `-WhatIf` para ver as
+alterações propostas. Use `-MoveLogs` para definir
+`networkStorage.moveLogsToPoolStorage`. Veja [operator.md
+B.7](../operator.md#b7-local-shares-for-pool-and-stash-storage).
 
 Os compartilhamentos são consumidos por aliases do arquivo hosts
 (`ypool-nas`, `ystash-nas`) que resolvem para loopback, de modo que um
@@ -536,7 +538,7 @@ próprias contas -- crie-as no dispositivo e depois aponte
 ### B.3 Iniciar o proxy de cache + painéis
 
 ```
-pwsh test/service/Start-CacheVM.ps1
+pwsh operate/service/Start-CacheVM.ps1
 ```
 
 Um proxy serve o laboratório inteiro. O script cria a VM
@@ -558,7 +560,7 @@ Detalhes:
 ### B.4 Iniciar o serviço de stash
 
 ```
-pwsh test/service/Start-StashVM.ps1
+pwsh operate/service/Start-StashVM.ps1
 ```
 
 Sobe a VM `yuruna-stash-service` -- a caixa de depósito de todo o
@@ -569,7 +571,7 @@ Windows, sem elevação no macOS. Ela monta o compartilhamento
 então configure isso primeiro. Sem login; apenas redes confiáveis. Guia
 do usuário: [stash-guide.md](../stash-guide.md).
 
-No macOS, `pwsh test/lab/Start-Syzygy.ps1` usa o modo Bridged por padrão nas
+No macOS, `pwsh operate/lab/Start-Syzygy.ps1` usa o modo Bridged por padrão nas
 quatro VMs de serviço para que cada uma obtenha seu próprio endereço na
 LAN via DHCP. Verifique esses endereços de outra máquina na LAN, inclusive
 a interface web do stash na porta 80 e o SCP na porta 22. Use
@@ -589,34 +591,39 @@ em adaptadores Ethernet USB. No modo Shared NAT, os pares usam
 ### B.5 Iniciar o serviço de controle do grupo
 
 ```
-pwsh test/service/Start-PoolControlVM.ps1
+pwsh operate/service/Start-PoolControlVM.ps1
 ```
 
-Sobe a VM `yuruna-pool-control-service` -- interface do operador + API
-para a configuração do grupo: criar grupos, adicionar hospedeiros, definir
-os repositórios de cada grupo. Elevado no Windows, sem elevação no macOS. Com
-UTM Shared NAT ([B.4](#42383647-000f)), o hospedeiro encaminha o
-serviço e os pares abrem
-`http://<host-lan-ip>:8091/` (os encaminhamentos por serviço nunca
-mudam: proxy de cache `:80`, serviço de stash `:2222`, serviço de controle do grupo `:8091`,
-agente de download `:8082`). O cloud-init compila o daemon dentro do
-convidado (sem precisar de `go` no hospedeiro) e persiste seu log de
-auditoria + status em `poolStorageNetworkPath` -- configure os
-compartilhamentos
-([B.2](#b2-armazenamento-do-laboratório-compartilhamentos-pool-e-stash-idealmente-em-um-nas))
-primeiro. A interface está na porta 80
-(`http://<pool-control-service-vm-ip>/`), também linkada na tabela
-Extension hosts do painel "Yuruna hosts dashboard" do Grafana. Inscreva este hospedeiro
-com `test/lab/Register-LabHost.ps1 -LabToken <code>` (o valor do bloco "Lab
-token"); o script busca a chave de autenticação interna compartilhada e
-a coloca no cofre do hospedeiro. O `install/Invoke-YurunaSetup.ps1` faz isso para o hospedeiro Syzygy
--- mas **a inscrição automática continua desligada** até que um bloco
-`autoEnrollment` nomeie um grupo de destino no `pools.yml` do
-armazenamento de configuração *e* o daemon rode com `--auto-enroll`; até
-lá, um hospedeiro inscrito não entra em nenhum grupo por conta própria.
-Adicione `-HostSideProof` para rodá-lo diretamente neste hospedeiro
-(interface em `http://<host>:8090/`, precisa de `go` + `pwsh`).
-Detalhes: [Serviço de controle do grupo](../pool-admin.md#pool-control-service).
+Esse comando inicia a VM `yuruna-pool-control-service`. A interface e a API permitem
+criar grupos, adicionar hospedeiros e definir os repositórios de cada grupo. No
+Windows, execute o comando com direitos de administrador. No macOS, execute-o sem
+elevação.
+
+Primeiro, configure os compartilhamentos de
+[B.2](#b2-armazenamento-do-laboratório-compartilhamentos-pool-e-stash-idealmente-em-um-nas).
+O cloud-init compila o daemon no convidado. O hospedeiro dispensa a instalação do
+`go`. O daemon mantém o log de auditoria e o status em `poolStorageNetworkPath`. Abra
+a interface na porta 80 em `http://<pool-control-service-vm-ip>/`. No Grafana, a
+tabela "Extension hosts" do painel "Yuruna hosts" também tem um link para essa
+interface.
+
+Com UTM Shared NAT ([B.4](#42383647-000f)), as outras máquinas usam
+`http://<host-lan-ip>:8091/`. O hospedeiro encaminha portas fixas para o proxy de
+cache (`:80`), o stash (`:2222`), o serviço de controle do grupo (`:8091`) e o agente
+de download (`:8082`).
+
+Para inscrever esse hospedeiro, execute `operate/lab/Register-LabHost.ps1 -LabToken
+<code>` com o valor do bloco "Lab token". O script armazena a chave de autenticação
+compartilhada no cofre do hospedeiro. Para o hospedeiro Syzygy,
+`install/Invoke-YurunaSetup.ps1` executa essa etapa.
+
+Um hospedeiro inscrito só entra automaticamente em um grupo se duas condições se
+aplicarem. O bloco `autoEnrollment` de `pools.yml` no armazenamento de configuração
+deve especificar o grupo de destino. O daemon deve ser executado com `--auto-enroll`.
+
+Para executar o serviço diretamente nesse hospedeiro, adicione `-HostSideProof`. Esse
+modo exige `go` e `pwsh`. A interface fica em `http://<host>:8090/`. Veja [Serviço de
+controle do grupo](../pool-admin.md#pool-control-service).
 
 Cada VM de serviço tem a própria conta de administrador e chave de cofre
 -- veja
@@ -628,25 +635,23 @@ Cada VM de serviço tem a própria conta de administrador e chave de cofre
 
 Na máquina que rodará ciclos primeiro (qualquer uma delas):
 
-1. **Inscreva-se no laboratório** -- `pwsh test/lab/Register-LabHost.ps1
-   -LabToken <code>` (valor atual do bloco "Lab token"); já feito para
-   a máquina de serviços compartilhados em
-   [B.5](#42383647-0010). Sem o token, o hospedeiro ainda
-   cicla de forma autônoma, mas nunca reporta aos painéis do
-   laboratório.
-2. **Configure e valide** -- edite `config/current/test.config.yml` e execute
-   `pwsh test/Test-RunnerConfig.ps1`
-   ([guia do operador B.6](../operator.md#b6-configure-and-validate));
-   inclua os valores de `networkStorage.*` e as senhas de
-   compartilhamento de
-   [B.2](#b2-armazenamento-do-laboratório-compartilhamentos-pool-e-stash-idealmente-em-um-nas)
-   e o `vmStart.cachingProxyIPAddress` de
-   [B.3](#42383647-000e).
-3. **Um ciclo local** -- `pwsh test/Invoke-ProjectCycle.ps1` até ficar
-   verde; um ciclo sem laço em volta é o lugar mais barato para depurar.
-4. **Ciclos contínuos** -- `pwsh test/Start-TestRunner.ps1`; ele inicia
-   automaticamente a página de status em `http://<host>:8080/`
-   ([runner-outer-loop.md](../runner-outer-loop.md)).
+1. **Inscreva-se no laboratório.** Execute `pwsh operate/lab/Register-LabHost.ps1
+   -LabToken <code>` com o valor atual do bloco "Lab token". Para o hospedeiro
+   Syzygy, [B.5](#42383647-0010) inclui essa etapa. Sem o token, o hospedeiro executa
+   ciclos autônomos e não envia relatórios aos painéis do laboratório.
+2. **Configure o hospedeiro.** Edite `config/current/test.config.yml`. Inclua os
+   valores de `networkStorage.*` de
+   [B.2](#b2-armazenamento-do-laboratório-compartilhamentos-pool-e-stash-idealmente-em-um-nas).
+   Coloque as senhas de compartilhamento dessa etapa no cofre.
+   Defina `vmStart.cachingProxyIPAddress` com o endereço de [B.3](#42383647-000e).
+   Execute `pwsh operate/Test-RunnerConfig.ps1`. Veja o [guia do operador
+   B.6](../operator.md#b6-configure-and-validate).
+3. **Teste um ciclo local.** Execute `pwsh operate/Invoke-ProjectCycle.ps1`. Se o
+   ciclo falhar, corrija o problema. Repita o teste até o ciclo passar. Um único
+   ciclo facilita a identificação de problemas.
+4. **Inicie ciclos contínuos.** Execute `pwsh operate/Start-TestRunner.ps1`. O
+   executor inicia a página de status em `http://<host>:8080/`. Veja
+   [runner-outer-loop.md](../runner-outer-loop.md).
 
 <a id="42383647-0012"></a>
 
@@ -661,14 +666,14 @@ credencial do GitHub, leitura do primeiro relatório de validação):
    [A.2](../operator.md#a2-create-the-test-user); reinicie se o instalador
    pedir.
 2. **Habilite a automação de testes** --
-   `pwsh test/lab/Enable-TestAutomation.ps1`
+   `pwsh operate/lab/Enable-TestAutomation.ps1`
    ([B.1](#b1-habilitar-a-automação-de-testes-todas-as-máquinas)).
 3. **Inscreva-se no laboratório e depois sincronize a configuração de
    um hospedeiro existente:**
 
    ```
-   pwsh test/lab/Register-LabHost.ps1 -LabToken <code>
-   pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <ip-or-name>
+   pwsh operate/lab/Register-LabHost.ps1 -LabToken <code>
+   pwsh operate/lab/Sync-HostConfiguration.ps1 -ReferenceHost <ip-or-name>
    ```
 
    O `Register-LabHost.ps1` resgata no agregador o código do bloco "Lab
@@ -683,31 +688,29 @@ credencial do GitHub, leitura do primeiro relatório de validação):
    proxy de cache local é necessário -- o
    `vmStart.cachingProxyIPAddress` sincronizado aponta para o compartilhado.
 
-   Antes de sobrescrever qualquer coisa, a sincronização compara a
-   configuração obtida com o `test.config.yml.template` deste hospedeiro e
-   interrompe para perguntar se o hospedeiro de referência está atrasado em
-   relação a ele -- listando chaves aposentadas que ele ainda usa,
-   chaves atuais que lhe faltam e chaves que o schema descartou.
-   Corrija na origem (`pwsh tools/Convert-RunnerConfig.ps1` +
-   `Test-RunnerConfig.ps1` lá) e sincronize de novo. `-AllowStaleReference`
-   aceita a divergência; sob `-NonInteractive`, uma referência
-   desatualizada faz a execução falhar sem ele, de modo que uma
-   sincronização não assistida não consegue propagar uma configuração
-   migrada pela metade.
-   **Uma máquina que era um hospedeiro autônomo precisa da conversão, não
-   da sincronização.** O `Sync-HostConfiguration.ps1` substitui a
-   configuração; ele não aposenta aquilo para onde a configuração
-   antiga apontava, e uma VM de serviço local remanescente *vence*.
-   As áreas de extensão são resolvidas como fixação do operador ->
-   **uma VM neste hospedeiro** -> o registro do grupo, então uma máquina que
-   mantém o próprio serviço de stash continua usando-o e nunca consulta o
-   do laboratório -- e os ciclos dela passam enquanto isso. Parar a VM
-   também não basta: a varredura de cada ciclo reinicia toda VM de
-   serviço registrada mas parada. Use:
+   Antes de gravar, o script compara a configuração de referência com o
+   `test.config.yml.template` local. Se a referência estiver desatualizada, o script
+   pedirá confirmação. Ele lista chaves obsoletas ainda em uso, chaves ausentes e
+   chaves que o esquema não inclui mais.
+
+   No hospedeiro de referência, execute `pwsh
+   framework/tools/Convert-RunnerConfig.ps1`. Depois, execute `pwsh
+   operate/Test-RunnerConfig.ps1` nesse hospedeiro. Sincronize a configuração
+   novamente. A opção `-AllowStaleReference` permite divergências. Com
+   `-NonInteractive`, uma referência desatualizada interrompe a operação, a menos que
+   você especifique essa opção.
+
+   **Se o hospedeiro era autônomo, faça primeiro a conversão.** O script
+   `Sync-HostConfiguration.ps1` substitui a configuração, mas mantém as VMs de
+   serviço locais. Para cada extensão, o executor verifica primeiro a configuração do
+   operador, depois uma VM local e então o registro do grupo. Uma VM de stash local
+   pode atender a todos os ciclos com êxito sem acessar o serviço do laboratório.
+   Cada ciclo reinicia as VMs de serviço registradas que você parou. Execute os
+   comandos abaixo.
 
    ```
-   pwsh test/lab/Register-LabHost.ps1 -LabToken <code>
-   pwsh test/pool/ConvertTo-PoolWorker.ps1 -ReferenceHost <ip-or-name>
+   pwsh operate/lab/Register-LabHost.ps1 -LabToken <code>
+   pwsh operate/pool/ConvertTo-PoolWorker.ps1 -ReferenceHost <ip-or-name>
    ```
 
    Ele executa a sincronização acima e depois aposenta todas as VMs de
@@ -727,13 +730,12 @@ credencial do GitHub, leitura do primeiro relatório de validação):
    falha mais tarde com um erro de credencial que ninguém liga a esta
    etapa.
 
-   O armazenamento é relatado, nunca excluído:
-   `pwsh test/lab/Clear-LocalLabStorage.ps1` retira os
-   compartilhamentos SMB, as contas `yuruna-pool` / `yuruna-stash` e
-   as isenções de loopback, depois imprime os tamanhos sob a raiz do
-   armazenamento e o comando exato para recuperá-los. Comece com
-   `-ReportOnly`.
-4. **(Recomendado) um ciclo local** -- `pwsh test/Invoke-ProjectCycle.ps1`
+   Primeiro, execute `pwsh operate/lab/Clear-LocalLabStorage.ps1` com `-ReportOnly`.
+   Sem essa opção, o script remove os compartilhamentos SMB, as contas `yuruna-pool`,
+   `yuruna-stash` e `yuruna-images` e as isenções de loopback. Ele mantém os dados.
+   Mostra o tamanho dos diretórios sob a raiz de armazenamento e o comando exato para
+   liberar o espaço.
+4. **(Recomendado) um ciclo local** -- `pwsh operate/Invoke-ProjectCycle.ps1`
    para provar que o hospedeiro está verde de forma autônoma antes de o grupo
    comandá-lo.
 5. **Entre em um grupo e receba atribuições** -- abra a interface do
@@ -742,9 +744,9 @@ credencial do GitHub, leitura do primeiro relatório de validação):
    painel "Yuruna hosts dashboard" do Grafana), adicione este hospedeiro a um grupo
    na página `/hosts` e defina a URL do framework e a URL do projeto
    desse grupo na página `/pools`. Equivalente na CLI:
-   `test/pool/Add-PoolMembership.ps1` + `test/pool/Set-PoolRepository.ps1`
+   `operate/pool/Add-PoolMembership.ps1` + `operate/pool/Set-PoolRepository.ps1`
    ([pool-admin.md](../pool-admin.md)). Depois inicie
-   `pwsh test/Start-TestRunner.ps1`.
+   `pwsh operate/Start-TestRunner.ps1`.
 
 ---
 
@@ -795,9 +797,10 @@ desatualizados.
 não está disponível.** O hospedeiro que cria a VM resolve para ela o
 nome do servidor NAS, e um nome que existe apenas no arquivo hosts de
 outra máquina não é resolvido em lugar nenhum numa máquina nova.
-`Start-Syzygy.ps1` e `install/Invoke-YurunaSetup.ps1` pedem o endereço de um nome
-assim; para adicioná-lo à mão, execute a partir de um shell elevado
-`pwsh automation/Set-HostAlias.ps1 -Hostname ypool-nas -IPAddress <NAS address>`.
+Os scripts `Start-Syzygy.ps1` e `install/Invoke-YurunaSetup.ps1` solicitam o endereço
+IP desse nome. Para adicionar o nome manualmente, abra um shell com direitos de
+administrador. Execute `pwsh framework/automation/Set-HostAlias.ps1 -Hostname
+ypool-nas -IPAddress <NAS address>`.
 Em uma VM criada a partir dos seeds atuais, a renovação da credencial
 do NAS, a cada 30 minutos, então monta o compartilhamento e executa de
 novo a inicialização da VM. Uma VM mais antiga precisa ser recriada.
@@ -806,11 +809,10 @@ novo a inicialização da VM. Uma VM mais antiga precisa ser recriada.
 serviço Syzygy.** Um hospedeiro que entra no laboratório encontra o Syzygy
 pelo agregador do grupo no proxy de cache, que consulta o serviço Syzygy da
 máquina que criou a VM de cache (`syzygyService.port`, 8081 por padrão).
-Execute `pwsh test/lab/Start-Syzygy.ps1` nessa máquina; ele inicia o
-serviço Syzygy e abre a porta no firewall com a regra
-`Yuruna: Allow inbound TCP :8081 (Syzygy service)`. As VMs de serviço de
-uma versão anterior ainda procuram o serviço do hospedeiro na porta
-8080. Recrie essas VMs com o mesmo comando.
+Nessa máquina, execute `pwsh operate/lab/Start-Syzygy.ps1`. O script inicia o serviço
+Syzygy. Ele abre a porta com a regra de firewall `Yuruna: Allow inbound TCP :8081
+(Syzygy service)`. As VMs de serviço mais antigas ainda usam a porta 8080 para o
+serviço do hospedeiro. Recrie essas VMs com o mesmo comando.
 
 O agregador lê o serviço Syzygy uma vez por consulta, a cada 30 segundos por
 padrão, então um laboratório criado há poucos instantes, ou uma leitura
@@ -888,8 +890,8 @@ diretamente no seu grupo.
 ### 2. Criar os dois grupos
 
 ```powershell
-pwsh test/pool/New-Pool.ps1 -PoolID poola -DisplayName 'Pool A' -ConfigurationGitUrl <configuration-url>
-pwsh test/pool/New-Pool.ps1 -PoolID poolb -DisplayName 'Pool B' -ConfigurationGitUrl <configuration-url>
+pwsh operate/pool/New-Pool.ps1 -PoolID poola -DisplayName 'Pool A' -ConfigurationGitUrl <configuration-url>
+pwsh operate/pool/New-Pool.ps1 -PoolID poolb -DisplayName 'Pool B' -ConfigurationGitUrl <configuration-url>
 ```
 
 `-PoolID` é permanente: o `New-Pool.ps1` gera um `poolGuid` estável
@@ -904,10 +906,10 @@ Um hospedeiro pertence a **no máximo um grupo**, e é isso que torna a divisão
 significativa. Cada `-HostID` é o `runtime/host.uuid` daquele hospedeiro:
 
 ```powershell
-pwsh test/pool/Add-PoolMembership.ps1 -PoolID poola -HostID <host-1-uuid> -ConfigurationGitUrl <configuration-url>
-pwsh test/pool/Add-PoolMembership.ps1 -PoolID poola -HostID <host-2-uuid> -ConfigurationGitUrl <configuration-url>
-pwsh test/pool/Add-PoolMembership.ps1 -PoolID poolb -HostID <host-3-uuid> -ConfigurationGitUrl <configuration-url>
-pwsh test/pool/Add-PoolMembership.ps1 -PoolID poolb -HostID <host-4-uuid> -ConfigurationGitUrl <configuration-url>
+pwsh operate/pool/Add-PoolMembership.ps1 -PoolID poola -HostID <host-1-uuid> -ConfigurationGitUrl <configuration-url>
+pwsh operate/pool/Add-PoolMembership.ps1 -PoolID poola -HostID <host-2-uuid> -ConfigurationGitUrl <configuration-url>
+pwsh operate/pool/Add-PoolMembership.ps1 -PoolID poolb -HostID <host-3-uuid> -ConfigurationGitUrl <configuration-url>
+pwsh operate/pool/Add-PoolMembership.ps1 -PoolID poolb -HostID <host-4-uuid> -ConfigurationGitUrl <configuration-url>
 ```
 
 <a id="42383647-0018"></a>
@@ -917,8 +919,8 @@ pwsh test/pool/Add-PoolMembership.ps1 -PoolID poolb -HostID <host-4-uuid> -Confi
 ### 4. Definir as URLs de framework e de projeto de cada grupo
 
 ```powershell
-pwsh test/pool/Set-PoolRepository.ps1 -PoolID poola -FrameworkUrl <framework-url> -ProjectUrl <project-a-url> -ConfigurationGitUrl <configuration-url>
-pwsh test/pool/Set-PoolRepository.ps1 -PoolID poolb -FrameworkUrl <framework-url> -ProjectUrl <project-b-url> -ConfigurationGitUrl <configuration-url>
+pwsh operate/pool/Set-PoolRepository.ps1 -PoolID poola -FrameworkUrl <framework-url> -ProjectUrl <project-a-url> -ConfigurationGitUrl <configuration-url>
+pwsh operate/pool/Set-PoolRepository.ps1 -PoolID poolb -FrameworkUrl <framework-url> -ProjectUrl <project-b-url> -ConfigurationGitUrl <configuration-url>
 ```
 
 Na interface do serviço de controle do grupo, digite as mesmas duas URLs nas duas caixas
@@ -933,9 +935,9 @@ dele, reportando sob o grupo.
 ### 5. Verificar antes do próximo ciclo
 
 ```powershell
-pwsh test/pool/Test-PoolConfiguration.ps1 -ConfigurationGitUrl <configuration-url>          # schema-validates the configuration files
-pwsh test/pool/Get-PoolStatus.ps1  -PoolID poola -ConfigurationGitUrl <configuration-url>
-pwsh test/pool/Get-PoolStatus.ps1  -PoolID poolb -ConfigurationGitUrl <configuration-url>
+pwsh operate/pool/Test-PoolConfiguration.ps1 -ConfigurationGitUrl <configuration-url>          # schema-validates the configuration files
+pwsh operate/pool/Get-PoolStatus.ps1  -PoolID poola -ConfigurationGitUrl <configuration-url>
+pwsh operate/pool/Get-PoolStatus.ps1  -PoolID poolb -ConfigurationGitUrl <configuration-url>
 ```
 
 O `Test-PoolConfiguration.ps1` também impõe a regra de um grupo por hospedeiro; o
@@ -955,18 +957,18 @@ entra em vigor no ciclo seguinte, sem reiniciar nada.
 continua ciclando:
 
 ```powershell
-pwsh test/pool/Set-PoolConfiguredState.ps1 -PoolID poolb -State paused -ConfigurationGitUrl <configuration-url>
-pwsh test/pool/Set-PoolConfiguredState.ps1 -PoolID poolb -State run    -ConfigurationGitUrl <configuration-url>
+pwsh operate/pool/Set-PoolConfiguredState.ps1 -PoolID poolb -State paused -ConfigurationGitUrl <configuration-url>
+pwsh operate/pool/Set-PoolConfiguredState.ps1 -PoolID poolb -State run    -ConfigurationGitUrl <configuration-url>
 ```
 
 Para mover um hospedeiro do Pool A para o Pool B, drene-o primeiro, deixe o
 ciclo atual terminar, depois remova e adicione de novo:
 
 ```powershell
-pwsh test/pool/Set-PoolConfiguredState.ps1  -PoolID poola -State drain  -ConfigurationGitUrl <configuration-url>
-pwsh test/pool/Remove-PoolMembership.ps1   -PoolID poola -HostID <host-2-uuid> -ConfigurationGitUrl <configuration-url>
-pwsh test/pool/Add-PoolMembership.ps1        -PoolID poolb -HostID <host-2-uuid> -ConfigurationGitUrl <configuration-url>
-pwsh test/pool/Set-PoolConfiguredState.ps1  -PoolID poola -State run    -ConfigurationGitUrl <configuration-url>
+pwsh operate/pool/Set-PoolConfiguredState.ps1  -PoolID poola -State drain  -ConfigurationGitUrl <configuration-url>
+pwsh operate/pool/Remove-PoolMembership.ps1   -PoolID poola -HostID <host-2-uuid> -ConfigurationGitUrl <configuration-url>
+pwsh operate/pool/Add-PoolMembership.ps1        -PoolID poolb -HostID <host-2-uuid> -ConfigurationGitUrl <configuration-url>
+pwsh operate/pool/Set-PoolConfiguredState.ps1  -PoolID poola -State run    -ConfigurationGitUrl <configuration-url>
 ```
 
 A drenagem interrompe o processo do executor em todos os membros do Pool A; então,
@@ -980,6 +982,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.14
+Última revisão: 2026.12.18
 
 Voltar para [Yuruna](../../README.md)

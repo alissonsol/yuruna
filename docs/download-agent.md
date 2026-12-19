@@ -51,7 +51,7 @@ base cloud image during first-start bootstrap.
 
 The Go daemon (image store over image storage, freshness scanner,
 single-flight downloads, embedded web UI) lives under
-[`server/`](../test/extension/download-agent-service/server/) inside the
+[`server/`](../framework/runner/extension/download-agent-service/server/) inside the
 extension. The extension's own `default.psm1` exposes the host-side cmdlet
 vocabulary shared across extension areas: `Get-DownloadAgentInfo`
 returns the uniform status hashtable, currently a stub whose flags stay
@@ -73,8 +73,8 @@ at that same location to reuse the downloaded media.
 To bring it up or rebuild it by hand:
 
 ```powershell
-pwsh test/service/Start-DownloadAgentVM.ps1 [-VMName yuruna-download-agent-service]
-pwsh test/service/Stop-DownloadAgentVM.ps1   # tears the VM down; the pool is untouched
+pwsh operate/service/Start-DownloadAgentVM.ps1 [-VMName yuruna-download-agent-service]
+pwsh operate/service/Stop-DownloadAgentVM.ps1   # tears the VM down; the pool is untouched
 ```
 
 `Start-DownloadAgentVM.ps1`, in order:
@@ -85,7 +85,7 @@ pwsh test/service/Stop-DownloadAgentVM.ps1   # tears the VM down; the pool is un
 2. **Starts the Syzygy service first.** The guest fetches the framework
    archive from `http://<host>:<port>/yuruna-archive.tar.gz` minutes into its
    first boot.
-3. **Delegates to `host/<platform>/guest.download-agent-service/New-GuestVM.ps1`**,
+3. **Delegates to `framework/host/<platform>/guest.download-agent-service/New-GuestVM.ps1`**,
    which builds the seed and the VM. The Go daemon is compiled **inside** the
    guest -- no host `go` toolchain is needed.
 4. **Waits for `:80` to serve.** The initial budget is 45 minutes and can double
@@ -282,8 +282,14 @@ If a supported guest still needs media, the runner reports
 Read the reason in the failure report and use the linked Microsoft page to
 download the English Windows 11 ISO for the indicated architecture. To share
 it across hosts, copy it to the manual folder shown in the report or on the
-agent's Windows row. For one host, use the local path in the report. A guest
-already in quarantine runs again when it is next eligible.
+agent's Windows row. For one host, use the local path in the report.
+
+When Microsoft refuses the download, the agent returns the matching catalog
+entry with the refusal. The runner reports missing media immediately and
+checks again on the next scheduled cycle. It respects the resolver cooldown
+while checking for an ISO supplied manually. Missing media does not count
+toward guest quarantine. Other guests continue unless the plan explicitly
+stops on failure.
 
 The drop folder is `<hostPlatform>/guest.windows.11/manual/<arch>.<variant>/`
 under image storage. Each supported architecture has its own folder, so
@@ -366,6 +372,12 @@ its own by the `{hostPlatform}/{imageKey}` pair the pool catalog names it with:
 | POST | `/api/v1/images/{hostPlatform}/{imageKey}/delete` | lab-token | delete a generation in local mode |
 | POST | `/api/v1/images/{hostPlatform}/{imageKey}/prune` | lab-token | drop the superseded generations of this image in local mode |
 
+The host allows the agent up to two hours to prepare an image. Once it is
+ready, the host has a separate two hours to transfer it. All transfer attempts
+share that second deadline. A stream that stops delivering bytes for 60 seconds
+can resume from its saved offset. The host checks the complete image against
+the agent's SHA-256 before using it.
+
 `POST /api/v1/refresh` (below) is the pool-wide counterpart to the per-image
 `refresh`, and is the one route gated by the shared **bearer** token rather
 than a UI session -- it is meant for automation, not a button.
@@ -382,14 +394,19 @@ the time when a second Syzygy can begin.
 
 | Field | What it tells you |
 |---|---|
-| State badge | `fresh`, `stale`, `downloading`, `failed`, `absent` |
+| State badge | Current state and, during preparation, the active phase and elapsed time. The verification queue shows time spent waiting for the shared image check. |
 | Upstream filename | The current generation's real name, as published |
 | Size on disk | Current plus previous generation -- what this row costs |
 | `lastVerifiedAt` + time to expiry | When the origin last confirmed these bytes, and when the scanner will look again |
-| `checksumVerdict` | `verified` (publisher checksum matched), `unpublished` (family publishes none), `none` |
+| `checksumVerdict` | `verified` (publisher checksum matched), `unpublished` (family publishes none), `none`. When measured, SHA-256 details include the phase, bytes, duration, rate and completion time. A manual image can have separate adoption and verification times. |
 | `sourceUrl` / `downloadedAt` | Provenance: exactly where these bytes came from and when |
 | Progress | `bytesDone`/`bytesTotal` while a download is in flight |
 | Last error | On a `failed` row, the string the attempt died with -- replaced, on a Windows row whose resolver cannot run, by the [hand-download instructions](#when-the-resolver-is-refused-the-drop-folder) |
+
+The completion time identifies the last measured check of this generation.
+Reading a cached result does not run another hash. Compare the agent's
+measurements with [transfer and verification on the hosts](pool-dashboard.md#422226cb-0009)
+to locate a delay.
 
 **Totals row** -- pool bytes used, with per-hostPlatform subtotals: the answer to
 "what is eating the share".
@@ -631,11 +648,11 @@ held only live credentials.
 | Daemon serves, UI reports images unavailable | Image storage did not mount in the guest | Verify the configured images path and account from the Syzygy host. Run `Start-Syzygy.ps1` to review the binding. |
 | Catalog is still loading or showing an older timestamp | Reading image metadata is slow | Compare the Images parent directory and account under **Storage** on the [lab dashboard](caching.md#42f6b05f-0044). Check `agent.imagesAvailable` on `/api/v1/status`. If it is true and the delay keeps growing, check SMB latency from the agent VM. |
 | "the daemon IS serving in-guest but this host cannot connect" | The address is not reachable from here | A stale DHCP lease (compare the guest console's own `eth0` line), a guest firewall dropping `:80`, or a bridged-mode address being probed on a Shared NAT host. Waiting cannot help -- the daemon is already up |
-| No Extension hosts row | The Syzygy service is not serving `host.registration.json`, or the marker says `active:false` | Run `test/service/Start-SyzygyService.ps1` and check `runtime/download-agent-service.json`. The beacon alone still paints a row, minus the status baseUrl link |
+| No Extension hosts row | The Syzygy service is not serving `host.registration.json`, or the marker says `active:false` | Run `operate/service/Start-SyzygyService.ps1` and check `runtime/download-agent-service.json`. The beacon alone still paints a row, minus the status baseUrl link |
 | Row appears but the deep-link is dead from other machines | Shared NAT Mac whose `:8082` forward did not install | Re-run the start script once the VM has an address; prefer a bridged host for the agent |
 | Unlock says `503 lab-token-unavailable` | The daemon could not reach the aggregator to check the code, so it refused rather than guessing | Check the cache VM and the aggregator (`journalctl -u pool-aggregator-service`). Until it answers, drive the agent with the `Authorization: Bearer <internal-auth-key>` API routes |
 | Unlock refuses a code you just read | The code rotated more than about three minutes ago, or the tile is stale | Re-read the tile and retry. If the tile itself reads "Collector down", fix the pool aggregator first |
-| UI actions return `503 auth-unconfigured` | The VM was built with no aggregator URL and no internal authentication key, so neither gate exists | Enroll the host with `test/lab/Register-LabHost.ps1` so it stores the internal authentication key, then rebuild the agent VM so the seed carries the aggregator URL |
+| UI actions return `503 auth-unconfigured` | The VM was built with no aggregator URL and no internal authentication key, so neither gate exists | Enroll the host with `operate/lab/Register-LabHost.ps1` so it stores the internal authentication key, then rebuild the agent VM so the seed carries the aggregator URL |
 | A NAS image stays pending | Another Syzygy holds its download reservation | Wait for the verified result or the eligibility time for a second attempt. Examine abandoned reservations when an interrupted agent cannot record closure. |
 | An entry is stale and refuses to refresh | The origin is unreachable directly | The pool keeps serving the previous verified generation. Nothing to do but restore origin reachability; the next scan retries |
 | `guest.windows.11` stays unavailable | The agent lacks PowerShell or Fido, or the resolver failed. | Check **Diagnostics** for the interpreter, script, affected architecture and retry time. A manual ISO can still be adopted. |
@@ -644,7 +661,7 @@ held only live credentials.
 | Completed images are filling the share | NAS generations are retained until manual deletion | In local mode use Prune or Delete. For shared NAS images, stop all writers before manual cleanup. |
 
 The manual smoke test for the daemon build itself is
-`test/sequences/workload.guest.ubuntu.server.26.download-agent-service.yml`. It
+`framework/runner/sequences/workload.guest.ubuntu.server.26.download-agent-service.yml`. It
 is standalone and deliberately **not** listed in any project's `test.runner.yml`:
 run it by hand to verify the daemon compiles and starts on a vanilla guest.
 
@@ -669,6 +686,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

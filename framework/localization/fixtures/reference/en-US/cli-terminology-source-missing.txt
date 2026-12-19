@@ -1,0 +1,7 @@
+exit: 2
+Test-Terminology: The definition source is unavailable at "<work>/empty-root/docs/definition.md".
+Test-Terminology: The retired-name hook is unavailable at "<work>/empty-root/framework/tools/githooks/pre-commit".
+Test-Terminology: The document manifest is unavailable at "<work>/empty-root/framework/localization/manifests/doc-translations.json".
+Test-Terminology: The terminology schema is unavailable at "<work>/empty-root/framework/localization/schema/terminology.schema.json".
+Test-Terminology: The style-guide schema is unavailable at "<work>/empty-root/framework/localization/schema/style-guide.schema.json".
+Test-Terminology: The terminology directory is unavailable at "<work>/empty-root/framework/localization/terminology".

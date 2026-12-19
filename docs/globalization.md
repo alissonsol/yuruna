@@ -2,9 +2,9 @@
 
 # Languages and localization
 
-<!-- yuruna-locale-support {"manifest":"globalization/locale-manifest.json","predicate":"status=supported","catalogSet":"globalization/manifests/catalog-set.json"} -->
+<!-- yuruna-locale-support {"manifest":"framework/localization/locale-manifest.json","predicate":"status=supported","catalogSet":"framework/localization/manifests/catalog-set.json"} -->
 
-The [locale manifest](../globalization/locale-manifest.json) shipped with each
+The [locale manifest](../framework/localization/locale-manifest.json) shipped with each
 version lists its runtime languages. Entries marked `supported` have complete
 compiled catalogs for that candidate; `planned` entries are unavailable, and
 `pseudo` entries are developer checks. English (`en-US`) is the default.
@@ -34,7 +34,7 @@ commands.
 
 ## Adding or changing messages
 
-Write a whole message in `globalization/catalogs/en-US/<domain>.json` with a
+Write a whole message in `framework/localization/catalogs/en-US/<domain>.json` with a
 stable domain key, context for the translator, and named typed placeholders.
 Keep IDs, routes, paths, protocol values, and command tokens out of translated
 text. Compare stable codes and typed values rather than rendered prose.
@@ -47,10 +47,10 @@ package; browser code uses `YurunaI18n.t`. Static HTML marks leaf text with
 executable HTML. Generated tables and embedded runtimes are rebuilt together:
 
 ```powershell
-pwsh tools/Build-MessageCatalog.ps1 -Update
-pwsh tools/Update-EmbeddedCatalog.ps1
-pwsh tools/Build-MessageCatalog.ps1 -Check
-pwsh tools/Update-EmbeddedCatalog.ps1 -Check
+pwsh framework/tools/Build-MessageCatalog.ps1 -Update
+pwsh framework/tools/Update-EmbeddedCatalog.ps1
+pwsh framework/tools/Build-MessageCatalog.ps1 -Check
+pwsh framework/tools/Update-EmbeddedCatalog.ps1 -Check
 ```
 
 Both tools exit `0` when they are done, whether or not they wrote anything,
@@ -62,15 +62,15 @@ the text. Do not hand-edit generated files. Supported locale delivery is
 derived from the manifest for PowerShell, browser assets, and Go registries.
 
 Each consumer reads one copy of a table. PowerShell reads
-`globalization/generated/powershell`. A browser page gets the default locale
-inside the runtime it loads and every other locale as one served file. A Go
-service reads its module's `internal/catalog/registry.go`. The pool control service,
-stash service and download agent serve their embedded `web/assets` catalog
-files, so their registries carry no second copy of those tables. No registry
-repeats the default locale's browser tables, because its kernel block already
-holds them.
-Plural rules and number separators are pinned in that same authority; host
-locale databases do not decide message variants.
+`framework/localization/generated/powershell`. A browser gets the default locale from
+its runtime and each other locale from one file. A Go service reads
+`internal/catalog/registry.go` in its module.
+
+The pool control service, stash service and download agent supply the catalog files
+from `web/assets`. Their registries need no other copy of these tables. The kernel
+block in each registry contains the browser tables for the default locale. This same
+source specifies the plural rules and number separators. Host locale databases do not
+determine the message variants.
 
 Console output: PowerShell writes catalog text in the console's code page. A
 Windows console on cp437 or cp1252 prints Chinese and Hebrew as question
@@ -118,7 +118,7 @@ runtime budgets need real samples; unit fixtures do not replace native browser
 or independent language review.
 
 `Test.BrowserCatalogKernel.Tests.ps1` compares the kernel embedded in both
-browser runtimes with `globalization/kernel/yuruna.i18n.js`. Embedding avoids
+browser runtimes with `framework/localization/kernel/yuruna.i18n.js`. Embedding avoids
 a separate page request; comparing the copies prevents an edit to a runtime
 from silently diverging from the source. Shared formatting fixtures declare
 the expected values rather than accepting whichever representation a runtime
@@ -130,7 +130,7 @@ formatting rules. Browser ICU data differs between engines and releases;
 delegating to it would break agreement with PowerShell and Go even when every
 runtime received the same value.
 
-See [contributing](../CONTRIBUTING.md), [operator configuration](operator.md),
+See [contributing](../.github/CONTRIBUTING.md), [operator configuration](operator.md),
 and [display text](https://github.com/alissonsol/yuruna-project/blob/main/docs/globalization.md).
 
 ---

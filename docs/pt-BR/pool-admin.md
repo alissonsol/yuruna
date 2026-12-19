@@ -128,7 +128,7 @@ restabelecido.
 
 Os testes de regressão do serviço são executados em um hospedeiro de
 desenvolvimento Linux com Apache 2, Git, PowerShell, Python 3, curl e jq:
-`python3 -m unittest discover -s host/vmconfig/tests -p test_pool_configuration.py -v`.
+`python3 -m unittest discover -s framework/host/vmconfig/tests -p test_pool_configuration.py -v`.
 
 <a id="4207d71a-0004"></a>
 
@@ -137,7 +137,7 @@ desenvolvimento Linux com Apache 2, Git, PowerShell, Python 3, curl e jq:
 ## Etapa 1 -- Crie o grupo
 
 ```powershell
-pwsh test/pool/New-Pool.ps1 -PoolID lab -DisplayName 'Lab pool' -ConfigurationGitUrl <writable-url>
+pwsh operate/pool/New-Pool.ps1 -PoolID lab -DisplayName 'Lab pool' -ConfigurationGitUrl <writable-url>
 ```
 
 - `-PoolID` é um nome curto, em minúsculas, válido para DNS (`a-z 0-9 -`). Ele se torna o **rótulo
@@ -156,7 +156,7 @@ pwsh test/pool/New-Pool.ps1 -PoolID lab -DisplayName 'Lab pool' -ConfigurationGi
 Execute uma vez por hospedeiro:
 
 ```powershell
-pwsh test/pool/Add-PoolMembership.ps1 -PoolID lab -HostID 42abcdef0123456789abcdef01234567 -ConfigurationGitUrl <writable-url>
+pwsh operate/pool/Add-PoolMembership.ps1 -PoolID lab -HostID 42abcdef0123456789abcdef01234567 -ConfigurationGitUrl <writable-url>
 ```
 
 - `-HostID` é o `runtime/host.uuid` do hospedeiro (`42` + 30 caracteres hexadecimais). A coluna
@@ -193,8 +193,8 @@ registra ambas as URLs diretamente no grupo.
 ## Etapa 4 -- Defina os repositórios do grupo
 
 ```powershell
-pwsh test/pool/Set-PoolRepository.ps1 -PoolID lab -FrameworkUrl <framework-url> -ProjectUrl <project-url> -ConfigurationGitUrl <writable-url>
-pwsh test/pool/Set-PoolRepository.ps1 -PoolID lab -Clear -ConfigurationGitUrl <writable-url>   # back to each member's own repositories
+pwsh operate/pool/Set-PoolRepository.ps1 -PoolID lab -FrameworkUrl <framework-url> -ProjectUrl <project-url> -ConfigurationGitUrl <writable-url>
+pwsh operate/pool/Set-PoolRepository.ps1 -PoolID lab -Clear -ConfigurationGitUrl <writable-url>   # back to each member's own repositories
 ```
 
 - Um grupo contém **exatamente um** par; defini-lo substitui o anterior, e
@@ -215,8 +215,10 @@ pwsh test/pool/Set-PoolRepository.ps1 -PoolID lab -Clear -ConfigurationGitUrl <w
         projectUrl: <project-url>
   ```
 
-  Referência completa dos campos: [`test/schemas/pools.schema.yml`](../../test/schemas/pools.schema.yml);
-  exemplo completo: [`test/pool/examples/pools.yml`](../../test/pool/examples/pools.yml).
+  Consulte todos os campos em
+  [`framework/runner/schemas/pools.schema.yml`](../../framework/runner/schemas/pools.schema.yml).
+  Veja um exemplo completo em
+  [`operate/pool/examples/pools.yml`](../../operate/pool/examples/pools.yml).
 - O grupo de destino da inscrição automática nunca contém repositórios: defini-los
   nele é recusado, e `-Clear` é permitido ([Inscrição automática](#4207d71a-0014)).
 - Nada consulta as URLs quando elas são definidas: um erro de digitação só aparece quando o
@@ -231,8 +233,8 @@ pwsh test/pool/Set-PoolRepository.ps1 -PoolID lab -Clear -ConfigurationGitUrl <w
 ## Etapa 5 -- Verifique
 
 ```powershell
-pwsh test/pool/Test-PoolConfiguration.ps1             # schema-validates pools.yml (+ guests.compatibility.yml); host-in-one-pool invariant
-pwsh test/pool/Get-PoolStatus.ps1 -PoolID lab  # shows members, configuredState, and repositories
+pwsh operate/pool/Test-PoolConfiguration.ps1             # schema-validates pools.yml (+ guests.compatibility.yml); host-in-one-pool invariant
+pwsh operate/pool/Get-PoolStatus.ps1 -PoolID lab  # shows members, configuredState, and repositories
 ```
 
 Não há nada para "implantar": cada executor recebe a nova configuração no início de seu
@@ -253,8 +255,8 @@ Binários antigos não reconhecem o novo campo e não devem continuar usando
 um repositório da versão 4. Em seguida, execute:
 
 ```powershell
-pwsh tools/Convert-RunnerConfig.ps1 -ConfigPath <test.config.yml>
-pwsh test/pool/Update-PoolConfigurationSchema.ps1 -ConfigurationGitUrl <writable-url>
+pwsh framework/tools/Convert-RunnerConfig.ps1 -ConfigPath <test.config.yml>
+pwsh operate/pool/Update-PoolConfigurationSchema.ps1 -ConfigurationGitUrl <writable-url>
 ```
 
 O primeiro comando renomeia `pool.intentGitUrl` para `pool.configurationRepositoryUrl`
@@ -284,8 +286,8 @@ com precedência para a nova chave. Atualize a unidade do serviço junto com o b
 ## Etapa 6 -- Opere o grupo
 
 ```powershell
-pwsh test/pool/Set-PoolConfiguredState.ps1 -PoolID lab -State paused -ConfigurationGitUrl <writable-url>   # run | paused | drain
-pwsh test/pool/Remove-PoolMembership.ps1  -PoolID lab -HostID 42<...30 hex...> -ConfigurationGitUrl <writable-url>
+pwsh operate/pool/Set-PoolConfiguredState.ps1 -PoolID lab -State paused -ConfigurationGitUrl <writable-url>   # run | paused | drain
+pwsh operate/pool/Remove-PoolMembership.ps1  -PoolID lab -HostID 42<...30 hex...> -ConfigurationGitUrl <writable-url>
 ```
 
 - **run** -- execute ciclos normalmente.
@@ -342,7 +344,7 @@ que é a visualização em memória consultada pelo próprio agregador do grupo 
 `example/nested.host`, uma máquina desativada, um ID que nunca retornará -- use:
 
 ```powershell
-pwsh test/pool/Remove-PoolHost.ps1 -HostID 42<...30 hex...>          # add -WhatIf to preview
+pwsh operate/pool/Remove-PoolHost.ps1 -HostID 42<...30 hex...>          # add -WhatIf to preview
 ```
 
 Ele (1) lê `networkStorage.poolStorageMountPoint` de `test.config.yml` e exclui
@@ -417,7 +419,7 @@ disso podem não revelar uma falha transitória.
 
 ## Resumo dos comandos
 
-Todos os comandos abaixo ficam em `test/pool/`.
+Todos os comandos abaixo ficam em `operate/pool/`.
 
 | Comando | Ação | Parâmetros principais |
 |---|---|---|
@@ -437,11 +439,28 @@ Todos os comandos abaixo ficam em `test/pool/`.
 
 Todos os comandos que fazem alterações aceitam `-WhatIf` (prévia) e `-Confirm`, validam contra os
 esquemas **antes** de gravar e fazem `git commit` + `push` por você. Quando omitido, `-ConfigurationGitUrl` usa
-`pool.configurationRepositoryUrl` de `test.config.yml`. Um push malsucedido **faz o comando falhar**
-(saída diferente de zero): uma alteração com commit local, mas sem push, não é persistente, e um comando de administração
-posterior a descarta -- recupere executando novamente a partir de um local gravável (no proxy: um `file://`
-ou caminho local para o repositório bare), ou exclua a pasta do clone de administração para descartar a alteração local e
-clonar novamente do remoto. Todos os comandos têm ajuda completa: por exemplo, `Get-Help test/pool/Set-PoolRepository.ps1 -Full`.
+`pool.configurationRepositoryUrl` de `test.config.yml`.
+Para consultar a ajuda de um comando, use `Get-Help`, por exemplo, `Get-Help operate/pool/Set-PoolRepository.ps1 -Full`.
+
+Se o Git não conseguir enviar um commit, o comando retornará um código de saída diferente de `0`.
+O commit local permanece no clone de administração.
+Se os históricos do Git tiverem um ancestral comum, mas o armazenamento não contiver o commit local, o próximo comando parará.
+
+> **CUIDADO**
+>
+> Não exclua o clone de administração nem seus backups.
+> Você pode perder a única cópia de uma alteração local.
+
+Se você recriar o armazenamento no mesmo caminho local, o histórico do Git poderá mudar.
+Isso também se aplica a um compartilhamento NAS.
+O comando só substitui o clone de administração padrão se os históricos do Git não tiverem um ancestral comum.
+Ele mantém o clone anterior no mesmo diretório pai com o nome `pool-configuration-admin.previous-<guid>`.
+Se você usar `-ConfigurationDir`, o comando não substituirá o clone.
+Um rebase em andamento ou uma origem diferente também impede a substituição.
+
+Se o novo armazenamento estiver vazio, você poderá executar `pwsh operate/lab/Start-Syzygy.ps1` no hospedeiro Syzygy.
+O script cria o grupo Syzygy caso ele não exista. Ele não restaura as participações anteriores.
+
 <a id="4207d71a-000c"></a>
 
 <a id="pool-control-service"></a>
@@ -713,7 +732,7 @@ omitidas. Ambas as opções recebem a credencial de gravação descrita em
 
 ### Arquitetura
 
-Um pequeno daemon Go (`test/extension/pool-control-service/server`, módulo `pool-control-service`) que:
+Um pequeno daemon Go (`framework/runner/extension/pool-control-service/server`, módulo `pool-control-service`) que:
 
 - Serve as páginas estáticas incorporadas e uma API JSON. CSP restrita nas páginas; DOM protegido contra XSS.
   A superfície completa, dividida pela barreira de autorização de cada rota:
@@ -740,16 +759,17 @@ Um pequeno daemon Go (`test/extension/pool-control-service/server`, módulo `poo
   divisão permite que o painel mostre um cartão para um grupo cujos hospedeiros estão todos
   silenciosos (`0` apresentando relatórios), em vez de o grupo desaparecer porque nenhum fluxo do Loki
   o mencionou. Somente leitura e aberto, como `pool-status`.
-- **Executa as CLIs PowerShell de administração de grupos** em `test/pool/` (`Get-PoolConfiguration.ps1`,
-  `New-Pool.ps1`, `Remove-Pool.ps1`, `Set-PoolConfiguredState.ps1`,
-  `Add-PoolMembership.ps1`, `Remove-PoolMembership.ps1`, `Move-PoolMembership.ps1`,
-  `Set-PoolRepository.ps1`), em vez de reimplementar
-  Git + YAML + validação de esquema + commit/push em Go &mdash; uma única implementação
-  oficial. Um push malsucedido aparece na interface como erro. Uma leitura inicia o
-  pwsh e obtém o bloqueio exclusivo do clone de administração; por isso, uma leitura
-  bem-sucedida responde às rotas abertas de leitura por 15 segundos, as chamadas que
-  chegam enquanto ela é executada a compartilham, e qualquer outra CLI a invalida; no
-  máximo quatro CLIs são executadas ao mesmo tempo.
+- **Administração de grupos.** O serviço em Go usa os comandos PowerShell de
+  `operate/pool/` para Git, YAML, validação de esquema, commits e pushes. Os comandos são
+  `Get-PoolConfiguration.ps1`, `New-Pool.ps1`, `Remove-Pool.ps1`,
+  `Set-PoolConfiguredState.ps1`, `Add-PoolMembership.ps1`, `Remove-PoolMembership.ps1`,
+  `Move-PoolMembership.ps1` e `Set-PoolRepository.ps1`. Se um push falhar, a interface
+  mostra um erro.
+
+  Uma leitura inicia o pwsh e bloqueia o clone de administração para acesso exclusivo.
+  Solicitações simultâneas compartilham a mesma leitura. Uma leitura bem-sucedida atende
+  às rotas abertas de leitura por 15 segundos. Qualquer outro comando descarta o resultado
+  salvo. No máximo quatro comandos podem ser executados ao mesmo tempo.
 - **Controla as rotas de controle dos próprios membros** para Pool status
   (`/api/pool/host-control`): a única parte daqui que atua em outras máquinas,
   em vez de no armazenamento de configuração. A composição vem da configuração e os endereços
@@ -782,7 +802,7 @@ envia transições de ciclos e eventos por etapa ao Loki e ao Prometheus para o
 painel de grupos do Grafana. Ser somente para leitura e poder ser encerrado sem afetar nenhum
 executor é deliberado -- nada no agendamento ou na execução de um ciclo
 depende de ele estar ativo. Projeto completo:
-[o README do próprio agregador](../../test/extension/pool-aggregator-service/README.md).
+[o README do próprio agregador](../../framework/runner/extension/pool-aggregator-service/README.md).
 
 **Por que cada serviço de extensão se anuncia (beacons) independentemente do
 hospedeiro.** O serviço do hospedeiro do próprio hospedeiro também informa esse serviço em seu
@@ -841,14 +861,13 @@ desistir.
 
 ### Reparo remoto do hospedeiro
 
-Um hospedeiro cujo hipervisor ou executor de testes travou pode receber daqui uma solicitação para reparar
-a si mesmo, um hospedeiro de cada vez: recuperar um executor parado por travamento, iniciar um serviço de
-hipervisor interrompido ou reiniciar um travado, quando o hospedeiro permitir -- o
-nível **restart** da própria escala de reparo do hospedeiro, nunca alterações de pacotes ou
-configurações. É o mesmo reparo que `test/lab/Invoke-HostRepair.ps1` executa no
-hospedeiro; este serviço apenas autoriza e entrega a solicitação. O controle de todo o grupo
-(`/api/pool/host-control` e sua ferramenta MCP) nunca executa um reparo: recusa a
-ação antes que qualquer chamada saia deste serviço.
+Se o hipervisor ou o executor de testes travar, é possível pedir o reparo de um hospedeiro
+por vez. Conforme os recursos do hospedeiro, o nível **restart** recupera um executor
+travado, inicia um serviço de hipervisor parado ou reinicia um serviço travado. Não altera
+pacotes nem configurações. O serviço apenas autoriza e envia a solicitação. O hospedeiro
+usa o mesmo reparo de `operate/lab/Invoke-HostRepair.ps1`. O controle do grupo
+(`/api/pool/host-control` e sua ferramenta MCP) recusa solicitações de reparo antes de
+enviar qualquer chamada.
 
 O reparo remoto fica **desabilitado até ser provisionado** e permanece desabilitado para um hospedeiro, a menos que
 todas estas condições sejam atendidas:
@@ -892,25 +911,25 @@ não pode assinar nada para outro hospedeiro.
 
 #### Provisionamento
 
-`test/lab/Set-HostRepairCredential.ps1` cria e move os segredos e
+`operate/lab/Set-HostRepairCredential.ps1` cria e move os segredos e
 não solicita nenhuma entrada. As etiquetas em sua saída são nomes sem segredos que você pode comparar;
 os próprios segredos nunca chegam à saída.
 
 ```powershell
 # 1. On the operator's machine: create the authority and the credential.
-pwsh test/lab/Set-HostRepairCredential.ps1 -NewAuthority
+pwsh operate/lab/Set-HostRepairCredential.ps1 -NewAuthority
 # Copy authority.key and operator.credential from the printed directory to the
 # pool-control VM's /etc/yuruna/host-repair/, owner-only, then restart the service.
 
 # 2. Still on the operator's machine: write one host's key.
-pwsh test/lab/Set-HostRepairCredential.ps1 -ExportHostKey -HostID <hostID> -OutputPath ./<hostID>.key
+pwsh operate/lab/Set-HostRepairCredential.ps1 -ExportHostKey -HostID <hostID> -OutputPath ./<hostID>.key
 
 # 3. On that host, after moving the file there privately: install it, then delete the file.
-pwsh test/lab/Set-HostRepairCredential.ps1 -InstallHostKey -KeyPath ./<hostID>.key
+pwsh operate/lab/Set-HostRepairCredential.ps1 -InstallHostKey -KeyPath ./<hostID>.key
 
 # Status of this host's key and of the local authority; withdraw a host.
-pwsh test/lab/Set-HostRepairCredential.ps1
-pwsh test/lab/Set-HostRepairCredential.ps1 -RemoveHostKey
+pwsh operate/lab/Set-HostRepairCredential.ps1
+pwsh operate/lab/Set-HostRepairCredential.ps1 -RemoveHostKey
 ```
 
 Um hospedeiro que também é a máquina da autoridade pode dispensar o transporte:
@@ -922,26 +941,44 @@ informar que gravou `authority.key`, mas não `operator.credential`, execute
 sem criar nada, mesmo em um hospedeiro que ainda não tenha um diretório de estado
 privado.
 
-**Segredos provisionados antes da 2026.11.23.** Versões anteriores chamavam esta operação
-de hospedeiro refresh; na página Config, o controle **Atualizar hospedeiro** fazia o reparo e
-hoje inicia uma atualização do hospedeiro, e o reparo é **Reparar hospedeiro**; os dois
-ficam agora na página Diagnósticos. A renomeação é uma ruptura limpa: nenhuma opção,
-cabeçalho ou prefixo de chave antigo é aceito. Um executor em execução faz pull do
-framework a cada ciclo, então pare todos os executores (ou execute-os com `-NoGitPull`)
-antes que esta versão chegue ao branch do qual os hospedeiros fazem pull; caso contrário,
-um ciclo pode mover a raiz privada enquanto o listener e o controlador antigos ainda estão
-em execução, e o diretório `host-refresh` que sobra precisa então ser removido à mão
-(`migration-conflict`). A autoridade, a credencial e cada chave de hospedeiro são criadas
-de novo com `Set-HostRepairCredential.ps1 -NewAuthority -Rotate` (a autoridade antiga foi
-movida com a raiz privada, ou ainda está no seu `-AuthorityDirectory`, e não é mais lida)
-e depois exportadas e instaladas em cada hospedeiro como acima; os novos arquivos vão para
-`/etc/yuruna/host-repair/`; depois remova `/etc/yuruna/host-refresh/`. Reconstrua ou
-reinicie a VM de controle do grupo com o código novo e retire qualquer opção
-`-refresh-authority-file` ou `-refresh-credential-file` acrescentada à mão: o serviço se
-recusa a iniciar com uma opção que não conhece. Renomeie
-`config.cycle.autoRefreshAfterStalls` para `automaticHostRepairStallThreshold` em qualquer
-configuração de grupo que a defina; até lá, cada executor emite um aviso, cita as duas
-chaves e mantém o valor do próprio hospedeiro.
+**Segredos provisionados antes da versão 2026.11.23.**
+
+Antes da versão 2026.11.23, a opção **Atualizar hospedeiro** na página
+**Configuração** solicitava um reparo. Hoje, na página **Diagnósticos**,
+**Reparar hospedeiro** solicita o reparo do executor ou do
+hipervisor. **Atualizar hospedeiro** solicita a atualização do código e a
+reinicialização do executor. A atualização automática da página apenas
+mostra os dados do hospedeiro.
+
+O Yuruna não aceita as opções, os cabeçalhos nem os prefixos de chave antigos.
+Antes que esta versão chegue ao branch que os hospedeiros usam, pare todos os
+executores ou execute-os com `-NoGitPull`. No início de cada ciclo, o executor
+obtém o framework do Git. O novo código pode mover a raiz privada enquanto o
+listener e o controlador antigos ainda estão em execução.
+
+Se os processos antigos criarem novamente o diretório `host-refresh` depois
+que a raiz mudar de lugar, o executor informará `migration-conflict`. Pare esses processos.
+Mantenha o diretório `host-repair/`. Mova o novo diretório `host-refresh/` para outro
+local. Consulte o [procedimento de reparo do hospedeiro](../runner-outer-loop.md#42f909ad-0022).
+
+A autoridade antiga está na raiz privada ou no diretório indicado por
+`-AuthorityDirectory`. O Yuruna não consegue lê-la. Para criar uma nova
+autoridade e uma nova credencial, execute
+`Set-HostRepairCredential.ps1 -NewAuthority -Rotate`. Use `-ExportHostKey`
+para exportar uma nova chave para cada hospedeiro. Em cada hospedeiro,
+instale a chave correspondente com `-InstallHostKey`.
+
+Na VM de controle do grupo, coloque os novos arquivos `authority.key` e
+`operator.credential` em `/etc/yuruna/host-repair/`.
+Em seguida, remova `/etc/yuruna/host-refresh/`.
+Se você adicionou `-refresh-authority-file` ou `-refresh-credential-file`,
+remova essas opções. O serviço não inicia com uma opção que não reconhece.
+Reconstrua ou reinicie a VM com o novo código.
+
+Se a configuração do grupo contiver `config.cycle.autoRefreshAfterStalls`,
+mude o nome para `automaticHostRepairStallThreshold`.
+Até que você faça essa alteração, cada executor exibe um aviso com as duas
+chaves. O executor mantém o valor do próprio hospedeiro.
 
 <a id="4207d71a-0022"></a>
 
@@ -1027,17 +1064,17 @@ arquivo.
 ```powershell
 # 1. On the operator's machine: create the key. The output ends with the
 #    command each host runs, carrying the public key line.
-pwsh test/lab/Set-HostRepairCredential.ps1 -NewUpdateSigningKey
+pwsh operate/lab/Set-HostRepairCredential.ps1 -NewUpdateSigningKey
 # Copy update-signing.key to the pool-control VM's /etc/yuruna/host-repair/,
 # owner-only, then restart the service.
 
 # 2. On each host: install the record. The URL is where its Diagnostics page sends
 #    a press made from another machine.
-pwsh test/lab/Set-HostRepairCredential.ps1 -InstallPoolControlRecord -PoolControlUrl http://<pool-control> -PublicKey yupk1.<...>
+pwsh operate/lab/Set-HostRepairCredential.ps1 -InstallPoolControlRecord -PoolControlUrl http://<pool-control> -PublicKey yupk1.<...>
 
 # Status; withdraw a host.
-pwsh test/lab/Set-HostRepairCredential.ps1
-pwsh test/lab/Set-HostRepairCredential.ps1 -RemovePoolControlRecord
+pwsh operate/lab/Set-HostRepairCredential.ps1
+pwsh operate/lab/Set-HostRepairCredential.ps1 -RemovePoolControlRecord
 ```
 
 Um hospedeiro que também é a máquina do operador pode usar `-AuthorityDirectory <dir>` no lugar
@@ -1071,7 +1108,7 @@ pelo ciclo em execução antes de desistir sem mudar nada) e `expectCommit` (7 a
 hexadecimais minúsculos que o checkout precisa alcançar). Uma chave que nomeie `drain` em
 qualquer outra grafia é recusada com `pool.host_update_field_forbidden`: nenhuma solicitação
 que este serviço envia encerra um ciclo em execução. Para encerrar um, execute
-`pwsh test/lab/Invoke-HostUpdate.ps1 -Drain now` em um shell no hospedeiro.
+`pwsh operate/lab/Invoke-HostUpdate.ps1 -Drain now` em um shell no hospedeiro.
 
 Este serviço primeiro lê o `GET /control/control-status` do próprio hospedeiro e não envia nada
 a menos que o objeto `update` do hospedeiro esteja `available`, liste o escopo e informe
@@ -1106,19 +1143,22 @@ credencial, chave ou prova.
 **Padrão &mdash; em sua própria VM:**
 
 ```powershell
-pwsh test/service/Start-PoolControlVM.ps1 [-VMName yuruna-pool-control-service]
-# stop (and tear down the VM) with test/service/Stop-PoolControlVM.ps1
+pwsh operate/service/Start-PoolControlVM.ps1 [-VMName yuruna-pool-control-service]
+# stop (and tear down the VM) with operate/service/Stop-PoolControlVM.ps1
 ```
 
-Como Start-CacheVM / Start-StashVM, isso inicia o serviço em uma
-VM dedicada. `host/vmconfig/pool-control-service.base.user-data` prepara um convidado Ubuntu
-que compila o daemon, instala pwsh + `powershell-yaml`, monta o NAS do grupo por CIFS
-para o diretório de estado e o executa com systemd (`guest/ubuntu.server.26/ubuntu.server.26.pool-control-service.sh`).
-O `guest.pool-control-service/New-GuestVM.ps1` específico de cada hipervisor (seguindo a cadeia da VM de stash)
-gera a imagem inicial com `/etc/yuruna/{globalization.env,pool.env,host.env,pool-nas.cifs.cred}` e um
-nome de usuário distinto para o convidado. **O hospedeiro não precisa da cadeia de ferramentas `go`.** A
-linha Extension hosts então aponta para a VM (IP próprio do beacon); excluir a VM
-remove a linha depois do TTL do anúncio.
+Como Start-CacheVM e Start-StashVM, este comando inicia o serviço em uma VM separada. O
+arquivo `framework/host/vmconfig/pool-control-service.base.user-data` prepara um convidado
+Ubuntu. O convidado compila o daemon, instala pwsh e `powershell-yaml` e monta o NAS do
+grupo via CIFS para o diretório de estado. Ele executa o daemon com systemd (veja
+`framework/guest/ubuntu.server.26/ubuntu.server.26.pool-control-service.sh`).
+
+Como na VM de stash, cada hipervisor usa seu próprio
+`guest.pool-control-service/New-GuestVM.ps1` para gerar a imagem inicial. Ela inclui
+`/etc/yuruna/{globalization.env,pool.env,host.env,pool-nas.cifs.cred}` e um nome de
+usuário exclusivo para o convidado. **O hospedeiro não precisa da cadeia de ferramentas
+`go`.** A linha Extension hosts mostra o endereço da VM informado pelo beacon. Após a
+exclusão da VM, a linha desaparece quando expira o TTL do anúncio.
 
 Depois que a VM inicia, o lançador espera que o daemon atenda em `:80`
 (45 min por padrão, estendendo-se a no máximo o dobro enquanto o SSH confirma
@@ -1137,13 +1177,13 @@ do ambiente de testes e os exibe, para que uma compilação malsucedida mostre o
 **No hospedeiro (prova / alternativa):**
 
 ```powershell
-pwsh test/service/Start-PoolControlVM.ps1 -HostSideProof [-Port 8090] [-AggregatorUrl <url>]
-# UI at http://<host>:8090/ ; stop with test/service/Stop-PoolControlVM.ps1
+pwsh operate/service/Start-PoolControlVM.ps1 -HostSideProof [-Port 8090] [-AggregatorUrl <url>]
+# UI at http://<host>:8090/ ; stop with operate/service/Stop-PoolControlVM.ps1
 ```
 
 `-HostSideProof` compila e executa o daemon diretamente neste hospedeiro, em vez de em uma VM.
 Precisa de `go` + `pwsh` no PATH e do checkout do framework (as CLIs ficam em
-`<repo>/test/pool/*.ps1`).
+`<repo>/operate/pool/*.ps1`).
 
 <a id="4207d71a-0014"></a>
 
@@ -1330,11 +1370,11 @@ um log de acesso), e a página a troca por uma sessão ao chegar. A solicitaçã
 abaixo aparece quando não há uma prova para usar -- a página foi aberta
 digitando seu endereço, por um favorito, ou a prova expirou enquanto a aba permanecia aberta.
 
-A solicitação **Unlock actions** do painel recebe o **token do laboratório** rotativo de 6 caracteres
-que o painel de hospedeiros do Yuruna já exibe em seu próprio cartão -- o mesmo
-código que `test/lab/Register-LabHost.ps1` troca para inscrever um hospedeiro. Leia-o no cartão,
-digite-o, e esse navegador permanece desbloqueado por uma semana. Nada é provisionado
-ou armazenado na VM do agente.
+Leia o código atual de 6 caracteres no cartão **Lab token** do painel de hospedeiros do
+Yuruna. Digite-o quando aparecer **Unlock actions**. O navegador permanece desbloqueado
+por uma semana. O código muda periodicamente. O script `operate/lab/Register-LabHost.ps1`
+usa o mesmo código para inscrever um hospedeiro. A operação não instala nem armazena nada
+na VM do agente.
 
 O daemon não avalia o código por conta própria: ele o encaminha à troca
 `POST /api/v1/lab-token` do agregador, que é responsável pela rotação. Portanto, um agregador
@@ -1356,24 +1396,28 @@ respondem `503` -- nunca permitem uma gravação sem autorização.
 ### Execução
 
 ```powershell
-pwsh test/service/Start-DownloadAgentVM.ps1 [-VMName yuruna-download-agent-service]
-# stop (and tear down the VM) with test/service/Stop-DownloadAgentVM.ps1
+pwsh operate/service/Start-DownloadAgentVM.ps1 [-VMName yuruna-download-agent-service]
+# stop (and tear down the VM) with operate/service/Stop-DownloadAgentVM.ps1
 ```
 
-Como no serviço de controle do grupo, o daemon é compilado **dentro** do convidado (sem cadeia de ferramentas
-`go` no hospedeiro), a partir de `host/vmconfig/download-agent-service.base.user-data` +
-`guest/ubuntu.server.26/ubuntu.server.26.download-agent-service.sh`, que
-monta por CIFS o compartilhamento do grupo em `/mnt/yuruna-pool` e o de imagens
-em `/mnt/yuruna-images`. O lançador espera que o
-daemon atenda em `:80` (45 min por padrão, estendendo-se a no máximo o dobro
-enquanto o SSH confirma que o cloud-init está em execução ou ainda não iniciou; substitua com
-`YURUNA_DOWNLOAD_AGENT_SERVICE_READY_TIMEOUT_SECONDS=<seconds>`) e obtém o
-log de compilação dentro do convidado e o journal quando a ativação falha. Uma
-compilação confirmada como ainda em andamento encerra a espera com o resultado
-não fatal `StillBuilding` e um marcador inativo. `install/Invoke-YurunaSetup.ps1` executa o
-par de parada/inicialização por você em um laboratório ou em um hospedeiro independente
-que define `downloadAgentService.enabled: true`, sempre que o armazenamento está configurado
-(`enabled: false` omite essa etapa em ambos os modos), e nunca faz a configuração falhar por causa disso. Chaves de configuração:
+Como no serviço de controle do grupo, o convidado compila o daemon. O hospedeiro não
+precisa da cadeia de ferramentas `go`. O convidado usa
+`framework/host/vmconfig/download-agent-service.base.user-data` e
+`framework/guest/ubuntu.server.26/ubuntu.server.26.download-agent-service.sh`. O script
+monta via CIFS o compartilhamento do grupo em `/mnt/yuruna-pool` e o armazenamento de
+imagens em `/mnt/yuruna-images`.
+
+O lançador aguarda uma resposta do daemon em `:80`. O tempo limite padrão é de 45 minutos.
+Para alterá-lo, defina `YURUNA_DOWNLOAD_AGENT_SERVICE_READY_TIMEOUT_SECONDS=<seconds>`. Se
+o SSH confirmar que o cloud-init está ativo ou ainda não iniciou, o lançador pode esperar
+até o dobro do tempo limite. Se a inicialização falhar, ele obtém o log da compilação e o
+journal do convidado. Se a compilação ainda estiver ativa, a espera termina com o
+resultado não fatal `StillBuilding` e um marcador inativo.
+
+Em um laboratório com armazenamento configurado, `install/Invoke-YurunaSetup.ps1` para e
+reinicia o serviço. Em um hospedeiro independente, isso também exige
+`downloadAgentService.enabled: true`. Em ambos os modos, `enabled: false` omite essa
+operação. Uma falha no serviço não interrompe a configuração. Consulte as chaves em
 [test-config.md](../test-config.md#42b11c32-0006).
 
 <a id="4207d71a-001b"></a>
@@ -1396,8 +1440,9 @@ que define `downloadAgentService.enabled: true`, sempre que o armazenamento est�
 
 ## Avançado: mais dois blocos opcionais de `pools.yml`
 
-Eles ainda não têm um comando dedicado -- escreva-os diretamente em `pools.yml` (valide com
-`Test-PoolConfiguration.ps1`); veja [`test/schemas/pools.schema.yml`](../../test/schemas/pools.schema.yml):
+Essas opções não têm um comando próprio. Escreva-as diretamente em `pools.yml`. Use
+`Test-PoolConfiguration.ps1` para validar o arquivo. Veja
+[`framework/runner/schemas/pools.schema.yml`](../../framework/runner/schemas/pools.schema.yml).
 
 - **`config.cycle`** -- substitui os ajustes de ciclo para todo o grupo (por exemplo,
   `stepTimeoutSeconds`, `automaticRepair.enabled`); o valor do grupo tem prioridade sobre a configuração de cada hospedeiro.
@@ -1413,10 +1458,13 @@ Eles ainda não têm um comando dedicado -- escreva-os diretamente em `pools.yml
 
 ## Avançado: o anel canário do framework
 
-Sem ele, cada membro de um grupo instala a ponta do framework na próxima fronteira
-de ciclo, então um commit ruim chega ao grupo inteiro de uma vez. Um bloco
-`canaryRing` no grupo, escrito em `pools.yml` como os blocos acima, permite que
-alguns membros experimentem cada ponta primeiro:
+Sem o anel canário, cada membro do grupo instala a revisão mais recente do framework
+na próxima mudança de ciclo. Assim, uma revisão com defeito pode chegar a todos os membros.
+
+Para testar uma revisão primeiro em alguns membros, adicione `canaryRing` à configuração
+do grupo em `pools.yml`. Em `canaryMembers`, liste os identificadores dos membros
+selecionados. Inclua cada identificador também em `members`.
+Defina `requiredPasses` como o número mínimo de ciclos aprovados.
 
 ```yaml
     canaryRing:
@@ -1425,21 +1473,23 @@ alguns membros experimentem cada ponta primeiro:
       requiredPasses: 2
 ```
 
-- **Membros canários**, cada um também listado em `members`, continuam instalando a ponta.
-- **Cada outro membro** instala a revisão mais nova do framework com pelo menos
-  `requiredPasses` aprovações canárias válidas: ciclos concluídos em um membro
-  canário naquela revisão que passaram e não pularam nenhum convidado planejado. O
-  agregador do grupo as conta a partir do histórico de ciclos que já consulta
-  (`/api/v1/framework-ring`).
-- Um membro que não alcança o agregador, ou para o qual nenhuma revisão se
-  qualifica ainda, **permanece na revisão que tem** e diz por quê na saída do seu
-  ciclo; ele nunca volta para a ponta. Também nunca retrocede: uma revisão
-  qualificada mais antiga que a instalada não muda nada, assim como uma que esteja
-  fora do histórico do upstream que o hospedeiro acompanha.
-- Uma lista `canaryMembers` vazia congela cada membro na sua revisão atual.
-- Um membro aprende seu papel com a configuração que o ciclo anterior obteve, então
-  uma mudança vale um ciclo depois; um hospedeiro que nunca obteve a configuração do
-  grupo executa seu primeiro ciclo como um hospedeiro independente.
+Os membros do anel canário instalam a revisão mais recente.
+O agregador do grupo conta os ciclos de cada revisão a partir do histórico
+(`/api/v1/framework-ring`). O ciclo precisa terminar em um membro canário
+com aprovação e sem pular nenhum convidado planejado.
+
+Os outros membros instalam a revisão mais recente com aprovações suficientes.
+Quando o agregador está inacessível ou nenhuma revisão está pronta,
+o hospedeiro mantém sua revisão. A saída do ciclo informa o motivo.
+O hospedeiro não instala revisões anteriores nem revisões fora do histórico
+do ramo remoto que ele acompanha.
+
+Se `canaryMembers` estiver vazio, todos os membros mantêm suas revisões.
+Cada membro usa a configuração do ciclo anterior.
+Assim, a mudança entra em vigor no ciclo seguinte.
+Antes de obter a configuração do grupo pela primeira vez, o hospedeiro
+executa um ciclo como hospedeiro independente.
+
 - `Remove-PoolMembership.ps1`, `Remove-PoolHost.ps1` e `Move-PoolMembership.ps1`
   mantêm `canaryMembers` em sintonia com `members`, e `Test-PoolConfiguration.ps1`
   aponta um canário que não é membro.
@@ -1465,7 +1515,7 @@ e depois à execução independente -- um grupo nunca impede um hospedeiro de te
   painel e a configuração única da chave de autenticação interna que permite usá-los a partir de outra máquina.
 - [pool-storage.md](../pool-storage.md) -- replicação opcional dos dados de observabilidade do grupo para o NAS
   (um recurso separado, exclusivo do NAS).
-- [test/extension/pool-aggregator-service/README.md](../../test/extension/pool-aggregator-service/README.md) --
+- [framework/runner/extension/pool-aggregator-service/README.md](../../framework/runner/extension/pool-aggregator-service/README.md) --
   o painel de grupos somente para leitura e o agregador do grupo.
 - [test-config.md](../test-config.md) -- as chaves de configuração de `pool` no hospedeiro.
 - [pool-dashboard.md](../pool-dashboard.md) -- o significado de cada quadro do painel de hospedeiros
@@ -1477,6 +1527,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Voltar para [Yuruna](../../README.md)

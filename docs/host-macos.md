@@ -4,18 +4,22 @@
 
 # macOS UTM host troubleshooting
 
-**Warning:** Instructions are intentionally brief -- don't follow them unless you know what you are doing.
+**WARNING:** If you do not understand an operation, do not do it.
+These short instructions omit details. An incorrect command can stop the runner or change the host configuration.
 
 <a id="42885ada-0015"></a>
 
 ## Keep the runner in a tmux or screen session
 
-Start the runner from a multiplexer in the Mac's logged-in desktop session so
-closing a terminal window does not send SIGHUP to the runner and its children.
-Use the terminal application that has the host's Accessibility, Screen
-Recording and Automation grants. An SSH session cannot supply those grants.
+On the Mac, use the desktop account that has the necessary permissions.
+Open the terminal application that has Accessibility, Screen Recording
+and Automation permissions. An SSH session cannot supply these permissions.
 
-From the repository root, start a named session with either installed tool:
+A session in `tmux` or `screen` keeps the runner and its child processes
+open when you close the terminal window. Without this session, the
+processes can receive the SIGHUP signal.
+
+From the repository root, start a session with one of these commands.
 
 ```sh
 tmux new-session -s yuruna
@@ -27,22 +31,27 @@ or:
 screen -S yuruna
 ```
 
-Inside that session, run the usual command with your existing options:
+In that session, start the runner with your usual options.
 
 ```sh
-pwsh test/Start-TestRunner.ps1
+pwsh operate/Start-TestRunner.ps1
 ```
 
-Detach with **Ctrl+B, then D** in tmux, or **Ctrl+A, then D** in screen, before
-closing the terminal. Reattach from the same desktop account with
-`tmux attach-session -t yuruna` or `screen -r yuruna`. Reattach to an existing
-runner instead of starting another one. To stop it, reattach and use Ctrl+C;
-use **Pause after cycle** first when the current cycle should finish.
+Before you close the terminal, disconnect from the session.
+In `tmux`, press **Ctrl+B**, then **D**.
+In `screen`, press **Ctrl+A**, then **D**.
 
-The session keeps the process alive when its terminal closes; it does not
-restart a crashed runner or survive logout or a host reboot. Keep the desktop
-account logged in and the host awake, and start the session again after a
-reboot.
+To connect again, use the same desktop account.
+Use `tmux attach-session -t yuruna` or `screen -r yuruna`.
+Do not start a second runner.
+
+To stop the runner, connect to the session.
+If the current cycle must finish first, select **Pause after cycle**.
+When you are ready to stop the runner, press **Ctrl+C**.
+
+Stay logged in to the desktop. Keep the Mac awake.
+The session cannot restart the runner after a failure.
+If you log out or restart the Mac, start the session again.
 
 That start also starts the host controller, which carries out a host update
 (**Update host** on the Diagnostics page), when no controller is running and
@@ -111,19 +120,17 @@ With the container readable, re-run the host setup, which re-applies all of it
 and re-requests the grants:
 
 ```
-pwsh test/lab/Enable-TestAutomation.ps1
+pwsh operate/lab/Enable-TestAutomation.ps1
 ```
 
-Quit and reopen UTM afterwards: it reads both of those preferences at launch,
-so a UTM that was running while they were written keeps its old behavior until
-it is next started. Stop the service VMs first rather than quitting UTM under
-them (`test/service/Stop-CacheVM.ps1`,
-`test/service/Stop-StashVM.ps1`) -- see
-[Service VMs come back `suspended` after UTM is quit](#service-vms-come-back-suspended-after-utm-is-quit).
+Before you close UTM, stop the service VMs with `operate/service/Stop-CacheVM.ps1`
+and `operate/service/Stop-StashVM.ps1`. Then close UTM and start it again. UTM reads
+both preferences only at startup. See [Service VMs come back `suspended` after UTM is
+quit](#service-vms-come-back-suspended-after-utm-is-quit).
 
-`pwsh test/Test-RunnerConfig.ps1` reports the upgrade under **Host setup freshness**
-when the host was set up on an earlier major version, so the shared cause is
-named once before the sections that report its consequences.
+If setup used an earlier major version, `pwsh operate/Test-RunnerConfig.ps1` reports
+the upgrade under **Host setup freshness**. This section identifies the common cause
+before subsequent sections give the effects.
 
 <a id="42885ada-0003"></a>
 
@@ -148,7 +155,7 @@ To set it by hand, pipe a silently-read password in (works in both zsh and
 bash -- `read -p` is bash-only and means something else in zsh):
 
 ```
-printf 'macOS account password: ' && read -rs YPW && echo && \
+printf 'Enter the macOS account password.\nPassword: ' && read -rs YPW && echo && \
   printf '%s\n' "$YPW" | sudo sysadminctl -screenLock off -password -; unset YPW
 ```
 
@@ -190,7 +197,7 @@ So the harness does everything short of that:
   then waits and re-reads**, so the run confirms the grant rather than telling
   you to re-run and find out.
 - **One registry, one wording.** Detection and instructions live in
-  `Get-MacOperatorGrant` (`test/modules/Test.HostCondition.Mac.psm1`). Both
+  `Get-MacOperatorGrant` (`framework/runner/modules/Test.HostCondition.Mac.psm1`). Both
   `Test-RunnerConfig.ps1` and the per-cycle `Assert-HostConditionSet` render from it,
   so the gate and the runner cannot describe the same permission differently.
   Adding another grant is one entry in that registry and nothing else.
@@ -232,18 +239,21 @@ To see what is there: `sudo ls /etc/sudoers.d | grep yuruna`.
 
 ## `utmctl missing on PATH` -- the gate fails on a Mac where UTM is installed
 
-`Test-RunnerConfig.ps1` reports `[PASS] UTM.app installed.` and, one line later,
-`[FAIL] utmctl missing on PATH`; `Start-TestRunner.ps1` then refuses with
-**Pre-cycle configuration check FAILED**. Nothing is broken about the UTM install --
-UTM keeps its command line **inside the app bundle**, at
-`/Applications/UTM.app/Contents/MacOS/utmctl`, and no UTM installer puts that
-directory on anyone's `PATH`. Every VM operation in the harness shells out to
-`utmctl`, so the gate is right to refuse.
+If UTM is on the Mac but `utmctl` is not on `PATH`,
+`Test-RunnerConfig.ps1` shows `[PASS] UTM.app installed.`
+The next line starts with `[FAIL] utmctl missing on PATH`.
+`Start-TestRunner.ps1` does not start the cycle.
+It shows **Pre-cycle configuration check FAILED**.
+
+UTM keeps `utmctl` in the application bundle at
+`/Applications/UTM.app/Contents/MacOS/utmctl`.
+The UTM installer does not add this directory to `PATH`.
+Yuruna uses `utmctl` for each VM operation.
 
 Either repair works:
 
 ```
-pwsh host/macos.utm/Enable-TestAutomation.ps1
+pwsh framework/host/macos.utm/Enable-TestAutomation.ps1
 ```
 
 or, for a session that already has a warm `sudo` timestamp:
@@ -288,11 +298,11 @@ fails to find `libhostfxr` and exits **131** before running a line of script.
 The error names .NET, never the caller, so it surfaces far from its cause -- for
 example `New-LocalLabStorage.ps1` dying at step 5/8.
 
-Two things make this go away, and the installer does both:
-`/etc/dotnet/install_location_$(uname -m)` records the runtime location
-machine-wide, read regardless of who starts `pwsh` or with what environment; and
-`Get-SudoPwshArgumentList` (`automation/Yuruna.Common.psm1`) adds `-E` on macOS
-for every nested launch. When the write is refused, an attended install records
+The installer records the runtime location in `/etc/dotnet/install_location_$(uname
+-m)` for all users. The file applies to each `pwsh` process, regardless of its
+environment. On macOS, `Get-SudoPwshArgumentList` in
+`framework/automation/Yuruna.Common.psm1` adds `-E` for each nested launch. When the
+write is refused, an attended install records
 an issue and goes on, and an unattended one fails. To repair a host that predates
 both, or whose write was refused:
 
@@ -374,7 +384,7 @@ If you switched Spaces and the runner started failing screen captures
 or window-id lookups, verify:
 
 - The window-finder JXA in
-  [`Yuruna.Host.psm1`](../host/macos.utm/modules/Yuruna.Host.psm1)
+  [`Yuruna.Host.psm1`](../framework/host/macos.utm/modules/Yuruna.Host.psm1)
   uses `kCGWindowListOptionAll` (not `OnScreenOnly`) -- only `OptionAll`
   enumerates UTM windows on another Space.
 - `Enable-TestAutomation.ps1` flipped `AppleSpacesSwitchOnActivation` to
@@ -414,7 +424,7 @@ If that prints `true`, the grant is in place. Workaround:
 
 ```
 export YURUNA_SKIP_SCREEN_RECORDING_CHECK=1
-pwsh test/Start-TestRunner.ps1
+pwsh operate/Start-TestRunner.ps1
 ```
 
 The host controller's session keeps the `YURUNA_SKIP_*` variables of the start
@@ -510,7 +520,7 @@ Every guard is treated as `OptionalKey` because macOS evolves these
 names across major versions (Sonoma split `standbydelay` into
 `standbydelaylow`/`standbydelayhigh`; later releases rename or remove
 more). The host setup step (`Set-MacHostConditionSet`, run by
-`host/macos.utm/Enable-TestAutomation.ps1`) applies them all using the
+`framework/host/macos.utm/Enable-TestAutomation.ps1`) applies them all using the
 legacy names, which `pmset` accepts as compatibility aliases. The install
 script does not apply `pmset` settings; it only primes the sudo cache
 for that step. The precheck reads `pmset -g custom` (no sudo) and invokes
@@ -621,7 +631,7 @@ Two things follow, and both are guarded:
   hypervisor's address and checks `/healthz` within its probe budget. If that
   refresh publishes a new address it could not confirm, it warns that the
   address is unconfirmed.
-- **The duplication itself.** `host/macos.utm/Remove-StaleDhcpLease.ps1`
+- **The duplication itself.** `framework/host/macos.utm/Remove-StaleDhcpLease.ps1`
   collapses each name down to its live block. It keeps the largest-expiry block
   of every name, every name carrying only one block, and any block whose
   address still answers ARP or ping -- so it is safe to run with guests up.
@@ -637,21 +647,22 @@ address therefore reaches the dashboard on the next cycle, not the current one.
 
 ## macOS guest install: embedded Swift VZMacOSInstaller helper
 
-The macOS 26 guest is restored by an embedded Swift helper
-(`host/macos.utm/guest.macos.26/New-GuestVM.ps1`) that drives
-`VZMacOSInstaller`: it loads the IPSW (`VZMacOSRestoreImage.load(from:)`),
-picks `mostFeaturefulSupportedConfiguration` (VZ rejects an install
-requesting a hardwareModel the host cannot run), sanity-checks the
-requested CPU/memory against
-`minimumSupportedCPUCount`/`minimumSupportedMemorySize`, creates a fresh
-`VZMacMachineIdentifier`, `VZMacAuxiliaryStorage` at `aux.img` and a
-sparse raw `disk.img`, builds a minimal `VZVirtualMachineConfiguration`
-(graphics/network are deferred to UTM at runtime via the generated
-`config.plist`), restores the IPSW with progress on stderr, and finally
-emits `MAC_PLATFORM<TAB>{hardwareModel-base64}<TAB>{machineId-base64}`
-for PowerShell to place into the UTM plist. `defer { sema.signal() }`
-keeps the wait deterministic in every code path; an unhandled crash
-inside the install handler would otherwise hang forever.
+`framework/host/macos.utm/guest.macos.26/New-GuestVM.ps1` uses an embedded Swift
+function to restore a macOS 26 guest. The function loads the IPSW with
+`VZMacOSRestoreImage.load(from:)`. It selects `mostFeaturefulSupportedConfiguration`
+because VZ rejects a hardware model that the host cannot use. The function compares
+the requested CPU count and memory with `minimumSupportedCPUCount` and
+`minimumSupportedMemorySize`.
+
+It makes a new `VZMacMachineIdentifier`, `VZMacAuxiliaryStorage` at `aux.img` and a
+sparse raw disk at `disk.img`. It builds a minimal `VZVirtualMachineConfiguration`.
+UTM configures graphics and networking at runtime from the generated `config.plist`.
+
+`VZMacOSInstaller` restores the IPSW and reports progress on stderr. The function
+returns `MAC_PLATFORM<TAB>{hardwareModel-base64}<TAB>{machineId-base64}` for
+PowerShell to write to the UTM plist. The statement `defer { sema.signal() }`
+releases the wait on each exit path. Without this signal, an error in the
+installation handler can cause an indefinite wait.
 
 The restore itself cannot wait the same way. The helper creates its
 `VZVirtualMachine` without an explicit queue, so the VM is bound to the main
@@ -703,7 +714,7 @@ What the framework does about it:
   over the last half hour.
 
 What to do: quit UTM.app from the desktop session (or run
-`test/lab/Invoke-HostRepair.ps1`), confirm `utmctl stop` on a stopped VM
+`operate/lab/Invoke-HostRepair.ps1`), confirm `utmctl stop` on a stopped VM
 returns immediately, then resume the runner. Read the snapshot before
 restarting if the cause matters: the process census tells a crash from a
 wedge, and the log excerpt names what preceded it.
@@ -800,7 +811,7 @@ saved, run this in PowerShell from the repository root, using the exact VM
 name from that failure record and a new evidence directory:
 
 ```powershell
-Import-Module ./host/macos.utm/modules/Yuruna.Host.psm1 -DisableNameChecking
+Import-Module ./framework/host/macos.utm/modules/Yuruna.Host.psm1 -DisableNameChecking
 Save-UtmControlSnapshot -VMName 'test-guest.ubuntu.server.26-01' `
     -OutputDirectory /tmp/yuruna-startup-evidence -Trigger operator -Confirm:$false
 ```
@@ -827,21 +838,29 @@ console.
 The UTM overlay therefore sets `shutdown: poweroff`, and the runner starts
 the installed system cold. The Ubuntu UTM templates boot the disk before the
 ISO, so that start runs the installed system. The KVM and Hyper-V seeds keep the
-installer's reboot: their overlays carry the `SHUTDOWN` section empty. Two
-start sequences run only on this host,
-`test/sequences/start.guest.ubuntu.server.24.macos.utm.yml` and
-`test/sequences/start.guest.ubuntu.server.26.macos.utm.yml`. Each is the
+installer's reboot: their overlays carry the `SHUTDOWN` section empty.
+
+The GUI sequences for UTM are
+`framework/runner/sequences/start.guest.ubuntu.server.24.macos.utm.yml` and
+`framework/runner/sequences/start.guest.ubuntu.server.26.macos.utm.yml`. Each is the
 generic file of its release with two steps after the autoinstall answer: a
 `startVM` with `installPowerOff: true`, which waits up to 2400 seconds for
 the VM to report stopped, saving a console frame every 30 seconds, and then
 starts it, and a 15-second settle. The installed-login wait and its bounded
 cold restart follow unchanged, as a safety net. A parity case in
-`test/modules/Test.SourceConsistency.Tests.ps1` fails when a generic file
-changes and its UTM copy does not. Two paths stay outside this: the SSH
-start variants have no UTM copy, so on UTM they would wait for SSH on a VM
-the install powered off, and Ubuntu 24.04 still ends provisioning with
-`sudo reboot now`, a warm reset of the installed system that its
-post-provision login wait covers with a bounded cold restart.
+`framework/runner/modules/Test.SourceConsistency.Tests.ps1` fails when a generic file
+changes and its UTM copy does not.
+
+For SSH on UTM, the runner selects the sequence for the Ubuntu Server version.
+It uses `framework/runner/sequences/start.guest.ubuntu.server.24.ssh.macos.utm.yml` or
+`framework/runner/sequences/start.guest.ubuntu.server.26.ssh.macos.utm.yml`.
+If the installer stopped the VM, the runner does not send the second
+autoinstall confirmation. The same `startVM` step starts the installed system.
+The runner waits 15 seconds before the first SSH connection.
+
+On Ubuntu Server 24.04, the GUI and SSH sequences use `sudo reboot now` after
+the update. If the VM does not show the login prompt, the GUI sequence can
+do a cold restart.
 
 The costs: every UTM Ubuntu cycle pays one cold start, on hosts that never
 wedged too. The power-off wait reads the installer's failure text from the
@@ -880,7 +899,7 @@ kernel reports.
 
 ## Why the UTM dialog watchdog is narrowly scoped
 
-The launch watchdog in `host/macos.utm/modules/Yuruna.Host.psm1` clicks a
+The launch watchdog in `framework/host/macos.utm/modules/Yuruna.Host.psm1` clicks a
 small allowlist of affirmative button titles on UTM sheets. It cannot inspect
 the meaning of a sheet, so every accepted label must mean "continue the
 requested operation" wherever UTM uses it. `Close` is intentionally excluded:
@@ -904,6 +923,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

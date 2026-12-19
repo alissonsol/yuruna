@@ -22,7 +22,7 @@ account required.
 ```
 git clone https://github.com/alissonsol/yuruna.git
 cd yuruna
-./Add-AutomationPath.ps1
+./operate/Add-AutomationPath.ps1
 ```
 
 Create the HTTPS dev certificate. The `k8s` workloads of the Ubuntu Server and
@@ -56,7 +56,7 @@ issues a throwaway certificate.
 Deploy:
 
 ```
-cd project/example
+cd data/work/project/example
 Deploy-Resource.ps1  website localhost -LogLevel Debug
 Test-Runtime.ps1
 Publish-Component.ps1 website localhost -LogLevel Debug
@@ -194,13 +194,13 @@ image build. See
 [Host prerequisites](operator.md#42ad660e-0014). Guest workload
 pattern: [Yuruna architecture](architecture.md). The fetcher requires the
 script's expected SHA-256 as `E_SHA` in front of the Linux commands below; see
-[Supplying the digest by hand](../guest/README.md#supplying-the-digest-by-hand).
+[Supplying the digest by hand](../framework/guest/README.md#supplying-the-digest-by-hand).
 
 | Guest | Command |
 |---|---|
-| **Ubuntu Server 24.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.24/ubuntu.server.24.k8s.sh` |
-| **Ubuntu Server 26.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.26/ubuntu.server.26.k8s.sh` |
-| **Windows 11** | `irm ".../guest/windows.11/Install-WindowsKubernetesToolchain.ps1$nc" \| iex` (see [Windows 11 ...](../guest/windows.11/README.md)) |
+| **Ubuntu Server 24.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/ubuntu.server.24/ubuntu.server.24.k8s.sh` |
+| **Ubuntu Server 26.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/ubuntu.server.26/ubuntu.server.26.k8s.sh` |
+| **Windows 11** | `irm ".../framework/guest/windows.11/Install-WindowsKubernetesToolchain.ps1$nc" \| iex` (see [Windows 11 ...](../framework/guest/windows.11/README.md)) |
 
 **Ubuntu -- optional after:** change hostname with
 `sudo hostnamectl set-hostname <name>`; a terminal restart may be
@@ -274,6 +274,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

@@ -4,51 +4,58 @@
 
 # Actions and host contracts
 
-Authoritative reference for the actions available in sequence files
-under [`test/sequences/`](../test/sequences/) and `project/<...>/test/`,
-plus the per-host [Yuruna.Host](../host) contract functions
-backing those with non-trivial cross-host divergence.
+Use this guide for actions in [framework sequences](../framework/runner/sequences/)
+and project sequences in `data/work/project/<...>/test/`.
+The [Yuruna.Host](../framework/host) functions supply operations for each host type.
 
-- Source of truth for action names is the `Register-SequenceAction`
-  registry in
-  [`test/modules/Test.SequenceHandler.psm1`](../test/modules/Test.SequenceHandler.psm1).
-- Schema for a sequence file, with the `action` enum and the fields of
-  each action, is
-  [`test/schemas/sequence.schema.yml`](../test/schemas/sequence.schema.yml).
-- Short one-paragraph catalog is
-  [`actions.yml`](../test/sequences/actions.yml), whose shape is
-  [`test/schemas/actions.schema.yml`](../test/schemas/actions.schema.yml);
-  this file is its prose-style complement.
-- [`Test.SequenceCatalogParity.Tests.ps1`](../test/modules/Test.SequenceCatalogParity.Tests.ps1)
-  fails when the registry, the two schema enums, `actions.yml` and the
-  [Action reference](#action-reference) below name different actions.
-- Sentences a step may be written as are defined in
-  [`_phrases.yml`](../test/sequences/_phrases.yml); see
-  [Step sentences](#step-sentences).
+- The `Register-SequenceAction` registry in
+  [Test.SequenceHandler.psm1](../framework/runner/modules/Test.SequenceHandler.psm1)
+  gives the action names.
+- The [sequence schema](../framework/runner/schemas/sequence.schema.yml) gives the
+  values of `action` and the fields for each action.
+- [actions.yml](../framework/runner/sequences/actions.yml) gives a short description
+  of each action. The [actions schema](../framework/runner/schemas/actions.schema.yml)
+  gives the structure of that file.
+- [Test.SequenceCatalogParity.Tests.ps1](../framework/runner/modules/Test.SequenceCatalogParity.Tests.ps1)
+  compares the action names in the registry, the 2 schemas, `actions.yml`
+  and the [action reference](#action-reference). If the names differ, the test fails.
+- The [phrase library](../framework/runner/sequences/_phrases.yml) gives the
+  [step sentences](#step-sentences).
 
 <a id="428e4df6-0002"></a>
 
 ## How a sequence step runs
 
-Every step is a YAML map with exactly one of `action`, `snippet` or `step`.
-The loader expands snippets and step sentences into actions. An action step carries a free-form
-`description` shown in the cycle log. The engine substitutes `${var}`
-references (sequence-level `variables`, built-ins `${vmName}`,
-`${hostPlatform}`, `${guestKey}`, plus `${ext:area.Method(args)}` extension
-calls) before dispatching to the per-action handler. A step succeeds
-when its handler returns `$true`; the sequence stops on the first
-failure (with retry-wrapping as documented under `retry`).
+Use a YAML map for each step. Select only one of these keys.
+
+- For an action, set `action` to the action name.
+- For a snippet, set `snippet` to a name in `_snippets.yml`.
+- For a step sentence, give the sentence in `step`.
+  To select the surface for this step, use `on`.
+  Without `on`, the loader uses `defaultSurface` for the sequence.
+  The default is `screen`.
+
+The loader changes snippets and step sentences into actions.
+The cycle log shows the `description` of each action step.
+Before the engine calls the handler, it replaces references such as `${var}`.
+The values can come from `variables`, the built-in variables
+`${vmName}`, `${hostPlatform}` and `${guestKey}`, or extension calls
+such as `${ext:area.Method(args)}`.
+
+If the handler returns `$true`, the step passes.
+The first failure stops the sequence after the applicable attempts in `retry`.
+For a failed action, the `actionVerb` field in `last_failure.json` identifies the action.
 
 A workload authoring session runs the same steps through `Invoke-Sequence`.
 At startup the worker loads the planner, engine and host driver once.
-[`Test.WorkloadSession`](../test/modules/Test.WorkloadSession.psm1) calls
+[`Test.WorkloadSession`](../framework/runner/modules/Test.WorkloadSession.psm1) calls
 them by name so it cannot replace the engine while a session is running.
 
 Before returning a reply or writing a journal entry, failure view or screen
 reading, the worker filters secrets learned from variable names, authentication
 results and sensitive steps. The worker calls `Enable-SequenceSecretFilter`.
 Other callers can set `YURUNA_SECRET_FILTER=1` before the first import of
-[`Test.SequenceSecret`](../test/modules/Test.SequenceSecret.psm1). The filter
+[`Test.SequenceSecret`](../framework/runner/modules/Test.SequenceSecret.psm1). The filter
 is off by default. Separate registries preserve its state and registered values
 when the engine reloads the module.
 
@@ -115,7 +122,7 @@ reading as a guest that never printed.
   `GetPublishedSha256(<name>)`). Put them in the step's `command:` text so
   they travel the typed channel with the script's own digest, and let the
   guest script compare before it extracts or runs anything. See
-  [the digest area](../test/extension/digest/README.md).
+  [the digest area](../framework/runner/extension/digest/README.md).
 - **Escape `$`** by doubling: `$$` produces a literal `$`. In
   particular `$${foo}` yields the literal `${foo}`
   (no substitution). To embed two literal dollars, write `$$$$`.
@@ -134,12 +141,11 @@ reading as a guest that never printed.
   `variables:` block or the planner cascade overwrites it when
   declared.
 
-`Expand-Variable` (`test/modules/Test.SequenceVariable.psm1`) is kept outside
-the sequence engine so both the engine's own by-name calls and the action
-handlers share one definition -- a handler receives it as the
-`${function:Expand-Variable}` script block reference through the step
-context, rather than each side carrying its own copy of the substitution
-rules above. `Test.Extension` is imported lazily inside
+`Expand-Variable` in `framework/runner/modules/Test.SequenceVariable.psm1` supplies the
+same substitution rules to the engine and the action handlers. The engine calls the
+function by name. Each handler gets a reference to the script block
+`${function:Expand-Variable}` through the step context. `Test.Extension` is imported
+lazily inside
 `Invoke-ExtensionExpression` so the import travels with the function itself
 and no top-level import is needed in this module.
 
@@ -163,15 +169,16 @@ sequence sets the value for its whole chain:
 | `cores` | `-Cores` | vCPU count before platform caps | `max(4, floor(host/2))` (Hyper-V / UTM), `min(host-1, max(2, floor(host/2)))` (KVM) |
 | `exposeVirtualizationExtensions` | `-ExposeVirtualizationExtensions` | nested virtualization (Hyper-V guests only) | `false` |
 
-`memoryStartupBytes` accepts a raw byte count or a binary `KB`/`MB`/`GB`/`TB`
-suffix (`34359738368`, `32768MB`, and `32GB` are equivalent) -- normalized by
-`ConvertTo-MemoryStartupBytes` in `automation/Yuruna.Common.psm1`. `cores` is a
-positive integer capped at the host count. Hyper-V and UTM count physical
-cores. KVM counts logical processors. The Ubuntu Server 24 and 26 builders
-on all three hosts accept both settings. On ARM64 Hyper-V, the builders
-cap provisioning at two vCPUs for Ubuntu 24 and one for Ubuntu 26, even
-with an override. The Ubuntu 26 start sequences restore two vCPUs before
-restarting the VM for workloads.
+`memoryStartupBytes` accepts bytes or a value with a binary suffix (`KB`, `MB`, `GB` or
+`TB`). For example, `34359738368`, `32768MB` and `32GB` are equal. The function
+`ConvertTo-MemoryStartupBytes` in `framework/automation/Yuruna.Common.psm1` converts the
+value. The positive integer `cores` cannot exceed the host count. Hyper-V and UTM count
+physical cores. KVM counts logical processors.
+
+The Ubuntu Server 24 and 26 builders on all three hosts accept the two settings. On ARM64
+Hyper-V, the builders limit setup to two vCPUs for Ubuntu 24 and one for Ubuntu 26. An
+override cannot increase these limits. The Ubuntu 26 start sequences restore two vCPUs
+before the VM restarts for workloads.
 
 `exposeVirtualizationExtensions: true` exposes virtualization extensions to
 the guest so it can run its own hypervisor (a nested host running KVM, a
@@ -199,11 +206,11 @@ log directory (`$env:YURUNA_LOG_DIR`):
 
 | File | What it carries |
 |---|---|
-| `last_failure.json` | Schema-v2 record of the failed step (`stepNumber`, `action`, `description`, `vmName`, `guestKey`, `failureClass`, `severity`, `suggestedRecoveries`, `actionVerb`, `context`). The parent runner reads it; `Send-Notification`'s `-EventData` payload is built from it. See [`test/modules/Test.SequenceEngine.psm1`](../test/modules/Test.SequenceEngine.psm1) for the writer and [`test/modules/Test.Notify.psm1`](../test/modules/Test.Notify.psm1) for the consumer. |
+| `last_failure.json` | Schema-v2 record of the failed step (`stepNumber`, `action`, `description`, `vmName`, `guestKey`, `failureClass`, `severity`, `suggestedRecoveries`, `actionVerb`, `context`). The parent runner reads it; `Send-Notification`'s `-EventData` payload is built from it. See [`framework/runner/modules/Test.SequenceEngine.psm1`](../framework/runner/modules/Test.SequenceEngine.psm1) for the writer and [`framework/runner/modules/Test.Notify.psm1`](../framework/runner/modules/Test.Notify.psm1) for the consumer. |
 | `failure_screenshot_<VM>.png` | Last VM screenshot at failure time. Present for every failing step that has a host-IO backend. |
 | `failure_ocr_<VM>.txt` | Last OCR text. Written by `waitForText` family failures and by a failed `tapOn`, which writes the words it read, one run of adjacent words per line. |
 
-[`Test.SequenceFailureState`](../test/modules/Test.SequenceFailureState.psm1)
+[`Test.SequenceFailureState`](../framework/runner/modules/Test.SequenceFailureState.psm1)
 declares each field's default and lifetime together. A sequence start resets
 sequence, step and wait fields. Each step attempt, including a nested step,
 resets step and wait fields. Each screen wait resets wait fields again so a
@@ -215,7 +222,7 @@ A failed wait records what it sought. `WaitForTextClosestOnScreen` stays null
 unless the timeout path compares the final frame. An empty list means the
 comparison ran and found no close match.
 
-The per-cycle `manifest.json` ([`Stop-LogFile`](../test/modules/Test.Log.psm1)) enumerates every artifact in the cycle folder with `kind`, `sizeBytes`, `sha256`, and `modifiedUtc` -- a single well-known entry point for autonomous remediators.
+The per-cycle `manifest.json` ([`Stop-LogFile`](../framework/runner/modules/Test.Log.psm1)) enumerates every artifact in the cycle folder with `kind`, `sizeBytes`, `sha256`, and `modifiedUtc` -- a single well-known entry point for autonomous remediators.
 
 ---
 
@@ -223,84 +230,86 @@ The per-cycle `manifest.json` ([`Stop-LogFile`](../test/modules/Test.Log.psm1)) 
 
 ## Sequence-level fields
 
-Top-level keys in a sequence YAML, complementing `description:`,
-`keystrokeMechanism:` (gui|ssh, default gui), `guestPrerequisites:`, `variables:`,
-`component:`, `workload:`, and `defaultSurface:` (screen|page, default
-screen: the surface of a [step sentence](#step-sentences) that has no `on:`).
-Full schema:
-[`test/schemas/sequence.schema.yml`](../test/schemas/sequence.schema.yml).
+Use `sequenceGuid` to identify the test sequence in the performance log.
+If you change the name of the sequence, keep the same `sequenceGuid`.
+See the [sequence schema](../framework/runner/schemas/sequence.schema.yml) for its format.
+
+Other keys at this level include `description`, `guestPrerequisites`,
+`variables`, `component` and `workload`.
+For `keystrokeMechanism`, use `gui` (the default) or `ssh`.
+For the [step sentences](#step-sentences), set `defaultSurface` to
+`screen` (the default) or `page`. The `on` key selects a surface for one step.
 
 <a id="428e4df6-0009"></a>
 
 ### requiresSnapshot
 
-Declares that this sequence is a CONSUMER of a disk snapshot produced
-by an earlier sequence in its `guestPrerequisites:` chain (typically a sibling
-`.baseline.yml` that ends in [`saveDiskSnapshot`](#savedisksnapshot)).
-The runner uses it for two decisions:
-
-1. **VM-name override.** The runtime VM name becomes `id` (instead of
-   the default `test-<guestKey>`). Because [`saveDiskSnapshot`](#savedisksnapshot)
-   already renames `test-*` -> `id`, pre-naming the VM as `id` on the
-   warm path lets the runner target the persisted VM directly; on the
-   cold path the chain still creates `test-<guestKey>` first and the
-   rename happens at `saveDiskSnapshot` time, with the runner detecting
-   the rename and swapping its `$VMName` for subsequent chain entries.
-
-2. **Chain skip.** Before walking the `guestPrerequisites:` chain, the runner
-   probes the host driver via [`Test-VMDiskSnapshot`](#test-vmdisksnapshot).
-   Hit: skip every prereq sequence and run only this top-level (the
-   first [`loadDiskSnapshot`](#loaddisksnapshot) reverts the disk).
-   Miss: walk the full chain so the prereqs build the snapshot.
+An earlier sequence in the dependency chain (`guestPrerequisites`) makes
+the disk snapshot for this sequence. Usually, a `.baseline.yml` file ends
+with [`saveDiskSnapshot`](#savedisksnapshot).
 
 | Parameter | Type | Notes |
 |---|---|---|
-| `id` | string | Required. Must match exactly the [`saveDiskSnapshot`](#savedisksnapshot) `id` produced by the chain's terminal snapshot step -- the runner uses this both as the snapshot lookup key AND as the persisted VM name. |
+| `id` | string | Required. Use the exact `id` of the last `saveDiskSnapshot` step in the chain. |
 
-**Operator's responsibility -- on-disk state must match.** The snapshot
-freezes whatever is on disk at capture time. Any `variables:` entry
-that influences what gets baked into the VM (`username`, hostname,
-anything templated into cloud-init / `/etc/passwd` / ssh keys) MUST
-match the value the snapshot-producing sequence used. On the cold path,
-the cascade hands this sequence's variables down to the prereqs and
-everything aligns; on the warm path the prereqs don't re-run, so a
-mismatched variable here references state that doesn't exist on
-disk (e.g. a [`passwdPrompt`](#passwdprompt) for a username the
-snapshot's `/etc/passwd` never had). When redefining a baked-in
-variable, delete the persisted VM + snapshot to force a cold rebuild, or use
-the managed policy below.
+The planner calls [`Test-VMDiskSnapshot`](#test-vmdisksnapshot) with the same name for the VM and the snapshot.
+The name is `id` unless the runner adds a suffix for a managed snapshot.
+If the check fails on all 3 attempts, the planner stops.
+This prevents a rebuild that could overwrite a snapshot.
 
-An optional root-level `snapshotPolicy` lets a producer and consumer enforce
-the same baseline contract:
+- If the runner can use the snapshot, it skips the prerequisites.
+  It uses the saved VM. The first [`loadDiskSnapshot`](#loaddisksnapshot)
+  restores the disk.
+- If the snapshot is absent, the runner uses the full chain.
+  The default VM name is `test-<guestKey>`. The `saveDiskSnapshot`
+  step gives the VM the snapshot name. The runner uses the new name
+  for the next entries in the chain.
+
+**WARNING:** Before you use a snapshot again, check each variable that
+sets data on the disk. Use the values from the sequence that made the
+snapshot. The runner skips the steps that set these values when it
+uses a saved snapshot. For example, [`passwdPrompt`](#passwdprompt)
+can refer to a user that is absent from `/etc/passwd`.
+
+When the runner makes the snapshot, the prerequisites get the values
+from `variables` in the top sequence. These values include `username`,
+the host name and the values for cloud-init and SSH keys.
+
+If a value on the disk must change, use the managed policy below.
+Alternatively, delete the saved VM and its snapshot for a full rebuild.
+This removes the saved disk state.
+
+The sequences that make and use the snapshot can specify the same
+optional `snapshotPolicy` at the top level.
 
 ```yaml
 snapshotPolicy:
-  maxAgeHours: 24
+  maxAgeHours: 2
   rebuildOnMismatch: true
   sourceFiles:
-    - guest/shared/*.sh
-    - guest/ubuntu.server.26/*.sh
-    - host/*/guest.ubuntu.server.26/*.ps1
-    - host/*/modules/*UbuntuServer*.ps1
-    - host/*/modules/Yuruna.Host.psm1
-    - host/modules/Yuruna.UbuntuImage.psm1
-    - host/modules/Yuruna.Image.psm1
-    - host/vmconfig/ubuntu.server.*
-    - host/vmconfig/guest-dhcp.network-config
-    - host/macos.utm/guest.ubuntu.server.26/config.plist.template
-    - automation/Yuruna.CloudInitTemplate.psm1
-    - automation/Yuruna.Common.psm1
-    - automation/Yuruna.GitHubSource.psm1
-    - automation/Yuruna.GuestSeed.psm1
-    - automation/fetch-and-execute.sh
-    - automation/yuruna-fetch-context.sh
-    - automation/yuruna-retry.sh
-    - automation/yuruna-versions.sh
-    - automation/yuruna-network.sh
-    - automation/yuruna-host-locate.sh
-    - test/modules/Test.Ssh.psm1
-    - test/modules/Test.Config.psm1
-    - test/modules/Test.CachingProxy.psm1
+    - framework/guest/shared/*.sh
+    - framework/guest/ubuntu.server.26/*.sh
+    - framework/host/*/guest.ubuntu.server.26/*.ps1
+    - framework/host/*/modules/*UbuntuServer*.ps1
+    - framework/host/*/modules/Yuruna.Host.psm1
+    - framework/host/modules/Yuruna.UbuntuImage.psm1
+    - framework/host/modules/Yuruna.Image.psm1
+    - framework/host/vmconfig/ubuntu.server.*
+    - framework/host/vmconfig/guest-dhcp.network-config
+    - framework/host/macos.utm/guest.ubuntu.server.26/config.plist.template
+    - framework/automation/Yuruna.CloudInitTemplate.psm1
+    - framework/automation/Yuruna.Common.psm1
+    - framework/automation/Yuruna.GitHubSource.psm1
+    - framework/automation/Yuruna.GuestSeed.psm1
+    - framework/automation/fetch-and-execute.sh
+    - framework/automation/yuruna-fetch-context.sh
+    - framework/automation/yuruna-retry.sh
+    - framework/automation/yuruna-versions.sh
+    - framework/automation/yuruna-network.sh
+    - framework/automation/yuruna-host-locate.sh
+    - framework/runner/modules/Test.Ssh.psm1
+    - framework/runner/modules/Test.Config.psm1
+    - framework/runner/modules/Test.CachingProxy.psm1
 ```
 
 The producer's `saveDiskSnapshot` stores a managed marker, checkout revisions
@@ -321,14 +330,51 @@ identity and age. A matching baseline skips prerequisites; an absent snapshot
 runs them. With `rebuildOnMismatch: true`, a stale baseline is stopped and
 removed through the host contract before rebuilding. Removal requires a
 managed manifest matching the VM name, snapshot ID, hostname and platform.
-Missing, malformed or foreign manifests fail closed. Without this policy,
-legacy snapshot behavior is unchanged.
+If the manifest is incorrect or identifies a different host, the runner stops the sequence.
+Without `snapshotPolicy`, the rules for snapshots stay the same.
 
-Use an orchestration `InvokeTestSequence` entry (such as the project's
-`website.ubuntu26.warm`) for a continuous-runner warm run, or call
-`Debug-TestSequence.ps1` directly. Those paths invoke the snapshot-aware chain
-planner. A guest sequence listed directly in `test.runner.yml` follows the
-ordinary VM startup path and does not perform this prerequisite skip.
+After a new installation, the runner can find a VM and its snapshot without the manifest file.
+The runner does not change that VM or its snapshot.
+If `rebuildOnMismatch` is not `true`, the runner stops the sequence.
+
+If the initial manifest file is missing and `rebuildOnMismatch` is `true`, the runner saves a random suffix in `data/runtime/snapshots/<ID>.suffix`.
+The sequence that saves this snapshot must also have a `snapshotPolicy`.
+Before the rebuild, the runner does a check of the VM names `<ID>-<suffix>` and `<ID>-<suffix>.previous`.
+If a VM has one of these names or the VM state is unknown, the runner stops the sequence.
+If no VM has one of these names, the runner runs the full chain.
+The runner uses `<ID>-<suffix>` for the new VM and snapshot in this cycle and subsequent cycles.
+
+The new VM gets the same host name, but its MAC address comes from `<ID>-<suffix>`.
+Thus the new VM and the initial VM have different addresses.
+See [deterministic guest MAC addresses](network.md#4220a755-000a).
+
+For a warm cycle, put the guest sequence in `test.runner.yml`.
+Use only one top-level sequence for that guest.
+Set `requiresSnapshot.id` and `snapshotPolicy` in the sequence.
+Do not use a VM name that starts with a prefix from `vmStart.cleanupVMNamePrefixes` or `vmStart.testVMNamePrefix`.
+The runner deletes VMs with these prefixes.
+
+The runner does a check of the snapshot before it starts the guest.
+If the snapshot passes the check, the runner runs only the selected sequence.
+The runner stops the VM and keeps the snapshot for the next cycle.
+
+The initial check can show that the runner can use a snapshot.
+When `loadDiskSnapshot` starts, the same snapshot can be expired.
+If this occurs at step 1 and `rebuildOnMismatch` is `true`, the runner does the ownership check again before removal.
+The runner can do one rebuild for each guest in a cycle.
+This limit includes a rebuild after a boot failure.
+If the snapshot is expired after step 1, the runner stops the sequence.
+
+During recovery, the runner can start the selected sequence again at step 1 if this step restores the managed snapshot.
+The same time limit and rebuild limit apply.
+Before the restore, the runner saves the first failure record in `failure-before-restore.json` in the guest folder.
+
+For example, the website test for Ubuntu Server 26.04 uses a snapshot for up to 2 hours.
+To change the limit, set `snapshotPolicy.maxAgeHours` in the sequences that save and restore the snapshot.
+The time starts when the runner saves the snapshot.
+The Windows 11 test in the same plan starts with a new VM in each cycle.
+
+The same snapshot checks apply to `InvokeTestSequence` in an orchestration sequence and to `Debug-TestSequence.ps1`.
 
 ---
 
@@ -362,14 +408,14 @@ component:
 
 ### Where snippets live
 
-Snippets are defined in a `_snippets.yml` library -- a map of
-`name -> [steps]` -- beside the sequences:
+Put each snippet in `_snippets.yml` in the directory for the sequences.
+The library maps each snippet name to a list of steps.
 
-- **Framework:** `test/sequences/_snippets.yml`
-- **Project:** `project/<...>/test/_snippets.yml` (any example's test tree)
+- **Framework:** `framework/runner/sequences/_snippets.yml`
+- **Project:** `data/work/project/<...>/test/_snippets.yml` (any example's test tree)
 
 ```yaml
-# test/sequences/_snippets.yml
+# framework/runner/sequences/_snippets.yml
 firstLoginPrime:
   - action: pressKey
     name: Enter
@@ -380,7 +426,7 @@ firstLoginPrime:
     description: "OCR: login:"
 ```
 
-Schema: [`test/schemas/snippets.schema.yml`](../test/schemas/snippets.schema.yml).
+Schema: [`framework/runner/schemas/snippets.schema.yml`](../framework/runner/schemas/snippets.schema.yml).
 
 <a id="428e4df6-000c"></a>
 
@@ -410,7 +456,7 @@ Schema: [`test/schemas/snippets.schema.yml`](../test/schemas/snippets.schema.yml
   names, so a typo fails fast instead of silently dropping steps.
 
 Every sequence in the framework and the project tree is read (and thus
-snippet-expanded) by [`Test-RunnerConfig.ps1`](../test/Test-RunnerConfig.ps1), so a
+snippet-expanded) by [`Test-RunnerConfig.ps1`](../operate/Test-RunnerConfig.ps1), so a
 broken or missing snippet reference is caught before a cycle starts.
 
 <a id="428e4df6-000d"></a>
@@ -495,7 +541,7 @@ snippet such a sequence uses. An orchestration sequence takes none.
 - **Step numbers.** `-StartStep` and `-StopStep` count the generated steps, as
   they do for snippets: `login` occupies two positions.
 - **Errors.** Every error is raised when the file is read, so
-  [`Test-RunnerConfig.ps1`](../test/Test-RunnerConfig.ps1) reports it before a cycle
+  [`Test-RunnerConfig.ps1`](../operate/Test-RunnerConfig.ps1) reports it before a cycle
   starts. A sentence that matches no phrase names the file and the step's
   position (for example `workload[3]`), shows the sentence with each word
   that is not in the vocabulary as `***`, and lists the three nearest
@@ -559,7 +605,7 @@ snippet such a sequence uses. An orchestration sequence takes none.
   the table take the action form as well.
 - A page step drives a browser inside the guest through SSH. A sequence
   installs the browser once with `sshFetchAndExecute` of
-  `guest/shared/ubuntu.browser.sh` and needs working SSH before the first
+  `framework/guest/shared/ubuntu.browser.sh` and needs working SSH before the first
   page step. See [Page steps](#page-steps).
 - On a page, `expect text` and `expect no text` read the rendered text of
   the page as [`webExpect`](#webexpect) does: anywhere on the page, without
@@ -571,13 +617,13 @@ snippet such a sequence uses. An orchestration sequence takes none.
 
 ### Phrase libraries
 
-The vocabulary is data. The framework's phrases are in
-[`test/sequences/_phrases.yml`](../test/sequences/_phrases.yml). A project adds
-its own in a `_phrases.yml` beside its sequences
-(`project/<...>/test/_phrases.yml`):
+The framework uses the phrase library
+[framework/runner/sequences/_phrases.yml](../framework/runner/sequences/_phrases.yml).
+To add a phrase library to a project, put `_phrases.yml` in the directory for the test sequences.
+Use the `phrases` key for the map of phrase names to their definitions.
 
 ```yaml
-# project/<...>/test/_phrases.yml
+# data/work/project/<...>/test/_phrases.yml
 phrases:
   open-orders:
     sentence: "open the orders list for <customer>"
@@ -613,10 +659,10 @@ phrases:
   ordinal order, so the order is the same on every file system. A sequence
   read from outside a framework checkout, such as a project working tree
   beside it, uses the library of the framework that reads it.
-- Every `_phrases.yml` is checked by [`Test-RunnerConfig.ps1`](../test/Test-RunnerConfig.ps1),
+- Every `_phrases.yml` is checked by [`Test-RunnerConfig.ps1`](../operate/Test-RunnerConfig.ps1),
   also when no sequence uses it.
 
-Schema: [`test/schemas/phrases.schema.yml`](../test/schemas/phrases.schema.yml).
+Schema: [`framework/runner/schemas/phrases.schema.yml`](../framework/runner/schemas/phrases.schema.yml).
 
 ---
 
@@ -727,7 +773,7 @@ similar steps after the breakpoint.
 > [`saveDiskSnapshot`](#savedisksnapshot)) is the author's explicit
 > assertion that "resumption here is well-defined", which is also what
 > snapshot-restore + Start-YurunaVM materializes at runtime. For ad-hoc dev
-> iteration on a specific step, [`Debug-TestSequence.ps1`](../test/Debug-TestSequence.ps1)
+> iteration on a specific step, [`Debug-TestSequence.ps1`](../operate/Debug-TestSequence.ps1)
 > takes `-StartStep` / `-StopStep` and indexes into the concatenated
 > dependency chain.
 
@@ -874,6 +920,7 @@ Type the text, wait for the configured delay and press Enter.
 | `sensitive` | boolean | |
 | `charDelayMs` | number | Default `vmCommunication.delayBetweenCharactersMs` (`10` ms). |
 | `delaySeconds` | number | Default `2`. |
+| `skipIfStopped` | boolean | The default is `false`. With `true`, the runner does not send the text if the VM state is `stopped`. With this setting, the runner waits up to 3 seconds for `stopped` after an input error. Only this state lets the runner continue after the error. |
 | `acknowledgeWithinSeconds` | nonnegative integer | Optional. After Enter, capture console frames until the screen differs from the frame taken before typing. The host reports keystrokes as delivered even when the guest has stopped servicing its keyboard. An unchanged console within this window fails the step as `input_lost` and records the guest as silent. `0` (default) skips the check. |
 
 <a id="428e4df6-0017"></a>
@@ -1210,7 +1257,7 @@ Disk-only snapshot of the sequence's VM via the
 [`Save-VMDiskSnapshot`](#save-vmdisksnapshot--rename-vm) contract. It first
 RENAMES the VM (and relocates its storage, where supported) to the
 snapshot id before taking the snapshot, so the next cycle's
-[`Remove-TestVM.ps1`](../test/Remove-TestVM.ps1) -- which sweeps
+[`Remove-TestVM.ps1`](../operate/Remove-TestVM.ps1) -- which sweeps
 every VM whose name matches the `test-*` prefix -- leaves the persisted
 VM alone. After a successful rename the engine updates its internal
 `$VMName` to the snapshot id, so subsequent steps target the persisted
@@ -1224,7 +1271,8 @@ that name left behind.
 
 VM is stopped before the snapshot (graceful -> `Stop-YurunaVMForce` fallback)
 and left stopped -- a sequence wanting to keep going must explicitly
-start the VM. Pre-existing snapshots with the same id are overwritten.
+start the VM. Without `snapshotPolicy`, the runner replaces a snapshot with the same ID.
+For managed snapshots, the [rules for `requiresSnapshot`](#428e4df6-0009) apply.
 
 Per-host backend and rename support: see
 [Save-VMDiskSnapshot + Rename-YurunaVM](#save-vmdisksnapshot--rename-vm).
@@ -1242,18 +1290,23 @@ the observations. The budget includes authentication and transport cleanup.
 Missing evidence and clock warnings are advisory, so the action does not fail
 the sequence.
 
-Just after the processor restart, the guest's first SSH login can outlast that
-budget while its SSH port already answers. So `after-cpu-restart` first waits
-up to ten seconds for one login (`Wait-SshReady`, which also proves the address
-the samples use); a wait that gives up adds at most about 25 seconds, with the
-readiness helper's closing handshake, and leaves the helper's usual
-`ssh_handshake_failed` event in the cycle's event stream (`network_timeout`,
-soft, unless the guest reports an expired password); the sample still runs at
-the address proven before. The
-`guest_clock_accounting` event carries what that wait saw as `sshReadiness`
-(`ready`, `cause`, `attempts`, `waitedSeconds`), and a capture that is not
-complete names why in `reason`: `ssh-timeout`, `ssh-not-ready`, `ssh-failed`,
-or `samples-incomplete`.
+After the processor restart, the guest can answer on its SSH port before it
+can run a command. Before sampling, `after-cpu-restart` gives `Wait-SshReady`
+ten seconds to log in. If the probe times out at a discovered IP address,
+the existing closing handshake gets up to 15 seconds to complete the login.
+A successful command must print the expected marker on standard output.
+The runner then confirms the guest's host key and address and proceeds
+without reporting a failed handshake.
+
+If the wait fails, the runner emits `ssh_handshake_failed` and still tries
+the sample at the previously proven address. The event is a soft
+`network_timeout` unless the guest reports an expired password.
+The `guest_clock_accounting` event records `sshReadiness.ready`, `cause`,
+`attempts`, and total `waitedSeconds`. When the closing handshake counts as
+a login attempt, `closingHandshakeSeconds` reports its share of that wait.
+An incomplete capture reports `ssh-timeout`, `ssh-not-ready`, `ssh-failed`,
+or `samples-incomplete` in `reason`.
+
 Ubuntu Server 26 places these captures before clean shutdown and after the
 existing SSH readiness or console login steps. `startVM` separately brackets
 the offline processor change with bounded host Hyper-V context.
@@ -1267,7 +1320,7 @@ for accounting rules, provenance, and preservation limits.
 ### saveSystemDiagnostic
 
 Mid-sequence checkpoint dump. SSHes into the guest, runs
-`automation/Get-SystemDiagnostic.ps1`, writes the captured text to
+`framework/automation/Get-SystemDiagnostic.ps1`, writes the captured text to
 `<cycleGuestDataFolder>/yyyy-MM-dd.HH-mm.system.diagnostic.<id>.txt`.
 Soft-failing -- unreachable guest or missing pwsh does not break the
 sequence. Capture is opt-in; the runner does not auto-invoke it.
@@ -1309,6 +1362,11 @@ the command handles its own auth.
 | `timeoutSeconds` | number | Default `vmCommunication.timeoutSeconds`. |
 | `detach` | boolean | Default **true** here. See [Surviving a dropped session](#surviving-a-dropped-session). Set `false` to run in a plain session instead. |
 | `transportRetries` | number | Default `0`, and ignored while `detach` is true -- a detached step re-attaches rather than re-running, which needs no judgment about whether the payload is safe to repeat. |
+
+On ARM64 Hyper-V, the host checks the virtual processors during a detached command.
+If the host finds a livelock for 5 minutes, the runner stops the SSH client.
+The failure record gives `guest_kernel_stalled` and the processor data in `context.causeDetail.guestLivelock`.
+A timeout during a reconnection shows the number of SSH attempts and the number of reconnections.
 
 <a id="428e4df6-0021"></a>
 
@@ -1589,7 +1647,7 @@ patterns before pressing the key.
 The page actions drive a web page in a browser that runs inside the guest. The
 browser is Google Chrome, headless, started in the guest through SSH. A
 sequence installs it once with `sshFetchAndExecute` of
-`guest/shared/ubuntu.browser.sh` and needs working SSH before its first page
+`framework/guest/shared/ubuntu.browser.sh` and needs working SSH before its first page
 step. Because the browser runs in the guest, `http://localhost:8080/` in a
 step names the guest, not the host.
 
@@ -1753,14 +1811,14 @@ step.
 
 Three modules carry the contract:
 
-- **[`Test.Action.psm1`](../test/modules/Test.Action.psm1)** --
+- **[`Test.Action.psm1`](../framework/runner/modules/Test.Action.psm1)** --
   registry primitives (`Register-`, `Get-`, `Invoke-`,
   `Test-...HasHandler`, `Clear-`). Owns the field shape and the
   `FailureClass` / `Severity` / `SuggestedRecoveries` value sets.
-- **[`Test.SequenceHandler.psm1`](../test/modules/Test.SequenceHandler.psm1)** --
+- **[`Test.SequenceHandler.psm1`](../framework/runner/modules/Test.SequenceHandler.psm1)** --
   the Handler bodies for built-in actions. Adding a new action is a local
   edit here, not a merge-conflict magnet on the engine.
-- **[`Test.WebHandler.psm1`](../test/modules/Test.WebHandler.psm1)** --
+- **[`Test.WebHandler.psm1`](../framework/runner/modules/Test.WebHandler.psm1)** --
   the Handler bodies of the page actions, imported last by
   `Test.SequenceHandler.psm1`, so loading the handler module alone still
   registers the whole catalog.
@@ -1931,7 +1989,7 @@ stylistic -- see [Naming collisions to watch](#naming-collisions-to-watch).
    no host I/O) and which host commands its Handler runs
    (`HostCommandRequirement`, such as `ssh`).
 2. Add a `Register-SequenceAction ...` block to
-   [`Test.SequenceHandler.psm1`](../test/modules/Test.SequenceHandler.psm1).
+   [`Test.SequenceHandler.psm1`](../framework/runner/modules/Test.SequenceHandler.psm1).
 3. Fill in the metadata: `FailureClass` (pick from the ValidateSet --
    if none fits, prefer `unknown` over inventing a new class without
    updating the ValidateSet in `Test.Action.psm1`), `Severity`,
@@ -1951,18 +2009,19 @@ stylistic -- see [Naming collisions to watch](#naming-collisions-to-watch).
    attempt's leftovers: nothing but spend time (`observe`), re-type over them
    (`input`), or change state that outlives the step (`state-changing`). When in
    doubt, pick the less safe class; omitting it leaves the action `unclassified`.
-9. List the action wherever actions are listed, in the same change: the `action`
-   enum of [`test/schemas/sequence.schema.yml`](../test/schemas/sequence.schema.yml)
-   with an `if` branch for its fields, the property-name enum of
-   [`test/schemas/actions.schema.yml`](../test/schemas/actions.schema.yml), an
-   entry in [`test/sequences/actions.yml`](../test/sequences/actions.yml), a
-   `### <action>` section under [Action reference](#action-reference), and the
-   requirement table of
-   [test-harness.md](test-harness.md#42d38664-0013) and of
-   its translation. An alias goes in both enums and in `actions.yml`, and its
-   action's section names it.
-   [`Test.SequenceCatalogParity.Tests.ps1`](../test/modules/Test.SequenceCatalogParity.Tests.ps1)
-   fails until all of them agree with the registry.
+9. In the same change, update the `action` enum in
+   [`framework/runner/schemas/sequence.schema.yml`](../framework/runner/schemas/sequence.schema.yml).
+   Add an `if` branch for the fields of the action. Update the property name enum in
+   [`framework/runner/schemas/actions.schema.yml`](../framework/runner/schemas/actions.schema.yml).
+   Add an entry to
+   [`framework/runner/sequences/actions.yml`](../framework/runner/sequences/actions.yml).
+
+   Add a `### <action>` section under [Action reference](#action-reference). Update the
+   requirements table in [test-harness.md](test-harness.md#42d38664-0013) and its
+   translation. If the action has an alias, include it in the two enums and `actions.yml`.
+   Give the alias in the section for the action.
+   [`Test.SequenceCatalogParity.Tests.ps1`](../framework/runner/modules/Test.SequenceCatalogParity.Tests.ps1)
+   fails until all entries agree with the registry.
 
 No edit to `Test.SequenceEngine.psm1` is required for the registry path --
 the engine discovers the registration via `$global:YurunaSequenceActions`.
@@ -1973,13 +2032,12 @@ the engine discovers the registration via `$global:YurunaSequenceActions`.
 
 ## Yuruna.Host contract
 
-Actions that touch the VM lifecycle, snapshots, screen I/O, networking,
-or proxy plumbing don't talk to Hyper-V / virsh / utmctl directly --
-they go through a per-host driver under
-[`host/<short-host>/modules/Yuruna.Host.psm1`](../host). The driver
-exports a fixed surface; the engine resolves the active driver via
-`Initialize-YurunaHost` (in [`Test.HostContract`](../test/modules/Test.HostContract.psm1)).
-See [Test harness architecture](test-harness.md#yurunahost-contract) for the full list.
+Actions for the VM lifecycle, snapshots, screen I/O, networks and proxies use the host
+driver in [`framework/host/<short-host>/modules/Yuruna.Host.psm1`](../framework/host).
+These actions do not call Hyper-V, virsh or utmctl directly. The driver exports a fixed
+set of functions. The engine selects the driver with `Initialize-YurunaHost` in
+[`Test.HostContract`](../framework/runner/modules/Test.HostContract.psm1). See
+[Test harness architecture](test-harness.md#yurunahost-contract) for the full list.
 
 Below are the contract functions whose **per-host behavior diverges in
 operationally significant ways** -- where a sequence author needs to
@@ -2013,7 +2071,7 @@ fails, after renaming the VMs back.
   <VirtualHardDiskPath>\<id>\`. The storage move is essential --
   Hyper-V's rename only touches the registry, leaving VHDX files at the
   old path. Without the move,
-  [`Remove-OrphanedVMArtifact.ps1`](../host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1)
+  [`Remove-OrphanedVMArtifact.ps1`](../framework/host/windows.hyper-v/Remove-OrphanedVMArtifact.ps1)
   on the next cycle would reclaim the orphan dir and kill the persisted
   snapshot.
 
@@ -2026,7 +2084,7 @@ fails, after renaming the VMs back.
   offline domain. `--atomic` rolls back partial snapshots on failure.
 - **Rename:** `virsh domrename <old> <new>` (libvirt >= 1.2.19;
   available on the Ubuntu baseline). Followed by:
-  - `Rename-Item ~/git/yuruna/host-data/vms/<old>/` -> `<new>/`
+  - `Rename-Item ~/git/yuruna/data/vms/<old>/` -> `<new>/`
   - Per-file rename for files whose basename starts with `<old>`
     (qcow2, seed.iso, autounattend.iso, nvram), so `ls` is
     self-consistent.
@@ -2115,7 +2173,7 @@ per host (and per the sequence's own `keystrokeMechanism`):
 
 | Host | GUI mode | SSH mode |
 |---|---|---|
-| Hyper-V | Batched PS/2 scancodes through `Msvm_Keyboard.TypeScancodes`; mouse via VMConnect + `SendInput`. | OpenSSH to the per-host harness key in `test/status/ssh/`. |
+| Hyper-V | Batched PS/2 scancodes through `Msvm_Keyboard.TypeScancodes`; mouse via VMConnect + `SendInput`. | OpenSSH to the per-host harness key in `data/ssh/`. |
 | KVM | libvirt text chords / `virsh send-key` named keys / `virsh screenshot`; mouse through the QEMU monitor (`virsh qemu-monitor-command`). | Same. |
 | UTM | VNC first for keys and text, with AppleScript / CGEvent fallback; mouse via CGEvent. | Same. |
 
@@ -2126,14 +2184,13 @@ per-host driver routes the gui vs ssh backend.
 
 ### Other contract surface
 
-For VM lifecycle (`New-YurunaVM`, `Start-YurunaVM`, `Stop-YurunaVM`, `Remove-YurunaVM`,
-`Get-VMState`), image fetch (`Save-YurunaVMImage`, `Get-YurunaVMImagePath`),
-discovery (`Wait-VMIP`, `Get-VMIP`, `Get-VMMacAddress`), networking,
-caching proxy port maps, and host-side proxy:
-see [Test harness -- Yuruna.Host contract](test-harness.md#yurunahost-contract) for the per-function
-summary, and each driver's source under
-[`host/<short-host>/modules/Yuruna.Host.psm1`](../host) for the
-canonical signatures.
+[Test harness -- Yuruna.Host contract](test-harness.md#yurunahost-contract) describes the
+functions for each operation. The VM lifecycle functions are `New-YurunaVM`,
+`Start-YurunaVM`, `Stop-YurunaVM`, `Remove-YurunaVM` and `Get-VMState`. Image downloads
+use `Save-YurunaVMImage` and `Get-YurunaVMImagePath`. Discovery uses `Wait-VMIP`,
+`Get-VMIP` and `Get-VMMacAddress`. The guide also covers networks, caching proxy port maps
+and the host proxy. For the exact signatures, see each driver in
+[`framework/host/<short-host>/modules/Yuruna.Host.psm1`](../framework/host).
 
 ---
 
@@ -2144,7 +2201,7 @@ canonical signatures.
 `Yuruna.Host` exports `New-YurunaVM`, `Start-YurunaVM`, `Stop-YurunaVM`, `Remove-YurunaVM`,
 `Rename-YurunaVM` -- every one of these is also a cmdlet name in Windows'
 `Hyper-V` module. Per-guest scripts under
-[`host/windows.hyper-v/`](../host/windows.hyper-v) that import
+[`framework/host/windows.hyper-v/`](../framework/host/windows.hyper-v) that import
 `Yuruna.Host.psm1` AND call those cmdlets directly to drive Hyper-V
 must qualify with `Hyper-V\` (e.g. `Hyper-V\Rename-VM -Name ...`).
 `Get-VM`, `Set-VM`, `Set-VMMemory`, `Add-VMDvdDrive`, `Enable-VMTPM`
@@ -2163,6 +2220,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

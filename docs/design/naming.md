@@ -75,7 +75,7 @@ PowerShell locals are the exception that proves the rule: `$isRunning` /
 Write **ID**, **IP**, **VM**, **OCR** and **XML** in prose. In .NET and
 PowerShell names, keep two-letter acronyms uppercase (`HostID`, `Get-VMIP`)
 and capitalize only the first letter of longer acronyms (`OcrProvider`,
-`XmlReader`). See the [host contract](../../host/Yuruna.Host.Contract.psm1).
+`XmlReader`). See the [host contract](../../framework/host/Yuruna.Host.Contract.psm1).
 
 Start lower camel case names with a lowercase word or acronym, as in
 `hostID`, `vmStart`, `cachingProxyIPAddress` and `xmlReader`.
@@ -104,23 +104,23 @@ rather than for the file they came from. "pool" unqualified means the host
 fleet; the NAS that fleet shares is **pool storage**
 (`poolStorageNetworkPath`), which is what the code calls it.
 
-Only the current spellings are accepted. `test/Test-RunnerConfig.ps1` fails a config
-carrying a retired key and names the replacement;
-`pwsh tools/Convert-RunnerConfig.ps1` converts a whole file, values and
-nesting included. The retired-key table lives in
-[`test/modules/Test.ConfigNaming.psm1`](../../test/modules/Test.ConfigNaming.psm1),
-which is what both of those read.
+Use only the current names. If a configuration contains an obsolete key,
+`operate/Test-RunnerConfig.ps1` reports an error and gives the new name. To convert the
+file, including values and nested keys, run
+`pwsh framework/tools/Convert-RunnerConfig.ps1`. The two scripts read the table of
+obsolete keys in
+[`framework/runner/modules/Test.ConfigNaming.psm1`](../../framework/runner/modules/Test.ConfigNaming.psm1).
 
 ## Test-VM names
 
 `<testVMNamePrefix><guestKey>[-<hostID8>]-<NN>`, with the guest key **verbatim**
 -- `test-guest.ubuntu.server.24-01`. See
-[host/README.md](../../host/README.md) for what a host implementation may
+[framework/host/README.md](../../framework/host/README.md) for what a host implementation may
 assume about it.
 
 ## Syzygy names
 
-[Start-Syzygy](../../test/lab/Start-Syzygy.ps1) names a lab's service VMs
+[Start-Syzygy](../../operate/lab/Start-Syzygy.ps1) names a lab's service VMs
 `yuruna-<key>-N`, as in `yuruna-caching-proxy-159`, and its pool
 `syzygy-<host platform>-N`, as in `syzygy-macos-159`. The key is the service's
 area without `-service`; the host platform is `macos`, `windows`, or `ubuntu`,
@@ -128,7 +128,7 @@ the same word as the `LabFolder` Start-Syzygy proposes, `syzygy/<host platform>`
 `N` is the last
 octet of the host's LAN IPv4 address in decimal, or on an IPv6-only host the
 last hextet in lowercase hexadecimal, so every name of one lab carries the
-same suffix. [Test.Syzygy](../../test/modules/Test.Syzygy.psm1) derives them.
+same suffix. [Test.Syzygy](../../framework/runner/modules/Test.Syzygy.psm1) derives them.
 
 ## Host IDs: one key, two renderings
 
@@ -190,7 +190,7 @@ from the right column when invoking a command or reading a record.
 | Base image source URL | `Url` in provenance and `SourceUrl` in the request fingerprint |
 | Downloaded image size | `SizeBytes`, `downloadedSize` or `LocalByteCount` measures bytes before conversion |
 | Expected script SHA-256 digest | `E_SHA` or `EXEC_SHA256` |
-| Expected retry library SHA-256 digest | `E_RETRY_SHA` or `EXEC_RETRY_SHA256` covers `automation/yuruna-retry.sh` separately |
+| Expected retry library SHA-256 digest | `E_RETRY_SHA` or `EXEC_RETRY_SHA256` covers `framework/automation/yuruna-retry.sh` separately |
 | Fallback framework repository | `E_FB_REPO`, `EXEC_FALLBACK_REPO`, then `YURUNA_GITHUB_REPO` |
 | Fallback framework revision | `E_FB_REF`, `EXEC_FALLBACK_REF`, then `YURUNA_GITHUB_REF` |
 | Type text and press Enter | `typeTextAndPressEnter` in a sequence |
@@ -264,6 +264,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 [Architecture](../architecture.md) | [Design overview](README.md)

@@ -9,7 +9,7 @@
 Please read the **Administrator Risk Warning** section of the
 [Yuruna License](../LICENSE.md).
 
-`test/Start-TestRunner.ps1` is the test loop, meant to run for hours
+`operate/Start-TestRunner.ps1` is the test loop, meant to run for hours
 or days without an operator present. This document covers both halves: what to
 do **once per machine** before leaving the runner unattended, then what the
 test loop it launches does.
@@ -17,11 +17,11 @@ test loop it launches does.
 See [test-config.md](test-config.md) for the `test.config.yml` parameter
 reference, including the optional `networkStorage` NAS replication tier and how
 to set its SMB password in the vault; [pool-storage.md](pool-storage.md) covers
-that tier's architecture and operations. For how `test/` as a whole is put
-together, see [Test harness architecture](test-harness.md).
+that tier's architecture and operations. For the commands in `operate/` and the modules in
+`framework/runner/`, see [Test harness architecture](test-harness.md).
 
 The test loop in
-[`test/modules/Test.OuterRunner.psm1`](../test/modules/Test.OuterRunner.psm1)
+[`framework/runner/modules/Test.OuterRunner.psm1`](../framework/runner/modules/Test.OuterRunner.psm1)
 is what makes the test runner resilient. Each pass updates the repository,
 re-reads `test.config.yml`, refreshes base images on a configurable cadence,
 then walks the cycle plan resolved from `test.runner.yml` -- creating a fresh
@@ -46,15 +46,23 @@ the cycle logic and every module it imports are re-read from disk every cycle
 and an operator edit takes effect on the next one with no runner restart. The
 outer runner keeps the state shared by cycles, including the PID file,
 startup recovery, the state machine, the Ctrl+C subscription, and the
-cross-cycle counters. It polls that child in slices rather than blocking on
-it, which keeps Ctrl+C observable mid-cycle and able to take the whole
-child tree down with it. With no cycle script on disk the loop runs the cycle
-in-process instead -- identical behavior except that an edit then needs a
-restart, and the shape the unit tests drive. That is why the loop body lives
-in a module rather than inline in
-[`test/Start-TestRunner.ps1`](../test/Start-TestRunner.ps1): mocking the
-call-op + `Set-RunnerState` exercises the state-transition sequence without
-spawning a separate inner runner.
+cross-cycle counters.
+
+On Linux and macOS, only the outer runner reads terminal input.
+The worker and the inner runner write logs without a progress bar.
+If PowerShell sends a cursor query, the outer runner can read the terminal response.
+PowerShell can then wait for the response until the watchdog stops the process.
+
+When you use Ctrl+C, the outer runner writes the cycle generation
+to `runner.cycle-shutdown`. The inner runner can then remove temporary VMs.
+If the worker does not stop in 300 seconds, the outer runner stops the process tree.
+If there is no cycle script, the outer runner runs the cycle in the same process.
+In this mode, restart the runner after a change to the code.
+
+The loop runs in a separate module.
+[`operate/Start-TestRunner.ps1`](../operate/Start-TestRunner.ps1) uses this module. Unit
+tests can replace the operation call and `Set-RunnerState` to test the sequence of states
+without a separate inner runner.
 
 While a host repair runs, every one of these steps is held; see
 [Host repair and the runner](#host-repair-and-the-runner).
@@ -97,12 +105,12 @@ the local machine.
 
 ### Create a test account
 
-  - Use `test/New-LocalTestUser.ps1` to create a local test account. It creates
+  - Use `operate/New-LocalTestUser.ps1` to create a local test account. It creates
     the account, sets the password, and grants machine-administrator rights in
     one step, on Windows, macOS, and Ubuntu alike:
 
     ```
-    pwsh test/New-LocalTestUser.ps1 -Admin
+    pwsh operate/New-LocalTestUser.ps1 -Admin
     ```
 
     The account name defaults to `yurunatest`; pass `-AccountName <name>` for a
@@ -125,9 +133,9 @@ the local machine.
 
     | Host platform | Script |
     |-----------|--------|
-    | `host.windows.hyper-v` | [`host/windows.hyper-v/Enable-TestAutomation.ps1`](../host/windows.hyper-v/Enable-TestAutomation.ps1) |
-    | `host.macos.utm`       | [`host/macos.utm/Enable-TestAutomation.ps1`](../host/macos.utm/Enable-TestAutomation.ps1) |
-    | `host.ubuntu.kvm`      | [`host/ubuntu.kvm/Enable-TestAutomation.ps1`](../host/ubuntu.kvm/Enable-TestAutomation.ps1) |
+    | `host.windows.hyper-v` | [`framework/host/windows.hyper-v/Enable-TestAutomation.ps1`](../framework/host/windows.hyper-v/Enable-TestAutomation.ps1) |
+    | `host.macos.utm`       | [`framework/host/macos.utm/Enable-TestAutomation.ps1`](../framework/host/macos.utm/Enable-TestAutomation.ps1) |
+    | `host.ubuntu.kvm`      | [`framework/host/ubuntu.kvm/Enable-TestAutomation.ps1`](../framework/host/ubuntu.kvm/Enable-TestAutomation.ps1) |
 
     You may be asked for the administrator (sudo) password (multiple
     times, depending on the OS).
@@ -142,7 +150,7 @@ the local machine.
 
 ## First interactive run
 
-Before the first unattended run, execute `test/Start-TestRunner.ps1`
+Before the first unattended run, execute `operate/Start-TestRunner.ps1`
 at least once **interactively** on the machine. Two things only the
 operator can do happen on that run:
 
@@ -170,7 +178,7 @@ With the host prepared and the first interactive cycle complete,
 launch the runner:
 
 ```
-pwsh test/Start-TestRunner.ps1
+pwsh operate/Start-TestRunner.ps1
 ```
 
 The script self-supervises: stale-heartbeat detection and the single-instance
@@ -190,26 +198,28 @@ terminal; the in-process supervisor cannot restart a process that SIGHUP ended.
 
 ### What a `test.runner.yml` entry can be
 
-Each name under `sequences:` is one of two shapes, and the runner picks
-its cycle model from the sequence itself:
+To make a cycle plan, list the sequence names in `sequences` in `test.runner.yml`.
+Use one of the 2 types of sequence for the cycle.
 
-- A **guest sequence** (declares a `guestPrerequisites:` map keyed by guest OS).
-  The cycle planner (`Resolve-CyclePlan`) walks its dependency chain and
-  the runner drives the per-guest VM lifecycle (create -> start -> run) for
-  each supported OS. This is the common case; a `test.runner.yml` may list
-  several of them.
-- An **orchestration sequence** (`InvokeTestSequence` steps, no
-  `guestPrerequisites:`). It owns the whole cycle: the runner detects it via
-  `Get-CycleOrchestrationList` and delegates to `Invoke-OrchestrationSequence`
-  (Test.Orchestrator), which runs each inner sequence -- guest chains and
-  `host:` actions -- under one `status.json` cycle, one dashboard row per inner
-  sequence. This is the same path `pwsh test/Debug-TestSequence.ps1 <name>` takes
-  standalone; the AmisAd POC's `amisad.end-to-end` is the reference example.
+- For guest sequences, give a `guestPrerequisites` map for each sequence.
+  A key in this map identifies a guest OS.
+  For each applicable OS, `Resolve-CyclePlan` reads the dependency chain.
+  The runner makes the VM, starts it and runs the sequence.
+  You can list more than one guest sequence.
+- For an orchestration sequence, use steps with `action: InvokeTestSequence`.
+  Do not include `guestPrerequisites`.
+  Use the [schema for an orchestration sequence](../framework/runner/schemas/orchestration-sequence.schema.yml).
+  List only one orchestration sequence in the cycle plan.
 
-The two models can't share one cycle: a `test.runner.yml` may hold **one**
-orchestration entry **or** any number of guest entries, not a mix. A mixed
-or multi-orchestration config is rejected as a `plan_invalid` cycle failure
-rather than silently running a subset.
+For an orchestration sequence, `Get-CycleOrchestrationList` identifies the sequence.
+The runner calls `Invoke-OrchestrationSequence` in `Test.Orchestrator`.
+All inner sequences, guest chains and `host:` actions use the same cycle in `status.json`.
+Each inner sequence has a row on the dashboard.
+The command `pwsh operate/Debug-TestSequence.ps1 <name>` uses the same procedure.
+An example is `amisad.end-to-end` in the AmisAd project.
+
+If the list contains both types or more than one orchestration sequence,
+the runner stops with `plan_invalid`. It does not run part of the list.
 
 <a id="42f909ad-0008"></a>
 
@@ -240,18 +250,18 @@ cannot be proven alive or gone is reported and does not block the runner.
 A host repair reads the lease each time it has closed the runner gate
 before a repair step, and runs no step while a live process holds it
 (reason code `oneshot-active`); an unproven holder is reported once and
-does not stop the repair. A workload session
-(`test/service/Start-WorkloadSessionWorker.ps1`) holds the same lease from
-session start to session end, so the runner does not start and a host
-repair runs no repair step while a session is open; the session has no
-idle expiry.
+does not stop the repair.
+
+A workload session (`operate/service/Start-WorkloadSessionWorker.ps1`) holds the same
+lease until the session ends. During the session, the runner cannot start and host repair
+cannot do a repair step. An idle session does not expire.
 
 <a id="42f909ad-0009"></a>
 
 ### powershell-yaml must be installed
 
 The cycle planner (`Test.SequencePlanner.Resolve-CyclePlan`) parses
-`project/test/test.runner.yml` through `powershell-yaml`. When the module
+`data/work/project/test/test.runner.yml` through `powershell-yaml`. When the module
 is missing, the inner runner's `try`/`catch` turns the throw into a
 `Write-Warning` -- a stream the per-cycle log does not capture -- and falls
 back to the legacy `guestSequence` list. That fallback leaves
@@ -267,7 +277,7 @@ only the transient console Warning stream. Fix with:
 Install-Module powershell-yaml -Scope CurrentUser
 ```
 
-or re-run `host/<host platform>/Enable-TestAutomation.ps1`.
+or re-run `framework/host/<host platform>/Enable-TestAutomation.ps1`.
 
 <a id="42f909ad-000a"></a>
 
@@ -278,7 +288,7 @@ or re-run `host/<host platform>/Enable-TestAutomation.ps1`.
 The gate blocks startup when `test.config.yml`, the extension configs,
 `vault.yml`, or `users.yml` are in a state that would make the first
 cycle's `New-YurunaVM`/`Invoke-GuestOSSequence` fail in a confusing way.
-[`Test-RunnerConfig.ps1`](../test/Test-RunnerConfig.ps1) is the single source of
+[`Test-RunnerConfig.ps1`](../operate/Test-RunnerConfig.ps1) is the single source of
 validation rules -- schema, completeness, and cross-references -- and
 calling it as a startup gate turns it from an operator tool into a hard
 production guardrail (`users.yml` strict mode, the
@@ -304,7 +314,7 @@ an in-progress edit. It forwards from the outer runner to the cycle, so
 one switch covers both:
 
 ```
-pwsh test/Start-TestRunner.ps1 -SkipPreCycleConfigCheck
+pwsh operate/Start-TestRunner.ps1 -SkipPreCycleConfigCheck
 ```
 
 A failed gate logs the raw `Test-RunnerConfig.ps1` exit code for diagnostics but
@@ -340,7 +350,7 @@ outer log writer -- is exported so a future test fixture or alternate driver
 (a one-shot CI variant) can reuse them instead of re-implementing them.
 
 The authoritative list is the `Export-ModuleMember` block at the end of
-[`Test.OuterRunner.psm1`](../test/modules/Test.OuterRunner.psm1), and
+[`Test.OuterRunner.psm1`](../framework/runner/modules/Test.OuterRunner.psm1), and
 each function carries its own comment-based help. A hand-copied table here
 would only drift from it.
 
@@ -434,7 +444,7 @@ a deterministic transient a fresh set of retries. A passing cycle re-arms the
 budget, and so does the passage of 24 hours. Everything the dispatcher does not
 classify as clearly-safe keeps the full failure pause.
 
-[`Test.FailureTaxonomy`](../test/modules/Test.FailureTaxonomy.psm1) defines
+[`Test.FailureTaxonomy`](../framework/runner/modules/Test.FailureTaxonomy.psm1) defines
 four independent choices for each failure class. `UnattendedRetry` lets the
 outer runner end a pause early. `WarmResume` permits resuming a step in place.
 `TransientNetwork` identifies transport failures the network checks can retry.
@@ -592,7 +602,7 @@ code that points at the tests.
 
 ## Host repair and the runner
 
-A host repair -- `test/lab/Invoke-HostRepair.ps1` run by hand, the
+A host repair -- `operate/lab/Invoke-HostRepair.ps1` run by hand, the
 `POST /control/host-repair` route in [control-routes.md](control-routes.md), or
 the automatic repair above -- repairs a stalled runner or hypervisor. While it
 reclaims processes or restarts the hypervisor, no runner process may start a
@@ -602,57 +612,69 @@ and the held-control barrier. The gate and handoff records live in
 `Test.SingleInstance`, which the loop, the cycle worker and the inner all
 consult; the barrier runs in the inner (`Test.InnerRunner`).
 
-**Moving a host to 2026.11.23.** That release renamed this operation from host refresh to
-host repair, with no old name kept: the route, headers, proof prefixes, private root,
-journal, locks and handoff variables all changed. Move every host and the pool control VM
-in one window, with no repair, update or start-cycle in flight. A running runner pulls the
-framework at every cycle, so stop every runner (or run it with `-NoGitPull`) before this
-release reaches the branch the hosts pull; otherwise a cycle can move the private root
-while the old listener and controller still run, and the leftover `host-refresh` directory
-then has to be removed by hand (`migration-conflict`). On each host, stop the runner, the
-status listener and the host controller (on Ubuntu KVM, `sudo systemctl stop
-yuruna-host-controller`; killing the process or rebooting starts the old controller again,
-which holds its lock in the old directory), and confirm the host address beacon
-(`Start-HostAddressBeacon.ps1`) has exited before you pull: it ends on its own within
-about 15 seconds of the host service stopping, but it stays on the old code if a new
-host service starts first. Then pull and start the runner again; **Update host** and a
-repair cannot deliver the change, because the old controller and the new runner would use
-different private roots and handoff files. On Ubuntu KVM, re-run
-`host/ubuntu.kvm/Enable-TestAutomation.ps1` with sudo in the same window, before any
-reboot, so the controller unit names the new private root. The first runner start (or that
-script) moves `$HOME/.yuruna/host-refresh/` to `$HOME/.yuruna/host-repair/` and reports
-each moved item as `previous -> new`. While another process holds one of its locks, the
-runner start is refused with `migration-pending` and names the lock that is held; when
-both directories exist it refuses (`migration-conflict`), names both paths and merges
-nothing, so resolve that by hand: once no old-code process is running, keep `host-repair/`
-and move the recreated `host-refresh/` aside. Remote repair needs its secrets again
+**Upgrade to 2026.11.23.** This release changed the name of host refresh to host repair.
+It removed the old name from the route, headers, proof prefixes, private root, journal,
+locks and handoff variables. Update all hosts and the pool control VM in one maintenance
+period. Before the upgrade, make sure that no repair, update or start-cycle operation is
+active.
+
+The runner pulls the framework at each cycle. Before the release reaches the branch that
+the hosts use, stop each runner or use `-NoGitPull`. Otherwise, a cycle can move the
+private root while the old listener and controller still operate. A `migration-conflict`
+can then make manual removal of `host-refresh` necessary.
+
+On each host, stop the runner. Stop the status listener. Stop the host controller. On
+Ubuntu KVM, use `sudo systemctl stop yuruna-host-controller`. If you kill the process or
+reboot, the old controller starts again and locks the old directory.
+
+Before the pull, make sure that `Start-HostAddressBeacon.ps1` stopped. It usually stops in
+15 seconds or less after the host service stops. If a new service starts first, the beacon
+continues to use the old code.
+
+Pull the release. Start the runner again. The old controller and new runner use different
+private roots and handoff files. Thus, **Update host** and repair operations cannot
+install this change.
+
+On Ubuntu KVM, run `framework/host/ubuntu.kvm/Enable-TestAutomation.ps1` again with sudo
+in the same maintenance period, before a reboot. This sets the new private root in the
+controller unit. The first runner start or this script moves `$HOME/.yuruna/host-refresh/`
+to `$HOME/.yuruna/host-repair/`. The output shows `previous -> new` for each item.
+
+If a different process holds a lock, the runner refuses to start and reports
+`migration-pending` with the lock name. If the two directories exist, the runner refuses
+to start, reports `migration-conflict` with the two paths and merges nothing. When all
+processes that use the old code stop, keep `host-repair/`. Move the new copy of
+`host-refresh/` to a different location. Set the secrets for remote repair again
 ([pool-admin.md](pool-admin.md#remote-host-repair)).
 
 <a id="42f909ad-0023"></a>
 
 ### The runner gate
 
-The gate is one record per user, `runner-gate.record` under
-`$HOME/.yuruna/host-repair/`, because a hypervisor repair disrupts every
-runtime directory the user owns. Every write takes `runner-gate.lock`: the
-repair worker opens, closes and hands off the gate, and the designated runner
-writes it once, to complete its handoff; everything else in the runner only
-reads it. Its state is `open`, `closed`, `recovery-pending` or `handoff`. A
-gate that cannot be read -- damaged, from a newer schema, or under a private
-directory that fails its safety checks -- holds exactly like a closed one.
-Nothing expires a gate by age: one left behind by a worker that died stays held
-until `test/lab/Invoke-HostRepair.ps1 -Resume` resolves it, and the runner's
-hold line says so. A repair an earlier boot left unfinished is the one case the
-runner resumes itself: when the gate is orphaned and its owner started before
-the current boot (a power loss or a reboot in the middle of the repair), the
-first `Start-TestRunner.ps1` start of each boot runs that same `-Resume` once for
-that request, detached, and still refuses; the repair's own handoff starts the
-runner when it completes. The marker `boot-resume.json` beside the gate names
-the request and the boot, so a resume that fails is not retried until the next
-boot, and the worker's stderr is kept in `boot-resume.err`. A gate whose owner
-died in this boot, or whose owner's start time was not recorded, stays with the
-operator, and a gate the host controller closed for a host update stays with the
-controller (see [Host update and the runner's console](#host-update-and-the-runners-console)).
+A hypervisor repair affects all runtime directories of the user. Thus, each user has one
+gate record, `runner-gate.record`, under `$HOME/.yuruna/host-repair/`. Each writer takes
+`runner-gate.lock`. The repair worker opens, closes and transfers the gate. The specified
+runner writes once to complete the handoff. All other runner operations only read the
+record.
+
+The gate state is `open`, `closed`, `recovery-pending` or `handoff`. Damage, a newer
+schema or a private directory that fails a safety check can prevent access to the record.
+The runner treats an unreadable gate as closed. A gate does not expire. If the worker
+stops unexpectedly, the runner reports the hold and gives the command
+`operate/lab/Invoke-HostRepair.ps1 -Resume`.
+
+The runner can resume an incomplete repair automatically only if the owner disappeared and
+started before the current boot. This can occur after a power failure or a reboot during
+repair. The first `Start-TestRunner.ps1` start of each boot runs `-Resume` once for the
+request in a detached process. It still refuses to start the runner. The repair starts the
+runner at handoff.
+
+The file `boot-resume.json` beside the gate identifies the request and the boot. If the
+operation fails, the next automatic attempt must wait until the next boot. The file
+`boot-resume.err` contains the standard error output from the worker. If the owner stopped
+during this boot or its start time is unknown, the operator must resume the repair. The
+host controller keeps control of a gate that it closed for an update (see
+[Host update and the runner's console](#host-update-and-the-runners-console)).
 
 An orphaned gate -- its owner proven dead or recycled, with no live handoff
 token -- still holds the runner, but not the observational host service:
@@ -738,10 +760,10 @@ A `resident-outer` token names that runner as the gate's owner, and the worker
 that issued it has already exited, so nobody else would complete it. When the
 token expires (or the host reboots) before the runner dispatched its preflight,
 the runner completes the handoff `recovery-pending` itself and reports
-readiness failed (`handoff-expired`) to the repair's request record. A gate
-this runner owns in that state -- or after its own preflight failed -- is
-logged like a gate whose worker died, naming
-`test/lab/Invoke-HostRepair.ps1 -Resume` as the way out.
+readiness failed (`handoff-expired`) to the repair's request record. If this runner owns
+the gate in that state or its preflight failed, the log gives the same instructions for
+recovery. As for a worker that stopped unexpectedly, run
+`operate/lab/Invoke-HostRepair.ps1 -Resume`.
 
 <a id="42f909ad-0025"></a>
 
@@ -804,25 +826,25 @@ The worker watches the runner it launched: one that exits before
 acknowledging ends the wait at once as a failed launch instead of holding the
 repair until its deadline.
 
-A repair recognizes this checkout's runner however it was started: by an
-absolute path, by a path relative to the directory it was started from
-(`pwsh test/Start-TestRunner.ps1`, a `./test/Start-TestRunner.ps1` shebang
-launch), through a symbolic link to the checkout, or, failing all of those, by
-the process identity its launch record names.
+Host repair can identify the runner for this checkout from an absolute path or a symbolic
+link to the checkout. It also accepts a path relative to the initial directory, as in
+`pwsh operate/Start-TestRunner.ps1` or `./operate/Start-TestRunner.ps1`. If these methods
+fail, it uses the process identity in the launch record.
 
 **Stopping a resumed runner.** A restarted runner has no console: its stdout is
 discarded, its stderr goes to `runner.<request id>.err` in the repair's private
 directory (captures untouched for a week are pruned at the next restart, the
 four newest always kept), and `outer.log` and the per-cycle logs remain the
 durable record.
-Ctrl+C cannot reach it, and the `test/service/Stop-*` scripts stop services,
-not the runner. To take it back into a terminal, start `test/Start-TestRunner.ps1`
+Ctrl+C cannot reach it, and the `operate/service/Stop-*` scripts stop services,
+not the runner. To take it back into a terminal, start `operate/Start-TestRunner.ps1`
 there as usual: the single-instance takeover stops the detached runner and its
-whole process tree first. To stop it outright, arm **Pause after cycle** so the
-current cycle finishes and tears its guests down, then stop the process tree
-rooted at the PID in `runtime/runner.pid`, children first -- stopping only that
-PID leaves its cycle worker and inner running. The next start's startup recovery
-treats the result as a crashed runner, which is the designed path.
+whole process tree first.
+
+To stop the detached runner, select **Pause after cycle**.
+Wait for the host dashboard to show **Test paused** for the cycle.
+Then stop the child processes before you stop the process in `runtime/runner.pid`.
+At the next start, the runner uses the recovery procedure.
 
 <a id="42f909ad-002b"></a>
 
@@ -833,49 +855,61 @@ runner again on the new code, without an operator at the keyboard. It is asked f
 `POST /control/host-update` (the Diagnostics page's **Update host**, from the host itself or,
 through pool control service, from another machine; see
 [control-routes.md](control-routes.md#post-controlhost-update)) or by
-`pwsh test/lab/Invoke-HostUpdate.ps1` in the host's shell. Either way the request is one
+`pwsh operate/lab/Invoke-HostUpdate.ps1` in the host's shell. Either way the request is one
 queued row in the host-repair request journal under `$HOME/.yuruna/host-repair/`, of the
 kind `host-update`; nothing is launched by the caller. The repair of the sections above
 keeps its own rows, and every repair reader ignores host-update rows.
 
-**The host controller** does the work, a process that is neither the runner nor the
-listener, so it survives both being stopped. On Ubuntu KVM, `Enable-TestAutomation.ps1`
-registers it as the system unit `yuruna-host-controller.service` (see the
-[KVM host notes](../host/ubuntu.kvm/README.md#the-host-controller)), which runs
-`/bin/sh <private root>/host-controller/shim`. On Windows it registers the scheduled task
-**Yuruna Host Controller**, started at each logon of the test account with its highest
-privileges, which runs Windows PowerShell on `%ProgramData%\yuruna\host-controller\shim.ps1`
-(see the [Windows host notes](../host/windows.hyper-v/README.md#the-host-controller)); the
-controller folder there is writable by Administrators only, and the work folders below are
-in it. On macOS nothing is registered: `Enable-TestAutomation.ps1` deploys the shim and the
-first snapshot (see the [macOS host notes](../host/macos.utm/README.md#the-host-controller)),
-and an ordinary start of `test/Start-TestRunner.ps1` from a terminal of the desktop session
-starts the shim when no controller holds its lock, in a detached session of its own named
-`yuruna-controller` (below). A running shim keeps the file it started with until
-its session ends. After deploying a replacement, Enable terminates an idle
-controller session. A claimed or unconfirmable session is preserved and
-`session-restart-pending` records the deferred restart for a later Enable run.
-The shim starts
-`test/lab/Start-HostUpdateController.ps1` from a **snapshot**, a private copy under
-`host-controller/versions/<hash>/` of the code the controller runs (`automation/`,
-`test/modules/` without the test files, the generated PowerShell catalogs, the locale
-manifests, and the controller and step scripts), named by the first 16 hex digits of a
-hash over its files; `current` names the snapshot, the previous one and the checkout. The
-controller imports only from its snapshot, so a pull never changes the code that is
-running the update. The shim starts it again when it ends: at once after exit 75 (a new
-snapshot was staged), 30 seconds later after exit 76 (another controller holds the lock),
-and otherwise after 10 seconds, doubling to 60; on macOS a 76 from the first controller a
-shim started makes that shim exit instead, so of two sessions started in the same instant
-only one keeps a shim; three deaths in a row of a snapshot that
-never created its `ok` file put that snapshot in `rejected` and go back to the previous
-one. A stop of the unit reaches only the shim, which passes it on and gives the controller
-30 seconds; the runner, the listener and the console keep running. The Windows shim keeps
-the same rules, and on exit 77 runs the PowerShell 7 upgrade the controller asked for
-before it starts the controller again; a `stop` file in the controller folder makes it end
-its controller alone and exit. Only an attended `Enable-TestAutomation.ps1` replaces a
-deployed shim. After a commit that changes the shim, and until that run, the unattended
-`Enable-TestAutomation.ps1 -NoOperatorPrompt` reports the shim as not verified (exit 2), so
-the `enable` phase of a `full` update ends with the remark `host_settings_unmet`.
+**The host controller** runs in a separate process. It continues to operate when the
+runner and listener stop. On Ubuntu KVM, `Enable-TestAutomation.ps1` registers the system
+unit `yuruna-host-controller.service`. The unit runs
+`/bin/sh <private root>/host-controller/shim` (see the
+[KVM host notes](../framework/host/ubuntu.kvm/README.md#the-host-controller)).
+
+On Windows, the script registers the scheduled task **Yuruna Host Controller**. The task
+starts each time the test account logs on and uses the highest privileges of that account.
+It runs Windows PowerShell on `%ProgramData%\yuruna\host-controller\shim.ps1` (see the
+[Windows host notes](../framework/host/windows.hyper-v/README.md#the-host-controller)).
+Only Administrators can write to this controller folder. It contains the work folders
+described below.
+
+On macOS, `Enable-TestAutomation.ps1` deploys the shim and first snapshot without
+registration (see the
+[macOS host notes](../framework/host/macos.utm/README.md#the-host-controller)). A normal
+start of `operate/Start-TestRunner.ps1` from a desktop terminal starts the shim if no
+controller holds the lock. The shim runs in a separate detached session named
+`yuruna-controller`.
+
+A shim uses its initial file until the session ends. After deployment of a replacement,
+Enable ends an idle controller session. If a controller has a claim or Enable cannot
+identify the session, the session continues. The `session-restart-pending` record defers
+the restart until a subsequent Enable run.
+
+The shim starts `operate/lab/Start-HostUpdateController.ps1` from a private **snapshot**
+under `host-controller/versions/<hash>/`. The snapshot contains `framework/automation/`,
+`framework/runner/modules/` without tests, generated PowerShell catalogs, locale manifests
+and the controller and step scripts. Its name uses the first 16 hexadecimal digits of a
+hash of the files. The file `current` identifies the snapshot, the previous snapshot and
+the checkout. The controller imports only from its snapshot. A pull cannot change the code
+of an active update.
+
+After exit 75 (new snapshot), the shim restarts the controller immediately. After exit 76
+(a different controller holds the lock), it waits 30 seconds. On macOS, if the first
+controller returns 76, its shim exits so that only one session keeps a shim. For other
+exits, the delay starts at 10 seconds and doubles to a maximum of 60 seconds. After three
+consecutive failures without an `ok` file, the shim puts the snapshot in `rejected` and
+uses the previous snapshot.
+
+Only the shim receives the signal to stop the unit. It sends the signal to the controller
+and gives it 30 seconds. The runner, listener and console continue to operate. The Windows
+shim uses the same rules. After exit 77, it also upgrades PowerShell 7 at the request of
+the controller before a restart. A `stop` file in the controller folder causes the Windows
+shim to stop only its controller and exit.
+
+Only an attended run of `Enable-TestAutomation.ps1` replaces a deployed shim. After a
+commit changes the shim, `Enable-TestAutomation.ps1 -NoOperatorPrompt` reports an
+unverified shim (exit 2) until that attended run. Thus, the `enable` phase of a `full`
+update ends with the remark `host_settings_unmet`.
 
 Both shims reset the restart delay to ten seconds after a five-minute run.
 If the current snapshot is unusable, the shim looks for the newest `ok`
@@ -898,7 +932,7 @@ phases of the `restart` scope, and in between the three of the `full` scope:
 | Phase | Bound | What it does | When it fails |
 | --- | --- | --- | --- |
 | `preflight` | 60 s | Refuses before anything changes: the private root's file system does not qualify for the locks, the home directory cannot be verified, a one-shot run holds the host, a VM is kept for diagnosis, on macOS the session cannot start a working runner (`session_unusable`: an SSH login, not the desktop session, or a privacy grant read as denied), the runner is to be started and its launch record or its sudoers rule is missing, or the scope is `full` and the host does not list it now. | `refused`, with the reason and its remedy |
-| `drain` | `drainSeconds` | Closes the runner gate with the controller as its owner (role `controller`), so the resident starts no cycle and no pull, then waits for the running cycle: no cycle worker alive on two checks five seconds apart, or the cycle parked on **Pause after cycle** on two checks. `-Drain now` goes on at once. | Gate opened; `drain_timeout`, or `refused` for a one-shot run or a diagnostic hold |
+| `drain` | `drainSeconds` | The controller closes the runner gate to prevent new cycles and pulls. It does 2 checks at an interval of 5 seconds. Each check must show the same condition. There is no active worker, or the runner gives a pause signal after VM cleanup. With `-Drain now`, the controller continues immediately. | The gate opens on `drain_timeout` or `refused` for a one-shot run or a diagnostic hold. |
 | `stop_runner` | 120 s | Records once what the last phase will do (start the runner when it is running or its last exit was not clean), then stops the inner, the cycle worker and the resident, each by identity. | Gate opened; `stop_failed` |
 | `update_source` | 300 s | The framework update a cycle runs, with the runner's recorded options and configuration; skipped under `-NoGitPull`. `expectCommit` is checked here. A checkout whose host-update protocol number changed gets a new snapshot, and the controller continues from it. | Restore; `failed_restored` |
 | `install` (`full`) | 2400 s KVM and macOS, 3600 s Windows | The checkout's installer with `--unattended` (`-Unattended` on Windows, from an Administrator-only copy under `%ProgramData%\yuruna`); its result record, matched by request id and attempt, decides, and the remark tokens it records (macOS: `utm_upgrade_deferred`, `brew_update_failed`) become the update's remarks. On KVM and macOS a PowerShell it moved to a new version makes the controller stop the listener and start again on it. | Restore; `failed_restored` with the installer's reason |
@@ -907,63 +941,86 @@ phases of the `restart` scope, and in between the three of the `full` scope:
 | `start_listener` | 60 s | Starts the status listener again, replacing one that is wedged; skipped when the runner has no host service. | The update goes on; the listener is listed as debt |
 | `start_runner` | 240 s | Starts the runner through the repair's resumed start, with the handoff token, in a console, and waits for its readiness acknowledgment, which opens the gate. | `recovering` |
 
-Each phase except `drain` runs as a step child, `test/lab/Invoke-HostUpdateStep.ps1 -Step
-<phase>`, started detached with its output and result file in
-`host-controller/work/<request id>/`. Its attempts are counted in the journal row: a phase
-gets three starts, and a controller that starts again (a crash, a stop of the unit, a
-reboot) continues the walk from the journal, passing every finished phase and waiting for
-a step child that is still alive instead of starting a second one, also one the journal
-does not name yet (it is found by its command line), and using the result of one that
-finished while no controller watched it. After a reboot it starts the listener first,
-whatever the update was doing. Restore gives back what
-the update took away -- the transient units and the sudoers rule of the `full` scope, the
-listener, then the runner on the checkout as it is, or the gate when no runner is to start.
-On KVM the `install` and `enable` phases run their work as root through a temporary sudoers
-rule, `/etc/sudoers.d/yuruna-host-update`, written through the runner's passwordless `tee`
-after `visudo -cf` and confirmed with `sudo -n -k true`; root starts the transient timer
-`yuruna-host-update-expire`, which removes the rule at the phase's bound plus two minutes,
-so a rule never outlives a controller that died. The work runs in the transient unit
-`yuruna-host-update-<phase>-<attempt>`, which the step, the restore and `-Release` end with
-the runner's passwordless `systemctl`. A host lists `full` among its scopes while the
-runner's manifest (`systemctl`, `tee`, `rm`) answers without a password; the controller
-probes it when it starts and every ten minutes while it does not. macOS has no systemd and
-no passwordless manifest: the attended `Enable-TestAutomation.ps1` installs the permanent
-entry `/etc/sudoers.d/yuruna-host-update-access`, which lets the test account run only
-`/usr/bin/tee` and `/bin/rm -f` of that one rule file as root, and the rule carries its own
-expiry instead of a timer, `<account> ALL=(ALL:ALL) NOTAFTER=<UTC time>Z NOPASSWD: ALL`, at
-the phase's bound plus two minutes. It is checked by `visudo -cf`, written through the entry
-under a umask of 0227, confirmed with `sudo -n -k true`, and removed with
-`sudo -n /bin/rm -f`. The installer and `Enable-TestAutomation` run as the test account, as
-children of the step child, with standard input closed, `NONINTERACTIVE=1`, a
-`SUDO_ASKPASS` that fails, Homebrew's prefixes first on `PATH`, and their output in
-`work/<request id>/<phase>.<attempt>.work.log`. At the bound, and always before the rule is
-removed, the step ends the phase's process tree, found by the installer's or
-`Enable-TestAutomation`'s own arguments: members of the test account by identity, members
-that run as root with `sudo -n /bin/kill` while the rule still allows it. A macOS host lists
-`full` while the controller's own probe passes: it writes a file holding only a comment
-through the entry with `sudo -n -k` and removes it again. The controller probes when it
-starts, every ten minutes while the probe fails, and once more immediately before it claims
-a `full` request, at most once a minute for the same request (a refused claim leaves it
-queued, and every queue read tries it again). It never probes while an update is claimed,
-since the probe writes the rule's own file, nor while the request journal cannot be read,
-which could hide a claim; it then keeps the `full` its last published state listed. The preflight
-reads the scopes from the controller's published state and runs no `sudo`. A Windows update whose
-installer enabled Hyper-V ends as `reboot_required` when the runner's start is refused. While an update is `recovering`, the controller tries the
-source update, the listener when `start_listener` never finished and no restore ran, and the start again after 5, 10 and 15
-minutes, then every 15 minutes, and releases `host-operation.lock` between tries; it ends as
-`updated_not_started` when no runner was to start. An update that took over a recovering
-one owns its stopped runner and closed gate: it never expires unclaimed, and when the
-checkout's protocol number changed and no new snapshot can be staged, the controller
-claims it straight into `recovering`. `pwsh test/lab/Invoke-HostUpdate.ps1 -Release
-<request id>` ends it: with a controller running it marks a recovering update and the
-controller writes `released` within seconds; with no controller it takes both locks
-itself, refuses while a step child of the update is still alive (on Windows also while the
-shim's PowerShell upgrade may still run), ends the transient units of the `full` scope (on
-macOS the process tree of its installer or `Enable-TestAutomation`) and removes the
-temporary sudoers rule, opens the gate, starts nothing and writes `released` with
-what was still owed. A
-claimed update that is not recovering cannot be released while its controller runs; the
-command names the controller's process id.
+For each phase except `drain`, the controller starts a detached child process with
+`operate/lab/Invoke-HostUpdateStep.ps1 -Step <phase>`. The output and result file go in
+`host-controller/work/<request id>/`. The journal records up to three starts per phase.
+After a crash, unit stop or reboot, the controller uses the journal to continue. It skips
+completed phases.
+
+The controller waits for an active child process. It uses the command line to find a
+process that has no journal entry yet. If a process completed while the controller was
+unavailable, the controller uses its result. After a reboot, the controller starts the
+listener first, for all phases.
+
+Restore removes the temporary units and sudoers rule for the `full` scope. It then
+restores the listener and starts the runner with the current checkout. If no runner must
+start, it restores the gate.
+
+On KVM, the `install` and `enable` phases run as root through a temporary sudoers rule in
+`/etc/sudoers.d/yuruna-host-update`. After validation with `visudo -cf`, the step writes
+the rule with the passwordless `tee` command of the runner. It confirms access with
+`sudo -n -k true`. Root starts the temporary timer `yuruna-host-update-expire`. The timer
+removes the rule two minutes after the phase limit. A controller failure cannot stop the
+timer.
+
+The work runs in the temporary unit `yuruna-host-update-<phase>-<attempt>`. The step,
+restore and `-Release` use the passwordless `systemctl` command of the runner to stop the
+unit. The host lists `full` when the commands in the runner manifest (`systemctl`, `tee`,
+`rm`) work without a password. The controller tests these permissions at startup and at
+10-minute intervals after a failure until the test passes.
+
+macOS has no systemd or passwordless manifest. An attended run of
+`Enable-TestAutomation.ps1` installs the permanent entry
+`/etc/sudoers.d/yuruna-host-update-access`. The entry lets the test account run only
+`/usr/bin/tee` and `/bin/rm -f` on the specified rule file as root. The rule expires two
+minutes after the phase limit through
+`<account> ALL=(ALL:ALL) NOTAFTER=<UTC time>Z NOPASSWD: ALL`.
+
+The step validates the rule with `visudo -cf`, writes it through the entry with umask 0227
+and confirms access with `sudo -n -k true`. It removes the rule with `sudo -n /bin/rm -f`.
+The installer and `Enable-TestAutomation` run as child processes of the step under the
+test account. They use closed standard input, `NONINTERACTIVE=1`, a `SUDO_ASKPASS` that
+fails and Homebrew prefixes first on `PATH`. Output goes to
+`work/<request id>/<phase>.<attempt>.work.log`.
+
+At the time limit and always before rule removal, the step stops the process tree for the
+phase. It finds the tree from the arguments of the installer or `Enable-TestAutomation`.
+It stops processes of the test account by identity. For root processes, it uses
+`sudo -n /bin/kill` while the rule still permits this command.
+
+A macOS host lists `full` if the controller probe passes. The probe writes a file with
+only a comment through the entry with `sudo -n -k` and then removes it. The controller
+runs the probe at startup and at 10-minute intervals while it fails. It repeats the probe
+immediately before a `full` claim, at most once per minute for the same request. A refused
+request stays in the queue. Each read of the queue starts a new attempt.
+
+The probe writes the rule file itself. Thus, it cannot run during a claimed update or when
+an unreadable journal could hide a claim. In these conditions, the controller keeps the
+last published status for `full`. Preflight reads the scopes from that status without
+`sudo`. On Windows, if the installer enabled Hyper-V and the runner refuses to start, the
+update ends as `reboot_required`.
+
+In `recovering`, the controller tries the source update and the start again. It also tries
+the listener if `start_listener` did not complete and no restore ran. It retries after 5,
+10 and 15 minutes and then at 15-minute intervals. It releases `host-operation.lock`
+between attempts. If the request specified no runner start, the update ends as
+`updated_not_started`.
+
+An update that takes control from a recovering update takes its stopped runner and closed
+gate. The new request cannot expire before a claim. If the checkout protocol changed and
+the controller cannot stage a new snapshot, it claims the request directly in
+`recovering`.
+
+To end the update, run `pwsh operate/lab/Invoke-HostUpdate.ps1 -Release <request id>`.
+With an active controller, this command marks a recovering update for release. The
+controller writes `released` in a few seconds. If the claimed update is outside recovery,
+the command refuses release and gives the controller process ID.
+
+Without a controller, the command takes the two locks. It refuses release while a child
+process of the update is active or a Windows shim could still run a PowerShell upgrade. It
+ends the temporary units for `full`, or the process tree of the installer or
+`Enable-TestAutomation` on macOS. It removes the temporary sudoers rule and opens the
+gate. It starts nothing and records `released` with the remaining work.
 
 On macOS, release identifies the update's `Enable-TestAutomation` process by
 the checkout it runs from. It accepts the controller's recorded checkout or
@@ -979,36 +1036,46 @@ continues the update and names the console to attach to; otherwise it says no co
 is running, that the system service starts one within seconds, and names the `-Release`
 command.
 
-**On macOS the runner's start starts the controller.** Every ordinary start of
-`test/Start-TestRunner.ps1` on a macOS host (never a resumed one, `-HandoffResume`) runs one
-step after it sets the host identity and before it reads the gate, and prints one
-`Host controller:` line on the console and in `outer.log`; nothing in it ends the start. In
-order: no shim or `current` under the controller root (Enable has not deployed it, or
-Disable removed it), a start from an SSH login or from a session that is not the desktop's,
-a controller lock that is held (the usual case: `running`) or cannot be read, and neither
-`tmux` nor `screen` each start nothing. `tmux` is looked for on `PATH`, then at
-`/opt/homebrew/bin` and `/usr/local/bin`; `screen` on `PATH`, then at `/usr/bin`. When the
-session `yuruna-controller` already exists, its shim is between two controllers and nothing
-is started either. Otherwise the step creates the session, bounded at 5 seconds, running
-`/bin/sh <private root>/host-controller/shim` with the start's environment minus every
-`YURUNA_*` variable except the `YURUNA_SKIP_*` operator overrides, which hold for the
-controller and the runner it starts too, and minus the multiplexer's own (`TMUX`,
-`TMUX_PANE`, `STY`, `WINDOW`), and watches the lock for 10 seconds:
-`started`, or `not_held` when no controller took it. Read the controller with
-`tmux -L yuruna-controller attach -t yuruna-controller` (`Ctrl+B`, then `D`) or
-`screen -r yuruna-controller` (`Ctrl+A`, then `D`). The session is no descendant of the
-runner, so Ctrl+C in the runner's terminal and the stop of `stop_runner` do not reach it; a
-logout or a restart of the host ends it, and nothing starts it again before the next
-ordinary runner start. While a host update holds the gate, that start refuses there, after
-it started the controller, which then continues the update. When the lock does not read
-held at the gate, the refusal follows the step's result. After any result but `running` and
-`started` it repeats the step's line and names both ways on: start the runner from a
-terminal of the desktop session, or `-Release` the update. After `running` or `started`, a
-lock that reads free or absent means the controller is between two runs and its shim starts
-it again shortly, so the refusal says so and names only `-Release`; a lock that cannot be
-read leaves unknown whether a controller continues the update, and the refusal says that
-and names both ways on. While `-Release` runs with no controller it holds the controller
-lock, so a runner start in that instant starts nothing.
+**The macOS runner starts the controller.** On a normal start of
+`operate/Start-TestRunner.ps1`, the runner sets the host identity and then tries to start
+the controller. It does this before it reads the gate. A start with `-HandoffResume` skips
+this step. The step writes one `Host controller:` line to the console and `outer.log`. The
+result cannot stop the runner at this step.
+
+The step does nothing if the controller root has no shim or `current` file. This occurs
+before deployment by Enable or after removal by Disable. SSH logins and sessions outside
+the desktop also prevent a start. The step starts nothing if the lock is held (`running`)
+or unreadable. For a start, the host must have `tmux` or `screen`.
+
+The step looks for `tmux` on `PATH`, then in `/opt/homebrew/bin` and `/usr/local/bin`. It
+looks for `screen` on `PATH`, then in `/usr/bin`. An existing `yuruna-controller` session
+indicates that the shim is between controller runs. The step does not start a second
+session.
+
+Otherwise, the step has 5 seconds to start a session with
+`/bin/sh <private root>/host-controller/shim`. It removes all `YURUNA_*` variables except
+the `YURUNA_SKIP_*` overrides from the initial environment. These overrides apply to the
+controller and the runner that it starts. It also removes `TMUX`, `TMUX_PANE`, `STY` and
+`WINDOW`. The step monitors the lock for 10 seconds. It reports `started` if a controller
+took the lock or `not_held` otherwise.
+
+To see the controller, use `tmux -L yuruna-controller attach -t yuruna-controller`
+(`Ctrl+B`, then `D`) or `screen -r yuruna-controller` (`Ctrl+A`, then `D`). This session
+is independent of the runner. Ctrl+C in the runner terminal and the `stop_runner`
+operation cannot stop it. A logout or host restart ends it. It starts again only at the
+next normal runner start.
+
+If an update holds the gate, the runner refuses to start after it starts the controller.
+The controller then continues the update. If the gate check cannot confirm the lock, the
+refusal message depends on the step result. For results other than `running` and
+`started`, it repeats the step output and gives two options. Start the runner from a
+desktop terminal or use `-Release` for the update.
+
+After `running` or `started`, a free or missing lock indicates a short interval between
+controller runs. After this interval, the shim restarts the controller. The refusal
+message gives only the `-Release` option. If the lock is unreadable, the controller status
+is unknown and the message gives the two options. Without a controller, `-Release` holds
+the controller lock. A runner start during that interval cannot start a controller.
 
 <a id="42f909ad-002c"></a>
 
@@ -1158,7 +1225,7 @@ passing cycles after a failure would otherwise retire it within hours.
 
 The cycle worker writes the record through `Publish-CycleOutcomeRecord`, which
 reads it back through the same validator (`Read-CycleOutcomeRecord`, both in
-[`Test.RecoveryContract`](../test/modules/Test.RecoveryContract.psm1)) before it
+[`Test.RecoveryContract`](../framework/runner/modules/Test.RecoveryContract.psm1)) before it
 lets the process exit cleanly. When the write or the read-back fails, the process exits 70, not 0.
 A cycle that returned without publishing any result is recorded as
 `no-cycle-result` with a failing exit code instead of defaulting to a clean
@@ -1192,12 +1259,12 @@ ledger):
    transient class, which waits for its doubling hold and is decided once per pause;
    and, for a host condition that clears on its own (`hypervisor_unresponsive`,
    `host_network_degraded`, `pool_storage_full`), the probe that
-   `Test.RecoveryProbe` registers for the class. The pause runs it at most once per
-   probe interval, in a short-lived process (`test/modules/Invoke-RecoveryProbe.ps1`
-   loads the host driver and the checks the cycle uses to raise the class, which
-   the resident never loads), and a probe that says the condition cleared ends the
-   pause through `end_failure_pause_on_probe`. A probe that says it still holds
-   writes nothing to the ledger.
+   `Test.RecoveryProbe` registers for the class. The pause runs the probe at most once per
+   interval in a temporary process. The script
+   `framework/runner/modules/Invoke-RecoveryProbe.ps1` loads the host driver and the
+   checks that identify the failure class. The resident process never loads them. If the
+   condition clears, the probe ends the pause through `end_failure_pause_on_probe`.
+   Otherwise, it writes nothing to the ledger.
 
 The pool's `automaticRepair` override reaches these decisions too: the cycle
 process resolves the pool's `cycle` block and records it in the cycle's
@@ -1442,19 +1509,16 @@ preamble is genuinely slow.
 
 ### Detecting a watchdog kill after the fact
 
-When the inner exits non-zero AND `runner.stepHeartbeat`'s mtime is
-older than the threshold, the cause was almost certainly the watchdog
-(the application-level failure path cannot run after a `SIGKILL` /
-`TerminateProcess`). The outer prints:
+Read `runtime/runner.watchdog-kill.json` and `runtime/outer.log`.
+The stop record gives the cycle generation, the process ID and the time limit.
+If the cycle and process identifiers agree, the record also identifies the active sequence, step, action, and VM.
+See [Failure records](failure-schema.md#42820e91-000b).
 
-```
-[outer cycle N] inner exited non-zero AND runner.stepHeartbeat is
-<age>s stale (threshold <thresh>s) -- watchdog likely killed the
-inner. See runtime/outer.log for the kill line.
-```
-
-This stops operators from chasing an application-level bug that
-never happened.
+After the inner runner stops, the runner can remove the temporary VM for that cycle.
+The cycle status must identify one active guest and show that the runner made the VM.
+The runner keeps managed snapshots.
+If you set `cycle.stopOnFailure` to `true`, the runner keeps the VM for diagnostics.
+The `vmCleanup` entry in `runtime/outer.log` gives the result.
 
 <a id="42f909ad-0017"></a>
 
@@ -1486,17 +1550,17 @@ that does not parse.
 
 ### Module: Test.RunnerWatchdog
 
-[`test/modules/Test.RunnerWatchdog.psm1`](../test/modules/Test.RunnerWatchdog.psm1)
+[`framework/runner/modules/Test.RunnerWatchdog.psm1`](../framework/runner/modules/Test.RunnerWatchdog.psm1)
 holds the arm/teardown pair the cycle calls, plus the shared
-armed-identity predicate. Keeping them in their own
-module -- rather than inline in
-[`test/Start-TestRunner.ps1`](../test/Start-TestRunner.ps1) --
-makes the heartbeat-kill logic testable in isolation: a unit test can
-`Start-Watchdog`, write a stale `runner.stepHeartbeat`, and observe
-the kill without spinning up an inner runner. Its exports and their
-parameters are in the module's `Export-ModuleMember` block and
-comment-based help; the cycle arms one per spawn and tears it down in a
-`finally` on cycle end, spawn failure, or a throw in between.
+armed-identity predicate. A separate module lets unit tests simulate a heartbeat failure
+without an inner runner. A test can call `Start-Watchdog`, write a stale
+`runner.stepHeartbeat` and confirm that the watchdog stops the process. The test does not
+start [`operate/Start-TestRunner.ps1`](../operate/Start-TestRunner.ps1). The
+`Export-ModuleMember` block and the help in the module list the exports and their
+parameters.
+
+Each cycle starts a watchdog for each new process. The `finally` block stops the watchdog
+when the cycle ends, the process fails to start or an exception occurs.
 
 `Start-Watchdog` returns a `System.Management.Automation.Job` whose
 own child pwsh runs the polling script block. `Stop-Watchdog` is
@@ -1532,7 +1596,7 @@ back to the enclosing function's param block.
 ## Runner state machine
 
 The outer test runner's lifecycle is an explicit six-state machine in
-[`test/modules/Test.RunnerState.psm1`](../test/modules/Test.RunnerState.psm1).
+[`framework/runner/modules/Test.RunnerState.psm1`](../framework/runner/modules/Test.RunnerState.psm1).
 Every transition writes `$YURUNA_RUNTIME_DIR/runner.state.json`
 atomically and emits a `runner_state_transition` NDJSON event so a
 dashboard or off-host consumer can follow the runner without
@@ -1587,7 +1651,7 @@ and `Set-RunnerState` at every cycle boundary. The rest of the module's
 exports are readers -- the canonical state names, the on-disk path, the
 current state, and the transition predicate -- for the capability matrix, the
 dashboard and the tests. The list is the module's `Export-ModuleMember` block
-in [`Test.RunnerState.psm1`](../test/modules/Test.RunnerState.psm1).
+in [`Test.RunnerState.psm1`](../framework/runner/modules/Test.RunnerState.psm1).
 
 <a id="42f909ad-001e"></a>
 
@@ -1596,7 +1660,7 @@ in [`Test.RunnerState.psm1`](../test/modules/Test.RunnerState.psm1).
 | File | Writer | Reader | Purpose |
 |---|---|---|---|
 | `runner.state.json` | `Set-RunnerState` (atomic) | Host service, next outer's `Initialize-RunnerState`, postmortem | Current state and when it was entered, the writing runner's runID and PID, the last 20 transitions, and the most recent cycle's start/number carried forward so a single read has the cycle context without joining to the manifest. |
-| NDJSON event stream | `Set-RunnerState` via [`Test.Log`](../test/modules/Test.Log.psm1) | Off-host log shipper | One `runner_state_transition` event per transition, carrying `fromState`, `toState` and the free-text `reason` verbatim so a consumer can pivot on it without joining back to the cycle context. Boot-recovery transitions add `synthetic` plus the crashed runner's identity. |
+| NDJSON event stream | `Set-RunnerState` via [`Test.Log`](../framework/runner/modules/Test.Log.psm1) | Off-host log shipper | One `runner_state_transition` event per transition, carrying `fromState`, `toState` and the free-text `reason` verbatim so a consumer can pivot on it without joining back to the cycle context. Boot-recovery transitions add `synthetic` plus the crashed runner's identity. |
 
 <a id="42f909ad-001f"></a>
 
@@ -1612,7 +1676,7 @@ pair so a downstream consumer sees the crash explicitly, not as a
 silent gap in the stream. Then it writes a fresh `idle` state under
 the new runID.
 
-This pairs with [`Test.Recovery`](../test/modules/Test.Recovery.psm1)'s
+This pairs with [`Test.Recovery`](../framework/runner/modules/Test.Recovery.psm1)'s
 startup recovery, which archives orphan `.incomplete` cycle folders, deletes
 pidfiles whose PID is no longer live, and archives a `break-active.json`
 no live runner can honor. The state machine
@@ -1662,12 +1726,15 @@ bounded, and a failure is recorded, never thrown.
   `signal`, rebooted since or not, the newest 2000 journal lines from three
   minutes before the signal to one minute after it. journalctl reads only
   the runner's own journal unless the account is in `systemd-journal` or
-  `adm`; the evidence says so instead of failing. A host in deep
-  diagnostics mode writes one bundle per boot to
-  `/var/log/yuruna/deep-diagnostics/`; after a restart, up to four of the
-  newest bundles written since the cycle's last write are copied in as
-  `host-restart.deep-diagnostics.<name>`, or the reason they could not be
-  read is recorded.
+  `adm`. The evidence identifies this limit.
+  In deep diagnostics mode, the host writes a bundle to
+  `/var/log/yuruna/deep-diagnostics/` for each boot.
+
+  After a restart, the runner looks for bundles since the last write in the cycle.
+  It copies a maximum of 4 of the newest bundles as
+  `host-restart.deep-diagnostics.<name>`.
+  The `deepDiagnosticsBundles` field gives the number of copies.
+  If the runner cannot read a bundle, it records the cause.
 - **Windows.** One query of the System log per source, from half an hour
   before the center to ten minutes after the boot, or after the center when
   the host has not rebooted; each keeps its newest 50 records, so the window
@@ -1753,6 +1820,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

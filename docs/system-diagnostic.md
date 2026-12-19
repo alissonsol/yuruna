@@ -4,7 +4,7 @@
 
 # System diagnostics
 
-[`automation/Get-SystemDiagnostic.ps1`](../automation/Get-SystemDiagnostic.ps1)
+[`framework/automation/Get-SystemDiagnostic.ps1`](../framework/automation/Get-SystemDiagnostic.ps1)
 is a read-only diagnostic dump invoked from the host (and pulled
 through the host service during incident triage) when a Yuruna cycle
 wedges or returns an empty cluster. It enumerates host facts, Docker
@@ -176,7 +176,7 @@ exporter](vmconfig.md#zot-manifest-canary-exporter) for the publishing side.
 
 ### 1. HOST — software-probe resilience
 
-Probes follow [`automation/Yuruna.Requirement.yml`](../automation/Yuruna.Requirement.yml)
+Probes follow [`framework/automation/Yuruna.Requirement.yml`](../framework/automation/Yuruna.Requirement.yml)
 plus tools common in the codebase (>10 mentions) but absent from the
 YAML: `git`, `python3`, `node`/`npm`, `containerd`, `curl`,
 `tesseract`, `qemu-img`. Each entry is resilient to the tool being
@@ -249,11 +249,12 @@ the live installer may offer neither. In that case the OCR stage and host-side
 network evidence are the available observations, and the manifest records why
 guest logs could not be collected.
 
-**Motivating case:** the `subiquity/Network/_send_update: CHANGE
-eth0` loop on `host/windows.hyper-v/` -- the discriminating signal
-(RAs vs. apt mirror retries vs. `hv_netvsc` VF flap) only exists in
-`/var/log/installer/subiquity-server-debug.log` and the previous
-boot's journal, neither of which section 11 collects.
+On `framework/host/windows.hyper-v/`, the installer can repeat
+`subiquity/Network/_send_update: CHANGE eth0`. Only
+`/var/log/installer/subiquity-server-debug.log` and the journal from the previous boot
+identify the cause. Possible causes include router advertisements, repeated requests to an
+apt mirror and changes in the state of the `hv_netvsc` VF. Section 11 does not collect
+these logs.
 
 The previous boot's warnings are read from both ends, never whole: the newest
 60 lines with `journalctl -b -1 -p warning -n 60`, and the oldest through
@@ -449,9 +450,9 @@ which takes effect only in a new login session. When the group database
 already lists the membership, the report says this process started before it
 instead.
 
-[`host/ubuntu.kvm/Enable-TestAutomation.ps1`](../host/ubuntu.kvm/Enable-TestAutomation.ps1)
+[`framework/host/ubuntu.kvm/Enable-TestAutomation.ps1`](../framework/host/ubuntu.kvm/Enable-TestAutomation.ps1)
 adds the runner account to `systemd-journal`.
-[`Disable-TestAutomation.ps1`](../host/ubuntu.kvm/Disable-TestAutomation.ps1)
+[`Disable-TestAutomation.ps1`](../framework/host/ubuntu.kvm/Disable-TestAutomation.ps1)
 removes that membership only when the pre-automation capture shows the account
 was not a member before; a capture with no record of the group leaves it as it
 is.
@@ -512,14 +513,20 @@ with a 5-second cap, because PID 1 answers it and may not on a host in trouble.
 
 ### Deep diagnostics mode
 
-A host switched into deep diagnostics mode records what was applied in
-`/var/lib/yuruna/deep-diagnostics/state.json`. HOST DETAIL prints when the mode
-was enabled, then the schema, who enabled it, the host platform, the netconsole
-target where a freeze's last kernel lines went, and each component's status and
-reason, every field named by its path in the document and shown as its JSON
-value. Fields the report does not know are left out. A file that is not a
-regular file of at most 64 KiB, is not JSON, or does not hold a JSON object is
-reported, and nothing in it is shown.
+On Ubuntu KVM, [Enable-DeepDiagnosticsMode.ps1](../framework/host/ubuntu.kvm/Enable-DeepDiagnosticsMode.ps1)
+sets the host to deep diagnostics mode.
+The file `/var/lib/yuruna/deep-diagnostics/state.json` gives the settings and the values before the changes.
+The HOST DETAIL section shows when the mode started and who started it.
+It also shows the schema, host platform and netconsole target
+for the last kernel messages before a freeze.
+
+For each component, the report gives the status and the cause.
+Each field has its path and JSON value.
+The report omits unknown fields.
+
+The input must be a regular file of 64 KiB or less with one JSON object.
+If the file does not meet these conditions, the report gives the error
+without the file contents.
 
 <a id="423ef7f5-0014"></a>
 
@@ -536,12 +543,17 @@ Ubuntu Server 26 sequences on native ARM64 Hyper-V capture two clock samples
 before the one-to-two CPU restart and after the existing SSH readiness or
 console-login step. The ten-second SSH budget uses a proven address and allows
 for authentication, the one-second interval between samples, and transport
-cleanup. After the restart the first login can outlast that budget while the
-SSH port already answers, so that sample first waits up to ten seconds for one
-login, which also proves its address (about 25 seconds in all when the wait
-gives up, with the readiness helper's closing handshake); the event then says
-what the wait saw and why a sample is incomplete. Both samples precede optional boot metadata; a
-timeout retains any completed samples and remains advisory. Samples include boot ID,
+cleanup. After the restart, the [login wait](test-sequences.md#428e4df6-003a)
+has a separate ten seconds. If the probe times out at a discovered address,
+the closing handshake can still prove a login within another 15 seconds.
+The `guest_clock_accounting` event and the guest's
+`guest.cpu-clock.after-cpu-restart.json` record this attempt in
+`sshReadiness.closingHandshakeSeconds`. A late login has `ready=true`.
+For `ready=false`, check `cause` for a timeout or an explicit SSH error.
+The file also records a separate SSH port probe in `sshProbe`.
+
+Both samples precede optional boot metadata. A timeout retains any completed
+samples and remains advisory. Samples include boot ID,
 UTC, BOOTTIME uptime, monotonic time when Python is available, tick rate, online
 CPUs, and raw per-CPU `/proc/stat`.
 Clock-only captures retain timestamped uptime, CPU accounting, interrupts,
@@ -648,6 +660,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

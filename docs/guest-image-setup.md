@@ -4,7 +4,7 @@
 
 # Guest image setup
 
-> Shared lifecycle that every `host/<HOST>/guest.<GUEST>/` folder
+> Shared lifecycle that every `framework/host/<HOST>/guest.<GUEST>/` folder
 > follows. Per-host READMEs document only the deltas (paths, package
 > manager, ISO source, host-specific verification steps).
 
@@ -37,7 +37,7 @@ pwsh ./Initialize-GuestImage.ps1                # macOS UTM, Ubuntu KVM
 `Initialize-GuestImage.ps1` is idempotent -- it skips the download when the local
 copy matches the upstream metadata (size + timestamp). The script
 writes into an image family directory such as `ubuntu.env/` or
-`amazon.linux.2023/`. Ubuntu KVM uses `host-data/image/` within
+`amazon.linux.2023/`. Ubuntu KVM uses `data/image/` within
 the checkout, macOS UTM uses `~/.yuruna/image/`, and Windows uses Hyper-V's
 `VirtualHardDiskPath`. Architecture
 (amd64 / arm64) follows the host automatically -- there is no flag to
@@ -157,7 +157,7 @@ that already holds the current one transfers nothing.
 
 #### Image reuse check
 
-`Test-DownloadAlreadyCurrent` (host/modules/Yuruna.HostDownload.psm1) returns
+`Test-DownloadAlreadyCurrent` (framework/host/modules/Yuruna.HostDownload.psm1) returns
 `$true` -- and `Initialize-GuestImage.ps1` exits without downloading -- only when ALL of
 the following match the on-disk state:
 
@@ -217,12 +217,11 @@ pwsh ./New-GuestVM.ps1 -CachingProxyUrl http://192.168.122.10:3128
 
 What `New-GuestVM.ps1` does depends on the host:
 
-- **virt-install (KVM)** -- renders the shared `host/vmconfig/` user-data
-  (base + per-host overlay) + meta-data with the per-cycle SSH key
-  (`test/status/ssh/yuruna_ed25519`, auto-generated when missing),
-  builds a seed ISO with `genisoimage`, allocates an empty
-  qcow2 install target, and runs `virt-install` against
-  `qemu:///system` with the live ISO + seed CD attached.
+- **virt-install (KVM)** -- The script combines the shared user-data from
+  `framework/host/vmconfig/` with the host overlay and meta-data. It uses the cycle
+  SSH key in `data/ssh/yuruna_ed25519` and generates the key if necessary. It makes a
+  seed ISO with `genisoimage` and allocates an empty qcow2 disk. Then it runs
+  `virt-install` on `qemu:///system` with the live ISO and seed CD attached.
 - **New-YurunaVM (Hyper-V)** -- calls `New-YurunaVM` / `Set-VMProcessor` /
   `Add-VMHardDiskDrive` directly. Contract names (`New-YurunaVM`,
   `Start-YurunaVM`, `Stop-YurunaVM`, `Remove-YurunaVM`) collide with the Hyper-V
@@ -273,7 +272,7 @@ Get-VM -Name <VMName>
 # KVM
 virsh -c qemu:///system list
 virsh -c qemu:///system domifaddr <VMName>
-ssh -i ../../../test/status/ssh/yuruna_ed25519 <USERNAME>@<ip>
+ssh -i ../../../../data/ssh/yuruna_ed25519 <USERNAME>@<ip>
 # UTM (after the .utm bundle is imported)
 # IP via `arp -a` or the guest's serial console.
 ```
@@ -282,7 +281,7 @@ ssh -i ../../../test/status/ssh/yuruna_ed25519 <USERNAME>@<ip>
 
 ## Keeping a guest patched: `<GUEST>.update.sh`
 
-Each `guest/<GUEST>/` folder ships a `<GUEST>.update.sh` script (e.g.
+Each `framework/guest/<GUEST>/` folder ships a `<GUEST>.update.sh` script (e.g.
 `ubuntu.server.24.update.sh`, `amazon.linux.2023.update.sh`,
 `ubuntu.server.26.update.sh`). These run the guest's native package
 manager noninteractively, clear stale state, and reboot if the
@@ -293,24 +292,23 @@ kernel was bumped. Two ways to invoke them:
 - **Ad-hoc** -- to refresh a long-running VM without a full cycle:
 
   ```
-  ssh -i ../../../test/status/ssh/yuruna_ed25519 <USERNAME>@<ip> \
+  ssh -i ../../../../data/ssh/yuruna_ed25519 <USERNAME>@<ip> \
       'bash -s' < ../../../guest/<GUEST>/<GUEST>.update.sh
   ```
 
-The scripts are idempotent -- they're safe to re-run when a GUI lock
-or settings-panel glitch needs a clean reboot to clear (the symptom in
-[host/README.md](../host/README.md#troubleshooting-themes)).
+You can run the scripts again safely after a clean reboot. A GUI lock or a problem in
+the settings panel can require this reboot. See
+[framework/host/README.md](../framework/host/README.md#troubleshooting-themes).
 
 <a id="42ec97cd-000d"></a>
 
 ## Guest workloads
 
-`<GUEST>.update.sh` is one of a family: every optional software
-workload ships as a sibling script in the same `guest/<GUEST>/` folder and
-installs the same way, by fetching and running one script inside the
-booted guest. The fetcher honors `YurunaCacheContent`, and requires the
+Each optional workload has a script beside `<GUEST>.update.sh` in
+`framework/guest/<GUEST>/`. To install a workload, download its script and run it in
+the active guest. The fetcher honors `YurunaCacheContent`, and requires the
 script's expected SHA-256 as `E_SHA=<sha256>` in front of each Linux command
-below: [Supplying the digest by hand](../guest/README.md#supplying-the-digest-by-hand)
+below: [Supplying the digest by hand](../framework/guest/README.md#supplying-the-digest-by-hand)
 says why and how. See
 [Yuruna architecture](architecture.md) for the workload pattern, and each
 guest folder's `README.md` for which workloads that guest supports.
@@ -325,10 +323,10 @@ and PowerShell.
 
 | Guest | Command |
 |---|---|
-| **Amazon Linux 2023** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/amazon.linux.2023/amazon.linux.2023.code.sh` |
-| **Ubuntu Server 24.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.24/ubuntu.server.24.code.sh` |
-| **Ubuntu Server 26.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.26/ubuntu.server.26.code.sh` |
-| **Windows 11** | `irm ".../guest/windows.11/Install-WindowsDevelopmentToolchain.ps1$nc" \| iex` (see [Windows 11 ...](../guest/windows.11/README.md)) |
+| **Amazon Linux 2023** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/amazon.linux.2023/amazon.linux.2023.code.sh` |
+| **Ubuntu Server 24.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/ubuntu.server.24/ubuntu.server.24.code.sh` |
+| **Ubuntu Server 26.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/ubuntu.server.26/ubuntu.server.26.code.sh` |
+| **Windows 11** | `irm ".../framework/guest/windows.11/Install-WindowsDevelopmentToolchain.ps1$nc" \| iex` (see [Windows 11 ...](../framework/guest/windows.11/README.md)) |
 
 After install:
 
@@ -348,9 +346,9 @@ Installs [n8n](https://n8n.io/) workflow automation.
 
 | Guest | Command |
 |---|---|
-| **Amazon Linux 2023** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/amazon.linux.2023/amazon.linux.2023.n8n.sh` |
-| **Ubuntu Server 24.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.24/ubuntu.server.24.n8n.sh` |
-| **Ubuntu Server 26.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.26/ubuntu.server.26.n8n.sh` |
+| **Amazon Linux 2023** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/amazon.linux.2023/amazon.linux.2023.n8n.sh` |
+| **Ubuntu Server 24.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/ubuntu.server.24/ubuntu.server.24.n8n.sh` |
+| **Ubuntu Server 26.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/ubuntu.server.26/ubuntu.server.26.n8n.sh` |
 
 Verify + run:
 
@@ -369,19 +367,22 @@ Installs Git, Node.js, and [OpenClaw](https://docs.openclaw.ai/start/getting-sta
 
 | Guest | Command |
 |---|---|
-| **Amazon Linux 2023** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/amazon.linux.2023/amazon.linux.2023.openclaw.sh` |
-| **Ubuntu Server 24.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.24/ubuntu.server.24.openclaw.sh` |
-| **Ubuntu Server 26.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.26/ubuntu.server.26.openclaw.sh` |
+| **Amazon Linux 2023** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/amazon.linux.2023/amazon.linux.2023.openclaw.sh` |
+| **Ubuntu Server 24.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/ubuntu.server.24/ubuntu.server.24.openclaw.sh` |
+| **Ubuntu Server 26.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/ubuntu.server.26/ubuntu.server.26.openclaw.sh` |
 
-After reboot, configure:
+**CAUTION**
+
+Before you give OpenClaw access, examine the permissions.
+OpenClaw can get privileged access to your accounts.
+
+After the restart, run this command to configure OpenClaw.
 
 ```
 openclaw onboard --install-daemon
 ```
 
-**Careful: you are about to give AI privileged access to your accounts!**
-
-![OpenClaw onboarding consent screen -- list of accounts and capabilities the agent is about to be granted access to](images/001.openclaw.config.png)
+![OpenClaw shows "Install missing skill dependencies" with the option "Skip for now".](images/001.openclaw.config.png)
 
 See [Getting Started](https://docs.openclaw.ai/start/getting-started).
 
@@ -393,9 +394,9 @@ Installs [PostgreSQL](https://www.postgresql.org/).
 
 | Guest | Command |
 |---|---|
-| **Amazon Linux 2023** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/amazon.linux.2023/amazon.linux.2023.postgresql.sh` |
-| **Ubuntu Server 24.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.24/ubuntu.server.24.postgresql.sh` |
-| **Ubuntu Server 26.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.26/ubuntu.server.26.postgresql.sh` |
+| **Amazon Linux 2023** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/amazon.linux.2023/amazon.linux.2023.postgresql.sh` |
+| **Ubuntu Server 24.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/ubuntu.server.24/ubuntu.server.24.postgresql.sh` |
+| **Ubuntu Server 26.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/ubuntu.server.26/ubuntu.server.26.postgresql.sh` |
 
 Verify:
 
@@ -415,7 +416,7 @@ repository, on amd64 and arm64, for the page steps of a sequence.
 
 | Guest | Command |
 |---|---|
-| **Ubuntu Server 24.04 and 26.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh guest/shared/ubuntu.browser.sh` |
+| **Ubuntu Server 24.04 and 26.04** | `E_SHA=<sha256> /usr/local/lib/yuruna/fetch-and-execute.sh framework/guest/shared/ubuntu.browser.sh` |
 
 A page step reaches pages on the guest itself (`localhost`) and on lab addresses.
 A page that needs external HTTPS through the lab's intercepting proxy is not promised
@@ -427,7 +428,7 @@ to load: no proxy certificate authority is imported into the browser.
 
 The per-cycle test password lives in the authentication extension's
 vault at `vault/current/vault.yml` (code under
-[`test/extension/authentication/`](../test/extension/authentication/)).
+[`framework/runner/extension/authentication/`](../framework/runner/extension/authentication/)).
 The autoinstall / cloud-init configuration marks the password
 **expired**, so the first interactive login asks for current / new /
 retype before yielding a shell. The harness's `start.guest.*.yml`
@@ -485,12 +486,12 @@ artifact rather than silently overwriting the one running VMs were built from.
 
 ### What each service VM folder holds
 
-Every `host/<host platform>/guest.<service>-service/` folder holds the same three
-things -- `Initialize-GuestImage.ps1`, `New-GuestVM.ps1`, and (UTM only) a
-`config.plist.template` -- plus two shared cloud-init files under
-[`host/vmconfig/`](../host/vmconfig/): `<service>.base.user-data`, which creates
-the `yuruna` user with the harness SSH key and a console password from the
-host vault, and `<service>.meta-data`.
+Each `framework/host/<host platform>/guest.<service>-service/` directory contains
+`Initialize-GuestImage.ps1` and `New-GuestVM.ps1`. UTM directories also contain
+`config.plist.template`. [`framework/host/vmconfig/`](../framework/host/vmconfig/)
+supplies two shared cloud-init files, `<service>.base.user-data` and
+`<service>.meta-data`. The first sets up the `yuruna` account with the runner SSH key
+and a console password from the host vault.
 
 The following defaults apply to the stash VM, pool control VM and download agent VM; the caching proxy uses a 512 GiB disk and defaults to 12288 MiB
 RAM on all three hosts. Its memory can be configured separately. The base image
@@ -513,20 +514,19 @@ The `guest.caching-proxy-service` folders keep their own READMEs: that service
 is not a plain consumer of this pattern -- it is the machine the pool services
 run on, and its notes carry network-selection, bridging and `cache_mem` sizing
 rationale that is not recoverable from the scripts. Read them per host:
-[ubuntu.kvm](../host/ubuntu.kvm/guest.caching-proxy-service/README.md),
-[macos.utm](../host/macos.utm/guest.caching-proxy-service/README.md),
-[windows.hyper-v](../host/windows.hyper-v/guest.caching-proxy-service/README.md).
+[ubuntu.kvm](../framework/host/ubuntu.kvm/guest.caching-proxy-service/README.md),
+[macos.utm](../framework/host/macos.utm/guest.caching-proxy-service/README.md),
+[windows.hyper-v](../framework/host/windows.hyper-v/guest.caching-proxy-service/README.md).
 The parser that reads its access log has its own notes:
-[caching-proxy-parser-service](../test/extension/caching-proxy-parser-service/README.md).
+[caching-proxy-parser-service](../framework/runner/extension/caching-proxy-parser-service/README.md).
 
 <a id="42ec97cd-0016"></a>
 
 ## Shared host-driver modules
 
-Modules under [`host/modules/`](../host/modules/) hold the parts of the
-`New-GuestVM.ps1` / `Initialize-GuestImage.ps1` stack that are identical across the host
-drivers, so a fix lands in one place instead of drifting between
-`windows.hyper-v`, `macos.utm`, and `ubuntu.kvm`.
+The modules in [`framework/host/modules/`](../framework/host/modules/) supply the
+common functions of `New-GuestVM.ps1` and `Initialize-GuestImage.ps1`. One correction
+applies to all three host drivers (`windows.hyper-v`, `macos.utm` and `ubuntu.kvm`).
 
 <a id="42ec97cd-0017"></a>
 
@@ -633,7 +633,7 @@ ports as well as HTTP.
 ### Ubuntu ISO downloads: `Yuruna.UbuntuImage.psm1`
 
 Centralizes the resolve / download / verify / swap workflow for
-`host/<HOST>/guest.ubuntu.server.<N>/Initialize-GuestImage.ps1`.
+`framework/host/<HOST>/guest.ubuntu.server.<N>/Initialize-GuestImage.ps1`.
 
 `Save-CachedHttpUri` and `Test-DownloadAlreadyCurrent` are exported
 from each per-host `Yuruna.Host.psm1` driver. With the driver imported,
@@ -688,7 +688,7 @@ Remove-Item (Join-Path (Get-VMHost).VirtualHardDiskPath "<VMName>") -Recurse -Fo
 # KVM
 virsh -c qemu:///system destroy <VMName>
 virsh -c qemu:///system undefine <VMName> --nvram --managed-save --snapshots-metadata --checkpoints-metadata
-rm -rf ~/git/yuruna/host-data/vms/<VMName>
+rm -rf ~/git/yuruna/data/vms/<VMName>
 # UTM
 # Right-click the VM in UTM -> Delete; then remove the bundle under
 # ~/.yuruna/guest.nosync/.
@@ -710,6 +710,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

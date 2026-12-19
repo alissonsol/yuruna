@@ -1,0 +1,303 @@
+{
+  "schema": "yuruna.catalog/v1",
+  "domain": "configsync",
+  "locale": "pt-BR",
+  "messages": {
+    "configsync.config_shared_secret_unavailable": {
+      "message": "{path}: o hospedeiro de referência não forneceu um segredo verificado. O valor local será mantido.",
+      "origin": "machine",
+      "sourceHash": "1a0d5996af6f1f44a8833d6896f740009c026e7ab0eaea561b8c4d04d3b0c3cc"
+    },
+    "configsync.config_shared_secret_replaced": {
+      "message": "{path}: {previous} -> <set>",
+      "origin": "machine",
+      "sourceHash": "380e208df25230013957dcf1def1c5d4cac37cb3b19aa03f562dd985d53a2012"
+    },
+    "configsync.credential_action": {
+      "sourceHash": "141cae2a72c4faeb5f5a5a5644ec3e40a3cb00b9c79c84d57913c868177f0326",
+      "select": {
+        "variants": {
+          "True": "Atualizar a credencial '{user}' obtida do {referenceHost}",
+          "other": "Armazenar a credencial '{user}' obtida do {referenceHost}"
+        }
+      }
+    },
+    "configsync.credential_done": {
+      "sourceHash": "f173df84ae8b45b0fc9345910ff27c7d23fc51cf29a0292e2691e3654f3b2433",
+      "select": {
+        "variants": {
+          "True": "abóbada: actualizada (a referência tem uma credencial mais recente) a credencial para '{user}' (chave '{resolvedKey}') de {referenceHost}.",
+          "other": "abóbada: armazenada a credencial para '{user}' (chave '{resolvedKey}') de {referenceHost}."
+        }
+      }
+    },
+    "configsync.credential_preview": {
+      "sourceHash": "778e615a0f8d71a3d629503c5f0e79cf6c6797c134400bfa04a38d04c59ddf13",
+      "select": {
+        "variants": {
+          "True": "atualizar a credencial obtida do {referenceHost}",
+          "other": "seria armazenar a credencial obtida do {referenceHost}"
+        }
+      }
+    },
+    "configsync.operator_03e72c207d4307ef": {
+      "sourceHash": "ddf8ea502855e5496ed5188517c27204749f907b2175e09ec52d09b35906125b",
+      "message": "Chaves do esquema desta máquina definem que o {referenceHost} NÃO tem ({count}) -- eles vão tomar padrões de modelo:"
+    },
+    "configsync.operator_0bda1d154849ebae": {
+      "sourceHash": "4d0f71241b30ddba19336a4ad236c38975367bf04e9ca5b72d332f90c320ba11",
+      "message": "Set-InternalAuthenticationKey requer a extensão de autenticação: '{fn}' não está disponível. Importar primeiro o framework/runner/extension/authentication/default.psm1."
+    },
+    "configsync.operator_0c6e2106f0eb6822": {
+      "sourceHash": "80cee6c32cdc525065427a502364d398b68f7e6e765596234f4cafd1afb32992",
+      "message": "introduzido pelo operador"
+    },
+    "configsync.operator_10c994f8cce1fea5": {
+      "sourceHash": "14fe872721324ed9e1f1045fbad98faae981dbaef226e463856be636aaf7d874",
+      "message": "viagem de ida e volta verificada"
+    },
+    "configsync.operator_14636e2b7f9a6280": {
+      "sourceHash": "aa2db6ad8bef34c9cf3a57119be8a55c3705b7ed32d1fbeb96b21caa42469806",
+      "message": "nenhuma chave de autenticação interna estava disponível para verificar com {referenceHost}"
+    },
+    "configsync.operator_1c3a81fa1d766f68": {
+      "sourceHash": "d488a59e8ec74d405fb28e621b6830847b02f6cf972b87af9daac93a503d3387",
+      "message": "Credencial do cofre para «{user}»: {reason}"
+    },
+    "configsync.operator_1e110e2f0d3775ed": {
+      "sourceHash": "292905aef408b0a8f5cef4123560aa45c7f9ebe052874e98e1eb5129f14a9c74",
+      "message": "Falha na solicitação da credencial do cofre: {message}"
+    },
+    "configsync.operator_202dc5f92e411bb6": {
+      "sourceHash": "8b3b92a0ba7f26a786f5fe751249dbfc6182a85fbf7c777ab426dba746f6945c",
+      "message": "A configuração de {referenceHost} não corresponde ao arquivo test.config.yml.template local.\n{detail}\nEm {referenceHost}, execute 'pwsh framework/tools/Convert-RunnerConfig.ps1'. Em seguida, execute 'pwsh operate/Test-RunnerConfig.ps1'. Inicie a sincronização novamente."
+    },
+    "configsync.operator_21a32e8df2354bc6": {
+      "sourceHash": "9721ad5a0622c0a1c3d692745b7befc1599ea98d171c5eb8257d0b8e79ed43d8",
+      "origin": "machine",
+      "message": "Um token do laboratório foi informado, mas nenhum serviço de caching-proxy configurado neste host respondeu na porta :9400; por isso, o token não pode ser resgatado aqui. Cadastre este host separadamente e execute novamente a sincronização: pwsh operate/lab/Register-LabHost.ps1 -LabToken {code} -CachingProxyAddress <proxy-address> -RestartHostService"
+    },
+    "configsync.operator_21d662e284475037": {
+      "sourceHash": "3a054ba6465a82f3611b532f17965440a9ad9d829c1d94dc61719b73fbaac6bc",
+      "message": "Sudo Set-HostAlias para '{name}' terminou {lastExitCode}; adicione '{ipAddress} {name}' para /etc/hosts manualmente."
+    },
+    "configsync.operator_2273c132a7fe499b": {
+      "sourceHash": "d4d1c635e943be7b9323e84ef85f0aa862d0171e63d96137ff94b7768a823ed4",
+      "message": "{aggregatorUrl} não está respondendo ({why}). Verifique o endereço de proxy de cache-service e que o serviço pool-agregator está rodando nele.",
+      "origin": "machine"
+    },
+    "configsync.operator_259ae96e9169d2f6": {
+      "sourceHash": "0955116e68548d861fae0752d5e1c7cd0936f50518204e8993181fe9592b03f9",
+      "message": "Armazenaria a credencial inserida no operador"
+    },
+    "configsync.operator_265250e5e60166b6": {
+      "sourceHash": "31803796cb5174a14843d45dd57a6a2baa0cb73a477076498a1b634632273777",
+      "message": "storage sudoers: {action} -- {message}"
+    },
+    "configsync.operator_29ef5c3e50b93287": {
+      "sourceHash": "069b3d0cc1966c12d5f4085be32c486d19453af491fdbc4636ac072f77a524c3",
+      "message": "{aggregatorUrl} estrangulou este host depois de muitas tentativas falhadas. Espere alguns minutos, leia um novo item do laboratório fora do painel e execute novamente."
+    },
+    "configsync.operator_39909717f78f9c25": {
+      "sourceHash": "39b663421e425a0cdf7488b3314a8c4a9339c3f3d9e852c0e0784f7e8e90596a",
+      "message": "Merge-ConfigSyncReferenceConfig: a configuração de referência não é um mapa (got {name})."
+    },
+    "configsync.operator_41342d0410aa7c6d": {
+      "sourceHash": "430d52d491c447a1d42420a9f55e4aa5cbf08c8ea238589052e35b2ca63a8b30",
+      "origin": "machine",
+      "message": "Digite a senha de networkStorage para '{user}'. Para pular esta etapa, pressione Enter."
+    },
+    "configsync.operator_504335d8f73a9c9f": {
+      "sourceHash": "5bfc3868547abadf3ba92a8d6fcac5f09c5ed77204fec772e2124039f1b9852d",
+      "message": "{referenceHost} não pôde servir credenciais ({why})."
+    },
+    "configsync.operator_548c2e9979f8bf3d": {
+      "sourceHash": "02d2f856ad0eac635f425114c220272f764655e9d791f83b5778958980e68373",
+      "message": "manteve o valor local '{localProj}'"
+    },
+    "configsync.operator_562b56f7b48a5230": {
+      "sourceHash": "3660039487ea292497dfca7f81802a816b53093ff496a749eed1e2ffff2ab7e8",
+      "message": "Test-RunnerConfig.ps1 relatou falhas (exit {validationExit}); reveja sua saída acima."
+    },
+    "configsync.operator_67b60623c8140b5b": {
+      "sourceHash": "d34420ca4c001e9b6903eb774941efaee26ae1aca2ab84abe7b732ad74764ee2",
+      "origin": "machine",
+      "message": "O {referenceHost} não tem nenhuma chave de autenticação interna configurada, por isso não pode servir credenciais a um par. Inscreva-se Ambas as máquinas com o token do laboratório mostrado no painel de máquinas Yuruna (no {referenceHost2}: pwsh operate/lab/Register-LabHost.ps1 -LabToken <dashboard-code> -RestartHostService), em seguida, executar novamente esta sincronização."
+    },
+    "configsync.operator_69ca94406cbb5c1f": {
+      "sourceHash": "83dd9153834360531cc879409d016b245ec8629617aa49d7173968a2b7ac0138",
+      "message": "deixou-o vazio"
+    },
+    "configsync.operator_6c4892a60072cac0": {
+      "sourceHash": "0e32e2d891ee55c06c3916f3f5523697a84fc18f51fd00360c840c6f09d7530a",
+      "message": "corresponde à credencial no {referenceHost}"
+    },
+    "configsync.operator_6d042d22c83afafc": {
+      "sourceHash": "d9afb2248e00f2e56e546d316dde41e65bb7a2c447f7e9634b14f107a92e304d",
+      "message": "obtido do {referenceHost}"
+    },
+    "configsync.operator_732d72e3a7f2581a": {
+      "sourceHash": "80c80e68eaf1ed864f171ea856313c92a9644ee52a5175d09c31fed6612964cd",
+      "message": "manteve o valor local '{localClone}'"
+    },
+    "configsync.operator_764ff5e955c8393d": {
+      "sourceHash": "ff229fe24ceeb16d4c2dd44c780346a8ca223551ebcc40317167166a181a2a70",
+      "message": "AesGcm.IsSuportado não é exposto por este tempo de execução ({message}); assumindo que o algoritmo está presente."
+    },
+    "configsync.operator_7e06c62add5ec176": {
+      "sourceHash": "d5082d742513cc681e3eb6a99cb0921e3da0994e8b22a6505d9d3763e38e9937",
+      "message": "Set-HostAlias.ps1 não foi encontrado no {aliasScript}; adicione '{ipAddress} {name}' ao arquivo de máquinas manualmente."
+    },
+    "configsync.operator_88e60532873f2e23": {
+      "sourceHash": "516970eae3f4b609b2fb970f4e395766f18bbe68a5c09ed7d8ce8e620d662688",
+      "message": "sem resposta"
+    },
+    "configsync.operator_89d813963a42571e": {
+      "sourceHash": "777aa51eeb5d670576c8cd233edf2eaf7fb66120925e3c93e154aebe0004a1f0",
+      "message": "Copiar esta configuração parcialmente migrada para esta máquina?"
+    },
+    "configsync.operator_8e92cae30e0c221a": {
+      "sourceHash": "37b4518c1ea748275a748f61850918d0287b9bb9a9a1fb94c706e6e9ae5aae99",
+      "message": "a troca não pôde ser tentado"
+    },
+    "configsync.operator_90cdc42e0c228655": {
+      "sourceHash": "e0c6520072ff581c3b7c8c347a53520a7eb0dfeaa4ece174c157d9190a89aa3a",
+      "message": "{referenceHost} não pode servir a credencial para '{user}' ({serverError})."
+    },
+    "configsync.operator_922f6f240e2393dd": {
+      "sourceHash": "919bb8cb8dd6cf938391d24d54f345b0016f25a1a25454ebc977d892e83828fe",
+      "message": "{referenceHost} não forneceu nada para substituí-lo"
+    },
+    "configsync.operator_99c291e04af53ea0": {
+      "sourceHash": "e35b4fb71da9c4add1fe4ef6a728cc169951913e32641c2e945fc23ace6169ca",
+      "message": "Teclas no {referenceHost} que o esquema desta máquina não define mais ({count}) -- elas serão retiradas:"
+    },
+    "configsync.operator_9a0416e3d899776d": {
+      "sourceHash": "52a07f0380a302e55b6544039ff8b6aae0ec8a0c81398f71c66e14b46f97267d",
+      "message": "nada para remover"
+    },
+    "configsync.operator_9a3e9ae77884bd96": {
+      "sourceHash": "42df374c5f0c44c4f9fbe66d057591bb13bcca6470fe685e772d71053044b5dd",
+      "message": "gaultKey atualizado"
+    },
+    "configsync.operator_9d03f7dc75755f81": {
+      "sourceHash": "68a6b80e62e8e314bbab8fe8e33f802c357b2d53d52f16bd0b8ff7de24d8c42b",
+      "message": "O tempo de execução desta máquina não tem AES-GCM (PowerShell {psVersion} no {trim}), por isso não pode abrir um envelope de credencial nem selar um. Cada registro de token do Lab e cada troca de credencial de sincronização de configuração falha aqui até PowerShell ser atualizado. Nada sobre o código, o proxy ou o cofre está em falta. Confirme com operate/lab/Trace-LabTokenExchange.ps1, cuja linha AesGcm relata a mesma coisa."
+    },
+    "configsync.operator_9d1be9a1af0107c6": {
+      "sourceHash": "c1d810b095c87f05ca410c5a05f7e358a84ca87ff1df0e8718f38a77e1d7c599",
+      "message": "Nomes de chaves aposentados ainda em uso no {referenceHost} ({count}):"
+    },
+    "configsync.operator_9dd67c3b0ec875db": {
+      "sourceHash": "5e55666dd8160d5382bf39eb98dca661f3bfb28adcb3d9723115060a6feda7a5",
+      "message": "round-trip FALHA -- a chave não pode ser lida de volta"
+    },
+    "configsync.operator_9e13d40e10a4ef3a": {
+      "sourceHash": "2177a72d30be63ca5b46e6b67570e09b5233424c65f6c8fb76bbdd85765dbbdc",
+      "message": "{referenceHost} não está respondendo na porta de status ({why})."
+    },
+    "configsync.operator_9e1f86637c4a7e09": {
+      "sourceHash": "7c716d9f9caee5b4531551bda7e1b076bfecb7d620a1941fffe899bc4d88979d",
+      "message": "mantido vazio (o padrão é <runtime>/pool-configuration)"
+    },
+    "configsync.operator_9e44a801c5e38eb2": {
+      "sourceHash": "4a87c861b9d3e2425b5c23983afad07d48f01e1f4d97f18d6890ba79a523fcc4",
+      "message": "(descartado -- a grafia atual já estava presente)"
+    },
+    "configsync.operator_a01d26f897759fcf": {
+      "sourceHash": "68054124bcf1741ec4db9b268c93c7c9979dc51fa3226e9d1cad0d1cf64e3593",
+      "message": "{referenceHost} não forneceu credenciais para convergir"
+    },
+    "configsync.operator_a07da31688eb8071": {
+      "sourceHash": "770ee3515c6a72262b9eb835988a612cd2ce3c53719c12138a8bb9a56522e03a",
+      "message": "Sync-HostConfiguration: a cópia de uma configuração desatualizada de {referenceHost} foi recusada no modo -NonInteractive. Execute novamente com -AllowStaleReference para aceitar a configuração desatualizada ou atualize primeiro o host de referência."
+    },
+    "configsync.operator_a610cd0fd716e5f9": {
+      "sourceHash": "8eec20860c6b2f6dc41e159455b1115308ca1d97eb0a335cdbd65ea815fe967f",
+      "message": "Sync-HostConfiguration: plataforma não suportada."
+    },
+    "configsync.operator_a693215e036db1c5": {
+      "sourceHash": "d19d237539541438cfd836fa0ced0a577fecd2ad6f91fa3f94143bf1fb229a5a",
+      "origin": "machine",
+      "message": "host-aliases: {referenceHost} não forneceu os endereços IP dos nomes de networkStorage ({reason}). Para reiniciar o serviço de host em {referenceHost}, execute 'operate/service/Start-HostService.ps1 -Restart'. Isso geralmente resolve o problema. Se este host ainda não conseguir resolver um nome, insira o endereço manualmente."
+    },
+    "configsync.operator_a98b32ec2329c210": {
+      "sourceHash": "2d538a34c15e5bbccde9d89bf849a0dd36529505e4a06b96f4304113d9528ed6",
+      "message": "Sync-HostConfiguration: cancelou -- {referenceHost} não está atualizado."
+    },
+    "configsync.operator_aadf46f9f5285e05": {
+      "sourceHash": "b47683d3e94619e721a1b106ae215cda064c485382be74bb13d9cd0b4c7b5c08",
+      "message": "A configuração de referência do {url} não analisou como um mapa."
+    },
+    "configsync.operator_acd19bbbd8ecb77b": {
+      "sourceHash": "e7b15c015dde7b6cf0518bff1bef4bb6b5cfa507913192f0177e73db8c16119e",
+      "message": "Sync-HostConfiguration: gravação atômica do {configPath} falhou."
+    },
+    "configsync.operator_ae8bc8821187bf0f": {
+      "sourceHash": "0110047be53febce0c1256910ac78a0ced1d038ec4d8b2ef257b4dc9e724ef7b",
+      "message": "O envelope não autenticou: {message}"
+    },
+    "configsync.operator_b5a627b2ae01c0f8": {
+      "sourceHash": "0ebbef6362fa69d8e854a63f1efd79a4c4881d01c565a18990acb4c69aa5d318",
+      "message": "código de código '{user}': a descodificação falhou (a chave não corresponde à que selou a resposta, ou a carga útil foi adulterada)"
+    },
+    "configsync.operator_b636602072bf575e": {
+      "sourceHash": "41d5ffa0698551fc54bf24b4ea7f5b17cbda421ca9cafa8fb7fc71d88deceab2",
+      "message": "{aggregatorUrl} recusou a troca ({why})."
+    },
+    "configsync.operator_b8277d0b77dd315e": {
+      "sourceHash": "4c04792576ee8c19bfcc8dee934de8b0aff5f6bc54b851e1ed8693f0e8b0c5cd",
+      "message": "{aggregatorUrl} respondeu à troca, mas a resposta não desencarnou com este token Lab. Ou a resposta veio de algo diferente do agregador do laboratório, ou o código foi consumido contra um proxy diferente; leia o código atual fora do painel de máquinas Yuruna e re-execução."
+    },
+    "configsync.operator_c593d83f1f3260d0": {
+      "sourceHash": "19008885735966582316e06f3f2793f725c51b50cba1aaa15f5c5c629a0f7f10",
+      "message": "{aggregatorUrl} tem a troca lab-token desabilitada (rotação desligada, ou o proxy não possui nenhuma chave de autenticação interna). Reconstruir o proxy de cache de uma máquina que mantém o token, ou verificar o agregador de grupo Bandeiras de serviço.",
+      "origin": "machine"
+    },
+    "configsync.operator_cb757afbb07cffde": {
+      "sourceHash": "175483ecb9877b7f704d625cbb66cfed725edfce9a0dd9ccbd150f0f5e5a5010",
+      "message": "Chave de autenticação interna -- ou token Lab de 6 caracteres do painel, que é resgatado para ele (Enter para pular)"
+    },
+    "configsync.operator_d065ed41fc7b982c": {
+      "sourceHash": "3877515f432f2e3e7f3b57d3d5bfe7c878964862262ba6f2bf22e0ff251dae55",
+      "message": "transcrição de rejeição ainda não legível: {message}"
+    },
+    "configsync.operator_d1da8b19d2899d33": {
+      "sourceHash": "de6532576bd0a89ec5d733571e0895cafa5836503a1254624b71201fbf67e999",
+      "message": "(arquivo anterior feito backup até {backupPath})"
+    },
+    "configsync.operator_d8478026c13990f5": {
+      "sourceHash": "215a22beb03bb85ec4f36d31361eb7614fe2014f70d4dce1c73645fe0462ab76",
+      "message": "nenhuma credencial foi obtida, e nenhuma foi fornecida"
+    },
+    "configsync.operator_dd5832aa8d056afc": {
+      "sourceHash": "cb8a1a0132ae7a0e2291ce6c82eceedd66b01949abd2caa61ea8dfe27dea36fe",
+      "message": "Não foi possível obter a configuração de referência do {url} : {message}"
+    },
+    "configsync.operator_ebe04affa70e41bf": {
+      "sourceHash": "247503f812e6df455732ca1bf1dd0607a8dfe051b64d4bd514135fdc63abac0b",
+      "message": "nenhuma chave de autenticação interna disponível para obter a credencial do {referenceHost}"
+    },
+    "configsync.operator_fb81a6a9d802efb2": {
+      "sourceHash": "09982c3c88d4c6c4fa57762e45a9939e2975518118b04e09de4e037b5fd2f1c2",
+      "message": "abubleKey já está correto, arquivo inalterado"
+    },
+    "configsync.operator_fcdef223bcd5d9cb": {
+      "sourceHash": "3f4dc77d0b2ee8098e2f816951467dd13f53b86ba322e71f74063370c6849c15",
+      "message": "A máquina de referência {referenceHost} não está atualizada"
+    },
+    "configsync.operator_fd00a4e339d2a5c1": {
+      "sourceHash": "4da59751d2860c2c47a67137f6538d28d2847c9d7dcc48a468cfe2a7d8369cf1",
+      "origin": "machine",
+      "message": "[sudo] São necessários privilégios de administrador para mapear '{name}' em /etc/hosts. Digite a senha de login de %u neste computador.\nSenha: "
+    },
+    "configsync.operator_fe98a0adcdbd07b3": {
+      "sourceHash": "ea5ab55bc9a5d203b2e210bafadf05ced0274ed8f666a6df8ac3d838d26737b7",
+      "message": "O token Lab não foi aceito pelo {aggregatorUrl} -- ele gira a cada minuto, então leia o código CURRENT fora do painel de máquinas Yuruna e re-run imediatamente."
+    },
+    "configsync.mirror_key_confirmation": {
+      "sourceHash": "00c259008f7594804128c237d3890d5b0463718c6f5dbc8968d5d15b68fe816b",
+      "message": "Aceitar o cadastro das chaves de verificação do espelho?"
+    }
+  }
+}

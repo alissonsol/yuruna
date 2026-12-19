@@ -1,0 +1,905 @@
+{
+  "schema": "yuruna.catalog-inventory/v1",
+  "entries": [
+    {
+      "locale": "en-US",
+      "domain": "aggregator",
+      "source": "catalogs/en-US/aggregator.json",
+      "inputHash": "afc0c30bfb81999a74ec555653697c215d3fbd574d95e28cee1b5e5f1e9e89d6",
+      "generatedFrom": null,
+      "activeKeys": 124,
+      "compiledHash": "d777528ca128ae34dd40c0b9ac1d7d85fc367dfa59d9043268612dfec9e3e71f",
+      "bytes": 22532
+    },
+    {
+      "locale": "en-US",
+      "domain": "auth",
+      "source": "catalogs/en-US/auth.json",
+      "inputHash": "2ffe3d3cb553f16e1f799c6dbfa8b27ad3578fe82b5e5f763fcb2be165975980",
+      "generatedFrom": null,
+      "activeKeys": 25,
+      "compiledHash": "f907a8c76fe0f495e3135b9c2df3f63a9f27c4c92c2ec99cb4403ef926aa47c5",
+      "bytes": 3055
+    },
+    {
+      "locale": "en-US",
+      "domain": "automation",
+      "source": "catalogs/en-US/automation.json",
+      "inputHash": "6b4c590ddd02b5aff0cf28d6138e3160a419a5f96208606bc7ff0d6ddb239889",
+      "generatedFrom": null,
+      "activeKeys": 757,
+      "compiledHash": "b42a7bc44cc9ec913afb1e3c4be99d12553d051973b78d60021f13eeab609d59",
+      "bytes": 154669
+    },
+    {
+      "locale": "en-US",
+      "domain": "cache",
+      "source": "catalogs/en-US/cache.json",
+      "inputHash": "6bb43c609e342bda36b09173fca719482d46b5ec656e9943184213c13f556030",
+      "generatedFrom": null,
+      "activeKeys": 67,
+      "compiledHash": "e7a01a242e06f4124bb9113494e99b129ab0013f33b4ed6d487b7a697bb29f88",
+      "bytes": 4724
+    },
+    {
+      "locale": "en-US",
+      "domain": "configsync",
+      "source": "catalogs/en-US/configsync.json",
+      "inputHash": "ad1391a391e6bce9bba55bd1d03842682ea40cfbe4c85966e618577516f6b9e9",
+      "generatedFrom": null,
+      "activeKeys": 68,
+      "compiledHash": "faaf903ba8936823c8289571597d003ef2771d1f2dac853ab9d1d284a002fd29",
+      "bytes": 17660
+    },
+    {
+      "locale": "en-US",
+      "domain": "download",
+      "source": "catalogs/en-US/download.json",
+      "inputHash": "b4025a99b3b6219e00bbe175a528696057efe708583484430eb72b5e48c82e0c",
+      "generatedFrom": null,
+      "activeKeys": 161,
+      "compiledHash": "6016dc667972ff556b860da0478451da8c4cbb40f2ff180ecc7023da68f5af18",
+      "bytes": 18354
+    },
+    {
+      "locale": "en-US",
+      "domain": "exceptions",
+      "source": "catalogs/en-US/exceptions.json",
+      "inputHash": "27f374a10d12ca428556a6bee4dd7668da4d26fdf7423c6d6e5ca633bf9baad5",
+      "generatedFrom": null,
+      "activeKeys": 174,
+      "compiledHash": "5836ff336cbb72e94dbe816bc34dad4d210df835522c0a1b211eb5bf01c6d3ac",
+      "bytes": 44838
+    },
+    {
+      "locale": "en-US",
+      "domain": "host",
+      "source": "catalogs/en-US/host.json",
+      "inputHash": "7c0ca56ced4f4f3aef068258e72c47a1df396f845094d78e0d288e937abde012",
+      "generatedFrom": null,
+      "activeKeys": 1349,
+      "compiledHash": "d80eb28de7db36e880e5ea28865548abaa9aeb6e1dd3cd3e66a1ae98e9c01d3c",
+      "bytes": 289954
+    },
+    {
+      "locale": "en-US",
+      "domain": "notification",
+      "source": "catalogs/en-US/notification.json",
+      "inputHash": "cec894fd969031e0ef7fc6410f0e95ce76b637d6b9d88ff583f1278bc018b029",
+      "generatedFrom": null,
+      "activeKeys": 9,
+      "compiledHash": "7258b702dd6445be1cc5e009899934dce522824fc81127ad458f47fbfff47c9b",
+      "bytes": 2868
+    },
+    {
+      "locale": "en-US",
+      "domain": "parser",
+      "source": "catalogs/en-US/parser.json",
+      "inputHash": "62bb235d2dd1d388a4063b45652ca67bd6e13e86c02b525827618df2cd9e520e",
+      "generatedFrom": null,
+      "activeKeys": 13,
+      "compiledHash": "77de18a563aebca0c48cd8c28572c853597d44336d91315f3dff1236fe026895",
+      "bytes": 1261
+    },
+    {
+      "locale": "en-US",
+      "domain": "pool",
+      "source": "catalogs/en-US/pool.json",
+      "inputHash": "2368cd2267304ac482c1fa292bf379edaf838d3a0528001a5d6143bedce61e6a",
+      "generatedFrom": null,
+      "activeKeys": 344,
+      "compiledHash": "fec2e1029a23c6557f2519f4dc92a8ab3d6f63163408ed0736250239edf3ddf2",
+      "bytes": 52563
+    },
+    {
+      "locale": "en-US",
+      "domain": "remediation",
+      "source": "catalogs/en-US/remediation.json",
+      "inputHash": "0fcfe9c670cc6b2030a88e4c0530af4145d12156ff90db7fd34604aebd5c5e35",
+      "generatedFrom": null,
+      "activeKeys": 200,
+      "compiledHash": "36650bd4dd71a602cb97aafd9d4e844850533acdcdfd04b17d99278a810c97c5",
+      "bytes": 43146
+    },
+    {
+      "locale": "en-US",
+      "domain": "runner",
+      "source": "catalogs/en-US/runner.json",
+      "inputHash": "32e3e4651d014b85dd3e334ae3db0ac58a9b66e7471d7b0afa9def65dc8b79e4",
+      "generatedFrom": null,
+      "activeKeys": 3261,
+      "compiledHash": "2b38f0cde770c17b953ef1c2e4e5b4d2fce20560bcf3c436b3e8cf88dab340f8",
+      "bytes": 750740
+    },
+    {
+      "locale": "en-US",
+      "domain": "stash",
+      "source": "catalogs/en-US/stash.json",
+      "inputHash": "0753f41df48d5cea590a43842d081e7a4dc57992133c05fe893103589cf0fee1",
+      "generatedFrom": null,
+      "activeKeys": 140,
+      "compiledHash": "7f11a9c29ca6c471b8bd6602a2f7f550966d3ec76e9b6512703cba81a64e689b",
+      "bytes": 11931
+    },
+    {
+      "locale": "en-US",
+      "domain": "status",
+      "source": "catalogs/en-US/status.json",
+      "inputHash": "cd2ea7be8b0300f6de4a224b23c3344b16da3552bb902cddc296cf0c5ed91f6b",
+      "generatedFrom": null,
+      "activeKeys": 535,
+      "compiledHash": "8e89edcadac783f9f0f511f58acc966aaa79474c428e9d76f54be13e9689e1bf",
+      "bytes": 74536
+    },
+    {
+      "locale": "he-IL",
+      "domain": "aggregator",
+      "source": "catalogs/he-IL/aggregator.json",
+      "inputHash": "0bdbf6142a447f0d66cc1c436b7872a18a39e89bc7d4a362b123913551dfba9a",
+      "generatedFrom": null,
+      "activeKeys": 124,
+      "compiledHash": "62ef155491087fbe28181348098277f1032286b0a70a2170a9571557551e9a5d",
+      "bytes": 26636
+    },
+    {
+      "locale": "he-IL",
+      "domain": "auth",
+      "source": "catalogs/he-IL/auth.json",
+      "inputHash": "577d9dfeee11c0b66792dff971a1c4e4a288a400380796fe312bcc28750d72c3",
+      "generatedFrom": null,
+      "activeKeys": 25,
+      "compiledHash": "81f6b073bc23fff865993fdbe14b760bae4e59905d5cca940e015295fd42398a",
+      "bytes": 3846
+    },
+    {
+      "locale": "he-IL",
+      "domain": "automation",
+      "source": "catalogs/he-IL/automation.json",
+      "inputHash": "f139543e74b16103bf42fdf94dec37cf4d4943e34cf8765a3f0a7412098a63af",
+      "generatedFrom": null,
+      "activeKeys": 757,
+      "compiledHash": "12adac74e5c42b69485b136722595b9af4cd9c7e7da9dc134fd1d4101b58533b",
+      "bytes": 184641
+    },
+    {
+      "locale": "he-IL",
+      "domain": "cache",
+      "source": "catalogs/he-IL/cache.json",
+      "inputHash": "2a1d78849e01e7b7edd793db36d4c88e53d60c6c323f498db9a8b11617a58273",
+      "generatedFrom": null,
+      "activeKeys": 67,
+      "compiledHash": "8d8f51f3667c4a43d432cf7c82aa1122ca4df127d31b7408434b81dc104573b5",
+      "bytes": 5906
+    },
+    {
+      "locale": "he-IL",
+      "domain": "configsync",
+      "source": "catalogs/he-IL/configsync.json",
+      "inputHash": "9ff34b54ead53e5986a40725209d9ddc11c82dc2774be5f396e23d19c9c5ede2",
+      "generatedFrom": null,
+      "activeKeys": 68,
+      "compiledHash": "ad35fcb9fd425d4dea0964cd306fa8d40287e270d8b6fdf19c769d282d8e8a4d",
+      "bytes": 20378
+    },
+    {
+      "locale": "he-IL",
+      "domain": "download",
+      "source": "catalogs/he-IL/download.json",
+      "inputHash": "7f779dd285d306cb5fb724926ff11e77ed077ac7821a1deaca4bf441d0670e82",
+      "generatedFrom": null,
+      "activeKeys": 161,
+      "compiledHash": "43fb06df2633c6d3d76b60112367f43b8d300e132aef17c933283ebc59a2de93",
+      "bytes": 22009
+    },
+    {
+      "locale": "he-IL",
+      "domain": "exceptions",
+      "source": "catalogs/he-IL/exceptions.json",
+      "inputHash": "34cecbe93d02fcd5d2fc235ce27705fc047faf353bd97325eb92d1cbaf90ff18",
+      "generatedFrom": null,
+      "activeKeys": 174,
+      "compiledHash": "a22eb42593a37be656d780e23bb044e33293a8c2256dfa0b61c1a5e790522b0b",
+      "bytes": 51675
+    },
+    {
+      "locale": "he-IL",
+      "domain": "host",
+      "source": "catalogs/he-IL/host.json",
+      "inputHash": "90cf75a54b920858fabe804e669f1ecf996d875290d3a1969bf2a3289d29f12a",
+      "generatedFrom": null,
+      "activeKeys": 1349,
+      "compiledHash": "e3b96619832bf7548a271f2d5ef0cb3cd740d9627dbfa84ac3b3f3ed3a4c6a5f",
+      "bytes": 347997
+    },
+    {
+      "locale": "he-IL",
+      "domain": "notification",
+      "source": "catalogs/he-IL/notification.json",
+      "inputHash": "59806a07864e51e875841ee9c6654e7343f8f7d92b4fab4ce6b5bd6c53c0c342",
+      "generatedFrom": null,
+      "activeKeys": 9,
+      "compiledHash": "d357ec470f8f2a2b8bbd7b95dcaf9f975f796114101a524f908a3a006c1e006d",
+      "bytes": 3076
+    },
+    {
+      "locale": "he-IL",
+      "domain": "parser",
+      "source": "catalogs/he-IL/parser.json",
+      "inputHash": "6c786a0dabd2927308f59616670abebf57b309a32d8d450042b14bc39dec628d",
+      "generatedFrom": null,
+      "activeKeys": 13,
+      "compiledHash": "0047e7dde27afad7593566db630de1b15264ca7ca478d5d008bb58d3f4c7eccd",
+      "bytes": 1709
+    },
+    {
+      "locale": "he-IL",
+      "domain": "pool",
+      "source": "catalogs/he-IL/pool.json",
+      "inputHash": "304c9c978d98c93fc98ed0326211decc342fecc2c9cce0b9eecde9fa5cb81f4a",
+      "generatedFrom": null,
+      "activeKeys": 344,
+      "compiledHash": "b827049ff18343fa61d93205ebba5ba2f01e3c4910945d114ab711a5756ec0c5",
+      "bytes": 65039
+    },
+    {
+      "locale": "he-IL",
+      "domain": "remediation",
+      "source": "catalogs/he-IL/remediation.json",
+      "inputHash": "306ca4ec0f7dbc2d54fc23e327b7fb9969765c91dff25468f856994016760596",
+      "generatedFrom": null,
+      "activeKeys": 200,
+      "compiledHash": "8c4f11dfe94b84cf21e3de5c5f107807404dc25bf684185e68664622987c9f98",
+      "bytes": 56757
+    },
+    {
+      "locale": "he-IL",
+      "domain": "runner",
+      "source": "catalogs/he-IL/runner.json",
+      "inputHash": "9c6d92e1d1ffee74947230da16d1c5746366cae5c6646d43bbf43c89a6deb326",
+      "generatedFrom": null,
+      "activeKeys": 3261,
+      "compiledHash": "34429a8703b5df576e97d3a7e6089bc32b020914146a860d2d7281cdcf09e570",
+      "bytes": 885312
+    },
+    {
+      "locale": "he-IL",
+      "domain": "stash",
+      "source": "catalogs/he-IL/stash.json",
+      "inputHash": "9e1b93b3404d2b273943fe077399c303d82d4de9712582085dffdc2602e948df",
+      "generatedFrom": null,
+      "activeKeys": 140,
+      "compiledHash": "878cd3f0df31dfc2a04aef454569acce0abb05ddd05652f59d501456812fb337",
+      "bytes": 15129
+    },
+    {
+      "locale": "he-IL",
+      "domain": "status",
+      "source": "catalogs/he-IL/status.json",
+      "inputHash": "7e96b0ebf11d3b196f234e2d4bb178712e91d1e0194d3c64c3dc9478267391b3",
+      "generatedFrom": null,
+      "activeKeys": 535,
+      "compiledHash": "9be436fdc0d0ddc3af48d1d5d044fc6b6044de70b463adbe02e7debdc00e749f",
+      "bytes": 91361
+    },
+    {
+      "locale": "pt-BR",
+      "domain": "aggregator",
+      "source": "catalogs/pt-BR/aggregator.json",
+      "inputHash": "d050933aa8cbd0ca56aee194014238243a3da8fd36ebadaf04cd3aa339f58b3a",
+      "generatedFrom": null,
+      "activeKeys": 124,
+      "compiledHash": "35618f06913ec208a867347ebc02cf7a74b47580ff5667fdda0ae3d5339ba297",
+      "bytes": 24045
+    },
+    {
+      "locale": "pt-BR",
+      "domain": "auth",
+      "source": "catalogs/pt-BR/auth.json",
+      "inputHash": "88af2b8271126c48992450ee702d9901a1e06a7796b37e3eada2d7445bfd289c",
+      "generatedFrom": null,
+      "activeKeys": 25,
+      "compiledHash": "1212a93dd275b017efb07d2d6bd5c8686b6e2016269cff9e8a03b64759fa6c47",
+      "bytes": 3450
+    },
+    {
+      "locale": "pt-BR",
+      "domain": "automation",
+      "source": "catalogs/pt-BR/automation.json",
+      "inputHash": "05ae25fd7933925208d7b1e07095e05efd6b7b4364194d3da5f973150867479d",
+      "generatedFrom": null,
+      "activeKeys": 757,
+      "compiledHash": "eac26ead35591330d6d75092872628a0d3d334ad09764b18e6eaef3c4c71122c",
+      "bytes": 165694
+    },
+    {
+      "locale": "pt-BR",
+      "domain": "cache",
+      "source": "catalogs/pt-BR/cache.json",
+      "inputHash": "04d660c8c366b3d7534326948c1da7af61a927b5e160a562468da0e948ab114b",
+      "generatedFrom": null,
+      "activeKeys": 67,
+      "compiledHash": "340287db55bdbaa5d7889bb18da1965646baeb9c703098004cf43279d777ee8d",
+      "bytes": 5031
+    },
+    {
+      "locale": "pt-BR",
+      "domain": "configsync",
+      "source": "catalogs/pt-BR/configsync.json",
+      "inputHash": "13f50f3c2e01391c7de5dd06b223b08814ba1b886ba2f239eb5c7948c5df74a5",
+      "generatedFrom": null,
+      "activeKeys": 68,
+      "compiledHash": "00472f478039012e4763a9c2e95b8dc2fca8972d3ce7d5f33f860b21e4bdb5bb",
+      "bytes": 18421
+    },
+    {
+      "locale": "pt-BR",
+      "domain": "download",
+      "source": "catalogs/pt-BR/download.json",
+      "inputHash": "a27200c6c688103b02fe7ab67baed9c4b44b0a1e6e80df32f9ceb624dd95bad2",
+      "generatedFrom": null,
+      "activeKeys": 161,
+      "compiledHash": "6a01dff6496666452a43a13780a5e43f3bf83b077b48aa208cedb61823964734",
+      "bytes": 19969
+    },
+    {
+      "locale": "pt-BR",
+      "domain": "exceptions",
+      "source": "catalogs/pt-BR/exceptions.json",
+      "inputHash": "b6728877d40fa9609084fa6b75c6686f948cefe1c6e6d8f1c83523f8b52b2cd6",
+      "generatedFrom": null,
+      "activeKeys": 174,
+      "compiledHash": "90013b4f015a358019b6a8e76183499b673698b0e71c8d042953c9a4832764a2",
+      "bytes": 47331
+    },
+    {
+      "locale": "pt-BR",
+      "domain": "host",
+      "source": "catalogs/pt-BR/host.json",
+      "inputHash": "b9f60bd2b6027f048dd13ec46b87ed1732c6b8c9ed22b460ed00908190dcd542",
+      "generatedFrom": null,
+      "activeKeys": 1349,
+      "compiledHash": "c1233f82362f78148174c0dea36c8a4026329c12695b416906710c17a4049900",
+      "bytes": 304876
+    },
+    {
+      "locale": "pt-BR",
+      "domain": "notification",
+      "source": "catalogs/pt-BR/notification.json",
+      "inputHash": "4cde9c9dca9b102d2c284dda9b000bdf3bc2aa4b5e3766435a7aac4964fe0e78",
+      "generatedFrom": null,
+      "activeKeys": 9,
+      "compiledHash": "c63824ae952e8cb3e39b5536db4464bc08964575d40dfbba05648b9a946b4e97",
+      "bytes": 2932
+    },
+    {
+      "locale": "pt-BR",
+      "domain": "parser",
+      "source": "catalogs/pt-BR/parser.json",
+      "inputHash": "0e4d5f071ce461f4f0a4d21f7460b563d8efa2c0299d8f9f11e5a84a4dafaf5a",
+      "generatedFrom": null,
+      "activeKeys": 13,
+      "compiledHash": "03636551eff53236d5f8d33c699ae452700f8ab8c2ed3f0f487c2b958d708fd8",
+      "bytes": 1620
+    },
+    {
+      "locale": "pt-BR",
+      "domain": "pool",
+      "source": "catalogs/pt-BR/pool.json",
+      "inputHash": "140d027c6446c89bcf74e1f07813e3ed8fab466a478588eda0d7561ece38772d",
+      "generatedFrom": null,
+      "activeKeys": 344,
+      "compiledHash": "f251f41d35ae140994b36bdaad5a9adec47b2e5fffe92a52dfac920ff8e941cc",
+      "bytes": 59232
+    },
+    {
+      "locale": "pt-BR",
+      "domain": "remediation",
+      "source": "catalogs/pt-BR/remediation.json",
+      "inputHash": "f03ab4cc6c9fda079754199dffc0645f89f17a0ced98154602164eb1e505c6c7",
+      "generatedFrom": null,
+      "activeKeys": 200,
+      "compiledHash": "59a608d893ebac30f20959a24fad0e70c2a37972e677262a92bb8edf3f67b534",
+      "bytes": 46387
+    },
+    {
+      "locale": "pt-BR",
+      "domain": "runner",
+      "source": "catalogs/pt-BR/runner.json",
+      "inputHash": "a34eabea1b58dff07fd326fa4d874297516f1d8e0ff58ab5a7bd3ae4528216fa",
+      "generatedFrom": null,
+      "activeKeys": 3261,
+      "compiledHash": "eb6f44e3cf26dc3b1fe3fb29df2540622bc6246a56949257b8af0a3d19925164",
+      "bytes": 789124
+    },
+    {
+      "locale": "pt-BR",
+      "domain": "stash",
+      "source": "catalogs/pt-BR/stash.json",
+      "inputHash": "2a0f31d9eb9ac665110fb19bb54f3b76d4f0b1fdf4a16e09292cd416173d0c7c",
+      "generatedFrom": null,
+      "activeKeys": 140,
+      "compiledHash": "9855f6521d95c1947d40b79188dab4238114bd732b2079ea1000d202665b03ab",
+      "bytes": 13146
+    },
+    {
+      "locale": "pt-BR",
+      "domain": "status",
+      "source": "catalogs/pt-BR/status.json",
+      "inputHash": "391dfcf404802f20c79fc1b55c4d85cebfaccb6b9f08c1298445d340995b0603",
+      "generatedFrom": null,
+      "activeKeys": 535,
+      "compiledHash": "bfa00d7fb207bcb46fe6a38652fc5316f732a43b38e95700396d0f2ae2b87088",
+      "bytes": 82085
+    },
+    {
+      "locale": "qps-Ploc",
+      "domain": "aggregator",
+      "source": "catalogs/en-US/aggregator.json",
+      "inputHash": "afc0c30bfb81999a74ec555653697c215d3fbd574d95e28cee1b5e5f1e9e89d6",
+      "generatedFrom": "en-US",
+      "activeKeys": 124,
+      "compiledHash": "090d88919c22b15f91914a17eba67cce233d97533bef829adc7a87b63fb0a691",
+      "bytes": 31333
+    },
+    {
+      "locale": "qps-Ploc",
+      "domain": "auth",
+      "source": "catalogs/en-US/auth.json",
+      "inputHash": "2ffe3d3cb553f16e1f799c6dbfa8b27ad3578fe82b5e5f763fcb2be165975980",
+      "generatedFrom": "en-US",
+      "activeKeys": 25,
+      "compiledHash": "84c09e406d79236be294e2b7add1c59da9b790fad6afdce92b7ee63dc09ea670",
+      "bytes": 5051
+    },
+    {
+      "locale": "qps-Ploc",
+      "domain": "automation",
+      "source": "catalogs/en-US/automation.json",
+      "inputHash": "6b4c590ddd02b5aff0cf28d6138e3160a419a5f96208606bc7ff0d6ddb239889",
+      "generatedFrom": "en-US",
+      "activeKeys": 757,
+      "compiledHash": "b7b9e499beed570ca0147586bd25c5f742de6b1f90b5fbf3d7ab1765df7d991f",
+      "bytes": 215776
+    },
+    {
+      "locale": "qps-Ploc",
+      "domain": "cache",
+      "source": "catalogs/en-US/cache.json",
+      "inputHash": "6bb43c609e342bda36b09173fca719482d46b5ec656e9943184213c13f556030",
+      "generatedFrom": "en-US",
+      "activeKeys": 67,
+      "compiledHash": "b796e1da696ee1e460f2c8c42626aa5a7f2cb8a23eb3fdaf30e607a3f1be3a92",
+      "bytes": 6944
+    },
+    {
+      "locale": "qps-Ploc",
+      "domain": "configsync",
+      "source": "catalogs/en-US/configsync.json",
+      "inputHash": "ad1391a391e6bce9bba55bd1d03842682ea40cfbe4c85966e618577516f6b9e9",
+      "generatedFrom": "en-US",
+      "activeKeys": 68,
+      "compiledHash": "b2338489100ac08ca56994d5b4c8a6e52b1988311f3b3e93725f9f1153ac73dd",
+      "bytes": 24698
+    },
+    {
+      "locale": "qps-Ploc",
+      "domain": "download",
+      "source": "catalogs/en-US/download.json",
+      "inputHash": "b4025a99b3b6219e00bbe175a528696057efe708583484430eb72b5e48c82e0c",
+      "generatedFrom": "en-US",
+      "activeKeys": 161,
+      "compiledHash": "60cde98181808ed97c0e16659ddf4b3a116015822960c1783cda313c94f29852",
+      "bytes": 24833
+    },
+    {
+      "locale": "qps-Ploc",
+      "domain": "exceptions",
+      "source": "catalogs/en-US/exceptions.json",
+      "inputHash": "27f374a10d12ca428556a6bee4dd7668da4d26fdf7423c6d6e5ca633bf9baad5",
+      "generatedFrom": "en-US",
+      "activeKeys": 174,
+      "compiledHash": "3263fc9aa85a69cac0575c150537484da4cdf9ed9b8083b78c4963a2e26bc699",
+      "bytes": 61610
+    },
+    {
+      "locale": "qps-Ploc",
+      "domain": "host",
+      "source": "catalogs/en-US/host.json",
+      "inputHash": "7c0ca56ced4f4f3aef068258e72c47a1df396f845094d78e0d288e937abde012",
+      "generatedFrom": "en-US",
+      "activeKeys": 1349,
+      "compiledHash": "f5a10ddd0a1805e5519b9b1b5facd11f962618b604143aa027b348045f00bcb1",
+      "bytes": 419267
+    },
+    {
+      "locale": "qps-Ploc",
+      "domain": "notification",
+      "source": "catalogs/en-US/notification.json",
+      "inputHash": "cec894fd969031e0ef7fc6410f0e95ce76b637d6b9d88ff583f1278bc018b029",
+      "generatedFrom": "en-US",
+      "activeKeys": 9,
+      "compiledHash": "3e8bf6d3ae582ad16937200d4f1650b5d0d8fdca09ffb45d6fcbc641af6c4253",
+      "bytes": 3485
+    },
+    {
+      "locale": "qps-Ploc",
+      "domain": "parser",
+      "source": "catalogs/en-US/parser.json",
+      "inputHash": "62bb235d2dd1d388a4063b45652ca67bd6e13e86c02b525827618df2cd9e520e",
+      "generatedFrom": "en-US",
+      "activeKeys": 13,
+      "compiledHash": "47b9d1efca829635320ff676892290a9ac40ecc5c515b2eccb71d3b468e02da6",
+      "bytes": 1598
+    },
+    {
+      "locale": "qps-Ploc",
+      "domain": "pool",
+      "source": "catalogs/en-US/pool.json",
+      "inputHash": "2368cd2267304ac482c1fa292bf379edaf838d3a0528001a5d6143bedce61e6a",
+      "generatedFrom": "en-US",
+      "activeKeys": 344,
+      "compiledHash": "760e5727cae0fca84c06c113df77c0dd42f20e7d57bf4580eeb1ef0e86d06da8",
+      "bytes": 73238
+    },
+    {
+      "locale": "qps-Ploc",
+      "domain": "remediation",
+      "source": "catalogs/en-US/remediation.json",
+      "inputHash": "0fcfe9c670cc6b2030a88e4c0530af4145d12156ff90db7fd34604aebd5c5e35",
+      "generatedFrom": "en-US",
+      "activeKeys": 200,
+      "compiledHash": "a48d291c9ae0f26b34e451ce7dc8e126642ec1d90859edd823ade63f071ca1b3",
+      "bytes": 72722
+    },
+    {
+      "locale": "qps-Ploc",
+      "domain": "runner",
+      "source": "catalogs/en-US/runner.json",
+      "inputHash": "32e3e4651d014b85dd3e334ae3db0ac58a9b66e7471d7b0afa9def65dc8b79e4",
+      "generatedFrom": "en-US",
+      "activeKeys": 3261,
+      "compiledHash": "a821189e44160d59ba24a809bf6f0ba7d917c3151b0903e4cf559bbb3938f2e9",
+      "bytes": 1066943
+    },
+    {
+      "locale": "qps-Ploc",
+      "domain": "stash",
+      "source": "catalogs/en-US/stash.json",
+      "inputHash": "0753f41df48d5cea590a43842d081e7a4dc57992133c05fe893103589cf0fee1",
+      "generatedFrom": "en-US",
+      "activeKeys": 140,
+      "compiledHash": "d50345804971de8cf4275ace77c6dfba42cb58d154a12d2542bd5ceed900260d",
+      "bytes": 17067
+    },
+    {
+      "locale": "qps-Ploc",
+      "domain": "status",
+      "source": "catalogs/en-US/status.json",
+      "inputHash": "cd2ea7be8b0300f6de4a224b23c3344b16da3552bb902cddc296cf0c5ed91f6b",
+      "generatedFrom": "en-US",
+      "activeKeys": 535,
+      "compiledHash": "4e6798e43290d614617a526f5592aecd18f9dec224fc889fffcab769ecbe29a5",
+      "bytes": 105067
+    },
+    {
+      "locale": "qps-Plocm",
+      "domain": "aggregator",
+      "source": "catalogs/en-US/aggregator.json",
+      "inputHash": "afc0c30bfb81999a74ec555653697c215d3fbd574d95e28cee1b5e5f1e9e89d6",
+      "generatedFrom": "en-US",
+      "activeKeys": 124,
+      "compiledHash": "9fc3b7ea4944041131c10c2f7259466f0727d058a9756d2d4b0592257986bac1",
+      "bytes": 32201
+    },
+    {
+      "locale": "qps-Plocm",
+      "domain": "auth",
+      "source": "catalogs/en-US/auth.json",
+      "inputHash": "2ffe3d3cb553f16e1f799c6dbfa8b27ad3578fe82b5e5f763fcb2be165975980",
+      "generatedFrom": "en-US",
+      "activeKeys": 25,
+      "compiledHash": "01d9ba01ad0270745ee3387dad5423e226f2ec6276586c092cdbe7cda3a790a4",
+      "bytes": 5226
+    },
+    {
+      "locale": "qps-Plocm",
+      "domain": "automation",
+      "source": "catalogs/en-US/automation.json",
+      "inputHash": "6b4c590ddd02b5aff0cf28d6138e3160a419a5f96208606bc7ff0d6ddb239889",
+      "generatedFrom": "en-US",
+      "activeKeys": 757,
+      "compiledHash": "2406b910450d06d4d3c6bc0d1b884080a37321605cb0fda4c442b524cdc7f55b",
+      "bytes": 221117
+    },
+    {
+      "locale": "qps-Plocm",
+      "domain": "cache",
+      "source": "catalogs/en-US/cache.json",
+      "inputHash": "6bb43c609e342bda36b09173fca719482d46b5ec656e9943184213c13f556030",
+      "generatedFrom": "en-US",
+      "activeKeys": 67,
+      "compiledHash": "399b14b05286beb214d963e1c03c636564546fccd94d9cf600517e57167bc4f6",
+      "bytes": 7413
+    },
+    {
+      "locale": "qps-Plocm",
+      "domain": "configsync",
+      "source": "catalogs/en-US/configsync.json",
+      "inputHash": "ad1391a391e6bce9bba55bd1d03842682ea40cfbe4c85966e618577516f6b9e9",
+      "generatedFrom": "en-US",
+      "activeKeys": 68,
+      "compiledHash": "2e0544f7e60da4462da03a25d25e4e6f61944da0bcb197107301d7447a67935b",
+      "bytes": 25195
+    },
+    {
+      "locale": "qps-Plocm",
+      "domain": "download",
+      "source": "catalogs/en-US/download.json",
+      "inputHash": "b4025a99b3b6219e00bbe175a528696057efe708583484430eb72b5e48c82e0c",
+      "generatedFrom": "en-US",
+      "activeKeys": 161,
+      "compiledHash": "71a7ff297055c547ae76df7e19e4b09c3f35c350c0f18cdac5f07bb830b58a39",
+      "bytes": 25981
+    },
+    {
+      "locale": "qps-Plocm",
+      "domain": "exceptions",
+      "source": "catalogs/en-US/exceptions.json",
+      "inputHash": "27f374a10d12ca428556a6bee4dd7668da4d26fdf7423c6d6e5ca633bf9baad5",
+      "generatedFrom": "en-US",
+      "activeKeys": 174,
+      "compiledHash": "536bf4230b323ddc7b5db34b457465f1709b35fdedb1a2151114a6b0479aa31a",
+      "bytes": 62828
+    },
+    {
+      "locale": "qps-Plocm",
+      "domain": "host",
+      "source": "catalogs/en-US/host.json",
+      "inputHash": "7c0ca56ced4f4f3aef068258e72c47a1df396f845094d78e0d288e937abde012",
+      "generatedFrom": "en-US",
+      "activeKeys": 1349,
+      "compiledHash": "1d1fd68db9b044c4ea45ab947d419acfe70646dd2031b6450097b08f89073d8c",
+      "bytes": 428710
+    },
+    {
+      "locale": "qps-Plocm",
+      "domain": "notification",
+      "source": "catalogs/en-US/notification.json",
+      "inputHash": "cec894fd969031e0ef7fc6410f0e95ce76b637d6b9d88ff583f1278bc018b029",
+      "generatedFrom": "en-US",
+      "activeKeys": 9,
+      "compiledHash": "66e00a8e6ac9ef330cca0bdeed8f10cc9f8348ed029fbdf4701671bc893f4cc6",
+      "bytes": 3548
+    },
+    {
+      "locale": "qps-Plocm",
+      "domain": "parser",
+      "source": "catalogs/en-US/parser.json",
+      "inputHash": "62bb235d2dd1d388a4063b45652ca67bd6e13e86c02b525827618df2cd9e520e",
+      "generatedFrom": "en-US",
+      "activeKeys": 13,
+      "compiledHash": "1e2b6c328c34b5da73935b086abffc1c954c0d510d711041a953f9955328e4e1",
+      "bytes": 1696
+    },
+    {
+      "locale": "qps-Plocm",
+      "domain": "pool",
+      "source": "catalogs/en-US/pool.json",
+      "inputHash": "2368cd2267304ac482c1fa292bf379edaf838d3a0528001a5d6143bedce61e6a",
+      "generatedFrom": "en-US",
+      "activeKeys": 344,
+      "compiledHash": "16eca076ad773cd5365012c2caefc24e8e4b746a8de041125f18dec76b2cdd34",
+      "bytes": 75758
+    },
+    {
+      "locale": "qps-Plocm",
+      "domain": "remediation",
+      "source": "catalogs/en-US/remediation.json",
+      "inputHash": "0fcfe9c670cc6b2030a88e4c0530af4145d12156ff90db7fd34604aebd5c5e35",
+      "generatedFrom": "en-US",
+      "activeKeys": 200,
+      "compiledHash": "bc5991499d101efc54df5545bac1696086752d7e0a4f34035d58e5d163b4ecc3",
+      "bytes": 74122
+    },
+    {
+      "locale": "qps-Plocm",
+      "domain": "runner",
+      "source": "catalogs/en-US/runner.json",
+      "inputHash": "32e3e4651d014b85dd3e334ae3db0ac58a9b66e7471d7b0afa9def65dc8b79e4",
+      "generatedFrom": "en-US",
+      "activeKeys": 3261,
+      "compiledHash": "4f71d8d1d6d57e7b0fa7e8316286c4a9bd4839b88a95d257d9a46cd116e22dd5",
+      "bytes": 1089784
+    },
+    {
+      "locale": "qps-Plocm",
+      "domain": "stash",
+      "source": "catalogs/en-US/stash.json",
+      "inputHash": "0753f41df48d5cea590a43842d081e7a4dc57992133c05fe893103589cf0fee1",
+      "generatedFrom": "en-US",
+      "activeKeys": 140,
+      "compiledHash": "9497b014bfce1a21592d200439252daaebe4ad12af39dc00d387ad159a939f98",
+      "bytes": 18061
+    },
+    {
+      "locale": "qps-Plocm",
+      "domain": "status",
+      "source": "catalogs/en-US/status.json",
+      "inputHash": "cd2ea7be8b0300f6de4a224b23c3344b16da3552bb902cddc296cf0c5ed91f6b",
+      "generatedFrom": "en-US",
+      "activeKeys": 535,
+      "compiledHash": "2c892e2e989261f1b615c97f9eca2a820b3c0c0e240f6fd7ce0c8e110e2df036",
+      "bytes": 109148
+    },
+    {
+      "locale": "zh-CN",
+      "domain": "aggregator",
+      "source": "catalogs/zh-CN/aggregator.json",
+      "inputHash": "261568b7e785faa59cd49ae5c1a3fb4a6c08fe6bb6777f59d4cd253d379a7e94",
+      "generatedFrom": null,
+      "activeKeys": 124,
+      "compiledHash": "e281a221cecf0846b335ecfc662dcd19e505e2b43db0560911f22924ff97f74f",
+      "bytes": 22761
+    },
+    {
+      "locale": "zh-CN",
+      "domain": "auth",
+      "source": "catalogs/zh-CN/auth.json",
+      "inputHash": "2e822dd85229f7cd84419082294d248fb58b95ec07064280f9e16a3c02581beb",
+      "generatedFrom": null,
+      "activeKeys": 25,
+      "compiledHash": "f5a6c45b45f47ceced9c40f016df7fa3f0704daf4c13b4f4890de96ed6e95ece",
+      "bytes": 2899
+    },
+    {
+      "locale": "zh-CN",
+      "domain": "automation",
+      "source": "catalogs/zh-CN/automation.json",
+      "inputHash": "5a4bc98b6a7792e2ea0842ccbea08238bc2ff9bfa55f10b07530a2216c9b07fb",
+      "generatedFrom": null,
+      "activeKeys": 757,
+      "compiledHash": "677e2bfb206920836b63ccc3a798a0d6282a7605a696f8dafd29333189edeaf1",
+      "bytes": 155209
+    },
+    {
+      "locale": "zh-CN",
+      "domain": "cache",
+      "source": "catalogs/zh-CN/cache.json",
+      "inputHash": "bbc1fd290f1911bbe20b828824ba84fe81480c5b55e8ba47ac69593cac2a54b6",
+      "generatedFrom": null,
+      "activeKeys": 67,
+      "compiledHash": "cdec28b9dceab2aa128cfdf591287ccc2088dc5c086ce860813aa2a28695c144",
+      "bytes": 4832
+    },
+    {
+      "locale": "zh-CN",
+      "domain": "configsync",
+      "source": "catalogs/zh-CN/configsync.json",
+      "inputHash": "c65dc647cd1c9d51e098382a896708e840dd5ee961cc080ce676f5e7cad40107",
+      "generatedFrom": null,
+      "activeKeys": 68,
+      "compiledHash": "0f7772a5c2632e2007a83554db3868af6e79d215b5bd7e20442de0b6a7b54e14",
+      "bytes": 17597
+    },
+    {
+      "locale": "zh-CN",
+      "domain": "download",
+      "source": "catalogs/zh-CN/download.json",
+      "inputHash": "43557c03896ba1e961f0112e1fad2f218abcdc30ca3c19f442d53b18695e4964",
+      "generatedFrom": null,
+      "activeKeys": 161,
+      "compiledHash": "953517e65dd5c86a9c46c159d767a7735b5b9644245263dadbb19b6ecaaab5d1",
+      "bytes": 18008
+    },
+    {
+      "locale": "zh-CN",
+      "domain": "exceptions",
+      "source": "catalogs/zh-CN/exceptions.json",
+      "inputHash": "6db16cefeeda6fc08fd369ca76b109a38260a8644e067993bdd219021505b3b7",
+      "generatedFrom": null,
+      "activeKeys": 174,
+      "compiledHash": "37180fde91a9e47a3130595d1f538e3c0590989346aa5c87d3499c6a693f83d1",
+      "bytes": 45239
+    },
+    {
+      "locale": "zh-CN",
+      "domain": "host",
+      "source": "catalogs/zh-CN/host.json",
+      "inputHash": "5c3f48b3f1b7c27896c5dd1405e219a4fcf67c418a2b96e79366c5aaafc00cf5",
+      "generatedFrom": null,
+      "activeKeys": 1349,
+      "compiledHash": "c4a57f5d71a5ef281da3806529fe8506aeca37e4f1b67d61b8f6e4769a075f8b",
+      "bytes": 296466
+    },
+    {
+      "locale": "zh-CN",
+      "domain": "notification",
+      "source": "catalogs/zh-CN/notification.json",
+      "inputHash": "93febb6323f35dca149163d6fe812268cd9363e1752fb220e438d0a2ead060fe",
+      "generatedFrom": null,
+      "activeKeys": 9,
+      "compiledHash": "76c9aa081b207173086255ebbc16d20335a07a236aafbebdd8332a25d9bc8143",
+      "bytes": 2889
+    },
+    {
+      "locale": "zh-CN",
+      "domain": "parser",
+      "source": "catalogs/zh-CN/parser.json",
+      "inputHash": "b2f7aaebdcb938da1455791f067aee5c603a783c7cba3ef3afcc9377f2666108",
+      "generatedFrom": null,
+      "activeKeys": 13,
+      "compiledHash": "ad9f6c0a593ab892bca121607377026a07d4d77b0dbc76b98b8d0abcc40752b5",
+      "bytes": 1020
+    },
+    {
+      "locale": "zh-CN",
+      "domain": "pool",
+      "source": "catalogs/zh-CN/pool.json",
+      "inputHash": "e05d1259371848565c75c89219b88ecbdbaadcb1c1b4f2a775cbc3e6484c600e",
+      "generatedFrom": null,
+      "activeKeys": 344,
+      "compiledHash": "9a7a1df7dae541223a8e9a0c50ae825607cc0184a10edf0b0fd43e7dccfb95da",
+      "bytes": 50207
+    },
+    {
+      "locale": "zh-CN",
+      "domain": "remediation",
+      "source": "catalogs/zh-CN/remediation.json",
+      "inputHash": "b7fa877db42be766c52e70029d03812643d338a270a59d8121a081f766f36439",
+      "generatedFrom": null,
+      "activeKeys": 200,
+      "compiledHash": "63c9c58bbd958e0025376f42b5cc0ab9de690b4f4f3d34501221b8e10db49e52",
+      "bytes": 43360
+    },
+    {
+      "locale": "zh-CN",
+      "domain": "runner",
+      "source": "catalogs/zh-CN/runner.json",
+      "inputHash": "5f1e7eb85aeb7711bd95379ccb61fbd4e69a0556d1ef55475631d8e791e21768",
+      "generatedFrom": null,
+      "activeKeys": 3261,
+      "compiledHash": "fef1969a9369bc96b916aaa26b02d0cb81d759e87143f5a8556366f174c0df8b",
+      "bytes": 761847
+    },
+    {
+      "locale": "zh-CN",
+      "domain": "stash",
+      "source": "catalogs/zh-CN/stash.json",
+      "inputHash": "687c593d141bd6ee47876dd5db7f22b792bdbd5458fd562965dbdca8873f58b6",
+      "generatedFrom": null,
+      "activeKeys": 140,
+      "compiledHash": "7dcaaf0750682a2ccdfc94c2426fc5f67d109d59f14fe6d1fd08b5f0a9b2e66f",
+      "bytes": 11734
+    },
+    {
+      "locale": "zh-CN",
+      "domain": "status",
+      "source": "catalogs/zh-CN/status.json",
+      "inputHash": "53428dad518743475bbb5303dcd77522935d70b76fb62127589d7ff49c8f1b70",
+      "generatedFrom": null,
+      "activeKeys": 535,
+      "compiledHash": "bc7e7183767978fe95def5281a9b102b5a21d326db675066b415a2e63f941f80",
+      "bytes": 74814
+    }
+  ]
+}

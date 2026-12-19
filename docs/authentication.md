@@ -40,7 +40,7 @@ unattended, and the threat model for the host vault.
 ## Google Cloud
 
 > **Note:** GCP deployment is planned and not yet available -- the
-> `global/resources/gcp/` resource templates do not ship yet. These steps
+> `framework/deployment/resources/gcp/` resource templates do not ship yet. These steps
 > prepare for it.
 
 - One-time initialization:
@@ -70,15 +70,15 @@ unattended, and the threat model for the host vault.
 
 The steps above are what an operator types once per session. The
 component-push pipeline in
-[`automation/Yuruna.Component.psm1`](../automation/Yuruna.Component.psm1)
+[`framework/automation/Yuruna.Component.psm1`](../framework/automation/Yuruna.Component.psm1)
 does the equivalent unattended: log into the target container
 registry before pushing the built image. Supported registries
 (Azure ACR, AWS ECR, Google Artifact Registry, Docker Hub, generic
 Docker login) each use a different CLI and credential model. The
 dispatcher in
-[`automation/Yuruna.Component.Registry.psm1`](../automation/Yuruna.Component.Registry.psm1)
+[`framework/automation/Yuruna.Component.Registry.psm1`](../framework/automation/Yuruna.Component.Registry.psm1)
 asks the credential-provider registry in
-[`automation/Yuruna.CredentialProvider.psm1`](../automation/Yuruna.CredentialProvider.psm1)
+[`framework/automation/Yuruna.CredentialProvider.psm1`](../framework/automation/Yuruna.CredentialProvider.psm1)
 "what is the login command for `<host>`?" and pipes the answer
 through the same `Invoke-ComponentCommand` wrapper that handles
 build / tag / push, so the `registryLogin` phase shares
@@ -95,19 +95,19 @@ changes.
 
 ### Layering
 
-Both `Yuruna.Component` and the credential-provider registry live in
-`automation/`: the registry (the `$global:YurunaCredentialProviders`
-anchor, `Register-CredentialProvider`, `Get-CredentialProvider`, and the
-five built-in provider registrations) is in
-[`automation/Yuruna.CredentialProvider.psm1`](../automation/Yuruna.CredentialProvider.psm1),
-so the runtime component-push pipeline never imports from `test/`:
-there is no `automation/ -> test/` import edge. The test-only helpers
+`framework/automation/` contains `Yuruna.Component` and the registry for credential
+providers.
+[`framework/automation/Yuruna.CredentialProvider.psm1`](../framework/automation/Yuruna.CredentialProvider.psm1)
+defines `$global:YurunaCredentialProviders`, `Register-CredentialProvider` and
+`Get-CredentialProvider`. It registers the five built-in providers. Thus, the
+component pipeline can push components without imports from `framework/runner/`. The
+test-only helpers
 (`Get-CredentialProviderMatrix`, `Repair-Credential`,
 `Clear-CredentialProvider`) stay in
-[`test/modules/Test.CredentialProvider.psm1`](../test/modules/Test.CredentialProvider.psm1),
+[`framework/runner/modules/Test.CredentialProvider.psm1`](../framework/runner/modules/Test.CredentialProvider.psm1),
 which imports the automation module `-Global` and re-exposes
 `Register`/`Get` to test callers. The bridge file
-[`automation/Yuruna.Component.Registry.psm1`](../automation/Yuruna.Component.Registry.psm1)
+[`framework/automation/Yuruna.Component.Registry.psm1`](../framework/automation/Yuruna.Component.Registry.psm1)
 concentrates the dispatch in one place.
 
 <a id="427ac634-0008"></a>
@@ -181,7 +181,7 @@ provider-supplied credentials.
 2. Implement both scriptblocks (self-heal `Authenticator` and batch
    `LoginCommand`); return `[bool]` and `[string]` respectively.
 3. Call `Register-CredentialProvider` at the bottom of
-   [`Yuruna.CredentialProvider`](../automation/Yuruna.CredentialProvider.psm1)
+   [`Yuruna.CredentialProvider`](../framework/automation/Yuruna.CredentialProvider.psm1)
    in registration order -- more specific patterns first.
 4. The push pipeline picks up the new provider on the next outer
    restart.
@@ -232,7 +232,7 @@ comments remain intact.
 
 What never lands in it: cloud-provider credentials (`aws configure` /
 `az login` / `gcloud auth ...` keep their own files, see sections
-above) and SSH host keys (those live under `test/status/ssh/`).
+above) and SSH host keys (those live under `data/ssh/`).
 
 Trust boundary:
 
@@ -240,7 +240,7 @@ Trust boundary:
 |-------|-----------|----------------------------|
 | File system | Active vault files and previous versions are gitignored and owner-only. The host service denies access to both locations. | An attacker with file system read access is already on the operator's machine, with equivalent or greater capability. |
 | Process | Normal reads and writes use the vault lock. Writers replace the file atomically. Read-only previews read the current atomic snapshot. | Concurrent cycles cannot corrupt the file; not a confidentiality control. |
-| Audit | Normal reads / writes / rotations append one JSON line to `test/status/extension/authentication/events.log`. Read-only previews write no audit event. Passwords never appear in the log. | Tampering detection, not encryption. |
+| Audit | Normal reads / writes / rotations append one JSON line to `data/extension/authentication/events.log`. Read-only previews write no audit event. Passwords never appear in the log. | Tampering detection, not encryption. |
 
 Service-builder previews use the selected provider's optional
 `Get-Password -ReadOnly` capability. The default provider reads existing
@@ -264,7 +264,7 @@ backed by DPAPI / system keyring / a real secret manager. Today's
 `default` extension is intentionally minimal.
 
 Implementation:
-[`test/extension/authentication/default.psm1`](../test/extension/authentication/default.psm1)
+[`framework/runner/extension/authentication/default.psm1`](../framework/runner/extension/authentication/default.psm1)
 (its header comment carries a one-line pointer back to this section).
 
 ---
@@ -300,6 +300,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

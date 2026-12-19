@@ -16,13 +16,13 @@ Windows and Ubuntu leave test-host settings (display sleep / screen lock) to
 the operator. The macOS installer applies its host settings automatically with
 `-SkipPoolStorage`; privacy grants and storage setup still need operator action.
 Run [Invoke-YurunaSetup.ps1](Invoke-YurunaSetup.ps1) after install -- see **Guided setup** below -- or, for
-the host settings alone, `host/<platform>/Enable-TestAutomation.ps1`.
+the host settings alone, `framework/host/<platform>/Enable-TestAutomation.ps1`.
 
 | Host | Installer | Setup notes |
 |------|-----------|-------------|
-| macOS UTM | [macos.utm.sh](macos.utm.sh) | [macOS UTM ...](../host/macos.utm/README.md) |
-| Windows Hyper-V | [Install-YurunaHyperVHost.ps1](Install-YurunaHyperVHost.ps1) | [Windows Hyper-V ...](../host/windows.hyper-v/README.md) |
-| Ubuntu KVM/libvirt | [ubuntu.kvm.sh](ubuntu.kvm.sh) | [Ubuntu KVM/libvirt ...](../host/ubuntu.kvm/README.md) |
+| macOS UTM | [macos.utm.sh](macos.utm.sh) | [macOS UTM ...](../framework/host/macos.utm/README.md) |
+| Windows Hyper-V | [Install-YurunaHyperVHost.ps1](Install-YurunaHyperVHost.ps1) | [Windows Hyper-V ...](../framework/host/windows.hyper-v/README.md) |
+| Ubuntu KVM/libvirt | [ubuntu.kvm.sh](ubuntu.kvm.sh) | [Ubuntu KVM/libvirt ...](../framework/host/ubuntu.kvm/README.md) |
 
 <a id="420f54a5-0002"></a>
 
@@ -92,24 +92,27 @@ Required NAS answers must be present in the answer file or existing config.
 Without `-AnswerFile`, redirected or captured input or output stops the run
 when a question cannot reach an operator, rather than selecting an unseen default.
 
-Setup orchestrates the repository's existing configuration scripts. Storage is
-configured **before** the service guests on standalone hosts and Syzygy hosts,
-because the stash service exits 1 without it and the caching proxy bakes
-storage into its guest seed at build time.
+Setup runs the configuration scripts in the repository.
+On standalone hosts and Syzygy hosts, setup prepares storage **before**
+it starts the service VMs. Without storage, the stash service stops
+with exit code 1. The caching proxy uses the storage configuration
+when it makes the guest seed.
 
-Re-running is safe: each step detects what is already true and skips it, so a run
-interrupted halfway is resumed by running it again. On Windows the whole run
-elevates once, up front. A guided run ends by writing the answer file it used, so
-the next machine can be set up the same way.
+If setup stops before the last step, run the command again.
+Setup skips the steps that it completed.
+On Windows, setup gets administrator permissions at the start.
+At the end of a guided run, setup saves the answers in a file.
+You can use this file to configure the next host.
 
-Every run -- previews included -- is recorded in
-`test/status/log/setup.<yyyy.MM.dd.HH.mm>.log`: each question, the answer taken
-and whether anyone chose it, each step and its outcome, each child script's
-command line and exit code, and the closing report. The setup names the file at
-start and at end. Child output is captured in per-script logs and folded into
-the run log; child stdin is closed and PowerShell runs noninteractively. The
-questions and credential prompts therefore happen before those scripts start.
-On Windows the elevated relaunch continues the same file.
+Setup records each run, including previews, in `data/log/setup.<yyyy.MM.dd.HH.mm>.log`. It
+shows the file name at the start and end of the run. For each question, the log shows the
+answer and identifies automatic and manual selections. It includes each step and result,
+the command line and exit code for each child script, and the final report.
+
+Setup saves the output of each child script in a separate log and includes it in the main
+log. Child scripts have closed standard input, and PowerShell runs in noninteractive mode.
+Thus, setup asks all questions and requests credentials before the scripts start. On
+Windows, the process with administrator permissions continues to use the same log.
 
 The log gets all of that whatever `-LogLevel` says -- the level decides how much
 also reaches the terminal, and how much the child scripts say there. It is the
@@ -125,14 +128,14 @@ For what a lab is and how hosts join one, see [docs/lab-operator.md](../docs/lab
 
 ### Putting a machine back
 
-[test/lab/Disable-TestAutomation.ps1](../test/lab/Disable-TestAutomation.ps1) restores the
+[operate/lab/Disable-TestAutomation.ps1](../operate/lab/Disable-TestAutomation.ps1) restores the
 host settings `Enable-TestAutomation` changed, from the capture Enable wrote
 before it changed anything:
 
 ```
-pwsh test/lab/Disable-TestAutomation.ps1 -WhatIf        # show what would be restored
-pwsh test/lab/Disable-TestAutomation.ps1
-pwsh test/lab/Disable-TestAutomation.ps1 -StopServices  # also stop the service VMs
+pwsh operate/lab/Disable-TestAutomation.ps1 -WhatIf        # show what would be restored
+pwsh operate/lab/Disable-TestAutomation.ps1
+pwsh operate/lab/Disable-TestAutomation.ps1 -StopServices  # also stop the service VMs
 ```
 
 It reverses settings only. Packages, PSGallery modules, macOS TCC grants, the
@@ -343,7 +346,7 @@ one statement, so a failed check stops it even when the console runs pasted
 lines one at a time:
 
 ```
-& { $ErrorActionPreference='Stop'; $base='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.14'; $t=Join-Path $env:TEMP ('yuruna-install-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $t|Out-Null
+& { $ErrorActionPreference='Stop'; $base='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.18'; $t=Join-Path $env:TEMP ('yuruna-install-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $t|Out-Null
 'install/Install-YurunaHyperVHost.ps1','install/install.sha256','install/install.sha256.sig','install/keys/yuruna-release-signing.pub.xml'|%{ irm "$base/$_" -OutFile (Join-Path $t (Split-Path $_ -Leaf)) }
 $k=New-Object System.Security.Cryptography.RSACryptoServiceProvider; $k.FromXmlString((Get-Content "$t\yuruna-release-signing.pub.xml" -Raw))
 if(-not $k.VerifyData([IO.File]::ReadAllBytes("$t\install.sha256"),'SHA256',[IO.File]::ReadAllBytes("$t\install.sha256.sig"))){throw 'SIGNATURE INVALID -- do not run'}
@@ -355,7 +358,7 @@ $ErrorActionPreference='Continue'; & "$t\Install-YurunaHyperVHost.ps1" }
 `S=install/ubuntu.kvm.sh` in the first line:
 
 ```
-BASE='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.14'; S=install/macos.utm.sh
+BASE='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.18'; S=install/macos.utm.sh
 t=$(mktemp -d); for f in "$S" install/install.sha256 install/install.sha256.sig install/keys/yuruna-release-signing.pub.pem; do curl -fsSL "$BASE/$f" -o "$t/$(basename "$f")" || { echo "DOWNLOAD FAILED: $f -- do not run"; exit 1; }; done
 openssl dgst -sha256 -verify "$t/yuruna-release-signing.pub.pem" -signature "$t/install.sha256.sig" "$t/install.sha256" || { echo 'SIGNATURE INVALID -- do not run'; exit 1; }
 got=$(openssl dgst -sha256 -r "$t/$(basename "$S")" | cut -d' ' -f1); want=$(awk -v p="$S" 'NF == 2 && $2 == p { print $1; n++ } END { if (n != 1) exit 1 }' "$t/install.sha256") || want=''
@@ -363,7 +366,7 @@ printf '%s\n' "$got" | grep -Eqx '[0-9a-f]{64}' && [ "$got" = "$want" ] || { ech
 bash "$t/$(basename "$S")"
 ```
 
-The detached signature is produced at release time by `tools/Update-YurunaReleaseManifest.ps1`.
+The detached signature is produced at release time by `framework/tools/Update-YurunaReleaseManifest.ps1`.
 
 Each link in the table above goes to the per-host README with post-install
 steps (group membership, screensaver settings, TCC grants, etc.).
@@ -372,13 +375,11 @@ steps (group membership, screensaver settings, TCC grants, etc.).
 
 ## Repair an installed macOS host
 
-`macos.utm.sh --repair` installs nothing. It hands off to the host-repair
-entry script of the checkout already on the machine,
-`test/lab/Invoke-HostRepair.ps1`, which probes the hypervisor and repairs what
-it can within a bounded budget. Verifying the installer's signature
-authenticates only this dispatcher, not the checkout and modules it then runs,
-so this is not a way to repair a checkout you do not trust -- reinstall for
-that.
+`macos.utm.sh --repair` does not install software. It runs
+`operate/lab/Invoke-HostRepair.ps1` from the local checkout. This script tests the
+hypervisor and tries repairs with a time limit. The installer signature authenticates only
+the script that starts the repair. It does not authenticate the checkout or its modules.
+If you do not trust the checkout, install Yuruna again.
 
 Both signals are required: the `--repair` argument and `YURUNA_REPAIR=1`.
 Either one alone refuses and changes nothing, so a leftover variable cannot turn
@@ -392,7 +393,7 @@ slot that `bash -c` gives its script text, so `--repair` arrives as an
 argument:
 
 ```
-YURUNA_REPAIR=1 /bin/bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.14/install/macos.utm.sh')" _ --repair
+YURUNA_REPAIR=1 /bin/bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.18/install/macos.utm.sh')" _ --repair
 ```
 
 Verified form: run the **macOS UTM / Ubuntu KVM** block under **Verified
@@ -417,7 +418,7 @@ repair would do without changing anything, run the entry script from the
 checkout root:
 
 ```
-pwsh -NoProfile -File test/lab/Invoke-HostRepair.ps1 -WhatIf
+pwsh -NoProfile -File operate/lab/Invoke-HostRepair.ps1 -WhatIf
 ```
 
 The dispatcher is macOS-only; on the other hosts, run the entry script directly.
@@ -445,6 +446,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.14
+Last review: 2026.12.18
 
 Back to [Yuruna](../README.md)

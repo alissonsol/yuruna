@@ -1,0 +1,831 @@
+{
+  "schema": "yuruna.catalog/v1",
+  "domain": "remediation",
+  "locale": "he-IL",
+  "messages": {
+    "remediation.image_timeout": {
+      "sourceHash": "9f47260bf83c8d7cf3c8ef946352a940cdca2412c67c495cd2a38c4e6f8a3b3f",
+      "message": "המארח לא הצליח לקבל את התמונה לפני הפעלת האורח."
+    },
+    "remediation.image_timeout_action": {
+      "sourceHash": "dfef074d58b6358c76095f7a7e5440c32e38e76b359653b2fb39f6c11e4422d4",
+      "message": "יש לבדוק את סוכן ההורדה, את האחסון ואת התקדמות ההעברה. יש לנסות להוריד שוב את התמונה במחזור הבא."
+    },
+    "remediation.web_account_action": {
+      "sourceHash": "b6dd10e382db57cabb01bbaac5695e65b139f87b924a0e8f7d5171d1739d1d0b",
+      "origin": "machine",
+      "message": "צעד זה הפעיל דף: ⁦kind⁩ ו-⁦detail⁩ בשדה ⁦causeDetail.web⁩ של ⁦last_failure.json⁩ מציינים מה נכשל בדרך לדף"
+    },
+    "remediation.web_step_failed_rationale": {
+      "sourceHash": "75d42969c0a67dc6ef00654419af7bd1f4a9682053013b6aecc203c4e0990474",
+      "origin": "machine",
+      "message": "web_step_failed אצל {vmName}: צעד דף הסתיים לפי מה שהדף הציג (⁦kind⁩: {kind}; חיפוש: {target}; דף: {url}). הוא אינו חוזר ללא השגחה: יש לשנות קודם את הבדיקה או את האתר."
+    },
+    "remediation.web_step_failed_action_evidence": {
+      "sourceHash": "6d9f838f222ece772a4ca7c6bdc51e80c774f1eb314af70a1cd450d64aa02b4a",
+      "origin": "machine",
+      "message": "קראו את ⁦causeDetail.web⁩ בקובץ ⁦last_failure.json⁩: ⁦kind⁩ מציין איך הצעד הסתיים, ⁦locator⁩ מה חיפש, ⁦candidates⁩ מה הדף הציע, ⁦effect⁩ אם הקלט הגיע לדף"
+    },
+    "remediation.web_step_failed_action_repair": {
+      "sourceHash": "545296fdcad4326bf892b4269b78e231e0ee73090bc37292dddf4ba258990ced",
+      "origin": "machine",
+      "message": "תקנו את ⁦role⁩, ⁦name⁩, ⁦match⁩ או ⁦nth⁩ של הצעד, או המתינו קודם למצב שהוא צריך; עבור ⁦expectation⁩ ו-⁦navigation⁩ בדקו את האתר; עבור ⁦unsupported⁩ ו-⁦page_lost⁩ הסירו מהזרימה את תיבת הדו-שיח, החלון החדש או הקריסה"
+    },
+    "remediation.web_step_failed_action_rerun": {
+      "sourceHash": "3ea5de27d75b95246326da2e28432eca92b0c5aa67287d53cc604051c84443b0",
+      "origin": "machine",
+      "message": "אם הערך של ⁦effect⁩ הוא ⁦applied⁩ או ⁦uncertain⁩, שחזרו מצב ידוע של האורח לפני החזרה על הרצף. לאחר השינוי חזרו על הרצף בעזרת ⁦operate/Debug-TestSequence.ps1⁩."
+    },
+    "remediation.guest_display_stalled_rationale": {
+      "sourceHash": "35b21ac2fcf4a7b00950851c02f4dc90cb7ae74956c8482c3b441365a7a8acd9",
+      "message": "guest_display_stalled אצל {vmName}: מנהל ההתקן לתצוגה {driver} של האורח דיווח על {reports} חריגות זמן בהחלפת מסגרות בזמן שתצוגת המסוף הפסיקה להשתנות. ייתכן שהאורח עדיין פועל; תצוגה שאינה משתנה אינה ראיה לכך שהקרנל שלו נעצר."
+    },
+    "remediation.guest_display_stalled_action_evidence": {
+      "sourceHash": "497ccffedefbce81d637e5bf6c39fa06bb64ce5a01422f485189bb84ba16374d",
+      "message": "קראו את ⁦causeDetail.guestDisplayStallEnd⁩ ואת ⁦serial-console.log⁩ בתיקיית האורח; השוו את דיווחי חריגת הזמן של מנהל ההתקן לתצוגה לצילום המסך ולטקסט ה-OCR שנשמרו, ובדקו את גרסאות הקרנל ומנהל ההתקן לתצוגה של האורח אם התקיעה חוזרת"
+    },
+    "remediation.guest_display_stalled_action_restore": {
+      "sourceHash": "cabda538e5a12533f47d8e2a964161225ff4ff5185a103f420754ee03a9b7b94",
+      "message": "שחזרו תמונת מצב נקייה או אתחלו שוב את האורח לפני הפעלה חוזרת של הרצף; חזרה על ההמתנה באותה תצוגה תקועה לא תשחזר את המסגרות שלה. שמרו על מנגנון ההתאוששות הקיים והתחום בזמן של הכניסה, ובדקו כל שינוי סיסמה לפני ניסיון התאוששות ידני"
+    },
+    "remediation.operator_00fd2209b1a993b2": {
+      "sourceHash": "276ca1e736810e6959bfefe2342a5e9b5efcf85dc3ccf49ab6371c3f8fba9dd6",
+      "message": "בדקו את ⁦last_failure.json⁩ ידנית"
+    },
+    "remediation.operator_01b3c9512f168859": {
+      "sourceHash": "647e94e5215589caafe261c38986105ca6fe4198f7e88ccd4b2e776f7fe6de7d",
+      "message": "console_flooded ב-{vmName}: ההמתנה ניצלה את מלוא הזמן שהוקצב לה מול מסך שתוכנו לא השתנה במשך {staticSecs}s — טקסט רב שנגלל קודם לכן, ולא מסוף שעדיין מתמלא. אורח שאינו מדפיס דבר הוא אורח שממתין למשהו, והנחיה לקלט שהדפיס פעם אחת לפני תחילת ההמתנה הזאת הייתה נראית בדיוק כך."
+    },
+    "remediation.operator_03c7dac9d2e3c13f": {
+      "sourceHash": "00a790372dd4e49d10aef34ea08963a7f377af34cc9ba3f6347bb6245955f801",
+      "message": "אם הבעיה נמשכת, בדקו שמארח זה מפרסם את כתובתו בספריית המאגר ושהאורח יכול לגשת לספרייה זו"
+    },
+    "remediation.operator_092d2a9134cdc6f6": {
+      "sourceHash": "481f852414205ae3dfdb8c5155ec5f4d860cb6cc3a5384bba48988c9e6dee021",
+      "message": "lsof -sTCP:LISTEN לא החזיר מזהי תהליכים, אך lsof (בכל מצב) מצא את מזהי התהליכים {join}; הם נחשבים למחזיקי היציאה"
+    },
+    "remediation.operator_52e8af97f6901f58": {
+      "sourceHash": "248f6a4c0d8ed88a899608f449f08fe974292c83eefbf037f02bb85f4bbf0953",
+      "message": "הפקודה המוכנה מעולם לא רצה, ולכן הניסיון הבא לא יחזור על שום עבודה באורח"
+    },
+    "remediation.operator_b40349f16bf6efc1": {
+      "sourceHash": "bcbd18aa122a423a3afd99e266f64db344a6c436812bc66aff95b81834cfc368",
+      "message": "input_lost אצל {vmName}: הפקודה שהוקלדה מעולם לא נסגרה בתוך ה-shell של האורח, ולכן ה-payload לא הורץ, ואין שאלה לגבי מה שהיה אמור לבצע. האורח עדיין נגיש, והקלט שהוקלד הוא שנכשל, ולכן הרצה חוזרת של השלב בטוחה."
+    },
+    "remediation.operator_6072d4a9739b1fee": {
+      "sourceHash": "afc84ffb047f6a2404931d725fda5b7e98a6785b83c03d9e5644bf513b9b9782",
+      "message": "הרץ את השלב שוב: הוא יקליד את הפקודה מחדש מההתחלה על אותו אורח"
+    },
+    "remediation.operator_bb25c210fa3519d6": {
+      "sourceHash": "0a8618f79cd2a19280e3fccf4812326ab83b6cf721c7b216e136cd78539f2a04",
+      "message": "נסו שוב את בדיקת הרשת שנכשלה / ⁦Wait-SshReady⁩"
+    },
+    "remediation.operator_bb372789b3ee6502": {
+      "sourceHash": "0e9801af0a9079e9e4880be90768e27a9e6357daca08cc956d4b2caf38239a3e",
+      "message": "בדקו את שירות מנהל המכונות הווירטואליות במארח + שטח דיסק פנוי לאחסון המכונות הווירטואליות"
+    },
+    "remediation.operator_bcb561ae0b2d1afd": {
+      "sourceHash": "bbfdd684f8e8dbc8118c3e25fe88834787b5f52295049c865d5bfac5615441b6",
+      "message": "רק אז הריצו מחדש את הרצף מהשלב שנכשל"
+    },
+    "remediation.operator_be21fdfe4bad5cf0": {
+      "sourceHash": "9fd1b450348889ef699bd3da4267380344bfaa5121ba3a71a957599a51a50fba",
+      "message": "ודאו כי {lastFailurePath} מכיל JSON תקין"
+    },
+    "remediation.operator_bf89860e09f2c5b1": {
+      "sourceHash": "a7b08913d5a090b6d57472a769e8bb1a9a36dcee2a87b5e0b59430a0903db1d3",
+      "message": "אם תמונת המצב חסרה, צרו תמונת מצב בסיסית חדשה והריצו מחדש את הרצף"
+    },
+    "remediation.operator_c00ffc306428603b": {
+      "sourceHash": "82217b0a9b352d21255d407c05d6bf15c3cad7dd34ef27af065617ce5bd8f5f8",
+      "message": "נסו שוב לאחר המתנה קצרה -- בדרך כלל המארח נגיש שוב עד הניסיון הבא"
+    },
+    "remediation.operator_c0a439f9f4207624": {
+      "sourceHash": "12b11b7755bd36299e1027550c093e4c0016664f5a014cccc6dcadc63f09af15",
+      "message": "ודאו שהמארח מספק כל מנגנון עורפי שהתוכנית דורשת, ואז הריצו מחדש"
+    },
+    "remediation.operator_c706cfbe26bfe98c": {
+      "sourceHash": "9ff77d48e9e29ec20ef35b2cd7492096a6acf325e395c990d724df1ed9a28c95",
+      "message": "המטפל עבור '{failureClass}' החזיר תוצאה שאינה טבלת גיבוב."
+    },
+    "remediation.operator_cbaa17fc6a5150b0": {
+      "sourceHash": "4d9788a339ed1f290277eb68b4775380229eb46bf54a88b3d925f97b80bbd4a3",
+      "message": "אם ההצפה נובעת משינויי רשת תכופים בשלב ההתקנה, ודאו שהאורח מקבל בכלל הקצאת DHCP"
+    },
+    "remediation.operator_cc703ba747623c88": {
+      "sourceHash": "b0b62bb4a78ee67e5277cfc4349147da34a568c5e9ada80f9f928ddc3dafc876",
+      "message": "instrumentation_failure במכונה {vmName}: אירע כשל זמני ב־takeScreenshot / saveSystemDiagnostic. המצב הנצפה של המחזור לא הושפע; ניסיון חוזר מיידי אחד בדרך כלל פותר זאת."
+    },
+    "remediation.operator_ce4ee5bda91552ae": {
+      "sourceHash": "608b281a1278d4b93327acca6776c40835c910c4723da8c5b1363a51ba70b166",
+      "message": "בדקו את השדה innerFailureClass בקובץ ⁦last_failure.json⁩ לאיתור הגורם העמוק ביותר"
+    },
+    "remediation.operator_ce6ff8d514d5658f": {
+      "sourceHash": "b58c77e4b4bb7d64bbf833a0bc66a4b879e9ac6f487ac96189b70299a51a899d",
+      "message": "המתג החיצוני של המארח"
+    },
+    "remediation.operator_cf05b7bb4e5371b4": {
+      "sourceHash": "8b9ca6fda6fe638ef87f46f600163b4a56f01481fff1de360de39e314e3a517b",
+      "message": "lsof לא נמצא ב־PATH"
+    },
+    "remediation.operator_d009181b9af99707": {
+      "sourceHash": "8f1ec714a6bfeb63381790f9b3d575522f7c5b3a573f11c202b27ecd82490e81",
+      "message": "הסירו את כל המטפלים"
+    },
+    "remediation.operator_d16851977ec6a779": {
+      "sourceHash": "ab1a65cb6762f73d80b51f506e86dd82cfa8c3789cd3f573248f0b23e8fea8d9",
+      "message": "provisioning_failure במכונה {vmName}: מנהל המכונות הווירטואליות במארח לא הצליח להגדיר / לאתחל / להביא את המכונה הווירטואלית למצב פועל. לעיתים קרובות זהו כשל זמני (מחסור במשאבים מיד לאחר פירוק קודם, נתוני KVP⁦/IP⁩ שמתמלאים באיחור), והוא נפתר במחזור הבא לאחר המתנה."
+    },
+    "remediation.operator_d1f78e9ab1185fe5": {
+      "sourceHash": "064e1abad04edfce75cddf479d223f54f9bbf8d6e44c282bf14f5b54abc96ce1",
+      "message": "נסו שוב לאחר המתנה קצרה -- הכתובת מופיעה בדרך כלל ללא פעולה מצד המפעילים"
+    },
+    "remediation.operator_d2a8de7e95317e4a": {
+      "sourceHash": "b7a858ce402ddb8bee712cbb54d5de0b3833b0baa1e4f8e4f4834f2d7cafd08a",
+      "message": "  תחילה נוסתה השתלטות בהרשאות מוגברות, אך היא לא שחררה את היציאה: {detail}"
+    },
+    "remediation.operator_d58ebc3333e86c7f": {
+      "sourceHash": "6ef6f92c2a5d32298e89b8d96f72c1144447b5bb015391674647edee9af9a2c8",
+      "message": "retry_exhausted במכונה {vmName}: פקודת הניסיון החוזר כבר מיצתה את המכסה שלה. ניסיונות אוטומטיים נוספים רק ימשיכו להיכשל."
+    },
+    "remediation.operator_d7f954ed2c939cf9": {
+      "sourceHash": "fe17270e61c4f3f230dcd925f3eaa235c774276fd5298d29bc4fd9b8336bb508",
+      "message": "בדקו אם קיימים פיצול היסטוריה או שינויים מקומיים בעצי העבודה של מאגרי הקוד של התשתית + הפרויקט"
+    },
+    "remediation.operator_d9a4a3e89d4a670b": {
+      "sourceHash": "6087a32a3a36a831d0154aaba59f602192642f79c0d0f37a5e93eddeb4acbc98",
+      "message": "אם החיבור מחדש נכשל פעמיים, עברו אל operator_intervention_required"
+    },
+    "remediation.operator_daf1c9bf1f1bad50": {
+      "sourceHash": "f617b4b73a651ab2500540bee4ce33dd510e142d7f638a59cc791229020e4e06",
+      "message": "מחקו ארכיוני מחזורים ישנים בשיתוף תחת hosts/⁦<hostID>⁩⁦/cycles/⁩ -- אלו תיקיות שאינן ניתנות לשינוי, ולכן בטוח להסיר תיקיות שלמות",
+      "origin": "machine"
+    },
+    "remediation.operator_db0130b0bf3d4958": {
+      "sourceHash": "3aca9f4fcaff511e62bef75d8ae059bcec4e1399437ab2a53512d96a53a122a3",
+      "message": "המתינו, ואז הריצו מחדש את השלב שנכשל (סקריפטי ההתקנה של האורח אידמפוטנטיים)"
+    },
+    "remediation.operator_dcc4abf58182f0f3": {
+      "sourceHash": "e3124b9a27664992564a87002490985533119de9ea592d75c585bf61e569fa5f",
+      "message": "המטפל זרק חריגה: {message}"
+    },
+    "remediation.operator_dd019d34b72feafc": {
+      "sourceHash": "f38a69326717f54fda4e89fa1a39bbec741781f722cb328479c7099c0d96e872",
+      "message": "נסו שוב את המחזור; אם הכשל משתחזר באופן דטרמיניסטי, התייחסו אליו כ־operator_intervention_required"
+    },
+    "remediation.operator_e038808ca34827c4": {
+      "sourceHash": "127a2e5b5323997fa9688f820ea91070576c337f700094be6c5bb89907149b58",
+      "message": "הריצו מחדש את הרצף לאחר שהכספת במצב עקבי"
+    },
+    "remediation.operator_e058d7d3febce5c7": {
+      "sourceHash": "e50c5ef594aa8ebd136df28d223bfc9a9d9b77b182f3965de0195ed02b1c417c",
+      "message": "הריצו מחדש את הרצף מהשלב שנכשל רק לאחר שהאורח חוזר להתקדם"
+    },
+    "remediation.operator_e0d3c0a00e449780": {
+      "sourceHash": "1e9f4406705cae8f6b3e27b07af33bb74032ff71c75fa65f8645c595ba2210e4",
+      "message": "⁦last_failure.json⁩ פוענח לערך שאינו אובייקט ({gotType}); נדרש אובייקט JSON."
+    },
+    "remediation.operator_e12111b50564c2b8": {
+      "sourceHash": "141c60745b859844a23b43c728fdef0d82f7402b4d711a89c6cbfff8665185c7",
+      "origin": "machine",
+      "message": "יציאת שירות המארח {port} נמצאת בשימוש, אך מזהה התהליך שמחזיק בה אינו גלוי למשתמש זה."
+    },
+    "remediation.operator_e15a652575a58f85": {
+      "sourceHash": "36dc90f4c8e2fb6a5359f6ad2a725e8f1c69e88b94d48c9a0e5c4ceb6b744521",
+      "message": "הציגו את תמונות המצב של המכונה הווירטואלית (⁦Get-VMCheckpoint⁩ / virsh snapshot-list / utmctl)"
+    },
+    "remediation.operator_e24252c37930e352": {
+      "sourceHash": "c74fc0e1e9d98ef8e31c2940b781415b41260f6c0b965c6824b41341fb0a1c21",
+      "message": "הריצו מחדש את המחזור לאחר פתרון גורם השורש"
+    },
+    "remediation.operator_e344b12d616e0f0a": {
+      "sourceHash": "a71951b704d241cdcb701c7d400af51487b5a56842f243b4846cdff094aefff4",
+      "message": "elevation_required במכונה {vmName}: פקודה דרשה sudo ולא נכחו מפעילים כדי לספק סיסמה. sudo קורא את הסיסמה מתוך ⁦/dev/tty⁩, ולכן מנגנון ההרצה, ניסיון חוזר או הפעלה מרוחקת אינם יכולים לספק אותה -- אחרת, מארח במצב זה ייתקע באמצע המחזור בעוד לוח הבקרה ממשיך להציג את המחזור האחרון כמוצלח. התיקון דורש גישה למסוף, בדיוק כמו תקלת רשת."
+    },
+    "remediation.operator_e54de45d1485fbb7": {
+      "sourceHash": "da7605bd72594b2360d51759c524cf80f1e64174db16ee46fe9570d4d0af37e1",
+      "message": "ip_not_discovered במכונה {vmName}: אף בדיקה בצד המארח לא הצליחה לזהות כתובת לאורח, ולכן השלב כלל לא הגיע אליו. גילוי כתובות מסתמך על מטמונים שתוקפם פג ועל תהליכי רקע שמפרסמים באיחור, ולכן אותה קריאה בדרך כלל מחזירה תשובה כעבור שניות. מצב זה שונה מ־network_timeout, שבו נמצאה כתובת אך הנתיב אליה נכשל, ומ־host_network_degraded, שאינו נפתר מעצמו."
+    },
+    "remediation.operator_e54e017fda4a02ac": {
+      "sourceHash": "271ef8137bffa3a04e2cfe7a7757e9b305eeafe694023b5585534d37fabdfe25",
+      "message": "המתג החיצוני '{switchName}'"
+    },
+    "remediation.operator_e59c2d7e4aa9e176": {
+      "sourceHash": "23ed1d13198b660ee5fa59ebeefebe89ffc0e92b4f83f719ea7126e7334896e2",
+      "message": "פתחו את תיקיית המחזור של ההרצה שנכשלה"
+    },
+    "remediation.operator_e893941980e9b648": {
+      "sourceHash": "1caf3bc24458ff212fe3a90f841b79ab48e51219aa4d1c1e673b34d039f13076",
+      "message": "עד לשחזורו, האורחים ממשיכים להיווצר במתג ה־NAT החלופי ומגיעים למארח רק דרך מעבירי היציאות שלו"
+    },
+    "remediation.operator_ec70b244ad9d80d1": {
+      "sourceHash": "8f078c78026410ef2da4cfe318c4679f49e12e1706936d12c66edaa97454a315",
+      "message": "snapshot_restore_failed במכונה {vmName}: תת־מערכת תמונות המצב עצמה אינה תקינה. השחזור האוטומטי אינו יכול להמשיך ללא פעולת שחזור בסיסית תקינה."
+    },
+    "remediation.operator_efc4491d25c27bc3": {
+      "sourceHash": "0229616545f81f02e33ca46f40125e59349bb14ae89c7bbcd87d73d598047d23",
+      "origin": "machine",
+      "message": "  ההפעלה נחסמה כדי שהמחזור לא ירוץ ללא דף המצב / פקדי נקודות העצירה שלו.\n  לפתרון, עצרו את התהליך הזה (ייתכן שהוא שייך למשתמש אחר), או הגדירו ערך אחר\n  עבור ⁦hostService.port⁩ בקובץ ⁦config/current/test.config.yml⁩ והריצו מחדש."
+    },
+    "remediation.operator_f0a29d5f6e38b4ec": {
+      "sourceHash": "526a33bf78ea8b615369f75948f8715ab879731ceac2171715f8a4062ca1cb3e",
+      "message": "כדי להריץ בלעדיו, קבעו כתובת באמצעות ⁦$env:YURUNA_EXTENSION_HOST_⁩⁦<AREA>⁩, או הגדירו את ⁦cycle.labHealth.enabled⁩ לערך false כדי להפסיק להמתין לכל שירות",
+      "origin": "machine"
+    },
+    "remediation.operator_f0fd4b357ed63f38": {
+      "sourceHash": "b6dc98da622e1b4cfc481a924baf379279f3f268ded0c98eb1eacde747e15f26",
+      "message": "ודאו שהמחזור הקודם שחרר משאבי מעבד / זיכרון במארח (אין מכונה וירטואלית יתומה שמחזיקה משאבים)"
+    },
+    "remediation.operator_f170c655d3aa9ec7": {
+      "sourceHash": "48295546cfd090976d0bf3edb3d401df5eb0064044819c268f8dae86fe9199bb",
+      "message": "אם הכשל חוזר, שמרו תוצרי צילום מסך וזיהוי תווים אופטי (OCR) בתיקיית המחזור והשהו לצורך בדיקה"
+    },
+    "remediation.operator_f279084b2eb96f2c": {
+      "sourceHash": "994442ff81520bf50b76631f3a11cfcec9dfc81bdba1d6b83b2ebff5fbfb545a",
+      "message": "או הגדירו ככתובת הפרויקט של המאגר מאגר קוד שכל החברים יכולים לקרוא"
+    },
+    "remediation.operator_f4ded9a21116febc": {
+      "sourceHash": "809c652821c33da7207985b4a5e30e193257aa116a92b85ff11d4294f5661e25",
+      "message": "ודאו שהתיקייה framework/host/⁦<host>⁩/⁦<guest>⁩ קיימת עבור כל אורח מתוכנן"
+    },
+    "remediation.operator_f65f2f5b0c183dc5": {
+      "sourceHash": "1782f6e0eda456fb897a3fdf8961b8f836da4c6385f1fb283d5daebcf59c3e77",
+      "message": "שחזרו את תמונת המצב האחרונה שידוע כי היא תקינה עבור המכונה הווירטואלית"
+    },
+    "remediation.operator_f9f5cd6dabda9dc0": {
+      "sourceHash": "ea565e21f0c8370e29e38376b381e34bc913247e6d14aa775be619ea6a23cc91",
+      "message": "בדקו אם קיימת רשומה מיושנת או חסרה במקור ההקצאות / השכנים בצד המארח שמנהל ההתקן קורא"
+    },
+    "remediation.operator_fa9d85ead9be0ad7": {
+      "sourceHash": "6b6fc20ba319c6f89f8608f9a215278a32c1cf72ea3e9af0dc5f03de75cc8ca0",
+      "message": "אין השתלטות בהרשאות מוגברות ב־Windows -- הפעילו את המעטפת כמנהל מערכת, או הוסיפו urlacl ליציאה זו"
+    },
+    "remediation.operator_fbf8a282c16fce06": {
+      "sourceHash": "3eeceaf796d5bf3d36c50c58c4e8928d503115905acbc497f44d913a5f58a982",
+      "message": "network_timeout במכונה {vmName}: חיבור SSH / הבדיקה לא הגיעו למצב מוכן. בדרך כלל זהו כשל זמני -- המתנה קצרה (5-30 s) פותרת אותו ללא פעולה מצד המפעילים."
+    },
+    "remediation.operator_fc7632bc7d328be6": {
+      "sourceHash": "a25164f410657a1b8cd4c211c66edc36145a5ab5c743a2c2963e1afca16dcd19",
+      "origin": "machine",
+      "message": "יציאת שירות המארח {port} פנויה, אך תהליך זה אינו מורשה לשריין את ⁦http://*:{port}/⁩.\n  זהו שריון כתובת URL של ⁦HTTP.sys⁩: יצירתו דורשת הרשאות מוגברות. שום תהליך אינו מחזיק\n  ביציאה -- זו בעיית הרשאות, ולא התנגשות ביציאה.\n  ההפעלה נחסמה: host service נקשר לאותה קידומת עם תו כללי (כדי שאורחים\n  יוכלו לגשת אליו בכתובת ה־IP של המארח ברשת המקומית, ולא רק דרך localhost) וייכשל באותו אופן.\n  לפתרון, בחרו אחת מהאפשרויות:\n    - הפעילו מעטפת זו כמנהל מערכת; או\n    - שריינו את כתובת ה־URL פעם אחת, ואז הריצו מחדש ללא הרשאות מוגברות:"
+    },
+    "remediation.operator_fe73e80924c46670": {
+      "sourceHash": "c7e9b86b3c31f6d14fa1c8b12f7ddbae99ecdd5b4191f0aef6310e9dcdcc597f",
+      "message": "במסוף, התקינו את קובץ התצורה המשלים של מנגנון ההרצה: הודעת הכשל כוללת את הכלל המדויק עבור ⁦/etc/sudoers.d/yuruna-runner⁩"
+    },
+    "remediation.operator_fe77fdc3a8c79bc8": {
+      "sourceHash": "d27f481e1b5dca419f59349f43ada61bc3058ac593a9d973f2bc514b6bf0748f",
+      "message": "המשיכו את המחזור לאחר תיקון הסקריפט"
+    },
+    "remediation.port_diagnostic": {
+      "sourceHash": "845fa67c8d5031cd0e60f354683973c5d7ba571208a9f74d948b7e7646cd9b2c",
+      "message": "  אבחון: {detail}"
+    },
+    "remediation.port_holder": {
+      "sourceHash": "496dc59c0020bff812ab363649ee5a37d9cdc4d849aecfd79e7e195d214e8558",
+      "origin": "machine",
+      "message": "יציאת שירות המארח {port} מוחזקת בידי התהליך שמזההו {pid} ({process})."
+    },
+    "remediation.port_holder_owned": {
+      "sourceHash": "3439c0f7ce8766c7bd959d19bc561689a01a0ae5d1c8492ec0ca9ba176479a12",
+      "origin": "machine",
+      "message": "יציאת שירות המארח {port} מוחזקת בידי התהליך שמזההו {pid} ({process}) בבעלות '{owner}'."
+    },
+    "remediation.port_inspect_command": {
+      "sourceHash": "70f17d47c71b1f336e6e66f8bc0d6ab17d7c9e6eabf575076dc9423082893805",
+      "message": "        {command}      # מזהה את התהליך המחזיק ביציאה בבעלות root"
+    },
+    "remediation.port_netsh_empty": {
+      "sourceHash": "e181d8f78ca811281316e95598be97d1f93bf92c63b6adeb3fc70f1db40f41e3",
+      "message": "{command} לא החזירה פלט"
+    },
+    "remediation.port_root_listener": {
+      "sourceHash": "72407ab789d0307baf990551e3aa333f114d4ea481c23863052b8a47a0f5d76e",
+      "origin": "machine",
+      "message": "  לרוב מדובר ב־host service שנותר פועל בתור ROOT מהרצת sudo קודמת של\n  סקריפט התקנה או הרצה. בדקו זאת ושחררו את היציאה באמצעות:"
+    },
+    "remediation.port_still_held_help": {
+      "sourceHash": "8a980db1a0b0b6b10ecfda4db2a1b3107ea850e031414484a37cb37aea8c5057",
+      "origin": "machine",
+      "message": "  ההפעלה נחסמה. בדקו באמצעות 'lsof -iTCP:{port} -sTCP:LISTEN' (או 'netsh http show servicestate'),\n  שחררו את היציאה, או הגדירו ערך אחר עבור ⁦hostService.port⁩ בקובץ ⁦config/current/test.config.yml⁩ והריצו מחדש."
+    },
+    "remediation.port_stop_command": {
+      "sourceHash": "e90ca3bf1b9a3fbc5b4439ee74fa5cfe5aa16e9ed83ddbf2ff895a6da78228cc",
+      "message": "        {command}       # עוצר אותו באותו אופן שבו הופעל"
+    },
+    "remediation.operator_0ddb7073d12e8400": {
+      "sourceHash": "82740acf3e71449967d18bc4fd24498bbd70af649ad6569d2a06bbe04715ae5c",
+      "message": "ocr_timeout אצל {vmName}: המסך לא הגיע למצב הצפוי. לרוב עומס העבודה סטה מהמסלול שהוקלט; הריצו שוב מתמונת מצב נקייה במקום לנחש כיצד להתאושש במצב הנוכחי."
+    },
+    "remediation.operator_0e19ba1c8c8b7f7b": {
+      "sourceHash": "adc4e8c3b2ed0f62884df54d719cb9b72a7ba628858267602ff6761a0c481e1f",
+      "message": "ודאו שמדיית האתחול כללה את הקיבוע: network-config במדיית האתחול cidata חייב להגיע לאורח, כי קיבוע שמוחל לאחר האתחול מאחר בהקצאת חכירה אחת"
+    },
+    "remediation.operator_0f0d8db138f68e01": {
+      "sourceHash": "6423d8116a4eddfbe82b56278260f1adcebf57c2d775241193bad458e1054b32",
+      "message": "שחזרו את השיוך שמצוין באבחנה -- ⁦Set-VMSwitch⁩ ⁦-Name⁩ ⁦<switch>⁩ ⁦-NetAdapterName⁩ ⁦<nic>⁩ לחיבור רשת יוצא שאבד, או ⁦-AllowManagementOS⁩ $true למתאם רשת וירטואלי לניהול שחסר -- בידיעה שהפעולה מנתקת לזמן קצר את הרשת של המארח עצמו"
+    },
+    "remediation.operator_126f4cf4415d01de": {
+      "sourceHash": "d75f64ac04bdd04899626e2de2861aa114caef47e2336471edff22e14bb2682d",
+      "message": "בדקו מה עוד חולק את אמצעי האחסון: מאגר הורדות תמונות האורח תחת images/ תופס בדרך כלל את הנפח הגדול ביותר"
+    },
+    "remediation.operator_12710b3d54a09d23": {
+      "sourceHash": "ac15c75ae2f3383904553577d6df6fc90bdee2e8bab2386aa1c9105757c6c559",
+      "message": "אם הקיבוע קיים והכתובת עדיין משתנה, השרת אינו משתמש ב-client-id כמפתח: הגדירו לאורח זה הקצאה שמורה, או קצרו את החכירה כדי שהכתובות המבוזבזות יחזרו לשימוש"
+    },
+    "remediation.operator_12936401977348b5": {
+      "sourceHash": "f577d7ddb9bf8b14c58390b93b8108a8877dacc0d661553f32c62fc208ef8d44",
+      "message": "אם התהליך נתקע באותה כתובת URL בכל מחזור, התייחסו לכך כהשבתה של שרת מראה במעלה הזרם ולא כתקלה באורח"
+    },
+    "remediation.kernel_stall_rationale": {
+      "sourceHash": "befe2d1bb39736fbf48cbb68b48f32a137973ec9bab051dcd6fc79078f04a2a3",
+      "message": "wait_timeout אצל {vmName}: הקרנל של האורח הפסיק להתקדם (דיווחי הקרנל: {kinds}; מעבדים וירטואליים שלא טיפלו באף פסיקה: {processors}), ולכן הסקריפט לא יכול היה להסתיים. אין זה שרת מראה איטי לחבילות, והרצה חוזרת של השלב באותו אורח לא תעזור."
+    },
+    "remediation.kernel_stall_action_evidence": {
+      "sourceHash": "b7dad1ad11afb77d7fc7c1bd9978931fc20624617dd66330b2e6a498b8c76537",
+      "message": "קראו את ⁦causeDetail.guestKernelFault⁩ ואת ⁦causeDetail.guestLivelock.processorWindow⁩ ב-⁦last_failure.json⁩, ואת דיווחי הקרנל ב-⁦serial-console.log⁩ שבתיקיית האורח"
+    },
+    "remediation.kernel_stall_action_rerun": {
+      "sourceHash": "8ecfdf199509cd9ff67ff9b50718552e21732673276dc40b9757e60e951f9afb",
+      "message": "הריצו את הרצף ב-VM חדשה; אורח שהקרנל שלו נתקע אינו מתאושש"
+    },
+    "remediation.kernel_stall_action_family": {
+      "sourceHash": "e706f763d92d12ad0e9c242de46319dbc7696b473b0af7ca045c59ea39788ccc",
+      "message": "במארח ⁦ARM64 Hyper-V⁩, קראו את הסעיף על תקיעות קרנל של האורח ב-⁦docs/host-hyperv.md⁩ (⁦https://yuruna.link/42dc5bb9-0014⁩) כדי לתארך את התקיעה ולזהות את צורתה"
+    },
+    "remediation.ocr_timeout_kernel_stall_rationale": {
+      "sourceHash": "e2b027910575bd758ef0d5b58095071f20238b05d28e691b201f96a8e58b5aaa",
+      "message": "ocr_timeout אצל {vmName}: הקרנל של האורח הפסיק להתקדם (דיווחי הקרנל: {kinds}; מעבדים וירטואליים שלא טיפלו באף פסיקה: {processors}), ולכן המסך לא יכול היה להגיע למצב הצפוי. אין זה עומס עבודה שסטה מהמסלול שהוקלט, ואותו אתחול אינו מתאושש."
+    },
+    "remediation.operator_14bd8c7afa68b453": {
+      "sourceHash": "bd79afab5a09ac24906ce3f6e53f704f1e401fa917f6b8a0a63ce51ecb262008",
+      "message": "הריצו שוב את הרצף מהשלב שנכשל"
+    },
+    "remediation.operator_14e6c2ed2ffe7e89": {
+      "sourceHash": "544575870575d2b9b4418406bb6d7c09724042c7e2ef9dabf932306784917768",
+      "message": "שירות שעבר לכתובת אחרת ולא הפסיק לפעול אינו דורש כאן פעולה -- מנגנון הגילוי מבצע שאילתה מחדש בכל ניסיון, ולכן המחזור הבא מוצא את הכתובת החדשה בעצמו"
+    },
+    "remediation.operator_17b1fce158581db3": {
+      "sourceHash": "3d0c089243e7394aa44863392affa6ba02fd87d1848ae6ad75a02c66e708d3c4",
+      "message": "  התהליך המחזיק שייך למשתמש אחר (השקע שלו מוסתר מ-lsof⁦/netsh⁩ ללא הרשאות מוגברות)."
+    },
+    "remediation.operator_19c29f3d7af84089": {
+      "sourceHash": "e9c93b5535fe9e3a6597e263cde0311a7498fc55f625419d249d22c3a3548130",
+      "message": "אפסו את סיסמת האורח (או החליפו את הרשומה בכספת) לפני ניסיון חוזר"
+    },
+    "remediation.operator_1fcd1c46f3e49adb": {
+      "sourceHash": "adb8c45b17c1c21e6c17cdc0b0f4a87108435057238b65052f400d7bfaede2ce",
+      "message": "wait_timeout אצל {vmName}: משך הזמן של waitForSeconds חלף ללא שינוי שניתן לצפות בו. ההמתנה אינה תלויה במצב האורח; בטוח לנסות שוב מיד."
+    },
+    "remediation.operator_20e82ed313adaba2": {
+      "sourceHash": "c6bd131c7c14ea3a9762d1f0250e1b0f36a6f67601aa8724cd502623c3e8f5de",
+      "message": "אפילו lsof בהרשאות root לא מצא תהליך שמחזיק ביציאה זו ושניתן לעצור"
+    },
+    "remediation.operator_229beccf1c8615fb": {
+      "sourceHash": "efe22ed97ee63093720f79b63d55b00254856ad04d5ccbd4f64e81a3e1d7d330",
+      "message": "רשמו מטפלי התאוששות מובנים"
+    },
+    "remediation.operator_25ef3aa3a8d0b7fb": {
+      "sourceHash": "10bcc1f9e57c883293a099127c6693e0d08d9d4f7dad61ba0ac4f72433e6e9a7",
+      "message": "טפלו בכשל שבבסיס הבעיה"
+    },
+    "remediation.operator_26e79b3ecf42c48e": {
+      "sourceHash": "06b1a171cd2c1e2b6c3a81c28527d56f09dccb54441c8f584d304715b837e712",
+      "message": "הריצו ⁦Disconnect-Vnc⁩ עבור המכונה הווירטואלית המושפעת",
+      "origin": "machine"
+    },
+    "remediation.operator_2ad54514c8ca7909": {
+      "sourceHash": "fb5e5e9c2c530c554b87d63ddc5a38b5f29eb13c571cfba9ced2f7a670424a1c",
+      "message": "מרשם ⁦Test.Remediation⁩"
+    },
+    "remediation.operator_2aed02135c2ad75f": {
+      "sourceHash": "78b29874d19e7dcff7ec981a5e42b12e63e412611e91e13c0025d3e91bb4941f",
+      "message": "בדקו בסעיף NETWORK של אבחון האורח אם מקורות של שרתי מראה לחבילות תקועים או איטיים"
+    },
+    "remediation.operator_2b9a82d1d78b3138": {
+      "sourceHash": "20b202ed8c52ef0a8e3885d00f71390ce37c9b1a33c2d5afe251e59914a9d630",
+      "message": "project_access_denied אצל {vmName}: המאגר הקצה למארח זה projectUrl שפרטי ההזדהות שלו ל-git אינם מאפשרים לקרוא (מאגר קוד פרטי, או אסימון ללא גישה). שום ניסיון חוזר לא יצליח -- פרטי ההזדהות מקומיים למארח וההקצאה נעשתה במקום אחר -- ולכן כשל זה לעולם אינו נכנס למנגנון ההשהיה בין ניסיונות. בשונה מ-bootstrap_sync, שבו שכפול הפרויקט של המארח עצמו נכשל: כאן התיקון באחריות מי שהגדיר את כתובת הפרויקט של המאגר."
+    },
+    "remediation.operator_2be2a7b55fde9058": {
+      "sourceHash": "8683d4773165de8f33de9338cad4a4cf6dbaadf14b8502eed31399631fb78597",
+      "message": "ישבו את ההבדלים במאגר הקוד, ואז הריצו שוב את המחזור"
+    },
+    "remediation.operator_2d28084c0bea1d81": {
+      "sourceHash": "032222f346616e8795a4501f07c24830731c092fec6f186593fb17375b4699d1",
+      "message": "תקנו את הסקריפט שבבסיס הבעיה"
+    },
+    "remediation.operator_2e1e64b6924ab3ed": {
+      "sourceHash": "9ebb8c5371cc52e4575bc9006b9574b765e0768b1bc65f3d1a4bab0ad4c309a7",
+      "message": "ודאו שתמונת המצב בשם שצוין קיימת ועקבית"
+    },
+    "remediation.operator_2fa001ad26748ebc": {
+      "sourceHash": "07c49f83077603e0c1d44acc10d4e9ab96cf4a97aeb31e30ac57b5b19d626c01",
+      "message": "המתינו 5-30 s עם שונות אקראית (ראו ⁦Get-PollDelayMs⁩)"
+    },
+    "remediation.operator_31b3d0d03fc33e59": {
+      "sourceHash": "bec8d1eaca6a2974b642df722252911e8fb1a252f6a797e8ed5a78a2114f4339",
+      "message": "האבחנה שנרשמה"
+    },
+    "remediation.operator_328d54082fe46c95": {
+      "sourceHash": "08acdc4c1402472ad841f0017a2bddd93c1e8e2692c594616cb8ffe8eb5df543",
+      "message": "או עברו לברירת המחדל 'unknown', שגם לה אין כרגע מטפל"
+    },
+    "remediation.operator_331d83be3f8e49ab": {
+      "sourceHash": "551c3d82f406948cec223d1c89d41b676ea87c0a156d9541e97cf9728f3d23b9",
+      "message": "עצרו את תהליך pwsh היתום שמחזיק ביציאה"
+    },
+    "remediation.operator_36573af397a13ade": {
+      "sourceHash": "1e0fd8c0f0961c93404b641b9a18ab84a3b6651e2659f92a61695e33fde6df4d",
+      "message": "⁦Repair-ScreenshotRing⁩ משחזר את הלכידה; חזרה על הפעולה אינה משנה את התוצאה"
+    },
+    "remediation.operator_38a152014944599f": {
+      "sourceHash": "ba6c7ec3686df6897115c4c05043109c36c62a113d6f9069e5dffca7734c439b",
+      "message": "בדקו את ⁦vault/current/vault.yml⁩ עבור האורח המושפע"
+    },
+    "remediation.operator_3b44f5cc88984d87": {
+      "sourceHash": "9c23781da1ef88c6b01855440e7d101d194413eab8bae31e805cf7c1d042fc3b",
+      "message": "⁦Invoke-Remediation⁩: הקובץ {lastFailurePath} אינו קיים; אין מה לבצע."
+    },
+    "remediation.operator_3d90ab28ad1f16f9": {
+      "sourceHash": "95238d6466cac660fc808d0ebc5d75929f684ac1499de41bc1db5ba8519e5cc1",
+      "message": "אם הבעיה נמשכת, ודאו שהאורח אותחל ושמתאם הרשת שלו מחובר לרשת הצפויה"
+    },
+    "remediation.operator_3f388f3f584a1034": {
+      "sourceHash": "6280fdbe7f133e91864ebeffd66440ef239582c9b26cb60665d8299d2c4050a0",
+      "message": "⁦Invoke-Remediation⁩: אין YURUNA_LOG_DIR ואין ⁦-LastFailurePath⁩; אין מה לבצע."
+    },
+    "remediation.operator_3f8475af2fbbaf26": {
+      "sourceHash": "b6da1add8da9629f7a6d4abe7ba0a654027dcbb2fe4c930e4bae991b83ce2765",
+      "message": "הוציאו משימוש מארחים שאינם פעילים באמצעות ⁦operate/pool/Remove-PoolHost.ps1⁩, שמסיר גם את תיקיית השורש של הארכיון שלהם (כולל תיקייה מלפני האיחוד)"
+    },
+    "remediation.operator_4046c1f6949f7aad": {
+      "sourceHash": "adf3f37a412e0083739717ce9a5817d898c79d39c6ac00bde57609cf558b2616",
+      "message": "תקיעה בתעבורה, לא תשובה שגויה"
+    },
+    "remediation.operator_424dd8ef292c44da": {
+      "sourceHash": "550401068fc33222cbc08ed0bc40b456c61c8112ae21b5f101247eca8c77f8fa",
+      "origin": "machine",
+      "message": "  פתרו באחת מהדרכים הבאות:\n    - עצרו את host service של הבעלים האחר (ייתכן שהוא שייך לחשבון משתמש אחר); או\n    - הקצו לעותק עבודה זה יציאה משלו ב-⁦config/current/test.config.yml⁩ (⁦hostService.port⁩) והריצו שוב."
+    },
+    "remediation.operator_4398282a54e50a13": {
+      "sourceHash": "7e4d260bce7b5db81119333e65a264c6f7531b0721f3d6d13272db22566561f8",
+      "message": "pool_storage_full: בשיתוף המאגר לא נותר מקום לתוצאות המחזור של מארח זה, ולכן לא ניתן היה להעביר את פלט המחזור לארכיון. שום פעולה של רכיב ההרצה לא תשנה זאת -- אין לו ארכיונים משלו למחיקה, והמחזור הבא רק יפיק עוד נתונים לאחסון. במצב move השיתוף מחזיק בעותק היחיד של תוצאות המחזור, ולכן השמירה בארכיון היא חובה והמחזורים נשארים בהשהיה עד שיתפנה מקום.{detail}"
+    },
+    "remediation.operator_442f164764fa5ba8": {
+      "sourceHash": "6367694396ec652161f5f5b9f6529a91925b8de329e9e18cb6912dea760b4cb1",
+      "message": "לא ניתן היה לפענח את ⁦last_failure.json⁩: {message}"
+    },
+    "remediation.operator_443019dfa8dbce7c": {
+      "sourceHash": "b6a0f3b2e81fc4fee735ae9da9a5a51531257c0ccb160153e3e87c4cd555dcb7",
+      "message": "פתחו את ⁦last-fetch-and-execute.log⁩ שבתיקיית המחזור"
+    },
+    "remediation.operator_4fccd2ceaaf44c3a": {
+      "sourceHash": "a2a732721eb944fc76781f9dfdda3bf9a952f41b80111ec915ad948979bed907",
+      "message": "בדקו אם יש ב-project⁦/test/test.runner.yml⁩ רשומות כפולות או פגומות"
+    },
+    "remediation.operator_54b0e080b8e528c6": {
+      "sourceHash": "03aff7cc80ab39d6a46f10a24a0bc6f284c6d2253d5893c828ea175b18f3aee7",
+      "message": "plan_invalid אצל {vmName}: תוכנית המחזור אינה חד-משמעית או שלא ניתן לממש אותה (רצף כפול, מנגנון ביצוע שחסר במארח, או תיקיית framework/host/⁦<host>⁩/⁦<guest>⁩ חסרה). זו שגיאת תצורה שאינה ניתנת לתיקון אוטומטי."
+    },
+    "remediation.snapshot_refused_rationale": {
+      "sourceHash": "e997c7aa8fc20fb88512426ea700fdaece534c645935d49f26d2e70a39aaaeb0",
+      "origin": "machine",
+      "message": "plan_invalid אצל {vmName}: מנגנון ההרצה אינו יכול לוודא שתמונת המצב המנוהלת {snapshotId} נכונה עבור מארח זה. מנגנון ההרצה לא שינה מכונה וירטואלית או תמונת מצב. מנגנון ההרצה אינו יכול לתקן בעיה זו באופן אוטומטי."
+    },
+    "remediation.snapshot_refused_action_reason": {
+      "sourceHash": "4b293051c0e9cd05f61e8bad30c209c1032eb1d563533565d2f65f950d9f0f02",
+      "origin": "machine",
+      "message": "הודעת השגיאה של השלב ⁦New-YurunaVM⁩ מציינת את הסיבה."
+    },
+    "remediation.snapshot_refused_action_rebuild": {
+      "sourceHash": "a2940727c2794313f78e453c6c27442c43b26e8a895d082565af23713c54dcd8",
+      "origin": "machine",
+      "message": "אם ⁦snapshotPolicy.rebuildOnMismatch⁩ אינו ⁦true⁩, הגדירו אותו כ-⁦true⁩. אז מנגנון ההרצה משאיר את המכונה הווירטואלית הזו ויוצר מכונה וירטואלית חדשה עם שם אחר."
+    },
+    "remediation.snapshot_refused_action_remove": {
+      "sourceHash": "a8a357c507f0ff4bcaf03bd51edf1e85744c3d0a9232bb9dcbaad0998ec9f280",
+      "origin": "machine",
+      "message": "כדי להשתמש שוב בשם שב-⁦requiresSnapshot.id⁩, הסירו את המכונה הווירטואלית בשם זה ואת תמונת המצב שלה. פעולה זו מסירה את נתוני הדיסק השמורים."
+    },
+    "remediation.operator_5a4aff635afbeff4": {
+      "sourceHash": "4dc00c2f038ac464459f02baecfd7f52daf71d3931de27da8d256103cf74beda",
+      "message": "הפעילו מחדש את ⁦operate/Start-TestRunner.ps1⁩. הסקריפט בודק את הרשאות המנהל לפני המחזור הראשון."
+    },
+    "remediation.operator_5c64242438df86ec": {
+      "sourceHash": "6bae98c5dc90a877b28c2575b70ed22087ff3e5fe68c7399d673dfe6bad275ee",
+      "origin": "machine",
+      "message": "host service של Yuruna כבר מגיב ביציאה {port}{suffix} -- הוא הופעל מעותק עבודה אחר או בידי משתמש אחר."
+    },
+    "remediation.operator_5d3d876075d1100d": {
+      "sourceHash": "e94ba7f6db89600183bcab4931147bcc50d095cda480d9eaba6c89f716281504",
+      "message": " השהיה ביוזמת מפעיל שנמשכה {heldSecs}s הסתיימה ממש לפני שלב זה: האורח המשיך לפעול במהלכה, ולכן כל מה שהדפיס ואינו מדפיס שוב כבר אינו מוצג במסך שהשלב נדרש לקרוא לאחר מכן."
+    },
+    "remediation.operator_5db26636a6ed4019": {
+      "sourceHash": "c2620d5360b1266370c8ca04dc2fb4baee1dcbf7686e7b7ad2ec2944dc034c26",
+      "message": "פלט stderr של lsof: {trimErr}"
+    },
+    "remediation.operator_6097b95aeee20519": {
+      "sourceHash": "8008198c51decd4dd53da5f8882af0449769b185cb157bc3bd34302c966574df",
+      "message": "במסוף המארח, בדקו את {switchText} ({verdictText}): הריצו ⁦Get-VMSwitch⁩, ואז ⁦Get-NetAdapter⁩ עבור התיאור שמצוין בו"
+    },
+    "remediation.operator_644fe260c47d5bf9": {
+      "sourceHash": "55691d1ef5c9a82f38042c3d48b7abbe43b927d47777d9248cb23d5bfa65f920",
+      "message": "wait_timeout אצל {vmName}: סמן ההשלמה של fetchAndExecute לא הופיע, ולכן סקריפט האורח עדיין פעל (או היה תקוע) במועד הסיום -- לרוב עקב המתנה לשרת מראה לחבילות שהיה איטי או תקוע. לא הודפס תג כשל, ולכן זו אינה שגיאה שדווחה בידי הסקריפט; השהיה לפני ניסיון חוזר בדרך כלל פותרת אותה."
+    },
+    "remediation.operator_663bef65292f201c": {
+      "sourceHash": "6665904dd90894f999e65da0af1bfb39b0d3a90342c8b0c538f396a26f225d00",
+      "message": "הפעילו את השירות שצוין במקומו המתאים: ⁦operate/service/Start-⁩⁦<Service>⁩⁦VM.ps1⁩ במארח שלו, וודאו ש-⁦/healthz⁩ מגיב משם"
+    },
+    "remediation.operator_676a299116f4813d": {
+      "sourceHash": "e3dbe25531dae25c006d048667beb63b99eacb1a7c3152341bd6543e89808bc2",
+      "message": "לא רשום מטפל עבור failureClass '{failureClass}' ולא קיימת חלופת 'unknown'."
+    },
+    "remediation.operator_6856d456910a252e": {
+      "sourceHash": "930de6b1f185443f10f9e217dc731055d36d45f01ffaa8cf0a37f76109a82e41",
+      "message": "עצרו את התהליך שמחזיק ביציאה {port}"
+    },
+    "remediation.operator_688a7e15ea7edf9c": {
+      "sourceHash": "343e648cd8d7f36563e12dc579960e786efd4a02e60d40090d7ab6e359a5f312",
+      "message": "אלצו את פקודת Send-* הבאה לבצע שוב לחיצת יד"
+    },
+    "remediation.operator_6957eec58bdf4cad": {
+      "sourceHash": "7a7e0ef6dcf5a6c6ce047cb682895937ddc4a7e7cf6c79904950e60b644271f2",
+      "message": " הכתובת השתנתה: {prev} -> {cur}."
+    },
+    "remediation.operator_6a7069cdf541164d": {
+      "sourceHash": "1b1da817314cd483bf6ec01d120520112a3be85787080b683370f264b45c0902",
+      "message": "הריצו שוב את שלב ההמתנה שנכשל."
+    },
+    "remediation.operator_6a9db7b61b4925ae": {
+      "sourceHash": "c9d4c705326f5d1e051e73ad0321caae298e9027f688ce7128c5d4379ecbd300",
+      "message": "אם השלב הוא waitForAndEnter, ההגדרה blindAfterSeconds מאפשרת לו לענות בעצמו לבקשת הקלט בהרצה הבאה"
+    },
+    "remediation.operator_6c024e2aae3f4e0b": {
+      "sourceHash": "e09352d4d12e5eb930558bb0d2011fea2c90d4043322d9476c82e09d3e081413",
+      "message": "זהו את תחום ההרחבה שנכשל (אימות, התראות וכדומה)"
+    },
+    "remediation.operator_6cc507ac627ec13c": {
+      "sourceHash": "4baee7133186ed89d6daef1e12d5207687465e5023149e0a5632b2008f7404d4",
+      "message": "  גם ניסיון השתלטות בהרשאות מוגברות לא שחרר את היציאה: {detail}"
+    },
+    "remediation.operator_6cf224bfd1008ecc": {
+      "sourceHash": "19111def830d479650ac9cec343f0fabfc0666097294bb44f507973a9af43833",
+      "message": "ודאו שפרטי ההזדהות / האסימון למאגר המרוחק של git עדיין תקפים"
+    },
+    "remediation.operator_6ece8bcef4b26107": {
+      "sourceHash": "645ad910e3a60b05cd4039082ecf850c8a0c4abb421bc90ad8d9179868555e45",
+      "message": "אם הניסיונות החוזרים מוצו, עברו ל-operator_intervention_required"
+    },
+    "remediation.operator_6fd79eb4d8f46b60": {
+      "sourceHash": "7d080a1feb270d79d3c27be4e5b921b74695c998f884cb98b6b355e7cc29a0ca",
+      "message": "פתחו את ⁦last-fetch-and-execute.log⁩ שבתיקיית המחזור ובדקו היכן הוא נעצר -- יומן ללא סיומת '# exit code:' משמעו שהסקריפט מעולם לא החזיר שליטה"
+    },
+    "remediation.operator_70fab6da39ee36e1": {
+      "sourceHash": "d24778d4aefa0ae4bcd75d107007dfd816219e832dd46052b14ae96213b462ee",
+      "message": "⁦Repair-VncConnection⁩ מחבר מחדש את המסוף; חיבור מחדש פעמיים אינו מזיק"
+    },
+    "remediation.operator_713fbd665e5da4bf": {
+      "sourceHash": "f6f92c95fc4093d7904047cc5a1799e1bb837273bb92da6a82c822e5795f252e",
+      "message": "לוח בקרת המאגר מסמן את המאגר ומציג את המארחים החסומים"
+    },
+    "remediation.operator_730dca21ad9eda73": {
+      "sourceHash": "8cc82b1b61f912069676b16be2b17e5c2246e42f9514e208e79b803b0ed90580",
+      "message": "⁦Invoke-Remediation⁩: לא ניתן היה לכתוב את ⁦last_remediation.json⁩: {message}"
+    },
+    "remediation.operator_787985aef3c53e0a": {
+      "sourceHash": "fef53fb4e7923bdd9ee965aa8b8c781aa4521d3fcc62c6f93f66e43e3c713d27",
+      "message": "לאורח עדיין לא הייתה חכירה; מחזור מאוחר יותר מוצא בדרך כלל חכירה"
+    },
+    "remediation.operator_7933966c333f63c7": {
+      "sourceHash": "e444be5252bddc05ef46337ffb3592f706c5b7dc566b78bed60f823406393bb4",
+      "message": "אמתו את תקינות הקובץ באמצעות visudo -cf לפני שתסתמכו עליו -- קובץ תצורה משלים לא תקין משבש את sudo בכל פקודה"
+    },
+    "remediation.operator_7a0e1aa474da9a62": {
+      "sourceHash": "3f0b78fc870861cb1fc7697e9ae84bb33463595fea8dade156bdaa774ca14f19",
+      "message": "payload_unavailable אצל {vmName}: האורח הריץ את מעטפת האחזור ואף מקור לא סיפק את הסקריפט, ולכן דבר לא בוצע -- אין כאן סקריפט לניפוי שגיאות ואין סיבה לחשוד במצב האורח. הסיבה הרגילה היא מארח שכתובתו השתנתה באמצעות DHCP בזמן שהאורח עדיין החזיק בכתובת הישנה; האורח מבצע שאילתה חוזרת לשירות הספרייה של המאגר ובדרך כלל מתאושש בתוך שניות."
+    },
+    "remediation.operator_7c1a5d17f86d77d0": {
+      "sourceHash": "852c8c78919863c3e2fe4dd0e7c15f8013c44ab9c8d892cb579c03219c7b9824",
+      "message": "pattern_matched_failure אצל {vmName}: הפקודה fetchAndExecute זיהתה את failure-end-tag. סקריפט המעטפת עצמו דיווח על כשל; ניסיון חוזר אוטומטי רק יגרום לו שוב."
+    },
+    "remediation.operator_7d87024301324c31": {
+      "sourceHash": "bb93428df09a1a896f15a95f89d7e671ae02bc02059b474a75819e83359db118",
+      "message": "התהליך המחזיק אינו נגיש לחשבון זה והרשאות מוגברות לא היו זמינות -- ל-sudo אין הרשאה פעילה והרצה זו אינה יכולה לבקש אותה (הריצו 'sudo -v', ואז הריצו שוב)"
+    },
+    "remediation.operator_7db5a2977e4790b2": {
+      "sourceHash": "232a1ef0d1bc4b99c59fe6d082c352b6aa2f8773bab96134fc2b3362a37d59ea",
+      "message": "תקנו את ההרחבה והריצו שוב את המחזור"
+    },
+    "remediation.operator_7fb881306771c597": {
+      "sourceHash": "37fe74de024e7eb8a72a3ed17b957ac67adc1088edd2fef68be141a440e08d5b",
+      "origin": "machine",
+      "message": "  ההפעלה נדחית: host service נוסף אינו יכול להיקשר לאותה יציאה, והרצת\n  המחזור בלעדיו מסתירה את לוח הבקרה החי / פקדי נקודות העצירה (מצב שקשה לנפות בו שגיאות)."
+    },
+    "remediation.operator_807e58f44f8a5743": {
+      "sourceHash": "0471cd05581ed8ab1159eef0ccd8a3edb49aa163a52af651e48ca2067cd0dae7",
+      "message": "נסו שוב את שלב האינסטרומנטציה שנכשל."
+    },
+    "remediation.operator_82a3c5762fc4648e": {
+      "sourceHash": "048cf46c6328f959ca2fcd03a7c270211244a504fac7f31d82760b99347d1774",
+      "message": "אבחנו את שגיאת הסקריפט שבבסיס הבעיה"
+    },
+    "remediation.operator_85eda07f90b4d887": {
+      "sourceHash": "e57058fc38d2a765048da2237c42216bdf6172c85b9a188c0f6acf0874c6ff2f",
+      "message": "תקנו את הגורם לחזרה במקום להריץ שוב את ההמתנה -- הארכת הזמן הקצוב אינה יכולה להפוך תצוגה שדורסת את עצמה לקריאה"
+    },
+    "remediation.operator_88121b1e52c84006": {
+      "sourceHash": "318cee1afdd142e6663263b4434de356ecaf0215d61cf495f44a6a93f3147541",
+      "message": "  ההשתלטות על תהליך מאזין שאינו בבעלות מערכת בדיקות זו נדחית."
+    },
+    "remediation.operator_892877bc74922cba": {
+      "sourceHash": "47eed031a99c3803f9906aba33b9b0655c188aa1a31b7b1db2315fdddfeaa22e",
+      "message": "extension_error אצל {vmName}: הפעלת callExtension זרקה חריגה. ניסיון חוזר אוטומטי עלול לחזור בלולאה על אותו פגם בהרחבה או לגרום לחסימת פרטי ההזדהות."
+    },
+    "remediation.operator_8f308f9f27537f47": {
+      "sourceHash": "f68717cf7257cca87d943ab17b61162e6f686f282aa3640aa08486be4ac5bd74",
+      "message": "פתחו את מסוף האורח והשיבו לבקשת הקלט שהוא ממתין לה; בקשת קלט שאינה מוצגת במסך עדיין פעילה ועדיין קוראת קלט"
+    },
+    "remediation.operator_8f9d21c7feb1fbde": {
+      "sourceHash": "0c1c4e14bb8bf3618a52c2e656d237bf8f2699f26056379cc344bd87b3d7e0b2",
+      "message": "חדשו את הפעולה ידנית לאחר תיקון סיבת השורש"
+    },
+    "remediation.operator_90d007dd21de718a": {
+      "sourceHash": "8ed09867747cac5fbd9565dd2a808fb9c875a6e2a73a8f2a6921496103e5b65c",
+      "message": "lab_dependency_down: שירות מעבדה שמארח זה הצליח לגשת אליו הפסיק להגיב, והמחזור כבר המתין לו -- ובדק שוב בהשהיות בין ניסיונות במשך עד שש עשרה שעות -- לפני שהכשל נרשם. לכן כבר הוכח שנוסה ניסיון חוזר אוטומטי בטווח הזמן היחיד שהיה עשוי להועיל, והמחזור הבא ישקיע את אותן שעות כדי להגיע לאותה תוצאה. השירות גם אינו חייב לפעול במארח זה: במסגרת מאגר הוא בדרך כלל מכונה וירטואלית בבעלות גורם אחר, ולכן זו אינה תקלה במארח ואינה תקלה באורח.{detail}"
+    },
+    "remediation.operator_9151cc4f3b057b44": {
+      "sourceHash": "2e73b3fcc639d9bf2d008f013e938a2752b812bbbf8b051059747a9d353f2d32",
+      "message": "console_flooded אצל {vmName}: ההמתנה ניצלה את מלוא הזמן שהוקצה לה מול מסוף שדרס את עצמו בשורה אחת חוזרת, ולכן לא ניתן היה לקרוא ממנו את התבנית, בין שהאורח הדפיס אותה ובין שלא. זה אינו אורח שלא הגיע למצב הצפוי -- זהו מסך שלא ניתן היה לקרוא, והרצה חוזרת מציפה שוב את אותו מסך. התוכן החוזר מצביע על הסיבה: אירוע קישור או DHCP שמשנה שוב ושוב את מודל הרשת של תוכנית ההתקנה, לולאת הפעלה מחדש של שירות, או הצפת הודעות ליבה."
+    },
+    "remediation.operator_97b6f714dbde379c": {
+      "sourceHash": "ab33a3c9a562a6b52aad73caa5b1030dd01dcdbf93b6ef08a6fde1786aa5f29d",
+      "message": "ההשהיה אינה תקציב הזמן של המחזור: אם ידוע למפעילים שההשבתה קבועה, הם מסיימים אותה מדף המצב במקום להמתין לסיומה"
+    },
+    "remediation.operator_992cf1faa91dc2f9": {
+      "sourceHash": "1c749857037eb82234311bf955ebac8c8fc8c07175976ee8dafa8abc57e2459c",
+      "message": "התהליכים המחזיקים {join} נעצרו בהרשאות מוגברות, אך עדיין לא ניתן להיקשר ליציאה"
+    },
+    "remediation.operator_9944c15ceb34ec02": {
+      "sourceHash": "1b20158a176c7a68e35a96d37b0b02b74fe7f830279deb7981edfdbc5739f793",
+      "message": "ייתכן שהתהליך המחזיק שייך למשתמש אחר; נסו שוב באמצעות: sudo lsof -nP -iTCP:{port}"
+    },
+    "remediation.operator_9aa0dd33f9cd273a": {
+      "sourceHash": "19b60e063de46ff4eff60e7f791d97a6a46cdc5fecbf0b3fd5b90723fbbe3253",
+      "message": "bootstrap_sync אצל {vmName}: פעולת git fetch⁦/clone⁩ של מאגר הקוד של התשתית או הפרויקט נכשלה מסיבה שאינה קשורה לרשת (התפצלות, אימות או עץ עבודה עם שינויים שלא נשמרו). תקלה רגעית ברשת בלבד מסווגת בשלב מוקדם יותר כ-network_timeout ומנוסה שוב; סיווג זה מכסה את יתר הכשלים שאינם חולפים."
+    },
+    "remediation.operator_9ea01d9a6217232e": {
+      "sourceHash": "516e65ee0d62f6729e37e2173a15e196aba4add09ce8c93143a4d186dfeff046",
+      "message": "רכיב ההרצה בודק שוב לפני כל מחזור ומחדש את הפעולה בעצמו כשמתפנה מקום; עריכת תצורה או שינוי קוד חדש שנשמר מסיימים את ההשהיה מיד"
+    },
+    "remediation.operator_9f53aeb17d36bf0e": {
+      "sourceHash": "b75dc7321a49e8a1d60af95d53a2fb749089a4f9debff75bcec8d400a2a0b077",
+      "message": "script_error אצל {vmName}: פקודה שהופעלה באמצעות SSH החזירה קוד שאינו אפס. ניסיון חוזר אוטומטי יחזור בלולאה על אותו פגם בסקריפט."
+    },
+    "remediation.operator_a3827909e7a01825": {
+      "sourceHash": "cd0a3a728494326435e20d136a9eede43a1249e46ffd268160bc889517da5982",
+      "message": "המארח איבד את הנתיב שלו; שום דבר במחזור אינו יכול לתקן זאת, והוא מתאושש"
+    },
+    "remediation.operator_ababc4b189a176eb": {
+      "sourceHash": "cb50fc91df31075679acd674db184754c82bac16afa2b2313f99668fcec37ef2",
+      "message": "lsof -nP -iTCP:{port} (בכל מצב) -> ריק"
+    },
+    "remediation.operator_abd632fb4ee5d5b1": {
+      "sourceHash": "b704b6849697e200bc26681b614d6445a21087d4977c0f89885b4411af151be7",
+      "message": "host_io_blocked אצל {vmName}: הפקודות ⁦Send-VMKey⁩ / ⁦Send-VMText⁩ / ⁦Send-VMClick⁩ לא הצליחו להעביר קלט לאורח. סביר שנקודת האחיזה של התעבורה (שקע VNC, ממשק CIM למקלדת Hyper-V) כבר אינה תקפה."
+    },
+    "remediation.operator_ae1a107543e2b1da": {
+      "sourceHash": "a717d854f73671ff203fce5489e1096ecb6bc09373e818a9b722404717556734",
+      "message": "רשמו מטפל באמצעות ⁦Register-RecoveryHandler⁩"
+    },
+    "remediation.operator_b0efdbb198fceec5": {
+      "sourceHash": "d2d40b6481f6efd79485f6e850a1bd48f5980d55471c33ed5aa18ba416811887",
+      "message": "בדקו את ⁦default.psm1⁩ + .⁦contract.yml⁩ של תחום זה"
+    },
+    "remediation.operator_b4f9634c3488c4e9": {
+      "sourceHash": "d889b4d1a15cb07ea2889183b5fb479b89c84aed414b05eda85279c788f7444f",
+      "message": "סווגו את אופן הכשל ושקלו להוסיף FailureClass לפועל הפקודה"
+    },
+    "remediation.operator_b51fc0ab27411fec": {
+      "sourceHash": "2d95e74dc1ac110fa74a999669aad6da8686feecd8955d32d3dcb1ef3a9e0eb6",
+      "message": "dhcp_identity_unbounded אצל {vmName}: אורח זה נבנה מחדש עם הזהות שהוא אמור לשמור, ובכל זאת שרת DHCP הקצה לו כתובת שונה.{move} אורח שכתובתו אינה נגזרת מזהותו צורך כתובת אחת בכל בנייה, וכל כתובת שננטשה נשארת מוקצית למשך כל החכירה -- כך המאגר נצרך עד תום בקצב שנקבע לפי משך החכירה ולא לפי מספר המכונות הקיימות, ולבסוף האורחים מאתחלים ללא IPv4 כלל. ניסיון חוזר אינו יכול לעזור: הבנייה הבאה מציגה את אותה בקשה ומקבלת עוד כתובת חדשה, ולכן כשל זה לעולם אינו נכלל ברשימות ההיתר לניסיונות חוזרים של כשלים חולפים."
+    },
+    "remediation.operator_b8bc2c014057ea71": {
+      "sourceHash": "dd13dfe588bed135c2602bb026518f6b1de7912b58a0f9a306f18d67d6d6dc58",
+      "message": "כשל unknown אצל {vmName}: פועל הפקודה שנכשל לא רשם FailureClass. עד שיוגדר סיווג, על המפעילים לבדוק את תוצרי המחזור כדי להחליט."
+    },
+    "remediation.operator_b9a49bf4b1c35603": {
+      "sourceHash": "f674a3bb49ed4e2df5e275bb442fa1296c2687be42376a1dda85cb8372e99cbc",
+      "message": "credential_expired אצל {vmName}: סיסמה שמנוהלת בכספת כבר אינה תואמת למה שהאורח מצפה לו. כמעט בוודאות יש לעדכן את הכספת לפני שהמחזור הבא יוכל להצליח."
+    },
+    "remediation.operator_b9e5f8c44bec51fc": {
+      "sourceHash": "6546d42863100e657258b8428288026b276a0008dc04bed9ad0125ee11393085",
+      "message": "שלב חרג מתקציב הזמן שלו; הניסיון הבא מתחיל ממחזור נקי"
+    },
+    "remediation.operator_ba08eed1519e3ec9": {
+      "sourceHash": "2e4bfb41015962b48e37f10e29ac8f7da5d160cece0e3f66bda7ff43a3055bfc",
+      "origin": "machine",
+      "message": "יציאת שירות המארח {port} עדיין תפוסה לאחר עצירת תהליכי pwsh היתומים שהחזיקו בה ({join})."
+    },
+    "remediation.operator_bac6cb55b45e16b5": {
+      "sourceHash": "3bd5d277a912d59f26b48a575d792f66b954b6f2d3a3cf51154a0ce68b76c7c3",
+      "message": "בדקו בתיקיית המחזור את ⁦last-fetch-and-execute.log⁩ או את פלט stderr של sshExec"
+    },
+    "remediation.operator_bb02ee25257cba0d": {
+      "sourceHash": "34d72639bb63343d88a033714211ac2c87a8074837a3ad7d39e38ad3c5c9165a",
+      "message": "host_network_degraded אצל {vmName}: נתיב הרשת לאורחים שמספק המארח פגום, ולא האורח הזה. אובייקט של מתג וירטואלי נשאר קיים לאחר אתחול מחדש של המארח גם כששיוכו לחיבור הרשת היוצא אובד, ולכן המתג עדיין קיים וכל בדיקות המארח עדיין עוברות אף ששום דבר שמחובר אליו אינו מעביר תעבורה -- כל אורח יכול לדווח רק על התסמין שלו. ניסיון חוזר, במחזור זה או במחזור מאוחר יותר, מחבר את האורח הבא לאותו גשר ללא קישור פעיל, ולכן סיווג זה לעולם אינו נכלל ברשימות ההיתר לניסיונות חוזרים של כשלים חולפים ואינו נספר ברצף הכשלים שמוביל לבידוד אורח."
+    },
+    "remediation.operator_16b7173fb133ad34": {
+      "sourceHash": "5faab655fc8af96840e7c40202b3f907f9bc4da4e21ef7bd5ac154124b518bd0",
+      "message": "אם היומן מציג גם שהחלופה דרך GitHub מחזירה 404: נתיב זה אינו יכול לספק מאגר קוד פרטי ללא אסימון, ולכן המארח הוא המקור היחיד שפועל וכל הבעיה היא הנגישות שלו"
+    },
+    "remediation.operator_26c6f6da9a72b538": {
+      "sourceHash": "edaca6979a3d700975d70e8d5dbd8886ac094085c67698ed423018b1e1db4870",
+      "message": "עיינו בקבצים ⁦last_failure.json⁩ + ⁦manifest.json⁩ + ⁦cycle.events.ndjson⁩"
+    },
+    "remediation.operator_3264b63693a7f3a4": {
+      "sourceHash": "fa3f99c6b5d4cde00ba2e358e7275fa9db9243157e8204301ad5e23ab7de1470",
+      "message": "קראו את ⁦causeDetail.consoleFlood⁩ בקובץ ⁦last_failure.json⁩ כדי לזהות את השורה הדומיננטית ואת חלקה במסך"
+    },
+    "remediation.operator_377f2e3910815162": {
+      "sourceHash": "a4940128526dfdcc782282336997d17384ac2fda63bba4c3f1911c9e45139667",
+      "message": "העניקו לאסימון GH_TOKEN של מארח זה הרשאת קריאה אל projectUrl שהוקצה"
+    },
+    "remediation.operator_4155d913c9defc45": {
+      "sourceHash": "0d7c25bbac40de0cf12c5661eef116a1d125dc2f6492c9b978bed6809919c3bc",
+      "message": "קראו את ⁦causeDetail.consoleStaticSeconds⁩ ואת consoleFlood בקובץ ⁦last_failure.json⁩ -- פרק זמן ארוך ללא שינוי עם שורה דומיננטית שחוזרת על עצמה מצביע על אורח שממתין, ולא על הצפת פלט פעילה"
+    },
+    "remediation.operator_86936d1d16cfffed": {
+      "sourceHash": "79026509476e17b01fb5b44e2be0951f994262531e5db9e5f90a261559283af6",
+      "message": "בדקו בטבלת החכירות של השרת את כתובת MAC של אורח זה -- שתי חכירות פעילות לכתובת MAC אחת מעידות שהשרת משתמש כמפתח בערך client-id שהאורח עדיין משנה"
+    },
+    "remediation.hypervisor_unresponsive_rationale": {
+      "sourceHash": "612f48352c2e3f01d054228f7bb614163143c41afc7a637986183cf0cba1135c",
+      "message": "hypervisor_unresponsive: ערוץ הבקרה של ההיפרווייזר הפסיק לבצע בקשות מחזור חיים בעודו ממשיך לענות לשאילתות מצב, ולכן כל הפעלה, עצירה ומחיקה של מכונה וירטואלית ממתינה עד תום פסק הזמן שלה, ושום דבר שמחזור עושה אינו יכול לשקם זאת. ניסיון חוזר חוזר על אותם פסקי זמן; את היישום שבבעלותו הערוץ יש להפעיל מחדש במארח, וזאת יכולה לעשות רק הפעלת שולחן עבודה או תיקון מארח.{detail}"
+    },
+    "remediation.hypervisor_unresponsive_action_restart": {
+      "sourceHash": "97fd2b790af53123d03a6aeadc33d73f27ef3f33739aea6d33dbf29b60d6503e",
+      "message": "הפעילו מחדש את יישום הבקרה של מנהל המחשבים הווירטואליים במארח. ב־macOS סגרו את ⁦UTM.app⁩ משולחן העבודה או הריצו ⁦operate/lab/Invoke-HostRepair.ps1⁩. ודאו שהפקודה ⁦`utmctl stop`⁩ חוזרת מיד עבור מכונה שכבר נעצרה."
+    },
+    "remediation.hypervisor_unresponsive_action_evidence": {
+      "sourceHash": "f3139c5fae55d52f6dfa47d8d58c51eafbdb6df052fa45c5107a5bef9d7643d5",
+      "message": "קראו את ⁦utm-control-snapshot.*.json⁩ ואת ⁦utm-log-show.*.txt⁩ בתיקיית המחזור: מזהה תהליך או זמן התחלה של UTM שהשתנו באמצע המחזור מעידים על קריסה והפעלה מחדש, וקטע היומן המאוחד מציין מה קדם לכך"
+    },
+    "remediation.hypervisor_unresponsive_action_resume": {
+      "sourceHash": "ac51b6f977a8db1c3560499d17cb1a7793809fc25b7c156a2b04f5046e9df694",
+      "message": "חדשו את פעולת המריץ ברגע שפועל מחזור חיים חוזר לענות; המחזור הבא בודק את ערוץ הבקרה לפני שהוא בונה דבר"
+    },
+    "remediation.image_media_required_action": {
+      "sourceHash": "22f9419c717010a8ec6b35f21277a7a3af38819f6997a253c628aff38aff1375",
+      "message": "יש להוריד מאתר הספק את קובץ ה־ISO לארכיטקטורה שצוינה ולהעתיק אותו לתיקייה המצוינת. המארח יבדוק שוב במחזור הבא."
+    },
+    "remediation.source_integrity_rationale": {
+      "sourceHash": "45447a5b7c3491544e1cc8846e649d814321c90d08a3278c630ae2d7c9ded6e0",
+      "message": "source_integrity: אימות המקור נכשל. יש לשמור את העותק המותקן ולבדוק את הראיות לפני ניסיון נוסף. {detail}"
+    },
+    "remediation.source_integrity_action_identity": {
+      "sourceHash": "a859a21e2a027affa037fa212acfca323bdeb51a40d91d59afbaad79fb816fc8",
+      "message": "יש להשוות את מזהי המפתחות הרשומים לזהות שייצא בעל שרת הפרוקסי, ולבדוק את האישור החתום ואת ה-SHA שנבחר."
+    },
+    "remediation.source_integrity_action_evidence": {
+      "sourceHash": "1119e7416a9854e3111c91005788de244fc41633b6b681615c1f0ee0f61fb1cc",
+      "message": "יש לבדוק את sourceSelections באבחון אימות התצורה ואת מצב המראה; יש להשאיר את אימות החתימה והקומיט פעיל."
+    },
+    "remediation.vm_not_stopped_rationale": {
+      "sourceHash": "d11a744e6da4875a58723933136ad111e523f910d19104d8ee6264c768cc3691",
+      "message": "{vmName} לא הגיע למצב העצירה שהשלב המתין לו: האורח התעלם מבקשת הכיבוי, והמתנה נוספת לא תשנה זאת. כיבוי מהמארח כן יכול לשנות זאת."
+    },
+    "remediation.vm_not_stopped_action_power": {
+      "sourceHash": "3e914518f581ecf929ecd6c370eaa6784c5ae8f91dffbe2ca255993ea2e06153",
+      "message": "כבו את המכונה הווירטואלית מהמארח -- שלב ⁦stopVM⁩ עם ⁦forceOnTimeout: true⁩ עושה זאת ברצף, או כבו אותה ממנהל המכונות הווירטואליות -- והריצו את השלב שוב."
+    },
+    "remediation.vm_not_stopped_action_inspect": {
+      "sourceHash": "5ff798e727f903e9d44ca45db4189bdb2f342068309d64fa1d255224dd7b5bf2",
+      "message": "אם זה קורה שוב, בדקו בקונסולת האורח מה מעכב את הכיבוי."
+    },
+    "remediation.guest_run_lost_rationale": {
+      "sourceHash": "a0e456d6c5ba2e5c57aa5d3d3b168ea637eccba2e565e8cb29042ad20587c669",
+      "message": "ההרצה ב-{vmName} אבדה: המפקח של האורח ענה אך לא ידע מה עלה בגורלה, כך שהתהליך איננו, וחיבור מחדש לא יחזיר אותו."
+    },
+    "remediation.guest_run_lost_action_restore": {
+      "sourceHash": "cabe8d4fe5b265a0f4933f7ef8f0681df4272b2e0dd87d24fada7dbe0208c9b9",
+      "message": "שחזרו את תמונת המצב התקינה האחרונה והריצו את הרצף שוב."
+    },
+    "remediation.guest_run_lost_action_inspect": {
+      "sourceHash": "97aeeb4c374f3383cbe389cc0f0bb28673b4a2dcbfb1daeafe05f21fbbd407c8",
+      "message": "קראו את יומן ההרצה של האורח כדי לברר מה סיים את התהליך."
+    },
+    "remediation.guest_kernel_stalled_rationale": {
+      "sourceHash": "e444211fed53c4645fca3cd29d18ef81437f8051fa7d93b62e814c01cf41e5f9",
+      "message": "guest_kernel_stalled אצל {vmName}: הקרנל של האורח הפסיק להתקדם, ולכן השלב לא יכול היה להסתיים (דיווחי הקרנל: {kinds}; מעבדים וירטואליים שלא טיפלו באף פסיקה: {processors}; שניות שבהן כל המעבדים הווירטואליים הוחזקו במנהל המכונות הווירטואליות: {heldSeconds}). אין זה שרת מראה איטי או תקלה במטען הנתונים, ואותו אתחול אינו מתאושש; הניסיון הבא מאתחל את האורח מחדש."
+    },
+    "remediation.guest_kernel_stalled_action_evidence": {
+      "sourceHash": "ebdf94da198b9f04254f09c08a9a2d28f694a8814897510cb7f0f5199ce79d94",
+      "message": "קראו את ⁦causeDetail.guestKernelStallEnd⁩ ואת ⁦causeDetail.guestLivelock⁩ בקובץ ⁦last_failure.json⁩, ואת דיווחי הקרנל בקובץ ⁦serial-console.log⁩ שבתיקיית האורח"
+    },
+    "remediation.guest_kernel_stalled_retry_reason": {
+      "sourceHash": "b44d45ea95908c211fc96168ec467ecf5f5a7c1b97ce09bdd5ac9b2eb50000ac",
+      "message": "קרנל של אורח שהפסיק להתקדם מתאושש רק באתחול חדש, שהניסיון הבא מפעיל; ניסיונות חוזרים אלה צורכים תקציב יומי משלהם",
+      "origin": "machine"
+    }
+  }
+}
